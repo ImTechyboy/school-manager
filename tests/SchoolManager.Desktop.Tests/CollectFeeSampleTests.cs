@@ -5,7 +5,7 @@ namespace SchoolManager.Desktop.Tests;
 
 /// <summary>
 /// The automatic part of TEST-014. The Stage 0 app lays out the Collect Fee sample in Light and
-/// Dark, at 100% and 125%, and lists anything cut off, any colour that is not from the theme and
+/// Dark, at 100%, at 125% and in the smallest window, and lists anything cut off, any colour that is not from the theme and
 /// any letter not drawn with our fonts. A person still has to look at it on a real screen.
 /// </summary>
 public sealed class CollectFeeSampleTests
@@ -27,7 +27,7 @@ public sealed class CollectFeeSampleTests
             var report = Path.Combine(folder, "report.txt");
             Assert.True(File.Exists(report), $"The Stage 0 app stopped with {app.ExitCode} and wrote no report.");
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
-            Assert.Equal(4, Directory.GetFiles(folder, "*.png").Length);
+            Assert.Equal(6, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {

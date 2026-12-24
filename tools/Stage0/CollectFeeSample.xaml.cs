@@ -12,6 +12,9 @@ public partial class CollectFeeSample : UserControl
 
     private readonly ThemeService _themes;
 
+    // What the user last chose with the fold button. A wide window goes back to it.
+    private bool _userFolded;
+
     public CollectFeeSample(ThemeService themes)
     {
         _themes = themes;
@@ -20,13 +23,13 @@ public partial class CollectFeeSample : UserControl
         {
             if (e.WidthChanged)
             {
-                Fold(e.NewSize.Width < FoldBelow);
+                Fold(e.NewSize.Width < FoldBelow || _userFolded);
             }
         };
         Loaded += (_, _) => Amount.Focus();
     }
 
-    public void Fold(bool folded)
+    private void Fold(bool folded)
     {
         Sidebar.Width = folded ? 56 : 204;
         Tag = folded ? "Folded" : null;
@@ -41,7 +44,11 @@ public partial class CollectFeeSample : UserControl
     private void OnTheme(object sender, RoutedEventArgs e) =>
         ShowTheme(_themes.Current == AppTheme.Light ? AppTheme.Dark : AppTheme.Light);
 
-    private void OnFold(object sender, RoutedEventArgs e) => Fold(Sidebar.Width > 56);
+    private void OnFold(object sender, RoutedEventArgs e)
+    {
+        _userFolded = Sidebar.Width > 56;
+        Fold(_userFolded);
+    }
 
     // Arrow keys move between the five choices, and the choice follows.
     private void OnPaidByFocus(object sender, KeyboardFocusChangedEventArgs e) => ((RadioButton)sender).IsChecked = true;

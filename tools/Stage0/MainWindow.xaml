@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="School Manager - Collect Fee sample"
         Width="1366" Height="720"
+        MinWidth="1080" MinHeight="560"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True"
         Background="{DynamicResource Background}">

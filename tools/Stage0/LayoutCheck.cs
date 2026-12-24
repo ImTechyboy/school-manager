@@ -26,25 +26,32 @@ internal static class LayoutCheck
             // A theme change reaches only what sits in a window. This one is never shown.
             _ = new Window { Content = sample };
 
-            // 1366x720 at 100%, and the same screen at 125% (1366x720 pixels are 1092.8x576 units).
+            // The same screen at 125% (about 1093x566 units above the taskbar), the smallest window,
+            // then 1366x720, which also shows that the sidebar opens again (DEC-20).
             // The same view is kept while the theme changes, as it is when a person clicks Dark.
-            foreach (var (name, width, height, scale, folded) in new[]
+            foreach (var (name, width, height, scale, sidebar, button) in new[]
             {
-                ("100", 1366.0, 720.0, 1.0, false),
-                ("125", 1092.8, 576.0, 1.25, true),
+                ("125", 1093.0, 566.0, 1.25, 56, 100),
+                ("smallest", 1080.0, 560.0, 1.0, 56, 100),
+                ("100", 1366.0, 720.0, 1.0, 204, 120),
             })
             {
-                sample.Fold(folded);
-
                 foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
                 {
                     sample.ShowTheme(theme);
                     Layout(sample, width, height);
                     Save(sample, width, height, scale, Path.Combine(folder, $"collect-fee-{theme}-{name}.png"));
 
-                    var where = $"{theme} at {name}%";
+                    var where = $"{theme}, {name}";
+                    var found = ((FrameworkElement)sample.FindName("Sidebar")).ActualWidth;
+
+                    if (Math.Abs(found - sidebar) > 1)
+                    {
+                        problems.Add($"{where}: the sidebar is {found:0} wide, not {sidebar}");
+                    }
+
                     problems.AddRange(Cut(sample).Select(p => $"{where}: {p}"));
-                    problems.AddRange(Buttons(sample).Select(p => $"{where}: {p}"));
+                    problems.AddRange(Buttons(sample, button).Select(p => $"{where}: {p}"));
                     problems.AddRange(Colours(sample, theme).Select(p => $"{where}: {p}"));
                     problems.AddRange(Fonts(sample).Select(p => $"{where}: {p}"));
 
@@ -134,7 +141,7 @@ internal static class LayoutCheck
         }
     }
 
-    private static IEnumerable<string> Buttons(FrameworkElement view)
+    private static IEnumerable<string> Buttons(FrameworkElement view, int narrowest)
     {
         var choices = Elements((DependencyObject)view.FindName("PaidBy")).OfType<RadioButton>().ToArray();
         var tops = choices.Select(c => c.TranslatePoint(default, view).Y).Distinct().Count();
@@ -144,7 +151,7 @@ internal static class LayoutCheck
             yield return $"{choices.Length} payment buttons on {tops} rows";
         }
 
-        foreach (var choice in choices.Where(c => c.ActualWidth < 100))
+        foreach (var choice in choices.Where(c => c.ActualWidth < narrowest))
         {
             yield return $"the {choice.Content} button is only {choice.ActualWidth:0} wide";
         }
