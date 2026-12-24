@@ -228,7 +228,7 @@ Use these exact words. The log holds the SQLite error number, never the key or a
 ### Backups
 A backup is one `.smbackup` file. It is a zip with:
 - `school.db`, a clean copy made with `VACUUM INTO`, still locked with the data key
-- `keys.json`, the two protected key copies
+- `keys.json`, the two protected key copies, each kept as the exact text of its file (DEC-18)
 - `about.json`, with the school name, date, app and database versions, and the SHA-256 fingerprint of `school.db`
 
 **Making one:** write to a temporary name, open it, run a check, compare the fingerprint, then rename it. A half-written file is never listed as a backup.

@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-17
+**Last updated:** 24 December 2026, with DEC-18
 
 ## Confirmed answers: Batch 1
 
@@ -220,6 +220,13 @@ Suggested by the QA Tester, requested by the Product Owner and approved by the S
 - **Known limit:** any Windows user on that PC could also delete those files. They cannot read the school's data without the key. USB backups protect against deletion.
 - **BUG-014, BUG-015 and BUG-016** are fixed now in the TASK-003 pull request, not later, because that ticket is still open. The exact message for BUG-015 is in ARCHITECTURE.md section 6.
 - The tests are TEST-197 and TEST-198. There are now 198 tests.
+
+### DEC-18: Old key copies must always open (BUG-017)
+24 December 2026. From the QA Tester's final review of TASK-003, sent by the Product Owner.
+- **Risk:** a stored key copy is accepted only if it matches exactly what the app would write. If a later version wrote the same data a little differently, every saved copy would look damaged.
+- **Protection:** TASK-012 adds fixed sample key copies, and TEST-199 opens them on every build. This is part of Stage 1, so it is in place before any school uses the app.
+- Backups keep each copy as unchanged text.
+- There are now 199 tests.
 
 ## Fee rules requested in the Batch 2 review
 

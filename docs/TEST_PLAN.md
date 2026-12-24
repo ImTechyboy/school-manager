@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 198 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 199 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 85 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 86 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 15 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 37 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
@@ -175,6 +175,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-038 | TASK-012 | Data | Damage one byte in the middle of a backup | Refused, and current data is unchanged |
 | TEST-039 | TASK-012 | Data | Stop the restore at each step | Current data still opens |
 | TEST-040 | TASK-012 | Data | Restore with the password, and with the Recovery Key | Both work |
+| TEST-199 | TASK-012 | Data | Open the fixed sample key copies in `Samples/Keys/v1/` with their made-up password and Recovery Key, and read the Windows copy with the test protector | All three give the expected made-up key, on every build |
 | TEST-041 | TASK-013 | Auto | Move a test clock through 40 days | The right 14 daily and monthly files remain |
 | TEST-042 | TASK-013 | Auto | Start with a clock earlier than the last receipt | The warning appears and fee collection waits |
 | TEST-043 | TASK-014 | Windows | Compare Gallery pictures in Light and Dark with the approved ones | They match |
