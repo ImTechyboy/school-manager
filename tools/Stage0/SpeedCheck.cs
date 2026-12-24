@@ -46,7 +46,12 @@ internal static class SpeedCheck
             SampleData.Create(folder, students, FeesEach, ReceiptsEach);
             filling.Stop();
 
+            // Filling is not normal use, so what it used is given back before memory is watched (DEC-25).
+            GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            SqliteConnection.ClearAllPools();
+
             progress?.Invoke("Timing.");
+            using var memory = new MemoryWatch();
 
             // A new connection, so nothing is kept in memory from filling.
             using var connection = SampleData.Open(folder);
@@ -75,9 +80,11 @@ internal static class SpeedCheck
                 Line("Save a receipt (without printing)", 2000, () => SampleData.SaveReceipt(connection, random)),
             };
 
+            report.Add(MemoryLine(Megabytes(memory.Stop())));
+
             using var me = Process.GetCurrentProcess();
             me.Refresh();
-            report.Add($"Most memory used by this test app: {me.PeakWorkingSet64 / 1024 / 1024:N0} MB (target in normal use: 350 MB).");
+            report.Add($"Highest memory since the app opened, for information: {Megabytes(me.PeakWorkingSet64):N0} MB.");
             return report;
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException or DatabaseException or KeyException)
@@ -87,6 +94,62 @@ internal static class SpeedCheck
         finally
         {
             SampleData.Delete(folder);
+        }
+    }
+
+    private const int MemoryTarget = 350;
+
+    internal static string MemoryLine(long megabytes) =>
+        $"Most memory in use while timing: {megabytes:N0} MB. Target {MemoryTarget} MB: {(megabytes <= MemoryTarget ? "met" : "NOT MET")}.";
+
+    /// <summary>Whether <see cref="Run"/> passed. A check that could not run gives one message only.</summary>
+    internal static CheckStatus Judge(IReadOnlyList<string> lines) =>
+        lines.Count == 1 ? CheckStatus.NotTested
+        : lines.Any(l => l.Contains("NOT MET", StringComparison.Ordinal)) ? CheckStatus.Failed
+        : CheckStatus.Passed;
+
+    // Rounded up, so that a little over the target is not shown as on it.
+    private static long Megabytes(long bytes) => (bytes + (1024 * 1024) - 1) / (1024 * 1024);
+
+    // Notes the memory in use many times, from when it is made until Stop, and keeps the highest.
+    private sealed class MemoryWatch : IDisposable
+    {
+        private readonly ManualResetEventSlim _done = new();
+        private readonly Thread _thread;
+        private long _highest;
+
+        public MemoryWatch()
+        {
+            Note();
+            _thread = new Thread(() =>
+            {
+                while (!_done.Wait(50))
+                {
+                    Note();
+                }
+            }) { IsBackground = true };
+            _thread.Start();
+        }
+
+        public long Stop()
+        {
+            _done.Set();
+            _thread.Join();
+            Note();
+            return _highest;
+        }
+
+        public void Dispose()
+        {
+            _done.Set();
+            _thread.Join();
+            _done.Dispose();
+        }
+
+        private void Note()
+        {
+            using var me = Process.GetCurrentProcess();
+            _highest = Math.Max(_highest, me.WorkingSet64);
         }
     }
 
@@ -107,7 +170,7 @@ internal static class SpeedCheck
         ]);
     }
 
-    private static string Processor()
+    internal static string Processor()
     {
         if (OperatingSystem.IsWindows())
         {
