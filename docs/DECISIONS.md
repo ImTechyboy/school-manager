@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-20
+**Last updated:** 24 December 2026, with DEC-21
 
 ## Confirmed answers: Batch 1
 
@@ -245,6 +245,12 @@ Technical decisions by the Senior Developer, 24 December 2026, answering the QA 
 - **Payment buttons:** at least 120 wide at 1366 x 720. At least 100 wide at 125% scaling and in smaller windows. They always stay on one row.
 - **TEST-014:** the automatic pictures and layout check on GitHub's Windows machine are enough for TASK-004 to pass. A person must still look on both real test PCs before TASK-008, the Stage 0 gate, can pass. The same applies to High Contrast, the keyboard and the window buttons.
 - **P3 bugs** from TASK-004 are fixed in its own pull request, because later screens copy this one.
+
+### DEC-21: The menu opens over the page in narrow windows (BUG-022)
+Decided by the Product Owner, 24 December 2026.
+- When the window is narrower than 1200 units, the menu button opens the sidebar over the page. The details are in UI_GUIDE.md section 2.
+- This is built in TASK-016 with TEST-200. BUG-023 (the window must fit the screen it opens on, not only the main one) is fixed there too. There are now 200 tests.
+- The Product Owner agreed that TASK-004 may be merged with BUG-022 (P2) and BUG-023 (P3) open. They affect only the Stage 0 sample screen, which schools never receive.
 
 ## Fee rules requested in the Batch 2 review
 

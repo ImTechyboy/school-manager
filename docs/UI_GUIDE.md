@@ -17,6 +17,7 @@
 - The smallest window is **1080 x 560** units (DEC-20). A 1366 x 768 screen at 125% scaling has only about 1093 x 566 units free above the taskbar, so the window must be able to shrink to that. Larger windows give extra width to tables, not to forms. Forms stay at most 960 wide.
 - Screens must also work at 125% scaling, on a 1366 x 768 screen.
 - **Folding:** when the window is narrower than 1200 units, the sidebar folds by itself. At 1200 or wider, it goes back to what the user chose.
+- **The menu button when narrower than 1200 (DEC-21):** it opens the full sidebar, 204 wide, **over** the page. The page does not move or get narrower. Choosing a page, Esc, clicking outside, or the button again closes it. Keyboard focus moves into the menu when it opens, and back to the button when it closes. This does not change the user's saved choice for wide windows.
 - **Short windows:** below 720 high, the page content scrolls, and so does the upper menu group. The top bar, the footer and the lower menu group stay in place.
 - The window never opens larger than the free area of the screen it is on, and a maximised window uses that screen's size, not the main screen's.
 
@@ -191,7 +192,7 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 | Ctrl+P | Print |
 | Alt+F | Collect Fee, from anywhere |
 | Ctrl+L | Lock |
-| Esc | Close the drawer, pop-up or search |
+| Esc | Close the drawer, pop-up, search or opened menu |
 | Tab, Shift+Tab | Next and previous box, in reading order |
 | Enter | Next box in a form. Presses the button when one is focused. It never saves money by accident |
 | Up, Down | Move in tables and lists |

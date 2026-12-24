@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 199 tests, in 4 stages.
+**Size:** 79 tickets and 200 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 27 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 115 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 116 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -62,7 +62,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-001 | Solution skeleton and build rules | 0 | P0 | Nothing | Done |
 | TASK-002 | Open the locked database correctly | 0 | P0 | TASK-001 | Done |
 | TASK-003 | Protect and recover the data key | 0 | P0 | TASK-002 | Done |
-| TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | Doing |
+| TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | Done |
 | TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | To do |
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | To do |
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | To do |
@@ -387,7 +387,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Checks a person must judge (printing, looks) ask a yes or no question and allow a note.
 3. Add "Save key test" and "Open key test", to try the Recovery Key on the second PC.
 4. The start-up check opens and closes the app 20 times.
-5. Add yes or no questions for the Collect Fee sample: Light and Dark, 100% and 125% scaling, High Contrast, the Tab order, and minimise, maximise and close. If there are two screens, include maximising on the second one.
+5. Add yes or no questions for the Collect Fee sample: Light and Dark, 100% and 125% scaling, High Contrast, the Tab order, and minimise, maximise and close. If there are two screens, include maximising on the second one. Opening the menu in a narrow window is a known fault of the sample (BUG-022), so do not ask about it.
 6. Publish as a self-contained win-x64 folder in a zip. Nothing needs to be installed.
 7. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
 8. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
@@ -638,7 +638,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-015, TASK-013
 - **Objective:** Build the frame around every screen.
-- **Spec References:** DEC-07, DEC-14, DEC-20, UI-47, UI_GUIDE.md section 2, REQ-74
+- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, UI-47, UI_GUIDE.md section 2, REQ-74
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
@@ -648,10 +648,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
 2. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window is 1080 x 560 (DEC-20).
-3. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
-4. Allow one running copy. A second start brings the first to the front.
-5. Catch every unexpected error, log it with a short number, and show UI-47.
-6. Set up Serilog as in ARCHITECTURE.md section 4.
+3. Below 1200 units wide, the menu button opens the sidebar over the page, as in UI_GUIDE.md section 2 (DEC-21, BUG-022).
+4. Take the free area from the screen the window opens on, not the main screen (BUG-023). Do not copy this part from the Stage 0 sample.
+5. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
+6. Allow one running copy. A second start brings the first to the front.
+7. Catch every unexpected error, log it with a short number, and show UI-47.
+8. Set up Serilog as in ARCHITECTURE.md section 4.
 
 **DO NOT Touch / Out of Scope**
 - No login yet. Use a test user.
@@ -664,7 +666,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Dragging the window, snapping it, and moving it between screens with different scaling.
 
-**Required Tests / Verification for Tester Agent:** TEST-047, TEST-192, TEST-048
+**Required Tests / Verification for Tester Agent:** TEST-047, TEST-192, TEST-200, TEST-048
 
 ### TASK-017 — Login, PIN lock and password reset
 
