@@ -24,6 +24,7 @@ internal sealed record Png(int Width, int Height, int Channels, byte[] Dots)
                 height = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
                 channels = (data[8], data[9], data[12]) switch
                 {
+                    (8, 0, 0) => 1,
                     (8, 2, 0) => 3,
                     (8, 6, 0) => 4,
                     _ => throw new NotSupportedException($"PNG of depth {data[8]} and type {data[9]}"),
