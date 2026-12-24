@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-23
+**Last updated:** 24 December 2026, with DEC-24
 
 ## Confirmed answers: Batch 1
 
@@ -267,6 +267,13 @@ Decided by the Product Owner, 24 December 2026.
 - TEST-202 checks this with a stand-in for the printer. The test on a real 80mm printer stays in TASK-079, and thermal printing is marked "not yet tested" until it passes.
 - **TEST-018 now includes the approved picture,** compared at the receipt's own 203 dpi. One changed digit must make it fail (BUG-028).
 - There are now 202 tests.
+
+### DEC-24: Hand tests for speed and power cuts, and the publish error
+24 December 2026, answering the QA Tester's questions on TASK-007. The Product Owner approved the move.
+- **TEST-022 (speed on the Windows 11 PC) and TEST-023 (force-stop the virtual machine 3 times) move to TASK-008.** TASK-007 can pass without them, but **the Stage 0 gate cannot**.
+- TEST-023 also compares the last receipt number written down before each force-stop with what is found after the restart. This proves that no confirmed receipt was lost.
+- **Publish error NETSDK1152** is fixed in TASK-008. Two projects send out the same Hindi font licence file, so the Desktop project stops sending its copy. Every font licence must still be in the zip.
+- The number of tests stays at 202.
 
 ## Fee rules requested in the Batch 2 review
 

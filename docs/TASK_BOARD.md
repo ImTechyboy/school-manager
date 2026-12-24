@@ -64,8 +64,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-003 | Protect and recover the data key | 0 | P0 | TASK-002 | Done |
 | TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | Done |
 | TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Done |
-| TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | In review |
-| TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Doing |
+| TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | Done |
+| TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | In review |
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | To do |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | To do |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
@@ -350,7 +350,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-002, TASK-003
 - **Objective:** Prove that a sudden stop never leaves half a payment, and measure speed on real PCs.
-- **Spec References:** DEC-02, REQ-63, ARCHITECTURE.md sections 6, 12 and 13, SCHEMA.md section 13
+- **Spec References:** DEC-02, DEC-24, REQ-63, ARCHITECTURE.md sections 6, 12 and 13, SCHEMA.md section 13
 
 **Files to Create / Modify**
 - tools/Stage0/CrashWriter/ (small console program), tools/Stage0/CrashCheck.cs, SpeedCheck.cs, SampleData.cs
@@ -367,22 +367,24 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] 50 of 50 sudden stops leave good data, with no half receipt and no missing number.
 - [ ] Results are saved to a text file with the PC's memory and processor.
+- [ ] "Keep saving", "Check after restart" and the speed check are ready to use. The Product Owner's tests by hand, TEST-022 and TEST-023, are in TASK-008 (DEC-24).
 
 **Edge Cases to Handle**
 - Not enough disk space: stop with a plain message, and leave no huge files behind.
 
-**Required Tests / Verification for Tester Agent:** TEST-021, TEST-022, TEST-023
+**Required Tests / Verification for Tester Agent:** TEST-021
 
 ### TASK-008 — Stage 0 test app and report
 
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-004, TASK-006, TASK-007
 - **Objective:** Join the checks into one simple app that the Product Owner can run on the UTM virtual machine and the Windows 11 PC, with one report to send back.
-- **Spec References:** DEC-08, DEC-11, DEC-20, DEC-22, ARCHITECTURE.md section 13
+- **Spec References:** DEC-08, DEC-11, DEC-20, DEC-22, DEC-24, ARCHITECTURE.md section 13
 
 **Files to Create / Modify**
 - tools/Stage0/MainWindow.xaml, Checks/, ReportWriter.cs, README-STAGE0.md
 - build/publish-stage0.sh
+- src/SchoolManager.Desktop/SchoolManager.Desktop.csproj (the licence line only)
 
 **Detailed Implementation Instructions**
 1. One window with a row for each check in ARCHITECTURE.md section 13, a **Run** button, and Passed, Failed or Not tested.
@@ -392,13 +394,16 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 5. The start-up check opens and closes the app 20 times.
 6. Add yes or no questions for the Collect Fee sample: Light and Dark, 100% and 125% scaling, High Contrast, the Tab order, and minimise, maximise and close. If there are two screens, include maximising on the second one. Opening the menu in a narrow window is a known fault of the sample (BUG-022), so do not ask about it.
 7. Publish as a self-contained win-x64 folder in a zip. Nothing needs to be installed.
-8. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
-9. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
+8. First fix error NETSDK1152, which stops `dotnet publish tools/Stage0 -r win-x64 --self-contained`. The Desktop and Printing projects both send out the same `OFL-NotoSansDevanagari.txt`. In `SchoolManager.Desktop.csproj`, change `Fonts\OFL-*.txt` to `Fonts\OFL-Inter.txt`, because Printing already brings the other one. Do not switch the error off. All three licence files must still be in the published `Fonts` folder. The Senior Developer tried this change on main, and it works.
+9. Add the checks moved from TASK-007: the speed check, "Keep saving" and "Check after restart". Tell the user to write down the last receipt number before each force-stop. After the restart, ask for that number, and fail the check if fewer receipts are found.
+10. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
+11. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
 
 **DO NOT Touch / Out of Scope**
 - Do not start Stage 1 work in this ticket.
 
 **Acceptance Criteria**
+- [ ] The publish command works with no error, and all three font licences are in the zip.
 - [ ] The zip runs on Windows 10 22H2 x64 and on Windows 11 without installing anything.
 - [ ] Both reports are saved in `docs/stage0/`.
 - [ ] **Gate:** every must-pass check in ARCHITECTURE.md section 13 is Passed, or the Product Owner decides in writing what to do. An 80mm test on real paper may stay "Not tested".
@@ -406,7 +411,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - If the app does not start on Windows 10, stop. Report the exact message to the Senior Developer. Do not switch to .NET Framework without a decision.
 
-**Required Tests / Verification for Tester Agent:** TEST-024, TEST-020, TEST-017, TEST-025, TEST-026
+**Required Tests / Verification for Tester Agent:** TEST-024, TEST-022, TEST-023, TEST-020, TEST-017, TEST-025, TEST-026
 
 ## Stage 1: Setup, students, fees and daily book
 

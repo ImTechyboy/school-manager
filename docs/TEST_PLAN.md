@@ -145,9 +145,9 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-018 | TASK-006 | Print | Count the colours and the width of the picture, and compare it with the approved picture at its own 203 dpi. Then change one digit of an amount | 2 colours and 576 dots. The picture matches, and the changed digit makes the comparison fail |
 | TEST-019 | TASK-006 | Print | Draw the longest sample Hindi name and 40 lines | Nothing is cut off |
 | TEST-021 | TASK-007 | Data | Kill the program during saves, 50 times | Every receipt is whole or absent, and numbers have no gaps |
-| TEST-022 | TASK-007 | Windows | Run the speed check on the Windows 11 PC | Meets ARCHITECTURE.md section 12, and the numbers are recorded |
-| TEST-023 | TASK-007 | Manual | Force-stop the virtual machine 3 times during "Keep saving", then check after each restart | Good data every time, with no half receipt |
 | TEST-024 | TASK-008 | Windows | Run every check on Windows 10 22H2 x64 in UTM | All working checks pass. Speed is marked "does not count" |
+| TEST-022 | TASK-008 | Windows | Run the speed check on the Windows 11 PC | Meets ARCHITECTURE.md section 12, and the numbers are recorded |
+| TEST-023 | TASK-008 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then check after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
 | TEST-020 | TASK-008 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-017 | TASK-008 | Windows | Print on the HP LaserJet 1005 from the Windows 11 PC | The page is complete, at true size, with correct Hindi |
 | TEST-025 | TASK-008 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |
