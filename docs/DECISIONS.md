@@ -203,7 +203,8 @@ Suggested by the QA Tester, requested by the Product Owner and approved by the S
 - `.github/workflows/ci.yml` builds the solution and runs every automatic test on GitHub's Windows and Linux machines, for every pull request.
 - A ticket cannot pass QA until both checks are green on its latest commit.
 - It does not replace the checks on real PCs. GitHub's Windows machine is not Windows 10, has no printer, and its speed does not count. The Stage 0 gate still needs Windows 10 22H2 in UTM, and the Windows 11 PC with the HP LaserJet 1005.
-- Only the Senior Developer changes the workflow file. It holds no passwords or keys.
+- On Windows it also creates a second Windows user and runs TEST-011 as that user, with the folder permissions from DEC-17.
+- Only the Senior Developer changes the workflow file and `.github/scripts/`. It holds no passwords or keys.
 
 ### DEC-16: Data file messages and key copies
 24 December 2026. The messages were requested by the Product Owner after QA passed TASK-002 (BUG-011, BUG-012 and BUG-013). The key copy settles a conflict in ARCHITECTURE.md that the Junior Developer found.
