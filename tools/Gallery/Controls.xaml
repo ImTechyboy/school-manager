@@ -1,0 +1,133 @@
+<UserControl x:Class="SchoolManager.Gallery.Controls"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:System;assembly=System.Runtime"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common;assembly=SchoolManager.Desktop"
+             xmlns:gallery="clr-namespace:SchoolManager.Gallery"
+             Background="{DynamicResource Background}">
+    <!-- Every control in every state. Hover and focus are seen live: move the mouse or press Tab.
+         MoneyBox joins this page after TASK-009 (DEC-27). -->
+    <StackPanel Margin="16">
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Buttons" Margin="0,16,0,8" />
+            <WrapPanel>
+                <Button Style="{DynamicResource MainButton}" Content="Save and print" Margin="0,4,12,4" />
+                <Button Style="{DynamicResource MainButton}" Content="Save and print (off)" Margin="0,4,12,4" IsEnabled="False" />
+                <Button Style="{DynamicResource SecondButton}" Content="Change split" Margin="0,4,12,4" />
+                <Button Style="{DynamicResource SecondButton}" Content="Change split (off)" Margin="0,4,12,4" IsEnabled="False" />
+                <Button Style="{DynamicResource QuietButton}" Content="Cancel" Margin="0,4,12,4" />
+                <Button Style="{DynamicResource QuietButton}" Content="Cancel (off)" Margin="0,4,12,4" IsEnabled="False" />
+                <Button Style="{DynamicResource DangerButton}" Content="Cancel receipt" Margin="0,4,12,4" />
+                <Button Style="{DynamicResource DangerButton}" Content="Cancel receipt (off)" Margin="0,4,12,4" IsEnabled="False" />
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Choice buttons" Margin="0,16,0,8" />
+            <WrapPanel>
+                <RadioButton Style="{DynamicResource ChoiceButton}" GroupName="Choice" Content="Not chosen" Margin="0,4,12,4" />
+                <RadioButton Style="{DynamicResource ChoiceButton}" GroupName="Choice" Content="Chosen" Margin="0,4,12,4" IsChecked="True" />
+                <RadioButton Style="{DynamicResource ChoiceButton}" GroupName="Choice" Content="Off" Margin="0,4,12,4" IsEnabled="False" />
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Text boxes" Margin="0,16,0,8" />
+            <WrapPanel>
+                <common:FieldLabel Label="Student name" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <TextBox Style="{DynamicResource InputBox}" Text="Asha Verma" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="नाम (Hindi)" Width="320" Margin="0,0,16,12" VerticalAlignment="Top" IsOptional="True">
+                    <TextBox Style="{DynamicResource InputBox}" Text="श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Admission no." Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <TextBox Style="{DynamicResource InputBox}" Text="1042" IsEnabled="False" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Phone" Width="320" Margin="0,0,16,12" VerticalAlignment="Top" Error="Enter a 10-digit phone number.">
+                    <TextBox Style="{DynamicResource InputBox}" Text="98290" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Amount received" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <TextBox Style="{DynamicResource AmountBox}" Text="4,000" />
+                </common:FieldLabel>
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Password boxes" Margin="0,16,0,8" />
+            <WrapPanel>
+                <common:FieldLabel Label="Password" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <PasswordBox x:Name="Password" Style="{DynamicResource SecretBox}" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Password (off)" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <PasswordBox Style="{DynamicResource SecretBox}" IsEnabled="False" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Password again" Width="320" Margin="0,0,16,12" VerticalAlignment="Top" Error="The two passwords are not the same.">
+                    <PasswordBox Style="{DynamicResource SecretBox}" />
+                </common:FieldLabel>
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Lists" Margin="0,16,0,8" />
+            <WrapPanel>
+                <common:FieldLabel Label="Class" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <ComboBox Style="{DynamicResource DropDown}" SelectedIndex="0"><s:String>Class 8 A</s:String><s:String>श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी</s:String><s:String>Nursery</s:String></ComboBox>
+                </common:FieldLabel>
+                <common:FieldLabel Label="Long Hindi choice" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <ComboBox Style="{DynamicResource DropDown}" SelectedIndex="1"><s:String>Class 8 A</s:String><s:String>श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी</s:String><s:String>Nursery</s:String></ComboBox>
+                </common:FieldLabel>
+                <common:FieldLabel Label="Class (off)" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <ComboBox Style="{DynamicResource DropDown}" SelectedIndex="0" IsEnabled="False"><s:String>Class 8 A</s:String><s:String>श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी</s:String><s:String>Nursery</s:String></ComboBox>
+                </common:FieldLabel>
+                <common:FieldLabel Label="Section" Width="320" Margin="0,0,16,12" VerticalAlignment="Top" Error="Choose a class.">
+                    <ComboBox Style="{DynamicResource DropDown}" SelectedIndex="-1"><s:String>Class 8 A</s:String><s:String>श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी</s:String><s:String>Nursery</s:String></ComboBox>
+                </common:FieldLabel>
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Dates" Margin="0,16,0,8" />
+            <WrapPanel>
+                <common:FieldLabel Label="Date of birth" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <DatePicker Style="{DynamicResource DateBox}" SelectedDate="{x:Static gallery:Sample.Date}" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Joining date (off)" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <DatePicker Style="{DynamicResource DateBox}" SelectedDate="{x:Static gallery:Sample.Date}" IsEnabled="False" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Paid on" Width="320" Margin="0,0,16,12" VerticalAlignment="Top" Error="Enter a date like 24/12/2026.">
+                    <DatePicker Style="{DynamicResource DateBox}" />
+                </common:FieldLabel>
+                <Calendar Style="{DynamicResource DateCalendar}" DisplayDate="{x:Static gallery:Sample.Date}" SelectedDate="{x:Static gallery:Sample.Date}" Margin="0,0,16,12" />
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Tick boxes" Margin="0,16,0,8" />
+            <WrapPanel>
+                <CheckBox Style="{DynamicResource Tick}" Content="Not ticked" Margin="0,0,24,0" />
+                <CheckBox Style="{DynamicResource Tick}" Content="Ticked" Margin="0,0,24,0" IsChecked="True" />
+                <CheckBox Style="{DynamicResource Tick}" Content="Off" Margin="0,0,24,0" IsEnabled="False" />
+                <CheckBox Style="{DynamicResource Tick}" Content="Ticked and off" Margin="0,0,24,0" IsChecked="True" IsEnabled="False" />
+                <CheckBox Style="{DynamicResource Tick}" Content="श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी" Margin="0,0,24,0" />
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Round choices" Margin="0,16,0,8" />
+            <WrapPanel>
+                <RadioButton Style="{DynamicResource Dot}" GroupName="Dot0" Content="Not chosen" Margin="0,0,24,0" />
+                <RadioButton Style="{DynamicResource Dot}" GroupName="Dot1" Content="Chosen" Margin="0,0,24,0" IsChecked="True" />
+                <RadioButton Style="{DynamicResource Dot}" GroupName="Dot2" Content="Off" Margin="0,0,24,0" IsEnabled="False" />
+                <RadioButton Style="{DynamicResource Dot}" GroupName="Dot3" Content="Chosen and off" Margin="0,0,24,0" IsChecked="True" IsEnabled="False" />
+                <RadioButton Style="{DynamicResource Dot}" GroupName="Dot4" Content="श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी" Margin="0,0,24,0" />
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Payment choice" Margin="0,16,0,8" />
+            <WrapPanel>
+                <common:SegmentedChoice x:Name="PaidBy" AutomationProperties.Name="Paid by" Width="640" SelectedIndex="0" Margin="0,0,16,8"><s:String>Cash</s:String><s:String>UPI</s:String><s:String>Cheque</s:String><s:String>Card</s:String><s:String>Bank</s:String></common:SegmentedChoice>
+                <common:SegmentedChoice x:Name="PaidByOff" AutomationProperties.Name="Paid by" Width="640" SelectedIndex="0" Margin="0,0,16,8" IsEnabled="False"><s:String>Cash</s:String><s:String>UPI</s:String><s:String>Cheque</s:String><s:String>Card</s:String><s:String>Bank</s:String></common:SegmentedChoice>
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Status pills" Margin="0,16,0,8" />
+            <WrapPanel>
+                <common:StatusPill Kind="Success" Content="Paid" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Success" Content="Present" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Success" Content="Cleared" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Success" Content="Pass" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Warning" Content="Part paid" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Warning" Content="Late" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Warning" Content="Half day" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Warning" Content="Pending" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Danger" Content="Overdue" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Danger" Content="Absent" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Danger" Content="Bounced" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Danger" Content="Fail" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Info" Content="Not due yet" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Info" Content="Leave" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Info" Content="Holiday" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Info" Content="Draft" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Neutral" Content="Cancelled" Margin="0,4,8,4" />
+                <common:StatusPill Kind="Neutral" Content="Left" Margin="0,4,8,4" />
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Messages" Margin="0,16,0,8" />
+            <common:MessageBar Kind="Success" Text="Receipt 2026-27/0148 is saved." Margin="0,0,0,8" />
+            <common:MessageBar Kind="Problem" Text="The receipt could not be saved. Your data is safe. Try again." Margin="0,0,0,8" />
+            <common:MessageBar Kind="Success" Text="श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी श्रीमती सुनीता कुमारी शर्मा विद्यालय के वार्षिक शुल्क की लंबी जानकारी" Margin="0,0,0,8" />
+    </StackPanel>
+</UserControl>

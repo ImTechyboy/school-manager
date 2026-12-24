@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:common="clr-namespace:SchoolManager.Desktop.Common">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/SchoolManager.Desktop;component/Theme/Icons.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- UI_GUIDE.md section 6: the label is above the box and the error is under it. -->
+    <Style TargetType="common:FieldLabel">
+        <Setter Property="FontFamily" Value="{DynamicResource AppFont}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="common:FieldLabel">
+                    <StackPanel>
+                        <TextBlock Text="{TemplateBinding LabelText}" FontSize="13" Margin="0,0,0,4"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" />
+                        <ContentPresenter />
+                        <DockPanel x:Name="Problem" Margin="0,4,0,0">
+                            <Path DockPanel.Dock="Left" Width="18" Height="18" Data="{StaticResource IconExclamation}"
+                                  Stroke="{DynamicResource Danger}" StrokeThickness="1.8" Margin="0,0,4,0" VerticalAlignment="Top" />
+                            <TextBlock Text="{TemplateBinding ShownError}" FontSize="13" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Danger}" />
+                        </DockPanel>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ShownError" Value="">
+                            <Setter TargetName="Problem" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

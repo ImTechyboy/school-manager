@@ -25,6 +25,12 @@
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Primary}" />
                             <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                            <Setter TargetName="Box" Property="Background" Value="{DynamicResource SurfaceAlt}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Edge}" />
+                            <Setter TargetName="Mark" Property="Stroke" Value="{DynamicResource TextMuted}" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

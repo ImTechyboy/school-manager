@@ -84,6 +84,12 @@
     <Style x:Key="DangerButton" TargetType="ButtonBase" BasedOn="{StaticResource ButtonBaseStyle}">
         <Setter Property="Background" Value="{DynamicResource Danger}" />
         <Setter Property="Foreground" Value="{DynamicResource OnDanger}" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- One choice in a group, for example Paid by. Use on RadioButton. -->
@@ -99,6 +105,11 @@
                 <Setter Property="Foreground" Value="{DynamicResource OnSelected}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource Primary}" />
                 <Setter Property="BorderThickness" Value="2" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Edge}" />
             </Trigger>
         </Style.Triggers>
     </Style>
