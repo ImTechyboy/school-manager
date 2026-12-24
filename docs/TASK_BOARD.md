@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 192 tests, in 4 stages.
+**Size:** 79 tickets and 196 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 26 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 109 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 113 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -220,7 +220,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-002
 - **Objective:** Store the data key so Windows opens it silently, and so the backup password or Recovery Key can bring it back.
-- **Spec References:** DEC-09, RULE-21, RULE-41, ARCHITECTURE.md section 6
+- **Spec References:** DEC-09, DEC-16, RULE-21, RULE-41, ARCHITECTURE.md section 6
 
 **Files to Create / Modify**
 - src/SchoolManager.Data/Keys/KeyStore.cs, WrappedKey.cs, RecoveryKey.cs, IKeyProtector.cs, DpapiProtector.cs
@@ -231,6 +231,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Password and Recovery Key copies use PBKDF2-SHA256 with 600,000 rounds and a random 16-byte salt, then AES-256-GCM with a random 12-byte nonce. Store the version, salt, rounds, nonce, tag and result as JSON.
 3. The Recovery Key is 20 random bytes shown as 8 groups of 4 characters from these 32: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. When typed, O is read as 0, and I and L as 1. Spaces and dashes are ignored.
 4. Save key files by writing a temporary file and renaming it.
+5. Keep the password copy on the PC in `password.json`, beside the Recovery Key copy (DEC-16).
+6. Accept only 600,000 rounds. Any other number means the file is damaged, so a changed file can never freeze the app.
 
 **DO NOT Touch / Out of Scope**
 - No screens. No backup files.
@@ -240,8 +242,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - [ ] Changing one character in a stored key file makes it fail safely with a plain message.
 
 **Edge Cases to Handle**
-- Key file missing or damaged: offer the backup password or Recovery Key.
-- Wrong password: "That password is not right." No hint about what was close.
+- Key file missing: "The saved key was not found. Enter the backup password or Recovery Key." Unreadable or wrong shape: "The saved key is damaged. Enter the backup password or Recovery Key."
+- Wrong password: "That password is not right." Wrong Recovery Key: "That Recovery Key is not right." No hint about what was close.
+- A changed salt, nonce, tag or result looks the same as a wrong password, so it gives the "not right" message. This is accepted. Do not add a checksum.
 
 **Required Tests / Verification for Tester Agent:** TEST-008, TEST-009, TEST-010, TEST-011
 
@@ -469,35 +472,42 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-009, TASK-010
 - **Objective:** Build the shared parts of every action: one transaction, one history row, one permission check.
-- **Spec References:** DEC-01, REQ-13, REQ-18, RULE-42, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
+- **Spec References:** DEC-01, DEC-16, REQ-13, REQ-18, RULE-42, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Common/ (Result, AppError, IClock, IUnitOfWork, CurrentUser, ISettings)
 - Security/Permission.cs, RolePermissions.cs
-- src/SchoolManager.Data/Connection/UnitOfWork.cs, NumberSeries.cs
+- src/SchoolManager.Data/Connection/UnitOfWork.cs, NumberSeries.cs, DbConnectionFactory.cs
+- tests/SchoolManager.Data.Tests/DbConnectionQaTests.cs
 - Repositories/AuditRepository.cs, SettingsRepository.cs
 
 **Detailed Implementation Instructions**
 1. `UnitOfWork` starts with `BEGIN IMMEDIATE`, and undoes everything unless `Commit` is called.
 2. Turn every `DatabaseException` from TASK-002 into a `Result` error with the same plain message, in one place.
-3. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
-4. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
-5. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
-6. `Settings` gives typed values and checks the allowed range.
+3. Finish the data file messages in ARCHITECTURE.md section 6, word for word. Add SQLite errors 10, 13 and 14, and change error 11 to the damaged message.
+4. For the school's own `school.db`, an empty file or an impossible size gives the damaged message. Keep "This file is not a School Manager database." for a file the user picked.
+5. If the first creation fails, delete the new file and its `-wal` and `-shm` files only if this call created them. Then give the message for the original problem.
+6. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
+7. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
+8. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
+9. `Settings` gives typed values and checks the allowed range.
 
 **DO NOT Touch / Out of Scope**
 - No screens.
 
 **Acceptance Criteria**
+- [ ] The QA Tester's three tests from PR 2 (`DbConnectionQaTests.cs`) are added and pass.
 - [ ] An action without a permission makes a test fail.
 - [ ] The Principal has every permission the Admin has.
 - [ ] The Admin has no permission that creates, edits, cancels or approves money.
 
 **Edge Cases to Handle**
+- A file that was there before a failed creation is never deleted, even if it is empty.
+- When the disk fills during a save, the whole save is undone and older records are unchanged.
 - Two saves at once never get the same number.
 - Passwords, PINs, codes and keys are removed from history values by name, and a test proves it.
 
-**Required Tests / Verification for Tester Agent:** TEST-033, TEST-034, TEST-035, TEST-036
+**Required Tests / Verification for Tester Agent:** TEST-033, TEST-034, TEST-035, TEST-036, TEST-193, TEST-194, TEST-195, TEST-196
 
 ### TASK-012 — Make and restore backups
 
