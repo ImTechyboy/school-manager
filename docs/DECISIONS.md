@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-13
+**Last updated:** 24 December 2026, with DEC-14
 
 ## Confirmed answers: Batch 1
 
@@ -191,6 +191,12 @@ Technical decision by the Senior Developer, 24 December 2026, after a question f
 - Hex colours are allowed in the Desktop `Theme/` folder, and in the one file `src/SchoolManager.Printing/Common/PrintTheme.cs`. Everywhere else they fail the build.
 - **Why:** printed pages are always black text on white, and never follow Light or Dark. Printing also may not refer to Desktop, so it needs its own small list.
 - Other printing files use the names in `PrintTheme`, never a hex value.
+
+### DEC-14: Stricter automatic checks after the first QA review
+24 December 2026. The QA Tester failed TASK-001, and the Product Owner sent the fixes. The two extra money folders were approved by Gemini Helium, as reported by the Product Owner.
+- **Money code:** the rule covers every folder named `Money/`, `Fees/`, `Payroll/`, `DailyBook/` and `Transport/`. It refuses `double`, `float`, `decimal`, fraction numbers such as 1.18, and conversions to those types.
+- **SQLite packages:** only `Microsoft.Data.Sqlite.Core`, `SQLite3MC.PCLRaw.bundle`, `SQLite3MC.PCLRaw.lib`, `SQLite3MC.PCLRaw.provider` and `SQLitePCLRaw.core` are allowed. Any other SQLite package fails the build until the Senior Developer approves it. This replaces the earlier note that every `SQLitePCLRaw.provider.` part is allowed.
+- **Window size:** the main window must fit a 1366x768 screen at 125% scaling. This is done in TASK-016, with one new test, TEST-192. There are now 192 tests. Older test numbers never change.
 
 ## Fee rules requested in the Batch 2 review
 

@@ -50,7 +50,7 @@ Versions live only in `Directory.Packages.props`. A ticket may not add or update
 | Inno Setup | 7.1.0 | Installer |
 | Inter, Noto Sans, Noto Sans Devanagari | Files in the app | Fonts, Open Font License |
 
-- Never use `Microsoft.Data.Sqlite`, or any package whose name starts with `SQLitePCLRaw.bundle_` or `SQLitePCLRaw.lib.`. They bring a second, conflicting copy of SQLite. A structure test reads the full package list, including indirect packages, and fails the build if one appears.
+- Never use `Microsoft.Data.Sqlite`, or any package whose name starts with `SQLitePCLRaw.bundle_` or `SQLitePCLRaw.lib.`. They bring a second, conflicting copy of SQLite. The only SQLite packages allowed are `Microsoft.Data.Sqlite.Core`, `SQLite3MC.PCLRaw.bundle`, `SQLite3MC.PCLRaw.lib`, `SQLite3MC.PCLRaw.provider` and `SQLitePCLRaw.core` (DEC-14). A structure test reads the full package list, including indirect packages, and fails the build if any other appears.
 - `SQLite3MC` uses its own format (sqleet) unless told otherwise. `DbConnectionFactory` is the only place that opens a connection. It always sends `PRAGMA cipher = 'sqlcipher'` and `PRAGMA legacy = 4` before the key (SCHEMA.md, section 3).
 - The .NET parts can take security updates within 10.0.x. Everything else stays fixed until a ticket tests a new version.
 
@@ -335,7 +335,7 @@ If .NET 10 fails on Windows 10, stop and bring the result to the Product Owner. 
 - Domain: every worked example in BUSINESS_RULES.md, plus 100,000 random payment splits.
 - Data: the database script, every trigger, upgrades from older versions, backup and restore, and killing the app during a save.
 - Printing: pages are compared with approved pictures, including Hindi.
-- Structure: project rules in section 3, no hex colours outside the Desktop `Theme/` folder and the one file `src/SchoolManager.Printing/Common/PrintTheme.cs` (DEC-13), and no `double` or `float` in money code.
+- Structure: project rules in section 3, no hex colours outside the Desktop `Theme/` folder and the one file `src/SchoolManager.Printing/Common/PrintTheme.cs` (DEC-13), and no `double`, `float` or `decimal`, no fraction numbers such as 1.18, and no `Convert.ToDouble`, `ToSingle` or `ToDecimal` in any folder named `Money/`, `Fees/`, `Payroll/`, `DailyBook/` and `Transport/` (DEC-14). This is a text search, so the QA Tester still reads money code by eye.
 - Screens: log in, collect a fee, cancel a receipt, mark attendance, back up and restore.
 
 The coder's cloud computer can compile everything and run the Domain, Application, Data and Printing tests. Screen tests need Windows.

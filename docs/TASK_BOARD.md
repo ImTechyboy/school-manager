@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 191 tests, in 4 stages.
+**Size:** 79 tickets and 192 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 26 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 108 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 109 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -146,7 +146,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** Nothing
 - **Objective:** Create the empty solution with every project, pinned versions and automatic rule checks, so later tickets have a safe place to work.
-- **Spec References:** DEC-13, DEC-08, DEC-10, ARCHITECTURE.md sections 2, 3 and 14
+- **Spec References:** DEC-13, DEC-14, DEC-08, DEC-10, ARCHITECTURE.md sections 2, 3 and 14
 
 **Files to Create / Modify**
 - SchoolManager.sln
@@ -163,7 +163,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Create the 7 source and 6 test projects with the exact names and references in ARCHITECTURE.md section 3. Desktop and Attendance.Helper target `net10.0-windows`. The rest target `net10.0`.
 2. In `Directory.Build.props` set nullable on, warnings as errors, invariant culture off, and `EnableWindowsTargeting` true so the solution compiles on Linux.
 3. Put every version from ARCHITECTURE.md section 2 in `Directory.Packages.props` with central package management and transitive pinning. No project file may contain a version.
-4. Write the structure tests: project references match the table, no forbidden SQLite package appears in any `project.assets.json`, no hex colour outside the Desktop `Theme/` folder and the exact file `src/SchoolManager.Printing/Common/PrintTheme.cs`, and no `double`, `float` or `decimal` in files under `Money/`, `Fees/` or `Payroll/`.
+4. Write the structure tests: project references match the table, no forbidden SQLite package appears in any `project.assets.json`, no hex colour outside the Desktop `Theme/` folder and the exact file `src/SchoolManager.Printing/Common/PrintTheme.cs`, and the money code rule in ARCHITECTURE.md section 14 for every folder named `Money/`, `Fees/`, `Payroll/`, `DailyBook/` and `Transport/`. Also check that in Desktop only `App.xaml.cs` uses Data or Printing.
 5. Desktop shows one empty window titled "School Manager".
 
 **DO NOT Touch / Out of Scope**
@@ -174,8 +174,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - [ ] Adding a wrong project reference, a forbidden package or a hex colour makes a test fail. Show this once in the hand-over note, then remove it.
 
 **Edge Cases to Handle**
-- `SQLite3MC.PCLRaw.bundle` brings its own parts whose names start with `SQLite3MC.`. Those are allowed. Names starting with `SQLitePCLRaw.bundle_` or `SQLitePCLRaw.lib.` are not.
-- `SQLitePCLRaw.core` and `SQLitePCLRaw.provider.` parts are allowed.
+- The only SQLite packages allowed are `Microsoft.Data.Sqlite.Core`, `SQLite3MC.PCLRaw.bundle`, `SQLite3MC.PCLRaw.lib`, `SQLite3MC.PCLRaw.provider` and `SQLitePCLRaw.core`. Any other SQLite package fails, even an unknown one.
+- Ordinary code passes: `items.Single()`, and text such as "Receipt #1001".
 
 **Required Tests / Verification for Tester Agent:** TEST-001, TEST-002, TEST-003
 
@@ -616,7 +616,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-015, TASK-013
 - **Objective:** Build the frame around every screen.
-- **Spec References:** DEC-07, UI-47, UI_GUIDE.md section 2, REQ-74
+- **Spec References:** DEC-07, DEC-14, UI-47, UI_GUIDE.md section 2, REQ-74
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
@@ -625,22 +625,24 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
-2. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
-3. Allow one running copy. A second start brings the first to the front.
-4. Catch every unexpected error, log it with a short number, and show UI-47.
-5. Set up Serilog as in ARCHITECTURE.md section 4.
+2. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001.
+3. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
+4. Allow one running copy. A second start brings the first to the front.
+5. Catch every unexpected error, log it with a short number, and show UI-47.
+6. Set up Serilog as in ARCHITECTURE.md section 4.
 
 **DO NOT Touch / Out of Scope**
 - No login yet. Use a test user.
 
 **Acceptance Criteria**
 - [ ] At 1366 x 720 every menu item is visible without scrolling.
+- [ ] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar, and the sidebar is folded.
 - [ ] A forced error shows UI-47, and the log holds no personal details.
 
 **Edge Cases to Handle**
 - Dragging the window, snapping it, and moving it between screens with different scaling.
 
-**Required Tests / Verification for Tester Agent:** TEST-047, TEST-048
+**Required Tests / Verification for Tester Agent:** TEST-047, TEST-192, TEST-048
 
 ### TASK-017 — Login, PIN lock and password reset
 

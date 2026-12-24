@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 191 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 192 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -11,7 +11,7 @@
 | Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 80 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 15 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 35 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 36 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -176,6 +176,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-045 | TASK-015 | Windows | Open each state of ListPage | The words match UI_GUIDE.md section 7 |
 | TEST-046 | TASK-015 | Auto | Approve with a clerk, an admin and a principal | Only the principal is accepted for money |
 | TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
+| TEST-192 | TASK-016 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
 | TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
 | TEST-049 | TASK-017 | Auto | Enter 5 wrong PINs, then 5 wrong passwords | The PIN stops working, then the wait starts and doubles |
 | TEST-050 | TASK-017 | Data | Use a reset code twice | The second try is refused |
