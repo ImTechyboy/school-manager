@@ -1,0 +1,80 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Status pills, UI_GUIDE.md section 6: a soft tint, an icon and a word, so colour is never the only sign.
+         Use: <ContentControl Style="{DynamicResource PillPaid}" Content="Paid" />
+         The icons are original line drawings, 18 wide with a 1.8 stroke. -->
+    <ControlTemplate x:Key="PillShape" TargetType="ContentControl">
+        <Border Background="{TemplateBinding Background}" CornerRadius="12" Padding="6,2,10,2">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="18" Height="18" Data="{TemplateBinding Tag}" Stroke="{TemplateBinding Foreground}"
+                      StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" />
+                <ContentPresenter Margin="4,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+    </ControlTemplate>
+
+    <Style x:Key="PillBase" TargetType="ContentControl">
+        <Setter Property="FontFamily" Value="{DynamicResource AppFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template" Value="{StaticResource PillShape}" />
+    </Style>
+
+    <!-- Paid, Present, Cleared, Pass -->
+    <Style x:Key="PillPaid" TargetType="ContentControl" BasedOn="{StaticResource PillBase}">
+        <Setter Property="Foreground" Value="{DynamicResource Success}" />
+        <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+        <Setter Property="Tag">
+            <Setter.Value>
+                <Geometry>M 4,9 L 8,13 L 14,5</Geometry>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Part paid, Late, Half day, Pending -->
+    <Style x:Key="PillPartPaid" TargetType="ContentControl" BasedOn="{StaticResource PillBase}">
+        <Setter Property="Foreground" Value="{DynamicResource Warning}" />
+        <Setter Property="Background" Value="{DynamicResource WarningSoft}" />
+        <Setter Property="Tag">
+            <Setter.Value>
+                <Geometry>M 9,2 A 7,7 0 1 1 8.99,2 M 9,5 L 9,9 L 12,11</Geometry>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Overdue, Absent, Bounced, Fail -->
+    <Style x:Key="PillOverdue" TargetType="ContentControl" BasedOn="{StaticResource PillBase}">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+        <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+        <Setter Property="Tag">
+            <Setter.Value>
+                <Geometry>M 9,2 A 7,7 0 1 1 8.99,2 M 9,5 L 9,10 M 9,12.8 L 9,13</Geometry>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Not due yet, Leave, Holiday, Draft -->
+    <Style x:Key="PillNotDue" TargetType="ContentControl" BasedOn="{StaticResource PillBase}">
+        <Setter Property="Foreground" Value="{DynamicResource Info}" />
+        <Setter Property="Background" Value="{DynamicResource InfoSoft}" />
+        <Setter Property="Tag">
+            <Setter.Value>
+                <Geometry>M 9,7 A 2,2 0 1 1 8.99,7</Geometry>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Cancelled, Left -->
+    <Style x:Key="PillCancelled" TargetType="ContentControl" BasedOn="{StaticResource PillBase}">
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+        <Setter Property="Tag">
+            <Setter.Value>
+                <Geometry>M 4,9 L 14,9</Geometry>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

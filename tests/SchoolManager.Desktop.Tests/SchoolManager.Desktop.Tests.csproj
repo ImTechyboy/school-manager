@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
-    <!-- No tests yet. Remove this line with the first test: exit code 8 means "zero tests ran". -->
+    <!-- Screen tests need Windows, so on Linux they are all skipped: exit code 8 means "zero tests ran". -->
     <TestingPlatformCommandLineArguments>--ignore-exit-code 8</TestingPlatformCommandLineArguments>
   </PropertyGroup>
   <ItemGroup>
