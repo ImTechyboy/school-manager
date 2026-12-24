@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 201 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 202 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 86 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
-| Print | 16 | Compares pages with approved pictures | Anywhere, on every build |
+| Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 38 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
 
@@ -142,7 +142,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-014 | TASK-004 | Windows | Take pictures at 1366x768 in Light and Dark, at 100% and 125%. GitHub does this for TASK-004, and a person repeats it for TASK-008 (DEC-20) | Nothing is cut off and Hindi marks are whole |
 | TEST-015 | TASK-005 | Print | Compare the made page with the approved picture at 200 dpi, then change one digit of an amount | They match, and the changed page does not |
 | TEST-016 | TASK-005 | Print | Read the text back from the PDF with the test's own reader. Browsers may miss some joined Hindi words, which is accepted (DEC-22) | The Hindi words are found |
-| TEST-018 | TASK-006 | Print | Count the colours and the width of the picture | 2 colours, 576 dots |
+| TEST-018 | TASK-006 | Print | Count the colours and the width of the picture, and compare it with the approved picture at its own 203 dpi. Then change one digit of an amount | 2 colours and 576 dots. The picture matches, and the changed digit makes the comparison fail |
 | TEST-019 | TASK-006 | Print | Draw the longest sample Hindi name and 40 lines | Nothing is cut off |
 | TEST-021 | TASK-007 | Data | Kill the program during saves, 50 times | Every receipt is whole or absent, and numbers have no gaps |
 | TEST-022 | TASK-007 | Windows | Run the speed check on the Windows 11 PC | Meets ARCHITECTURE.md section 12, and the numbers are recorded |
@@ -196,6 +196,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-056 | TASK-020 | Data | Set up Nursery to Class 12 with streams | Saved, and shown in the right order |
 | TEST-057 | TASK-021 | Auto | Change every setting as every role, with good and bad values | Only allowed changes are saved |
 | TEST-058 | TASK-021 | Data | Add a holiday that covers marked days | The app asks first and keeps the marks |
+| TEST-202 | TASK-021 | Print | Send a short and a very long 80mm picture to a stand-in 80mm printer, then to one set to A4, then print an A4 page | The picture goes out 72 mm wide with no dot lost and no grey, the A4 printer is refused with a plain message, and the A4 page is unchanged |
 | TEST-059 | TASK-022 | Auto | Make monthly due dates on day 31 for a full year | Every month has one correct date, including February |
 | TEST-060 | TASK-022 | Data | Copy last year's amounts, then change one class | Only that class changes |
 | TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |

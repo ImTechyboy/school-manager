@@ -303,6 +303,7 @@ V view, C create, E edit, X cancel, A approve, O export or print. A dash means n
 - QuestPDF makes every page. The fonts are inside the app, and PC fonts are switched off, so output is the same on every PC.
 - **A4:** save as PDF, or draw each page as a picture at 300 dpi and send it through the Windows print system.
 - **80mm:** draw a 576-dot picture at 203 dpi, turn it into pure black and white, and send it through the printer's Windows driver.
+- **Sending to an 80mm printer (TASK-021, DEC-23):** the caller says whether a job is A4 or 80mm. For 80mm, the driver's paper must be about 80 mm wide with at least 72 mm that can be printed. The picture starts at the left edge of that area and is drawn 72 mm wide. At 203 dpi, each dot of the picture is one dot of the printer, with no smoothing. The page is as long as the receipt if the driver allows it. If not, it continues on the next page, cut at a blank row.
 - Printing starts only after the receipt is saved. A printing failure never affects the saved record.
 - Checked on 24 December 2026 on Linux: joined Hindi letters came out correctly in the PDF and in the 80mm picture.
 
@@ -362,7 +363,7 @@ If .NET 10 fails on Windows 10, stop and bring the result to the Product Owner. 
 
 - Domain: every worked example in BUSINESS_RULES.md, plus 100,000 random payment splits.
 - Data: the database script, every trigger, upgrades from older versions, backup and restore, and killing the app during a save.
-- Printing: pages are compared with approved pictures at 200 dpi or more, including Hindi. Changing any one digit of an amount must make the comparison fail (DEC-22).
+- Printing: pages are compared with approved pictures at 200 dpi or more, including Hindi. The 80mm picture is compared dot for dot at its own 203 dpi. Changing any one digit of an amount must make the comparison fail (DEC-22, DEC-23).
 - Structure: project rules in section 3, no hex colours outside the Desktop `Theme/` folder and the one file `src/SchoolManager.Printing/Common/PrintTheme.cs` (DEC-13), and no `double`, `float` or `decimal`, no fraction numbers such as 1.18, and no `Convert.ToDouble`, `ToSingle` or `ToDecimal` in any folder named `Money/`, `Fees/`, `Payroll/`, `DailyBook/` and `Transport/` (DEC-14). This is a text search, so the QA Tester still reads money code by eye.
 - Screens: log in, collect a fee, cancel a receipt, mark attendance, back up and restore.
 

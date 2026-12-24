@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 201 tests, in 4 stages.
+**Size:** 79 tickets and 202 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 27 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 117 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 118 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -63,9 +63,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-002 | Open the locked database correctly | 0 | P0 | TASK-001 | Done |
 | TASK-003 | Protect and recover the data key | 0 | P0 | TASK-002 | Done |
 | TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | Done |
-| TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Doing |
-| TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | To do |
-| TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | To do |
+| TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Done |
+| TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | In review |
+| TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Doing |
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | To do |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | To do |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
@@ -320,11 +320,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-005
 - **Objective:** Make the 80mm receipt as a pure black and white picture that any thermal printer driver can print.
-- **Spec References:** DEC-03, DEC-22, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
+- **Spec References:** DEC-03, DEC-22, DEC-23, UI_GUIDE.md section 10, ARCHITECTURE.md sections 9 and 14
 
 **Files to Create / Modify**
 - src/SchoolManager.Printing/Receipts/SampleReceiptThermal.cs, src/SchoolManager.Printing/Common/BlackWhite.cs
-- tests/SchoolManager.Printing.Tests/ThermalTests.cs
+- tests/SchoolManager.Printing.Tests/ThermalTests.cs, tests/SchoolManager.Printing.Tests/Approved/receipt-80mm.png
 
 **Detailed Implementation Instructions**
 1. Draw a 72 mm wide page with the height of its content, at 203 dpi, exactly 576 dots wide.
@@ -333,9 +333,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **DO NOT Touch / Out of Scope**
 - No direct printer commands (ESC/POS). Everything goes through the Windows driver.
+- Sending the picture to a real 80mm printer is in TASK-021 (DEC-23).
 
 **Acceptance Criteria**
 - [ ] The picture is 576 dots wide and has only two colours.
+- [ ] The picture matches the approved picture, and one changed digit makes the test fail (DEC-23).
 - [ ] On the A4 page sent to the printer, the picture is 72 mm across, give or take 1 mm. The ruler test on paper is TEST-020 in TASK-008 (DEC-22).
 
 **Edge Cases to Handle**
@@ -784,30 +786,34 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-020, TASK-005, TASK-006
 - **Objective:** Build the settings frame and the general sections.
-- **Spec References:** UI-42, REQ-05, REQ-46, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+- **Spec References:** DEC-23, UI-42, REQ-05, REQ-38, REQ-46, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI42_Settings/
 - src/SchoolManager.Application/Settings/SchoolActions.cs, HolidayActions.cs, PcSettings.cs
+- src/SchoolManager.Printing/Common/IPrinterService.cs, PrinterService.cs, WindowsPrintSystem.cs
+- tests/SchoolManager.Printing.Tests/
 
 **Detailed Implementation Instructions**
 1. Build the School, Calendar and holidays, Security and Printing sections.
 2. Make logos small enough for TBL-07 when they are added.
 3. Keep the printer and layout in `pc.json`, not in the database.
 4. Write every change to the history with the old and new value.
+5. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
 
 **DO NOT Touch / Out of Scope**
-- Fee settings have their own ticket.
+- Fee settings have their own ticket. The real receipts are in TASK-031.
 
 **Acceptance Criteria**
 - [ ] An admin can change only the settings marked A.
-- [ ] "Print a test page" works for A4 and 80mm.
+- [ ] "Print a test page" works for A4 and 80mm. Until an 80mm printer is bought, the 80mm part is proved with a stand-in for the printer, and the Handoff Report says so.
 
 **Edge Cases to Handle**
 - A renamed or removed printer asks the user to choose again.
+- The chosen printer has the wrong paper for the chosen layout. Nothing is printed, and a plain message says which paper to choose.
 - A logo that is too large, or not a picture, is refused with a plain message.
 
-**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058
+**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058, TEST-202
 
 ### TASK-022 — Fee types and class amounts
 
@@ -1086,7 +1092,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 5. Add DUPLICATE, CANCELLED, PRACTICE and "Subject to cheque clearance" where they apply.
 
 **DO NOT Touch / Out of Scope**
-- No new fields beyond UI_GUIDE.md.
+- No new fields beyond UI_GUIDE.md. Print through the service from TASK-005 and TASK-021, without changing it.
 
 **Acceptance Criteria**
 - [ ] A reprint made after the student's name changes still shows the old name, with DUPLICATE.

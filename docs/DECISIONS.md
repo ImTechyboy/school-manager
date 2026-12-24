@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-22
+**Last updated:** 24 December 2026, with DEC-23
 
 ## Confirmed answers: Batch 1
 
@@ -259,6 +259,14 @@ Decided by the Product Owner, 24 December 2026.
 - **BUG-026 (long fee names)** is fixed in TASK-031, where the real receipt is built, with TEST-201. It does not hold up the Stage 0 gate.
 - **Approved pictures** are compared at 200 dpi or more, because at 100 dpi a 3 changed to an 8 was missed (BUG-024).
 - There are now 201 tests.
+
+### DEC-23: Sending receipts to an 80mm printer
+24 December 2026, answering the QA Tester's questions on TASK-006.
+- **TASK-021 adds 80mm printing to the print service** (`IPrinterService.cs`, `PrinterService.cs`, `WindowsPrintSystem.cs`). It comes before TASK-031, and its "Print a test page" button is the first place that needs it. TASK-031 then uses it for real receipts.
+- TASK-006 makes the picture only. Stage 0 does not need an 80mm printer.
+- TEST-202 checks this with a stand-in for the printer. The test on a real 80mm printer stays in TASK-079, and thermal printing is marked "not yet tested" until it passes.
+- **TEST-018 now includes the approved picture,** compared at the receipt's own 203 dpi. One changed digit must make it fail (BUG-028).
+- There are now 202 tests.
 
 ## Fee rules requested in the Batch 2 review
 
