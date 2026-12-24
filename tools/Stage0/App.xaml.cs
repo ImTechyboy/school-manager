@@ -16,12 +16,18 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        if (e.Args is ["--checks"])
+        // Closing the checks also closes a sample left open.
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+
+        // For the automatic tests: the checks that need no person, with results kept in the given folder.
+        var window = e.Args is ["--run-checks", var into] ? new MainWindow(themes, into) : new MainWindow(themes);
+        MainWindow = window;
+
+        if (e.Args is [StartCheck.Argument])
         {
-            new CheckWindow().Show();
-            return;
+            window.ContentRendered += (_, _) => window.Close();
         }
 
-        new MainWindow(themes).Show();
+        window.Show();
     }
 }

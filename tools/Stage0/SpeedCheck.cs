@@ -107,7 +107,7 @@ internal static class SpeedCheck
         ]);
     }
 
-    private static string Processor()
+    internal static string Processor()
     {
         if (OperatingSystem.IsWindows())
         {

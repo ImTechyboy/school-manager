@@ -10,7 +10,7 @@
   <!-- The Stage 0 checks that need no screen are tested here, so that they run on Linux too. -->
   <ItemGroup>
     <ProjectReference Include="..\..\tools\Stage0\CrashWriter\CrashWriter.csproj" />
-    <Compile Include="..\..\tools\Stage0\SampleData.cs;..\..\tools\Stage0\CrashCheck.cs;..\..\tools\Stage0\SpeedCheck.cs" LinkBase="Stage0" />
+    <Compile Include="..\..\tools\Stage0\SampleData.cs;..\..\tools\Stage0\CrashCheck.cs;..\..\tools\Stage0\SpeedCheck.cs;..\..\tools\Stage0\ReportWriter.cs;..\..\tools\Stage0\Checks\CheckList.cs;..\..\tools\Stage0\Checks\PowerCut.cs;..\..\tools\Stage0\Checks\DatabaseChecks.cs" LinkBase="Stage0" />
     <EmbeddedResource Include="..\..\schema\0001_initial.sql" LogicalName="0001_initial.sql" />
   </ItemGroup>
 </Project>

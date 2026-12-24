@@ -3,7 +3,7 @@ using Xunit;
 
 namespace SchoolManager.Desktop.Tests;
 
-/// <summary>The window with the power-cut and speed checks opens, and CrashWriter can run beside it.</summary>
+/// <summary>The Stage 0 window opens, its automatic checks run, and CrashWriter can run beside it.</summary>
 public sealed class CheckWindowTests
 {
     [Fact]
@@ -11,7 +11,7 @@ public sealed class CheckWindowTests
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Screens need Windows.");
 
-        using var app = Process.Start(new ProcessStartInfo(Path.Combine(Stage0Folder(), "SchoolManager.Stage0.exe"), ["--checks"]))!;
+        using var app = Process.Start(new ProcessStartInfo(Path.Combine(Stage0Folder(), "SchoolManager.Stage0.exe"), []))!;
 
         try
         {
@@ -22,11 +22,38 @@ public sealed class CheckWindowTests
             }
 
             Assert.False(app.HasExited, "The window closed by itself.");
-            Assert.Equal("School Manager - power-cut and speed checks", app.MainWindowTitle);
+            Assert.Equal("School Manager - Stage 0 checks", app.MainWindowTitle);
         }
         finally
         {
             app.Kill();
+        }
+    }
+
+    // The start-up, locked database and Windows key checks, with the real app and real DPAPI.
+    [Fact]
+    public async Task The_automatic_checks_pass_and_are_written_to_the_report()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Screens need Windows.");
+
+        var folder = Directory.CreateTempSubdirectory("stage0-checks-").FullName;
+
+        try
+        {
+            using var app = Process.Start(new ProcessStartInfo(Path.Combine(Stage0Folder(), "SchoolManager.Stage0.exe"), ["--run-checks", folder]))!;
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            limit.CancelAfter(TimeSpan.FromMinutes(5));
+            await app.WaitForExitAsync(limit.Token);
+
+            var report = await File.ReadAllTextAsync(
+                Assert.Single(Directory.GetFiles(folder, "stage0-report-*.txt")), TestContext.Current.CancellationToken);
+            Assert.Contains("[Passed] Starts and closes cleanly 20 times", report);
+            Assert.Contains("[Passed] Locked database saves, reads and refuses a wrong key", report);
+            Assert.Contains("[Passed] Windows protects the key and gives it back (DPAPI)", report);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 
