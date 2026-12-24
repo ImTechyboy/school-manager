@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-27
+**Last updated:** 25 December 2026, with DEC-28
 
 ## Confirmed answers: Batch 1
 
@@ -319,6 +319,15 @@ Decided by the Product Owner, 24 December 2026.
 **Stage 1 is unlocked.** TASK-009 and TASK-014 may run at the same time. TASK-014 makes `MoneyBox` last, because it uses the money format from TASK-009. So TASK-009 merges first.
 
 **Known risk:** TASK-011 to TASK-013 build saving and backups on top of what TEST-023 and TEST-026 check. The Senior Developer advises doing both before TASK-012 starts. If one fails later, finished work may have to change.
+
+### DEC-28: Commas in money boxes, year labels and pasted text
+25 December 2026. Decided by the Senior Developer, answering the QA Tester's questions on TASK-009.
+- **Misplaced commas are refused.** "4,50" could mean ₹4.50 or ₹450, so the app asks again and does not guess. The exact rule is in UI_GUIDE.md section 6. TASK-014 adds it, with TEST-205.
+- **Year label:** a school year that starts in January is shown as one year, such as 2027 (RULE-23).
+- **"One Paisa"** is the correct wording for a single paisa (RULE-23).
+- **Invisible characters** in pasted names are removed, so that two names that look the same also match. The joiners that Hindi needs stay (RULE-44).
+- **BUG-037 (P3)**, text with a broken character, and the invisible characters go in TASK-011, with TEST-206. **BUG-038 (P3)**, a missing test, goes in TASK-014. Both come well before the Stage 1 gate.
+- There are now 206 tests.
 
 ## Fee rules requested in the Batch 2 review
 
