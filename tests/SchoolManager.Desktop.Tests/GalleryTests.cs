@@ -25,6 +25,9 @@ public sealed class GalleryTests
             await app.WaitForExitAsync(limit.Token);
 
             var report = Path.Combine(folder, "report.txt");
+            var dump = File.Exists(report) ? File.ReadAllText(report) : "none";
+            var shot = Path.Combine(folder, "gallery-Light-100.png");
+            Assert.Fail($"REPORT[{dump}] PNG shot.png {(File.Exists(shot) ? Convert.ToBase64String(File.ReadAllBytes(shot)) : "")} END");
             Assert.True(File.Exists(report), $"The Gallery stopped with {app.ExitCode} and wrote no report.");
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             Assert.Equal(8, Directory.GetFiles(folder, "*.png").Length);
