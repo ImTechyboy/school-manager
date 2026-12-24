@@ -1,10 +1,11 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 
 namespace SchoolManager.Structure.Tests;
 
 /// <summary>TEST-002: project references follow the table in ARCHITECTURE.md section 3.</summary>
-public sealed class ProjectRulesTests
+public sealed partial class ProjectRulesTests
 {
     private static readonly Dictionary<string, string[]> AllowedReferences = new()
     {
@@ -46,4 +47,59 @@ public sealed class ProjectRulesTests
 
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
     }
+
+    [Fact]
+    public void Only_App_xaml_cs_in_Desktop_uses_Data_or_Printing()
+    {
+        var problems = DataOrPrintingUses(Repository.Root);
+
+        Assert.True(problems.Length == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    [Theory]
+    [InlineData("App.xaml.cs", "using SchoolManager.Data;", true)]
+    [InlineData("Shell/ShellWindow.xaml.cs", "using SchoolManager.Data;", false)]
+    [InlineData("Shell/ShellWindow.xaml.cs", "var x = new SchoolManager.Printing.Common.PrinterService();", false)]
+    [InlineData("Shell/ShellWindow.xaml", "xmlns:p=\"clr-namespace:SchoolManager.Printing;assembly=SchoolManager.Printing\"", false)]
+    [InlineData("Screens/App.xaml.cs", "using SchoolManager.Data;", false)]
+    [InlineData("Screens/View.xaml.cs", "// SchoolManager.Data is joined in App.xaml.cs", true)]
+    public void Desktop_rule_allows_only_the_root_App_xaml_cs(string path, string line, bool accepted)
+    {
+        var root = Directory.CreateTempSubdirectory("desktop-rule-").FullName;
+
+        try
+        {
+            var file = Path.Combine(root, "src", "SchoolManager.Desktop", path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, line);
+
+            Assert.Equal(accepted, DataOrPrintingUses(root).Length == 0);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string[] DataOrPrintingUses(string root)
+    {
+        var desktop = Path.Combine(root, "src", "SchoolManager.Desktop");
+        var joiningFile = Path.Combine(desktop, "App.xaml.cs");
+
+        return Repository.SourceFilesUnder(root, ".cs", ".xaml")
+            .Where(file => file.StartsWith(desktop + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Where(file => file != joiningFile)
+            .Where(file =>
+            {
+                var text = File.ReadAllText(file);
+                return DataOrPrinting().IsMatch(file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
+                    ? CSharpText.WithoutComments(text)
+                    : text);
+            })
+            .Select(file => $"{Path.GetRelativePath(root, file)} must not use Data or Printing")
+            .ToArray();
+    }
+
+    [GeneratedRegex(@"\bSchoolManager\s*\.\s*(?:Data|Printing)\b")]
+    private static partial Regex DataOrPrinting();
 }
