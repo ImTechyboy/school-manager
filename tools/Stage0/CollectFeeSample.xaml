@@ -101,9 +101,9 @@
         <!-- Top bar, which is also the title bar. -->
         <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
             <DockPanel>
-                <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Width="44" Content="✕" AutomationProperties.Name="Close" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnClose" />
-                <Button DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Width="44" Content="□" AutomationProperties.Name="Maximise" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMaximise" />
-                <Button DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Width="44" Content="–" AutomationProperties.Name="Minimise" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMinimise" />
+                <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Width="44" Content="✕" AutomationProperties.Name="Close" IsTabStop="False" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnClose" />
+                <Button DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Width="44" Content="□" AutomationProperties.Name="Maximise" IsTabStop="False" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMaximise" />
+                <Button DockPanel.Dock="Right" Style="{DynamicResource QuietButton}" Width="44" Content="–" AutomationProperties.Name="Minimise" IsTabStop="False" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnMinimise" />
                 <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Body}" Margin="12,0" Text="Anita" />
                 <Button x:Name="ThemeButton" DockPanel.Dock="Right" Style="{DynamicResource SecondButton}" Height="32" Content="Dark" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnTheme" />
                 <Button Style="{DynamicResource QuietButton}" Margin="8,0,0,0" Width="40" AutomationProperties.Name="Fold the sidebar" WindowChrome.IsHitTestVisibleInChrome="True" Click="OnFold">
@@ -118,39 +118,6 @@
             <!-- Sidebar: 204 wide, 56 when folded. -->
             <Border x:Name="Sidebar" DockPanel.Dock="Left" Width="204" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
                 <DockPanel LastChildFill="False">
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,4">
-                        <Rectangle Height="1" Margin="8,4" Fill="{DynamicResource Line}" />
-                        <Button Style="{StaticResource NavItem}" ToolTip="Staff &amp; Payroll" AutomationProperties.Name="Staff &amp; Payroll">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource Icon}" Data="M 6,4 A 2.5,2.5 0 1 1 5.99,4 M 2,15 C 2,10 10,10 10,15 M 12,7 L 16,7 M 12,11 L 16,11" />
-                                <TextBlock Style="{StaticResource NavText}" Text="Staff &amp; Payroll" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource NavItem}" ToolTip="Certificates" AutomationProperties.Name="Certificates">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource Icon}" Data="M 9,3 A 4,4 0 1 1 8.99,3 M 6.5,10 L 5,16 L 9,13.5 L 13,16 L 11.5,10" />
-                                <TextBlock Style="{StaticResource NavText}" Text="Certificates" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource NavItem}" ToolTip="Backup" AutomationProperties.Name="Backup">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource Icon}" Data="M 9,3 L 9,11 M 6,8 L 9,11 L 12,8 M 3,15 L 15,15" />
-                                <TextBlock Style="{StaticResource NavText}" Text="Backup" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource NavItem}" ToolTip="Settings" AutomationProperties.Name="Settings">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource Icon}" Data="M 3,5 L 15,5 M 3,9 L 15,9 M 3,13 L 15,13 M 7,3.5 L 7,6.5 M 11,7.5 L 11,10.5 M 7,11.5 L 7,14.5" />
-                                <TextBlock Style="{StaticResource NavText}" Text="Settings" />
-                            </StackPanel>
-                        </Button>
-                        <Button Style="{StaticResource NavItem}" ToolTip="Lock / Sign out" AutomationProperties.Name="Lock / Sign out">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource Icon}" Data="M 4,8 L 14,8 L 14,15 L 4,15 Z M 6,8 L 6,6 C 6,2 12,2 12,6 L 12,8" />
-                                <TextBlock Style="{StaticResource NavText}" Text="Lock / Sign out" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="0,4,0,0">
                         <Button Style="{StaticResource NavItem}" ToolTip="Home" AutomationProperties.Name="Home">
                             <StackPanel Orientation="Horizontal">
@@ -198,6 +165,39 @@
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource Icon}" Data="M 4,15 L 4,9 M 9,15 L 9,3 M 14,15 L 14,7" />
                                 <TextBlock Style="{StaticResource NavText}" Text="Reports" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,4">
+                        <Rectangle Height="1" Margin="8,4" Fill="{DynamicResource Line}" />
+                        <Button Style="{StaticResource NavItem}" ToolTip="Staff &amp; Payroll" AutomationProperties.Name="Staff &amp; Payroll">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="M 6,4 A 2.5,2.5 0 1 1 5.99,4 M 2,15 C 2,10 10,10 10,15 M 12,7 L 16,7 M 12,11 L 16,11" />
+                                <TextBlock Style="{StaticResource NavText}" Text="Staff &amp; Payroll" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavItem}" ToolTip="Certificates" AutomationProperties.Name="Certificates">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="M 9,3 A 4,4 0 1 1 8.99,3 M 6.5,10 L 5,16 L 9,13.5 L 13,16 L 11.5,10" />
+                                <TextBlock Style="{StaticResource NavText}" Text="Certificates" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavItem}" ToolTip="Backup" AutomationProperties.Name="Backup">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="M 9,3 L 9,11 M 6,8 L 9,11 L 12,8 M 3,15 L 15,15" />
+                                <TextBlock Style="{StaticResource NavText}" Text="Backup" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavItem}" ToolTip="Settings" AutomationProperties.Name="Settings">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="M 3,5 L 15,5 M 3,9 L 15,9 M 3,13 L 15,13 M 7,3.5 L 7,6.5 M 11,7.5 L 11,10.5 M 7,11.5 L 7,14.5" />
+                                <TextBlock Style="{StaticResource NavText}" Text="Settings" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource NavItem}" ToolTip="Lock / Sign out" AutomationProperties.Name="Lock / Sign out">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource Icon}" Data="M 4,8 L 14,8 L 14,15 L 4,15 Z M 6,8 L 6,6 C 6,2 12,2 12,6 L 12,8" />
+                                <TextBlock Style="{StaticResource NavText}" Text="Lock / Sign out" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
