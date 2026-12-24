@@ -1,0 +1,185 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using SchoolManager.Data.Connection;
+
+namespace SchoolManager.Data.Keys;
+
+/// <summary>Why a stored key could not be opened.</summary>
+public enum KeyProblem
+{
+    Missing,
+    Damaged,
+    WrongPassword,
+    WrongRecoveryKey,
+}
+
+/// <summary>A key problem the user can be told about. It carries only the plain message.</summary>
+public sealed class KeyException(KeyProblem problem) : Exception(MessageFor(problem))
+{
+    public KeyProblem Problem { get; } = problem;
+
+    private static string MessageFor(KeyProblem problem) => problem switch
+    {
+        KeyProblem.Missing => "The saved key was not found. Enter the backup password or Recovery Key.",
+        KeyProblem.Damaged => "The saved key is damaged. Enter the backup password or Recovery Key.",
+        KeyProblem.WrongPassword => "That password is not right.",
+        KeyProblem.WrongRecoveryKey => "That Recovery Key is not right.",
+        _ => throw new ArgumentOutOfRangeException(nameof(problem)),
+    };
+}
+
+/// <summary>
+/// The protected copies of the data key on this PC (ARCHITECTURE.md section 6): one for each
+/// Windows user, one for the backup password and one for the Recovery Key.
+/// </summary>
+public sealed class KeyStore
+{
+    private const string PasswordFile = "password.json";
+    private const string RecoveryFile = "recovery.json";
+
+    private readonly string _folder;
+    private readonly IKeyProtector _protector;
+
+    public KeyStore(string folder, IKeyProtector protector)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+        ArgumentNullException.ThrowIfNull(protector);
+
+        _folder = Path.GetFullPath(folder);
+        _protector = protector;
+    }
+
+    /// <summary>Keeps a copy that this Windows user can open without typing anything.</summary>
+    public void SaveForWindowsUser(DataKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var plain = key.Bytes.ToArray();
+
+        try
+        {
+            var copy = new WindowsCopy(WrappedKey.CurrentVersion, Convert.ToBase64String(_protector.Protect(plain)));
+            Write(WindowsFile(), JsonSerializer.Serialize(copy));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plain);
+        }
+    }
+
+    public void SaveForPassword(DataKey key, string backupPassword)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentException.ThrowIfNullOrEmpty(backupPassword);
+        Write(PasswordFile, WrappedKey.Wrap(key, backupPassword).ToJson());
+    }
+
+    public void SaveForRecoveryKey(DataKey key, RecoveryKey recoveryKey)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(recoveryKey);
+        Write(RecoveryFile, WrappedKey.Wrap(key, recoveryKey.Characters).ToJson());
+    }
+
+    /// <summary>The normal start. The caller disposes of the key.</summary>
+    public DataKey OpenForWindowsUser()
+    {
+        var json = Read(WindowsFile());
+        byte[]? plain = null;
+
+        try
+        {
+            var copy = JsonSerializer.Deserialize<WindowsCopy>(json);
+            var blob = copy is { Version: WrappedKey.CurrentVersion } ? WrappedKey.Bytes(copy.Result, null) : null;
+
+            if (blob is null)
+            {
+                throw new KeyException(KeyProblem.Damaged);
+            }
+
+            plain = _protector.Unprotect(blob);
+
+            return plain.Length == DataKey.Length
+                ? DataKey.FromBytes(plain)
+                : throw new KeyException(KeyProblem.Damaged);
+        }
+        catch (Exception error) when (error is JsonException or CryptographicException)
+        {
+            throw new KeyException(KeyProblem.Damaged);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(plain);
+        }
+    }
+
+    public DataKey OpenWithPassword(string backupPassword)
+    {
+        var copy = ReadWrapped(PasswordFile);
+
+        return (string.IsNullOrEmpty(backupPassword) ? null : copy.Unwrap(backupPassword))
+            ?? throw new KeyException(KeyProblem.WrongPassword);
+    }
+
+    public DataKey OpenWithRecoveryKey(string typed)
+    {
+        var copy = ReadWrapped(RecoveryFile);
+        var recoveryKey = RecoveryKey.Parse(typed);
+
+        return (recoveryKey is null ? null : copy.Unwrap(recoveryKey.Characters))
+            ?? throw new KeyException(KeyProblem.WrongRecoveryKey);
+    }
+
+    private WrappedKey ReadWrapped(string name) =>
+        WrappedKey.FromJson(Read(name)) ?? throw new KeyException(KeyProblem.Damaged);
+
+    private string WindowsFile()
+    {
+        var user = _protector.UserId;
+
+        return user.Length > 0 && user.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? $"windows-{user}.json"
+            : throw new InvalidOperationException("The user name cannot be part of a file name.");
+    }
+
+    private string Read(string name)
+    {
+        try
+        {
+            return File.ReadAllText(Path.Combine(_folder, name), Encoding.UTF8);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            throw new KeyException(KeyProblem.Missing);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new KeyException(KeyProblem.Damaged);
+        }
+    }
+
+    // Written beside the real file and then renamed, so a power cut leaves the old or the new one.
+    private void Write(string name, string text)
+    {
+        Directory.CreateDirectory(_folder);
+        var target = Path.Combine(_folder, name);
+        var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
+
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(Encoding.UTF8.GetBytes(text));
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporary, target, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    private sealed record WindowsCopy(int Version, string Result);
+}
