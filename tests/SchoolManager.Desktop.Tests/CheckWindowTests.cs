@@ -41,6 +41,8 @@ public sealed class CheckWindowTests
         {
             using var writer = Process.Start(new ProcessStartInfo(Path.Combine(Stage0Folder(), "CrashWriter.exe"), [empty])
             {
+                // Held open, as CrashCheck holds it: CrashWriter ends when its input does.
+                RedirectStandardInput = true,
                 RedirectStandardOutput = true,
             })!;
             var said = await writer.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
