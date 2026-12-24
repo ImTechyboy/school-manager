@@ -59,6 +59,85 @@ public sealed class Stage0CheckTests : IDisposable
         Assert.Contains(message, state.Message);
     }
 
+    [Fact]
+    public void Keep_saving_with_too_little_space_gives_a_plain_message_and_leaves_nothing()
+    {
+        Assert.Equal(SampleData.DiskFull, CrashCheck.Prepare(_folder, neededFreeBytes: long.MaxValue));
+        Assert.Empty(Directory.GetFileSystemEntries(_folder));
+    }
+
+    [Fact]
+    public void Keep_saving_keeps_its_data_until_the_most_receipts_and_then_starts_again()
+    {
+        Assert.Null(CrashCheck.Prepare(_folder, neededFreeBytes: 0));
+
+        using (var connection = SampleData.Open(_folder))
+        {
+            SampleData.SaveReceipt(connection, new Random(1));
+            SampleData.SaveReceipt(connection, new Random(2));
+        }
+
+        Assert.Null(CrashCheck.Prepare(_folder, neededFreeBytes: 0, mostReceipts: 3));
+        Assert.Equal(2, CrashCheck.Check(_folder).Receipts);
+
+        Assert.Null(CrashCheck.Prepare(_folder, neededFreeBytes: 0, mostReceipts: 2));
+        Assert.Equal(0, CrashCheck.Check(_folder).Receipts);
+    }
+
+    [Fact]
+    public void A_writer_that_ends_at_once_is_not_waited_for_and_its_message_is_kept()
+    {
+        // There is no data in the folder, so CrashWriter says so and ends.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+
+        var saving = CrashCheck.SaveUntilKilled(_folder, CrashCheck.Writer, TimeSpan.Zero);
+
+        Assert.Null(saving.Saved);
+        Assert.StartsWith("The saved key was not found.", saving.Said);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"Waited {clock.Elapsed}.");
+    }
+
+    [Fact]
+    public void A_check_that_could_not_stop_the_writer_says_not_run()
+    {
+        var result = CrashCheck.Run(_folder, 3, Path.Combine(_folder, "no-such-program"));
+
+        Assert.False(result.Passed);
+        Assert.StartsWith("Not run. ", result.Verdict);
+    }
+
+    [Fact]
+    public void The_check_notices_a_damaged_file()
+    {
+        SampleData.Create(_folder, students: 200, feesEach: 0, receiptsEach: 0);
+        var file = Path.Combine(_folder, SampleData.FileName);
+        var bytes = File.ReadAllBytes(file);
+        bytes[bytes.Length / 2] ^= 1;
+        File.WriteAllBytes(file, bytes);
+
+        Assert.Equal("The database is damaged.", CrashCheck.Check(_folder).Message);
+    }
+
+    [Fact]
+    public void The_check_notices_a_row_that_points_to_nothing()
+    {
+        SampleData.Create(_folder, students: 2, feesEach: 0, receiptsEach: 0);
+
+        using (var connection = SampleData.Open(_folder))
+        {
+            SampleData.SaveReceipt(connection, new Random(1));
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                PRAGMA foreign_keys = OFF;
+                INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, created_at, created_by)
+                VALUES (99, 'X', 'X', 'x', '2015-06-15', 'OTHER', '2026-04-01', '2026-12-24', 999);
+                """;
+            command.ExecuteNonQuery();
+        }
+
+        Assert.Equal("Some rows point to rows that are not there.", CrashCheck.Check(_folder).Message);
+    }
+
     // The same check on a small school. TEST-022 is run by hand on the Windows 11 PC.
     [Fact]
     public void The_speed_check_times_each_action_and_records_the_PC()

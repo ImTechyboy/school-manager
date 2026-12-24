@@ -2,6 +2,9 @@ using System.IO;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Data.Sqlite;
+using SchoolManager.Data.Connection;
+using SchoolManager.Data.Keys;
 
 namespace SchoolManager.Stage0;
 
@@ -56,7 +59,8 @@ internal sealed class CheckWindow : Window
             {
                 await action();
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception
+                or SqliteException or DatabaseException or KeyException)
             {
                 _status.Text = SampleData.PlainMessage(error);
             }
@@ -75,9 +79,10 @@ internal sealed class CheckWindow : Window
         _status.Text = "Getting ready.";
 
         // Data from before is kept, so that saving can go on after a restart.
-        if (!SampleData.Exists(folder))
+        if (await Task.Run(() => CrashCheck.Prepare(folder)) is { } problem)
         {
-            await Task.Run(() => SampleData.Create(folder, students: 20, feesEach: 0, receiptsEach: 0));
+            _status.Text = problem;
+            return;
         }
 
         _writer = CrashCheck.Start(folder, CrashCheck.Writer, line => Dispatcher.BeginInvoke(() =>
@@ -87,6 +92,17 @@ internal sealed class CheckWindow : Window
 
         // Stays off while saving. Closing the window stops the writer.
         _keepSaving.IsEnabled = false;
+
+        // The writer can end by itself, at its limit or on a full disk. It can then be started again.
+        var started = _writer;
+        started.Exited += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_writer == started)
+            {
+                _keepSaving.IsEnabled = true;
+            }
+        });
+        started.EnableRaisingEvents = true;
     }
 
     private async Task CheckAfterRestart()
@@ -100,7 +116,7 @@ internal sealed class CheckWindow : Window
     {
         await StopSaving();
         var result = await Task.Run(() => CrashCheck.Run(Path.Combine(Work, "sudden-stops"), 50, CrashCheck.Writer, Progress));
-        Report("50 sudden stops", [result.Passed ? "Passed. " + result.Message : "FAILED. " + result.Message]);
+        Report("50 sudden stops", [result.Verdict]);
     }
 
     private async Task Speed()

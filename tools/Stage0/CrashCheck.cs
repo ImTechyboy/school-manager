@@ -9,10 +9,16 @@ namespace SchoolManager.Stage0;
 
 internal sealed record DataState(bool Good, long Receipts, string Message);
 
-internal sealed record CrashResult(int Rounds, int GoodRounds, long Receipts, string Message)
+internal sealed record CrashResult(int Rounds, int StopsTried, int GoodRounds, long Receipts, string Message)
 {
     public bool Passed => GoodRounds == Rounds;
+
+    /// <summary>The line for the report. A check that never stopped the writer says nothing about the data.</summary>
+    public string Verdict => (Passed ? "Passed. " : StopsTried == 0 ? "Not run. " : "FAILED. ") + Message;
 }
+
+/// <summary>What CrashWriter did before it was killed: the last receipt it confirmed, or why it ended.</summary>
+internal sealed record Saving(long? Saved, string? Said);
 
 /// <summary>Stops CrashWriter suddenly, again and again, and checks what it left behind (TEST-021).</summary>
 internal static class CrashCheck
@@ -89,11 +95,61 @@ internal static class CrashCheck
     }
 
     /// <summary>
+    /// Makes the "Keep saving" data if there is none, or if it has reached the most receipts.
+    /// Returns a plain message if it could not.
+    /// </summary>
+    public static string? Prepare(
+        string folder,
+        long neededFreeBytes = NeededFreeBytes,
+        int mostReceipts = SampleData.MostReceipts)
+    {
+        try
+        {
+            if (SampleData.Exists(folder))
+            {
+                using var connection = SampleData.Open(folder);
+
+                if (SampleData.Scalar(connection, "SELECT next_number FROM number_series WHERE series = 'RECEIPT';") <= mostReceipts)
+                {
+                    return null;
+                }
+            }
+        }
+        catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException
+            or DatabaseException or KeyException)
+        {
+            // Data that will not open is kept, for "Check after restart" to look at.
+            return SampleData.PlainMessage(error);
+        }
+
+        try
+        {
+            Directory.CreateDirectory(folder);
+            SampleData.Delete(folder);
+
+            if (SampleData.FreeBytes(folder) < neededFreeBytes)
+            {
+                return SampleData.DiskFull;
+            }
+
+            SampleData.Create(folder, students: 20, feesEach: 0, receiptsEach: 0);
+            return null;
+        }
+        catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException
+            or DatabaseException or KeyException)
+        {
+            SampleData.Delete(folder);
+            return SampleData.PlainMessage(error);
+        }
+    }
+
+    /// <summary>
     /// Makes new data in <paramref name="folder"/>, then starts and kills the writer
     /// <paramref name="rounds"/> times. The data is removed afterwards.
     /// </summary>
     public static CrashResult Run(string folder, int rounds, string writer, Action<string>? progress = null)
     {
+        var tried = 0;
         var good = 0;
         var receipts = 0L;
 
@@ -103,7 +159,7 @@ internal static class CrashCheck
 
             if (SampleData.FreeBytes(folder) < NeededFreeBytes)
             {
-                return new(rounds, 0, 0, SampleData.DiskFull);
+                return new(rounds, 0, 0, 0, SampleData.DiskFull);
             }
 
             // The fees of a "payment" are made with it, so the sample starts with students alone.
@@ -112,17 +168,22 @@ internal static class CrashCheck
 
             for (var round = 1; round <= rounds; round++)
             {
-                var saved = SaveUntilKilled(folder, writer, TimeSpan.FromMilliseconds(random.Next(0, 300)));
+                var saving = SaveUntilKilled(folder, writer, TimeSpan.FromMilliseconds(random.Next(0, 300)));
+
+                if (saving.Saved is not { } saved)
+                {
+                    var said = saving.Said ?? "The writer did not save anything.";
+                    return new(rounds, tried, good, receipts, $"Stop {round} could not be tried. {said}");
+                }
+
+                tried++;
                 var state = Check(folder);
 
                 // A receipt that was confirmed before the stop must still be there.
-                if (saved is null || !state.Good || state.Receipts < saved)
+                if (!state.Good || state.Receipts < saved)
                 {
-                    var why = saved is null ? "The writer did not save anything."
-                        : state.Good ? $"Receipt {saved} was confirmed and is gone."
-                        : state.Message;
-
-                    return new(rounds, good, state.Receipts, $"Stop {round} failed. {why}");
+                    var why = state.Good ? $"Receipt {saved} was confirmed and is gone." : state.Message;
+                    return new(rounds, tried, good, state.Receipts, $"Stop {round} failed. {why}");
                 }
 
                 receipts = state.Receipts;
@@ -130,12 +191,12 @@ internal static class CrashCheck
                 progress?.Invoke($"{round} of {rounds} sudden stops left good data.");
             }
 
-            return new(rounds, good, receipts, $"{good} of {rounds} sudden stops left good data ({receipts} receipts).");
+            return new(rounds, tried, good, receipts, $"{good} of {rounds} sudden stops left good data ({receipts} receipts).");
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException
             or DatabaseException or KeyException or System.ComponentModel.Win32Exception)
         {
-            return new(rounds, good, receipts, SampleData.PlainMessage(error));
+            return new(rounds, tried, good, receipts, SampleData.PlainMessage(error));
         }
         finally
         {
@@ -167,10 +228,14 @@ internal static class CrashCheck
         return process;
     }
 
-    // Returns the last receipt the writer confirmed, or null if it confirmed none.
-    private static long? SaveUntilKilled(string folder, string writer, TimeSpan after)
+    /// <summary>
+    /// Starts the writer, lets it save for a while and kills it. If it ends by itself before it has
+    /// saved anything, this returns at once with what it said.
+    /// </summary>
+    internal static Saving SaveUntilKilled(string folder, string writer, TimeSpan after)
     {
         long last = 0;
+        string? said = null;
         using var first = new ManualResetEventSlim();
 
         using var process = Start(folder, writer, line =>
@@ -180,14 +245,27 @@ internal static class CrashCheck
                 Interlocked.Exchange(ref last, long.Parse(line.AsSpan(6), CultureInfo.InvariantCulture));
                 first.Set();
             }
+            else
+            {
+                said = line;
+            }
         });
 
-        var started = first.Wait(TimeSpan.FromSeconds(60));
-        Thread.Sleep(after);
+        var waiting = Stopwatch.StartNew();
+
+        while (!first.Wait(50) && !process.HasExited && waiting.Elapsed < TimeSpan.FromSeconds(60))
+        {
+        }
+
+        if (first.IsSet)
+        {
+            Thread.Sleep(after);
+        }
+
         process.Kill();
 
         // Also waits until everything the writer wrote has been read.
         process.WaitForExit();
-        return started ? Interlocked.Read(ref last) : null;
+        return first.IsSet ? new(Interlocked.Read(ref last), null) : new(null, said);
     }
 }

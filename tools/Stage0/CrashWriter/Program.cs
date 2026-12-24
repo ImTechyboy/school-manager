@@ -6,7 +6,6 @@ using SchoolManager.Stage0;
 // CrashWriter <folder>
 // Saves receipts into the sample data in <folder>, one transaction each, until it is stopped.
 // It writes "saved N" after receipt N is confirmed on disk.
-const int MostReceipts = 200_000; // So that "Keep saving" left running cannot fill the disk.
 const long LeastFreeBytes = 500L * 1024 * 1024;
 
 if (args is not [var folder])
@@ -38,9 +37,9 @@ try
         var number = SampleData.SaveReceipt(connection, random);
         Console.WriteLine($"saved {number}");
 
-        if (number >= MostReceipts)
+        if (number >= SampleData.MostReceipts)
         {
-            Console.WriteLine($"Stopped after {MostReceipts:N0} receipts. That is enough for this test.");
+            Console.WriteLine($"Stopped after {SampleData.MostReceipts:N0} receipts. That is enough for this test.");
             return 0;
         }
 

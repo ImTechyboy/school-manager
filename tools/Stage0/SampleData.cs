@@ -22,6 +22,9 @@ internal static class SampleData
     private const string Now = "2026-12-24T10:00:00";
     private const string Today = "2026-12-24";
 
+    /// <summary>So that "Keep saving" left running cannot fill the disk.</summary>
+    public const int MostReceipts = 200_000;
+
     private static readonly string[] FirstNames = ["Aarav", "Vivaan", "Aditya", "Krishna", "Ishaan", "Ananya", "Diya", "Saanvi", "Meera", "Kavya"];
     private static readonly string[] LastNames = ["Sharma", "Verma", "Gupta", "Singh", "Meena", "Jain", "Saini", "Choudhary", "Khan", "Joshi"];
 
