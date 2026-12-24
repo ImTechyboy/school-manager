@@ -8,7 +8,8 @@
         <Setter Property="Height" Value="40" />
         <!-- At least 1.5 times the size, so Hindi marks below a line are not cut (UI_GUIDE section 4). -->
         <Setter Property="TextBlock.LineHeight" Value="24" />
-        <Setter Property="Padding" Value="8,0" />
+        <!-- The extra top room puts the letters in the middle of the taller Hindi-safe line. -->
+        <Setter Property="Padding" Value="8,6,8,0" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Background" Value="{DynamicResource Surface}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
@@ -52,6 +53,7 @@
         <Setter Property="Height" Value="48" />
         <Setter Property="FontSize" Value="24" />
         <Setter Property="TextBlock.LineHeight" Value="36" />
+        <Setter Property="Padding" Value="8,8,8,0" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
     </Style>

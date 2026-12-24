@@ -6,9 +6,9 @@ using SchoolManager.Domain.Amounts;
 namespace SchoolManager.Desktop.Common;
 
 /// <summary>
-/// A whole-rupee box (UI_GUIDE.md section 6). Only digits, commas and ₹ can be typed or pasted, and
-/// the amount is written the Indian way when the user leaves the box. <see cref="IndianFormat"/>
-/// does all the reading and writing.
+/// A whole-rupee box (UI_GUIDE.md section 6). What is typed or pasted stays as it is: nothing is
+/// silently removed, so "4000.50" is refused and never becomes ₹4,00,050. The amount is written the
+/// Indian way when the user leaves the box. <see cref="IndianFormat"/> does all the reading and writing.
 /// </summary>
 public sealed class MoneyBox : TextBox
 {
@@ -20,13 +20,6 @@ public sealed class MoneyBox : TextBox
             (sender, _) => ((MoneyBox)sender).ShowAmount()));
 
     private bool _reading;
-
-    public MoneyBox()
-    {
-        // Text dropped with the mouse would get past the two checks below.
-        AllowDrop = false;
-        DataObject.AddPastingHandler(this, OnPasting);
-    }
 
     /// <summary>Raised when <see cref="InputError"/> changes.</summary>
     public event EventHandler? InputErrorChanged;
@@ -71,21 +64,18 @@ public sealed class MoneyBox : TextBox
         return true;
     }
 
-    protected override void OnPreviewTextInput(TextCompositionEventArgs e)
+    // The commas come out while the cursor is in the box, so a digit can be added or removed
+    // without leaving a comma in the wrong place. Text that cannot be read is left alone.
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
-        e.Handled = !e.Text.All(IsAllowed);
-        base.OnPreviewTextInput(e);
-    }
+        base.OnGotKeyboardFocus(e);
 
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
-    {
-        // The space bar types without raising a text input event first.
-        if (e.Key == Key.Space)
+        if (Text.Contains(',') && IndianFormat.TryReadRupees(Text, out _))
         {
-            e.Handled = true;
+            var caret = CaretIndex - Text.AsSpan(0, CaretIndex).Count(',');
+            SetCurrentValue(TextProperty, Text.Replace(",", string.Empty, StringComparison.Ordinal));
+            CaretIndex = caret;
         }
-
-        base.OnPreviewKeyDown(e);
     }
 
     protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
@@ -109,8 +99,6 @@ public sealed class MoneyBox : TextBox
         }
     }
 
-    private static bool IsAllowed(char c) => char.IsAsciiDigit(c) || c is ',' or '₹';
-
     // The current amount, if the text is still the way it was written.
     private Money? Shown() => Amount is { } amount && Text == IndianFormat.Rupees(amount) ? amount : null;
 
@@ -130,22 +118,6 @@ public sealed class MoneyBox : TextBox
         {
             InputError = error;
             InputErrorChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    // Spaces or a line end around a copied amount are dropped. Anything else refuses the whole paste.
-    private static void OnPasting(object sender, DataObjectPastingEventArgs e)
-    {
-        var copied = e.DataObject.GetData(DataFormats.UnicodeText) as string;
-        var trimmed = copied?.Trim() ?? string.Empty;
-
-        if (trimmed.Length == 0 || !trimmed.All(IsAllowed))
-        {
-            e.CancelCommand();
-        }
-        else if (trimmed != copied)
-        {
-            e.DataObject = new DataObject(DataFormats.UnicodeText, trimmed);
         }
     }
 }

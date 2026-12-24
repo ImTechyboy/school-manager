@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Input;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Domain.Amounts;
@@ -28,43 +29,59 @@ internal static class MoneyBoxCheck
             box.Focus();
         }
 
-        // Typed one key at a time: only digits, commas and ₹ get in.
-        foreach (var (typed, kept) in new[]
+        void Type(string keys)
         {
-            ("4000", "4000"), ("₹4,000", "₹4,000"), ("4000.50", "400050"), ("-5", "5"), ("4k", "4"),
-            ("1e3", "13"), ("४०००", ""), ("abc ()+", ""),
-        })
-        {
-            Empty();
-
-            foreach (var key in typed)
+            foreach (var key in keys)
             {
                 TextCompositionManager.StartComposition(new TextComposition(InputManager.Current, box, key.ToString()));
             }
-
-            Expect(box.Text == kept, $"typing \"{typed}\" should leave \"{kept}\"");
         }
 
+        // Typed one key at a time and then pasted: nothing is dropped, and leaving the box
+        // gives the whole amount or the message, never a different number.
+        foreach (var paste in new[] { false, true })
+        {
+            foreach (var (entered, rupees) in new (string, long?)[]
+            {
+                ("4000", 4000), ("4,000", 4000), ("₹4,000", 4000), ("4000.50", null), ("1500.00", null),
+                ("-5", null), ("4k", null), ("1e3", null), ("४०००", null), ("4 000", null), ("Rs 4000", null),
+            })
+            {
+                Empty();
+
+                if (paste)
+                {
+                    Clipboard.SetDataObject(entered, true);
+                    box.Paste();
+                }
+                else
+                {
+                    Type(entered);
+                }
+
+                var how = paste ? "pasting" : "typing";
+                Expect(box.Text == entered, $"{how} \"{entered}\" should keep every character");
+                Keyboard.ClearFocus();
+                Expect(box.Amount?.Paise == rupees * Money.PaisePerRupee, $"{how} \"{entered}\" gave the wrong amount");
+                Expect(field.ShownError == (rupees is null ? IndianFormat.WholeRupeesMessage : string.Empty),
+                    $"{how} \"{entered}\" should {(rupees is null ? "show the message" : "show no message")}");
+            }
+        }
+
+        // BUG-045: a written amount can be corrected.
         Empty();
-        var space = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Space)
-        {
-            RoutedEvent = Keyboard.PreviewKeyDownEvent,
-        };
-        box.RaiseEvent(space);
-        Expect(space.Handled, "the space bar should type nothing");
-
-        // Pasted: the whole text is taken or refused.
-        foreach (var (copied, kept) in new[]
-        {
-            ("4000", "4000"), ("4,000", "4,000"), ("₹4000", "₹4000"), (" 4000\r\n", "4000"),
-            ("4000.50", ""), ("-5", ""), ("4k", ""), ("४०००", ""), ("Rs 4000", ""), ("4 000", ""),
-        })
-        {
-            Empty();
-            Clipboard.SetDataObject(copied, true);
-            box.Paste();
-            Expect(box.Text == kept, $"pasting \"{copied.Trim()}\" should leave \"{kept}\"");
-        }
+        Type("4000");
+        Keyboard.ClearFocus();
+        box.Focus();
+        box.CaretIndex = box.Text.Length;
+        Type("0");
+        Keyboard.ClearFocus();
+        Expect(box.Text == "₹40,000" && box.Amount == Money.FromRupees(40000), "adding a 0 to ₹4,000 should give ₹40,000");
+        box.Focus();
+        box.CaretIndex = box.Text.Length;
+        EditingCommands.Backspace.Execute(null, box);
+        Keyboard.ClearFocus();
+        Expect(box.Text == "₹4,000" && box.Amount == Money.FromRupees(4000), "removing a digit should give ₹4,000");
 
         // Leaving the box writes the amount the Indian way.
         foreach (var (entered, shown, rupees) in new[]
