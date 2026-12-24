@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 202 tests, in 4 stages.
+**Size:** 79 tickets and 203 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 27 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 118 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 119 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -66,7 +66,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Done |
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | Done |
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Done |
-| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Doing |
+| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | In review |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | To do |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
@@ -379,7 +379,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-004, TASK-006, TASK-007
 - **Objective:** Join the checks into one simple app that the Product Owner can run on the UTM virtual machine and the Windows 11 PC, with one report to send back.
-- **Spec References:** DEC-08, DEC-11, DEC-20, DEC-22, DEC-24, ARCHITECTURE.md section 13
+- **Spec References:** DEC-08, DEC-11, DEC-20, DEC-22, DEC-24, DEC-25, ARCHITECTURE.md section 13
 
 **Files to Create / Modify**
 - tools/Stage0/MainWindow.xaml, Checks/, ReportWriter.cs, README-STAGE0.md
@@ -399,6 +399,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 10. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
 11. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
 12. `README-STAGE0.md` also says, for each of the 3 force-stops: after the restart, press **Check after restart** first, and only then **Keep saving**. If "Keep saving" had reached its limit of 200,000 receipts, it starts with new data, and the receipts to be checked are gone. Show the same short reminder beside the two buttons.
+13. Speed check, memory: after filling the data, release the memory that filling used. Then note the memory in use many times while the timing runs. The highest of these must be 350 MB or less, or the row is Failed (BUG-034, DEC-25). Also write down the highest memory since the app opened, for information only.
+14. Start-up check: write down the slowest start, and say that the 5-second target is tested later with the real login screen (DEC-25). It does not change Passed or Failed.
 
 **DO NOT Touch / Out of Scope**
 - Do not start Stage 1 work in this ticket.
@@ -406,8 +408,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] The publish command works with no error, and all three font licences are in the zip.
 - [ ] The zip runs on Windows 10 22H2 x64 and on Windows 11 without installing anything.
-- [ ] Both reports are saved in `docs/stage0/`.
-- [ ] **Gate:** every must-pass check in ARCHITECTURE.md section 13 is Passed, or the Product Owner decides in writing what to do. An 80mm test on real paper may stay "Not tested".
+- [ ] **To merge:** the QA Tester passes everything that can be checked without the two real PCs, and lists the seven tests below as NOT TESTED (DEC-25).
+- [ ] **Gate, after the merge:** both reports are saved in `docs/stage0/`, and TEST-017, 020, 022, 023, 024, 025 and 026 have passed. Every must-pass check in ARCHITECTURE.md section 13 is Passed, or the Product Owner decides in writing what to do. An 80mm test on real paper may stay "Not tested".
 
 **Edge Cases to Handle**
 - If the app does not start on Windows 10, stop. Report the exact message to the Senior Developer. Do not switch to .NET Framework without a decision.
@@ -1628,7 +1630,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
-- **Spec References:** DEC-04, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+- **Spec References:** DEC-04, DEC-25, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 
 **Files to Create / Modify**
 - docs/stage1-report.md
@@ -1648,7 +1650,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Test with two scaling settings, both themes, and both Windows versions.
 
-**Required Tests / Verification for Tester Agent:** TEST-132, TEST-133, TEST-134
+**Required Tests / Verification for Tester Agent:** TEST-132, TEST-133, TEST-203, TEST-134
 
 ## Stage 2: Attendance, exams and certificates
 

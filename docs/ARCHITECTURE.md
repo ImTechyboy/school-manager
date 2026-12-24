@@ -349,7 +349,7 @@ A small app in `tools/Stage0`, built before any feature.
 | Light and dark | The Collect Fee sample matches UI_GUIDE.md at 1366x768, and at 125% scaling |
 | Hindi A4 | A receipt prints correctly on the HP LaserJet 1005 from the Windows 11 PC. This older printer relies on the PC to prepare each page, so its Windows driver is part of the test |
 | Hindi 80mm | The black and white picture is correct, and prints at true size on A4 |
-| Speed | The targets in section 12 are met |
+| Speed | On the Windows 11 PC, the targets in section 12 for student search, saving a fee (without printing), the unpaid list and memory are met. Memory is the highest in use while timing, not while filling the sample data. Start to login waits for the real login screen, in TASK-051 (DEC-25) |
 
 **Test PCs**
 - **Now:** the Product Owner's Windows 11 PC with 8 GB, and the HP LaserJet 1005. Check first that the printer works on that PC, because it is an old model.

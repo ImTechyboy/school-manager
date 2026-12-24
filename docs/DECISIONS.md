@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-24
+**Last updated:** 24 December 2026, with DEC-25
 
 ## Confirmed answers: Batch 1
 
@@ -274,6 +274,15 @@ Decided by the Product Owner, 24 December 2026.
 - TEST-023 also compares the last receipt number written down before each force-stop with what is found after the restart. This proves that no confirmed receipt was lost.
 - **Publish error NETSDK1152** is fixed in TASK-008. Two projects send out the same Hindi font licence file, so the Desktop project stops sending its copy. Every font licence must still be in the zip.
 - The number of tests stays at 202.
+
+### DEC-25: Stage 0 memory, start-up time, and merging before the real PC tests
+24 December 2026, answering the QA Tester's questions on TASK-008, at the Product Owner's request.
+- **Memory (BUG-034):** the 350 MB target is compared with the highest memory in use while the timing runs. Filling 240,000 fees is not normal use, so its memory must be released first and does not count. The highest memory since the app opened is still written down, for information. A trial on Linux without the window showed why: 194 MB after filling, and 72 MB at most while timing.
+- **Start to login in 5 seconds** waits for the real login screen. Stage 0 writes down its slowest start, but this does not pass or fail anything. The Senior Developer looks at the number in the gate review, as an early warning. The real test is new, TEST-203 in TASK-051, before any school gets the app. It also checks memory in the real app.
+- **The Stage 0 test app may merge before the real PC tests,** once BUG-033, BUG-034 and BUG-035 are fixed, the QA Tester passes the rest, and the Product Owner says yes. The Product Owner needs the merged app to run those tests.
+- **The merge is not the gate.** Stage 1 (TASK-009 and later) does not start until TEST-017, 020, 022, 023, 024, 025 and 026 have passed, both reports are in `docs/stage0/`, and the Product Owner has approved the gate. TASK-008 stays "In review" until then.
+- If a real PC test finds a bug, it is fixed in a new pull request, and the tests it affects are run again on that PC with the new zip.
+- There are now 203 tests.
 
 ## Fee rules requested in the Batch 2 review
 
