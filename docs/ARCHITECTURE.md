@@ -335,7 +335,7 @@ If .NET 10 fails on Windows 10, stop and bring the result to the Product Owner. 
 - Domain: every worked example in BUSINESS_RULES.md, plus 100,000 random payment splits.
 - Data: the database script, every trigger, upgrades from older versions, backup and restore, and killing the app during a save.
 - Printing: pages are compared with approved pictures, including Hindi.
-- Structure: project rules in section 3, no hex colours outside `Theme`, and no `double` or `float` in money code.
+- Structure: project rules in section 3, no hex colours outside the Desktop `Theme/` folder and the one file `src/SchoolManager.Printing/Common/PrintTheme.cs` (DEC-13), and no `double` or `float` in money code.
 - Screens: log in, collect a fee, cancel a receipt, mark attendance, back up and restore.
 
 The coder's cloud computer can compile everything and run the Domain, Application, Data and Printing tests. Screen tests need Windows.

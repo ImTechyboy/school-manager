@@ -146,7 +146,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** Nothing
 - **Objective:** Create the empty solution with every project, pinned versions and automatic rule checks, so later tickets have a safe place to work.
-- **Spec References:** DEC-08, DEC-10, ARCHITECTURE.md sections 2, 3 and 14
+- **Spec References:** DEC-13, DEC-08, DEC-10, ARCHITECTURE.md sections 2, 3 and 14
 
 **Files to Create / Modify**
 - SchoolManager.sln
@@ -163,7 +163,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Create the 7 source and 6 test projects with the exact names and references in ARCHITECTURE.md section 3. Desktop and Attendance.Helper target `net10.0-windows`. The rest target `net10.0`.
 2. In `Directory.Build.props` set nullable on, warnings as errors, invariant culture off, and `EnableWindowsTargeting` true so the solution compiles on Linux.
 3. Put every version from ARCHITECTURE.md section 2 in `Directory.Packages.props` with central package management and transitive pinning. No project file may contain a version.
-4. Write the structure tests: project references match the table, no forbidden SQLite package appears in any `project.assets.json`, no hex colour outside `Theme/`, and no `double`, `float` or `decimal` in files under `Money/`, `Fees/` or `Payroll/`.
+4. Write the structure tests: project references match the table, no forbidden SQLite package appears in any `project.assets.json`, no hex colour outside the Desktop `Theme/` folder and the exact file `src/SchoolManager.Printing/Common/PrintTheme.cs`, and no `double`, `float` or `decimal` in files under `Money/`, `Fees/` or `Payroll/`.
 5. Desktop shows one empty window titled "School Manager".
 
 **DO NOT Touch / Out of Scope**
@@ -279,10 +279,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-001
 - **Objective:** Prove that a Hindi receipt can be saved as a PDF and printed on the HP LaserJet 1005.
-- **Spec References:** DEC-03, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
+- **Spec References:** DEC-03, DEC-13, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
 
 **Files to Create / Modify**
-- src/SchoolManager.Printing/Common/PrintFonts.cs, PrinterService.cs, IPrinterService.cs
+- src/SchoolManager.Printing/Common/PrintFonts.cs, PrintTheme.cs, PrinterService.cs, IPrinterService.cs
 - src/SchoolManager.Printing/Fonts/
 - src/SchoolManager.Printing/Receipts/SampleReceiptA4.cs
 - tests/SchoolManager.Printing.Tests/
@@ -290,8 +290,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Register Noto Sans and Noto Sans Devanagari from the app's own files, and turn system fonts off in QuestPDF.
 2. Set the QuestPDF Community licence in one place.
-3. Make the two-copy A4 receipt from UI_GUIDE.md section 10 with sample data that includes क्ष, ट्यू, कृष्ण and द्य.
-4. `PrinterService` lists printers, draws each page at 300 dpi, and prints it at true size through the Windows print system. The page picture is released after each page to save memory.
+3. Put every print colour in `PrintTheme.cs`. Other printing files use its names, never a hex value.
+4. Make the two-copy A4 receipt from UI_GUIDE.md section 10 with sample data that includes क्ष, ट्यू, कृष्ण and द्य.
+5. `PrinterService` lists printers, draws each page at 300 dpi, and prints it at true size through the Windows print system. The page picture is released after each page to save memory.
 
 **DO NOT Touch / Out of Scope**
 - No real receipts from the database.
