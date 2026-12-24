@@ -147,11 +147,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-021 | TASK-007 | Data | Kill the program during saves, 50 times | Every receipt is whole or absent, and numbers have no gaps |
 | TEST-024 | TASK-008 | Windows | Run every check on Windows 10 22H2 x64 in UTM | All working checks pass. Speed is marked "does not count" |
 | TEST-022 | TASK-008 | Windows | Run the speed check on the Windows 11 PC | Every target that Stage 0 can measure is met (ARCHITECTURE.md section 13), and the numbers are recorded |
-| TEST-023 | TASK-008 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then press "Check after restart" before "Keep saving" after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
-| TEST-020 | TASK-008 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-017 | TASK-008 | Windows | Print on the HP LaserJet 1005 from the Windows 11 PC | The page is complete, at true size, with correct Hindi |
-| TEST-025 | TASK-008 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |
-| TEST-026 | TASK-008 | Windows | Open the key test made on one PC on the other, with the Recovery Key | It opens |
 
 ### Stage 1: Setup, students, fees and daily book
 
@@ -275,6 +271,10 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee and make a backup. Sign back in as the first user | Both users can start, save, back up and write logs, and the second user is asked for the password only once |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
+| TEST-020 | TASK-051 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
+| TEST-023 | TASK-051 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then press "Check after restart" before "Keep saving" after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
+| TEST-025 | TASK-051 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |
+| TEST-026 | TASK-051 | Windows | Open the key test made on one PC on the other, with the Recovery Key | It opens |
 | TEST-203 | TASK-051 | Windows | On the Windows 11 PC, with the large set, time the real app from double-click to the login screen 5 times, then work in it for 15 minutes | The slowest start is 5 seconds or less, and memory stays at 350 MB or less |
 | TEST-134 | TASK-051 | Manual | A person new to the app learns to collect a fee | Done within 15 minutes |
 
@@ -350,13 +350,17 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 Use Practice mode, unless a line says otherwise. Tick a line only if it worked without help.
 
 ### Stage 0 (TASK-008)
-- [ ] The test app opens on the Windows 10 virtual machine and on the Windows 11 PC without installing anything.
-- [ ] Light and Dark both look right.
-- [ ] The Hindi A4 receipt from the HP LaserJet 1005 is clear and complete.
-- [ ] The 80mm sample printed on A4 is 72 mm wide and easy to read.
-- [ ] I force-stopped the virtual machine 3 times while it was saving, and the check passed each time.
-- [ ] The Recovery Key opens the test data on the other PC.
-- [ ] I sent back both reports.
+Accepted on 25 December 2026 from a real Windows 10 PC (DEC-27):
+- [x] The test app opens on Windows 10 without installing anything.
+- [x] Light and Dark both look right.
+- [x] The Hindi A4 receipt from the HP LaserJet is clear and complete.
+
+Still open. Finish these before the Stage 1 check (TASK-051):
+- [ ] The 80mm sample printed on A4 is 72 mm wide by ruler, and small Hindi is easy to read (TEST-020).
+- [ ] I force-stopped the virtual machine 3 times while it was saving, and the check passed each time (TEST-023).
+- [ ] The test app passes every check on the Windows 11 PC (TEST-025).
+- [ ] The Recovery Key opens the test data on the other PC (TEST-026).
+- [ ] I sent back the report from each PC.
 
 The virtual machine may be very slow. That is normal, and its speed does not count.
 

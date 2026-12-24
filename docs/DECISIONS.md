@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-26
+**Last updated:** 25 December 2026, with DEC-27
 
 ## Confirmed answers: Batch 1
 
@@ -280,7 +280,7 @@ Decided by the Product Owner, 24 December 2026.
 - **Memory (BUG-034):** the 350 MB target is compared with the highest memory in use while the timing runs. Filling 240,000 fees is not normal use, so its memory must be released first and does not count. The highest memory since the app opened is still written down, for information. A trial on Linux without the window showed why: 194 MB after filling, and 72 MB at most while timing.
 - **Start to login in 5 seconds** waits for the real login screen. Stage 0 writes down its slowest start, but this does not pass or fail anything. The Senior Developer looks at the number in the gate review, as an early warning. The real test is new, TEST-203 in TASK-051, before any school gets the app. It also checks memory in the real app.
 - **The Stage 0 test app may merge before the real PC tests,** once BUG-033, BUG-034 and BUG-035 are fixed, the QA Tester passes the rest, and the Product Owner says yes. The Product Owner needs the merged app to run those tests.
-- **The merge is not the gate.** Stage 1 (TASK-009 and later) does not start until TEST-017, 020, 022, 023, 024, 025 and 026 have passed, both reports are in `docs/stage0/`, and the Product Owner has approved the gate. TASK-008 stays "In review" until then.
+- **The merge is not the gate.** Stage 1 (TASK-009 and later) does not start until TEST-017, 020, 022, 023, 024, 025 and 026 have passed, both reports are in `docs/stage0/`, and the Product Owner has approved the gate. TASK-008 stays "In review" until then. (Changed by DEC-27.)
 - If a real PC test finds a bug, it is fixed in a new pull request, and the tests it affects are run again on that PC with the new zip.
 - There are now 203 tests.
 
@@ -290,6 +290,35 @@ Decided by the Product Owner, 24 December 2026.
 - **It does not hold up the Stage 0 gate.** This is an exception to the rule that P3 bugs are fixed before the stage gate. A power cut is very unlikely to leave a file this small, and the bug can never show a false "Passed".
 - If the Stage 0 app closes by itself after a force-stop, the Product Owner reports it, and the test does not count as passed.
 - There are now 204 tests.
+
+### DEC-27: Stage 0 accepted from a real Windows 10 PC, and Stage 1 unlocked
+25 December 2026. Decided by the Product Owner. It replaces the part of DEC-25 that made Stage 1 wait for all seven tests and both reports.
+
+**The PC:** a real Windows 10 22H2 PC, not a virtual machine. Intel i5-2500, 7.5 GB of memory, 1366x768, HP LaserJet M1005 Class Driver. Report of 25 December 2026, 1:08 AM.
+
+**Results, as given by the Product Owner.** The raw report file has not arrived yet. It goes in `docs/stage0/`, and the Senior Developer then compares it with this list.
+
+| Check | Result |
+|---|---|
+| 20 starts | Passed, 1.0 second |
+| Locked database, and Windows key protection (DPAPI) | Passed |
+| 50 sudden stops | 50 of 50 good, 996 receipts |
+| Collect Fee sample | Passed: Light, Dark, 100%, 125%, High Contrast, Tab order, window buttons |
+| Hindi A4 print, PDF, and 80mm sample on A4 | Passed. The 72 mm ruler measurement is not confirmed yet |
+| Speed | Search 8 ms, one student's fees 1 ms, unpaid list 980 ms, saving a receipt 24 ms. All targets met |
+| Memory | 121 MB while timing, 131 MB at most. Target 350 MB |
+
+**What this accepts:** TEST-017 (Hindi A4 print), TEST-022 (speed) and TEST-024 (every check on Windows 10), on this PC in place of the PCs named in the plan.
+
+**Still NOT TESTED.** These move to TASK-051, and the Stage 1 gate cannot pass without them:
+- **TEST-020:** the 72 mm ruler measurement.
+- **TEST-023:** three force-stops of the virtual machine.
+- **TEST-025:** every check on the Windows 11 PC. The Product Owner's message did not mention it, so the Senior Developer keeps it open.
+- **TEST-026:** the Recovery Key on another PC.
+
+**Stage 1 is unlocked.** TASK-009 and TASK-014 may run at the same time. TASK-014 makes `MoneyBox` last, because it uses the money format from TASK-009. So TASK-009 merges first.
+
+**Known risk:** TASK-011 to TASK-013 build saving and backups on top of what TEST-023 and TEST-026 check. The Senior Developer advises doing both before TASK-012 starts. If one fails later, finished work may have to change.
 
 ## Fee rules requested in the Batch 2 review
 

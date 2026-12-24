@@ -354,7 +354,8 @@ A small app in `tools/Stage0`, built before any feature.
 **Test PCs**
 - **Now:** the Product Owner's Windows 11 PC with 8 GB, and the HP LaserJet 1005. Check first that the printer works on that PC, because it is an old model.
 - **Windows 10 22H2 (x64):** a UTM virtual machine (a pretend PC inside the Product Owner's Mac), set to 4 GB. It checks that things work. Its speed is not a valid result.
-- **Real speed on an old 4 GB PC** stays unproven until one is available. The Windows 11 PC gives the first real numbers.
+- **Real Windows 10 22H2 PC (DEC-27):** Intel i5-2500, 7.5 GB, 1366x768, with the HP LaserJet M1005 Class Driver. It gave the accepted Stage 0 results and the first real speed numbers.
+- **Real speed on an old 4 GB PC** stays unproven until one is available.
 - **80mm printer:** a real test waits until one is bought. The first school to use thermal receipts needs this test passed.
 
 If .NET 10 fails on Windows 10, stop and bring the result to the Product Owner. The fallback is .NET Framework 4.8.

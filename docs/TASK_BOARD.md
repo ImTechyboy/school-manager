@@ -1,15 +1,15 @@
 # Task Board
 
-**Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
+**Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
 **Size:** 79 tickets and 204 tests, in 4 stages.
-**Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
+**Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. TASK-009 and TASK-014 may run at the same time, each with its own branch and pull request (DEC-27).
 
 ## 1. Stages
 
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
-| Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 27 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 120 | TASK-051 is passed |
+| Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 124 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -66,13 +66,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Done |
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | Done |
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Done |
-| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | In review: merged, waiting for the Stage 0 gate reports |
-| TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | To do |
+| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Done (DEC-27) |
+| TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Doing |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
 | TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
-| TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | To do |
+| TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Doing |
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | To do |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
@@ -379,7 +379,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-004, TASK-006, TASK-007
 - **Objective:** Join the checks into one simple app that the Product Owner can run on the UTM virtual machine and the Windows 11 PC, with one report to send back.
-- **Spec References:** DEC-08, DEC-11, DEC-20, DEC-22, DEC-24, DEC-25, ARCHITECTURE.md section 13
+- **Spec References:** DEC-08, DEC-11, DEC-20, DEC-22, DEC-24, DEC-25, DEC-27, ARCHITECTURE.md section 13
 
 **Files to Create / Modify**
 - tools/Stage0/MainWindow.xaml, Checks/, ReportWriter.cs, README-STAGE0.md
@@ -408,13 +408,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] The publish command works with no error, and all three font licences are in the zip.
 - [ ] The zip runs on Windows 10 22H2 x64 and on Windows 11 without installing anything.
-- [ ] **To merge:** the QA Tester passes everything that can be checked without the two real PCs, and lists the seven tests below as NOT TESTED (DEC-25).
-- [ ] **Gate, after the merge:** both reports are saved in `docs/stage0/`, and TEST-017, 020, 022, 023, 024, 025 and 026 have passed. Every must-pass check in ARCHITECTURE.md section 13 is Passed, or the Product Owner decides in writing what to do. An 80mm test on real paper may stay "Not tested".
+- [ ] **To merge:** the QA Tester passes everything that can be checked without the two real PCs, and lists the tests that need a real PC as NOT TESTED (DEC-25).
+- [ ] **Gate, after the merge:** accepted by the Product Owner in DEC-27, from a real Windows 10 PC. The raw report goes in `docs/stage0/` when it arrives. TEST-020, 023, 025 and 026 are still open, and are in TASK-051.
 
 **Edge Cases to Handle**
 - If the app does not start on Windows 10, stop. Report the exact message to the Senior Developer. Do not switch to .NET Framework without a decision.
 
-**Required Tests / Verification for Tester Agent:** TEST-024, TEST-022, TEST-023, TEST-020, TEST-017, TEST-025, TEST-026
+**Required Tests / Verification for Tester Agent:** TEST-024, TEST-022, TEST-017
 
 ## Stage 1: Setup, students, fees and daily book
 
@@ -591,7 +591,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-004
 - **Objective:** Build the approved small controls once, so every screen looks and behaves the same.
-- **Spec References:** UI_GUIDE.md sections 4, 5 and 6, DEC-07
+- **Spec References:** UI_GUIDE.md sections 4, 5 and 6, DEC-07, DEC-27
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Theme/Controls/ (Button, TextBox, ComboBox, CheckBox, RadioButton, DatePicker, PasswordBox)
@@ -601,7 +601,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Style the controls with colour names only. No animations or transitions.
-2. `MoneyBox` follows UI_GUIDE.md section 6 and uses `IndianFormat`.
+2. `MoneyBox` follows UI_GUIDE.md section 6 and uses `IndianFormat` from TASK-009. While both tickets are being built, make `MoneyBox` last, after TASK-009 is merged. Never write a second money format (DEC-27).
 3. Payment choice is a `SegmentedChoice` control that never wraps.
 4. Make a Gallery app that shows every control in every state, in both themes.
 
@@ -1631,7 +1631,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
-- **Spec References:** DEC-04, DEC-25, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+- **Spec References:** DEC-04, DEC-25, DEC-27, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 
 **Files to Create / Modify**
 - docs/stage1-report.md
@@ -1640,18 +1640,20 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Fix the bugs the QA Tester finds. Add no new features.
 2. Run every Stage 1 test, the zero-tolerance list and the speed checks.
 3. Give the Product Owner the Stage 1 part of the checklist in TEST_PLAN.md section 6.
+4. Finish the Stage 0 tests that DEC-27 left open: TEST-020, 023, 025 and 026, with the Stage 0 test app. Save the reports in `docs/stage0/`.
 
 **DO NOT Touch / Out of Scope**
 - No Stage 2 work.
 
 **Acceptance Criteria**
+- [ ] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27).
 - [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
 - [ ] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal.
 
 **Edge Cases to Handle**
 - Test with two scaling settings, both themes, and both Windows versions.
 
-**Required Tests / Verification for Tester Agent:** TEST-132, TEST-133, TEST-203, TEST-134
+**Required Tests / Verification for Tester Agent:** TEST-132, TEST-133, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
 
 ## Stage 2: Attendance, exams and certificates
 
