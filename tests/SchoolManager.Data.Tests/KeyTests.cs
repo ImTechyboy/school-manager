@@ -253,6 +253,64 @@ public sealed class KeyTests : IDisposable
             Directory.GetFiles(Keys).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
+    // BUG-014 for the Windows copy: the same JSON written another way is refused.
+    [Theory]
+    [InlineData("\"Version\":1", "\"Version\": 1")]
+    [InlineData("\"Version\":1", "\"version\":1")]
+    [InlineData("}", ",\"Extra\":0}")]
+    [InlineData("}", "}\n")]
+    public void The_Windows_copy_must_be_exactly_as_written(string written, string changed)
+    {
+        SaveAll();
+        var path = Path.Combine(Keys, "windows-S-1-5-21-1001.json");
+        var json = File.ReadAllText(path);
+        Assert.Contains(written, json, StringComparison.Ordinal);
+        File.WriteAllText(path, json.Replace(written, changed, StringComparison.Ordinal));
+
+        var error = Assert.Throws<KeyException>(() => StoreFor().OpenForWindowsUser());
+
+        Assert.Equal(KeyProblem.Damaged, error.Problem);
+    }
+
+    // BUG-015: every way of saving gives the approved words and nothing else.
+    [Fact]
+    public void A_failed_save_carries_no_path_or_system_error()
+    {
+        File.WriteAllText(Keys, "a file where the folder should be");
+        var store = StoreFor();
+        Action[] saves =
+        [
+            () => store.SaveForWindowsUser(_key),
+            () => store.SaveForPassword(_key, Password),
+            () => store.SaveForRecoveryKey(_key, _recoveryKey),
+        ];
+
+        foreach (var save in saves)
+        {
+            var error = Assert.Throws<KeyException>(save);
+
+            Assert.Equal(
+                "The school's protected key could not be saved. Check that the disk is not full and that you are "
+                    + "allowed to change the school's data folder, then try again.",
+                error.Message);
+            Assert.Null(error.InnerException);
+            Assert.DoesNotContain(_folder, error.ToString(), StringComparison.Ordinal);
+        }
+    }
+
+    // BUG-015: the rename fails, so the temporary file is removed and nothing else changes.
+    [Fact]
+    public void A_failed_rename_leaves_no_temporary_file()
+    {
+        var target = Path.Combine(Keys, "password.json");
+        Directory.CreateDirectory(target);
+
+        var error = Assert.Throws<KeyException>(() => StoreFor().SaveForPassword(_key, Password));
+
+        Assert.Equal(KeyProblem.CouldNotSave, error.Problem);
+        Assert.Empty(Directory.GetFiles(Keys));
+    }
+
     // The real Windows protection, for the same user. TEST-011 (a second user) is done by hand.
     [Fact]
     public void Windows_protection_gives_the_key_back_to_the_same_user()

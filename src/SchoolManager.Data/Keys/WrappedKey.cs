@@ -102,9 +102,14 @@ public sealed class WrappedKey
             var tag = Bytes(stored.Tag, TagLength);
             var result = Bytes(stored.Result, DataKey.Length);
 
-            return salt is null || nonce is null || tag is null || result is null
-                ? null
-                : new WrappedKey(salt, nonce, tag, result);
+            if (salt is null || nonce is null || tag is null || result is null)
+            {
+                return null;
+            }
+
+            // Only the exact text that was written is accepted, so no changed character goes unnoticed.
+            var copy = new WrappedKey(salt, nonce, tag, result);
+            return copy.ToJson() == json ? copy : null;
         }
         catch (JsonException)
         {
@@ -112,7 +117,7 @@ public sealed class WrappedKey
         }
     }
 
-    // Only the exact text that was written is accepted, so no changed character goes unnoticed.
+    // Reads one value, refusing any spelling of it other than the one that is written.
     internal static byte[]? Bytes(string? text, int? length)
     {
         if (string.IsNullOrEmpty(text))

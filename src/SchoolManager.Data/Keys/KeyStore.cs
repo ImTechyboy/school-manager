@@ -1,3 +1,4 @@
+using System.Security;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,6 +13,7 @@ public enum KeyProblem
     Damaged,
     WrongPassword,
     WrongRecoveryKey,
+    CouldNotSave,
 }
 
 /// <summary>A key problem the user can be told about. It carries only the plain message.</summary>
@@ -25,6 +27,8 @@ public sealed class KeyException(KeyProblem problem) : Exception(MessageFor(prob
         KeyProblem.Damaged => "The saved key is damaged. Enter the backup password or Recovery Key.",
         KeyProblem.WrongPassword => "That password is not right.",
         KeyProblem.WrongRecoveryKey => "That Recovery Key is not right.",
+        KeyProblem.CouldNotSave => "The school's protected key could not be saved. Check that the disk is not full "
+            + "and that you are allowed to change the school's data folder, then try again.",
         _ => throw new ArgumentOutOfRangeException(nameof(problem)),
     };
 }
@@ -61,6 +65,11 @@ public sealed class KeyStore
             var copy = new WindowsCopy(WrappedKey.CurrentVersion, Convert.ToBase64String(_protector.Protect(plain)));
             Write(WindowsFile(), JsonSerializer.Serialize(copy));
         }
+        catch (CryptographicException)
+        {
+            // Windows could not protect the key.
+            throw new KeyException(KeyProblem.CouldNotSave);
+        }
         finally
         {
             CryptographicOperations.ZeroMemory(plain);
@@ -90,7 +99,9 @@ public sealed class KeyStore
         try
         {
             var copy = JsonSerializer.Deserialize<WindowsCopy>(json);
-            var blob = copy is { Version: WrappedKey.CurrentVersion } ? WrappedKey.Bytes(copy.Result, null) : null;
+            var blob = copy is { Version: WrappedKey.CurrentVersion } && JsonSerializer.Serialize(copy) == json
+                ? WrappedKey.Bytes(copy.Result, null)
+                : null;
 
             if (blob is null)
             {
@@ -159,25 +170,33 @@ public sealed class KeyStore
     }
 
     // Written beside the real file and then renamed, so a power cut leaves the old or the new one.
+    // Any failure gives the plain message only, because the system's own error holds file paths.
     private void Write(string name, string text)
     {
-        Directory.CreateDirectory(_folder);
-        var target = Path.Combine(_folder, name);
-        var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
-
         try
         {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                stream.Write(Encoding.UTF8.GetBytes(text));
-                stream.Flush(flushToDisk: true);
-            }
+            Directory.CreateDirectory(_folder);
+            var target = Path.Combine(_folder, name);
+            var temporary = $"{target}.{Guid.NewGuid():N}.tmp";
 
-            File.Move(temporary, target, overwrite: true);
+            try
+            {
+                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(Encoding.UTF8.GetBytes(text));
+                    stream.Flush(flushToDisk: true);
+                }
+
+                File.Move(temporary, target, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
         }
-        finally
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
         {
-            File.Delete(temporary);
+            throw new KeyException(KeyProblem.CouldNotSave);
         }
     }
 

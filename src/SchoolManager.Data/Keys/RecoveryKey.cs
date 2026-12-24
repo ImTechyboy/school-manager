@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -53,7 +54,8 @@ public sealed class RecoveryKey
 
         foreach (var letter in typed ?? string.Empty)
         {
-            if (letter == '-' || char.IsWhiteSpace(letter))
+            // Word and email programs turn hyphens into longer dashes, so every dash is skipped.
+            if (char.IsWhiteSpace(letter) || char.GetUnicodeCategory(letter) == UnicodeCategory.DashPunctuation)
             {
                 continue;
             }
