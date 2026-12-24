@@ -8,7 +8,8 @@ namespace SchoolManager.Printing.Tests;
 
 public sealed class ReceiptA4Tests
 {
-    private const int PictureDpi = 100;
+    // At 100 dpi one wrong digit could change fewer dots than the limit (BUG-024).
+    private const int PictureDpi = 200;
 
     // TEST-015. The approved picture changes only when the receipt is meant to change.
     [Fact]
@@ -29,6 +30,19 @@ public sealed class ReceiptA4Tests
             ("ट्यूशन शुल्क / Tuition", "9,999"),
             ("परिवहन / Transport", "1,200"),
             ("परीक्षा शुल्क / Exam", "300"),
+        ]);
+
+        Assert.True(Different(Assert.Single(Pictures(changed)), Approved()) > 20);
+    }
+
+    [Fact]
+    public void The_comparison_notices_one_changed_digit()
+    {
+        var changed = new SampleReceiptA4(
+        [
+            ("ट्यूशन शुल्क / Tuition", "2,500"),
+            ("परिवहन / Transport", "1,200"),
+            ("परीक्षा शुल्क / Exam", "800"),
         ]);
 
         Assert.True(Different(Assert.Single(Pictures(changed)), Approved()) > 20);

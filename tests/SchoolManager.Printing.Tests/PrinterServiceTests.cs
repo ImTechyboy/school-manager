@@ -64,6 +64,16 @@ public sealed class PrinterServiceTests
         Assert.Equal(2, result.Attempts.Count);
     }
 
+    [Fact]
+    public void A_cancelled_print_is_not_tried_again()
+    {
+        var result = new PrinterService(new FakePrinter { Failures = 2, Error = 1223 }).Print(new SampleReceiptA4(), "Office");
+
+        Assert.False(result.Printed);
+        Assert.Equal(PrinterService.Cancelled, result.Message);
+        Assert.Single(result.Attempts);
+    }
+
     // The real Windows calls, into a file. It needs the "Microsoft Print to PDF" printer.
     [Fact]
     public void Windows_prints_the_page_through_Microsoft_Print_to_PDF()
@@ -132,6 +142,9 @@ public sealed class PrinterServiceTests
 
         public int Failures { get; set; }
 
+        /// <summary>The Windows error number of a failure. 8 is "not enough memory".</summary>
+        public int Error { get; init; } = 8;
+
         /// <summary>The width in dots of each page printed.</summary>
         public List<int> Sent { get; } = [];
 
@@ -144,7 +157,7 @@ public sealed class PrinterServiceTests
             if (Failures > 0)
             {
                 Failures--;
-                throw new Win32Exception(8);
+                throw new Win32Exception(Error);
             }
 
             Sent.AddRange(pages.Select(p => Png.Read(p!).Width));

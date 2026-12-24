@@ -92,10 +92,10 @@ public sealed class SampleReceiptA4 : IDocument
         receipt.Item().AlignCenter().Text("Registration no. SAMPLE-123 • GSTIN 00AAAAA0000A0Z0");
         Rule(receipt);
 
-        Pair(receipt, "Receipt no. 2026-27/0148", "Date 24/12/2026");
-        Pair(receipt, "Academic year 2026-27", "Admission no. 1042");
+        Pair(receipt, "Receipt no. 2026-27/0148", "Date 24 Dec 2026");
+        Pair(receipt, "Academic year 2026-27", "");
         Pair(receipt, "Student: कृष्ण क्षेत्रपाल (Krishna)", "Class 8 A");
-        Pair(receipt, "Parent: सुनीता क्षेत्रपाल", "");
+        Pair(receipt, "Admission no. 1042", "Parent: सुनीता क्षेत्रपाल");
         Rule(receipt);
 
         receipt.Item().Text("December 2026").Bold();
