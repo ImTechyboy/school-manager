@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-16
+**Last updated:** 24 December 2026, with DEC-17
 
 ## Confirmed answers: Batch 1
 
@@ -212,6 +212,13 @@ Suggested by the QA Tester, requested by the Product Owner and approved by the S
 - **Damaged data:** the message points to a backup, and the damaged file is always kept.
 - **Key copies:** the copy locked with the backup password is kept on the PC as well as in every backup, so a new Windows user on the same PC can use that password. The daily backups on the PC already hold the same kind of copy, so this adds no new risk.
 - The tests are TEST-193 to TEST-196. There are now 196 tests.
+
+### DEC-17: Folder permissions and key fixes after the TASK-003 review
+24 December 2026. Requested by the Product Owner from the QA Tester's report.
+- **Folders:** every Windows user on the PC may change files in the `data`, `keys`, `backups` and `logs` folders. The installer sets this in TASK-050.
+- **Known limit:** any Windows user on that PC could also delete those files. They cannot read the school's data without the key. USB backups protect against deletion.
+- **BUG-014, BUG-015 and BUG-016** are fixed now in the TASK-003 pull request, not later, because that ticket is still open. The exact message for BUG-015 is in ARCHITECTURE.md section 6.
+- The tests are TEST-197 and TEST-198. There are now 198 tests.
 
 ## Fee rules requested in the Batch 2 review
 

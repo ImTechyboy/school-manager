@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 196 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 198 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,9 +9,9 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 84 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 85 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 15 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 36 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 37 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -136,6 +136,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-009 | TASK-003 | Auto | Type the Recovery Key in small letters, with O for 0 and without dashes | It is accepted |
 | TEST-010 | TASK-003 | Auto | Change one byte of the stored copy | It is refused, and no key is returned |
 | TEST-011 | TASK-003 | Windows | Open as a second Windows user | It asks for the password or Recovery Key |
+| TEST-198 | TASK-003 | Data | Run the QA Tester's checks for BUG-014 to BUG-016 (`KeyQaTests.cs`) | A changed letter is refused, a failed save gives the plain message with no path, and long dashes are accepted |
 | TEST-012 | TASK-004 | Auto | Work out the contrast of every pair in UI_GUIDE.md section 3 from the XAML files | At least 4.5 for text and 3 for borders |
 | TEST-013 | TASK-004 | Auto | Compare the names in the two colour files | They are the same |
 | TEST-014 | TASK-004 | Windows | Take pictures at 1366x768 in Light and Dark, at 100% and 125% | Nothing is cut off and Hindi marks are whole |
@@ -266,6 +267,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-129 | TASK-049 | Data | Fill the sample school, force errors, make a report, and search it for every sample name and phone | None are found |
 | TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there, and a backup was made first |
 | TEST-131 | TASK-050 | Windows | Uninstall with the default answers, then install again | All data is still there |
+| TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee and make a backup. Sign back in as the first user | Both users can start, save, back up and write logs, and the second user is asked for the password only once |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
 | TEST-134 | TASK-051 | Manual | A person new to the app learns to collect a fee | Done within 15 minutes |
