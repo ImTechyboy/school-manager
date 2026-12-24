@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 200 tests, in 4 stages.
+**Size:** 79 tickets and 201 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 27 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 116 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 117 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -63,7 +63,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-002 | Open the locked database correctly | 0 | P0 | TASK-001 | Done |
 | TASK-003 | Protect and recover the data key | 0 | P0 | TASK-002 | Done |
 | TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | Done |
-| TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | To do |
+| TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Doing |
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | To do |
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | To do |
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | To do |
@@ -287,7 +287,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-001
 - **Objective:** Prove that a Hindi receipt can be saved as a PDF and printed on the HP LaserJet 1005.
-- **Spec References:** DEC-03, DEC-13, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
+- **Spec References:** DEC-03, DEC-13, DEC-22, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
 
 **Files to Create / Modify**
 - src/SchoolManager.Printing/Common/PrintFonts.cs, PrintTheme.cs, PrinterService.cs, IPrinterService.cs
@@ -306,21 +306,21 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - No real receipts from the database.
 
 **Acceptance Criteria**
-- [ ] The PDF looks right in two different PDF viewers.
-- [ ] The printed page has straight edges, whole Hindi letters and the cut line in the middle.
+- [ ] The PDF looks right when drawn by two different PDF engines. A person opens it in two viewers in TASK-008.
+- [ ] The page picture sent to the printer has whole Hindi letters, true size and the cut line in the middle. The paper test is TEST-017 in TASK-008 (DEC-22).
 
 **Edge Cases to Handle**
 - No printer, printer off, or paper size not A4: a plain message, and the app keeps working.
 - The HP LaserJet 1005 relies on the PC to prepare pages. If a 300 dpi page fails, try 200 dpi and record both results.
 
-**Required Tests / Verification for Tester Agent:** TEST-015, TEST-016, TEST-017
+**Required Tests / Verification for Tester Agent:** TEST-015, TEST-016
 
 ### TASK-006 — Hindi 80mm receipt picture
 
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-005
 - **Objective:** Make the 80mm receipt as a pure black and white picture that any thermal printer driver can print.
-- **Spec References:** DEC-03, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
+- **Spec References:** DEC-03, DEC-22, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
 
 **Files to Create / Modify**
 - src/SchoolManager.Printing/Receipts/SampleReceiptThermal.cs, src/SchoolManager.Printing/Common/BlackWhite.cs
@@ -336,12 +336,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Acceptance Criteria**
 - [ ] The picture is 576 dots wide and has only two colours.
-- [ ] Printed on A4, the picture measures 72 mm across, give or take 1 mm.
+- [ ] On the A4 page sent to the printer, the picture is 72 mm across, give or take 1 mm. The ruler test on paper is TEST-020 in TASK-008 (DEC-22).
 
 **Edge Cases to Handle**
 - A very long student name wraps to a second line. 40 fee lines still make one picture.
 
-**Required Tests / Verification for Tester Agent:** TEST-018, TEST-019, TEST-020
+**Required Tests / Verification for Tester Agent:** TEST-018, TEST-019
 
 ### TASK-007 — Power-cut and speed checks
 
@@ -376,7 +376,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-004, TASK-006, TASK-007
 - **Objective:** Join the checks into one simple app that the Product Owner can run on the UTM virtual machine and the Windows 11 PC, with one report to send back.
-- **Spec References:** DEC-08, DEC-11, DEC-20, ARCHITECTURE.md section 13
+- **Spec References:** DEC-08, DEC-11, DEC-20, DEC-22, ARCHITECTURE.md section 13
 
 **Files to Create / Modify**
 - tools/Stage0/MainWindow.xaml, Checks/, ReportWriter.cs, README-STAGE0.md
@@ -386,11 +386,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. One window with a row for each check in ARCHITECTURE.md section 13, a **Run** button, and Passed, Failed or Not tested.
 2. Checks a person must judge (printing, looks) ask a yes or no question and allow a note.
 3. Add "Save key test" and "Open key test", to try the Recovery Key on the second PC.
-4. The start-up check opens and closes the app 20 times.
-5. Add yes or no questions for the Collect Fee sample: Light and Dark, 100% and 125% scaling, High Contrast, the Tab order, and minimise, maximise and close. If there are two screens, include maximising on the second one. Opening the menu in a narrow window is a known fault of the sample (BUG-022), so do not ask about it.
-6. Publish as a self-contained win-x64 folder in a zip. Nothing needs to be installed.
-7. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
-8. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
+4. Add the paper checks moved from TASK-005 and TASK-006: print the Hindi A4 receipt on the HP LaserJet 1005, print the 80mm sample at true size on A4 and measure 72 mm, and save the A4 receipt as a PDF to open in two viewers.
+5. The start-up check opens and closes the app 20 times.
+6. Add yes or no questions for the Collect Fee sample: Light and Dark, 100% and 125% scaling, High Contrast, the Tab order, and minimise, maximise and close. If there are two screens, include maximising on the second one. Opening the menu in a narrow window is a known fault of the sample (BUG-022), so do not ask about it.
+7. Publish as a self-contained win-x64 folder in a zip. Nothing needs to be installed.
+8. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
+9. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
 
 **DO NOT Touch / Out of Scope**
 - Do not start Stage 1 work in this ticket.
@@ -403,7 +404,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - If the app does not start on Windows 10, stop. Report the exact message to the Senior Developer. Do not switch to .NET Framework without a decision.
 
-**Required Tests / Verification for Tester Agent:** TEST-024, TEST-025, TEST-026
+**Required Tests / Verification for Tester Agent:** TEST-024, TEST-020, TEST-017, TEST-025, TEST-026
 
 ## Stage 1: Setup, students, fees and daily book
 
@@ -1071,7 +1072,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-030, TASK-006
 - **Objective:** Print the approved receipts from saved data.
-- **Spec References:** UI_GUIDE.md section 10, RULE-05, RULE-18, RULE-27, REQ-06, REQ-38
+- **Spec References:** DEC-22, UI_GUIDE.md section 10, RULE-05, RULE-18, RULE-27, REQ-06, REQ-38
 
 **Files to Create / Modify**
 - src/SchoolManager.Printing/Receipts/ReceiptA4.cs, ReceiptThermal.cs, ReceiptModel.cs
@@ -1079,8 +1080,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Make both layouts from the saved snapshot only, never from today's student record.
-2. Show the financial year only when it differs from the academic year.
-3. Add DUPLICATE, CANCELLED, PRACTICE and "Subject to cheque clearance" where they apply.
+2. Decide between one page and two by the real height of each copy, not only by 12 lines, as in UI_GUIDE.md section 10 (BUG-026). Do not copy this part from the sample.
+3. Compare approved pictures at 200 dpi or more, and prove that one changed digit fails (DEC-22).
+4. Show the financial year only when it differs from the academic year.
+5. Add DUPLICATE, CANCELLED, PRACTICE and "Subject to cheque clearance" where they apply.
 
 **DO NOT Touch / Out of Scope**
 - No new fields beyond UI_GUIDE.md.
@@ -1091,7 +1094,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - More than 12 lines, a very long Hindi name, no logo, GST lines, and a Round-off line.
 
-**Required Tests / Verification for Tester Agent:** TEST-086, TEST-087, TEST-088
+**Required Tests / Verification for Tester Agent:** TEST-086, TEST-201, TEST-087, TEST-088
 
 ### TASK-032 — Collect Fee screen
 

@@ -362,7 +362,7 @@ If .NET 10 fails on Windows 10, stop and bring the result to the Product Owner. 
 
 - Domain: every worked example in BUSINESS_RULES.md, plus 100,000 random payment splits.
 - Data: the database script, every trigger, upgrades from older versions, backup and restore, and killing the app during a save.
-- Printing: pages are compared with approved pictures, including Hindi.
+- Printing: pages are compared with approved pictures at 200 dpi or more, including Hindi. Changing any one digit of an amount must make the comparison fail (DEC-22).
 - Structure: project rules in section 3, no hex colours outside the Desktop `Theme/` folder and the one file `src/SchoolManager.Printing/Common/PrintTheme.cs` (DEC-13), and no `double`, `float` or `decimal`, no fraction numbers such as 1.18, and no `Convert.ToDouble`, `ToSingle` or `ToDecimal` in any folder named `Money/`, `Fees/`, `Payroll/`, `DailyBook/` and `Transport/` (DEC-14). This is a text search, so the QA Tester still reads money code by eye.
 - Screens: log in, collect a fee, cancel a receipt, mark attendance, back up and restore.
 
