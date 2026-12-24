@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Theme;
 
@@ -46,6 +47,7 @@ internal static class GalleryCheck
                     Save(page, scale, Path.Combine(folder, $"gallery-{theme}-{name}.png"));
                 }
 
+                problems.AddRange(Opened(page, folder, theme));
                 problems.AddRange(Cut(page).Select(p => $"{theme}: {p}"));
             }
 
@@ -72,6 +74,63 @@ internal static class GalleryCheck
         png.Frames.Add(BitmapFrame.Create(picture));
         using var stream = File.Create(file);
         png.Save(stream);
+    }
+
+    // The open list and the open calendar sit in pop-ups, so they get pictures of their own.
+    private static IEnumerable<string> Opened(FrameworkElement page, string folder, AppTheme theme)
+    {
+        var list = Elements(page).OfType<ComboBox>().First(c => c.IsEnabled);
+        list.IsDropDownOpen = true;
+
+        if (!SavePopup(list, Path.Combine(folder, $"gallery-{theme}-open-list.png")))
+        {
+            yield return $"{theme}: the list does not open";
+        }
+
+        list.IsDropDownOpen = false;
+
+        var date = Elements(page).OfType<DatePicker>().First(d => d.IsEnabled);
+        date.IsDropDownOpen = true;
+
+        if (!SavePopup(date, Path.Combine(folder, $"gallery-{theme}-open-calendar.png")))
+        {
+            yield return $"{theme}: the calendar does not open";
+        }
+
+        date.IsDropDownOpen = false;
+    }
+
+    private static bool SavePopup(Control control, string file)
+    {
+        control.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+        if (control.Template.FindName("PART_Popup", control) is not Popup { Child: FrameworkElement child })
+        {
+            return false;
+        }
+
+        child.UpdateLayout();
+
+        if (child.ActualWidth < 100 || child.ActualHeight < 60)
+        {
+            return false;
+        }
+
+        var drawing = new DrawingVisual();
+
+        using (var context = drawing.RenderOpen())
+        {
+            context.DrawRectangle(new VisualBrush(child), null, new Rect(0, 0, child.ActualWidth, child.ActualHeight));
+        }
+
+        var picture = new RenderTargetBitmap(
+            (int)Math.Ceiling(child.ActualWidth), (int)Math.Ceiling(child.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        picture.Render(drawing);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(picture));
+        using var stream = File.Create(file);
+        png.Save(stream);
+        return true;
     }
 
     // Walks the whole page with Tab. Every enabled control must be reached and must show where the cursor is.
