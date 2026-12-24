@@ -23,6 +23,15 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     private const int Pixels = 2;
 
+    // DEVMODE, the Windows printer settings: where two of its fields are, and the values used here.
+    private const int SettingsFields = 72;
+    private const int SettingsOrientation = 76;
+    private const int OrientationGiven = 0x1;
+    private const int ReadSettings = 0x2;
+    private const int ApplySettings = 0x8;
+
+    internal const short Portrait = 1;
+
     // Set by tests only: a file for "Microsoft Print to PDF", and leave to use its default paper.
     internal string? OutputFile { get; init; }
 
@@ -62,16 +71,29 @@ internal sealed class WindowsPrintSystem : IPrintSystem
             return PrinterState.Off;
         }
 
-        using var page = new DeviceContext(printer);
-        var width = Millimetres(page.Get(PaperWidth), page.Get(DotsPerInchX));
-        var height = Millimetres(page.Get(PaperHeight), page.Get(DotsPerInchY));
+        var (width, height) = PaperSize(printer);
 
-        return AnyPaper || (Math.Abs(width - 210) <= 3 && Math.Abs(height - 297) <= 3) ? PrinterState.Ready : PrinterState.NotA4;
+        if (AnyPaper || IsA4(width, height))
+        {
+            return PrinterState.Ready;
+        }
+
+        // Upright pages are asked for, so this is a driver that will not turn its landscape setting.
+        return IsA4(height, width) ? PrinterState.Landscape : PrinterState.NotA4;
     }
+
+    /// <summary>The paper in millimetres, as the printer would be used with the given orientation.</summary>
+    internal (double Width, double Height) PaperSize(string printer, short orientation = Portrait)
+    {
+        using var page = new DeviceContext(printer, orientation);
+        return (Millimetres(page.Get(PaperWidth), page.Get(DotsPerInchX)), Millimetres(page.Get(PaperHeight), page.Get(DotsPerInchY)));
+    }
+
+    private static bool IsA4(double width, double height) => Math.Abs(width - 210) <= 3 && Math.Abs(height - 297) <= 3;
 
     public void Print(string printer, byte[]?[] pages)
     {
-        using var page = new DeviceContext(printer);
+        using var page = new DeviceContext(printer, Portrait);
         var input = new StartInput { Version = 1 };
         CheckDrawing(GdiplusStartup(out var drawing, ref input, IntPtr.Zero));
 
@@ -176,6 +198,44 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         }
     }
 
+    // The user's own printer settings with only the orientation changed, for this job alone.
+    // Zero means the driver gave none, and the printer's own settings are then used as they are.
+    private static IntPtr Settings(string printer, short orientation)
+    {
+        Check(OpenPrinter(printer, out var handle, IntPtr.Zero));
+
+        try
+        {
+            var size = DocumentProperties(IntPtr.Zero, handle, printer, IntPtr.Zero, IntPtr.Zero, 0);
+
+            if (size <= 0)
+            {
+                return IntPtr.Zero;
+            }
+
+            var settings = Marshal.AllocHGlobal(size);
+
+            if (DocumentProperties(IntPtr.Zero, handle, printer, settings, IntPtr.Zero, ReadSettings) >= 0)
+            {
+                Marshal.WriteInt32(settings, SettingsFields, Marshal.ReadInt32(settings, SettingsFields) | OrientationGiven);
+                Marshal.WriteInt16(settings, SettingsOrientation, orientation);
+
+                // The driver checks the change and updates its own private part to match.
+                if (DocumentProperties(IntPtr.Zero, handle, printer, settings, settings, ApplySettings | ReadSettings) >= 0)
+                {
+                    return settings;
+                }
+            }
+
+            Marshal.FreeHGlobal(settings);
+            return IntPtr.Zero;
+        }
+        finally
+        {
+            ClosePrinter(handle);
+        }
+    }
+
     private static double Millimetres(int dots, int dotsPerInch) => dots * 25.4 / dotsPerInch;
 
     private static void Check(bool worked)
@@ -196,10 +256,19 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     private sealed class DeviceContext : IDisposable
     {
-        public DeviceContext(string printer)
+        public DeviceContext(string printer, short orientation)
         {
-            Handle = CreateDC("WINSPOOL", printer, null, IntPtr.Zero);
-            Check(Handle != IntPtr.Zero);
+            var settings = Settings(printer, orientation);
+
+            try
+            {
+                Handle = CreateDC("WINSPOOL", printer, null, settings);
+                Check(Handle != IntPtr.Zero);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(settings);
+            }
         }
 
         public IntPtr Handle { get; }
@@ -251,6 +320,9 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     [DllImport("winspool.drv")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ClosePrinter(IntPtr printer);
+
+    [DllImport("winspool.drv", EntryPoint = "DocumentPropertiesW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int DocumentProperties(IntPtr window, IntPtr printer, string name, IntPtr output, IntPtr input, int mode);
 
     [DllImport("gdi32.dll", EntryPoint = "CreateDCW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr CreateDC(string driver, string device, string? port, IntPtr settings);

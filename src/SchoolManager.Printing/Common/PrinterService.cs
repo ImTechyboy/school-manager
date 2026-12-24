@@ -9,7 +9,8 @@ public sealed class PrinterService : IPrinterService
 {
     public const string NoPrinter = "No printer was found. Connect a printer and try again.";
     public const string PrinterOff = "The printer is off or not connected. Switch it on and try again.";
-    public const string NotA4 = "The printer is not set to upright A4 paper. In the printer's settings, choose A4 and Portrait, then try again.";
+    public const string NotA4 = "The printer is not set to A4 paper. Choose A4 in the printer's settings and try again.";
+    public const string Landscape = "This printer is set to landscape. Please set it to portrait and try again.";
     public const string Cancelled = "Printing was cancelled. Nothing was printed.";
     public const string Failed = "The page could not be printed. Check the printer and try again.";
 
@@ -57,7 +58,13 @@ public sealed class PrinterService : IPrinterService
 
                 if (state != PrinterState.Ready)
                 {
-                    return new(false, state == PrinterState.Off ? PrinterOff : NotA4, attempts);
+                    var message = state switch
+                    {
+                        PrinterState.Off => PrinterOff,
+                        PrinterState.Landscape => Landscape,
+                        _ => NotA4,
+                    };
+                    return new(false, message, attempts);
                 }
 
                 PrintFonts.Register();
@@ -91,6 +98,7 @@ internal enum PrinterState
     Ready,
     Off,
     NotA4,
+    Landscape,
 }
 
 /// <summary>The part that talks to Windows, kept apart so the rules above can be tested anywhere.</summary>

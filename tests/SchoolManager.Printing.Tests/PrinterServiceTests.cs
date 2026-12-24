@@ -19,6 +19,7 @@ public sealed class PrinterServiceTests
     [Theory]
     [InlineData((int)PrinterState.Off, PrinterService.PrinterOff)]
     [InlineData((int)PrinterState.NotA4, PrinterService.NotA4)]
+    [InlineData((int)PrinterState.Landscape, PrinterService.Landscape)]
     public void A_printer_that_is_not_ready_is_sent_nothing(int state, string message)
     {
         var printer = new FakePrinter { Ready = (PrinterState)state };
@@ -104,6 +105,22 @@ public sealed class PrinterServiceTests
                 // The Windows spooler may still hold the file. It is only a temporary sample.
             }
         }
+    }
+
+    // A printer left on landscape is still sent an upright page, because the job asks for one.
+    [Fact]
+    public void Windows_turns_the_page_to_the_orientation_asked_for()
+    {
+        const string Printer = "Microsoft Print to PDF";
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Printing needs Windows.");
+        var windows = new WindowsPrintSystem();
+        Assert.SkipUnless(windows.Printers().Contains(Printer), $"No {Printer} printer on this PC.");
+
+        var upright = windows.PaperSize(Printer);
+        var turned = windows.PaperSize(Printer, orientation: 2);
+
+        Assert.True(upright.Width < upright.Height, $"Upright: {upright}");
+        Assert.True(turned.Width > turned.Height, $"Landscape: {turned}");
     }
 
     // TEST-017, by hand: set SCHOOLMANAGER_PRINT_TO to the printer's exact name and run the tests.
