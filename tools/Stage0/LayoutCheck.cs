@@ -23,6 +23,9 @@ internal static class LayoutCheck
             Directory.CreateDirectory(folder);
             var sample = new CollectFeeSample(themes);
 
+            // A theme change reaches only what sits in a window. This one is never shown.
+            _ = new Window { Content = sample };
+
             // 1366x720 at 100%, and the same screen at 125% (1366x720 pixels are 1092.8x576 units).
             // The same view is kept while the theme changes, as it is when a person clicks Dark.
             foreach (var (name, width, height, scale, folded) in new[]

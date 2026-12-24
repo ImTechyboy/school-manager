@@ -28,7 +28,7 @@
             <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ButtonBase}}" />
         </Style>
         <Style x:Key="NavItem" TargetType="Button">
-            <Setter Property="Height" Value="38" />
+            <Setter Property="Height" Value="36" />
             <Setter Property="Margin" Value="8,1" />
             <Setter Property="Foreground" Value="{DynamicResource Text}" />
             <Setter Property="Background" Value="Transparent" />
