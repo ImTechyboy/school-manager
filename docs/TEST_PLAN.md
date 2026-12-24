@@ -129,8 +129,8 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-002 | TASK-001 | Auto | Check every project reference against the approved table | No extra references |
 | TEST-003 | TASK-001 | Auto | Scan source for hex colours and decimal money types | None outside the allowed places |
 | TEST-004 | TASK-002 | Data | Create, close and reopen a locked file with the right key | Data is read back, including Hindi |
-| TEST-005 | TASK-002 | Data | Open with a wrong key, and with a plain SQLite file | Both are refused with the plain message |
-| TEST-006 | TASK-002 | Data | Open a file made by this app with the SQLCipher 4 command-line program | It opens and shows the rows |
+| TEST-005 | TASK-002 | Data | Open with a wrong key, and with a plain SQLite file | Both are refused with "This data could not be unlocked." |
+| TEST-006 | TASK-002 | Data | Open a file made by this app with the SQLCipher 4 command-line program. It runs on Linux, and may be skipped on Windows only | It opens and shows the rows |
 | TEST-007 | TASK-002 | Data | Read the PRAGMA values on every new connection | cipher sqlcipher, legacy 4, foreign keys 1, wal, synchronous 2 |
 | TEST-008 | TASK-003 | Auto | Wrap and unwrap with the password and with the Recovery Key | The same 32 bytes come back |
 | TEST-009 | TASK-003 | Auto | Type the Recovery Key in small letters, with O for 0 and without dashes | It is accepted |
