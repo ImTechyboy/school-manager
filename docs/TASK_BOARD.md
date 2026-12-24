@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 204 tests, in 4 stages.
+**Size:** 79 tickets and 206 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. TASK-009 and TASK-014 may run at the same time, each with its own branch and pull request (DEC-27).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 124 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 126 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -67,7 +67,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | Done |
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Done |
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Done (DEC-27) |
-| TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Doing |
+| TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
 | TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
@@ -486,7 +486,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-009, TASK-010
 - **Objective:** Build the shared parts of every action: one transaction, one history row, one permission check.
-- **Spec References:** DEC-01, DEC-16, DEC-26, REQ-13, REQ-18, RULE-42, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
+- **Spec References:** DEC-01, DEC-16, DEC-26, DEC-28, REQ-13, REQ-18, RULE-42, RULE-44, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Common/ (Result, AppError, IClock, IUnitOfWork, CurrentUser, ISettings)
@@ -494,18 +494,21 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Data/Connection/UnitOfWork.cs, NumberSeries.cs, DbConnectionFactory.cs
 - tests/SchoolManager.Data.Tests/DbConnectionQaTests.cs
 - Repositories/AuditRepository.cs, SettingsRepository.cs
+- src/SchoolManager.Domain/Students/TextCleaner.cs
+- tests/SchoolManager.Domain.Tests/
 
 **Detailed Implementation Instructions**
-1. `UnitOfWork` starts with `BEGIN IMMEDIATE`, and undoes everything unless `Commit` is called.
-2. Turn every `DatabaseException` from TASK-002 into a `Result` error with the same plain message, in one place.
-3. Finish the data file messages in ARCHITECTURE.md section 6, word for word. Add SQLite errors 10, 13 and 14, and change error 11 to the damaged message.
-4. For the school's own `school.db`, an empty file or an impossible size gives the damaged message. Keep "This file is not a School Manager database." for a file the user picked.
-5. Treat an existing file of 1 to 15 bytes as an impossible size, in `CheckPlace` and before the key is sent, for both `Open` and `OpenOrCreate`. Never write to it. Today 2 to 15 bytes stops the app with an error it does not catch (BUG-036).
-6. If the first creation fails, delete the new file and its `-wal` and `-shm` files only if this call created them. Then give the message for the original problem.
-7. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
-8. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
-9. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
-10. `Settings` gives typed values and checks the allowed range.
+1. Finish `TextCleaner` as in RULE-44, before any ticket saves typed text: remove U+200B and U+FEFF, keep U+200C and U+200D, and drop half of a broken character instead of stopping with an error (BUG-037).
+2. `UnitOfWork` starts with `BEGIN IMMEDIATE`, and undoes everything unless `Commit` is called.
+3. Turn every `DatabaseException` from TASK-002 into a `Result` error with the same plain message, in one place.
+4. Finish the data file messages in ARCHITECTURE.md section 6, word for word. Add SQLite errors 10, 13 and 14, and change error 11 to the damaged message.
+5. For the school's own `school.db`, an empty file or an impossible size gives the damaged message. Keep "This file is not a School Manager database." for a file the user picked.
+6. Treat an existing file of 1 to 15 bytes as an impossible size, in `CheckPlace` and before the key is sent, for both `Open` and `OpenOrCreate`. Never write to it. Today 2 to 15 bytes stops the app with an error it does not catch (BUG-036).
+7. If the first creation fails, delete the new file and its `-wal` and `-shm` files only if this call created them. Then give the message for the original problem.
+8. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
+9. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
+10. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
+11. `Settings` gives typed values and checks the allowed range.
 
 **DO NOT Touch / Out of Scope**
 - No screens.
@@ -522,7 +525,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Two saves at once never get the same number.
 - Passwords, PINs, codes and keys are removed from history values by name, and a test proves it.
 
-**Required Tests / Verification for Tester Agent:** TEST-033, TEST-034, TEST-035, TEST-036, TEST-193, TEST-204, TEST-194, TEST-195, TEST-196
+**Required Tests / Verification for Tester Agent:** TEST-033, TEST-034, TEST-035, TEST-036, TEST-206, TEST-193, TEST-204, TEST-194, TEST-195, TEST-196
 
 ### TASK-012 — Make and restore backups
 
@@ -591,19 +594,22 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-004
 - **Objective:** Build the approved small controls once, so every screen looks and behaves the same.
-- **Spec References:** UI_GUIDE.md sections 4, 5 and 6, DEC-07, DEC-27
+- **Spec References:** UI_GUIDE.md sections 4, 5 and 6, DEC-07, DEC-27, DEC-28
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Theme/Controls/ (Button, TextBox, ComboBox, CheckBox, RadioButton, DatePicker, PasswordBox)
 - Common/MoneyBox, StatusPill, MessageBar, FieldLabel
 - Theme/Icons.xaml
 - tools/Gallery/
+- src/SchoolManager.Domain/Money/IndianFormat.cs (`TryReadRupees` only)
+- tests/SchoolManager.Domain.Tests/IndianFormatTests.cs
 
 **Detailed Implementation Instructions**
 1. Style the controls with colour names only. No animations or transitions.
 2. `MoneyBox` follows UI_GUIDE.md section 6 and uses `IndianFormat` from TASK-009. While both tickets are being built, make `MoneyBox` last, after TASK-009 is merged. Never write a second money format (DEC-27).
-3. Payment choice is a `SegmentedChoice` control that never wraps.
-4. Make a Gallery app that shows every control in every state, in both themes.
+3. Add the comma rule from UI_GUIDE.md section 6 to `IndianFormat.TryReadRupees`, not to `MoneyBox` (DEC-28). Also add the missing test for the largest amount (BUG-038).
+4. Payment choice is a `SegmentedChoice` control that never wraps.
+5. Make a Gallery app that shows every control in every state, in both themes.
 
 **DO NOT Touch / Out of Scope**
 - No tables or drawers.
@@ -614,7 +620,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Long Hindi text, 125% scaling, disabled, error and focused states.
 
-**Required Tests / Verification for Tester Agent:** TEST-043, TEST-044
+**Required Tests / Verification for Tester Agent:** TEST-043, TEST-044, TEST-205
 
 ### TASK-015 — Tables, drawer and pop-ups
 

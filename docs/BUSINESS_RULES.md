@@ -23,7 +23,8 @@
 
 ### RULE-23: Showing money and dates
 - Indian grouping everywhere: ₹2,16,400 and ₹1,25,00,000. No decimals when the paise are zero.
-- Amount in words uses Crore, Lakh, Thousand and Hundred, never Million: "Rupees Two Lakh Sixteen Thousand Four Hundred Only". With paise: "Rupees Ten and Fifty Paise Only".
+- Amount in words uses Crore, Lakh, Thousand and Hundred, never Million: "Rupees Two Lakh Sixteen Thousand Four Hundred Only". With paise: "Rupees Ten and Fifty Paise Only". One paisa is written "One Paisa", not "One Paise" (DEC-28).
+- A school year is shown as 2026-27. If the school's year starts in January, it is shown as one year, such as 2027 (DEC-28). A financial year is always shown as 2026-27.
 - Dates are shown as 24 Dec 2026 and times as 1:05 PM.
 - "Today" is the PC's local date. If the PC's clock is earlier than the last saved record, warn: "This PC's date looks wrong. Please check it before continuing." Fee collection waits until the date is fixed or the principal confirms it. **[NEW]**
 - 29 February is valid only in leap years. A student born on that day keeps that birth date.
@@ -338,6 +339,7 @@ Setup prints one sheet with two codes. **[NEW]**
 ### RULE-44
 - All text is stored as Unicode, in its standard combined form (NFC), so the same Hindi name always matches itself.
 - Extra spaces at the ends and between words are removed when saving.
+- Two invisible characters that come with pasted text are removed: the zero-width space (U+200B) and the byte order mark (U+FEFF). The zero-width joiner and non-joiner (U+200D and U+200C) stay, because Hindi needs them. Half of a broken character is dropped, and never stops the app (DEC-28).
 - Search ignores capital letters. It looks at the English name, Hindi name, admission number and parent's phone.
 - If no Hindi name is entered, printouts use the English name.
 

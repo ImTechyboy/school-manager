@@ -1,14 +1,14 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 204 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 206 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
 
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
-| Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
+| Auto | 57 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 87 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 39 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
@@ -163,6 +163,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-034 | TASK-011 | Data | Change one history row directly in the file | The history check names the first bad row |
 | TEST-035 | TASK-011 | Auto | Compare every role and permission with ARCHITECTURE.md section 8 | They match |
 | TEST-036 | TASK-011 | Auto | Check the Admin against every money action | All refused |
+| TEST-206 | TASK-011 | Auto | Clean a name with U+200B and U+FEFF inside, a Hindi name with U+200D and U+200C, "Asha\uD83D" and "\uDE00x" | The first matches the plain name, the Hindi name is unchanged, and the last two give "Asha" and "x" with no error |
 | TEST-193 | TASK-011 | Data | Make the first creation fail, once with no file there and once with an empty file already there | The new file is removed, and the older file stays |
 | TEST-204 | TASK-011 | Data | Open data files of 1, 2 and 15 bytes, as `school.db` and as a file the user picked, with `Open` and `OpenOrCreate` | Each gives its plain message from ARCHITECTURE.md section 6, and the file is unchanged |
 | TEST-194 | TASK-011 | Data | Cause SQLite errors 14 and 10 | Each gives its exact message, and no raw error escapes |
@@ -177,6 +178,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-042 | TASK-013 | Auto | Start with a clock earlier than the last receipt | The warning appears and fee collection waits |
 | TEST-043 | TASK-014 | Windows | Compare Gallery pictures in Light and Dark with the approved ones | They match |
 | TEST-044 | TASK-014 | Auto | Type and paste many amounts into MoneyBox | Only allowed amounts are accepted |
+| TEST-205 | TASK-014 | Auto | Read 4,000, 2,16,400, 216,400 and 92233720368547758, then 4,50, 4000,50, 40,00, 4,,000 and 92233720368547759 | The first four are accepted, and the rest are refused with the plain message |
 | TEST-045 | TASK-015 | Windows | Open each state of ListPage | The words match UI_GUIDE.md section 7 |
 | TEST-046 | TASK-015 | Auto | Approve with a clerk, an admin and a principal | Only the principal is accepted for money |
 | TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
