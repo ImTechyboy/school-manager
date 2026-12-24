@@ -44,3 +44,7 @@ jobs:
         run: dotnet build SchoolManager.sln
       - name: Test
         run: dotnet test --solution SchoolManager.sln --no-build
+      - name: Test with a second Windows user (TEST-011)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./.github/scripts/test-second-user.ps1
