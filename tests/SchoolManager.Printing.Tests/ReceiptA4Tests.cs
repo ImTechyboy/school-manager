@@ -94,6 +94,18 @@ public sealed class ReceiptA4Tests
         Assert.Equal(pages, Pictures(sample).Length);
     }
 
+    // For the check in two PDF viewers: set SCHOOLMANAGER_SAVE_PDF to a file name and run the tests.
+    [Fact]
+    public void Save_the_sample_PDF_to_a_chosen_file()
+    {
+        var file = Environment.GetEnvironmentVariable("SCHOOLMANAGER_SAVE_PDF");
+        Assert.SkipUnless(!string.IsNullOrWhiteSpace(file), "No file was chosen.");
+
+        new SampleReceiptA4().GeneratePdf(file!);
+
+        Assert.True(File.Exists(file));
+    }
+
     private static Png[] Pictures(IDocument document) =>
         document.GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = PictureDpi })
             .Select(Png.Read)
