@@ -5,8 +5,7 @@
              xmlns:common="clr-namespace:SchoolManager.Desktop.Common;assembly=SchoolManager.Desktop"
              xmlns:gallery="clr-namespace:SchoolManager.Gallery"
              Background="{DynamicResource Background}">
-    <!-- Every control in every state. Hover and focus are seen live: move the mouse or press Tab.
-         MoneyBox joins this page after TASK-009 (DEC-27). -->
+    <!-- Every control in every state. Hover and focus are seen live: move the mouse or press Tab. -->
     <StackPanel Margin="16">
             <TextBlock Style="{DynamicResource SectionTitle}" Text="Buttons" Margin="0,16,0,8" />
             <WrapPanel>
@@ -41,6 +40,24 @@
                 </common:FieldLabel>
                 <common:FieldLabel Label="Amount received" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
                     <TextBox Style="{DynamicResource AmountBox}" Text="4,000" />
+                </common:FieldLabel>
+            </WrapPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Money boxes" Margin="0,16,0,8" />
+            <WrapPanel>
+                <common:FieldLabel Label="Amount" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <common:MoneyBox x:Name="Money" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Fine" Width="320" Margin="0,0,16,12" VerticalAlignment="Top" IsOptional="True">
+                    <common:MoneyBox Text="₹2,16,400" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Amount (off)" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <common:MoneyBox Text="₹4,000" IsEnabled="False" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Amount with a mistake" Width="320" Margin="0,0,16,12" VerticalAlignment="Top" Error="Enter whole rupees only, like 4000.">
+                    <common:MoneyBox Text="₹" />
+                </common:FieldLabel>
+                <common:FieldLabel Label="Amount received" Width="320" Margin="0,0,16,12" VerticalAlignment="Top">
+                    <common:MoneyBox Style="{DynamicResource AmountBox}" Text="₹4,000" />
                 </common:FieldLabel>
             </WrapPanel>
             <TextBlock Style="{DynamicResource SectionTitle}" Text="Password boxes" Margin="0,16,0,8" />

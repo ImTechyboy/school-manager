@@ -41,6 +41,10 @@
         </Setter>
     </Style>
 
+    <Style TargetType="common:MoneyBox" BasedOn="{StaticResource InputBox}">
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    </Style>
+
     <!-- Amount received: 48 high, big equal-width digits. -->
     <Style x:Key="AmountBox" TargetType="TextBox" BasedOn="{StaticResource InputBox}">
         <Setter Property="Height" Value="48" />

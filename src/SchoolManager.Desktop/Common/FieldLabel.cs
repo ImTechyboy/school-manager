@@ -74,13 +74,23 @@ public sealed class FieldLabel : ContentControl
             before.SelectedDateChanged -= OnDateChosen;
         }
 
+        if (oldContent is MoneyBox old)
+        {
+            old.InputErrorChanged -= OnMoneyChecked;
+        }
+
+        if (newContent is MoneyBox money)
+        {
+            money.InputErrorChanged += OnMoneyChecked;
+        }
+
         if (newContent is DatePicker date)
         {
             date.DateValidationError += OnWrongDate;
             date.SelectedDateChanged += OnDateChosen;
         }
 
-        _inputError = string.Empty;
+        _inputError = (newContent as MoneyBox)?.InputError ?? string.Empty;
         Refresh();
     }
 
@@ -97,6 +107,12 @@ public sealed class FieldLabel : ContentControl
     private void OnDateChosen(object? sender, SelectionChangedEventArgs e)
     {
         _inputError = string.Empty;
+        Refresh();
+    }
+
+    private void OnMoneyChecked(object? sender, EventArgs e)
+    {
+        _inputError = ((MoneyBox)sender!).InputError;
         Refresh();
     }
 

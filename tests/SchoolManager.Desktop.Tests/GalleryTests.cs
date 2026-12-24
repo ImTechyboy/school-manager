@@ -4,7 +4,7 @@ using Xunit;
 namespace SchoolManager.Desktop.Tests;
 
 /// <summary>
-/// The automatic part of TEST-043 and of "the Gallery works by keyboard alone". The Gallery writes
+/// TEST-044 (amounts typed and pasted into MoneyBox), the automatic part of TEST-043, and of "the Gallery works by keyboard alone". The Gallery writes
 /// its pictures in Light and Dark and lists what is cut off or cannot be used with the keyboard.
 /// A person still compares the pictures with the approved ones.
 /// </summary>

@@ -53,6 +53,7 @@ internal static class GalleryCheck
 
             problems.AddRange(CheckKeyboard(window, page));
             problems.AddRange(Behaviour(page));
+            problems.AddRange(MoneyBoxCheck.Run(page));
             window.Close();
         }
         catch (Exception error)
