@@ -13,7 +13,7 @@
                 <TextBlock Style="{DynamicResource Body}" Text="Tab moves between controls. Space presses. Arrows choose." />
             </DockPanel>
         </Border>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Focusable="False">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <gallery:Controls x:Name="Page" />
         </ScrollViewer>
     </DockPanel>

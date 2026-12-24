@@ -72,6 +72,7 @@ public sealed class FieldLabel : ContentControl
         {
             before.DateValidationError -= OnWrongDate;
             before.SelectedDateChanged -= OnDateChosen;
+            before.IsKeyboardFocusWithinChanged -= OnDateEntered;
         }
 
         if (oldContent is MoneyBox old)
@@ -88,6 +89,7 @@ public sealed class FieldLabel : ContentControl
         {
             date.DateValidationError += OnWrongDate;
             date.SelectedDateChanged += OnDateChosen;
+            date.IsKeyboardFocusWithinChanged += OnDateEntered;
         }
 
         _inputError = (newContent as MoneyBox)?.InputError ?? string.Empty;
@@ -108,6 +110,17 @@ public sealed class FieldLabel : ContentControl
     {
         _inputError = string.Empty;
         Refresh();
+    }
+
+    // After a wrong date WPF puts the old one back, so the date may never "change" again.
+    // The message goes when the user comes back, and leaving with a wrong date sets it again.
+    private void OnDateEntered(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if ((bool)e.NewValue && _inputError.Length > 0)
+        {
+            _inputError = string.Empty;
+            Refresh();
+        }
     }
 
     private void OnMoneyChecked(object? sender, EventArgs e)

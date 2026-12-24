@@ -42,13 +42,26 @@ internal static class GalleryCheck
                 themes.Apply(theme);
                 window.UpdateLayout();
 
+                // The pictures must be a clean pair: not scrolled, and no control in use (BUG-042).
+                if (page.Parent is ScrollViewer { VerticalOffset: not 0 } || page.IsKeyboardFocusWithin)
+                {
+                    problems.Add($"{theme}: the page was scrolled or in use when pictured");
+                }
+
                 foreach (var (name, scale) in new[] { ("100", 1.0), ("125", 1.25) })
                 {
                     Save(page, scale, Path.Combine(folder, $"gallery-{theme}-{name}.png"));
                 }
 
-                problems.AddRange(Opened(page, folder, theme));
                 problems.AddRange(Cut(page).Select(p => $"{theme}: {p}"));
+            }
+
+            // Opening moves the cursor and may scroll, so it comes after all the page pictures.
+            foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+            {
+                themes.Apply(theme);
+                window.UpdateLayout();
+                problems.AddRange(Opened(page, folder, theme));
             }
 
             problems.AddRange(CheckKeyboard(window, page));
@@ -208,6 +221,24 @@ internal static class GalleryCheck
             yield return $"The payment choice is on {rows} rows";
         }
 
+        // BUG-041: taking the choice away leaves it chosen.
+        var chosen = (ListBoxItem)paidBy.ItemContainerGenerator.ContainerFromIndex(1);
+        chosen.IsSelected = false;
+
+        if (paidBy.SelectedIndex != 1)
+        {
+            yield return $"The payment choice could be cleared, to {paidBy.SelectedIndex}";
+        }
+
+        // BUG-040: Hindi letters need a line at least 1.5 times the size.
+        var hindi = Elements(page).OfType<TextBox>().First(t => t.Text.StartsWith("श्रीमती", StringComparison.Ordinal));
+        var text = Elements(hindi).Single(e => e.GetType().Name == "TextBoxView");
+
+        if (text.ActualHeight < 22)
+        {
+            yield return $"The Hindi text box gives its text only {text.ActualHeight:0} of height";
+        }
+
         var date = Elements(page).OfType<DatePicker>().First(d => d.IsEnabled);
         var box = Elements(date).OfType<DatePickerTextBox>().Single();
 
@@ -229,6 +260,37 @@ internal static class GalleryCheck
         if (field.ShownError.Length == 0 || !FieldLabel.GetHasError(date))
         {
             yield return "A wrong date shows no error";
+        }
+
+        // BUG-039: the old date is back, and coming back to it must clear the message.
+        var elsewhere = Elements(page).OfType<Button>().First(b => b.IsEnabled);
+
+        foreach (var (start, typed) in new (DateTime?, string?)[] { (new DateTime(2026, 12, 24), "24/12/2026"), (null, null) })
+        {
+            date.SelectedDate = start;
+            var input = Elements(date).OfType<DatePickerTextBox>().Single();
+            input.Focus();
+            input.Text = "soon";
+            elsewhere.Focus();
+
+            if (field.ShownError.Length == 0)
+            {
+                yield return "Leaving a wrong date shows no error";
+            }
+
+            input.Focus();
+
+            if (typed is not null)
+            {
+                input.Text = typed;
+            }
+
+            elsewhere.Focus();
+
+            if (field.ShownError.Length != 0)
+            {
+                yield return $"The date error stays after {typed ?? "an empty box"}";
+            }
         }
     }
 
