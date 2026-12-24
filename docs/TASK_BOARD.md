@@ -1,0 +1,2364 @@
+# Task Board
+
+**Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
+**Size:** 79 tickets and 191 tests, in 4 stages.
+**Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
+
+## 1. Stages
+
+| Stage | Tickets | Count | Tests | Ends when |
+|---|---|---|---|---|
+| Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 26 | TASK-008 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 108 | TASK-051 is passed |
+| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
+| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
+
+A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed.
+
+## 2. Rules for every ticket
+
+**Before starting**
+1. Read the whole ticket, then only the sections and IDs it names. SCHEMA.md is long, so read only the tables listed.
+2. Check that every ticket it depends on is Done.
+3. If the files disagree, follow this order: DECISIONS, ARCHITECTURE, SCHEMA, BUSINESS_RULES, UI_GUIDE, TASK_BOARD.
+4. If something is missing or unclear, **stop and ask the Senior Developer**. Do not guess, and do not add features.
+
+**While working**
+1. Change only the files in the ticket. A small change elsewhere is allowed only if the ticket cannot work without it, and it must be named in the hand-over note.
+2. Do not add or update packages. Do not change the database script.
+3. Money is whole paise. Every database value is a parameter. Every action checks its permission.
+4. Never log or show passwords, PINs, codes, keys or personal details.
+5. Write tests with the code, not after it.
+
+**A ticket is Done when**
+1. Every acceptance box is ticked and every edge case is handled.
+2. All tests in the ticket pass, and so do all older automatic tests.
+3. There are no build warnings.
+4. Screens pass the checklist in UI_GUIDE.md section 12.
+5. The QA Tester has written PASS.
+
+**Hand-over note:** use the HANDOFF REPORT FOR QA TESTER format from the Junior Developer's role message. Add test results, and anything not tested and why.
+
+**Status words:** To do, Doing, In review, Done, Blocked.
+
+## 3. Where the code lives and runs
+
+- The code needs one private GitHub repository. Each ticket is one branch and one pull request (a proposed change that is checked before it joins the main code).
+- The coder's cloud computer runs Linux. It can compile everything and run the Auto, Data and Print tests.
+- **Windows** tests run on the Product Owner's Windows 11 PC and the Windows 10 virtual machine. If the repository allows it, GitHub's own Windows machines also run the screen tests and build the installer.
+- **Manual** tests need a person.
+
+## 4. Things to know
+
+- **Bus fees before Stage 3:** a school that starts with Stage 1 can add an ordinary fee type called "Bus fee". Stage 3 helps it change over without charging twice.
+- **Blocked tickets:** two tickets wait for things only the Product Owner can get: a sample T-52 export file, and the T-52 maker's SDK with the machine itself.
+- **Teacher logins** start in Stage 2, because teachers have nothing to do in Stage 1.
+
+## 5. All tickets
+
+| Ticket | Title | Stage | Priority | Depends on | Status |
+|---|---|---|---|---|---|
+| TASK-001 | Solution skeleton and build rules | 0 | P0 | Nothing | To do |
+| TASK-002 | Open the locked database correctly | 0 | P0 | TASK-001 | To do |
+| TASK-003 | Protect and recover the data key | 0 | P0 | TASK-002 | To do |
+| TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | To do |
+| TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | To do |
+| TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | To do |
+| TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | To do |
+| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | To do |
+| TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | To do |
+| TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
+| TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
+| TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
+| TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
+| TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | To do |
+| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | To do |
+| TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
+| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
+| TASK-018 | Users | 1 | P1 | TASK-017 | To do |
+| TASK-019 | Licence key | 1 | P1 | TASK-011 | To do |
+| TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | To do |
+| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | To do |
+| TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
+| TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
+| TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | To do |
+| TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
+| TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
+| TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
+| TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | To do |
+| TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | To do |
+| TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | To do |
+| TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | To do |
+| TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | To do |
+| TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | To do |
+| TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | To do |
+| TASK-035 | Cheques | 1 | P0 | TASK-034 | To do |
+| TASK-036 | Refunds | 1 | P1 | TASK-035 | To do |
+| TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | To do |
+| TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
+| TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
+| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | To do |
+| TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | To do |
+| TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | To do |
+| TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | To do |
+| TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
+| TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
+| TASK-046 | History page | 1 | P1 | TASK-034 | To do |
+| TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | To do |
+| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
+| TASK-049 | About page and problem report | 1 | P2 | TASK-016 | To do |
+| TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | To do |
+| TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049 | To do |
+| TASK-052 | Staff records | 2 | P0 | TASK-051 | To do |
+| TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | To do |
+| TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | To do |
+| TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
+| TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | To do |
+| TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | To do |
+| TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | To do |
+| TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do |
+| TASK-060 | Realtime T-52 file preset | 2 | P1 | TASK-059 | Blocked |
+| TASK-061 | Exams, shares and grades | 2 | P0 | TASK-053 | To do |
+| TASK-062 | Enter marks | 2 | P0 | TASK-061 | To do |
+| TASK-063 | Work out results | 2 | P0 | TASK-062 | To do |
+| TASK-064 | Results and moving up | 2 | P0 | TASK-063 | To do |
+| TASK-065 | Report cards | 2 | P0 | TASK-064 | To do |
+| TASK-066 | Start a new school year | 2 | P0 | TASK-064 | To do |
+| TASK-067 | Certificates | 2 | P1 | TASK-054 | To do |
+| TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
+| TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
+| TASK-070 | Stage 2 check and release | 2 | P0 | TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
+| TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
+| TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
+| TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
+| TASK-074 | Staff advances | 3 | P1 | TASK-073 | To do |
+| TASK-075 | Work out a payslip | 3 | P0 | TASK-074 | To do |
+| TASK-076 | Payroll run and payslips | 3 | P0 | TASK-075 | To do |
+| TASK-077 | Separate helper for attendance machines | 3 | P0 | TASK-070 | To do |
+| TASK-078 | Direct link to the Realtime T-52 | 3 | P1 | TASK-077, TASK-060 | Blocked |
+| TASK-079 | Final check and version 1 release | 3 | P0 | TASK-072, TASK-076, TASK-078 | To do |
+
+
+## Stage 0: Prove the technology
+
+### TASK-001 — Solution skeleton and build rules
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** Nothing
+- **Objective:** Create the empty solution with every project, pinned versions and automatic rule checks, so later tickets have a safe place to work.
+- **Spec References:** DEC-08, DEC-10, ARCHITECTURE.md sections 2, 3 and 14
+
+**Files to Create / Modify**
+- SchoolManager.sln
+- Directory.Build.props
+- Directory.Packages.props
+- global.json
+- .gitignore
+- src/ (7 projects)
+- tests/ (6 projects)
+- tests/SchoolManager.Structure.Tests/ProjectRulesTests.cs, PackageRulesTests.cs, SourceRulesTests.cs
+- docs/README.md
+
+**Detailed Implementation Instructions**
+1. Create the 7 source and 6 test projects with the exact names and references in ARCHITECTURE.md section 3. Desktop and Attendance.Helper target `net10.0-windows`. The rest target `net10.0`.
+2. In `Directory.Build.props` set nullable on, warnings as errors, invariant culture off, and `EnableWindowsTargeting` true so the solution compiles on Linux.
+3. Put every version from ARCHITECTURE.md section 2 in `Directory.Packages.props` with central package management and transitive pinning. No project file may contain a version.
+4. Write the structure tests: project references match the table, no forbidden SQLite package appears in any `project.assets.json`, no hex colour outside `Theme/`, and no `double`, `float` or `decimal` in files under `Money/`, `Fees/` or `Payroll/`.
+5. Desktop shows one empty window titled "School Manager".
+
+**DO NOT Touch / Out of Scope**
+- No screens, database or business code.
+
+**Acceptance Criteria**
+- [ ] `dotnet build` and `dotnet test` pass on Linux and on Windows.
+- [ ] Adding a wrong project reference, a forbidden package or a hex colour makes a test fail. Show this once in the hand-over note, then remove it.
+
+**Edge Cases to Handle**
+- `SQLite3MC.PCLRaw.bundle` brings its own parts whose names start with `SQLite3MC.`. Those are allowed. Names starting with `SQLitePCLRaw.bundle_` or `SQLitePCLRaw.lib.` are not.
+- `SQLitePCLRaw.core` and `SQLitePCLRaw.provider.` parts are allowed.
+
+**Required Tests / Verification for Tester Agent:** TEST-001, TEST-002, TEST-003
+
+### TASK-002 — Open the locked database correctly
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** TASK-001
+- **Objective:** Make the one class that opens every database connection, in the approved SQLCipher 4 format.
+- **Spec References:** DEC-09, SCHEMA.md section 3, ARCHITECTURE.md section 6
+
+**Files to Create / Modify**
+- src/SchoolManager.Data/Connection/DbConnectionFactory.cs, DataKey.cs
+- tests/SchoolManager.Data.Tests/DbConnectionFactoryTests.cs
+
+**Detailed Implementation Instructions**
+1. Call `SQLitePCL.Batteries_V2.Init()` once at start.
+2. Run the commands in SCHEMA.md section 3 in that exact order: `cipher`, `legacy`, `key`, then the rest. Then read `sqlite_master` once, so a wrong key fails at once.
+3. `DataKey` holds 32 random bytes from `RandomNumberGenerator`. It has no `ToString` output and clears its memory when disposed.
+4. Check that the key text is exactly 64 hex digits before building the key command. Never log that command.
+5. Read back `foreign_keys`, `journal_mode` and `synchronous`, and fail if they are not 1, wal and 2.
+6. Turn connection pooling off, so a file is free as soon as its connection closes.
+
+**DO NOT Touch / Out of Scope**
+- No tables and no key storage.
+
+**Acceptance Criteria**
+- [ ] A new file does not begin with the text "SQLite format 3".
+- [ ] The separate SQLCipher 4 program opens the file with the same key.
+- [ ] Opening with a wrong key returns the plain error "This data could not be unlocked."
+
+**Edge Cases to Handle**
+- File missing, folder missing, read-only folder, and a file that is not a database each give their own plain message.
+- Two connections at once: the second waits up to 5 seconds, then returns "The data is busy. Please try again."
+
+**Required Tests / Verification for Tester Agent:** TEST-004, TEST-005, TEST-006, TEST-007
+
+### TASK-003 — Protect and recover the data key
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** TASK-002
+- **Objective:** Store the data key so Windows opens it silently, and so the backup password or Recovery Key can bring it back.
+- **Spec References:** DEC-09, RULE-21, RULE-41, ARCHITECTURE.md section 6
+
+**Files to Create / Modify**
+- src/SchoolManager.Data/Keys/KeyStore.cs, WrappedKey.cs, RecoveryKey.cs, IKeyProtector.cs, DpapiProtector.cs
+- tests/SchoolManager.Data.Tests/KeyTests.cs
+
+**Detailed Implementation Instructions**
+1. `IKeyProtector` has a real Windows version using DPAPI for the current Windows user, and a test version for Linux.
+2. Password and Recovery Key copies use PBKDF2-SHA256 with 600,000 rounds and a random 16-byte salt, then AES-256-GCM with a random 12-byte nonce. Store the version, salt, rounds, nonce, tag and result as JSON.
+3. The Recovery Key is 20 random bytes shown as 8 groups of 4 characters from these 32: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. When typed, O is read as 0, and I and L as 1. Spaces and dashes are ignored.
+4. Save key files by writing a temporary file and renaming it.
+
+**DO NOT Touch / Out of Scope**
+- No screens. No backup files.
+
+**Acceptance Criteria**
+- [ ] The key opens silently for the same Windows user, and fails for another Windows user until the password or Recovery Key is entered.
+- [ ] Changing one character in a stored key file makes it fail safely with a plain message.
+
+**Edge Cases to Handle**
+- Key file missing or damaged: offer the backup password or Recovery Key.
+- Wrong password: "That password is not right." No hint about what was close.
+
+**Required Tests / Verification for Tester Agent:** TEST-008, TEST-009, TEST-010, TEST-011
+
+### TASK-004 — Calm Teal light and dark, with the Collect Fee sample
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** TASK-001
+- **Objective:** Build the colour and type files, and one sample screen that proves the approved look works in WPF.
+- **Spec References:** DEC-07, UI-14, UI_GUIDE.md sections 2 to 6
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Theme/Colors.Light.xaml, Colors.Dark.xaml, Type.xaml, ThemeService.cs, Controls/Button.xaml, TextBox.xaml, StatusPill.xaml
+- src/SchoolManager.Desktop/Fonts/
+- tools/Stage0/ (new WPF project)
+- tests/SchoolManager.Structure.Tests/ColourTests.cs
+
+**Detailed Implementation Instructions**
+1. Create every colour in UI_GUIDE.md section 3 with the exact names. Both files must have the same names.
+2. Bundle Inter and Noto Sans Devanagari, and refer to them by their pack address, not by the PC's fonts.
+3. Switch themes by swapping the one colour dictionary. Use `DynamicResource` for colours.
+4. Do not use WPF's `ThemeMode`, which is experimental. Do not add a UI library.
+5. Build the Collect Fee sample from the UI-14 wireframe with fixed made-up data, including रोहन शर्मा. The receipt area stays white in both themes.
+
+**DO NOT Touch / Out of Scope**
+- No real fee logic, saving or navigation.
+
+**Acceptance Criteria**
+- [ ] At 1366 x 720 with the sidebar open, nothing is cut off, all five payment buttons are on one row, and the fee table has no scroll bar of its own.
+- [ ] Switching theme changes every colour at once, with no restart and no animation.
+
+**Edge Cases to Handle**
+- 125% scaling folds the sidebar. Windows High Contrast uses the system colours.
+
+**Required Tests / Verification for Tester Agent:** TEST-012, TEST-013, TEST-014
+
+### TASK-005 — Hindi A4 page and Windows printing
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** TASK-001
+- **Objective:** Prove that a Hindi receipt can be saved as a PDF and printed on the HP LaserJet 1005.
+- **Spec References:** DEC-03, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/Common/PrintFonts.cs, PrinterService.cs, IPrinterService.cs
+- src/SchoolManager.Printing/Fonts/
+- src/SchoolManager.Printing/Receipts/SampleReceiptA4.cs
+- tests/SchoolManager.Printing.Tests/
+
+**Detailed Implementation Instructions**
+1. Register Noto Sans and Noto Sans Devanagari from the app's own files, and turn system fonts off in QuestPDF.
+2. Set the QuestPDF Community licence in one place.
+3. Make the two-copy A4 receipt from UI_GUIDE.md section 10 with sample data that includes क्ष, ट्यू, कृष्ण and द्य.
+4. `PrinterService` lists printers, draws each page at 300 dpi, and prints it at true size through the Windows print system. The page picture is released after each page to save memory.
+
+**DO NOT Touch / Out of Scope**
+- No real receipts from the database.
+
+**Acceptance Criteria**
+- [ ] The PDF looks right in two different PDF viewers.
+- [ ] The printed page has straight edges, whole Hindi letters and the cut line in the middle.
+
+**Edge Cases to Handle**
+- No printer, printer off, or paper size not A4: a plain message, and the app keeps working.
+- The HP LaserJet 1005 relies on the PC to prepare pages. If a 300 dpi page fails, try 200 dpi and record both results.
+
+**Required Tests / Verification for Tester Agent:** TEST-015, TEST-016, TEST-017
+
+### TASK-006 — Hindi 80mm receipt picture
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** TASK-005
+- **Objective:** Make the 80mm receipt as a pure black and white picture that any thermal printer driver can print.
+- **Spec References:** DEC-03, UI_GUIDE.md section 10, ARCHITECTURE.md section 9
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/Receipts/SampleReceiptThermal.cs, src/SchoolManager.Printing/Common/BlackWhite.cs
+- tests/SchoolManager.Printing.Tests/ThermalTests.cs
+
+**Detailed Implementation Instructions**
+1. Draw a 72 mm wide page with the height of its content, at 203 dpi, exactly 576 dots wide.
+2. Turn every dot into pure black or white with one fixed limit. Do not use grey patterns.
+3. Add a "Print at true size on A4" choice, for use until a thermal printer is bought.
+
+**DO NOT Touch / Out of Scope**
+- No direct printer commands (ESC/POS). Everything goes through the Windows driver.
+
+**Acceptance Criteria**
+- [ ] The picture is 576 dots wide and has only two colours.
+- [ ] Printed on A4, the picture measures 72 mm across, give or take 1 mm.
+
+**Edge Cases to Handle**
+- A very long student name wraps to a second line. 40 fee lines still make one picture.
+
+**Required Tests / Verification for Tester Agent:** TEST-018, TEST-019, TEST-020
+
+### TASK-007 — Power-cut and speed checks
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** TASK-002, TASK-003
+- **Objective:** Prove that a sudden stop never leaves half a payment, and measure speed on real PCs.
+- **Spec References:** DEC-02, REQ-63, ARCHITECTURE.md sections 6, 12 and 13, SCHEMA.md section 13
+
+**Files to Create / Modify**
+- tools/Stage0/CrashWriter/ (small console program), tools/Stage0/CrashCheck.cs, SpeedCheck.cs, SampleData.cs
+
+**Detailed Implementation Instructions**
+1. `CrashWriter` uses the real script `0001_initial.sql` and saves receipts with their lines, one transaction each, without stopping.
+2. `CrashCheck` starts it, kills it at a random moment, reopens the data, runs `integrity_check`, and checks that every receipt equals the sum of its lines. Repeat 50 times.
+3. `SpeedCheck` fills 5,000 students, about 240,000 fees and 40,000 receipts, then times a search, one student's fees, the unpaid list and saving a receipt. It also records memory.
+4. Add a "Keep saving" mode, and a "Check after restart" button. The Product Owner force-stops the virtual machine while it is saving, starts it again, and presses the button. This is closer to a real power cut than killing a program.
+
+**DO NOT Touch / Out of Scope**
+- No repair tools.
+
+**Acceptance Criteria**
+- [ ] 50 of 50 sudden stops leave good data, with no half receipt and no missing number.
+- [ ] Results are saved to a text file with the PC's memory and processor.
+
+**Edge Cases to Handle**
+- Not enough disk space: stop with a plain message, and leave no huge files behind.
+
+**Required Tests / Verification for Tester Agent:** TEST-021, TEST-022, TEST-023
+
+### TASK-008 — Stage 0 test app and report
+
+- **Phase / Milestone & Priority:** Stage 0, P0
+- **Depends On:** TASK-004, TASK-006, TASK-007
+- **Objective:** Join the checks into one simple app that the Product Owner can run on the UTM virtual machine and the Windows 11 PC, with one report to send back.
+- **Spec References:** DEC-08, DEC-11, ARCHITECTURE.md section 13
+
+**Files to Create / Modify**
+- tools/Stage0/MainWindow.xaml, Checks/, ReportWriter.cs, README-STAGE0.md
+- build/publish-stage0.sh
+
+**Detailed Implementation Instructions**
+1. One window with a row for each check in ARCHITECTURE.md section 13, a **Run** button, and Passed, Failed or Not tested.
+2. Checks a person must judge (printing, looks) ask a yes or no question and allow a note.
+3. Add "Save key test" and "Open key test", to try the Recovery Key on the second PC.
+4. The start-up check opens and closes the app 20 times.
+5. Publish as a self-contained win-x64 folder in a zip. Nothing needs to be installed.
+6. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
+7. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
+
+**DO NOT Touch / Out of Scope**
+- Do not start Stage 1 work in this ticket.
+
+**Acceptance Criteria**
+- [ ] The zip runs on Windows 10 22H2 x64 and on Windows 11 without installing anything.
+- [ ] Both reports are saved in `docs/stage0/`.
+- [ ] **Gate:** every must-pass check in ARCHITECTURE.md section 13 is Passed, or the Product Owner decides in writing what to do. An 80mm test on real paper may stay "Not tested".
+
+**Edge Cases to Handle**
+- If the app does not start on Windows 10, stop. Report the exact message to the Senior Developer. Do not switch to .NET Framework without a decision.
+
+**Required Tests / Verification for Tester Agent:** TEST-024, TEST-025, TEST-026
+
+## Stage 1: Setup, students, fees and daily book
+
+### TASK-009 — Money, Indian numbers and years
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-008
+- **Objective:** Build the basic calculation parts that every other ticket uses.
+- **Spec References:** REQ-39, RULE-13, RULE-18, RULE-23, RULE-44, DEC-05
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Money/Money.cs, Rounding.cs, IndianFormat.cs, AmountInWords.cs
+- Time/FinancialYear.cs, AcademicYear.cs
+- Students/TextCleaner.cs
+- tests/SchoolManager.Domain.Tests/
+
+**Detailed Implementation Instructions**
+1. `Money` wraps a `long` of paise, with add, subtract, compare and a checked multiply. No conversion to or from decimal types.
+2. `Rounding.ToRupee` follows RULE-13 exactly. `Percent(money, basisPoints)` uses whole-number math only.
+3. `IndianFormat` gives ₹2,16,400 and leaves out paise when they are zero. It also reads "4,000", "₹4000" and "4000".
+4. `AmountInWords` uses Crore, Lakh, Thousand, Hundred, and paise when present.
+5. `FinancialYear.For(date)` runs April to March. `AcademicYear.For(date, startMonth)` uses the school's month.
+6. `TextCleaner` applies NFC, trims, and joins repeated spaces.
+
+**DO NOT Touch / Out of Scope**
+- No database code.
+
+**Acceptance Criteria**
+- [ ] Every example in RULE-13 and RULE-23 is a test.
+- [ ] The word "Million" cannot be produced.
+
+**Edge Cases to Handle**
+- ₹0, ₹1, ₹99,99,99,999, 1 paisa, 31 March, 1 April and 29 February.
+- Input such as "4000.50", "-5", "4k" and Hindi digits is refused in whole-rupee boxes with a plain message.
+
+**Required Tests / Verification for Tester Agent:** TEST-027, TEST-028, TEST-029
+
+### TASK-010 — Create and upgrade the database
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-008
+- **Objective:** Create the full approved database and upgrade it safely in future.
+- **Spec References:** SCHEMA.md sections 2, 11 and 12, TBL-01 to TBL-73, RULE-19
+
+**Files to Create / Modify**
+- src/SchoolManager.Data/Migrations/0001_initial.sql, Connection/MigrationRunner.cs, FirstRunRows.cs
+- tests/SchoolManager.Data.Tests/MigrationTests.cs, TriggerTests.cs
+
+**Detailed Implementation Instructions**
+1. Copy `schema/0001_initial.sql` without any change and embed it in the project.
+2. Follow SCHEMA.md section 12: compare versions, call a backup hook, run new files in one transaction, then check foreign keys and integrity.
+3. Add the first-run rows from SCHEMA.md section 11 and every setting from BUSINESS_RULES.md section 12.
+
+**DO NOT Touch / Out of Scope**
+- Do not change any table. If one looks wrong, stop and ask.
+
+**Acceptance Criteria**
+- [ ] A new database has 73 tables, 2 views, 94 indexes and 35 triggers.
+- [ ] Every trigger has a test that tries the forbidden action.
+
+**Edge Cases to Handle**
+- A failure halfway leaves the old version working.
+- A database newer than the app gives "This data was saved by a newer version. Please update the app."
+
+**Required Tests / Verification for Tester Agent:** TEST-030, TEST-031, TEST-032
+
+### TASK-011 — Saving, history, results and permissions
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-009, TASK-010
+- **Objective:** Build the shared parts of every action: one transaction, one history row, one permission check.
+- **Spec References:** DEC-01, REQ-13, REQ-18, RULE-42, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Common/ (Result, AppError, IClock, IUnitOfWork, CurrentUser, ISettings)
+- Security/Permission.cs, RolePermissions.cs
+- src/SchoolManager.Data/Connection/UnitOfWork.cs, NumberSeries.cs
+- Repositories/AuditRepository.cs, SettingsRepository.cs
+
+**Detailed Implementation Instructions**
+1. `UnitOfWork` starts with `BEGIN IMMEDIATE`, and undoes everything unless `Commit` is called.
+2. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
+3. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
+4. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
+5. `Settings` gives typed values and checks the allowed range.
+
+**DO NOT Touch / Out of Scope**
+- No screens.
+
+**Acceptance Criteria**
+- [ ] An action without a permission makes a test fail.
+- [ ] The Principal has every permission the Admin has.
+- [ ] The Admin has no permission that creates, edits, cancels or approves money.
+
+**Edge Cases to Handle**
+- Two saves at once never get the same number.
+- Passwords, PINs, codes and keys are removed from history values by name, and a test proves it.
+
+**Required Tests / Verification for Tester Agent:** TEST-033, TEST-034, TEST-035, TEST-036
+
+### TASK-012 — Make and restore backups
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-003, TASK-011
+- **Objective:** Make locked backups that are proved good, and restore them without risking current data.
+- **Spec References:** REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6
+
+**Files to Create / Modify**
+- src/SchoolManager.Data/Backup/BackupWriter.cs, BackupReader.cs, BackupFile.cs
+- src/SchoolManager.Application/Backup/
+
+**Detailed Implementation Instructions**
+1. Write the `.smbackup` file exactly as described in ARCHITECTURE.md section 6, using `VACUUM INTO`.
+2. Write to a temporary name, reopen it, run `integrity_check`, compare the SHA-256, then rename it.
+3. Restore in this order: unlock, check, save the current data first, swap the files, upgrade if older. Undo the swap if any step fails.
+4. Record every attempt in TBL-09, including failures.
+
+**DO NOT Touch / Out of Scope**
+- No screens and no timer.
+
+**Acceptance Criteria**
+- [ ] A backup restored on another PC with only the Recovery Key matches the original, table by table.
+- [ ] A failed restore leaves the current data exactly as it was.
+
+**Edge Cases to Handle**
+- USB removed halfway, disk full, read-only USB, wrong password, damaged file, a file from a newer version, a file from another school (warn with its name).
+
+**Required Tests / Verification for Tester Agent:** TEST-037, TEST-038, TEST-039, TEST-040
+
+### TASK-013 — Backup timing and start-up checks
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-012
+- **Objective:** Make sure a backup happens every day and a damaged database is noticed early.
+- **Spec References:** REQ-64, RULE-21, RULE-23, ARCHITECTURE.md section 6, TBL-09
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Backup/BackupSchedule.cs, StartupCheck.cs, Retention.cs
+
+**Detailed Implementation Instructions**
+1. Back up at the set time if the app is open. Otherwise do it at the next start or before closing.
+2. Keep 14 daily and 12 monthly backups. Never delete one unless a newer good one exists. Never delete USB copies.
+3. Run a quick check on each start and a full check once a week in the background.
+4. Give the shell the last backup time, a warning after 2 days, and the USB reminder.
+5. Check the PC's clock against the last record, as in RULE-23.
+
+**DO NOT Touch / Out of Scope**
+- No Windows service or scheduled task.
+
+**Acceptance Criteria**
+- [ ] Leaving the app closed for 3 days makes one backup at the next start.
+
+**Edge Cases to Handle**
+- The clock is moved back a day, or the backup folder has gone.
+
+**Required Tests / Verification for Tester Agent:** TEST-041, TEST-042
+
+### TASK-014 — Buttons, boxes and messages
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-004
+- **Objective:** Build the approved small controls once, so every screen looks and behaves the same.
+- **Spec References:** UI_GUIDE.md sections 4, 5 and 6, DEC-07
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Theme/Controls/ (Button, TextBox, ComboBox, CheckBox, RadioButton, DatePicker, PasswordBox)
+- Common/MoneyBox, StatusPill, MessageBar, FieldLabel
+- Theme/Icons.xaml
+- tools/Gallery/
+
+**Detailed Implementation Instructions**
+1. Style the controls with colour names only. No animations or transitions.
+2. `MoneyBox` follows UI_GUIDE.md section 6 and uses `IndianFormat`.
+3. Payment choice is a `SegmentedChoice` control that never wraps.
+4. Make a Gallery app that shows every control in every state, in both themes.
+
+**DO NOT Touch / Out of Scope**
+- No tables or drawers.
+
+**Acceptance Criteria**
+- [ ] The Gallery works by keyboard alone, with a visible outline.
+
+**Edge Cases to Handle**
+- Long Hindi text, 125% scaling, disabled, error and focused states.
+
+**Required Tests / Verification for Tester Agent:** TEST-043, TEST-044
+
+### TASK-015 — Tables, drawer and pop-ups
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-014, TASK-011
+- **Objective:** Build the larger shared parts used by the four page patterns.
+- **Spec References:** UI_GUIDE.md sections 6 and 7
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Theme/Controls/DataGrid.xaml
+- Common/ListPage, Drawer, ConfirmBox, ApprovalBox, EmptyState, ReportPage, Pager
+
+**Detailed Implementation Instructions**
+1. Tables load only the rows in view and follow UI_GUIDE.md for paging, sorting and totals.
+2. The drawer is 430 wide, closes with Esc, and asks before losing changes.
+3. `ApprovalBox` checks a principal's username and password for one action without logging out the clerk. It returns who approved.
+4. `ListPage` has the empty, no match, loading and error states.
+
+**DO NOT Touch / Out of Scope**
+- No real data screens.
+
+**Acceptance Criteria**
+- [ ] A table with 5,000 sample rows scrolls smoothly and stays under the memory target.
+
+**Edge Cases to Handle**
+- Closing the app with unsaved work asks first.
+- ApprovalBox with an Admin's login is refused for money.
+
+**Required Tests / Verification for Tester Agent:** TEST-045, TEST-046
+
+### TASK-016 — Main window, menu and problem screen
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-015, TASK-013
+- **Objective:** Build the frame around every screen.
+- **Spec References:** DEC-07, UI-47, UI_GUIDE.md section 2, REQ-74
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
+- Screens/UI47_Problem/
+- App.xaml.cs
+
+**Detailed Implementation Instructions**
+1. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
+2. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
+3. Allow one running copy. A second start brings the first to the front.
+4. Catch every unexpected error, log it with a short number, and show UI-47.
+5. Set up Serilog as in ARCHITECTURE.md section 4.
+
+**DO NOT Touch / Out of Scope**
+- No login yet. Use a test user.
+
+**Acceptance Criteria**
+- [ ] At 1366 x 720 every menu item is visible without scrolling.
+- [ ] A forced error shows UI-47, and the log holds no personal details.
+
+**Edge Cases to Handle**
+- Dragging the window, snapping it, and moving it between screens with different scaling.
+
+**Required Tests / Verification for Tester Agent:** TEST-047, TEST-048
+
+### TASK-017 — Login, PIN lock and password reset
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-016
+- **Objective:** Let staff log in safely and lock the screen.
+- **Spec References:** UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Security/LoginService.cs, PasswordHasher.cs, SessionLock.cs, RecoveryCodeService.cs
+- src/SchoolManager.Desktop/Screens/UI01_Login, UI02_Lock, UI04_Forgot
+
+**Detailed Implementation Instructions**
+1. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
+2. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
+3. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
+4. The reset code works once. Then a new one is made and printed.
+5. First login asks for a new password and a PIN.
+
+**DO NOT Touch / Out of Scope**
+- No user list page.
+
+**Acceptance Criteria**
+- [ ] Restarting always asks for the full password.
+- [ ] No password, PIN or code appears in the history, logs or problem report.
+
+**Edge Cases to Handle**
+- The last active principal, a switched-off user, Caps Lock on (show a hint), and a clock change during a wait.
+
+**Required Tests / Verification for Tester Agent:** TEST-049, TEST-050, TEST-051
+
+### TASK-018 — Users
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-017
+- **Objective:** Let the principal or an admin manage logins.
+- **Spec References:** UI-43, RULE-40, REQ-13, REQ-17, TBL-11
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Security/UserActions.cs
+- src/SchoolManager.Desktop/Screens/UI43_Users
+
+**Detailed Implementation Instructions**
+1. Add, edit, reset password and switch off, as in UI-43. The new password is shown once.
+2. An admin cannot add, change or switch off a Principal or Admin, except to reset the principal's password under RULE-08.
+
+**DO NOT Touch / Out of Scope**
+- Teacher logins come in Stage 2.
+
+**Acceptance Criteria**
+- [ ] A school with only one Principal can manage users without an Admin.
+
+**Edge Cases to Handle**
+- Same username in different letter case, switching off yourself, and switching off the last principal.
+
+**Required Tests / Verification for Tester Agent:** TEST-052, TEST-053
+
+### TASK-019 — Licence key
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-011
+- **Objective:** Unlock a school's copy offline with a signed key.
+- **Spec References:** REQ-09, REQ-10, RULE-16, TBL-02, ARCHITECTURE.md section 7
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Licence/LicenceKey.cs
+- tools/LicenceMaker/
+- tests/SchoolManager.Domain.Tests/LicenceTests.cs
+
+**Detailed Implementation Instructions**
+1. The key holds the cleaned school name and a version, signed with ECDSA P-256. The app holds only the public key.
+2. `LicenceMaker` reads the private key from a file outside the project. It never writes that key into the project.
+3. Without a valid key, allow Practice mode, viewing, backup and export only.
+
+**DO NOT Touch / Out of Scope**
+- No internet check. No expiry date. No PC lock.
+
+**Acceptance Criteria**
+- [ ] The build has no private key in it, and a test searches for one.
+
+**Edge Cases to Handle**
+- Extra spaces and capital letters in the school name, a Hindi school name, and a key for another school.
+
+**Required Tests / Verification for Tester Agent:** TEST-054, TEST-055
+
+### TASK-020 — Classes, sections and subjects
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-016
+- **Objective:** Let a school choose its classes, sections, streams and subjects.
+- **Spec References:** UI-42, REQ-04, TBL-04, TBL-13, TBL-14, TBL-15, TBL-16, TBL-17
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Settings/ClassActions.cs, SubjectActions.cs
+- src/SchoolManager.Desktop/Screens/UI42_Settings/ClassesSection, SubjectsSection
+
+**Detailed Implementation Instructions**
+1. Tick classes to use, add sections, and choose subjects for each class and stream, with an optional mark.
+2. Hide unused classes instead of deleting them.
+
+**DO NOT Touch / Out of Scope**
+- No teachers yet. No exams.
+
+**Acceptance Criteria**
+- [ ] Class 11 can have Science and Commerce sections with different subjects.
+
+**Edge Cases to Handle**
+- Hiding a class that has students is refused. A repeated section name is refused.
+
+**Required Tests / Verification for Tester Agent:** TEST-056
+
+### TASK-021 — Settings pages, calendar and printers
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-020, TASK-005, TASK-006
+- **Objective:** Build the settings frame and the general sections.
+- **Spec References:** UI-42, REQ-05, REQ-46, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI42_Settings/
+- src/SchoolManager.Application/Settings/SchoolActions.cs, HolidayActions.cs, PcSettings.cs
+
+**Detailed Implementation Instructions**
+1. Build the School, Calendar and holidays, Security and Printing sections.
+2. Make logos small enough for TBL-07 when they are added.
+3. Keep the printer and layout in `pc.json`, not in the database.
+4. Write every change to the history with the old and new value.
+
+**DO NOT Touch / Out of Scope**
+- Fee settings have their own ticket.
+
+**Acceptance Criteria**
+- [ ] An admin can change only the settings marked A.
+- [ ] "Print a test page" works for A4 and 80mm.
+
+**Edge Cases to Handle**
+- A renamed or removed printer asks the user to choose again.
+- A logo that is too large, or not a picture, is refused with a plain message.
+
+**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058
+
+### TASK-022 — Fee types and class amounts
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-021
+- **Objective:** Let the school set what each class pays and when.
+- **Spec References:** UI-20, REQ-25, RULE-02, RULE-24, TBL-25, TBL-26, TBL-27, TBL-29
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Fees/FeeSetupActions.cs
+- src/SchoolManager.Domain/Fees/FeeSchedule.cs
+- src/SchoolManager.Desktop/Screens/UI20_FeeSetup
+
+**Detailed Implementation Instructions**
+1. Build the four tabs of UI-20, with the priority order, the class grid, copying, sibling discounts and the late fine.
+2. `FeeSchedule` makes due dates for monthly, term and once-only fees. A due day of 31 becomes the last day of a short month.
+3. Before saving a change, count the unbilled fees it affects and show that number.
+
+**DO NOT Touch / Out of Scope**
+- Do not create or change students' fees here.
+
+**Acceptance Criteria**
+- [ ] Fee amounts are whole rupees and more than zero.
+
+**Edge Cases to Handle**
+- Reordering fee types changes only later receipts.
+- A school year that starts in a month other than April.
+
+**Required Tests / Verification for Tester Agent:** TEST-059, TEST-060
+
+### TASK-023 — Setup wizard
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-022, TASK-017, TASK-019, TASK-012
+- **Objective:** Get a new school ready to collect fees in under 10 minutes.
+- **Spec References:** UI-03, REQ-11, RULE-12, RULE-41, DEC-09, DEC-11
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI03_Setup/ (one view for each step)
+- src/SchoolManager.Application/Settings/SetupActions.cs
+- src/SchoolManager.Printing/Certificates/RecoverySheet.cs
+
+**Detailed Implementation Instructions**
+1. Build the 10 steps of UI-03 with their defaults. Reuse the settings views.
+2. Save after each step and continue there after a restart.
+3. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
+4. Show codes only once. Keep them out of the history and logs.
+
+**DO NOT Touch / Out of Scope**
+- No new settings beyond UI-03. The Import and Add a student buttons are switched on by their own tickets.
+
+**Acceptance Criteria**
+- [ ] A person who has not seen the app finishes in under 10 minutes with the defaults.
+- [ ] The principal cannot pass step 5 without printing or saving the sheet and typing back the characters.
+
+**Edge Cases to Handle**
+- Power cut at each step, no printer (offer Save as PDF with a warning to move it off this PC), and closing the window.
+
+**Required Tests / Verification for Tester Agent:** TEST-061, TEST-062, TEST-063
+
+### TASK-024 — Student records and duplicate checks
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-020
+- **Objective:** Save students, parents, families and yearly enrolments safely.
+- **Spec References:** REQ-19, REQ-23, REQ-24, RULE-17, RULE-36, RULE-44, TBL-07, TBL-19, TBL-20, TBL-21, TBL-22, TBL-23, TBL-24
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Students/NameMatcher.cs, PhoneNumber.cs
+- src/SchoolManager.Application/Students/AdmitStudentAction.cs, EditStudentAction.cs, FindDuplicates.cs
+- src/SchoolManager.Data/Repositories/StudentRepository.cs
+
+**Detailed Implementation Instructions**
+1. Follow RULE-36 for required fields, matching and phone cleaning.
+2. Fill `search_text` with the English name, Hindi name, admission number and phones, in small letters.
+3. Make photos at most 400 x 500 and 100 KB. Refuse documents over 2 MB.
+4. Suggest brothers and sisters by parent's phone. Staff must confirm the link.
+
+**DO NOT Touch / Out of Scope**
+- No screens and no fees.
+
+**Acceptance Criteria**
+- [ ] No code path deletes a student.
+- [ ] The history shows old and new values for every edit.
+
+**Edge Cases to Handle**
+- Twins, one-word names, two parents with one phone, a birth date of 29 February, a birth date in the future.
+
+**Required Tests / Verification for Tester Agent:** TEST-064, TEST-065, TEST-066
+
+### TASK-025 — Create each student's fees
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-022, TASK-024
+- **Objective:** Turn the fee plan into what each student owes.
+- **Spec References:** RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Fees/CreateChargesAction.cs, UpdateUnbilledCharges.cs, PreviousDuesAction.cs, OptOutAction.cs
+- src/SchoolManager.Data/Repositories/ChargeRepository.cs
+
+**Detailed Implementation Instructions**
+1. Follow RULE-24 for new students, mid-year joiners, new-only fees, opt-outs and students who leave.
+2. Update only unbilled fees when a plan changes.
+3. Save previous dues as in RULE-26.
+4. Running it twice must not create anything twice.
+
+**DO NOT Touch / Out of Scope**
+- No discounts or fines. No transport fees until Stage 3.
+
+**Acceptance Criteria**
+- [ ] Admission and fee creation are one transaction.
+
+**Edge Cases to Handle**
+- Joining on the last day of a month, a plan with no amounts, and a class change during the year.
+
+**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-069
+
+### TASK-026 — Discounts
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-025
+- **Objective:** Work out sibling and manual discounts, and hold accountants to their limit.
+- **Spec References:** UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Fees/Discounts.cs
+- src/SchoolManager.Application/Fees/AddDiscountAction.cs, SiblingDiscountAction.cs
+- src/SchoolManager.Desktop/Screens/UI19_Discounts
+
+**Detailed Implementation Instructions**
+1. Follow the four steps of RULE-02 in order, rounding each one.
+2. Order brothers and sisters by birth date, then admission number.
+3. Check the yearly limit inside the same transaction as the save. Over the limit, use `ApprovalBox`.
+4. Follow the school's choice when an older child leaves.
+
+**DO NOT Touch / Out of Scope**
+- Never change a billed fee through the sibling rule.
+
+**Acceptance Criteria**
+- [ ] The example in RULE-02 gives ₹720.
+- [ ] Many small discounts cannot get past the limit.
+
+**Edge Cases to Handle**
+- 100% discount, a rupee discount larger than what is left, GST on a discounted fee, and two accountants saving at once.
+
+**Required Tests / Verification for Tester Agent:** TEST-070, TEST-071, TEST-072
+
+### TASK-027 — Late fines
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-025
+- **Objective:** Work out late fines the same way everywhere.
+- **Spec References:** RULE-25, RULE-03, REQ-28, TBL-30, TBL-32
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Fees/LateFine.cs
+- src/SchoolManager.Application/Fees/RemoveFineAction.cs
+
+**Detailed Implementation Instructions**
+1. Follow RULE-25. `LateFine` takes the dues, payments, settings and today's date, and returns the fine for each due date.
+2. Save the fine as a charge only when a receipt or a removal touches it.
+3. Removing a fine needs a reason and counts towards the accountant's limit.
+
+**DO NOT Touch / Out of Scope**
+- No fine on previous dues or bounce charges.
+
+**Acceptance Criteria**
+- [ ] The example in RULE-25 gives ₹90.
+
+**Edge Cases to Handle**
+- Due date today, the last day of grace, the maximum reached, and settings changed after a fine was part paid.
+
+**Required Tests / Verification for Tester Agent:** TEST-073, TEST-074
+
+### TASK-028 — Share a payment across fees
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-009
+- **Objective:** Build the auto-fill calculation, exact to the rupee.
+- **Spec References:** RULE-01, RULE-22, DEC-07
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Fees/PaymentSplitter.cs, LargestRemainder.cs
+- tests/SchoolManager.Domain.Tests/PaymentSplitterTests.cs
+
+**Detailed Implementation Instructions**
+1. Follow RULE-22 step by step. Use whole-number remainders, never decimals.
+2. The input is a list of due dates with heads and fine. The output is one amount for each line.
+3. Add `ApplyOverride`, which follows the principal's override limits in RULE-22.
+
+**DO NOT Touch / Out of Scope**
+- No database or screen code.
+
+**Acceptance Criteria**
+- [ ] Every row of the worked examples table is a test, for all three modes.
+- [ ] 100,000 random cases for each mode: the total is exact, no head is above what it owes, order is kept, and no head gets more than ₹1 of rounding.
+
+**Edge Cases to Handle**
+- Amount zero, exactly the total, one head only, all percentages zero, many heads in Others, and a very large amount.
+
+**Required Tests / Verification for Tester Agent:** TEST-075, TEST-076, TEST-077, TEST-078, TEST-079
+
+### TASK-029 — Auto-fill settings page
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-028, TASK-021
+- **Objective:** Let the principal choose how payments are split.
+- **Spec References:** UI-21, RULE-22, REQ-76, TBL-25
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI21_AutoFill
+- src/SchoolManager.Application/Settings/AutoFillActions.cs
+
+**Detailed Implementation Instructions**
+1. Build UI-21 with the "Try it" line, using the real `PaymentSplitter`.
+2. Keep Save off until the percentages total 100.
+
+**DO NOT Touch / Out of Scope**
+- No change to old receipts.
+
+**Acceptance Criteria**
+- [ ] The accountant sees the page but cannot change it.
+
+**Edge Cases to Handle**
+- A fee type added later has no percentage, so it counts in Others.
+
+**Required Tests / Verification for Tester Agent:** TEST-080, TEST-081
+
+### TASK-030 — Save a payment
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-028, TASK-026, TASK-027
+- **Objective:** Save one payment completely, or not at all.
+- **Spec References:** RULE-01, RULE-05, RULE-22, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs
+- src/SchoolManager.Data/Repositories/ReceiptRepository.cs
+
+**Detailed Implementation Instructions**
+1. Follow the 7 steps of RULE-27 in order, in one transaction.
+2. `PreviewPaymentAction` gives the screen its split. `CollectFeeAction` works it out again before saving.
+3. Refuse a repeated `request_id` and return the first receipt.
+4. Save the exact lines and the print snapshot.
+5. Keep the override's approver and reason, and add a history row.
+
+**DO NOT Touch / Out of Scope**
+- No printing and no screen.
+
+**Acceptance Criteria**
+- [ ] The lines always equal the total.
+- [ ] A receipt dated 31 March and one dated 1 April get numbers in different years.
+
+**Edge Cases to Handle**
+- Two PCs or windows paying for the same student, fees changed after the screen opened, a power cut at any step, receipt number 10000.
+
+**Required Tests / Verification for Tester Agent:** TEST-082, TEST-083, TEST-084, TEST-085
+
+### TASK-031 — Real receipts on A4 and 80mm
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-030, TASK-006
+- **Objective:** Print the approved receipts from saved data.
+- **Spec References:** UI_GUIDE.md section 10, RULE-05, RULE-18, RULE-27, REQ-06, REQ-38
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/Receipts/ReceiptA4.cs, ReceiptThermal.cs, ReceiptModel.cs
+- approved pictures in tests/SchoolManager.Printing.Tests/Approved/
+
+**Detailed Implementation Instructions**
+1. Make both layouts from the saved snapshot only, never from today's student record.
+2. Show the financial year only when it differs from the academic year.
+3. Add DUPLICATE, CANCELLED, PRACTICE and "Subject to cheque clearance" where they apply.
+
+**DO NOT Touch / Out of Scope**
+- No new fields beyond UI_GUIDE.md.
+
+**Acceptance Criteria**
+- [ ] A reprint made after the student's name changes still shows the old name, with DUPLICATE.
+
+**Edge Cases to Handle**
+- More than 12 lines, a very long Hindi name, no logo, GST lines, and a Round-off line.
+
+**Required Tests / Verification for Tester Agent:** TEST-086, TEST-087, TEST-088
+
+### TASK-032 — Collect Fee screen
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-031, TASK-029, TASK-015
+- **Objective:** Build the screen that clerks use most.
+- **Spec References:** UI-14, RULE-01, RULE-22, REQ-08, REQ-72, REQ-76
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI14_CollectFee/
+
+**Detailed Implementation Instructions**
+1. Follow the UI-14 wireframe, sizes, messages and tab order exactly.
+2. Update the split and the white receipt preview as the amount is typed, without freezing.
+3. After saving, print, show the receipt number, and offer **Print again** and **Next student**.
+
+**DO NOT Touch / Out of Scope**
+- The override comes in the next ticket. Show its locked button.
+
+**Acceptance Criteria**
+- [ ] From search, a fee is collected with the keyboard alone in 3 steps.
+- [ ] At 1366 x 720 the payment buttons stay on one row, and the fee table shows all its rows.
+
+**Edge Cases to Handle**
+- Nothing owed, 3 months owed, a fee type with zero, a printer failure after saving, and a double click on Save.
+
+**Required Tests / Verification for Tester Agent:** TEST-089, TEST-090, TEST-091, TEST-092
+
+### TASK-033 — Principal changes a split
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-032
+- **Objective:** Let only the principal change the split of one receipt, with a reason.
+- **Spec References:** UI-14, RULE-22, RULE-42, REQ-76
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI14_CollectFee/OverridePanel.xaml
+- src/SchoolManager.Application/Fees/CollectFeeAction.cs
+
+**Detailed Implementation Instructions**
+1. Make the heads of the part-paid month editable, and put the one-line Reason box above the footer.
+2. Check the override in the action too, not only on the screen.
+
+**DO NOT Touch / Out of Scope**
+- No standing override. It applies to one receipt.
+
+**Acceptance Criteria**
+- [ ] A request sent as an accountant or admin is refused, even without the screen.
+- [ ] The history shows the automatic split, the changed split, the reason and who did it.
+
+**Edge Cases to Handle**
+- Everything fully paid (nothing to change), changing the amount after an override (it resets), and letters in a box.
+
+**Required Tests / Verification for Tester Agent:** TEST-093, TEST-094, TEST-095
+
+### TASK-034 — Receipt list, reprint and cancel
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-032
+- **Objective:** Find, reprint and cancel receipts.
+- **Spec References:** UI-16, RULE-28, REQ-32, TBL-33, TBL-34
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Fees/CancelReceiptAction.cs, ReceiptQueries.cs
+- src/SchoolManager.Desktop/Screens/UI16_Receipts
+
+**Detailed Implementation Instructions**
+1. Build UI-16 with its filters and drawer.
+2. Follow RULE-28 for who can cancel and when. Use the PC's local date for "same day".
+3. Cancelling changes only the status, and the dues open again by themselves.
+
+**DO NOT Touch / Out of Scope**
+- No editing of receipts.
+
+**Acceptance Criteria**
+- [ ] A cancelled receipt stays in the list and keeps its number.
+
+**Edge Cases to Handle**
+- Just before and after midnight, a refunded receipt, and a closed cash day.
+
+**Required Tests / Verification for Tester Agent:** TEST-096, TEST-097, TEST-098
+
+### TASK-035 — Cheques
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-034
+- **Objective:** Track cheques until they clear or bounce.
+- **Spec References:** UI-17, RULE-04, REQ-33, REQ-42, TBL-35
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Fees/ChequeActions.cs
+- src/SchoolManager.Desktop/Screens/UI17_Cheques
+
+**Detailed Implementation Instructions**
+1. Allow only the changes listed in RULE-04.
+2. On a bounce, use the saved lines, reopen the same dues, and add the bounce charge if one is set.
+
+**DO NOT Touch / Out of Scope**
+- Never run the split again for a bounced receipt.
+
+**Acceptance Criteria**
+- [ ] Fines after a bounce are the same as if the payment was never made.
+
+**Edge Cases to Handle**
+- A bounce after newer months were paid, a cheque from last financial year, and a bounce charge of zero.
+
+**Required Tests / Verification for Tester Agent:** TEST-099, TEST-100
+
+### TASK-036 — Refunds
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-035
+- **Objective:** Give money back with approval and a numbered voucher.
+- **Spec References:** UI-18, RULE-06, REQ-35, TBL-36, TBL-37
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Fees/RefundAction.cs
+- src/SchoolManager.Desktop/Screens/UI18_Refund
+- src/SchoolManager.Printing/Receipts/RefundVoucher.cs
+
+**Detailed Implementation Instructions**
+1. Follow RULE-06 and the refund steps in SCHEMA.md section 5.
+2. For each line, save "Fee cancelled" or "Due again".
+
+**DO NOT Touch / Out of Scope**
+- The original receipt never changes.
+
+**Acceptance Criteria**
+- [ ] Refunds can never add up to more than a line.
+
+**Edge Cases to Handle**
+- Two part refunds of one line, a pending cheque, and a cancelled receipt.
+
+**Required Tests / Verification for Tester Agent:** TEST-101, TEST-102, TEST-103
+
+### TASK-037 — Unpaid fees and reminders
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-032
+- **Objective:** Show who owes money, and help the school remind them.
+- **Spec References:** UI-15, RULE-29, RULE-15, REQ-40, REQ-75
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Fees/UnpaidFeesQuery.cs
+- src/SchoolManager.Desktop/Screens/UI15_Unpaid
+- src/SchoolManager.Printing/Reports/ReminderSlips.cs
+- src/SchoolManager.Printing/Reports/ExcelExport.cs
+
+**Detailed Implementation Instructions**
+1. Load the list in the background, using `v_student_dues`, with today's late fines added.
+2. Print 3 reminder slips on a page, and save the phone list as Excel.
+3. Build `ExcelExport` once for all lists, with the safe text rule in RULE-20.
+
+**DO NOT Touch / Out of Scope**
+- No SMS or WhatsApp sending.
+
+**Acceptance Criteria**
+- [ ] The list total equals the sum of every student's Fees tab.
+- [ ] With 5,000 students it loads within 3 seconds on the Windows 11 PC.
+
+**Edge Cases to Handle**
+- No unpaid fees, a missing phone, a Hindi name in Excel, and a name starting with "=".
+
+**Required Tests / Verification for Tester Agent:** TEST-104, TEST-105
+
+### TASK-038 — Daily book and expenses
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-036
+- **Objective:** Show each day's money in and out.
+- **Spec References:** UI-22, UI-23, RULE-30, RULE-31, REQ-41, REQ-43, TBL-38, TBL-39, TBL-40
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Money/CashBook.cs
+- src/SchoolManager.Application/DailyBook/
+- src/SchoolManager.Desktop/Screens/UI22_DailyBook
+
+**Detailed Implementation Instructions**
+1. Work out expected cash as in RULE-30. Leave a clear place for salaries, which come in Stage 3.
+2. Add expenses and cash to bank in the drawer. Cancel, never edit or delete.
+
+**DO NOT Touch / Out of Scope**
+- No ledgers, balance sheet or bank matching.
+
+**Acceptance Criteria**
+- [ ] Pending cheques are never counted as received.
+
+**Edge Cases to Handle**
+- A cancelled receipt from an earlier closed day, and a day with nothing.
+
+**Required Tests / Verification for Tester Agent:** TEST-106, TEST-107
+
+### TASK-039 — Count cash
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-038
+- **Objective:** Compare the cash box with the book each day.
+- **Spec References:** UI-24, RULE-30, REQ-41, TBL-41
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/DailyBook/CloseDayAction.cs
+- src/SchoolManager.Desktop/Screens/UI24_CountCash
+
+**Detailed Implementation Instructions**
+1. Build the note counter, show the gap, and require a note if there is one.
+2. Block new entries for a closed date. The principal can reopen it with a reason.
+
+**DO NOT Touch / Out of Scope**
+- No automatic correction of gaps.
+
+**Acceptance Criteria**
+- [ ] Tomorrow's opening is today's counted amount.
+
+**Edge Cases to Handle**
+- A day that was never closed, and closing days out of order.
+
+**Required Tests / Verification for Tester Agent:** TEST-108, TEST-109
+
+### TASK-040 — Student list and profile
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-025, TASK-015
+- **Objective:** Let staff find a student and see everything they are allowed to see.
+- **Spec References:** UI-10, UI-11, REQ-19, REQ-23, RULE-24, RULE-36
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI10_Students, UI11_Profile
+- src/SchoolManager.Application/Students/StudentQueries.cs, ChangeSectionAction.cs, MarkLeftAction.cs
+
+**Detailed Implementation Instructions**
+1. Build the list, the drawer, and the Details, Fees, Documents and History tabs. Later tickets fill the other tabs.
+2. Add Edit, Change section, Mark as left and Opt out of a fee.
+3. Mark as left shows unpaid fees first, and cancels later fees by RULE-24.
+
+**DO NOT Touch / Out of Scope**
+- Attendance, Results and Certificates tabs show "Coming in a later stage" and are hidden from schools.
+
+**Acceptance Criteria**
+- [ ] Roles without fee access get no fee data from the query, not just a hidden tab.
+
+**Edge Cases to Handle**
+- 5,000 students, no photo, a student who left and came back, and two people editing one student.
+
+**Required Tests / Verification for Tester Agent:** TEST-110, TEST-111
+
+### TASK-041 — New admission
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-040, TASK-026
+- **Objective:** Admit a student and create their fees in one step.
+- **Spec References:** UI-12, REQ-20, REQ-22, RULE-17, RULE-24, RULE-36
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI12_Admission
+
+**Detailed Implementation Instructions**
+1. Build the four cards of UI-12, with the duplicate warning and sibling suggestions.
+2. Show the year's fees before saving, using the same code that creates them.
+
+**DO NOT Touch / Out of Scope**
+- The bus stop box appears in Stage 3.
+
+**Acceptance Criteria**
+- [ ] A student is admitted with only the required fields.
+- [ ] Closing with unsaved work asks first.
+
+**Edge Cases to Handle**
+- A full or missing section, no fee plan for the class (warn), and a photo in the wrong format.
+
+**Required Tests / Verification for Tester Agent:** TEST-112, TEST-113
+
+### TASK-042 — Import students from Excel
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-041
+- **Objective:** Bring in an existing school's students with clear checks.
+- **Spec References:** UI-13, REQ-21, RULE-26, RULE-36, TBL-10
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Students/ImportStudentsAction.cs, ImportCheck.cs
+- src/SchoolManager.Desktop/Screens/UI13_Import
+- src/SchoolManager.Printing/Reports/StudentTemplate.cs
+
+**Detailed Implementation Instructions**
+1. Make the template with headings, an example row and pick lists for class and gender.
+2. Check every row first. Save all good rows in one transaction.
+3. Include admission number, parents, phones and previous dues.
+
+**DO NOT Touch / Out of Scope**
+- Do not guess wrong values. Report them.
+
+**Acceptance Criteria**
+- [ ] 5,000 rows are checked and saved within 2 minutes on the Windows 11 PC, without freezing.
+
+**Edge Cases to Handle**
+- Phone numbers Excel turned into 9.8E+09, dates as text, repeated admission numbers, Hindi names, an empty file, a file open in Excel, and a file with macros.
+
+**Required Tests / Verification for Tester Agent:** TEST-114, TEST-115, TEST-116
+
+### TASK-043 — Quick search
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-034, TASK-040
+- **Objective:** Find any student, receipt or screen from anywhere.
+- **Spec References:** UI-09, REQ-73, RULE-44, UI_GUIDE.md section 8
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Shell/QuickSearch.xaml
+- src/SchoolManager.Application/Common/SearchQuery.cs
+- src/SchoolManager.Desktop/Common/Shortcuts.cs
+
+**Detailed Implementation Instructions**
+1. Build UI-09 with groups, keyboard use and Ctrl+Enter for Collect Fee.
+2. Set up every shortcut in UI_GUIDE.md section 8.
+3. Wait 150 ms after typing, and drop old searches.
+
+**DO NOT Touch / Out of Scope**
+- No search inside documents.
+
+**Acceptance Criteria**
+- [ ] Results appear within 0.3 seconds with 5,000 students on the Windows 11 PC.
+
+**Edge Cases to Handle**
+- One letter, a Hindi name, part of a phone, a name with an apostrophe, and % or _ typed by the user.
+
+**Required Tests / Verification for Tester Agent:** TEST-117, TEST-118
+
+### TASK-044 — Home screens for the office
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-037, TASK-039, TASK-041
+- **Objective:** Give each role the right first screen.
+- **Spec References:** UI-05, UI-06, UI-08, DEC-07
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI05_HomeAccountant, UI06_HomePrincipal, UI08_HomeOffice
+- src/SchoolManager.Application/Reports/HomeQueries.cs
+
+**Detailed Implementation Instructions**
+1. Build the three home screens. Load the numbers in the background.
+2. Draw the 14-day bars with plain WPF shapes. Do not add a chart package.
+3. "Needs you" lists only things that exist in this stage.
+
+**DO NOT Touch / Out of Scope**
+- The attendance numbers come in Stage 2. Hide them until then.
+
+**Acceptance Criteria**
+- [ ] Every number opens the list it came from, and both agree.
+
+**Edge Cases to Handle**
+- A new school with no data, and a cancelled receipt today.
+
+**Required Tests / Verification for Tester Agent:** TEST-119, TEST-120
+
+### TASK-045 — Fee and money reports
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-039, TASK-037
+- **Objective:** Build the report page and the first group of reports.
+- **Spec References:** UI-40, REQ-31, REQ-42, REQ-75, RULE-03, DEC-05, RULE-20
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI40_Reports
+- src/SchoolManager.Application/Reports/FeeReports.cs
+- src/SchoolManager.Printing/Reports/TableReport.cs
+
+**Detailed Implementation Instructions**
+1. Build one table report layout and use it for all lists, with repeated headings, page numbers and totals.
+2. Add every report in the Fees, Money and Students groups of UI-40.
+3. Let money reports use the financial year or the school year, and print which one was used.
+
+**DO NOT Touch / Out of Scope**
+- No custom report builder.
+
+**Acceptance Criteria**
+- [ ] Print, PDF and Excel show the same rows and totals.
+
+**Edge Cases to Handle**
+- No rows, 3,000 rows, Hindi names, and a period across 31 March.
+
+**Required Tests / Verification for Tester Agent:** TEST-121, TEST-122
+
+### TASK-046 — History page
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-034
+- **Objective:** Let the principal see who changed what.
+- **Spec References:** UI-44, RULE-42, REQ-18, TBL-08
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI44_History
+- src/SchoolManager.Application/Security/HistoryQueries.cs
+
+**Detailed Implementation Instructions**
+1. Build UI-44 with plain names for actions, and old and new values side by side.
+2. Add the full history check, which runs in the background.
+
+**DO NOT Touch / Out of Scope**
+- No editing or deleting.
+
+**Acceptance Criteria**
+- [ ] Every action built so far writes a history row. A test lists any that do not.
+
+**Edge Cases to Handle**
+- 500,000 rows, and a changed row in the middle.
+
+**Required Tests / Verification for Tester Agent:** TEST-123, TEST-124
+
+### TASK-047 — Backup page
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-013, TASK-017
+- **Objective:** Let the principal or admin back up, copy to USB and restore.
+- **Spec References:** UI-41, REQ-64, REQ-65, REQ-66, RULE-21, RULE-41, DEC-11
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI41_Backup
+
+**Detailed Implementation Instructions**
+1. Build UI-41 with progress, plain messages and the Windows password reminder.
+2. List USB drives by name, and check the free space first.
+3. Restore and New Recovery Key are for the Principal only.
+
+**DO NOT Touch / Out of Scope**
+- No cloud backup.
+
+**Acceptance Criteria**
+- [ ] A Principal in a school with no Admin can do everything on this page.
+- [ ] A failed backup shows on Home until one succeeds.
+
+**Edge Cases to Handle**
+- USB removed during the copy, no USB, and a backup from another school.
+
+**Required Tests / Verification for Tester Agent:** TEST-125, TEST-126
+
+### TASK-048 — Practice mode
+
+- **Phase / Milestone & Priority:** Stage 1, P1
+- **Depends On:** TASK-044, TASK-042
+- **Objective:** Let staff learn with made-up data that can never mix with real records.
+- **Spec References:** REQ-12, RULE-43, TEST_PLAN.md section 4
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Settings/PracticeMode.cs
+- src/SchoolManager.Data/SampleData/SampleSchool.cs
+
+**Detailed Implementation Instructions**
+1. Build the sample school in TEST_PLAN.md section 4 from code, with a fixed seed so it is always the same.
+2. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
+3. Add **Reset practice data**.
+
+**DO NOT Touch / Out of Scope**
+- Nothing is copied between practice and real data.
+
+**Acceptance Criteria**
+- [ ] A real backup never contains practice data, and a practice file cannot be restored as real.
+
+**Edge Cases to Handle**
+- Switching with unsaved work, and starting Practice mode with no licence.
+
+**Required Tests / Verification for Tester Agent:** TEST-127, TEST-128
+
+### TASK-049 — About page and problem report
+
+- **Phase / Milestone & Priority:** Stage 1, P2
+- **Depends On:** TASK-016
+- **Objective:** Help support staff without sharing private details.
+- **Spec References:** UI-46, REQ-69, REQ-70, RULE-20, ARCHITECTURE.md section 11
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Reports/ProblemReport.cs
+- src/SchoolManager.Desktop/Screens/UI46_About
+
+**Detailed Implementation Instructions**
+1. Build the zip described in ARCHITECTURE.md section 11, and show its contents before saving.
+2. Scan the finished zip for student names, phones and key-like text. Stop if any are found.
+
+**DO NOT Touch / Out of Scope**
+- Nothing is sent anywhere.
+
+**Acceptance Criteria**
+- [ ] The report has no names, phones, passwords, hashes, codes or keys.
+
+**Edge Cases to Handle**
+- An error message that contains a student's name must be cleaned before logging.
+
+**Required Tests / Verification for Tester Agent:** TEST-129
+
+### TASK-050 — Installer, update and uninstall
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-023, TASK-047
+- **Objective:** Give schools one setup file that never harms their data.
+- **Spec References:** REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
+
+**Files to Create / Modify**
+- installer/SchoolManager.iss
+- build/build-installer.ps1
+
+**Detailed Implementation Instructions**
+1. Follow ARCHITECTURE.md section 11. Set the folder permissions in section 5.
+2. On update, close the app, replace the program files, and let the first start back up and upgrade.
+3. On uninstall, keep the data unless the box is ticked and DELETE is typed.
+
+**DO NOT Touch / Out of Scope**
+- No automatic internet updates.
+
+**Acceptance Criteria**
+- [ ] Installing, updating over an older version and uninstalling all work on Windows 10 22H2 and Windows 11.
+
+**Edge Cases to Handle**
+- Windows 32-bit, an old Windows version, no administrator rights, the app still open, and an older setup over newer data.
+
+**Required Tests / Verification for Tester Agent:** TEST-130, TEST-131
+
+### TASK-051 — Stage 1 check and release
+
+- **Phase / Milestone & Priority:** Stage 1, P0
+- **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
+- **Objective:** Prove that a school can safely collect fees with the app.
+- **Spec References:** DEC-04, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+
+**Files to Create / Modify**
+- docs/stage1-report.md
+
+**Detailed Implementation Instructions**
+1. Fix the bugs the QA Tester finds. Add no new features.
+2. Run every Stage 1 test, the zero-tolerance list and the speed checks.
+3. Give the Product Owner the Stage 1 part of the checklist in TEST_PLAN.md section 6.
+
+**DO NOT Touch / Out of Scope**
+- No Stage 2 work.
+
+**Acceptance Criteria**
+- [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
+- [ ] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal.
+
+**Edge Cases to Handle**
+- Test with two scaling settings, both themes, and both Windows versions.
+
+**Required Tests / Verification for Tester Agent:** TEST-132, TEST-133, TEST-134
+
+## Stage 2: Attendance, exams and certificates
+
+### TASK-052 — Staff records
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-051
+- **Objective:** Keep staff details, ready for teacher logins, attendance and salaries.
+- **Spec References:** UI-37, REQ-60, TBL-66, TBL-06
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Payroll/StaffActions.cs
+- src/SchoolManager.Desktop/Screens/UI37_Staff
+
+**Detailed Implementation Instructions**
+1. Build the list and the Details tab of UI-37. Add a staff number from TBL-06.
+2. Link a staff member to a user.
+
+**DO NOT Touch / Out of Scope**
+- No salary, advance or payslip tabs yet.
+
+**Acceptance Criteria**
+- [ ] Staff who leave are kept, and their login is switched off after asking.
+- [ ] Bank, PAN, UAN and ESI details appear only for roles allowed in ARCHITECTURE.md section 8.
+
+**Edge Cases to Handle**
+- A staff member who rejoins, and one who is the last principal.
+
+**Required Tests / Verification for Tester Agent:** TEST-135
+
+### TASK-053 — Teacher logins and home
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-052
+- **Objective:** Let teachers log in and see only their own classes.
+- **Spec References:** UI-07, REQ-16, TBL-15, TBL-18, ARCHITECTURE.md section 8
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Security/TeacherScope.cs
+- src/SchoolManager.Desktop/Screens/UI07_HomeTeacher
+- Screens/UI42_Settings/ClassesSection
+
+**Detailed Implementation Instructions**
+1. Let the principal switch teacher logins on or off for the school.
+2. Assign class teachers and subject teachers to sections.
+3. `TeacherScope` limits every student query and action. It is applied in the actions, not on the screen.
+
+**DO NOT Touch / Out of Scope**
+- No fee or salary data in any form.
+
+**Acceptance Criteria**
+- [ ] Switching teacher logins off stops them at the next action.
+
+**Edge Cases to Handle**
+- A teacher with no class, a teacher moved during the year, and a past year's class.
+
+**Required Tests / Verification for Tester Agent:** TEST-136, TEST-137
+
+### TASK-054 — Mark student attendance
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-053
+- **Objective:** Mark a class in under a minute.
+- **Spec References:** UI-25, RULE-09, RULE-32, REQ-44, REQ-45, REQ-46, TBL-42, TBL-43, TBL-44
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Attendance/AttendancePercent.cs, SchoolCalendar.cs
+- src/SchoolManager.Application/Attendance/MarkAttendanceAction.cs
+- src/SchoolManager.Desktop/Screens/UI25_MarkAttendance
+
+**Detailed Implementation Instructions**
+1. Follow RULE-32 and the keyboard rules in UI-25.
+2. `SchoolCalendar` decides if a date is a school day. Reuse it for staff.
+3. Every past edit saves the old value, new value, user, time and reason.
+4. Add today's attendance to the home screens.
+
+**DO NOT Touch / Out of Scope**
+- No period-wise attendance.
+
+**Acceptance Criteria**
+- [ ] Day 7 can be edited by the teacher, and day 8 cannot.
+
+**Edge Cases to Handle**
+- A student who joined or left this month, a holiday added later, two people marking one class, a weekly day off that changes.
+
+**Required Tests / Verification for Tester Agent:** TEST-138, TEST-139, TEST-140
+
+### TASK-055 — Attendance register and reports
+
+- **Phase / Milestone & Priority:** Stage 2, P2
+- **Depends On:** TASK-054
+- **Objective:** Print monthly registers and find low attendance.
+- **Spec References:** UI-26, UI-40, UI-11, REQ-75
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/Reports/AttendanceRegister.cs
+- src/SchoolManager.Application/Reports/AttendanceReports.cs
+- Screens/UI11_Profile/AttendanceTab
+
+**Detailed Implementation Instructions**
+1. Build UI-26 and the student reports in the Attendance group of UI-40. Fill the Attendance tab of the profile.
+
+**DO NOT Touch / Out of Scope**
+- Staff reports come with staff attendance.
+
+**Acceptance Criteria**
+- [ ] The register fits A4 landscape for 31 days and 60 students, over as many pages as needed.
+
+**Edge Cases to Handle**
+- February, a class with no marks, and students who joined or left mid-month.
+
+**Required Tests / Verification for Tester Agent:** TEST-141
+
+### TASK-056 — Machines, shifts and leave
+
+- **Phase / Milestone & Priority:** Stage 2, P1
+- **Depends On:** TASK-052
+- **Objective:** Set staff working hours, machines and approved leave.
+- **Spec References:** UI-29, REQ-51, DEC-06, TBL-45, TBL-46, TBL-47, TBL-48, TBL-51
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Attendance/ShiftActions.cs, MachineActions.cs, LeaveActions.cs
+- src/SchoolManager.Desktop/Screens/UI29_Machines
+- Screens/UI37_Staff/LeaveTab
+
+**Detailed Implementation Instructions**
+1. Build the three tabs of UI-29 and the Leave tab of UI-37.
+2. Match Machine User IDs to staff.
+
+**DO NOT Touch / Out of Scope**
+- **Test connection** appears in Stage 3. No night shifts.
+
+**Acceptance Criteria**
+- [ ] A shift change applies from its date, and earlier days do not change.
+
+**Edge Cases to Handle**
+- Two leaves on the same date, one Machine User ID on two machines, and a staff member with no shift.
+
+**Required Tests / Verification for Tester Agent:** TEST-142
+
+### TASK-057 — Work out a staff day
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-056, TASK-054
+- **Objective:** Turn punches, leave and holidays into one result for each day.
+- **Spec References:** RULE-33, DEC-06, REQ-47, REQ-51, TBL-49, TBL-50
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Attendance/PunchDay.cs
+- src/SchoolManager.Application/Attendance/WorkOutDaysAction.cs, FinaliseDayAction.cs
+
+**Detailed Implementation Instructions**
+1. Follow the 5 steps of RULE-33 in order.
+2. Run again when punches, leave, holidays or shifts change, but never over a hand mark or a final day.
+
+**DO NOT Touch / Out of Scope**
+- Never change `raw_punches`.
+
+**Acceptance Criteria**
+- [ ] Nobody is Absent on a holiday, weekly day off or approved leave.
+
+**Edge Cases to Handle**
+- Double taps, one punch, punches out of order, a punch on a holiday, and exactly at the grace limit.
+
+**Required Tests / Verification for Tester Agent:** TEST-143, TEST-144, TEST-145, TEST-146
+
+### TASK-058 — Staff attendance page
+
+- **Phase / Milestone & Priority:** Stage 2, P1
+- **Depends On:** TASK-057
+- **Objective:** Let the office review, fix and finalise each day.
+- **Spec References:** UI-27, RULE-33, REQ-47, UI-40
+
+**Files to Create / Modify**
+- src/SchoolManager.Desktop/Screens/UI27_StaffAttendance
+- src/SchoolManager.Application/Reports/StaffAttendanceReport.cs
+
+**Detailed Implementation Instructions**
+1. Build UI-27 with "Needs review" at the top. Add the staff monthly report.
+2. **Finalise day** is off while any row needs review.
+
+**DO NOT Touch / Out of Scope**
+- **Get from machine** appears in Stage 3.
+
+**Acceptance Criteria**
+- [ ] A school with no machine can mark everyone by hand quickly, starting from Present.
+
+**Edge Cases to Handle**
+- Changing a final day as principal, and a day in a month with final payroll.
+
+**Required Tests / Verification for Tester Agent:** TEST-147, TEST-148
+
+### TASK-059 — Import punches from a file
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-058
+- **Objective:** Import attendance machine files safely, as many times as needed.
+- **Spec References:** UI-28, REQ-48, REQ-50, DEC-06, RULE-33, TBL-10, TBL-47, TBL-49
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Attendance/ImportPunchesAction.cs, PunchFileReader.cs, ColumnMap.cs
+- src/SchoolManager.Desktop/Screens/UI28_ImportPunches
+
+**Detailed Implementation Instructions**
+1. Read .csv, .xlsx, .txt and .dat files, with a column-matching page saved for each machine.
+2. Keep unknown IDs, and list them for matching.
+3. Read only the matched columns. If a heading suggests fingerprint or face data, do not read it, and tell the user.
+
+**DO NOT Touch / Out of Scope**
+- The T-52 preset has its own ticket.
+
+**Acceptance Criteria**
+- [ ] Importing the same file twice adds nothing the second time.
+
+**Edge Cases to Handle**
+- Day and month swapped (show 3 sample dates to confirm), 12-hour times, extra blank lines, IDs with leading zeros, 100,000 rows.
+
+**Required Tests / Verification for Tester Agent:** TEST-149, TEST-150, TEST-151
+
+### TASK-060 — Realtime T-52 file preset
+
+- **Phase / Milestone & Priority:** Stage 2, P1
+- **Depends On:** TASK-059
+- **Objective:** Import the T-52's own file with one click.
+- **Spec References:** REQ-48, DEC-06, ARCHITECTURE.md section 10
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Attendance/Presets/RealtimeT52.cs
+- tests/SchoolManager.Application.Tests/Samples/
+
+**Detailed Implementation Instructions**
+1. **Blocked until the Product Owner sends a real export file with made-up names.**
+2. Build the preset only from that file. Write its format in `docs/t52-file-format.md`.
+
+**DO NOT Touch / Out of Scope**
+- Do not guess the format.
+
+**Acceptance Criteria**
+- [ ] The sample file imports with no column matching.
+- [ ] Until the sample arrives, UI-28 offers column matching for the T-52 instead.
+
+**Edge Cases to Handle**
+- Different settings or firmware on the machine may change the file. Fall back to column matching with a clear message.
+
+**Required Tests / Verification for Tester Agent:** TEST-152
+
+### TASK-061 — Exams, shares and grades
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-053
+- **Objective:** Set up exams for each class.
+- **Spec References:** UI-30, REQ-52, RULE-10, RULE-34, TBL-52, TBL-53, TBL-54, TBL-55, TBL-56
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Exams/ExamSetupActions.cs, GradeScaleActions.cs
+- src/SchoolManager.Domain/Exams/GradeScale.cs
+- src/SchoolManager.Desktop/Screens/UI30_ExamSetup
+
+**Detailed Implementation Instructions**
+1. Build UI-30 and the grade scale section in Settings, with the starter grades.
+2. Show the share total for each class.
+
+**DO NOT Touch / Out of Scope**
+- No marks yet.
+
+**Acceptance Criteria**
+- [ ] Shares under 100 can be saved, but results cannot be finalised.
+
+**Edge Cases to Handle**
+- Changing maximum marks after marks are entered (refuse if any mark is higher), and overlapping grades.
+
+**Required Tests / Verification for Tester Agent:** TEST-153, TEST-154
+
+### TASK-062 — Enter marks
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-061
+- **Objective:** Let teachers type marks quickly and safely.
+- **Spec References:** UI-31, REQ-53, REQ-55, RULE-10, RULE-34, TBL-24, TBL-57, TBL-58, TBL-59
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Exams/SaveMarkAction.cs, ActivityGradeAction.cs, RemarkAction.cs
+- src/SchoolManager.Desktop/Screens/UI31_Marks
+
+**Detailed Implementation Instructions**
+1. Build UI-31. Save each row when it is left.
+2. Medical, retest and grace marks need the principal.
+3. Add activity grades and remarks.
+
+**DO NOT Touch / Out of Scope**
+- No results.
+
+**Acceptance Criteria**
+- [ ] A teacher can enter marks only for their own subjects and sections.
+- [ ] Optional subjects list only the students who chose them.
+
+**Edge Cases to Handle**
+- Marks with 2 decimals, above the maximum, blank or Absent, and two teachers in one grid.
+
+**Required Tests / Verification for Tester Agent:** TEST-155, TEST-156
+
+### TASK-063 — Work out results
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-062
+- **Objective:** Calculate final results exactly by the approved rules.
+- **Spec References:** RULE-10, RULE-34, REQ-52, REQ-53, TBL-60
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Exams/ResultCalculator.cs
+- src/SchoolManager.Application/Exams/WorkOutResultsAction.cs
+
+**Detailed Implementation Instructions**
+1. Follow the 5 steps in RULE-34 with whole-number math.
+2. Save the full working in `detail_json`, so a report card can always be explained.
+
+**DO NOT Touch / Out of Scope**
+- No screens.
+
+**Acceptance Criteria**
+- [ ] Both examples in RULE-34 are tests: 66% and 70%.
+
+**Edge Cases to Handle**
+- All papers medical, one subject medical in every exam, absent in all, grace marks at the pass line, and an optional subject.
+
+**Required Tests / Verification for Tester Agent:** TEST-157, TEST-158, TEST-159, TEST-160
+
+### TASK-064 — Results and moving up
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-063
+- **Objective:** Let the principal check, decide and finalise results.
+- **Spec References:** UI-32, REQ-56, RULE-11, RULE-35, TBL-60, UI-11
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Exams/FinaliseResultsAction.cs, UnlockResultsAction.cs
+- src/SchoolManager.Desktop/Screens/UI32_Results
+- Screens/UI11_Profile/ResultsTab
+
+**Detailed Implementation Instructions**
+1. Build the steps of UI-32, with the missing marks list and unpaid fees warning.
+2. A changed suggestion needs a reason. Unlocking needs a reason.
+
+**DO NOT Touch / Out of Scope**
+- Moving to the new class happens in the new year ticket.
+
+**Acceptance Criteria**
+- [ ] Finalised marks cannot be changed until the principal unlocks them.
+
+**Edge Cases to Handle**
+- A student who joined mid-year with no first exam (the principal decides), and a student who left.
+
+**Required Tests / Verification for Tester Agent:** TEST-161, TEST-162
+
+### TASK-065 — Report cards
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-064
+- **Objective:** Print clear report cards in English and Hindi names.
+- **Spec References:** UI-33, REQ-54, REQ-55, TBL-13, UI_GUIDE.md section 10
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/ReportCards/ReportCard.cs
+- src/SchoolManager.Desktop/Screens/UI33_ReportCards
+
+**Detailed Implementation Instructions**
+1. Build UI-33. Show marks, grades or both, as set for the class.
+2. Include attendance, activities, remark and signature places.
+
+**DO NOT Touch / Out of Scope**
+- No custom layout designer.
+
+**Acceptance Criteria**
+- [ ] One student fits on one page with 8 subjects and 4 exams.
+- [ ] An unfinalised card says DRAFT.
+
+**Edge Cases to Handle**
+- 12 subjects, a 300-letter remark, medical and absent marks, and no photo.
+
+**Required Tests / Verification for Tester Agent:** TEST-163, TEST-164
+
+### TASK-066 — Start a new school year
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-064
+- **Objective:** Move the school to a new year without losing anything.
+- **Spec References:** UI-45, RULE-11, RULE-35, RULE-24, REQ-37, REQ-56, TBL-04, TBL-23
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Settings/NewYearActions.cs
+- src/SchoolManager.Desktop/Screens/UI45_NewYear
+
+**Detailed Implementation Instructions**
+1. Build the steps of UI-45. Make a backup before the last step.
+2. The last step is one transaction for the whole school.
+3. Old unpaid fees keep their due dates and show as arrears.
+
+**DO NOT Touch / Out of Scope**
+- Do not close the financial year here.
+
+**Acceptance Criteria**
+- [ ] Old report cards and receipts still print exactly as before.
+- [ ] The total owed by the school is the same before and after, except for the new year's fees.
+
+**Edge Cases to Handle**
+- Students with no decision, Class 12, sections that grew, and stopping halfway.
+
+**Required Tests / Verification for Tester Agent:** TEST-165, TEST-166, TEST-167
+
+### TASK-067 — Certificates
+
+- **Phase / Milestone & Priority:** Stage 2, P1
+- **Depends On:** TASK-054
+- **Objective:** Issue Transfer, bonafide and character certificates.
+- **Spec References:** UI-34, REQ-57, REQ-58, RULE-14, RULE-37, TBL-61
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Certificates/CertificateActions.cs
+- src/SchoolManager.Printing/Certificates/
+- src/SchoolManager.Desktop/Screens/UI34_Certificates
+- Screens/UI11_Profile/CertificatesTab
+
+**Detailed Implementation Instructions**
+1. Follow RULE-14 and RULE-37. Save the printed details in the snapshot.
+2. Issuing a Transfer Certificate and marking the student as left are one transaction.
+
+**DO NOT Touch / Out of Scope**
+- No custom certificate wording editor beyond the fields in UI-34.
+
+**Acceptance Criteria**
+- [ ] A TC with unpaid fees needs the principal and a reason.
+
+**Edge Cases to Handle**
+- A second TC, a cancelled TC followed by a new one, and a long Hindi address.
+
+**Required Tests / Verification for Tester Agent:** TEST-168, TEST-169
+
+### TASK-068 — Student ID cards
+
+- **Phase / Milestone & Priority:** Stage 2, P2
+- **Depends On:** TASK-067
+- **Objective:** Print ID cards, 10 on a page.
+- **Spec References:** UI-35, REQ-57, UI_GUIDE.md section 10
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/IdCards/IdCard.cs
+- src/SchoolManager.Desktop/Screens/UI35_IdCards
+
+**Detailed Implementation Instructions**
+1. Build UI-35 with cut marks at true size.
+
+**DO NOT Touch / Out of Scope**
+- No barcodes and no card printers.
+
+**Acceptance Criteria**
+- [ ] A printed card measures 85.6 x 54 mm, give or take 1 mm.
+
+**Edge Cases to Handle**
+- No photo, a long name in two scripts, and 11 students (two pages).
+
+**Required Tests / Verification for Tester Agent:** TEST-170
+
+### TASK-069 — Exam reports
+
+- **Phase / Milestone & Priority:** Stage 2, P2
+- **Depends On:** TASK-065
+- **Objective:** Print class result sheets and subject averages.
+- **Spec References:** UI-40, REQ-75
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Reports/ExamReports.cs
+
+**Detailed Implementation Instructions**
+1. Add the Exams group of UI-40, using the shared table report.
+
+**DO NOT Touch / Out of Scope**
+- No ranks, unless the Product Owner asks for them.
+
+**Acceptance Criteria**
+- [ ] Every number matches the report cards.
+
+**Edge Cases to Handle**
+- Medical papers are left out of averages, and Absent counts as 0.
+
+**Required Tests / Verification for Tester Agent:** TEST-171
+
+### TASK-070 — Stage 2 check and release
+
+- **Phase / Milestone & Priority:** Stage 2, P0
+- **Depends On:** TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069
+- **Objective:** Prove that attendance, exams and certificates are safe to use.
+- **Spec References:** DEC-04, TEST_PLAN.md
+
+**Files to Create / Modify**
+- docs/stage2-report.md
+
+**Detailed Implementation Instructions**
+1. Fix the bugs the QA Tester finds. Add no new features.
+2. Run all Stage 1 and Stage 2 tests, and update a filled Stage 1 school to Stage 2.
+
+**DO NOT Touch / Out of Scope**
+- No Stage 3 work.
+
+**Acceptance Criteria**
+- [ ] **Gate:** no open P0 or P1 bugs, all tests pass, and the Product Owner's Stage 2 checklist is signed. The T-52 preset may stay open if no sample has arrived.
+
+**Edge Cases to Handle**
+- A school that used Stage 1 for months before updating.
+
+**Required Tests / Verification for Tester Agent:** TEST-172, TEST-173
+
+## Stage 3: Transport, salaries and direct T-52 link
+
+### TASK-071 — Bus routes, stops and vehicles
+
+- **Phase / Milestone & Priority:** Stage 3, P1
+- **Depends On:** TASK-070
+- **Objective:** Record the school's transport.
+- **Spec References:** UI-36, REQ-59, RULE-38, TBL-62, TBL-63, TBL-64
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Transport/RouteActions.cs
+- src/SchoolManager.Desktop/Screens/UI36_Transport
+
+**Detailed Implementation Instructions**
+1. Build the Routes and stops tab and the Vehicles tab.
+
+**DO NOT Touch / Out of Scope**
+- No live tracking and no maps.
+
+**Acceptance Criteria**
+- [ ] A stop with students cannot be switched off until they are moved.
+
+**Edge Cases to Handle**
+- A route with no vehicle, and a stop fee of zero.
+
+**Required Tests / Verification for Tester Agent:** TEST-174
+
+### TASK-072 — Bus students and fees
+
+- **Phase / Milestone & Priority:** Stage 3, P0
+- **Depends On:** TASK-071
+- **Objective:** Give students a stop, and charge the right bus fee each month.
+- **Spec References:** UI-36, UI-12, REQ-59, RULE-24, RULE-38, TBL-30, TBL-65
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Transport/AssignStopAction.cs
+- Screens/UI36_Transport/StudentsTab
+- Screens/UI12_Admission
+
+**Detailed Implementation Instructions**
+1. Build the Students tab, and add the bus stop box to New admission.
+2. Follow RULE-24 and RULE-38 for the fees.
+3. If the school used its own "Bus fee" type before, show those students, so staff can stop the old fee and avoid charging twice.
+
+**DO NOT Touch / Out of Scope**
+- Never change a billed month.
+
+**Acceptance Criteria**
+- [ ] Changing the stop on the 10th changes the fee from the next unbilled month.
+
+**Edge Cases to Handle**
+- Stopping the bus mid-month, a bus with more students than seats, and a student who leaves.
+
+**Required Tests / Verification for Tester Agent:** TEST-175, TEST-176
+
+### TASK-073 — Salary parts and staff salaries
+
+- **Phase / Milestone & Priority:** Stage 3, P0
+- **Depends On:** TASK-070
+- **Objective:** Set how each person's salary is made up.
+- **Spec References:** UI-38, UI-37, REQ-60, REQ-62, DEC-05, TBL-67, TBL-68, TBL-69
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Payroll/SalaryActions.cs
+- src/SchoolManager.Desktop/Screens/UI38_SalarySetup
+- Screens/UI37_Staff/SalaryTab
+
+**Detailed Implementation Instructions**
+1. Build UI-38 and the Salary tab.
+2. Every rate starts at 0 and is typed in by the school.
+
+**DO NOT Touch / Out of Scope**
+- No built-in PF, ESI or tax rates.
+
+**Acceptance Criteria**
+- [ ] A salary change applies from its date, and old payslips do not change.
+
+**Edge Cases to Handle**
+- No Basic part, deductions greater than earnings (warn), and two changes in one month (the one on the 1st, or the latest before it, is used).
+
+**Required Tests / Verification for Tester Agent:** TEST-177
+
+### TASK-074 — Staff advances
+
+- **Phase / Milestone & Priority:** Stage 3, P1
+- **Depends On:** TASK-073
+- **Objective:** Record money given early and what is left to recover.
+- **Spec References:** UI-37, REQ-61, RULE-39, RULE-30, TBL-70
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Payroll/AdvanceActions.cs
+- Screens/UI37_Staff/AdvancesTab
+
+**Detailed Implementation Instructions**
+1. Build the Advances tab. Cash advances go into the daily book.
+
+**DO NOT Touch / Out of Scope**
+- No interest.
+
+**Acceptance Criteria**
+- [ ] What is left always equals the amount minus the recoveries on final payslips.
+
+**Edge Cases to Handle**
+- Two open advances (recover the older first), and a staff member who leaves with money still owed.
+
+**Required Tests / Verification for Tester Agent:** TEST-178
+
+### TASK-075 — Work out a payslip
+
+- **Phase / Milestone & Priority:** Stage 3, P0
+- **Depends On:** TASK-074
+- **Objective:** Calculate salaries exactly.
+- **Spec References:** RULE-39, RULE-13, REQ-61, TBL-72, TBL-73
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Payroll/PayslipCalculator.cs
+
+**Detailed Implementation Instructions**
+1. Follow RULE-39 with half days and whole-number math.
+
+**DO NOT Touch / Out of Scope**
+- No screens and no saving.
+
+**Acceptance Criteria**
+- [ ] Every line and total is a whole rupee, except advances that had paise.
+
+**Edge Cases to Handle**
+- Months of 28, 29, 30 and 31 days, joining on the 16th, all days absent, a percentage of Basic, and net pay that would go below zero.
+
+**Required Tests / Verification for Tester Agent:** TEST-179, TEST-180, TEST-181
+
+### TASK-076 — Payroll run and payslips
+
+- **Phase / Milestone & Priority:** Stage 3, P0
+- **Depends On:** TASK-075
+- **Objective:** Prepare, finalise, pay and print one month's salaries.
+- **Spec References:** UI-39, UI-40, REQ-61, RULE-39, RULE-30, TBL-71, TBL-72, TBL-73
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Payroll/PayrollRunActions.cs
+- src/SchoolManager.Printing/Payslips/Payslip.cs
+- src/SchoolManager.Desktop/Screens/UI39_Payroll
+- Screens/UI37_Staff/PayslipsTab
+
+**Detailed Implementation Instructions**
+1. Build the steps of UI-39. The accountant prepares, and the principal finalises.
+2. Give payslip numbers only when finalising. Save the snapshot.
+3. Cash salaries go into the daily book on the day they are paid.
+4. Add the Staff group of UI-40.
+
+**DO NOT Touch / Out of Scope**
+- No bank file for salary transfers.
+
+**Acceptance Criteria**
+- [ ] A final run cannot change. A correction goes in the next month with a named line.
+
+**Edge Cases to Handle**
+- Days not finalised (blocked, with links), a staff member with no salary, and stopping while finalising.
+
+**Required Tests / Verification for Tester Agent:** TEST-182, TEST-183, TEST-184
+
+### TASK-077 — Separate helper for attendance machines
+
+- **Phase / Milestone & Priority:** Stage 3, P0
+- **Depends On:** TASK-070
+- **Objective:** Build the safe wall between a machine maker's software and our app.
+- **Spec References:** DEC-06, REQ-49, ARCHITECTURE.md section 10
+
+**Files to Create / Modify**
+- src/SchoolManager.Attendance.Contracts/IAttendanceMachineAdapter.cs, HelperMessages.cs
+- src/SchoolManager.Attendance.Helper/Program.cs, FakeAdapter.cs
+- src/SchoolManager.Application/Attendance/HelperClient.cs
+
+**Detailed Implementation Instructions**
+1. The app starts the helper, sends one request as JSON text, and reads one reply. It stops the helper after 60 seconds.
+2. Replies hold only Machine User IDs, times and directions. Check every field before using it.
+3. Build a pretend machine for tests: good, slow, crashing, and sending nonsense.
+
+**DO NOT Touch / Out of Scope**
+- No maker's SDK in this ticket.
+
+**Acceptance Criteria**
+- [ ] A crashing helper never closes or freezes the main app.
+
+**Edge Cases to Handle**
+- Helper file missing, blocked by antivirus, 100,000 punches, and a very long reply.
+
+**Required Tests / Verification for Tester Agent:** TEST-185, TEST-186
+
+### TASK-078 — Direct link to the Realtime T-52
+
+- **Phase / Milestone & Priority:** Stage 3, P1
+- **Depends On:** TASK-077, TASK-060
+- **Objective:** Read punches from the T-52 over the school network.
+- **Spec References:** DEC-06, REQ-49, REQ-50, UI-27, UI-29
+
+**Files to Create / Modify**
+- src/SchoolManager.Attendance.Helper/RealtimeT52Adapter.cs
+- Screens/UI29_Machines
+- Screens/UI27_StaffAttendance
+
+**Detailed Implementation Instructions**
+1. **Blocked until the maker's SDK, its licence terms and access to a real T-52 are available.**
+2. If the SDK is 32-bit, build only the helper as 32-bit.
+3. Add **Test connection** and **Get from machine**. Save punches with the same code as file import.
+
+**DO NOT Touch / Out of Scope**
+- Never delete punches from the machine. Never read fingerprint or face data. No eSSL or ZKTeco.
+
+**Acceptance Criteria**
+- [ ] Punches from the link and from a file for the same days are the same, with no duplicates.
+
+**Edge Cases to Handle**
+- Wrong IP address, machine off, network cable pulled, and the machine's clock wrong (show both times).
+
+**Required Tests / Verification for Tester Agent:** TEST-187, TEST-188
+
+### TASK-079 — Final check and version 1 release
+
+- **Phase / Milestone & Priority:** Stage 3, P0
+- **Depends On:** TASK-072, TASK-076, TASK-078
+- **Objective:** Prove that the whole first version is ready for schools.
+- **Spec References:** DEC-04, DEC-08, REQ-01, REQ-02, REQ-03, REQ-07, REQ-08, TEST_PLAN.md
+
+**Files to Create / Modify**
+- docs/stage3-report.md
+- docs/user-help.md
+
+**Detailed Implementation Instructions**
+1. Fix the bugs the QA Tester finds. Add no new features.
+2. Run every test, and update filled Stage 1 and Stage 2 schools to the final version.
+3. Write short help pages for F1, one for each main page.
+
+**DO NOT Touch / Out of Scope**
+- No new modules.
+
+**Acceptance Criteria**
+- [ ] **Gate:** no open P0 or P1 bugs, all tests pass, and the Product Owner's full checklist is signed.
+- [ ] If the direct T-52 link is still blocked, the Product Owner decides whether to release without it.
+- [ ] The 80mm test on real paper has passed, or thermal printing is marked "not yet tested" in the release notes.
+
+**Edge Cases to Handle**
+- Two different schools on two PCs never share data, keys or numbers.
+
+**Required Tests / Verification for Tester Agent:** TEST-189, TEST-190, TEST-191

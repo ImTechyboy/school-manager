@@ -1,0 +1,337 @@
+# Decisions Log
+
+**Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
+**Last updated:** 24 December 2026, after Phases 3 and 4 were approved
+
+## Confirmed answers: Batch 1
+
+| ID | Question | Answer |
+|---|---|---|
+| Q-01 | Who is it for? | B. Many schools, each with its own separate copy and data |
+| Q-02 | How many students? | C. Up to 5,000 |
+| Q-03 | Which classes? | C. Nursery to Class 12, with streams and optional subjects |
+| Q-04 | Country and school year | B. India, rupees. Each school picks its own months |
+| Q-05 | Languages | B. English screens. Names and printouts can also use Hindi |
+| Q-06 | Computers | B. One now, several later |
+| Q-07 | Weakest PC | A. 4 GB memory, 1366x768 screen |
+| Q-08 | Receipt printers | C. Both A4 and 80mm thermal |
+| Q-09 | First version | C. Everything, including exams, payroll and expenses |
+| Q-10 | Build first | A. Fees and receipts |
+| Q-11 | Transport | A. First version |
+| Q-12 | Library | B. Later version |
+
+## Confirmed answers: Batch 2
+
+| ID | Question | Answer |
+|---|---|---|
+| Q-13 | Hostel | C. Never |
+| Q-14 | Uniform and book stock | B. Later version |
+| Q-15 | Visitor log | C. Never |
+| Q-16 | How often are fees charged? | A. Each school sets it for each fee type |
+| Q-17 | Part payments | A. Yes, any amount. Oldest dues are paid first |
+| Q-18 | Paying early | B. Only for chosen future months. No loose advance money is held |
+| Q-19 | Late fines | A. Each school chooses none, fixed or daily, with days of grace and a maximum |
+| Q-20 | Discounts | A. Automatic for siblings, plus manual with a reason |
+| Q-21 | Who gives discounts or removes fines? | B. Accountant up to a limit set by the school, then principal |
+| Q-22 | Who cancels receipts? | A. Accountant on the same day, then principal. Cancelled receipts stay on record |
+| Q-23 | Payment types | A. Cash, UPI, cheque, card and bank transfer, with reference numbers and bounced cheques |
+| Q-24 | Receipt numbers | A. Restart every April (financial year), like 2026-27/0001. Changed from B on 24 December 2026 to match DEC-05 and CA audits |
+
+## Confirmed answers: Batch 3
+
+| ID | Question | Answer |
+|---|---|---|
+| Q-25 | Refunds | A. Yes, with the principal's approval and a numbered refund slip. The original receipt stays unchanged |
+| Q-26 | Joining mid-year | C. Each school chooses: fees from the joining month, or the full year |
+| Q-27 | Staff login | A. Password, then a quick PIN to unlock |
+| Q-28 | Screen lock | B. After 10 minutes. The principal can change it |
+| Q-29 | Teacher logins | C. Each school chooses. Teachers see only their own classes, never fees or salaries |
+| Q-30 | Principal forgets password | C. Printed recovery code, plus an optional second admin |
+| Q-31 | Student attendance | A. Once a day |
+| Q-32 | Correcting attendance | B. Teacher within 7 days, then principal. Every change is recorded |
+| Q-33 | Staff attendance | A, expanded on 24 December 2026. The office can always mark it by hand once a day. Attendance machines are also supported (DEC-06). Payroll uses the result |
+| Q-34 | Report cards | D. Each school chooses marks, grades or both for each class |
+| Q-35 | Final result | A. Each exam has a set share, chosen by the school |
+| Q-36 | Moving to the next class | A. Software suggests, principal decides |
+| Q-37 | Sibling discount when the older one leaves mid-year | C. Each school chooses: keep it until the school year ends, or stop it from the next month |
+
+## Confirmed answers: Batch 4
+
+| ID | Question | Answer |
+|---|---|---|
+| Q-38 | Direct network link to the T-52 | B. Both file import and the direct link in the first version |
+| Q-39 | Staff working hours | A. Shift groups, each with its own times |
+| Q-40 | Certificates and cards | A. Transfer, bonafide and character certificates, plus student ID cards |
+| Q-41 | Class timetable | B. Later version |
+| Q-42 | Admission enquiries | B. Not tracked in the first version. Possible in v2 |
+| Q-43 | Bringing in existing students | A. Checked Excel sheet, or typed in |
+| Q-44 | Fees unpaid before starting | A. One "previous dues" amount per student |
+| Q-45 | Practice mode | A. Yes, fully apart from real records |
+| Q-46 | Backups | A. Automatic daily on the PC, plus a USB reminder |
+| Q-47 | Backup password | A. Always |
+| Q-48 | Daily cash and expenses | A. Daily book with a cash count. Not full accounting |
+| Q-49 | Licence key | A. One-time key, works offline, never expires |
+
+## Approved guardrails
+
+Source: Gemini Helium's review, confirmed by the Product Owner on 24 December 2026.
+
+### DEC-01: Ready for several PCs later (Q-06)
+- Never share a raw SQLite database file (a database kept in one file) over a Windows network folder.
+- Keep the code that reads and saves data separate from the rest of the app. A small local server, or PostgreSQL (a larger database program), can then replace it later.
+
+### DEC-02: Light on old PCs (Q-07)
+- Favour a lightweight native Windows technology. Avoid heavy memory use of the kind seen in Electron apps, which carry a whole web browser inside them.
+- Every screen must fit on 1366x768 with nothing cut off.
+
+### DEC-03: Reliable Hindi printing (Q-05, Q-08)
+- Include a Hindi Unicode font with the app, so it does not depend on what the PC has installed.
+- Hindi must print correctly on both A4 PDF and 80mm thermal receipts.
+
+### DEC-04: Strict build stages (Q-09, Q-10, Q-11)
+- Fees and Receipts are built, tested by QA and usable first.
+- Attendance and Exams, and Transport and Payroll, come only after that.
+
+### DEC-05: Indian years, GST and payroll (Q-04)
+- Keep the academic year and the April to March financial year clearly separate on receipts and reports.
+- Each fee type (fee head) has its own GST percentage, editable in Settings. The default is 0%.
+- Payroll deductions are editable in Settings.
+
+### DEC-06: Staff attendance machines (updates Q-33)
+Source: Product Owner and Gemini Helium, 24 December 2026. The Product Owner's school uses a Realtime T-52 machine (USB export, LAN and Realtime SDK). Other schools may use eSSL, ZKTeco, Matrix, Hikvision or others.
+
+**Design**
+- Everything works 100% offline, as plug-ins (add-on parts).
+- The core attendance module can import .csv, .xlsx, .txt and .dat files. Each school can save column-mapping profiles, which record which column holds what.
+- A built-in Realtime T-52 preset gives one-click import.
+- Direct network connections use one interface, `IAttendanceMachineAdapter`. New machines are added without changing core attendance or payroll.
+- The first direct LAN adapter is for the Realtime T-52, and it is part of the first version (Q-38). A missing, 32-bit or incompatible vendor SDK file must never crash the main 64-bit app.
+- eSSL and ZKTeco LAN adapters come later, using the same interface.
+- The exact T-52 file format and SDK behaviour are NOT yet verified. They must be checked against the real machine.
+
+**Privacy and reliability**
+- Never store fingerprint or face data. Store only the Machine User ID and punch time.
+- `raw_punches` can never be edited and is kept separate from `daily_staff_attendance`, which holds the worked-out result.
+- Accidental double taps are ignored within a set time. The default is 2 minutes.
+- First IN and last OUT use the school's shift times, grace period for Late, and Half Day limit.
+- Missing OUT punches are flagged for the office to review before attendance is finalised.
+- Staff are never marked Absent on holidays, weekends or approved leave because there is no punch.
+- Importing the same file again never creates duplicates.
+- Marking by hand always stays available.
+
+**Approved detail**
+- The vendor SDK runs in a small separate helper program. If it fails, only the helper stops, and the app shows a plain message.
+- Double taps stay in `raw_punches` and are skipped only when the day is worked out, so the original record is complete.
+- Approved: a punch from an unknown Machine User ID is kept and listed for the office to match to a staff member.
+
+### DEC-07: Approved UI choices (Phase 1B)
+Source: Product Owner and Gemini Helium, 24 December 2026.
+
+| ID | Choice |
+|---|---|
+| UI-OPT-01 | A. Windows 11 Fluent |
+| UI-OPT-02 | B. Light with a dark switch |
+| UI-OPT-03 | A. Left sidebar that folds |
+| UI-OPT-04 | B. Calm Teal and Warm Gray |
+| UI-OPT-05 | D. Home screen changes by role |
+| UI-OPT-06 | B. Balanced spacing |
+| UI-OPT-07 | A. Side drawer, with full pages for long work |
+| UI-OPT-08a | B. Crisp 8px corners |
+| UI-OPT-08b | C. Search bar and Ctrl+K |
+| UI-OPT-08c | B. No animations |
+
+**Guardrails for UI_GUIDE.md**
+1. Light and dark each get a full set of named colours that meet WCAG AA (the common standard for readable contrast). Screens never contain hex codes. The app starts in Light and remembers each user's choice. Receipts, certificates, report cards and PDFs are always white.
+2. Light mode uses Primary #0F766E, Warm Gray #57534E and Background #F7F5F2, with matching low-glare dark surfaces. "Paid" is a soft tinted pill with an icon and a label, so it does not look like a teal button.
+3. The side drawer is for quick views and small edits. New Admission, Collect Fee, Marks Entry, Payroll Run and the Setup Wizard are full pages. Every screen fits 1366x768.
+4. Transitions are off across the whole app.
+5. The sidebar has clear places for Staff and Payroll, Certificates, Backup, Settings, and Lock/Sign Out, pinned at the bottom.
+6. Numbers always use Indian format (en-IN, like ₹2,16,400). Hindi works on screen and in print. "Offline • Last backup: [date/time]" is always visible in the top bar.
+
+**Changes after the Collect Fee preview was approved** (24 December 2026)
+- All five payment buttons (Cash, UPI, Cheque, Card, Bank) stay on one row at 1366x768 with the sidebar open.
+- The fee table is never squeezed into a small scrolling box. The main area scrolls, and the principal's Reason box sits on one line.
+- Amounts in words use Lakh and Crore, never Million. Receipts show the financial year beside the academic year when the two differ.
+
+### DEC-08: Technology
+Approved 24 December 2026.
+- C# on .NET 10, WPF for screens, SQLite for data. .NET Framework 4.8 is only a last-resort fallback.
+- **Stage 0 comes first:** a small test app on real Windows 10 22H2 checks .NET 10, the locked database, the Calm Teal light and dark styles, a Hindi A4 PDF and an 80mm black and white receipt.
+- QuestPDF is free below US$1 million yearly revenue. Inno Setup may be used commercially without a licence, and its makers ask businesses to buy one.
+- Test hardware: a Windows 11 PC with 8 GB, and an HP LaserJet 1005 for A4. An 80mm printer will be bought later.
+
+### DEC-09: Locked live database
+Approved 24 December 2026.
+- The live database file is encrypted, not only the backups.
+- Pinned package: `SQLite3MC.PCLRaw.bundle` 2.8.0, set to write the standard SQLCipher 4 file format. The free SQLCipher package for .NET is no longer maintained, so it is not used.
+- Schools are reminded to print and store the Recovery Key, and to keep a Windows login password switched on.
+
+- **Opening the database:** every connection must set `cipher = 'sqlcipher'` and `legacy = 4` before the key, because this package uses a different format (sqleet) by default. No other SQLitePCLRaw bundle may be in the build.
+- The Setup Wizard also reminds schools to keep a Windows login password on the office PC.
+
+### DEC-10: Separate parts
+Approved 24 December 2026. Screens, actions, rules, storage and printing are separate projects. Details are in ARCHITECTURE.md.
+
+### DEC-11: Phase 2 blueprint approved
+Approved 24 December 2026, after Gemini Helium's review.
+- ARCHITECTURE.md, SCHEMA.md, BUSINESS_RULES.md and UI_GUIDE.md are approved.
+- Defaults N-04, N-07, N-12, N-14 and N-18 were approved first, by name. DEC-12 confirms the rest.
+- **Small schools (N-18):** the Admin role can never approve or edit money. The Principal can do everything an Admin can, including users and backups, so one person can run the whole school.
+- **Stage 0 test places:** Windows 10 22H2 (x64) in a UTM virtual machine on the Product Owner's Mac, for checking that things work. Real speed and HP LaserJet 1005 printing are tested on the Windows 11 PC.
+
+### DEC-12: Task board, test plan and all defaults approved
+Approved 24 December 2026, after Gemini Helium's review.
+- TASK_BOARD.md (79 tickets) and TEST_PLAN.md (191 tests) are approved, in 4 stages.
+- All 18 defaults, N-01 to N-18, are confirmed for now. The Product Owner may still change any of them before Stage 1 starts.
+- The code is kept in a private GitHub repository.
+- The Planner thread stays open for escalations, stage gate reviews and changes to these files. Only the Senior Developer edits them.
+
+## Fee rules requested in the Batch 2 review
+
+All lines below were approved after Gemini Helium's review on 24 December 2026.
+
+### RULE-01: Order in which a payment clears dues (Q-17, Q-18)
+- Confirmed: the oldest unpaid dues are paid first.
+- Confirmed: "oldest" means the earliest due date. "Previous dues" from before the software count as oldest.
+- Confirmed: if several fees share a due date, they are shared out by the school's auto-fill mode (RULE-22). The late fine for that date is paid last.
+- Confirmed: the clerk cannot skip an older due to pay a newer one.
+- Confirmed: future months can be ticked only when this payment also clears everything already due. Each future month must be paid in full, so no loose advance is held.
+
+### RULE-02: Sibling and manual discounts together (Q-20)
+- Confirmed: the sibling discount is taken from the full fee first. The manual discount is then taken from what is left.
+- Confirmed: total discounts can never be more than the fee. GST, if any, is worked out on the amount after discounts.
+- Example: fee 1,000, sibling 10%, manual 20%. 1,000 - 100 = 900, then 900 - 180 = 720 to pay.
+- Confirmed: fees already billed or paid are never changed when a sibling leaves.
+- Confirmed (Q-37): each school chooses in Settings whether the remaining child keeps the discount until the school year ends, or loses it from the next month.
+- Confirmed: a manual discount can be a percentage or a fixed rupee amount. It can never be more than what is left after the sibling discount.
+- Rounding: see RULE-13.
+
+### RULE-03: Accountant's limit for discounts and fines (Q-21)
+- Confirmed: the limit is stored in Settings, a reason is required, and every approval is written to the audit trail (the permanent history of changes).
+- Confirmed: the limit is a rupee total for each student in each school year, covering manual discounts and removed fines together. This stops a large discount being split into small ones.
+- Confirmed: only the principal can change the limit, and that change is also recorded.
+- Confirmed: the principal has a report of total discounts and removed fines given by each staff member.
+
+### RULE-04: Cheque, UPI, card and bank payments (Q-23)
+- Confirmed: a cheque is Pending, Cleared or Bounced.
+- Confirmed: a bounced cheque reverses the payment cleanly, with an optional bounce charge.
+- Confirmed: UPI, card and bank payments have an optional reference or UTR number (the bank's number for a transfer).
+- Confirmed: a receipt is given when the cheque is received and says "Subject to cheque clearance". The dues are reduced at once.
+- Confirmed: if it bounces, the receipt stays on record marked Bounced, and exactly the dues it paid become unpaid again with their original due dates. Late fines are then worked out as if that payment had not been made.
+- Confirmed: each school sets the bounce charge in Settings. The default is no charge. It is added as a separate fee.
+- Confirmed: a Cleared cheque can be changed to Bounced only by the principal, with a reason.
+- Confirmed: a refund is blocked while its cheque is Pending. The cheque must be Cleared first.
+- Confirmed: the Daily Collection Report shows Pending cheques separately from money received (cash, UPI, card, bank and Cleared cheques).
+
+### RULE-05: Receipt numbers (Q-24)
+- Confirmed: numbers restart every 1 April and start with the financial year, like 2026-27/0001.
+- Confirmed: the number has at least 4 digits and simply grows after 9999 to 10000. A school with 5,000 students may pass 9,999 receipts in a year.
+- Confirmed: the receipt date decides the financial year. The academic year is printed separately on the receipt.
+- Confirmed: cancelled and bounced receipts keep their numbers, which are never used again.
+- Confirmed: a receipt cannot be dated in a closed or earlier financial year. Only the principal can override this, with a reason.
+
+## Rules approved in the Batch 3 review
+
+Confirmed by the Product Owner after Gemini Helium's review, 24 December 2026.
+
+### RULE-06: Refunds (Q-25)
+- The principal picks the refund mode: cash, UPI or bank. It starts on the original payment mode.
+- A reason is required. Each refund gets its own Refund Voucher number, linked to the original receipt.
+- A refund can never be more than the net amount paid. A voided receipt cannot be refunded.
+
+### RULE-07: Login and PIN (Q-27)
+- After 5 wrong PIN tries, the PIN is locked and the full password is required.
+- Passwords and PINs are stored only as hashes (scrambled so they cannot be read back).
+- Restarting the app always requires a full login.
+
+### RULE-08: Resetting the principal's password (Q-30)
+- A recovery code works once and is stored only as a hash. A new code is created after use.
+- Resets by a second admin are written to the audit trail.
+
+### RULE-09: Correcting past attendance (Q-32)
+- After 7 days, only the principal or an admin can edit.
+- Every past edit records the old value, new value, user, date and time, and reason.
+
+### RULE-10: Exam shares and missed exams (Q-35)
+- Exam shares must add up to 100% before results can be finalised.
+- Absent counts as 0 by default.
+- For medical leave approved by the principal, either the exam is left out and the other shares are rescaled, or re-test marks are entered.
+- Approved: if every exam is left out, no result is calculated and the student is flagged for the principal.
+
+### RULE-11: Promotion with unpaid fees (Q-36)
+- The software warns if fees are unpaid. If the principal promotes anyway, the dues move forward as arrears from the earlier session.
+
+### RULE-12: Defaults for "each school chooses"
+- Q-26: fees from the joining month onward.
+- Q-37: keep the sibling discount until the current school year ends.
+
+### RULE-13: One rounding rule everywhere
+Requested in the review. Approved on 24 December 2026.
+- Money is stored in whole paise, never as a decimal fraction.
+- Every calculated amount (percentage discount, GST, late fine, salary part) is rounded to the nearest whole rupee. Exactly 50 paise rounds up.
+- Rounding happens once, on each calculated amount, before it is added or subtracted.
+- Example: 10% of 1,255 is 125.50, which becomes 126.
+
+### RULE-14: Transfer Certificate with unpaid fees
+- The unpaid amount is shown as a warning. Only the principal can allow the certificate, with a reason.
+
+### RULE-15: Fee reminders
+- Printed reminder slips, plus an Excel phone list for WhatsApp or SMS tools.
+
+## Rules approved with the requirements
+
+Confirmed by the Product Owner after Gemini Helium's review, 24 December 2026.
+
+### RULE-16: Licence key and school name (REQ-10)
+- When checking the key, spaces at the ends and capital or small letters in the school name are ignored.
+- The app warns before the school name is changed, so a small edit does not make the key invalid by accident.
+
+### RULE-17: Possible duplicate students (REQ-22)
+- Warn only. Never block, because twins and children with the same name are real.
+- Match on name and date of birth, or parent phone and first name, or SRN/APAAR ID if entered.
+
+### RULE-18: Rounding on receipts (REQ-39, RULE-13)
+- Partial payments must never leave a leftover balance of paise.
+- Receipts show a clear Round-off line where rounding changed the total.
+
+### RULE-19: Installing, updating and removing (REQ-67)
+- The database is backed up automatically before any update changes it.
+- Uninstalling never deletes school data unless the user confirms twice.
+
+### RULE-20: Problem reports and exports (REQ-70, REQ-75)
+- Problem reports never contain passwords, PIN hashes, recovery codes or licence keys, or student and parent details.
+- Hindi must export correctly to Excel (.xlsx, or CSV in UTF-8 with BOM) and to PDF.
+
+### RULE-21: Password-locked daily backups (Q-47)
+- Daily backups run without asking staff for the password. The key is stored securely on that PC.
+- Opening or restoring a backup on another PC needs the backup password or the Recovery Key.
+- The Setup Wizard shows a strong "Print and keep safe" warning. If both the password and the recovery code are lost, the backup is locked forever.
+
+### RULE-22: Auto-filling the amount received (Collect Fee)
+Requested by the school clerk. Approved by the Product Owner and Gemini Helium, 24 December 2026.
+
+**Flow:** The clerk types one total. The software shares it across the fee heads and shows Due, Auto-Allocated and Remaining, a Paid / Part paid / Overdue pill, "Balanced: ₹X / ₹X ✓" and a live white receipt preview.
+
+**Modes:** The principal chooses one in Settings. Clerks cannot change it for a receipt.
+- **Mode A, Priority Order (Setup Wizard default):** fill each head in the school's order, up to what is owed.
+- **Mode B, Proportional:** share across unpaid heads (not the late fine) in the ratio of their unpaid balances.
+- **Mode C, School Percentages:** the principal sets a target for each head. A head never gets more than it owes. Money left over, or meant for a head the student does not have, spills into the other unpaid heads.
+
+**Order**
+- The oldest unpaid month is cleared first, then the next (RULE-01).
+- The late fine of a due date is filled last, after its regular heads.
+- Future months can only be paid in full, after everything due is cleared.
+
+**Permissions:** The boxes are read-only for accountants and clerks. Only the principal can change the split for one receipt, with a required reason and an audit entry.
+
+**Exactness**
+- The lines must add up to the Amount Received exactly. Save is off if they do not, or if the amount is above what is allowed.
+- Rounding uses the Largest Remainder Method. Every share is first rounded down to a whole rupee. The rupees left over go one each to the heads with the largest fractions. A tie goes to the later head.
+- The final lines are stored for each receipt, head and month. Reprints, refunds and bounced cheques use the stored lines. The formula is never run again.
+- The printed receipt shows the split by head.
+
+**Details approved on 24 December 2026**
+- P1: the amount is typed in whole rupees.
+- P2: in Mode C, spilled money is shared again by the same percentages among heads that still have room. Heads without their own percentage share "Others" by what they owe.
+- P3: replaced by the Largest Remainder Method above. No head takes more than ₹1 of rounding.
+- P4: the principal's override moves money between the regular heads of one month. It cannot skip an older month, fill the late fine early, or go above what a head owes.

@@ -1,0 +1,381 @@
+# Test Plan
+
+**Status:** Approved on 24 December 2026 (DEC-12).
+**Size:** 191 tests, linked to the tickets in TASK_BOARD.md.
+**Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
+
+## 1. How testing works
+
+| Kind | How many | What it is | Where it runs |
+|---|---|---|---|
+| Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
+| Data | 80 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Print | 15 | Compares pages with approved pictures | Anywhere, on every build |
+| Windows | 35 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Manual | 6 | Needs a person, a printer or a machine | By hand |
+
+**Automatic checks on every build**
+- All Auto, Data and Print tests.
+- Structure rules: project references, forbidden packages, colours outside `Theme`, and decimal types in money code.
+- 100,000 random payment splits for each mode.
+- No compiler warnings.
+
+**What the QA Tester does for each ticket**
+1. Read the ticket and its spec references. Test against them, not against the hand-over note.
+2. Run the ticket's tests, then all older automatic tests.
+3. Try to break it: empty, very long, Hindi, zero, negative, repeated clicks, wrong role, and stopping halfway.
+4. Check that nothing outside the ticket changed.
+5. Write one result:
+
+| Result | Meaning |
+|---|---|
+| **PASS** | All tests pass, with no open P0, P1 or P2 bugs from this ticket |
+| **FAIL** | A list of bugs, each with steps, expected result, actual result and level |
+| **NOT TESTED** | What could not be tested, and why. Never written as a pass |
+
+The QA Tester does not fix code. A bug fix always comes with a test that failed before the fix.
+
+## 2. Bug levels
+
+| Level | Meaning | Rule |
+|---|---|---|
+| P0 | Data lost, wrong money, or a security hole | Stop all other work |
+| P1 | A main job does not work | Fix before the ticket passes |
+| P2 | Something is wrong, but there is another way | Fix before the ticket passes, or the Product Owner agrees to wait |
+| P3 | Small look or wording problem | Fix before the stage gate |
+
+## 3. Zero-tolerance list
+
+Any one of these blocks the release.
+
+1. Saved data is lost or changed without being asked.
+2. A receipt's lines do not add up to its total.
+3. A student's balance is wrong, even by ₹1.
+4. A receipt number is repeated, skipped or reused.
+5. A power cut leaves half a payment.
+6. Someone sees or does something their role does not allow. This includes teachers seeing fees or salaries, and an admin approving money.
+7. A receipt, refund or history row is deleted or changed.
+8. A backup that was reported as good does not open.
+9. An update or uninstall removes school data.
+10. A password, PIN, code, key or personal detail appears in a log, history row or problem report.
+11. Fingerprint or face data is saved.
+12. The app closes, freezes or shows technical text after bad input.
+13. A printed page cuts off or breaks Hindi letters.
+14. Practice data mixes with real data.
+15. The app needs the internet for daily work.
+
+## 4. Sample school
+
+Made by code with a fixed seed, so it is the same every time. Every person is made up. It is also used for Practice mode.
+
+**School:** Sunrise Public School (सनराइज पब्लिक स्कूल). School year 2026-27, starting in April. "Today" is 24 December 2026.
+**Size:** Nursery to Class 12, 2 sections each, 400 students, 30 staff. The **large set** has 5,000 students, 240,000 fee rows and 40,000 receipts, for speed tests.
+
+**Fees used:** monthly, due on the 10th. Tuition, Transport, Computer. Exam in June, September and December. Mode A. Late fine ₹10 a day after 5 days, at most ₹200.
+
+| Student | Why they are there |
+|---|---|
+| Asha Verma, 1042, Class 8 A | Owes Tuition 2,500, Transport 1,200, Exam 600, Computer 400 for December. The main example in RULE-22 |
+| रोहन शर्मा (Rohan Sharma), 1107, Class 5 B | Hindi name, and odd amounts 1,500, 900, 333, 250 for rounding |
+| Meera Nair, 1215, Class 2 C | No Transport. Owes 2,200, 500, 300 |
+| Kabir Singh, 1163, Class 7 B | November and December unpaid, for the order of months |
+| Aarav, Diya and Vihaan Gupta | Three siblings, for the 2nd and 3rd child discounts. Aarav leaves in January |
+| Riya and Siya Das | Twins with the same birth date and phone, for duplicate warnings |
+| Sana Ali, 1019 | Joined on 17 August |
+| Dev Patel, 1230 | Left on 15 December with money unpaid |
+| Imran Khan, 0988 | Cheque receipt that bounced after he paid the next month |
+| Neha Rao | Cheque still pending |
+| Arjun Mehta | Receipt cancelled the same day, and one cancelled by the principal |
+| Pooja Iyer | Refund of ₹500 |
+| Farhan Sheikh | Previous dues of ₹7,300 |
+| Venkatanarasimharajuvaripeta Lakshminarayanan | Very long name |
+| श्रीकृष्ण क्षत्रिय | Joined Hindi letters |
+| O'Brien Fernandes, and a student named "=Test" | Special characters, in search and Excel |
+| Leela Joshi | Born on 29 February 2016 |
+| Ishaan Roy | Absent in one paper, and medical leave in the half-yearly |
+| Tara Bose | Exactly 33% in one subject |
+| Yash Jain, Class 12 | Passes out at the end of the year |
+| Zoya Mirza | Full scholarship (100% discount) |
+
+**Staff:** one normal, one always late, one with a double tap, one with a missing OUT punch, one on paid leave, one on unpaid leave, one who joined on the 16th, and one with a ₹5,000 advance.
+
+### Worked example: daily book
+
+| Entry on one day | Amount (₹) |
+|---|---|
+| Opening cash | 10,000 |
+| Cash receipts | 4,000 and 2,000 |
+| UPI receipt | 1,500 |
+| Cheque received, still pending | 3,000 |
+| Earlier cheque cleared today | 2,500 |
+| Cash refund | 500 |
+| Cash expense | 800 |
+| UPI expense | 300 |
+| Cash taken to the bank | 5,000 |
+| Cash added to the box | 1,000 |
+
+- **Expected cash:** 10,000 + 6,000 - 500 - 800 - 5,000 + 1,000 = **₹10,700**.
+- UPI received is 1,500, cleared cheques 2,500, and pending cheques 3,000, each shown on its own.
+- If ₹10,650 is counted, the gap is ₹50 short, and a note is required.
+
+## 5. All tests
+
+### Stage 0: Prove the technology
+
+| Test | Ticket | Kind | What to do | Expected result |
+|---|---|---|---|---|
+| TEST-001 | TASK-001 | Auto | Read the full package list, including indirect packages | Only allowed SQLite parts are present |
+| TEST-002 | TASK-001 | Auto | Check every project reference against the approved table | No extra references |
+| TEST-003 | TASK-001 | Auto | Scan source for hex colours and decimal money types | None outside the allowed places |
+| TEST-004 | TASK-002 | Data | Create, close and reopen a locked file with the right key | Data is read back, including Hindi |
+| TEST-005 | TASK-002 | Data | Open with a wrong key, and with a plain SQLite file | Both are refused with the plain message |
+| TEST-006 | TASK-002 | Data | Open a file made by this app with the SQLCipher 4 command-line program | It opens and shows the rows |
+| TEST-007 | TASK-002 | Data | Read the PRAGMA values on every new connection | cipher sqlcipher, legacy 4, foreign keys 1, wal, synchronous 2 |
+| TEST-008 | TASK-003 | Auto | Wrap and unwrap with the password and with the Recovery Key | The same 32 bytes come back |
+| TEST-009 | TASK-003 | Auto | Type the Recovery Key in small letters, with O for 0 and without dashes | It is accepted |
+| TEST-010 | TASK-003 | Auto | Change one byte of the stored copy | It is refused, and no key is returned |
+| TEST-011 | TASK-003 | Windows | Open as a second Windows user | It asks for the password or Recovery Key |
+| TEST-012 | TASK-004 | Auto | Work out the contrast of every pair in UI_GUIDE.md section 3 from the XAML files | At least 4.5 for text and 3 for borders |
+| TEST-013 | TASK-004 | Auto | Compare the names in the two colour files | They are the same |
+| TEST-014 | TASK-004 | Windows | Take pictures at 1366x768 in Light and Dark, at 100% and 125% | Nothing is cut off and Hindi marks are whole |
+| TEST-015 | TASK-005 | Print | Compare the made page with the approved picture | They match |
+| TEST-016 | TASK-005 | Print | Read the text back from the PDF | The Hindi words are found |
+| TEST-017 | TASK-005 | Windows | Print on the HP LaserJet 1005 from the Windows 11 PC | The page is complete, at true size, with correct Hindi |
+| TEST-018 | TASK-006 | Print | Count the colours and the width of the picture | 2 colours, 576 dots |
+| TEST-019 | TASK-006 | Print | Draw the longest sample Hindi name and 40 lines | Nothing is cut off |
+| TEST-020 | TASK-006 | Manual | Measure the A4 print with a ruler | 72 mm wide, and small Hindi text can be read |
+| TEST-021 | TASK-007 | Data | Kill the program during saves, 50 times | Every receipt is whole or absent, and numbers have no gaps |
+| TEST-022 | TASK-007 | Windows | Run the speed check on the Windows 11 PC | Meets ARCHITECTURE.md section 12, and the numbers are recorded |
+| TEST-023 | TASK-007 | Manual | Force-stop the virtual machine 3 times during "Keep saving", then check after each restart | Good data every time, with no half receipt |
+| TEST-024 | TASK-008 | Windows | Run every check on Windows 10 22H2 x64 in UTM | All working checks pass. Speed is marked "does not count" |
+| TEST-025 | TASK-008 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |
+| TEST-026 | TASK-008 | Windows | Open the key test made on one PC on the other, with the Recovery Key | It opens |
+
+### Stage 1: Setup, students, fees and daily book
+
+| Test | Ticket | Kind | What to do | Expected result |
+|---|---|---|---|---|
+| TEST-027 | TASK-009 | Auto | Round 125.49, 125.50 and 125.51 rupees | 125, 126, 126 |
+| TEST-028 | TASK-009 | Auto | Show 216400 and 12500000 rupees as digits and words | ₹2,16,400 and ₹1,25,00,000, with Lakh and Crore |
+| TEST-029 | TASK-009 | Auto | Find the financial year for 31 Mar 2027 and 1 Apr 2027 | 2026-27 and 2027-28 |
+| TEST-030 | TASK-010 | Data | Create a new database and count its parts | 73, 2, 94 and 35 |
+| TEST-031 | TASK-010 | Data | Try each forbidden change from SCHEMA.md section 10 | All are refused |
+| TEST-032 | TASK-010 | Data | Make a second test script fail halfway | The database stays on version 1 and still opens |
+| TEST-033 | TASK-011 | Data | Save 200 documents from 8 threads, making some fail | Numbers are unique and have no gaps |
+| TEST-034 | TASK-011 | Data | Change one history row directly in the file | The history check names the first bad row |
+| TEST-035 | TASK-011 | Auto | Compare every role and permission with ARCHITECTURE.md section 8 | They match |
+| TEST-036 | TASK-011 | Auto | Check the Admin against every money action | All refused |
+| TEST-037 | TASK-012 | Data | Back up, change data, restore, compare every table | Same as at backup time |
+| TEST-038 | TASK-012 | Data | Damage one byte in the middle of a backup | Refused, and current data is unchanged |
+| TEST-039 | TASK-012 | Data | Stop the restore at each step | Current data still opens |
+| TEST-040 | TASK-012 | Data | Restore with the password, and with the Recovery Key | Both work |
+| TEST-041 | TASK-013 | Auto | Move a test clock through 40 days | The right 14 daily and monthly files remain |
+| TEST-042 | TASK-013 | Auto | Start with a clock earlier than the last receipt | The warning appears and fee collection waits |
+| TEST-043 | TASK-014 | Windows | Compare Gallery pictures in Light and Dark with the approved ones | They match |
+| TEST-044 | TASK-014 | Auto | Type and paste many amounts into MoneyBox | Only allowed amounts are accepted |
+| TEST-045 | TASK-015 | Windows | Open each state of ListPage | The words match UI_GUIDE.md section 7 |
+| TEST-046 | TASK-015 | Auto | Approve with a clerk, an admin and a principal | Only the principal is accepted for money |
+| TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
+| TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
+| TEST-049 | TASK-017 | Auto | Enter 5 wrong PINs, then 5 wrong passwords | The PIN stops working, then the wait starts and doubles |
+| TEST-050 | TASK-017 | Data | Use a reset code twice | The second try is refused |
+| TEST-051 | TASK-017 | Windows | Leave the app for the lock time while a form is open | It locks, and the form is still there after unlocking |
+| TEST-052 | TASK-018 | Auto | Do each user action as every role | Matches ARCHITECTURE.md section 8 |
+| TEST-053 | TASK-018 | Data | Switch off the last active principal | Refused with a plain message |
+| TEST-054 | TASK-019 | Auto | Check a good key, a changed key and another school's key | Only the good one is accepted |
+| TEST-055 | TASK-019 | Auto | Change the school name after unlocking | The app warns before saving |
+| TEST-056 | TASK-020 | Data | Set up Nursery to Class 12 with streams | Saved, and shown in the right order |
+| TEST-057 | TASK-021 | Auto | Change every setting as every role, with good and bad values | Only allowed changes are saved |
+| TEST-058 | TASK-021 | Data | Add a holiday that covers marked days | The app asks first and keeps the marks |
+| TEST-059 | TASK-022 | Auto | Make monthly due dates on day 31 for a full year | Every month has one correct date, including February |
+| TEST-060 | TASK-022 | Data | Copy last year's amounts, then change one class | Only that class changes |
+| TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |
+| TEST-062 | TASK-023 | Data | Stop the app after each step and start again | It continues at the right step |
+| TEST-063 | TASK-023 | Windows | Look at step 5 | The Recovery Key warning and the Windows password reminder are shown |
+| TEST-064 | TASK-024 | Data | Admit twins with the same phone and birth date | A warning is returned, and saving is still allowed |
+| TEST-065 | TASK-024 | Data | Use the same SRN/APAAR ID twice | Refused with a plain message |
+| TEST-066 | TASK-024 | Auto | Compare Hindi names typed in two Unicode forms | They match |
+| TEST-067 | TASK-025 | Data | Join in August with "from joining month", then "full year" | 8 months and 12 months of fees for an April school |
+| TEST-068 | TASK-025 | Data | Raise tuition in October | Billed months stay the same, and later months change |
+| TEST-069 | TASK-025 | Data | Leave on 15 December | Fees due after that date are cancelled, and earlier dues stay |
+| TEST-070 | TASK-026 | Auto | Fee 1,000 with 10% sibling and 20% manual | 720 |
+| TEST-071 | TASK-026 | Data | Give discounts up to the limit, then ₹1 more | The last one needs the principal |
+| TEST-072 | TASK-026 | Data | The older child leaves, with each setting | Kept to year end, or stopped from next month |
+| TEST-073 | TASK-027 | Auto | Due 10 Dec, 5 days of grace, ₹10 a day, maximum ₹200, on 15, 16, 24 Dec and 28 Feb | 0, 10, 90, 200 |
+| TEST-074 | TASK-027 | Data | Pay the regular fees but not the fine, then wait 10 days | The fine does not grow |
+| TEST-075 | TASK-028 | Auto | Run the four worked examples in Modes A, B and C | The exact numbers in RULE-22 |
+| TEST-076 | TASK-028 | Auto | Run 100,000 random cases for each mode | Always exact, and never above what is owed |
+| TEST-077 | TASK-028 | Auto | Student without Transport in Mode C | Transport's share moves to the other heads |
+| TEST-078 | TASK-028 | Auto | Two months due with part payment | The older month and its fine are cleared first |
+| TEST-079 | TASK-028 | Auto | Override that skips a month, fills the fine early, or goes above a head | All refused |
+| TEST-080 | TASK-029 | Windows | Enter percentages that total 95 | Save is off and the message shows 95% |
+| TEST-081 | TASK-029 | Auto | Change the mode as every role | Only the principal succeeds |
+| TEST-082 | TASK-030 | Data | Send the same request twice | One receipt, and the same number comes back |
+| TEST-083 | TASK-030 | Data | Stop at each step of the save | Nothing is half saved and no number is lost |
+| TEST-084 | TASK-030 | Data | Change the fees after the preview, then save | Refused with "This student's fees have changed" |
+| TEST-085 | TASK-030 | Data | Pay on 31 Mar and 1 Apr | 2026-27 and 2027-28, and the second starts at 0001 |
+| TEST-086 | TASK-031 | Print | Compare 8 sample receipts with approved pictures | They match |
+| TEST-087 | TASK-031 | Print | Print a receipt for school year 2026-27 dated 5 April 2027 | Both years are shown |
+| TEST-088 | TASK-031 | Print | Print amounts of ₹2,16,400 | "Rupees Two Lakh Sixteen Thousand Four Hundred Only" |
+| TEST-089 | TASK-032 | Windows | Collect ₹4,000 with the keyboard only | One receipt is saved and printed |
+| TEST-090 | TASK-032 | Windows | Enter ₹9,000 when ₹4,800 is due | Save is off and the message matches UI-14 |
+| TEST-091 | TASK-032 | Windows | Turn the printer off and save | The receipt is saved, and Print again is shown |
+| TEST-092 | TASK-032 | Windows | Tick a future month with too little money | The message from UI-14 is shown |
+| TEST-093 | TASK-033 | Data | Send an override as accountant and as admin | Both refused |
+| TEST-094 | TASK-033 | Windows | Move ₹500 between heads with a reason | Saved, and the receipt shows the changed lines |
+| TEST-095 | TASK-033 | Windows | Leave the reason empty | Save stays off |
+| TEST-096 | TASK-034 | Data | Cancel as accountant today and tomorrow | Allowed, then refused |
+| TEST-097 | TASK-034 | Data | Cancel a receipt that paid 3 fees | Exactly those 3 are unpaid again |
+| TEST-098 | TASK-034 | Data | Cancel a refunded receipt | Refused |
+| TEST-099 | TASK-035 | Data | Bounce a cheque that paid 2 months | The same lines are unpaid, with their old due dates |
+| TEST-100 | TASK-035 | Data | Bounce a cleared cheque as accountant, then as principal | Refused, then allowed with a reason |
+| TEST-101 | TASK-036 | Data | Refund ₹500 as "Fee cancelled", then as "Due again" | The balance is 0, then ₹500 |
+| TEST-102 | TASK-036 | Data | Refund a pending cheque and more than was paid | Both refused |
+| TEST-103 | TASK-036 | Auto | Refund as every role | Only the principal succeeds |
+| TEST-104 | TASK-037 | Data | Compare the list total with each student's balance | Equal to the rupee |
+| TEST-105 | TASK-037 | Auto | Export a name that starts with = | Excel shows it as text |
+| TEST-106 | TASK-038 | Data | A day with every kind of entry | Expected cash matches the hand-worked example in TEST_PLAN.md |
+| TEST-107 | TASK-038 | Data | Cancel yesterday's cash receipt after closing | Today's book shows the reversal, and yesterday is unchanged |
+| TEST-108 | TASK-039 | Data | Close with a ₹50 gap and no note, then with a note | Refused, then saved |
+| TEST-109 | TASK-039 | Data | Add cash entries to a closed day | Refused until the principal reopens it |
+| TEST-110 | TASK-040 | Auto | Ask for a profile as each role | Fee details are missing for roles without access |
+| TEST-111 | TASK-040 | Data | Two people save the same student | The second sees "Someone else changed this" |
+| TEST-112 | TASK-041 | Windows | Admit with only the required fields | Saved with the right fees |
+| TEST-113 | TASK-041 | Windows | Admit a possible duplicate | The warning shows, and Continue anyway works |
+| TEST-114 | TASK-042 | Data | Import 200 rows with 12 known mistakes | 188 ready, and the 12 have the right reasons |
+| TEST-115 | TASK-042 | Data | Stop the app during the import | Nothing is imported |
+| TEST-116 | TASK-042 | Data | Import the same file twice | Every row is reported as already present |
+| TEST-117 | TASK-043 | Data | Search by English name, Hindi name, number and phone | The right student comes first |
+| TEST-118 | TASK-043 | Auto | Search as teacher and receptionist | No receipts, and teachers see only their own students |
+| TEST-119 | TASK-044 | Data | Compare each number with its list | They are the same |
+| TEST-120 | TASK-044 | Windows | Log in as each role | The right home screen opens |
+| TEST-121 | TASK-045 | Data | Compare the daily collection report with the daily book | Equal to the rupee |
+| TEST-122 | TASK-045 | Print | Make a 60-page list | Headings repeat, and no row is cut |
+| TEST-123 | TASK-046 | Auto | Run every saving action once | Each adds one history row with the right user |
+| TEST-124 | TASK-046 | Data | Remove a history row directly in the file | The check reports it |
+| TEST-125 | TASK-047 | Windows | Copy to USB and pull it out halfway | A plain message, and no broken file is listed |
+| TEST-126 | TASK-047 | Windows | Restore a backup from the Windows 11 PC on the Windows 10 machine | It opens with the Recovery Key |
+| TEST-127 | TASK-048 | Data | Work in practice, then compare the real file | The real file has not changed |
+| TEST-128 | TASK-048 | Print | Print from Practice mode | PRACTICE is on every page |
+| TEST-129 | TASK-049 | Data | Fill the sample school, force errors, make a report, and search it for every sample name and phone | None are found |
+| TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there, and a backup was made first |
+| TEST-131 | TASK-050 | Windows | Uninstall with the default answers, then install again | All data is still there |
+| TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
+| TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
+| TEST-134 | TASK-051 | Manual | A person new to the app learns to collect a fee | Done within 15 minutes |
+
+### Stage 2: Attendance, exams and certificates
+
+| Test | Ticket | Kind | What to do | Expected result |
+|---|---|---|---|---|
+| TEST-135 | TASK-052 | Auto | Ask for a staff profile as each role | Bank details only for allowed roles |
+| TEST-136 | TASK-053 | Data | Ask for another class's students as a teacher, through every query | Nothing is returned |
+| TEST-137 | TASK-053 | Data | Search all data sent to a teacher for fee and salary fields | None are found |
+| TEST-138 | TASK-054 | Data | Edit day 0, 7 and 8 as teacher, then day 8 as principal | Yes, yes, no, yes with a reason |
+| TEST-139 | TASK-054 | Auto | 18 Present, 2 Late, 2 Half day, 2 Absent, 1 Leave in 25 days | 84% |
+| TEST-140 | TASK-054 | Windows | Mark 42 students with 3 absent, by keyboard | Done in under a minute |
+| TEST-141 | TASK-055 | Print | Print a register for 60 students and 31 days | Headings repeat, and totals are right |
+| TEST-142 | TASK-056 | Data | Change a shift from the 15th | Days before the 15th keep the old hours |
+| TEST-143 | TASK-057 | Auto | Shift 8:00 to 14:00, 10 minutes of grace, punches at 8:10 and 14:00, then 8:11 and 14:00 | Present, then Late |
+| TEST-144 | TASK-057 | Auto | Punches at 8:00, 8:01 and 14:00 with 2 double-tap minutes | IN 8:00 and OUT 14:00 |
+| TEST-145 | TASK-057 | Auto | One punch at 8:00 | Missing OUT, sent for review |
+| TEST-146 | TASK-057 | Data | Mark by hand, then import punches for that day | The hand mark stays |
+| TEST-147 | TASK-058 | Data | Finalise a day with a missing OUT | Refused, with the names listed |
+| TEST-148 | TASK-058 | Auto | Change a final day as every role | Only the principal succeeds, with a reason |
+| TEST-149 | TASK-059 | Data | Import a file twice | The second import adds 0 rows |
+| TEST-150 | TASK-059 | Data | Import a file with a "Template" column | It is not read or saved |
+| TEST-151 | TASK-059 | Data | Import unknown ID 27, then match it | Its days are worked out |
+| TEST-152 | TASK-060 | Data | Import the real sample file | Every row matches a hand count |
+| TEST-153 | TASK-061 | Data | Try to finalise with shares of 90 | Refused with the message in UI-30 |
+| TEST-154 | TASK-061 | Auto | Find the grade for 91, 90.99, 33 and 32.99 | A1, A2, D and E |
+| TEST-155 | TASK-062 | Data | Enter 80.5 out of 80, 79.25 and a blank | Refused, saved, and shown as Not entered |
+| TEST-156 | TASK-062 | Data | Enter marks for another teacher's subject | Refused |
+| TEST-157 | TASK-063 | Auto | 40% share at 60%, and 60% share at 70% | 66.00% |
+| TEST-158 | TASK-063 | Auto | The same with the first exam medical | 70.00% |
+| TEST-159 | TASK-063 | Auto | Every paper medical | No result, and the principal decides |
+| TEST-160 | TASK-063 | Auto | 32.99% and 33% in one subject | Fail, then Pass |
+| TEST-161 | TASK-064 | Data | Finalise with one missing mark | Refused, and the paper is named |
+| TEST-162 | TASK-064 | Auto | Finalise as every role | Only the principal succeeds |
+| TEST-163 | TASK-065 | Print | Compare cards for Marks, Grades and Both with approved pictures | They match |
+| TEST-164 | TASK-065 | Print | Print a class of 60 | 60 pages in roll number order |
+| TEST-165 | TASK-066 | Data | Move 5,000 students up | Every student has one new enrolment, or is marked as left or passed out |
+| TEST-166 | TASK-066 | Data | Compare all old balances before and after | Equal to the rupee |
+| TEST-167 | TASK-066 | Data | Stop during the last step | Nothing has changed |
+| TEST-168 | TASK-067 | Data | Issue a TC with ₹2,300 unpaid as Admission Clerk, then as principal | Refused, then allowed with a reason |
+| TEST-169 | TASK-067 | Print | Compare the 3 certificates with approved pictures | They match |
+| TEST-170 | TASK-068 | Print | Print 11 cards | 2 pages, with true size and nothing cut off |
+| TEST-171 | TASK-069 | Data | Compare a class result sheet with its report cards | Equal |
+| TEST-172 | TASK-070 | Windows | Update a filled Stage 1 school | All fees and receipts are the same, and new pages work |
+| TEST-173 | TASK-070 | Windows | Run a made-up year: attendance, 3 exams, results, new year | Totals and results match the expected sheet |
+
+### Stage 3: Transport, salaries and direct T-52 link
+
+| Test | Ticket | Kind | What to do | Expected result |
+|---|---|---|---|---|
+| TEST-174 | TASK-071 | Data | Switch off a stop that has students | Refused, with the number of students |
+| TEST-175 | TASK-072 | Data | Change a stop mid-month | This month keeps the old fee, and next month has the new one |
+| TEST-176 | TASK-072 | Data | Assign 41 students to 40 seats | A warning shows, and saving is allowed |
+| TEST-177 | TASK-073 | Auto | Open salary data as every role | Only the Principal and Accountant see it |
+| TEST-178 | TASK-074 | Data | Advance ₹5,000 with ₹2,000 a month | Recoveries of 2,000, 2,000 and 1,000 |
+| TEST-179 | TASK-075 | Auto | Basic ₹30,000 in a 30-day month with 1 Absent and 1 Half day | Basic paid is ₹28,500 |
+| TEST-180 | TASK-075 | Auto | The same person, Late 5 times | No change in pay |
+| TEST-181 | TASK-075 | Auto | Advance recovery larger than net pay | Net pay is 0, and the rest is carried forward |
+| TEST-182 | TASK-076 | Data | Prepare as accountant, and finalise as accountant, admin and principal | Only the principal can finalise |
+| TEST-183 | TASK-076 | Data | Finalise with 3 days not final | Blocked, and the days are listed |
+| TEST-184 | TASK-076 | Print | Compare a payslip with the approved picture | It matches |
+| TEST-185 | TASK-077 | Auto | Run the 4 pretend machines | Good gives punches. The others give a plain message within 65 seconds |
+| TEST-186 | TASK-077 | Auto | Read what is sent to the helper | No database path, key or staff name |
+| TEST-187 | TASK-078 | Manual | Get punches from the real T-52, then import the file for the same week | 0 extra rows |
+| TEST-188 | TASK-078 | Manual | Pull the network cable during the read | A plain message, and the app keeps working |
+| TEST-189 | TASK-079 | Windows | Run a made-up year for the sample school, with fees, attendance, exams, transport and salaries | Every total matches the expected sheet |
+| TEST-190 | TASK-079 | Windows | Repeat the speed checks on the Windows 11 PC, and on a real 4 GB PC if one is available | The targets are met, or the numbers are given to the Product Owner |
+| TEST-191 | TASK-079 | Manual | Print a Hindi receipt on a real 80mm printer | Clear, complete and 72 mm wide |
+
+## 6. Product Owner's checklist
+
+Use Practice mode, unless a line says otherwise. Tick a line only if it worked without help.
+
+### Stage 0 (TASK-008)
+- [ ] The test app opens on the Windows 10 virtual machine and on the Windows 11 PC without installing anything.
+- [ ] Light and Dark both look right.
+- [ ] The Hindi A4 receipt from the HP LaserJet 1005 is clear and complete.
+- [ ] The 80mm sample printed on A4 is 72 mm wide and easy to read.
+- [ ] I force-stopped the virtual machine 3 times while it was saving, and the check passed each time.
+- [ ] The Recovery Key opens the test data on the other PC.
+- [ ] I sent back both reports.
+
+The virtual machine may be very slow. That is normal, and its speed does not count.
+
+### Stage 1 (TASK-051)
+- [ ] I set up a new school in under 10 minutes.
+- [ ] I printed the two codes and put them somewhere safe.
+- [ ] I admitted a student and saw the right fees.
+- [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched.
+- [ ] I found a student by typing part of a Hindi name.
+- [ ] As the accountant, I could not change the split. As the principal I could, with a reason.
+- [ ] I cancelled a receipt, and the student owed the money again.
+- [ ] I marked a cheque as bounced, and the right months became unpaid.
+- [ ] I made a refund, and the voucher had its own number.
+- [ ] I counted the cash, and the app asked about a gap.
+- [ ] I pulled the plug (or ended the app in Task Manager) while saving. Nothing was half saved.
+- [ ] I made a backup, copied it to USB, and restored it on the other PC.
+- [ ] As the only principal, I added a user and made a backup without needing an Admin.
+- [ ] As an Admin, I could not collect, cancel or approve any money.
+- [ ] I installed a newer version, and all my data was still there.
+- [ ] A clerk who had never seen the app collected a fee within 15 minutes of starting.
+
+### Stage 2 (TASK-070)
+- [ ] A teacher saw only their own classes, and no fees.
+- [ ] I marked a class in under a minute.
+- [ ] I imported a punch file twice, and the second time added nothing.
+- [ ] A missing OUT punch was shown for review.
+- [ ] I entered marks, finalised results, and printed a report card.
+- [ ] A Transfer Certificate with unpaid fees needed the principal.
+- [ ] I started a new school year, and old unpaid fees were still there.
+
+### Stage 3 (TASK-079)
+- [ ] I gave a student a bus stop, and next month's fee was right.
+- [ ] I ran a month's salaries, and checked two payslips by hand.
+- [ ] I read punches from the real T-52, or agreed in writing to release without it.
+- [ ] I printed a receipt on a real 80mm printer, or agreed that it is marked "not yet tested".
+- [ ] I used the app for a full day with the internet switched off.
