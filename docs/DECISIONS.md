@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, after Phases 3 and 4 were approved
+**Last updated:** 24 December 2026, with DEC-13
 
 ## Confirmed answers: Batch 1
 
@@ -185,6 +185,12 @@ Approved 24 December 2026, after Gemini Helium's review.
 - All 18 defaults, N-01 to N-18, are confirmed for now. The Product Owner may still change any of them before Stage 1 starts.
 - The code is kept in a private GitHub repository.
 - The Planner thread stays open for escalations, stage gate reviews and changes to these files. Only the Senior Developer edits them.
+
+### DEC-13: One file may hold print colours
+Technical decision by the Senior Developer, 24 December 2026, after a question from the Junior Developer on TASK-001.
+- Hex colours are allowed in the Desktop `Theme/` folder, and in the one file `src/SchoolManager.Printing/Common/PrintTheme.cs`. Everywhere else they fail the build.
+- **Why:** printed pages are always black text on white, and never follow Light or Dark. Printing also may not refer to Desktop, so it needs its own small list.
+- Other printing files use the names in `PrintTheme`, never a hex value.
 
 ## Fee rules requested in the Batch 2 review
 
