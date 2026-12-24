@@ -93,6 +93,17 @@ public partial class MainWindow : Window
                 await RunStart();
                 Record("database", DatabaseChecks.LockedDatabase(_work));
                 Record("windows-key", DatabaseChecks.WindowsKey(_work, new DpapiProtector()));
+                foreach (var (name, offset) in new[] { ("top", 0.0), ("stops", 760.0) })
+                {
+                    ((ScrollViewer)List.Parent).ScrollToVerticalOffset(offset);
+                    UpdateLayout();
+                    var picture = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    picture.Render(this);
+                    var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                    png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(picture));
+                    using var stream = File.Create(Path.Combine(_work, name + ".png"));
+                    png.Save(stream);
+                }
                 Close();
             };
         }
