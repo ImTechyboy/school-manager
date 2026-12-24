@@ -1,0 +1,17 @@
+bin/
+obj/
+TestResults/
+artifacts/
+publish/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# School data, keys and logs must never be committed.
+*.db
+*.db-wal
+*.db-shm
+*.log
+pc.json

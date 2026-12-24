@@ -1,0 +1,7 @@
+<Window x:Class="SchoolManager.Desktop.Shell.ShellWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="School Manager"
+        Width="1280"
+        Height="720"
+        WindowStartupLocation="CenterScreen" />
