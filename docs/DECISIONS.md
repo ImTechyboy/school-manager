@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-15
+**Last updated:** 24 December 2026, with DEC-16
 
 ## Confirmed answers: Batch 1
 
@@ -204,6 +204,14 @@ Suggested by the QA Tester, requested by the Product Owner and approved by the S
 - A ticket cannot pass QA until both checks are green on its latest commit.
 - It does not replace the checks on real PCs. GitHub's Windows machine is not Windows 10, has no printer, and its speed does not count. The Stage 0 gate still needs Windows 10 22H2 in UTM, and the Windows 11 PC with the HP LaserJet 1005.
 - Only the Senior Developer changes the workflow file. It holds no passwords or keys.
+
+### DEC-16: Data file messages and key copies
+24 December 2026. The messages were requested by the Product Owner after QA passed TASK-002 (BUG-011, BUG-012 and BUG-013). The key copy settles a conflict in ARCHITECTURE.md that the Junior Developer found.
+- The exact messages are in ARCHITECTURE.md section 6. The code changes are part of TASK-011.
+- **Failed first creation (BUG-011):** the app removes the empty file only if that same attempt made it. It never deletes a file that was already there. The user sees the message for the original problem.
+- **Damaged data:** the message points to a backup, and the damaged file is always kept.
+- **Key copies:** the copy locked with the backup password is kept on the PC as well as in every backup, so a new Windows user on the same PC can use that password. The daily backups on the PC already hold the same kind of copy, so this adds no new risk.
+- The tests are TEST-193 to TEST-196. There are now 196 tests.
 
 ## Fee rules requested in the Batch 2 review
 

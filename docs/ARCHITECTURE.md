@@ -189,14 +189,30 @@ SchoolManager/
 | Copy | Protected by | Used when |
 |---|---|---|
 | On the PC, one for each Windows user | Windows DPAPI, tied to that Windows login | Every normal start |
-| In every backup | The backup password | Restoring |
+| In every backup, and on the PC (`password.json`) | The backup password | Restoring, or a new Windows user on this PC |
 | In every backup and on the PC | The Recovery Key | The password is lost, or Windows was reinstalled |
 
 - The password copies use PBKDF2-SHA256 with 600,000 rounds, then AES-256-GCM.
 - The Recovery Key is 160 random bits, printed as 8 groups of 4 letters and numbers. It never uses O, I, L or U, and a typed O is read as 0.
 - A new Windows user on the same PC enters the backup password or Recovery Key once.
-- Changing the backup password affects new backups. Old backups still need the old password or the Recovery Key.
+- Changing the backup password affects new backups and the copy on the PC. Old backups still need the old password or the Recovery Key.
 - **Limit to know about:** if Windows has no login password, a thief with the whole PC can start it and reach the key. The app's own login still blocks them, but a Windows password is needed for real protection. The Setup Wizard and the backup page show a reminder.
+
+### Messages about the data file (DEC-16)
+Use these exact words. The log holds the SQLite error number, never the key or a command.
+
+| When | Message |
+|---|---|
+| The file is missing | "The data file was not found." |
+| The folder is missing | "The data folder was not found." |
+| The folder cannot be changed | "The data folder is read-only. Allow changes to it and try again." |
+| Wrong key, or a plain SQLite file | "This data could not be unlocked." |
+| Another program holds the data (errors 5 and 6) | "The data is busy. Please try again." |
+| The file cannot be opened (error 14) | "The data file could not be opened. Close other programs that may be using it, then try again. If this keeps happening, ask your computer person to check that you are allowed to open it." |
+| The disk cannot be read or written (error 10) | "The data could not be read or saved. Check that the disk is connected, then try again." |
+| The disk is full (error 13) | "The disk is full, so this change was not saved. Free some space, then try again." |
+| The data file is damaged (error 11), or `school.db` is empty or has an impossible size | "The data file looks damaged. Please restore a backup. The damaged file will be kept." |
+| A file the user picked is not ours | "This file is not a School Manager database." |
 
 ### Backups
 A backup is one `.smbackup` file. It is a zip with:
