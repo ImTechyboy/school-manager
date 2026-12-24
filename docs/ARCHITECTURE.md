@@ -170,7 +170,8 @@ SchoolManager/
 | `C:\ProgramData\SchoolManager\logs` | Logs |
 | `C:\ProgramData\SchoolManager\pc.json` | This PC's printer and receipt layout |
 
-- The installer gives Windows users on that PC permission to change files in the data folder.
+- The installer makes `C:\ProgramData\SchoolManager` and its `data`, `keys`, `backups` and `logs` folders. It gives every Windows user on that PC permission to change files in all of them (Inno Setup `users-modify`), and new files inherit it (DEC-17).
+- Make each temporary file in the same folder as the final file, then rename it. A file moved in from another folder keeps its old permissions, and another Windows user could be locked out.
 - Only one copy of the app can run at a time. Starting it again shows the open window.
 - The app refuses a data folder on a network drive or inside OneDrive, Google Drive or Dropbox.
 
@@ -193,7 +194,7 @@ SchoolManager/
 | In every backup and on the PC | The Recovery Key | The password is lost, or Windows was reinstalled |
 
 - The password copies use PBKDF2-SHA256 with 600,000 rounds, then AES-256-GCM.
-- The Recovery Key is 160 random bits, printed as 8 groups of 4 letters and numbers. It never uses O, I, L or U, and a typed O is read as 0.
+- The Recovery Key is 160 random bits, printed as 8 groups of 4 letters and numbers. It never uses O, I, L or U, and a typed O is read as 0. Spaces and every kind of dash are ignored.
 - A new Windows user on the same PC enters the backup password or Recovery Key once.
 - Changing the backup password affects new backups and the copy on the PC. Old backups still need the old password or the Recovery Key.
 - **Limit to know about:** if Windows has no login password, a thief with the whole PC can start it and reach the key. The app's own login still blocks them, but a Windows password is needed for real protection. The Setup Wizard and the backup page show a reminder.
@@ -213,6 +214,16 @@ Use these exact words. The log holds the SQLite error number, never the key or a
 | The disk is full (error 13) | "The disk is full, so this change was not saved. Free some space, then try again." |
 | The data file is damaged (error 11), or `school.db` is empty or has an impossible size | "The data file looks damaged. Please restore a backup. The damaged file will be kept." |
 | A file the user picked is not ours | "This file is not a School Manager database." |
+
+**Messages about the protected key** (never show or log a file path):
+
+| When | Message |
+|---|---|
+| The copy is missing | "The saved key was not found. Enter the backup password or Recovery Key." |
+| The copy is damaged | "The saved key is damaged. Enter the backup password or Recovery Key." |
+| Wrong password | "That password is not right." |
+| Wrong Recovery Key | "That Recovery Key is not right." |
+| A copy cannot be saved, for any reason | "The school's protected key could not be saved. Check that the disk is not full and that you are allowed to change the school's data folder, then try again." |
 
 ### Backups
 A backup is one `.smbackup` file. It is a zip with:

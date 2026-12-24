@@ -1,15 +1,15 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 196 tests, in 4 stages.
+**Size:** 79 tickets and 198 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
 
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
-| Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 26 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 113 | TASK-051 is passed |
+| Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 27 | TASK-008 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 114 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -220,19 +220,21 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-002
 - **Objective:** Store the data key so Windows opens it silently, and so the backup password or Recovery Key can bring it back.
-- **Spec References:** DEC-09, DEC-16, RULE-21, RULE-41, ARCHITECTURE.md section 6
+- **Spec References:** DEC-09, DEC-16, DEC-17, RULE-21, RULE-41, ARCHITECTURE.md section 6
 
 **Files to Create / Modify**
 - src/SchoolManager.Data/Keys/KeyStore.cs, WrappedKey.cs, RecoveryKey.cs, IKeyProtector.cs, DpapiProtector.cs
-- tests/SchoolManager.Data.Tests/KeyTests.cs
+- tests/SchoolManager.Data.Tests/KeyTests.cs, KeyQaTests.cs
 
 **Detailed Implementation Instructions**
 1. `IKeyProtector` has a real Windows version using DPAPI for the current Windows user, and a test version for Linux.
 2. Password and Recovery Key copies use PBKDF2-SHA256 with 600,000 rounds and a random 16-byte salt, then AES-256-GCM with a random 12-byte nonce. Store the version, salt, rounds, nonce, tag and result as JSON.
-3. The Recovery Key is 20 random bytes shown as 8 groups of 4 characters from these 32: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. When typed, O is read as 0, and I and L as 1. Spaces and dashes are ignored.
+3. The Recovery Key is 20 random bytes shown as 8 groups of 4 characters from these 32: `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. When typed, O is read as 0, and I and L as 1. Spaces and every kind of dash are ignored, including the long dashes – and — that Word and email programs make.
 4. Save key files by writing a temporary file and renaming it.
 5. Keep the password copy on the PC in `password.json`, beside the Recovery Key copy (DEC-16).
-6. Accept only 600,000 rounds. Any other number means the file is damaged, so a changed file can never freeze the app.
+6. Accept a stored copy only if writing it again gives exactly the same text. Do this for the Windows copy, the password copy and the Recovery Key copy.
+7. If a copy cannot be saved, or its temporary file cannot be removed, give only the plain message in ARCHITECTURE.md section 6. The older copy stays as it was.
+8. Accept only 600,000 rounds. Any other number means the file is damaged, so a changed file can never freeze the app.
 
 **DO NOT Touch / Out of Scope**
 - No screens. No backup files.
@@ -246,7 +248,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Wrong password: "That password is not right." Wrong Recovery Key: "That Recovery Key is not right." No hint about what was close.
 - A changed salt, nonce, tag or result looks the same as a wrong password, so it gives the "not right" message. This is accepted. Do not add a checksum.
 
-**Required Tests / Verification for Tester Agent:** TEST-008, TEST-009, TEST-010, TEST-011
+**Required Tests / Verification for Tester Agent:** TEST-008, TEST-009, TEST-010, TEST-011, TEST-198
 
 ### TASK-004 — Calm Teal light and dark, with the Collect Fee sample
 
@@ -525,6 +527,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Write to a temporary name, reopen it, run `integrity_check`, compare the SHA-256, then rename it.
 3. Restore in this order: unlock, check, save the current data first, swap the files, upgrade if older. Undo the swap if any step fails.
 4. Record every attempt in TBL-09, including failures.
+5. Make every temporary and restored file inside its final folder, so it keeps the folder's permissions (DEC-17).
 
 **DO NOT Touch / Out of Scope**
 - No screens and no timer.
@@ -1575,14 +1578,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-023, TASK-047
 - **Objective:** Give schools one setup file that never harms their data.
-- **Spec References:** REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
+- **Spec References:** DEC-17, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
 
 **Files to Create / Modify**
 - installer/SchoolManager.iss
 - build/build-installer.ps1
 
 **Detailed Implementation Instructions**
-1. Follow ARCHITECTURE.md section 11. Set the folder permissions in section 5.
+1. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `data`, `keys`, `backups` and `logs`, inherited by new files. On an update, set the permissions again.
 2. On update, close the app, replace the program files, and let the first start back up and upgrade.
 3. On uninstall, keep the data unless the box is ticked and DELETE is typed.
 
@@ -1590,12 +1593,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - No automatic internet updates.
 
 **Acceptance Criteria**
+- [ ] A second Windows user without administrator rights can use the app fully on the same PC.
 - [ ] Installing, updating over an older version and uninstalling all work on Windows 10 22H2 and Windows 11.
 
 **Edge Cases to Handle**
 - Windows 32-bit, an old Windows version, no administrator rights, the app still open, and an older setup over newer data.
 
-**Required Tests / Verification for Tester Agent:** TEST-130, TEST-131
+**Required Tests / Verification for Tester Agent:** TEST-130, TEST-131, TEST-197
 
 ### TASK-051 — Stage 1 check and release
 
