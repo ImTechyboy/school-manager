@@ -5,6 +5,11 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Inside the app, so no screen depends on the PC's fonts. The Open Font License goes with them. -->
+    <Resource Include="Fonts\*.otf;Fonts\*.ttf" />
+    <None Include="Fonts\OFL-*.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="Licences" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\SchoolManager.Application\SchoolManager.Application.csproj" />
     <ProjectReference Include="..\SchoolManager.Data\SchoolManager.Data.csproj" />
     <ProjectReference Include="..\SchoolManager.Printing\SchoolManager.Printing.csproj" />

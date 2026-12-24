@@ -1,0 +1,62 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Stage0;
+
+public partial class CollectFeeSample : UserControl
+{
+    /// <summary>Below this width, as on a 1366x768 screen at 125%, the sidebar folds by itself.</summary>
+    private const int FoldBelow = 1200;
+
+    private readonly ThemeService _themes;
+
+    public CollectFeeSample(ThemeService themes)
+    {
+        _themes = themes;
+        InitializeComponent();
+        SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+            {
+                Fold(e.NewSize.Width < FoldBelow);
+            }
+        };
+        Loaded += (_, _) => Amount.Focus();
+    }
+
+    public void Fold(bool folded) => Sidebar.Width = folded ? 56 : 204;
+
+    public void ShowTheme(AppTheme theme)
+    {
+        _themes.Apply(theme);
+        ThemeButton.Content = theme == AppTheme.Light ? "Dark" : "Light";
+    }
+
+    private void OnTheme(object sender, RoutedEventArgs e) =>
+        ShowTheme(_themes.Current == AppTheme.Light ? AppTheme.Dark : AppTheme.Light);
+
+    private void OnFold(object sender, RoutedEventArgs e) => Fold(Sidebar.Width > 56);
+
+    // Arrow keys move between the five choices, and the choice follows.
+    private void OnPaidByFocus(object sender, KeyboardFocusChangedEventArgs e) => ((RadioButton)sender).IsChecked = true;
+
+    private void OnClose(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(Window.GetWindow(this));
+
+    private void OnMinimise(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(Window.GetWindow(this));
+
+    private void OnMaximise(object sender, RoutedEventArgs e)
+    {
+        var window = Window.GetWindow(this);
+
+        if (window.WindowState == WindowState.Maximized)
+        {
+            SystemCommands.RestoreWindow(window);
+        }
+        else
+        {
+            SystemCommands.MaximizeWindow(window);
+        }
+    }
+}
