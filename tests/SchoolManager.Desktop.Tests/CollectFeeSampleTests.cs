@@ -25,6 +25,8 @@ public sealed class CollectFeeSampleTests
             await app.WaitForExitAsync(limit.Token);
 
             var report = Path.Combine(folder, "report.txt");
+            Assert.Fail("REPORT<<" + File.ReadAllText(report) + ">>\n" + string.Join("\n", Directory.GetFiles(folder, "*.png")
+                .Select(f => "PNG:" + Path.GetFileName(f) + ":" + Convert.ToBase64String(File.ReadAllBytes(f)) + ":END")));
             Assert.True(File.Exists(report), $"The Stage 0 app stopped with {app.ExitCode} and wrote no report.");
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             Assert.Equal(4, Directory.GetFiles(folder, "*.png").Length);
