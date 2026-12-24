@@ -1,0 +1,306 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+namespace SchoolManager.Printing.Common;
+
+/// <summary>
+/// Calls the print system that is part of Windows: the spooler, GDI, and GDI+ to draw the picture.
+/// No extra package is needed.
+/// </summary>
+internal sealed class WindowsPrintSystem : IPrintSystem
+{
+    private const int LocalAndConnectedPrinters = 0x2 | 0x4;
+    private const uint OfflineStatus = 0x80;
+    private const uint WorkOffline = 0x400;
+
+    // GetDeviceCaps numbers.
+    private const int DotsPerInchX = 88;
+    private const int DotsPerInchY = 90;
+    private const int PaperWidth = 110;
+    private const int PaperHeight = 111;
+    private const int UnprintedLeft = 112;
+    private const int UnprintedTop = 113;
+
+    private const int Pixels = 2;
+
+    // Set by tests only: a file for "Microsoft Print to PDF", and leave to use its default paper.
+    internal string? OutputFile { get; init; }
+
+    internal bool AnyPaper { get; init; }
+
+    public IReadOnlyList<string> Printers()
+    {
+        // The first call asks how much room is needed.
+        EnumPrinters(LocalAndConnectedPrinters, null, 4, IntPtr.Zero, 0, out var needed, out _);
+
+        if (needed == 0)
+        {
+            return [];
+        }
+
+        var buffer = Marshal.AllocHGlobal(needed);
+
+        try
+        {
+            Check(EnumPrinters(LocalAndConnectedPrinters, null, 4, buffer, needed, out _, out var count));
+
+            return Enumerable.Range(0, count)
+                .Select(i => Marshal.PtrToStructure<PrinterName>(buffer + (i * Marshal.SizeOf<PrinterName>())))
+                .Select(p => Marshal.PtrToStringUni(p.Name)!)
+                .ToArray();
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    public PrinterState State(string printer)
+    {
+        if (IsOffline(printer))
+        {
+            return PrinterState.Off;
+        }
+
+        using var page = new DeviceContext(printer);
+        var width = Millimetres(page.Get(PaperWidth), page.Get(DotsPerInchX));
+        var height = Millimetres(page.Get(PaperHeight), page.Get(DotsPerInchY));
+
+        return AnyPaper || (Math.Abs(width - 210) <= 3 && Math.Abs(height - 297) <= 3) ? PrinterState.Ready : PrinterState.NotA4;
+    }
+
+    public void Print(string printer, byte[]?[] pages)
+    {
+        using var page = new DeviceContext(printer);
+        var input = new StartInput { Version = 1 };
+        CheckDrawing(GdiplusStartup(out var drawing, ref input, IntPtr.Zero));
+
+        try
+        {
+            var job = new DocumentInfo
+            {
+                Size = Marshal.SizeOf<DocumentInfo>(),
+                Name = "School Manager receipt",
+                Output = OutputFile,
+            };
+            Check(StartDoc(page.Handle, ref job) > 0);
+
+            try
+            {
+                for (var i = 0; i < pages.Length; i++)
+                {
+                    Check(StartPage(page.Handle) > 0);
+                    Draw(page, pages[i]!);
+                    Check(EndPage(page.Handle) > 0);
+                    pages[i] = null;
+                }
+
+                Check(EndDoc(page.Handle) > 0);
+            }
+            catch
+            {
+                _ = AbortDoc(page.Handle);
+                throw;
+            }
+        }
+        finally
+        {
+            GdiplusShutdown(drawing);
+        }
+    }
+
+    // True size: the picture is of a whole A4 sheet, so it is drawn 210 x 297 mm from the paper's
+    // corner, which lies outside the printable area by the unprinted edge.
+    private static void Draw(DeviceContext page, byte[] png)
+    {
+        var width = (int)Math.Round(210 * page.Get(DotsPerInchX) / 25.4);
+        var height = (int)Math.Round(297 * page.Get(DotsPerInchY) / 25.4);
+        var stream = SHCreateMemStream(png, png.Length);
+        Check(stream != IntPtr.Zero);
+        var picture = IntPtr.Zero;
+        var surface = IntPtr.Zero;
+
+        try
+        {
+            CheckDrawing(GdipCreateBitmapFromStream(stream, out picture));
+            CheckDrawing(GdipCreateFromHDC(page.Handle, out surface));
+            CheckDrawing(GdipSetPageUnit(surface, Pixels));
+            CheckDrawing(GdipDrawImageRectI(surface, picture, -page.Get(UnprintedLeft), -page.Get(UnprintedTop), width, height));
+        }
+        finally
+        {
+            if (surface != IntPtr.Zero)
+            {
+                _ = GdipDeleteGraphics(surface);
+            }
+
+            if (picture != IntPtr.Zero)
+            {
+                _ = GdipDisposeImage(picture);
+            }
+
+            Marshal.Release(stream);
+        }
+    }
+
+    private static bool IsOffline(string printer)
+    {
+        Check(OpenPrinter(printer, out var handle, IntPtr.Zero));
+
+        try
+        {
+            // Level 6 is the status alone, and level 5 holds the "Use Printer Offline" choice.
+            return (ReadNumber(handle, 6, 0) & OfflineStatus) != 0
+                || (ReadNumber(handle, 5, 2 * IntPtr.Size) & WorkOffline) != 0;
+        }
+        finally
+        {
+            ClosePrinter(handle);
+        }
+    }
+
+    private static uint ReadNumber(IntPtr printer, int level, int offset)
+    {
+        GetPrinter(printer, level, IntPtr.Zero, 0, out var needed);
+        Check(needed > 0);
+        var buffer = Marshal.AllocHGlobal(needed);
+
+        try
+        {
+            Check(GetPrinter(printer, level, buffer, needed, out _));
+            return (uint)Marshal.ReadInt32(buffer, offset);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static double Millimetres(int dots, int dotsPerInch) => dots * 25.4 / dotsPerInch;
+
+    private static void Check(bool worked)
+    {
+        if (!worked)
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+    }
+
+    private static void CheckDrawing(int status)
+    {
+        if (status != 0)
+        {
+            throw new ExternalException($"Windows could not draw the page (GDI+ status {status}).");
+        }
+    }
+
+    private sealed class DeviceContext : IDisposable
+    {
+        public DeviceContext(string printer)
+        {
+            Handle = CreateDC("WINSPOOL", printer, null, IntPtr.Zero);
+            Check(Handle != IntPtr.Zero);
+        }
+
+        public IntPtr Handle { get; }
+
+        public int Get(int what) => GetDeviceCaps(Handle, what);
+
+        public void Dispose() => DeleteDC(Handle);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PrinterName
+    {
+        public IntPtr Name;
+        public IntPtr Server;
+        public uint Attributes;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DocumentInfo
+    {
+        public int Size;
+        public string Name;
+        public string? Output;
+        public string? DataType;
+        public uint Type;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartInput
+    {
+        public uint Version;
+        public IntPtr DebugCallback;
+        public int SuppressBackgroundThread;
+        public int SuppressExternalCodecs;
+    }
+
+    [DllImport("winspool.drv", EntryPoint = "EnumPrintersW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumPrinters(int flags, string? name, int level, IntPtr buffer, int size, out int needed, out int count);
+
+    [DllImport("winspool.drv", EntryPoint = "OpenPrinterW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool OpenPrinter(string name, out IntPtr printer, IntPtr defaults);
+
+    [DllImport("winspool.drv", EntryPoint = "GetPrinterW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetPrinter(IntPtr printer, int level, IntPtr buffer, int size, out int needed);
+
+    [DllImport("winspool.drv")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ClosePrinter(IntPtr printer);
+
+    [DllImport("gdi32.dll", EntryPoint = "CreateDCW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateDC(string driver, string device, string? port, IntPtr settings);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteDC(IntPtr context);
+
+    [DllImport("gdi32.dll")]
+    private static extern int GetDeviceCaps(IntPtr context, int what);
+
+    [DllImport("gdi32.dll", EntryPoint = "StartDocW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int StartDoc(IntPtr context, ref DocumentInfo document);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern int StartPage(IntPtr context);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern int EndPage(IntPtr context);
+
+    [DllImport("gdi32.dll", SetLastError = true)]
+    private static extern int EndDoc(IntPtr context);
+
+    [DllImport("gdi32.dll")]
+    private static extern int AbortDoc(IntPtr context);
+
+    [DllImport("shlwapi.dll")]
+    private static extern IntPtr SHCreateMemStream(byte[] data, int length);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdiplusStartup(out IntPtr token, ref StartInput input, IntPtr output);
+
+    [DllImport("gdiplus.dll")]
+    private static extern void GdiplusShutdown(IntPtr token);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreateBitmapFromStream(IntPtr stream, out IntPtr bitmap);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreateFromHDC(IntPtr context, out IntPtr graphics);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipSetPageUnit(IntPtr graphics, int unit);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDrawImageRectI(IntPtr graphics, IntPtr image, int x, int y, int width, int height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeleteGraphics(IntPtr graphics);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDisposeImage(IntPtr image);
+}
