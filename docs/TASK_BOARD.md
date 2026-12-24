@@ -65,8 +65,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | Done |
 | TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Done |
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | Done |
-| TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | In review |
-| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | To do |
+| TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Done |
+| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Doing |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | To do |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
@@ -398,6 +398,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 9. Add the checks moved from TASK-007: the speed check, "Keep saving" and "Check after restart". Tell the user to write down the last receipt number before each force-stop. After the restart, ask for that number, and fail the check if fewer receipts are found.
 10. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
 11. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
+12. `README-STAGE0.md` also says, for each of the 3 force-stops: after the restart, press **Check after restart** first, and only then **Keep saving**. If "Keep saving" had reached its limit of 200,000 receipts, it starts with new data, and the receipts to be checked are gone. Show the same short reminder beside the two buttons.
 
 **DO NOT Touch / Out of Scope**
 - Do not start Stage 1 work in this ticket.
