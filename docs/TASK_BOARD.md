@@ -197,7 +197,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. `DataKey` holds 32 random bytes from `RandomNumberGenerator`. It has no `ToString` output and clears its memory when disposed.
 4. Check that the key text is exactly 64 hex digits before building the key command. Never log that command.
 5. Read back `foreign_keys`, `journal_mode` and `synchronous`, and fail if they are not 1, wal and 2.
-6. Turn connection pooling off, so a file is free as soon as its connection closes.
+6. Throw a `DatabaseException` that carries only the plain message. TASK-011 turns it into a `Result`.
+7. Turn connection pooling off, so a file is free as soon as its connection closes.
 
 **DO NOT Touch / Out of Scope**
 - No tables and no key storage.
@@ -208,7 +209,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - [ ] Opening with a wrong key returns the plain error "This data could not be unlocked."
 
 **Edge Cases to Handle**
-- File missing, folder missing, read-only folder, and a file that is not a database each give their own plain message.
+- File missing: "The data file was not found." Folder missing: "The data folder was not found." Read-only folder: "The data folder is read-only. Allow changes to it and try again."
+- A plain SQLite file and a wrong key both give "This data could not be unlocked." A file whose size cannot be a locked database gives "This file is not a School Manager database." A random file of the right size looks the same as a wrong key, so it gives the first message.
 - Two connections at once: the second waits up to 5 seconds, then returns "The data is busy. Please try again."
 
 **Required Tests / Verification for Tester Agent:** TEST-004, TEST-005, TEST-006, TEST-007
@@ -477,10 +479,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. `UnitOfWork` starts with `BEGIN IMMEDIATE`, and undoes everything unless `Commit` is called.
-2. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
-3. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
-4. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
-5. `Settings` gives typed values and checks the allowed range.
+2. Turn every `DatabaseException` from TASK-002 into a `Result` error with the same plain message, in one place.
+3. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
+4. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
+5. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
+6. `Settings` gives typed values and checks the allowed range.
 
 **DO NOT Touch / Out of Scope**
 - No screens.

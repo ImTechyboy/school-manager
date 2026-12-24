@@ -33,6 +33,13 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+      # TEST-006 opens our locked file with this separate program.
+      - name: Install SQLCipher
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sqlcipher
+          sqlcipher -version
       - name: Build
         run: dotnet build SchoolManager.sln
       - name: Test
