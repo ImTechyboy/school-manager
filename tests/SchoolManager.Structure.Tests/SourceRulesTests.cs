@@ -105,6 +105,11 @@ public sealed partial class SourceRulesTests
     [InlineData("var x = System.Single.Parse(text);")]
     [InlineData("List<Double> values = [];")]
     [InlineData("decimal total = 0;")]
+    [InlineData("var q = @\"\"\"\"; double total;")]
+    [InlineData("#region 5\" label\ndouble total;\n#endregion")]
+    [InlineData("var x = reader.GetDouble(0);")]
+    [InlineData("var x = reader.GetFloat(0);")]
+    [InlineData("var x = reader.GetDecimal(0);")]
     public void Money_rule_rejects_fraction_types(string line) =>
         Assert.NotEmpty(MoneyProblemsFor("Fees", line));
 
@@ -177,6 +182,6 @@ public sealed partial class SourceRulesTests
         + @"|[0-9][0-9_]*[eE][+-]?[0-9]+[fFdDmM]?|[0-9][0-9_]*[fFdDmM])(?!\w)")]
     private static partial Regex FractionLiteral();
 
-    [GeneratedRegex(@"\bTo(?:Double|Single|Decimal)\b")]
+    [GeneratedRegex(@"\bTo(?:Double|Single|Decimal)\b|\bGet(?:Double|Float|Decimal)\b")]
     private static partial Regex FractionConversion();
 }

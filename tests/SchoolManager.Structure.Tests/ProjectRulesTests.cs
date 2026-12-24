@@ -63,6 +63,9 @@ public sealed partial class ProjectRulesTests
     [InlineData("Shell/ShellWindow.xaml", "xmlns:p=\"clr-namespace:SchoolManager.Printing;assembly=SchoolManager.Printing\"", false)]
     [InlineData("Screens/App.xaml.cs", "using SchoolManager.Data;", false)]
     [InlineData("Screens/View.xaml.cs", "// SchoolManager.Data is joined in App.xaml.cs", true)]
+    [InlineData("SchoolManager.Desktop.csproj", "<Project><ItemGroup><Using Include=\"SchoolManager.Data\" /></ItemGroup></Project>", false)]
+    [InlineData("SchoolManager.Desktop.csproj", "<Project><ItemGroup><Using Include=\"SchoolManager.Printing.Common\" /></ItemGroup></Project>", false)]
+    [InlineData("SchoolManager.Desktop.csproj", "<Project><ItemGroup><ProjectReference Include=\"..\\SchoolManager.Data\\SchoolManager.Data.csproj\" /></ItemGroup></Project>", true)]
     public void Desktop_rule_allows_only_the_root_App_xaml_cs(string path, string line, bool accepted)
     {
         var root = Directory.CreateTempSubdirectory("desktop-rule-").FullName;
@@ -86,7 +89,14 @@ public sealed partial class ProjectRulesTests
         var desktop = Path.Combine(root, "src", "SchoolManager.Desktop");
         var joiningFile = Path.Combine(desktop, "App.xaml.cs");
 
-        return Repository.SourceFilesUnder(root, ".cs", ".xaml")
+        // A <Using> entry in the project file makes a namespace visible to every file.
+        var globalUsings = Repository.SourceFilesUnder(root, ".csproj")
+            .Where(file => file.StartsWith(desktop + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Where(file => XDocument.Load(file)
+                .Descendants("Using")
+                .Any(u => DataOrPrinting().IsMatch(u.Attribute("Include")?.Value ?? "")));
+
+        var sourceUses = Repository.SourceFilesUnder(root, ".cs", ".xaml")
             .Where(file => file.StartsWith(desktop + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             .Where(file => file != joiningFile)
             .Where(file =>
@@ -95,7 +105,9 @@ public sealed partial class ProjectRulesTests
                 return DataOrPrinting().IsMatch(file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
                     ? CSharpText.WithoutComments(text)
                     : text);
-            })
+            });
+
+        return globalUsings.Concat(sourceUses)
             .Select(file => $"{Path.GetRelativePath(root, file)} must not use Data or Printing")
             .ToArray();
     }

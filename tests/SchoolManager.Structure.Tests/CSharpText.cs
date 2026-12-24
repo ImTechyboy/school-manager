@@ -28,7 +28,8 @@ internal static class CSharpText
         {
             var c = text[i];
 
-            if (c == '/' && At(text, i + 1) == '/')
+            // A line starting with # is a directive such as #region, and its label is free text.
+            if ((c == '#' && IsFirstOnLine(text, i)) || (c == '/' && At(text, i + 1) == '/'))
             {
                 while (i < text.Length && text[i] != '\n')
                 {
@@ -90,6 +91,17 @@ internal static class CSharpText
         }
     }
 
+    private static bool IsFirstOnLine(char[] text, int i)
+    {
+        do
+        {
+            i--;
+        }
+        while (i >= 0 && text[i] != '\n' && char.IsWhiteSpace(text[i]));
+
+        return i < 0 || text[i] == '\n';
+    }
+
     private static bool StartsString(char[] text, int i)
     {
         while (At(text, i) is '$' or '@')
@@ -112,7 +124,8 @@ internal static class CSharpText
         }
 
         var quotes = Run(text, i, '"');
-        var raw = quotes >= 3;
+        // A verbatim string is never raw: @"""" holds one quote mark.
+        var raw = !verbatim && quotes >= 3;
 
         if (quotes == 2)
         {
