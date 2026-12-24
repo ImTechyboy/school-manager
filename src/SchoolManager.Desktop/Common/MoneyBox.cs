@@ -60,7 +60,13 @@ public sealed class MoneyBox : TextBox
         }
 
         Report(string.Empty);
-        SetCurrentValue(TextProperty, IndianFormat.Rupees(amount));
+
+        // On Save the cursor may still be here, and the commas stay out while it is (BUG-047).
+        if (!IsKeyboardFocused)
+        {
+            SetCurrentValue(TextProperty, IndianFormat.Rupees(amount));
+        }
+
         return true;
     }
 

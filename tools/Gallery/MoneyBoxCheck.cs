@@ -83,6 +83,15 @@ internal static class MoneyBoxCheck
         Keyboard.ClearFocus();
         Expect(box.Text == "₹4,000" && box.Amount == Money.FromRupees(4000), "removing a digit should give ₹4,000");
 
+        // BUG-047: Save checks the box while the cursor is in it, and the amount is corrected after.
+        Empty();
+        Type("9000");
+        Expect(box.Check() && box.Text == "9000", "Save should leave the text alone while the cursor is in the box");
+        box.CaretIndex = box.Text.Length;
+        EditingCommands.Backspace.Execute(null, box);
+        Keyboard.ClearFocus();
+        Expect(box.Text == "₹900" && field.ShownError.Length == 0, "correcting after Save should give ₹900");
+
         // Leaving the box writes the amount the Indian way.
         foreach (var (entered, shown, rupees) in new[]
         {
