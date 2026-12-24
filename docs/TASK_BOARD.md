@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Start with TASK-001.
-**Size:** 79 tickets and 203 tests, in 4 stages.
+**Size:** 79 tickets and 204 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts.
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 27 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 119 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 120 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -66,7 +66,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | Done |
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | Done |
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Done |
-| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | In review |
+| TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | In review: merged, waiting for the Stage 0 gate reports |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | To do |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
@@ -486,7 +486,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-009, TASK-010
 - **Objective:** Build the shared parts of every action: one transaction, one history row, one permission check.
-- **Spec References:** DEC-01, DEC-16, REQ-13, REQ-18, RULE-42, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
+- **Spec References:** DEC-01, DEC-16, DEC-26, REQ-13, REQ-18, RULE-42, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Common/ (Result, AppError, IClock, IUnitOfWork, CurrentUser, ISettings)
@@ -500,11 +500,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Turn every `DatabaseException` from TASK-002 into a `Result` error with the same plain message, in one place.
 3. Finish the data file messages in ARCHITECTURE.md section 6, word for word. Add SQLite errors 10, 13 and 14, and change error 11 to the damaged message.
 4. For the school's own `school.db`, an empty file or an impossible size gives the damaged message. Keep "This file is not a School Manager database." for a file the user picked.
-5. If the first creation fails, delete the new file and its `-wal` and `-shm` files only if this call created them. Then give the message for the original problem.
-6. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
-7. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
-8. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
-9. `Settings` gives typed values and checks the allowed range.
+5. Treat an existing file of 1 to 15 bytes as an impossible size, in `CheckPlace` and before the key is sent, for both `Open` and `OpenOrCreate`. Never write to it. Today 2 to 15 bytes stops the app with an error it does not catch (BUG-036).
+6. If the first creation fails, delete the new file and its `-wal` and `-shm` files only if this call created them. Then give the message for the original problem.
+7. `NumberSeries.Next` works only inside a transaction and follows SCHEMA.md section 4.
+8. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
+9. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
+10. `Settings` gives typed values and checks the allowed range.
 
 **DO NOT Touch / Out of Scope**
 - No screens.
@@ -521,7 +522,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Two saves at once never get the same number.
 - Passwords, PINs, codes and keys are removed from history values by name, and a test proves it.
 
-**Required Tests / Verification for Tester Agent:** TEST-033, TEST-034, TEST-035, TEST-036, TEST-193, TEST-194, TEST-195, TEST-196
+**Required Tests / Verification for Tester Agent:** TEST-033, TEST-034, TEST-035, TEST-036, TEST-193, TEST-204, TEST-194, TEST-195, TEST-196
 
 ### TASK-012 — Make and restore backups
 

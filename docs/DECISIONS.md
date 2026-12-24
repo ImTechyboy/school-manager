@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-25
+**Last updated:** 24 December 2026, with DEC-26
 
 ## Confirmed answers: Batch 1
 
@@ -283,6 +283,13 @@ Decided by the Product Owner, 24 December 2026.
 - **The merge is not the gate.** Stage 1 (TASK-009 and later) does not start until TEST-017, 020, 022, 023, 024, 025 and 026 have passed, both reports are in `docs/stage0/`, and the Product Owner has approved the gate. TASK-008 stays "In review" until then.
 - If a real PC test finds a bug, it is fixed in a new pull request, and the tests it affects are run again on that PC with the new zip.
 - There are now 203 tests.
+
+### DEC-26: Very small data files (BUG-036)
+24 December 2026, answering the QA Tester's question on TASK-008. The Product Owner approved the move.
+- **BUG-036 (P3) is fixed in TASK-011,** with TEST-204. A data file cut to between 2 and 15 bytes stops the app with an error instead of a plain message. TASK-011 already changes the same file and its messages.
+- **It does not hold up the Stage 0 gate.** This is an exception to the rule that P3 bugs are fixed before the stage gate. A power cut is very unlikely to leave a file this small, and the bug can never show a false "Passed".
+- If the Stage 0 app closes by itself after a force-stop, the Product Owner reports it, and the test does not count as passed.
+- There are now 204 tests.
 
 ## Fee rules requested in the Batch 2 review
 

@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 203 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 204 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 86 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 87 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 39 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
@@ -168,6 +168,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-035 | TASK-011 | Auto | Compare every role and permission with ARCHITECTURE.md section 8 | They match |
 | TEST-036 | TASK-011 | Auto | Check the Admin against every money action | All refused |
 | TEST-193 | TASK-011 | Data | Make the first creation fail, once with no file there and once with an empty file already there | The new file is removed, and the older file stays |
+| TEST-204 | TASK-011 | Data | Open data files of 1, 2 and 15 bytes, as `school.db` and as a file the user picked, with `Open` and `OpenOrCreate` | Each gives its plain message from ARCHITECTURE.md section 6, and the file is unchanged |
 | TEST-194 | TASK-011 | Data | Cause SQLite errors 14 and 10 | Each gives its exact message, and no raw error escapes |
 | TEST-195 | TASK-011 | Data | Fill the disk limit during a save | The exact message appears, nothing from that save remains, and older rows are unchanged |
 | TEST-196 | TASK-011 | Data | Damage a page inside the file, and cut the file short | The damaged message appears, and the file is not changed or deleted |
