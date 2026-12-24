@@ -16,6 +16,12 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (e.Args is ["--checks"])
+        {
+            new CheckWindow().Show();
+            return;
+        }
+
         new MainWindow(themes).Show();
     }
 }
