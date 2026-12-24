@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 202 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 203 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -11,7 +11,7 @@
 | Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 86 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 38 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 39 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -146,7 +146,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-019 | TASK-006 | Print | Draw the longest sample Hindi name and 40 lines | Nothing is cut off |
 | TEST-021 | TASK-007 | Data | Kill the program during saves, 50 times | Every receipt is whole or absent, and numbers have no gaps |
 | TEST-024 | TASK-008 | Windows | Run every check on Windows 10 22H2 x64 in UTM | All working checks pass. Speed is marked "does not count" |
-| TEST-022 | TASK-008 | Windows | Run the speed check on the Windows 11 PC | Meets ARCHITECTURE.md section 12, and the numbers are recorded |
+| TEST-022 | TASK-008 | Windows | Run the speed check on the Windows 11 PC | Every target that Stage 0 can measure is met (ARCHITECTURE.md section 13), and the numbers are recorded |
 | TEST-023 | TASK-008 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then press "Check after restart" before "Keep saving" after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
 | TEST-020 | TASK-008 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-017 | TASK-008 | Windows | Print on the HP LaserJet 1005 from the Windows 11 PC | The page is complete, at true size, with correct Hindi |
@@ -274,6 +274,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee and make a backup. Sign back in as the first user | Both users can start, save, back up and write logs, and the second user is asked for the password only once |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
+| TEST-203 | TASK-051 | Windows | On the Windows 11 PC, with the large set, time the real app from double-click to the login screen 5 times, then work in it for 15 minutes | The slowest start is 5 seconds or less, and memory stays at 350 MB or less |
 | TEST-134 | TASK-051 | Manual | A person new to the app learns to collect a fee | Done within 15 minutes |
 
 ### Stage 2: Attendance, exams and certificates
