@@ -14,8 +14,11 @@
 ## 2. Screen size
 
 - Design for **1366 x 768 at 100% scaling**. The Windows taskbar takes 48, so the app has **1366 x 720**. Nothing may be cut off at that size.
-- The smallest window is 1200 x 680. Larger windows give extra width to tables, not to forms. Forms stay at most 960 wide.
-- Screens must also work at 125% scaling. At that size the sidebar folds by itself.
+- The smallest window is **1080 x 560** units (DEC-20). A 1366 x 768 screen at 125% scaling has only about 1093 x 566 units free above the taskbar, so the window must be able to shrink to that. Larger windows give extra width to tables, not to forms. Forms stay at most 960 wide.
+- Screens must also work at 125% scaling, on a 1366 x 768 screen.
+- **Folding:** when the window is narrower than 1200 units, the sidebar folds by itself. At 1200 or wider, it goes back to what the user chose.
+- **Short windows:** below 720 high, the page content scrolls, and so does the upper menu group. The top bar, the footer and the lower menu group stay in place.
+- The window never opens larger than the free area of the screen it is on, and a maximised window uses that screen's size, not the main screen's.
 
 ```
 +--------------------------------------------------------------------+ 44
@@ -335,7 +338,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 ```
 
 - **Width at 1366 with the sidebar open:** main column 798, gap 16, receipt 316, page padding 16 each side.
-- **Paid by:** five equal buttons in one row that never wraps. The row gets the full width of the card, so each button is at least 120 wide. They act as one group, and the arrow keys move between them.
+- **Paid by:** five equal buttons in one row that never wraps. The row gets the full width of the card, so each button is at least 120 wide at 1366 x 720 with the sidebar open. At 125% scaling and in smaller windows, each is at least 100 wide, and its text is never cut. They act as one group, and the arrow keys move between them.
 - **Nothing is squeezed.** The left column (student card, messages, fee table, note, reason) scrolls as one area. The fee table always shows all its rows and has no scroll bar of its own. The receipt has its own scroll. The footer stays in place.
 - **Reason box:** one line, 40 high, right above the footer: label on the left, box on the right. It shows only during an override.
 - **Messages** use one line under the student card.
@@ -581,7 +584,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 ## 12. Checklist for every screen
 
-1. Fits 1366 x 720 with the sidebar open, and works at 125% scaling.
+1. Fits 1366 x 720 with the sidebar open, and works at 1080 x 560 with the sidebar folded.
 2. Works in Light and Dark, using colour names only.
 3. Can be used with the keyboard alone, with a visible outline.
 4. Has its empty, loading, error and success states.

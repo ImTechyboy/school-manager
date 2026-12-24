@@ -139,7 +139,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-198 | TASK-003 | Data | Run the QA Tester's checks for BUG-014 to BUG-016 (`KeyQaTests.cs`) | A changed letter is refused, a failed save gives the plain message with no path, and long dashes are accepted |
 | TEST-012 | TASK-004 | Auto | Work out the contrast of every pair in UI_GUIDE.md section 3 from the XAML files | At least 4.5 for text and 3 for borders |
 | TEST-013 | TASK-004 | Auto | Compare the names in the two colour files | They are the same |
-| TEST-014 | TASK-004 | Windows | Take pictures at 1366x768 in Light and Dark, at 100% and 125% | Nothing is cut off and Hindi marks are whole |
+| TEST-014 | TASK-004 | Windows | Take pictures at 1366x768 in Light and Dark, at 100% and 125%. GitHub does this for TASK-004, and a person repeats it for TASK-008 (DEC-20) | Nothing is cut off and Hindi marks are whole |
 | TEST-015 | TASK-005 | Print | Compare the made page with the approved picture | They match |
 | TEST-016 | TASK-005 | Print | Read the text back from the PDF | The Hindi words are found |
 | TEST-017 | TASK-005 | Windows | Print on the HP LaserJet 1005 from the Windows 11 PC | The page is complete, at true size, with correct Hindi |
