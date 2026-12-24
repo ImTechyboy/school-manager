@@ -35,7 +35,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. All tests in the ticket pass, and so do all older automatic tests.
 3. There are no build warnings.
 4. Screens pass the checklist in UI_GUIDE.md section 12.
-5. The QA Tester has written PASS.
+5. Both GitHub checks, Windows and Linux, are green on the latest commit (DEC-15).
+6. The QA Tester has written PASS.
 
 **Hand-over note:** use the HANDOFF REPORT FOR QA TESTER format from the Junior Developer's role message. Add test results, and anything not tested and why.
 
@@ -45,7 +46,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 - The code needs one private GitHub repository. Each ticket is one branch and one pull request (a proposed change that is checked before it joins the main code).
 - The coder's cloud computer runs Linux. It can compile everything and run the Auto, Data and Print tests.
-- **Windows** tests run on the Product Owner's Windows 11 PC and the Windows 10 virtual machine. If the repository allows it, GitHub's own Windows machines also run the screen tests and build the installer.
+- **Windows** tests run on the Product Owner's Windows 11 PC and the Windows 10 virtual machine. GitHub also builds and tests every pull request on its own Windows and Linux machines (DEC-15). Do not change `.github/workflows/ci.yml`.
 - **Manual** tests need a person.
 
 ## 4. Things to know

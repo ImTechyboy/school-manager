@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-14
+**Last updated:** 24 December 2026, with DEC-15
 
 ## Confirmed answers: Batch 1
 
@@ -197,6 +197,13 @@ Technical decision by the Senior Developer, 24 December 2026, after a question f
 - **Money code:** the rule covers every folder named `Money/`, `Fees/`, `Payroll/`, `DailyBook/` and `Transport/`. It refuses `double`, `float`, `decimal`, fraction numbers such as 1.18, and conversions to those types.
 - **SQLite packages:** only `Microsoft.Data.Sqlite.Core`, `SQLite3MC.PCLRaw.bundle`, `SQLite3MC.PCLRaw.lib`, `SQLite3MC.PCLRaw.provider` and `SQLitePCLRaw.core` are allowed. Any other SQLite package fails the build until the Senior Developer approves it. This replaces the earlier note that every `SQLitePCLRaw.provider.` part is allowed.
 - **Window size:** the main window must fit a 1366x768 screen at 125% scaling. This is done in TASK-016, with one new test, TEST-192. There are now 192 tests. Older test numbers never change.
+
+### DEC-15: Automatic Windows and Linux checks on every pull request
+Suggested by the QA Tester, requested by the Product Owner and approved by the Senior Developer, 24 December 2026.
+- `.github/workflows/ci.yml` builds the solution and runs every automatic test on GitHub's Windows and Linux machines, for every pull request.
+- A ticket cannot pass QA until both checks are green on its latest commit.
+- It does not replace the checks on real PCs. GitHub's Windows machine is not Windows 10, has no printer, and its speed does not count. The Stage 0 gate still needs Windows 10 22H2 in UTM, and the Windows 11 PC with the HP LaserJet 1005.
+- Only the Senior Developer changes the workflow file. It holds no passwords or keys.
 
 ## Fee rules requested in the Batch 2 review
 

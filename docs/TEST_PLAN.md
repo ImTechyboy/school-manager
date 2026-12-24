@@ -15,6 +15,7 @@
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
+- GitHub runs these on Windows and Linux for every pull request (DEC-15). Both must be green before a PASS.
 - All Auto, Data and Print tests.
 - Structure rules: project references, forbidden packages, colours outside `Theme`, and decimal types in money code.
 - 100,000 random payment splits for each mode.

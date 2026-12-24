@@ -83,6 +83,7 @@ SchoolManager/
   Directory.Build.props           common settings: nullable on, warnings are errors
   Directory.Packages.props        every version
   global.json                     .NET SDK 10.0.x
+  .github/workflows/ci.yml        automatic build and tests on Windows and Linux (DEC-15)
   schema/                         0001_initial.sql, the approved script. Do not edit
   docs/                           DECISIONS, REQUIREMENTS, ARCHITECTURE, SCHEMA, BUSINESS_RULES, UI_GUIDE, TASK_BOARD, TEST_PLAN
   src/
