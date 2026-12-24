@@ -83,7 +83,16 @@ public partial class MainWindow : Window
         Refresh();
         Status.Text = problem ?? "";
         // Leaving the box saves a note that is still being typed.
-        Closing += (_, _) => Keyboard.ClearFocus();
+        Closing += (_, _) =>
+        {
+            Keyboard.ClearFocus();
+
+            // Closing stops the writer, so a restart after this would prove nothing.
+            if (_writer is not null)
+            {
+                SavingHasStopped();
+            }
+        };
         Closed += (_, _) => _writer?.Kill();
 
         if (testFolder is not null)
@@ -337,6 +346,7 @@ public partial class MainWindow : Window
             if (_writer == writer)
             {
                 _keepSaving.IsEnabled = true;
+                SavingHasStopped();
             }
         });
         writer.EnableRaisingEvents = true;
@@ -350,7 +360,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        await StopSaving();
+        // Judge is told that saving was on, so that it can say that it has now stopped.
+        await StopSaving(forget: false);
         var data = await Task.Run(() => CrashCheck.Check(Path.Combine(_work, "power-cut")));
         Status.Text = PowerCut.Judge(_state, data, writtenDown, BootedUtc());
         _writtenDown.Clear();
@@ -360,18 +371,34 @@ public partial class MainWindow : Window
     private async Task StartForceStopAgain()
     {
         await StopSaving();
-        PowerCut.StartAgain(_state);
+        PowerCut.StartAgain(_state, Path.Combine(_work, "power-cut"));
         Status.Text = "The force-stop test starts again. Press Keep saving.";
         Changed();
     }
 
-    private async Task StopSaving()
+    private async Task StopSaving(bool forget = true)
     {
         if (_writer is { } writer)
         {
+            // Cleared first, so that the writer's own "ended" handler does nothing.
+            _writer = null;
             writer.Kill();
             await writer.WaitForExitAsync();
-            _writer = null;
+
+            if (forget)
+            {
+                SavingHasStopped();
+            }
+        }
+    }
+
+    // A force-stop runs none of the code that calls this, so only then is the saving still remembered.
+    private void SavingHasStopped()
+    {
+        if (_state.SavingStarted is not null)
+        {
+            _state.SavingStarted = null;
+            Changed();
         }
     }
 

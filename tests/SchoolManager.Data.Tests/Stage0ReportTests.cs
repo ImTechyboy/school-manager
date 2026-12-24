@@ -53,7 +53,7 @@ public sealed class Stage0ReportTests : IDisposable
         Stop(state, Good(100), 1, Rebooted);
         Assert.Equal(CheckStatus.Failed, state.Result("force-stop").Status);
 
-        PowerCut.StartAgain(state);
+        PowerCut.StartAgain(state, Path.Combine(_folder, "power-cut"));
 
         Assert.Equal(CheckStatus.NotTested, state.Result("force-stop").Status);
         Assert.Equal(0, state.GoodForceStops);
@@ -68,9 +68,37 @@ public sealed class Stage0ReportTests : IDisposable
         Assert.Contains("does not count", Stop(state, Good(10), 10, Started.AddHours(-1)));
 
         Assert.Equal(0, state.GoodForceStops);
-        Assert.Equal(Started, state.SavingStarted);
         Assert.False(PowerCut.RestartedSince(Started, Started.AddHours(-1)));
         Assert.True(PowerCut.RestartedSince(Started, Rebooted));
+    }
+
+    // BUG-033: pressing the check too early stops the saving, so a restart after that proves nothing.
+    [Fact]
+    public void A_restart_after_saving_was_stopped_does_not_count()
+    {
+        var state = new Stage0State();
+
+        Assert.Contains(PowerCut.SavingStopped, Stop(state, Good(100), 100, Started.AddHours(-1)));
+        PowerCut.Judge(state, Good(100), 100, Rebooted);
+
+        Assert.Equal(0, state.GoodForceStops);
+    }
+
+    // BUG-035: damaged data is kept to be studied, and saving starts again with new data.
+    [Fact]
+    public void Starting_again_after_damaged_data_keeps_it_aside_and_saves_new_data()
+    {
+        var folder = Path.Combine(_folder, "power-cut");
+        Assert.Null(CrashCheck.Prepare(folder, neededFreeBytes: 0));
+        File.WriteAllText(Path.Combine(folder, SampleData.FileName), "damaged");
+        Assert.NotNull(CrashCheck.Prepare(folder, neededFreeBytes: 0));
+
+        PowerCut.StartAgain(new Stage0State(), folder);
+
+        Assert.Null(CrashCheck.Prepare(folder, neededFreeBytes: 0));
+        Assert.True(CrashCheck.Check(folder).Good);
+        var aside = Assert.Single(Directory.GetDirectories(_folder, "power-cut-old-*"));
+        Assert.Equal("damaged", File.ReadAllText(Path.Combine(aside, SampleData.FileName)));
     }
 
     [Fact]

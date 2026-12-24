@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 
 namespace SchoolManager.Stage0;
 
@@ -14,6 +15,8 @@ internal static class PowerCut
     public const string PressKeepSaving = "Press Keep saving first.";
 
     public const string TypeNumber = "Type the last receipt number you wrote down, for example 1234.";
+
+    public const string SavingStopped = "Saving has stopped. Press Keep saving again.";
 
     /// <summary>True if Windows started after <paramref name="when"/>.</summary>
     public static bool RestartedSince(DateTime when, DateTime bootedUtc) => bootedUtc > when;
@@ -45,7 +48,10 @@ internal static class PowerCut
         }
         else if (!restarted)
         {
-            return data.Message + " Windows has not restarted since Keep saving was pressed, so this does not count as a force-stop.";
+            // The writer has been stopped to make this check, so a later restart would prove nothing.
+            state.SavingStarted = null;
+            return data.Message + " Windows has not restarted since Keep saving was pressed, so this does not count as a force-stop. "
+                + SavingStopped;
         }
         else
         {
@@ -64,9 +70,19 @@ internal static class PowerCut
         return message;
     }
 
-    /// <summary>Starts the count again. The earlier lines stay in the report.</summary>
-    public static void StartAgain(Stage0State state)
+    /// <summary>
+    /// Starts the count again. The earlier lines stay in the report. The data in
+    /// <paramref name="folder"/> is moved aside, so that damaged data can still be studied and the
+    /// next "Keep saving" starts with new data.
+    /// </summary>
+    public static void StartAgain(Stage0State state, string folder)
     {
+        // First, so that nothing is reset if the folder cannot be moved.
+        if (Directory.Exists(folder))
+        {
+            Directory.Move(folder, $"{folder}-old-{Guid.NewGuid():N}");
+        }
+
         var result = state.Result("force-stop");
         result.Status = CheckStatus.NotTested;
         result.Details.Add("The force-stop test was started again.");
