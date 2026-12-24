@@ -83,7 +83,7 @@ internal static class CheckList
             "Does the Hindi look right in both viewers?"),
         new("receipt-80mm", "80mm sample at true size on A4", "Press Print 80mm, then measure the printed width with a ruler.",
             "Is the black and white receipt correct, 72 mm wide, with small Hindi that can be read?"),
-        new(SpeedRow, "Speed", "Fills a large made-up school and times it. Takes several minutes, much longer in the virtual machine."),
+        new(SpeedRow, "Speed", "Close the app, open it again and run this first. It fills a large made-up school and times it, which takes several minutes."),
     ];
 
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };

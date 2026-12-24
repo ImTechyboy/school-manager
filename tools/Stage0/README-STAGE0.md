@@ -16,6 +16,10 @@ Run it on **both** PCs:
 3. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. The app is not signed yet.
 4. If it does not start on Windows 10, stop there. Send the exact message you see.
 
+## Run the speed check first
+
+Open the app fresh and press **Run** on **Speed** (the last row) before any other check, so that other checks do not add to its memory figure. If you have already run other checks, close the app, open it again and run Speed.
+
 ## Work down the list
 
 - In the virtual machine, check that **This PC is the virtual machine** is ticked at the top. On the Windows 11 PC it must not be.

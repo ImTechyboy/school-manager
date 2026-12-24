@@ -297,12 +297,8 @@ public partial class MainWindow : Window
         await StopSaving();
         var lines = await Task.Run(() => SpeedCheck.Run(Path.Combine(_work, "speed"), progress: Progress));
 
-        // A check that could not run gives one message only.
-        var status = lines.Count == 1 ? CheckStatus.NotTested
-            : lines.Any(l => l.Contains("NOT MET", StringComparison.Ordinal)) ? CheckStatus.Failed
-            : CheckStatus.Passed;
         var result = _state.Result(CheckList.SpeedRow);
-        result.Status = status;
+        result.Status = SpeedCheck.Judge(lines);
         result.Details = [.. lines];
         Status.Text = "The speed check has ended.";
         Changed();

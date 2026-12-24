@@ -153,6 +153,9 @@ public sealed class Stage0CheckTests : IDisposable
         Assert.Contains("One student's fees: slowest", saved);
         Assert.Contains("Unpaid list: slowest", saved);
         Assert.Contains("Save a receipt", saved);
+        Assert.Contains("Most memory in use while timing: ", saved);
+        Assert.Contains("Target 350 MB: ", saved);
+        Assert.Contains("Highest memory since the app opened, for information: ", saved);
         Assert.Contains("Memory: ", saved);
         Assert.Contains("Processor: ", saved);
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_folder, "speed")));

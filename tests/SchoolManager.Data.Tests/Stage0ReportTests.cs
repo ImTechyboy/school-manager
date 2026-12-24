@@ -90,7 +90,8 @@ public sealed class Stage0ReportTests : IDisposable
     {
         var folder = Path.Combine(_folder, "power-cut");
         Assert.Null(CrashCheck.Prepare(folder, neededFreeBytes: 0));
-        File.WriteAllText(Path.Combine(folder, SampleData.FileName), "damaged");
+        var damaged = Enumerable.Repeat((byte)7, 8192).ToArray();
+        File.WriteAllBytes(Path.Combine(folder, SampleData.FileName), damaged);
         Assert.NotNull(CrashCheck.Prepare(folder, neededFreeBytes: 0));
 
         PowerCut.StartAgain(new Stage0State(), folder);
@@ -98,7 +99,7 @@ public sealed class Stage0ReportTests : IDisposable
         Assert.Null(CrashCheck.Prepare(folder, neededFreeBytes: 0));
         Assert.True(CrashCheck.Check(folder).Good);
         var aside = Assert.Single(Directory.GetDirectories(_folder, "power-cut-old-*"));
-        Assert.Equal("damaged", File.ReadAllText(Path.Combine(aside, SampleData.FileName)));
+        Assert.Equal(damaged, File.ReadAllBytes(Path.Combine(aside, SampleData.FileName)));
     }
 
     [Fact]
@@ -175,6 +176,17 @@ public sealed class Stage0ReportTests : IDisposable
         Assert.Contains("(this PC has one screen)", report);
         Assert.All(CheckList.Rows, row => Assert.Contains(row.Title, report));
     }
+
+    // BUG-034: the memory target is judged like the time targets.
+    [Theory]
+    [InlineData(350, "Passed")]
+    [InlineData(351, "Failed")]
+    public void Too_much_memory_fails_the_speed_check(int megabytes, string expected) =>
+        Assert.Equal(expected, SpeedCheck.Judge(["Data", SpeedCheck.MemoryLine(megabytes)]).ToString());
+
+    [Fact]
+    public void A_speed_check_that_could_not_run_is_not_tested() =>
+        Assert.Equal(CheckStatus.NotTested, SpeedCheck.Judge([SampleData.DiskFull]));
 
     [Fact]
     public void Speed_in_the_virtual_machine_does_not_count()

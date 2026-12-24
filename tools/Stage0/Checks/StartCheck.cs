@@ -48,6 +48,7 @@ internal static class StartCheck
 
         return new(CheckStatus.Passed, string.Create(
             CultureInfo.InvariantCulture,
-            $"{Times} of {Times} starts opened and closed. The slowest took {slowest.TotalSeconds:0.0} seconds."));
+            $"{Times} of {Times} starts opened and closed. The slowest took {slowest.TotalSeconds:0.0} seconds. "
+                + $"The 5-second target is tested later with the real login screen."));
     }
 }
