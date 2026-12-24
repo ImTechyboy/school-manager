@@ -82,6 +82,8 @@ public sealed class PrinterServiceTests
 
             Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => $"{a.Dpi}: {a.Detail}")));
             Assert.True(WaitForFile(file), "Windows wrote no file.");
+            Thread.Sleep(3000);
+            Assert.Fail("PDF:receipt.pdf:" + Convert.ToBase64String(File.ReadAllBytes(file)) + ":END");
         }
         finally
         {
