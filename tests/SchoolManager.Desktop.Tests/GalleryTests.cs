@@ -26,7 +26,7 @@ public sealed class GalleryTests
 
             var report = Path.Combine(folder, "report.txt");
             var dump = File.Exists(report) ? File.ReadAllText(report) : "none";
-            foreach (var png in Directory.GetFiles(folder, "*.png").Where(p => !p.Contains("-125"))))
+            foreach (var png in Directory.GetFiles(folder, "*.png").Where(p => !p.Contains("-125")))
             {
                 dump += $"\nPNG {Path.GetFileName(png)} {Convert.ToBase64String(File.ReadAllBytes(png))} END";
             }
