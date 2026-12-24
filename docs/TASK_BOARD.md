@@ -21,7 +21,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Read the whole ticket, then only the sections and IDs it names. SCHEMA.md is long, so read only the tables listed.
 2. Check that every ticket it depends on is Done.
 3. If the files disagree, follow this order: DECISIONS, ARCHITECTURE, SCHEMA, BUSINESS_RULES, UI_GUIDE, TASK_BOARD.
-4. If something is missing or unclear, **stop and ask the Senior Developer**. Do not guess, and do not add features.
+4. If something is missing or unclear, **stop and ask the Senior Developer**. Do not guess, and do not add features. If only the Product Owner can decide, open an Issue with the label `needs-user` (DEC-19).
 
 **While working**
 1. Change only the files in the ticket. A small change elsewhere is allowed only if the ticket cannot work without it, and it must be named in the hand-over note.
@@ -38,7 +38,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 5. Both GitHub checks, Windows and Linux, are green on the latest commit (DEC-15).
 6. The QA Tester has written PASS.
 
-**Hand-over note:** use the HANDOFF REPORT FOR QA TESTER format from the Junior Developer's role message. Add test results, and anything not tested and why.
+**Hand-over note:** write it in the pull request description, and name the commit to review (DEC-19). Use the HANDOFF REPORT FOR QA TESTER format from the Junior Developer's role message. Add test results, and anything not tested and why.
 
 **Status words:** To do, Doing, In review, Done, Blocked.
 

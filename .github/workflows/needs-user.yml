@@ -1,0 +1,25 @@
+# Pings the Product Owner's phone when an issue gets the needs-user label (DEC-19).
+# Every Claude posts under the owner's own account, and GitHub does not ping people about
+# their own posts. A mention written by this workflow comes from a bot, so it does.
+name: Needs user
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  ping:
+    if: github.event.label.name == 'needs-user'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mention the owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          OWNER: ${{ github.repository_owner }}
+        run: gh issue comment "$ISSUE" --body "@$OWNER, this needs your decision. Please read the question above."
