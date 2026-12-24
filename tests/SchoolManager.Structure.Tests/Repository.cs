@@ -9,17 +9,19 @@ internal static class Repository
 
     public static IReadOnlyList<string> AllProjects() => [.. Projects("src"), .. Projects("tests")];
 
-    public static IEnumerable<string> SourceFiles(params string[] extensions) =>
-        Directory.EnumerateFiles(Path.Combine(Root, "src"), "*", SearchOption.AllDirectories)
+    public static IEnumerable<string> SourceFiles(params string[] extensions) => SourceFilesUnder(Root, extensions);
+
+    public static IEnumerable<string> SourceFilesUnder(string root, params string[] extensions) =>
+        Directory.EnumerateFiles(Path.Combine(root, "src"), "*", SearchOption.AllDirectories)
             .Where(file => extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
-            .Where(file => !IsBuildOutput(file));
+            .Where(file => !IsBuildOutput(root, file));
 
     private static string[] Projects(string folder) =>
         Directory.GetFiles(Path.Combine(Root, folder), "*.csproj", SearchOption.AllDirectories);
 
-    private static bool IsBuildOutput(string file)
+    private static bool IsBuildOutput(string root, string file)
     {
-        var parts = Path.GetRelativePath(Root, file).Split(Path.DirectorySeparatorChar);
+        var parts = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar);
         return parts.Contains("bin") || parts.Contains("obj");
     }
 
