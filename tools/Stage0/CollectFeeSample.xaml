@@ -58,6 +58,12 @@
             <Setter Property="FontSize" Value="15" />
             <Setter Property="LineHeight" Value="23" />
             <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            <!-- A folded sidebar shows the icons only. The name stays in the tooltip. -->
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="Folded">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <!-- The receipt is a picture of the printed page: black on white in both themes. -->
         <Style x:Key="PaperBody" TargetType="TextBlock">

@@ -26,7 +26,11 @@ public partial class CollectFeeSample : UserControl
         Loaded += (_, _) => Amount.Focus();
     }
 
-    public void Fold(bool folded) => Sidebar.Width = folded ? 56 : 204;
+    public void Fold(bool folded)
+    {
+        Sidebar.Width = folded ? 56 : 204;
+        Tag = folded ? "Folded" : null;
+    }
 
     public void ShowTheme(AppTheme theme)
     {
