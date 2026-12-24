@@ -316,6 +316,7 @@ Setup prints one sheet with two codes. **[NEW]**
 ### RULE-20: Problem reports and exports
 - Problem reports never contain passwords, PIN hashes, codes, keys, or student and parent details.
 - Hindi exports correctly to Excel (.xlsx, or CSV in UTF-8 with BOM) and PDF.
+- **For PDF, "correctly" means how it looks and prints (DEC-22).** Searching or copying Hindi inside a PDF may miss some joined words, such as स्कूल, in Chrome and Edge. English text, names in English, receipt numbers and amounts must be searchable. When staff need Hindi as text, they use the Excel export.
 - In exports, a text cell that starts with =, +, - or @ is stored as plain text, so Excel never runs it as a formula.
 
 ### RULE-16: Licence key

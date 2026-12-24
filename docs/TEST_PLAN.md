@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 200 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 201 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -10,7 +10,7 @@
 |---|---|---|---|
 | Auto | 55 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 86 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
-| Print | 15 | Compares pages with approved pictures | Anywhere, on every build |
+| Print | 16 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 38 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
 
@@ -140,16 +140,16 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-012 | TASK-004 | Auto | Work out the contrast of every pair in UI_GUIDE.md section 3 from the XAML files | At least 4.5 for text and 3 for borders |
 | TEST-013 | TASK-004 | Auto | Compare the names in the two colour files | They are the same |
 | TEST-014 | TASK-004 | Windows | Take pictures at 1366x768 in Light and Dark, at 100% and 125%. GitHub does this for TASK-004, and a person repeats it for TASK-008 (DEC-20) | Nothing is cut off and Hindi marks are whole |
-| TEST-015 | TASK-005 | Print | Compare the made page with the approved picture | They match |
-| TEST-016 | TASK-005 | Print | Read the text back from the PDF | The Hindi words are found |
-| TEST-017 | TASK-005 | Windows | Print on the HP LaserJet 1005 from the Windows 11 PC | The page is complete, at true size, with correct Hindi |
+| TEST-015 | TASK-005 | Print | Compare the made page with the approved picture at 200 dpi, then change one digit of an amount | They match, and the changed page does not |
+| TEST-016 | TASK-005 | Print | Read the text back from the PDF with the test's own reader. Browsers may miss some joined Hindi words, which is accepted (DEC-22) | The Hindi words are found |
 | TEST-018 | TASK-006 | Print | Count the colours and the width of the picture | 2 colours, 576 dots |
 | TEST-019 | TASK-006 | Print | Draw the longest sample Hindi name and 40 lines | Nothing is cut off |
-| TEST-020 | TASK-006 | Manual | Measure the A4 print with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-021 | TASK-007 | Data | Kill the program during saves, 50 times | Every receipt is whole or absent, and numbers have no gaps |
 | TEST-022 | TASK-007 | Windows | Run the speed check on the Windows 11 PC | Meets ARCHITECTURE.md section 12, and the numbers are recorded |
 | TEST-023 | TASK-007 | Manual | Force-stop the virtual machine 3 times during "Keep saving", then check after each restart | Good data every time, with no half receipt |
 | TEST-024 | TASK-008 | Windows | Run every check on Windows 10 22H2 x64 in UTM | All working checks pass. Speed is marked "does not count" |
+| TEST-020 | TASK-008 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
+| TEST-017 | TASK-008 | Windows | Print on the HP LaserJet 1005 from the Windows 11 PC | The page is complete, at true size, with correct Hindi |
 | TEST-025 | TASK-008 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |
 | TEST-026 | TASK-008 | Windows | Open the key test made on one PC on the other, with the Recovery Key | It opens |
 
@@ -224,6 +224,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-084 | TASK-030 | Data | Change the fees after the preview, then save | Refused with "This student's fees have changed" |
 | TEST-085 | TASK-030 | Data | Pay on 31 Mar and 1 Apr | 2026-27 and 2027-28, and the second starts at 0001 |
 | TEST-086 | TASK-031 | Print | Compare 8 sample receipts with approved pictures | They match |
+| TEST-201 | TASK-031 | Print | Print 12 lines with two names long enough to wrap, then a receipt too long for one page | Each copy starts on its own page, and the total, balance and signature stay together |
 | TEST-087 | TASK-031 | Print | Print a receipt for school year 2026-27 dated 5 April 2027 | Both years are shown |
 | TEST-088 | TASK-031 | Print | Print amounts of ₹2,16,400 | "Rupees Two Lakh Sixteen Thousand Four Hundred Only" |
 | TEST-089 | TASK-032 | Windows | Collect ₹4,000 with the keyboard only | One receipt is saved and printed |

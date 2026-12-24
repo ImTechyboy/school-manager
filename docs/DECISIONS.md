@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-21
+**Last updated:** 24 December 2026, with DEC-22
 
 ## Confirmed answers: Batch 1
 
@@ -251,6 +251,14 @@ Decided by the Product Owner, 24 December 2026.
 - When the window is narrower than 1200 units, the menu button opens the sidebar over the page. The details are in UI_GUIDE.md section 2.
 - This is built in TASK-016 with TEST-200. BUG-023 (the window must fit the screen it opens on, not only the main one) is fixed there too. There are now 200 tests.
 - The Product Owner agreed that TASK-004 may be merged with BUG-022 (P2) and BUG-023 (P3) open. They affect only the Stage 0 sample screen, which schools never receive.
+
+### DEC-22: Hindi in PDFs, paper tests and long fee names
+24 December 2026, answering the QA Tester's questions on TASK-005.
+- **RULE-20 covers how Hindi looks and prints in a PDF.** Searching and copying Hindi inside a PDF is not promised, because Chrome and Edge miss some joined words. The Excel export holds the real Hindi text.
+- **Paper tests move to TASK-008.** The Product Owner decided this for TEST-017, the HP LaserJet 1005 test. The 72 mm measurement on paper for TASK-006 moves with it, for the same reason. TASK-005 and TASK-006 can pass without paper, but **the Stage 0 gate cannot**.
+- **BUG-026 (long fee names)** is fixed in TASK-031, where the real receipt is built, with TEST-201. It does not hold up the Stage 0 gate.
+- **Approved pictures** are compared at 200 dpi or more, because at 100 dpi a 3 changed to an 8 was missed (BUG-024).
+- There are now 201 tests.
 
 ## Fee rules requested in the Batch 2 review
 
