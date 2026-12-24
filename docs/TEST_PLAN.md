@@ -22,11 +22,11 @@
 - No compiler warnings.
 
 **What the QA Tester does for each ticket**
-1. Read the ticket and its spec references. Test against them, not against the hand-over note.
+1. Pull the latest `main`, and read the plan from `docs/` there. Read the ticket and its spec references. Test against them, not against the hand-over note.
 2. Run the ticket's tests, then all older automatic tests.
 3. Try to break it: empty, very long, Hindi, zero, negative, repeated clicks, wrong role, and stopping halfway.
 4. Check that nothing outside the ticket changed.
-5. Write one result:
+5. Post one result as a comment on the pull request, with the exact commit (DEC-19):
 
 | Result | Meaning |
 |---|---|

@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-18
+**Last updated:** 24 December 2026, with DEC-19
 
 ## Confirmed answers: Batch 1
 
@@ -227,6 +227,17 @@ Suggested by the QA Tester, requested by the Product Owner and approved by the S
 - **Protection:** TASK-012 adds fixed sample key copies, and TEST-199 opens them on every build. This is part of Stage 1, so it is in place before any school uses the app.
 - Backups keep each copy as unchanged text.
 - There are now 199 tests.
+
+### DEC-19: GitHub is the one shared place
+Requested by the Product Owner, 24 December 2026. It replaces copying files and reports between the two Claude accounts.
+- **Plan files:** `docs/` and `schema/` on `main` are the only source of truth. Nobody uses uploaded copies. Only the Senior Developer changes them.
+- **Handoff:** the Junior Developer writes the full Handoff Report in the pull request description, and updates it after every fix. It names the commit to review.
+- **QA result:** the QA Tester posts PASS, FAIL or NOT TESTED as a comment on that pull request. It names the exact commit. Anything for the Senior Developer goes under the heading "For the Senior Developer".
+- **Before a merge,** the Senior Developer reads the latest QA comment. The reviewed commit must be the latest one. A merge still needs the Product Owner's yes.
+- **Decisions:** a blocker that only the Product Owner or Gemini Helium can settle becomes an Issue with the label `needs-user`. It has one question, two to four choices, a recommended choice, what is blocked, and which tab asked. Technical questions about the plan go to the Senior Developer first, not to an Issue.
+- **Phone alert:** `.github/workflows/needs-user.yml` mentions the Product Owner on each such Issue. This is needed because every Claude posts under the Product Owner's own account, and GitHub does not alert people about their own posts.
+- **Answers:** the Product Owner answers in the Claude tab that asked, because on GitHub nobody can tell their comment from one a Claude wrote. That Claude then writes the answer on the Issue and closes it. Lasting decisions are added to this file.
+- Never put passwords, keys or real student details in an Issue, pull request or comment.
 
 ## Fee rules requested in the Batch 2 review
 
