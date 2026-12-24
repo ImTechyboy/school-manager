@@ -59,10 +59,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 | Ticket | Title | Stage | Priority | Depends on | Status |
 |---|---|---|---|---|---|
-| TASK-001 | Solution skeleton and build rules | 0 | P0 | Nothing | To do |
-| TASK-002 | Open the locked database correctly | 0 | P0 | TASK-001 | To do |
-| TASK-003 | Protect and recover the data key | 0 | P0 | TASK-002 | To do |
-| TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | To do |
+| TASK-001 | Solution skeleton and build rules | 0 | P0 | Nothing | Done |
+| TASK-002 | Open the locked database correctly | 0 | P0 | TASK-001 | Done |
+| TASK-003 | Protect and recover the data key | 0 | P0 | TASK-002 | Done |
+| TASK-004 | Calm Teal light and dark, with the Collect Fee sample | 0 | P0 | TASK-001 | Doing |
 | TASK-005 | Hindi A4 page and Windows printing | 0 | P0 | TASK-001 | To do |
 | TASK-006 | Hindi 80mm receipt picture | 0 | P0 | TASK-005 | To do |
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | To do |
@@ -255,7 +255,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-001
 - **Objective:** Build the colour and type files, and one sample screen that proves the approved look works in WPF.
-- **Spec References:** DEC-07, UI-14, UI_GUIDE.md sections 2 to 6
+- **Spec References:** DEC-07, DEC-20, UI-14, UI_GUIDE.md sections 2 to 6
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Theme/Colors.Light.xaml, Colors.Dark.xaml, Type.xaml, ThemeService.cs, Controls/Button.xaml, TextBox.xaml, StatusPill.xaml
@@ -278,7 +278,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - [ ] Switching theme changes every colour at once, with no restart and no animation.
 
 **Edge Cases to Handle**
-- 125% scaling folds the sidebar. Windows High Contrast uses the system colours.
+- Below 1200 units wide, the sidebar folds. The check sets only the size, and never folds the sidebar itself. Windows High Contrast uses the system colours.
 
 **Required Tests / Verification for Tester Agent:** TEST-012, TEST-013, TEST-014
 
@@ -376,7 +376,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 0, P0
 - **Depends On:** TASK-004, TASK-006, TASK-007
 - **Objective:** Join the checks into one simple app that the Product Owner can run on the UTM virtual machine and the Windows 11 PC, with one report to send back.
-- **Spec References:** DEC-08, DEC-11, ARCHITECTURE.md section 13
+- **Spec References:** DEC-08, DEC-11, DEC-20, ARCHITECTURE.md section 13
 
 **Files to Create / Modify**
 - tools/Stage0/MainWindow.xaml, Checks/, ReportWriter.cs, README-STAGE0.md
@@ -387,9 +387,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Checks a person must judge (printing, looks) ask a yes or no question and allow a note.
 3. Add "Save key test" and "Open key test", to try the Recovery Key on the second PC.
 4. The start-up check opens and closes the app 20 times.
-5. Publish as a self-contained win-x64 folder in a zip. Nothing needs to be installed.
-6. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
-7. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
+5. Add yes or no questions for the Collect Fee sample: Light and Dark, 100% and 125% scaling, High Contrast, the Tab order, and minimise, maximise and close. If there are two screens, include maximising on the second one.
+6. Publish as a self-contained win-x64 folder in a zip. Nothing needs to be installed.
+7. The report lists the Windows version, memory, processor, screen scaling, printer driver name and every result. It has no personal details.
+8. `README-STAGE0.md` explains, in plain English, how to run it on both PCs. It says that speed in the virtual machine does not count.
 
 **DO NOT Touch / Out of Scope**
 - Do not start Stage 1 work in this ticket.
@@ -637,7 +638,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-015, TASK-013
 - **Objective:** Build the frame around every screen.
-- **Spec References:** DEC-07, DEC-14, UI-47, UI_GUIDE.md section 2, REQ-74
+- **Spec References:** DEC-07, DEC-14, DEC-20, UI-47, UI_GUIDE.md section 2, REQ-74
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
@@ -646,7 +647,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
-2. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001.
+2. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window is 1080 x 560 (DEC-20).
 3. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
 4. Allow one running copy. A second start brings the first to the front.
 5. Catch every unexpected error, log it with a short number, and show UI-47.

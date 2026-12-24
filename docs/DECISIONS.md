@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 24 December 2026, with DEC-19
+**Last updated:** 24 December 2026, with DEC-20
 
 ## Confirmed answers: Batch 1
 
@@ -238,6 +238,13 @@ Requested by the Product Owner, 24 December 2026. It replaces copying files and 
 - **Phone alert:** `.github/workflows/needs-user.yml` mentions the Product Owner on each such Issue. This is needed because every Claude posts under the Product Owner's own account, and GitHub does not alert people about their own posts.
 - **Answers:** the Product Owner answers in the Claude tab that asked, because on GitHub nobody can tell their comment from one a Claude wrote. That Claude then writes the answer on the Issue and closes it. Lasting decisions are added to this file.
 - Never put passwords, keys or real student details in an Issue, pull request or comment.
+
+### DEC-20: Small windows, and who checks TEST-014
+Technical decisions by the Senior Developer, 24 December 2026, answering the QA Tester's questions on TASK-004.
+- **Smallest window:** 1080 x 560 units, not 1200 x 680. The old size could not fit a 1366 x 768 screen at 125% scaling.
+- **Payment buttons:** at least 120 wide at 1366 x 720. At least 100 wide at 125% scaling and in smaller windows. They always stay on one row.
+- **TEST-014:** the automatic pictures and layout check on GitHub's Windows machine are enough for TASK-004 to pass. A person must still look on both real test PCs before TASK-008, the Stage 0 gate, can pass. The same applies to High Contrast, the keyboard and the window buttons.
+- **P3 bugs** from TASK-004 are fixed in its own pull request, because later screens copy this one.
 
 ## Fee rules requested in the Batch 2 review
 
