@@ -68,7 +68,7 @@ internal static class SectionsCheck
             var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), width, height);
             var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
 
-            foreach (var tab in new[] { 0, 1, 2, 3, 4, 5 })
+            foreach (var tab in new[] { 0, 1, 2, 3, 4, 5, 6 })
             {
                 tabs.SelectedIndex = tab;
                 window.UpdateLayout();
@@ -187,7 +187,7 @@ internal static class SectionsCheck
         box.Close();
 
         // Security: a bad number is refused and stays typed.
-        var security = Choose<SecuritySection>(window, page, tabs, 4);
+        var security = Choose<SecuritySection>(window, page, tabs, 5);
         var minutes = Named<TextBox>(security, "Minutes");
         minutes.Text = "90";
         Wait(security.SaveAsync());
@@ -210,20 +210,45 @@ internal static class SectionsCheck
         Named<TextBox>(calendar, "HolidayName").Text = "Diwali";
         Named<DatePicker>(calendar, "From").SelectedDate = new DateTime(2026, 11, 8);
         office.Marked = true;
-        calendar.Confirm = _ => false;
+        var holiday = Named<TextBox>(calendar, "HolidayName");
+        var first = Named<DatePicker>(calendar, "From");
+        var on = false;
+        calendar.Confirm = _ =>
+        {
+            on |= holiday.IsEnabled || first.IsEnabled;
+            return false;
+        };
         var add = Named<Button>(calendar, "AddHoliday");
+        holiday.Focus();
         ShellCheck.Click(add);
         SettingsCheck.Until(() => add.IsEnabled);
+
+        // DEC-52: nothing can be typed while the holiday is saved, and the keyboard comes back.
+        if (on || !holiday.IsEnabled || FocusManager.GetFocusedElement(window) != holiday)
+        {
+            yield return "The holiday boxes were not off during Add holiday, or the keyboard did not come back";
+        }
+
+        add.Focus();
 
         if (office.Holidays.Count != 0 || !calendar.HasUnsavedWork)
         {
             yield return "A holiday over marked days was added without a yes";
         }
 
-        calendar.Confirm = _ => true;
+        calendar.Confirm = _ =>
+        {
+            on |= holiday.IsEnabled || first.IsEnabled;
+            return true;
+        };
         ShellCheck.Click(add);
         SettingsCheck.Until(() => office.Holidays.Count == 1 && add.IsEnabled && !calendar.HasUnsavedWork);
         window.UpdateLayout();
+
+        if (on || FocusManager.GetFocusedElement(window) != add)
+        {
+            yield return "The holiday boxes were on while a holiday was added, or Add holiday lost the keyboard";
+        }
 
         if (!SettingsCheck.Words(calendar).Contains("Diwali  ·  08/11/2026  ·  Students and staff"))
         {
@@ -238,18 +263,19 @@ internal static class SectionsCheck
         // A holiday can be corrected.
         ShellCheck.Click(Buttons(calendar, "Edit")[0]);
         Named<TextBox>(calendar, "HolidayName").Text = "Deepavali";
+        on = false;
         ShellCheck.Click(add);
         SettingsCheck.Until(() => office.Holidays[0].Name == "Deepavali" && add.IsEnabled && !calendar.HasUnsavedWork);
         window.UpdateLayout();
 
-        if (office.Holidays is not [{ Name: "Deepavali" }] || add.Content as string != "Add holiday")
+        if (on || office.Holidays is not [{ Name: "Deepavali" }] || add.Content as string != "Add holiday")
         {
             yield return "A holiday was not corrected";
         }
 
         // Printing: a printer that has gone is asked for again.
         office.Here = new PcSettings("Old printer", ReceiptLayout.Thermal);
-        var printing = Choose<PrintingSection>(window, page, tabs, 5);
+        var printing = Choose<PrintingSection>(window, page, tabs, 6);
         var printers = Named<ComboBox>(printing, "Printer");
 
         if (printing.Problem != PrintingSection.ChooseAgain || printers.SelectedItem is not null)
@@ -473,6 +499,13 @@ internal static class SectionsCheck
             ["security.attendance_edit_days"] = "7",
             ["calendar.weekly_off_days"] = "7",
             ["print.receipt_hindi"] = "OFF",
+            ["fees.fine_type"] = "NONE",
+            ["fees.fine_amount_paise"] = "0",
+            ["fees.fine_grace_days"] = "0",
+            ["fees.fine_max_paise"] = "0",
+            ["fees.mid_year_joiner"] = "FROM_JOINING_MONTH",
+            ["fees.accountant_limit_paise"] = "0",
+            ["fees.bounce_charge_paise"] = "0",
         };
 
         public SchoolProfile School { get; private set; } =
@@ -528,6 +561,11 @@ internal static class SectionsCheck
 
         public Result Change(long id, long version, NewHoliday holiday, bool marksConfirmed, CurrentUser user)
         {
+            if (Marked && !marksConfirmed)
+            {
+                return Result.Failure(new AppError(AppErrorKind.Rule, AddHolidayAction.MarksThere));
+            }
+
             Holidays[0] = Holidays[0] with { Name = holiday.Name, From = holiday.From, To = holiday.To, AppliesTo = holiday.AppliesTo };
             return Result.Success();
         }
