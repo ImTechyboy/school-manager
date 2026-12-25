@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
@@ -27,18 +26,9 @@ public sealed record UserLine(UserRow Row)
     public StatusKind Kind => Row.IsActive ? StatusKind.Success : StatusKind.Neutral;
 }
 
-/// <summary>A line of a drop-down list.</summary>
-public sealed record Pick<T>(T Value, string Name)
-{
-    public override string ToString() => Name;
-}
-
 /// <summary>UI-43: the list of users, and a drawer to add or change one. The rules are in the actions.</summary>
 public partial class UsersSection : UserControl, IUnsavedWork
 {
-    private const double SmallestHeight = 300;
-    private const double RoomBelow = 16;
-
     private readonly IUnitOfWorkFactory _work;
     private readonly IClock _clock;
     private readonly CurrentUser _user;
@@ -53,7 +43,6 @@ public partial class UsersSection : UserControl, IUnsavedWork
     private UserRow? _editing;
     private UserDetails? _asOpened;
     private Window? _window;
-    private ScrollViewer? _scroll;
     private bool _filling;
     private bool _busy;
     private bool _toAddButton;
@@ -85,6 +74,7 @@ public partial class UsersSection : UserControl, IUnsavedWork
         PersonName.LostKeyboardFocus += (_, _) => Left(PersonName, NameField, UserRules.NoName);
         Username.LostKeyboardFocus += (_, _) => Left(Username, UsernameField, UserRules.NoUsername);
 
+        PageRoom.Fill(this);
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -107,35 +97,15 @@ public partial class UsersSection : UserControl, IUnsavedWork
             _window.PreviewKeyDown += OnWindowKey;
         }
 
-        _scroll = Above<ScrollViewer>(this);
-        LayoutUpdated += OnLayout;
         await LoadAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        LayoutUpdated -= OnLayout;
-
         if (_window is not null)
         {
             _window.PreviewKeyDown -= OnWindowKey;
             _window = null;
-        }
-    }
-
-    // As high as the room on the page, so the table's headings and the drawer's buttons stay in view.
-    private void OnLayout(object? sender, EventArgs e)
-    {
-        if (_scroll is not { Content: UIElement content } || !IsVisible || !content.IsAncestorOf(this))
-        {
-            return;
-        }
-
-        var height = Math.Max(SmallestHeight, _scroll.ViewportHeight - TranslatePoint(default, content).Y - RoomBelow);
-
-        if (double.IsNaN(Height) || Math.Abs(Height - height) > 1)
-        {
-            Height = height;
         }
     }
 
@@ -548,17 +518,4 @@ public partial class UsersSection : UserControl, IUnsavedWork
     private static Style Look(string name) => (Style)System.Windows.Application.Current.FindResource(name);
 
     private static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
-
-    private static T? Above<T>(DependencyObject from)
-        where T : DependencyObject
-    {
-        var at = VisualTreeHelper.GetParent(from);
-
-        while (at is not null and not T)
-        {
-            at = VisualTreeHelper.GetParent(at);
-        }
-
-        return at as T;
-    }
 }

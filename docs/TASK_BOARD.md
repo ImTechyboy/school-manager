@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 243 tests, in 4 stages.
+**Size:** 79 tickets and 245 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 163 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 165 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -84,7 +84,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | Done |
-| TASK-026 | Discounts | 1 | P0 | TASK-025 | Doing |
+| TASK-026 | Discounts | 1 | P0 | TASK-025 | Done |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | Doing |
 | TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
 | TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Done |
@@ -98,8 +98,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | To do |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
-| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Doing |
-| TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | To do |
+| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
+| TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Doing |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | To do |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | To do |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
@@ -1159,7 +1159,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-028, TASK-026, TASK-027
 - **Objective:** Save one payment completely, or not at all.
-- **Spec References:** DEC-39, DEC-66, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
+- **Spec References:** DEC-39, DEC-66, DEC-69, DEC-70, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs, ConfirmClockAction.cs
@@ -1173,6 +1173,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. Save the exact lines and the print snapshot.
 5. Keep the override's approver and reason, and add a history row.
 6. Refuse to save while the clock is earlier than the last record, as in RULE-23. `ConfirmClockAction` is for the principal only and uses the permission to change settings marked P. The start check and this check share one rule (DEC-39).
+7. Add the two tests of BUG-157 from the last QA verdict on PR 35 (DEC-69).
+8. Follow DEC-70 for the receipt date, both kinds of year, the balance, future months, GST in the lines and a repeated request with other details.
 
 **DO NOT Touch / Out of Scope**
 - No printing and no screen.
@@ -1184,7 +1186,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Two PCs or windows paying for the same student, fees changed after the screen opened, a power cut at any step, receipt number 10000.
 
-**Required Tests / Verification for Tester Agent:** TEST-222, TEST-241, TEST-082, TEST-083, TEST-084, TEST-085
+**Required Tests / Verification for Tester Agent:** TEST-222, TEST-241, TEST-244, TEST-082, TEST-083, TEST-084, TEST-085
 
 ### TASK-031 — Real receipts on A4 and 80mm
 
@@ -1220,15 +1222,17 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-031, TASK-029, TASK-015
 - **Objective:** Build the screen that clerks use most.
-- **Spec References:** DEC-39, UI-14, RULE-01, RULE-22, RULE-23, REQ-08, REQ-72, REQ-76
+- **Spec References:** DEC-39, DEC-70, DEC-71, UI-10, UI-11, UI-12, UI-14, RULE-01, RULE-22, RULE-23, REQ-08, REQ-72, REQ-76
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI14_CollectFee/
 
 **Detailed Implementation Instructions**
 1. Follow the UI-14 wireframe, sizes, messages and tab order exactly.
-2. Update the split and the white receipt preview as the amount is typed, without freezing.
-3. After saving, print, show the receipt number, and offer **Print again** and **Next student**.
+2. Add **Change date** for the principal, with a reason (DEC-70).
+3. Update the split and the white receipt preview as the amount is typed, without freezing.
+4. After saving, print, show the receipt number, and offer **Print again** and **Next student**.
+5. Add **Collect fee** to the student drawer, the Fees tab and the page after an admission, for the principal and the accountant (DEC-71).
 
 **DO NOT Touch / Out of Scope**
 - The override comes in the next ticket. Show its locked button.
@@ -1465,7 +1469,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-040, TASK-026
 - **Objective:** Admit a student and create their fees in one step.
-- **Spec References:** DEC-51, RULE-44, UI-12, REQ-20, REQ-22, RULE-17, RULE-24, RULE-36
+- **Spec References:** DEC-51, DEC-71, RULE-44, UI-12, REQ-20, REQ-22, RULE-17, RULE-24, RULE-36
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI12_Admission
@@ -1474,18 +1478,19 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Build the four cards of UI-12, with the duplicate warning and sibling suggestions.
-2. Show the year's fees before saving, using the same code that creates them.
+2. Show the year's fees before saving, using the same code that creates them. All three roles of the page see this card (DEC-71).
 3. Refuse a phone number that starts with 0 after cleaning, and clean the file names of added documents as in RULE-44 (DEC-51).
+4. Add the **New admission** button to the Students page.
 
 **DO NOT Touch / Out of Scope**
-- The bus stop box appears in Stage 3.
+- The **Collect fee** button comes in TASK-032. The bus stop box appears in Stage 3.
 
 **Acceptance Criteria**
 - [ ] A student is admitted with only the required fields.
 - [ ] Closing with unsaved work asks first.
 
 **Edge Cases to Handle**
-- A full or missing section, no fee plan for the class (warn), and a photo in the wrong format.
+- A class without a section, no fee plan for the class (warn), and a photo in the wrong format.
 
 **Required Tests / Verification for Tester Agent:** TEST-233, TEST-112, TEST-113
 
@@ -1494,7 +1499,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-041
 - **Objective:** Bring in an existing school's students with clear checks.
-- **Spec References:** DEC-61, UI-13, REQ-21, RULE-26, RULE-36, TBL-10
+- **Spec References:** DEC-71, DEC-61, UI-13, REQ-21, RULE-26, RULE-36, TBL-10
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Students/ImportStudentsAction.cs, ImportCheck.cs
@@ -1505,6 +1510,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Make the template with headings, an example row and pick lists for class and gender.
 2. Check every row first. Save all good rows in one transaction.
 3. Include admission number, parents, phones and previous dues. Say in the template that previous dues means everything unpaid before the "Fees start from" month (RULE-26, DEC-32).
+4. Add the **Import** button to the Students page (DEC-71).
 
 **DO NOT Touch / Out of Scope**
 - Do not guess wrong values. Report them.
@@ -1577,7 +1583,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-039, TASK-037
 - **Objective:** Build the report page and the first group of reports.
-- **Spec References:** UI-40, REQ-31, REQ-42, REQ-75, RULE-03, DEC-05, RULE-20
+- **Spec References:** DEC-71, UI-10, UI-16, UI-40, REQ-31, REQ-42, REQ-75, RULE-03, DEC-05, RULE-20
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI40_Reports
@@ -1588,6 +1594,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build one table report layout and use it for all lists, with repeated headings, page numbers and totals.
 2. Add every report in the Fees, Money and Students groups of UI-40.
 3. Let money reports use the financial year or the school year, and print which one was used.
+4. Add **Excel** and **Print** to the Students, Receipts and Expenses lists, for roles that may export (DEC-71).
 
 **DO NOT Touch / Out of Scope**
 - No custom report builder.
@@ -1598,7 +1605,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - No rows, 3,000 rows, Hindi names, and a period across 31 March.
 
-**Required Tests / Verification for Tester Agent:** TEST-121, TEST-122
+**Required Tests / Verification for Tester Agent:** TEST-245, TEST-121, TEST-122
 
 ### TASK-046 — History page
 
