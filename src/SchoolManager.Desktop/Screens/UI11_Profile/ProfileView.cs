@@ -54,7 +54,8 @@ public sealed class ProfileView : UserControl, IUnsavedWork
     private bool _stale;
     private bool _filling;
 
-    public ProfileView(StudentParts parts, CurrentUser user, long studentId)
+    /// <param name="backText">Names the page that is behind this one.</param>
+    public ProfileView(StudentParts parts, CurrentUser user, long studentId, string backText = "Back to students")
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(user);
@@ -69,7 +70,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             EditButton.IsEnabled = false;
         }
 
-        var toList = FormParts.Button("Back to students", "QuietButton", GoBack);
+        var toList = FormParts.Button(backText, "QuietButton", GoBack);
         toList.Name = "ToList";
         _change = Opener("Change section", "SecondButton", () => new SectionForm(_parts, _user, _profile!, _sections));
         _change.Name = "ChangeSection";

@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 246 tests, in 4 stages.
+**Size:** 79 tickets and 247 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 166 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 167 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -99,8 +99,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
 | TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
-| TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Doing |
-| TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | To do |
+| TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
+| TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Doing |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | To do |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
@@ -1368,7 +1368,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Printing/Reports/ExcelExport.cs
 
 **Detailed Implementation Instructions**
-1. Load the list in the background, using `v_student_dues`, with today's late fines added by `WorkOut`. The view shows a saved fine as it was saved (DEC-73).
+1. Load the list in the background, using `v_student_dues`, with today's late fines added by `LateFineRepository.WorkOut`. The view shows a saved fine as it was saved (DEC-73).
 2. Print 3 reminder slips on a page, and save the phone list as Excel.
 3. Build `ExcelExport` once for all lists, with the safe text rule in RULE-20.
 
@@ -1500,7 +1500,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-041
 - **Objective:** Bring in an existing school's students with clear checks.
-- **Spec References:** DEC-71, DEC-61, UI-13, REQ-21, RULE-26, RULE-36, TBL-10
+- **Spec References:** DEC-71, DEC-74, DEC-61, UI-13, REQ-21, RULE-26, RULE-36, TBL-10
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Students/ImportStudentsAction.cs, ImportCheck.cs
@@ -1512,6 +1512,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Check every row first. Save all good rows in one transaction.
 3. Include admission number, parents, phones and previous dues. Say in the template that previous dues means everything unpaid before the "Fees start from" month (RULE-26, DEC-32).
 4. Add the **Import** button to the Students page (DEC-71).
+5. First, in its own commit, fix BUG-159, BUG-161, BUG-163 and BUG-165 from the QA verdict on PR 37, each with its test. Ctrl+N works from one shared place (DEC-74).
+6. After the import, new admission numbers go on after the highest imported number that has only digits. The check page shows the next number (DEC-74). Add a test.
 
 **DO NOT Touch / Out of Scope**
 - Do not guess wrong values. Report them.
@@ -1761,7 +1763,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
-- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, DEC-50, DEC-58, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, DEC-50, DEC-58, DEC-74, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 
 **Files to Create / Modify**
 - docs/stage1-report.md
@@ -1787,7 +1789,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Test with two scaling settings, both themes, and both Windows versions.
 - Maximise the window on a second screen that is larger than the main one.
 
-**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-192, TEST-216, TEST-221, TEST-232, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
+**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-192, TEST-216, TEST-221, TEST-232, TEST-247, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
 
 ## Stage 2: Attendance, exams and certificates
 

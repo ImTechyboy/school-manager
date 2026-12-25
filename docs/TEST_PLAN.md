@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 246 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 247 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -11,7 +11,7 @@
 | Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 115 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 47 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -313,6 +313,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-216 | TASK-051 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
 | TEST-221 | TASK-051 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged or renamed | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
 | TEST-232 | TASK-051 | Windows | With a made-up school, do the 8 steps for a real PC in the Handoff Report of PR 27: start and first login, start switches, a PC with no school, the idle lock, another user, the reset code with printing, another Windows user, and a search of the logs | Each step works as the report says, and no password, PIN or code is found |
+| TEST-247 | TASK-051 | Windows | On a real PC with a made-up school, admit one student with a photo and a phone that another student has. Close the app, open it again and look at the profile | The duplicate or sister is shown, the fees shown before saving are the ones on the Fees tab, and the photo is there |
 | TEST-020 | TASK-051 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-023 | TASK-051 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then press "Check after restart" before "Keep saving" after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
 | TEST-025 | TASK-051 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |

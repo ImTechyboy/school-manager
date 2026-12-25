@@ -18,8 +18,8 @@ using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Gallery;
 
-/// <summary>The checks of TASK-040: UI-10 and UI-11, on made-up students.</summary>
-internal static class StudentsCheck
+/// <summary>The checks of TASK-040 and TASK-041: UI-10, UI-11 and UI-12, on made-up students.</summary>
+internal static partial class StudentsCheck
 {
     private static readonly DateOnly Today = new(2026, 12, 24);
 
@@ -41,6 +41,7 @@ internal static class StudentsCheck
         problems.AddRange(OptOuts(themes));
         problems.AddRange(Discounts(themes, folder));
         problems.AddRange(Documents(themes, folder));
+        problems.AddRange(Admissions(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -157,7 +158,7 @@ internal static class StudentsCheck
         Until(() => page.Profile is null);
         Settle(window);
 
-        if (page.Profile is not null || page.MainButton is not null || box.Text != "asha" || !Names(page).SequenceEqual(["Asha Rao"])
+        if (page.Profile is not null || page.MainButton is not { Content: "New admission" } || box.Text != "asha" || !Names(page).SequenceEqual(["Asha Rao"])
             || FocusManager.GetFocusedElement(window) is not DataGridCell)
         {
             yield return "Back to students does not come back to the same row of the same list";
@@ -860,7 +861,7 @@ internal static class StudentsCheck
     }
 
     /// <summary>The students in memory. It stands in for the data, which the Gallery does not use.</summary>
-    private sealed class School : IStudentQueries, IStudentStore, IStudentMoves, IChargeStore, IDiscountStore, IClock
+    private sealed partial class School : IStudentQueries, IStudentStore, IStudentMoves, IChargeStore, IDiscountStore, IClock
     {
         public static readonly byte[] Picture = Draw();
 
@@ -869,6 +870,10 @@ internal static class StudentsCheck
             new(1, 1, null, "Class 1", "Class 1", "A", true, [new(71, "Sanskrit")]),
             new(2, 1, null, "Class 1", "Class 1", "B", true, [new(71, "Sanskrit")]),
             new(3, 2, null, "Class 2", "Class 2", "A", true, [new(81, "French")]),
+            new(4, 11, 1, "Class 11", "Class 11 Science", "A", true, []),
+            new(5, 11, 2, "Class 11", "Class 11 Commerce", "A", true, []),
+            new(6, 11, 2, "Class 11", "Class 11 Commerce", "B", true, []),
+            new(7, 12, null, "Class 12", "Class 12", "A", false, []),
         ];
 
         private readonly List<StudentDocument> _documents =
@@ -1010,14 +1015,7 @@ internal static class StudentsCheck
                 save, [new("December 2026", new DateOnly(2026, 12, 10), Rupees(900), Rupees(1000))], Rupees(5000), Rupees(5100)));
         }
 
-        public Result<AdmitOutcome> Admit(Admission admission, bool continueAnyway, CurrentUser user) => throw new NotSupportedException();
-
         public Result<StudentRecord> Read(long studentId) => throw new NotSupportedException();
-
-        public Result<IReadOnlyList<Duplicate>> FindDuplicates(DuplicateSearch search) => throw new NotSupportedException();
-
-        public Result<IReadOnlyList<StudentSummary>> FindByParentPhone(IReadOnlyList<string> phoneDigits, long? exceptStudentId) =>
-            throw new NotSupportedException();
 
         public Result<FeesMade> Create(long? studentId, CurrentUser user) => throw new NotSupportedException();
 

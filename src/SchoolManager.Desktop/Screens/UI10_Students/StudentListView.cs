@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Domain.Amounts;
@@ -105,6 +106,15 @@ public sealed class StudentListView : UserControl
         _side.Name = "Side";
         _side.Buttons = _open;
 
+        if (RolePermissions.For(user.Role, AdmitStudentAction.Permission) == Grant.Yes)
+        {
+            AdmitButton = FormParts.Button("New admission", "MainButton", AskAdmission);
+            AdmitButton.Name = "NewAdmission";
+            var first = FormParts.Button("Add student", "MainButton", AskAdmission);
+            first.Name = "AddStudent";
+            _list.EmptyActions = first;
+        }
+
         var page = new Grid();
         page.Children.Add(_list);
         page.Children.Add(_side);
@@ -135,9 +145,16 @@ public sealed class StudentListView : UserControl
 
     public event EventHandler<long>? ProfileAsked;
 
-    /// <summary>Back from a profile: the same page of the same list, with what changed.</summary>
-    public async Task ReturnAsync()
+    public event EventHandler? AdmissionAsked;
+
+    /// <summary>The page's main button. Null for a role that may not admit students.</summary>
+    public Button? AdmitButton { get; }
+
+    /// <summary>Back from another page: the same page of the same list, with what changed.</summary>
+    /// <param name="shown">The student to go to. Null for the one that was opened from here.</param>
+    public async Task ReturnAsync(long? shown = null)
     {
+        _shown = shown ?? _shown;
         var page = _rows.Page;
         await SearchAsync(page);
 
@@ -349,6 +366,12 @@ public sealed class StudentListView : UserControl
             ("Phone", main?.Phone),
             ("Left on", profile.LeftOn is { } left ? IndianFormat.Date(left) : null));
         return fields;
+    }
+
+    private void AskAdmission()
+    {
+        _side.IsOpen = false;
+        AdmissionAsked?.Invoke(this, EventArgs.Empty);
     }
 
     private void OpenProfile()

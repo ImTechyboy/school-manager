@@ -1,8 +1,8 @@
 namespace SchoolManager.Domain.Students;
 
 /// <summary>
-/// RULE-36 and DEC-50: a phone number is 10 digits after removing spaces, dashes, dots, brackets, +91 (or
-/// 91 in front of 10 digits) and a leading 0.
+/// RULE-36, DEC-50 and DEC-51: a phone number is 10 digits after removing spaces, dashes, dots, brackets, +91
+/// (or 91 in front of 10 digits) and a leading 0. The 10 digits do not start with 0.
 /// </summary>
 public static class PhoneNumber
 {
@@ -19,13 +19,14 @@ public static class PhoneNumber
             rest = rest[2..];
         }
 
-        // A 0 in front is never one of the 10 digits, so a number with one digit forgotten is refused.
+        // A 0 in front is never one of the 10 digits, so a number with one digit forgotten is refused. Only
+        // one is taken off: with two, a digit is missing.
         if (rest.StartsWith('0'))
         {
             rest = rest[1..];
         }
 
-        var good = rest.Length == 10 && rest.All(char.IsAsciiDigit);
+        var good = rest.Length == 10 && rest[0] != '0' && rest.All(char.IsAsciiDigit);
         digits = good ? rest : "";
         return good;
     }
