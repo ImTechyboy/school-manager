@@ -1,7 +1,54 @@
 <Window x:Class="SchoolManager.Desktop.Shell.ShellWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="School Manager"
-        Width="1280"
-        Height="720"
-        WindowStartupLocation="CenterScreen" />
+        xmlns:shell="clr-namespace:SchoolManager.Desktop.Shell"
+        xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+        Title="School Manager" MinWidth="1080" MinHeight="560" Width="1366" Height="720"
+        Background="{DynamicResource Background}" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Grid x:Name="Root" Background="{DynamicResource Background}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <shell:TopBar x:Name="Bar" Grid.ColumnSpan="2" />
+        <shell:Sidebar x:Name="Rail" Grid.Row="1" />
+
+        <DockPanel Grid.Row="1" Grid.Column="1">
+            <Border DockPanel.Dock="Top" Height="52" Padding="16,0">
+                <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" />
+            </Border>
+            <Border DockPanel.Dock="Bottom" Height="60" Padding="16,0" Background="{DynamicResource Surface}"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                <TextBlock x:Name="StatusLine" Style="{DynamicResource Label}" />
+            </Border>
+            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <DockPanel Margin="16,0,16,16">
+                    <common:MessageBar x:Name="Notice" DockPanel.Dock="Top" Kind="Problem" />
+                    <ContentControl x:Name="Page" IsTabStop="False" />
+                </DockPanel>
+            </ScrollViewer>
+        </DockPanel>
+
+        <!-- In a narrow window the menu lies over the page (DEC-21). A click beside it closes it. -->
+        <Grid x:Name="Over" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed">
+            <Border x:Name="Outside" Background="Transparent" />
+            <shell:Sidebar x:Name="Menu" HorizontalAlignment="Left" KeyboardNavigation.TabNavigation="Cycle"
+                           KeyboardNavigation.ControlTabNavigation="Cycle" />
+        </Grid>
+
+        <Border x:Name="Wait" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="{DynamicResource Background}"
+                Visibility="Collapsed">
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Making today's backup. Please wait."
+                       HorizontalAlignment="Center" />
+        </Border>
+    </Grid>
+</Window>

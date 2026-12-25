@@ -14,7 +14,9 @@ public sealed class DailyData(DbConnectionFactory database, BackupReader reader,
 
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
 
-    public Result<bool> UndoUnfinishedRestore()
+    public Result<bool> UndoUnfinishedRestore() => Undo(reader);
+
+    internal static Result<bool> Undo(BackupReader reader)
     {
         try
         {
@@ -112,6 +114,7 @@ public sealed class DailyData(DbConnectionFactory database, BackupReader reader,
         {
             DatabaseProblem.FileMissing or DatabaseProblem.FolderMissing => DataFault.Missing,
             DatabaseProblem.Damaged or DatabaseProblem.NotADatabase => DataFault.Damaged,
+            DatabaseProblem.CouldNotUnlock => DataFault.NotUnlocked,
             _ => DataFault.Other,
         });
 

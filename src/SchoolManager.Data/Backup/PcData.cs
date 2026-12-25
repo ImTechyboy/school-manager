@@ -1,0 +1,169 @@
+using Dapper;
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Common;
+using SchoolManager.Data.Connection;
+using SchoolManager.Data.Keys;
+
+namespace SchoolManager.Data.Backup;
+
+/// <summary>
+/// This PC's data as the app meets it at a start. The key is read only after an unfinished restore
+/// has been undone, because a cut-off restore may have changed the key files (DEC-36).
+/// </summary>
+public sealed class PcData(SchoolFiles files, IKeyProtector protector, string appVersion, IClock clock)
+    : IDailyData, IBackups, IUserChoices, IDisposable
+{
+    private DataKey? _key;
+    private DbConnectionFactory? _database;
+    private DailyData? _daily;
+    private BackupStore? _store;
+
+    // New only if the folders can be read and hold neither the data nor any saved key: a PC with a
+    // key but no data has lost its data (DEC-33, BUG-079).
+    public bool IsNewPc() =>
+        HoldsNone(DataFolder, Path.GetFileName(files.DatabasePath)) && HoldsNone(files.KeysFolder, "*.json");
+
+    private string DataFolder => Path.GetDirectoryName(files.DatabasePath)!;
+
+    // A folder that is not there holds nothing. One that may not be read is not known to be empty.
+    private static bool HoldsNone(string folder, string pattern)
+    {
+        try
+        {
+            return !Directory.EnumerateFiles(folder, pattern).Any();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private bool DataFolderCanBeRead()
+    {
+        try
+        {
+            _ = Directory.EnumerateFiles(DataFolder).Any();
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    public Result<bool> UndoUnfinishedRestore() => DailyData.Undo(Reader(currentKey: null));
+
+    public Result QuickCheck()
+    {
+        if (!File.Exists(files.DatabasePath))
+        {
+            // Data that may not be read only looks missing, so no restore is offered for it.
+            if (!DataFolderCanBeRead())
+            {
+                return Failed(new DatabaseException(DatabaseProblem.CouldNotOpen).Message, DataFault.Other);
+            }
+
+            var missing = Directory.Exists(Path.GetDirectoryName(files.DatabasePath))
+                ? DatabaseProblem.FileMissing
+                : DatabaseProblem.FolderMissing;
+
+            return Failed(new DatabaseException(missing).Message, DataFault.Missing);
+        }
+
+        if (_daily is null)
+        {
+            var keys = new KeyStore(files.KeysFolder, protector);
+
+            try
+            {
+                _key = keys.OpenForWindowsUser();
+            }
+            catch (KeyException error)
+            {
+                return Failed(error.Message, DataFault.NotUnlocked);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                return Failed(new DatabaseException(DatabaseProblem.CouldNotOpen).Message, DataFault.Other);
+            }
+
+            _database = new DbConnectionFactory(files.DatabasePath, _key);
+            var reader = Reader(_key);
+            _daily = new DailyData(_database, reader, clock);
+            _store = new BackupStore(_database, new BackupWriter(keys, _key, appVersion, clock), reader);
+        }
+
+        return _daily.QuickCheck();
+    }
+
+    public Result<BackupFacts> Read() => Opened(_daily).Read();
+
+    public Result<bool> FullCheckIfDue(DateTimeOffset now) => Opened(_daily).FullCheckIfDue(now);
+
+    public Result<BackupInfo> Make(BackupKind kind, string folder, CurrentUser user) =>
+        Opened(_store).Make(kind, folder, user);
+
+    public Result<IOpenedBackup> Open(string file, string secret, CurrentUser user) =>
+        Opened(_store).Open(file, secret, user);
+
+    public Result Restore(IOpenedBackup backup, CurrentUser user) => Opened(_store).Restore(backup, user);
+
+    public UserChoices Read(long userId)
+    {
+        var plain = new UserChoices(Dark: false, SidebarFolded: false);
+
+        if (_database is null)
+        {
+            return plain;
+        }
+
+        var read = DatabaseGuard.Run(() =>
+        {
+            using var connection = _database.Open();
+            var row = connection.QuerySingleOrDefault<(string? Theme, long Folded)>(
+                "SELECT theme, sidebar_folded FROM app_user WHERE id = @userId;", new { userId });
+
+            return Result.Success(new UserChoices(row.Theme == "DARK", row.Folded == 1));
+        });
+
+        return read.IsSuccess ? read.Value : plain;
+    }
+
+    public Result Save(long userId, UserChoices choices)
+    {
+        ArgumentNullException.ThrowIfNull(choices);
+
+        if (_database is null)
+        {
+            return Result.Success();
+        }
+
+        return DatabaseGuard.Run(() =>
+        {
+            using var connection = _database.Open();
+            connection.Execute(
+                "UPDATE app_user SET theme = @theme, sidebar_folded = @folded WHERE id = @userId;",
+                new { theme = choices.Dark ? "DARK" : "LIGHT", folded = choices.SidebarFolded ? 1 : 0, userId });
+
+            return Result.Success(true);
+        });
+    }
+
+    public void Dispose() => _key?.Dispose();
+
+    private BackupReader Reader(DataKey? currentKey) => new(files, protector, currentKey, appVersion, clock);
+
+    private static QuickCheckFailure Failed(string message, DataFault fault) =>
+        new(new AppError(AppErrorKind.Outside, message), fault);
+
+    private static T Opened<T>(T? part)
+        where T : class => part ?? throw new InvalidOperationException("The data has not been opened.");
+}

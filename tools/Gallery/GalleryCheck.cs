@@ -69,6 +69,7 @@ internal static class GalleryCheck
             problems.AddRange(MoneyBoxCheck.Run(page));
             window.Close();
             problems.AddRange(PageCheck.Run(themes, folder));
+            problems.AddRange(ShellCheck.Run(themes, folder));
         }
         catch (Exception error)
         {

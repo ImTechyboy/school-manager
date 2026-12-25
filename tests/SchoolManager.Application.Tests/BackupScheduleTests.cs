@@ -151,10 +151,64 @@ public sealed class BackupScheduleTests : IDisposable
         Assert.Equal(due, BackupSchedule.Status(facts, start.AddDays(today)).UsbDue);
     }
 
+    // TEST-221: the closing message shows only when there is a backup to make.
+    [Fact]
+    public async Task The_screen_is_told_before_a_backup_and_only_then()
+    {
+        using var runner = new BackupRunner(_schedule, _pc, _pc);
+        var told = 0;
+        _pc.Local = new DateTime(2026, 12, 25, 14, 0, 0);
+
+        Assert.NotNull((await runner.BackUpIfDueAsync(BackupMoment.Closing, () => told++)).Value);
+        Assert.Null((await runner.BackUpIfDueAsync(BackupMoment.Closing, () => told++)).Value);
+
+        Assert.Equal((1, 1), (told, _pc.Tries));
+        Assert.False((await runner.StatusAsync())!.Failed);
+    }
+
     private string[] Dates(string kind) =>
         Directory.GetFiles(_folder, $"*-{kind}.smbackup").Select(path => Path.GetFileName(path).Split('-')[1]).Order().ToArray();
 
     // A clock, the backups and the data's facts in one.
+    // DEC-39: one backup at a time.
+    [Fact]
+    public async Task Two_askers_at_once_make_one_backup()
+    {
+        using var runner = new BackupRunner(_schedule, _pc, _pc);
+        _pc.Local = new DateTime(2026, 12, 25, 14, 0, 0);
+
+        var both = await Task.WhenAll(
+            Enumerable.Range(0, 8).Select(_ => runner.BackUpIfDueAsync(BackupMoment.Closing)));
+
+        Assert.Single(both, made => made.Value is not null);
+        Assert.Equal(1, _pc.Tries);
+    }
+
+    // BUG-075: closing while a backup runs must say "please wait" at once.
+    [Fact]
+    public async Task The_screen_is_told_at_once_while_a_backup_is_running()
+    {
+        using var runner = new BackupRunner(_schedule, _pc, _pc);
+        using var running = new SemaphoreSlim(0);
+        using var finish = new ManualResetEventSlim();
+        _pc.Local = new DateTime(2026, 12, 25, 14, 0, 0);
+        _pc.Making = () =>
+        {
+            running.Release();
+            finish.Wait(TimeSpan.FromSeconds(30));
+        };
+
+        var first = runner.BackUpIfDueAsync(BackupMoment.WhileOpen);
+        Assert.True(await running.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        var told = 0;
+        var closing = runner.BackUpIfDueAsync(BackupMoment.Closing, () => told++);
+
+        Assert.Equal((1, false), (told, closing.IsCompleted));
+        finish.Set();
+        await Task.WhenAll(first, closing);
+        Assert.Equal((1, 1), (told, _pc.Tries));
+    }
+
     private sealed class Fake(string folder) : IClock, IBackups, IDailyData
     {
         private BackupFacts _facts = new("", new TimeOnly(13, 0), 14, 12, 7, null, null, null, null, null, null, false);
@@ -167,6 +221,8 @@ public sealed class BackupScheduleTests : IDisposable
 
         public int Tries { get; private set; }
 
+        public Action? Making { get; set; }
+
         public DateTimeOffset UtcNow => new DateTimeOffset(Local, TimeZoneInfo.Local.GetUtcOffset(Local)).ToUniversalTime();
 
         public DateOnly Today => DateOnly.FromDateTime(Local);
@@ -174,6 +230,7 @@ public sealed class BackupScheduleTests : IDisposable
         public Result<BackupInfo> Make(BackupKind kind, string target, CurrentUser user)
         {
             Tries++;
+            Making?.Invoke();
             _facts = _facts with { LastAttemptAt = UtcNow, LastAttemptFailed = Fails };
 
             if (Fails)

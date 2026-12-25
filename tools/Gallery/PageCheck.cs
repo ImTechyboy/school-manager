@@ -175,9 +175,9 @@ internal static class PageCheck
             yield return $"The drawer is {drawer.ActualWidth:0} wide";
         }
 
-        if (!name.IsKeyboardFocused)
+        if (Cursor(window) != name)
         {
-            yield return $"{theme}: the drawer does not take the cursor to its first box but to {Keyboard.FocusedElement}";
+            yield return $"{theme}: the drawer does not take the cursor to its first box but to {Cursor(window)}";
         }
 
         // The chosen row keeps the theme's colour for chosen things, also while the drawer has the cursor.
