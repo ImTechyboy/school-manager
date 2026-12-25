@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-70 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-71 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -763,6 +763,18 @@ Decided by the Senior Developer, 25 December 2026, answering the Coder before th
 - **The same request id with other details** (student, amount, date, payment type or lines) is refused. The first receipt is not returned.
 - **Wrong clock:** compare with the time of the newest history row, receipt or backup, as the start check does. The time a receipt was saved counts, not its receipt date.
 - There are now 244 tests, with TEST-244.
+
+### DEC-71: New admission details, and Excel and Print of lists
+Decided by the Senior Developer, 25 December 2026, answering the Coder of TASK-041 and the QA Tester on PR 36.
+
+- TASK-040 is Done. PR 36 passed QA and was merged.
+- **Fees card of UI-12:** everyone who can admit a student sees it: the principal, an admin and an admission clerk. It shows only what this class costs for the year. It is a price list for the parent, not money owed. An admin and an admission clerk still see nothing about what any saved student owes or has paid, brothers and sisters included. The action checks the permission to create a student, so the role table does not change.
+- **Address** is an optional box in the Student card.
+- **A section has no limit on students.** No approved rule sets one, so "a full section" is taken out of TASK-041. A class without a section is still handled.
+- **Collect fee** buttons in the student drawer (UI-10), the Fees tab (UI-11) and the success page (UI-12) are added by TASK-032, together with the page they open.
+- **Import** on the Students page is added by TASK-042.
+- **Excel and Print** on the Students, Receipts and Expenses lists had no ticket. TASK-045 adds them, because the Excel file and the table report exist by then. They follow the filters, and show only for roles with O in the role table.
+- There are now 245 tests, with TEST-245.
 
 ## Fee rules requested in the Batch 2 review
 

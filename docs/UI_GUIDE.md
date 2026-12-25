@@ -309,7 +309,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 | Card | Fields |
 |---|---|
-| Student | Full name, Hindi name (optional), date of birth, gender, category, blood group, SRN/APAAR ID, photo (all optional from category on) |
+| Student | Full name, Hindi name (optional), date of birth, gender, category, blood group, address (DEC-71), SRN/APAAR ID, photo (all optional from category on) |
 | Parents | Father, mother or guardian: name, phone, occupation. At least one name and phone. "Main contact" is chosen, and must have a phone |
 | Class | Admission number (filled in), admission date (today), class, section, stream, optional subjects, previous school |
 | Fees | The year's fees for this class, brothers and sisters found by phone, bus stop, first due date |
