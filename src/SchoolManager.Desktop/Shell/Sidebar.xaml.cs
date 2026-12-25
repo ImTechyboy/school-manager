@@ -17,6 +17,9 @@ public partial class Sidebar : UserControl
     /// <summary>The user picked a page.</summary>
     public event EventHandler<PageId>? Chosen;
 
+    /// <summary>The user pressed Lock / Out.</summary>
+    public event EventHandler? LockAsked;
+
     public IEnumerable<Button> Buttons => Upper.Children.OfType<Button>().Concat(Lower.Children.OfType<Button>());
 
     public void Show(IReadOnlyList<MenuItem> items, bool folded, PageId current)
@@ -35,9 +38,8 @@ public partial class Sidebar : UserControl
             (item.Lower ? Lower : Upper).Children.Add(button);
         }
 
-        // Locking comes with login (TASK-017).
         var padlock = Line("Lock / Out", "IconLock", folded);
-        padlock.IsEnabled = false;
+        padlock.Click += (_, _) => LockAsked?.Invoke(this, EventArgs.Empty);
         Lower.Children.Add(padlock);
 
         if (had)
