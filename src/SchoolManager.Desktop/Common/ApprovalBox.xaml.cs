@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 
@@ -56,6 +57,10 @@ public partial class ApprovalBox : Window
         {
             Approve.IsEnabled = true;
         }
+
+        // Windows moves the cursor off a button that was turned off, a moment later. That is let
+        // happen first, or it can take the cursor away from the box chosen below.
+        await Dispatcher.Yield(DispatcherPriority.Background);
 
         if (result.IsSuccess)
         {
