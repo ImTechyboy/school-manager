@@ -104,19 +104,46 @@ public sealed class DataFileMessageTests : IDisposable
         Assert.True(File.Exists(DatabasePath + "-wal"));
     }
 
-    // TEST-194: a folder where SQLite needs a file gives real errors 14 and 10.
-    [Theory]
-    [InlineData("-wal", DatabaseProblem.CouldNotOpen, 14, CouldNotOpen)]
-    [InlineData("-journal", DatabaseProblem.ReadWriteFailed, 10, CouldNotReadOrSave)]
-    public void Errors_14_and_10_have_their_messages(string suffix, DatabaseProblem problem, int code, string message)
+    // TEST-194: a folder where SQLite needs a file gives a real error 14.
+    [Fact]
+    public void Error_14_has_its_message()
     {
         Own.OpenOrCreate().Dispose();
-        Directory.CreateDirectory(DatabasePath + suffix);
+        Directory.CreateDirectory(DatabasePath + "-wal");
 
         var error = Assert.Throws<DatabaseException>(() => Own.Open());
 
-        Assert.Equal((problem, code, message), (error.Problem, error.SqliteErrorCode, error.Message));
+        Assert.Equal(
+            (DatabaseProblem.CouldNotOpen, 14, CouldNotOpen),
+            (error.Problem, error.SqliteErrorCode, error.Message));
         Assert.Null(error.InnerException);
+    }
+
+    // TEST-194: a real error 10. Windows and Linux need different ways to make the disk refuse a read.
+    [Fact]
+    public void Error_10_has_its_message()
+    {
+        FillWithNotes();
+
+        var result = DatabaseGuard.Run(() =>
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                // Another handle locks every page after the first, so reading them fails.
+                using var connection = Own.Open();
+                using var other = new FileStream(DatabasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+                other.Lock(4096, other.Length - 4096);
+                return Result.Success(ReadNotes(connection));
+            }
+
+            // Elsewhere such a lock stops nothing. A folder where the journal would be does.
+            Directory.CreateDirectory(DatabasePath + "-journal");
+            using var blocked = Own.Open();
+            return Result.Success(ReadNotes(blocked));
+        });
+
+        Assert.Equal(CouldNotReadOrSave, result.Error?.Message);
+        Assert.Equal(10, result.Error?.Code);
     }
 
     // TEST-196
@@ -126,15 +153,7 @@ public sealed class DataFileMessageTests : IDisposable
     [InlineData("cut inside a page")]
     public void A_damaged_file_says_so_and_is_kept_as_it_is(string damage)
     {
-        using (var connection = Own.OpenOrCreate())
-        {
-            connection.Execute(
-                """
-                CREATE TABLE note (content BLOB);
-                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
-                INSERT INTO note SELECT randomblob(2000) FROM n;
-                """);
-        }
+        FillWithNotes();
 
         var bytes = File.ReadAllBytes(DatabasePath);
 
@@ -155,10 +174,25 @@ public sealed class DataFileMessageTests : IDisposable
         var result = DatabaseGuard.Run(() =>
         {
             using var connection = Own.Open();
-            return Result.Success(connection.ExecuteScalar<long>("SELECT sum(length(hex(content))) FROM note;"));
+            return Result.Success(ReadNotes(connection));
         });
 
         Assert.Equal(Damaged, result.Error?.Message);
         Assert.Equal(bytes, File.ReadAllBytes(DatabasePath));
     }
+
+    // About 30 pages, so that reading them all goes to the disk.
+    private void FillWithNotes()
+    {
+        using var connection = Own.OpenOrCreate();
+        connection.Execute(
+            """
+            CREATE TABLE note (content BLOB);
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+            INSERT INTO note SELECT randomblob(2000) FROM n;
+            """);
+    }
+
+    private static long ReadNotes(SqliteConnection connection) =>
+        connection.ExecuteScalar<long>("SELECT sum(length(hex(content))) FROM note;");
 }
