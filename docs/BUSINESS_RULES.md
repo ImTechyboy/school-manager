@@ -40,6 +40,10 @@
 - **Transport:** created from the student's stop, one for each month from the start date. The fee is the stop's monthly fee.
 - **Billed** means the due date has arrived, or money has been paid towards it.
 - If the school changes a plan during the year, only unbilled fees change. Billed fees never change.
+- **Limits on a change (DEC-53):** once any student has a fee from a plan, how often it is charged and who pays it are fixed, and its amount cannot be emptied. A new amount or due day changes only due dates after today, and never moves one to today or earlier.
+- **Amounts added during the year (DEC-53):** a student who already has fees gets the new fee only for due dates after today. A student with no fees yet gets everything above.
+- **Class and stream (DEC-53):** a student's fees come from the plan of exactly their section's class and stream. There is no fallback.
+- **Terms (DEC-53):** 2, 3 or 4 equal terms from the first month of the school year, each due in its first month. A ONCE fee is due in the first month of the school year.
 - **Leaving mid-year:** unpaid fees due after the leaving date are cancelled with the reason "Left school". Fees due on or before it stay owed. **[NEW]**
 
 ### RULE-02: Discounts
