@@ -6,11 +6,11 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
-using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI10_Students;
+using SchoolManager.Desktop.Screens.UI19_Discounts;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI11_Profile;
@@ -35,6 +35,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
     private readonly SegmentedChoice _tabs = new() { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 12) };
     private readonly ScrollViewer _body = new() { Focusable = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly Drawer _side = new() { Name = "Side" };
+    private readonly DiscountDrawer? _give;
     private readonly Button _save;
     private readonly Button _copy;
     private readonly Button _change;
@@ -44,6 +45,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
     private StudentProfile? _profile;
     private IReadOnlyList<SectionChoice> _sections = [];
+    private IReadOnlyList<GivenDiscount> _discounts = [];
     private StudentForm? _form;
     private DocumentContent? _viewed;
     private Button? _opener;
@@ -118,6 +120,16 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         var all = new Grid();
         all.Children.Add(page);
         all.Children.Add(_side);
+
+        // The accountant gives discounts up to a limit, and above it the drawer asks the principal.
+        if (RolePermissions.For(_user.Role, AddDiscountAction.Permission) != Grant.No)
+        {
+            _give = new DiscountDrawer(_parts.Discounts, _parts.Approval, _user, _parts.Clock);
+            _give.Given += async (_, _) => await AfterGivingAsync();
+            _give.Side.Closed += (_, _) => AfterClosing();
+            all.Children.Add(_give);
+        }
+
         Content = all;
 
         _tabs.Name = "Tabs";
@@ -139,13 +151,16 @@ public sealed class ProfileView : UserControl, IUnsavedWork
     /// <summary>The page's main button. Null for a role that may not edit students.</summary>
     public Button? EditButton { get; }
 
-    public bool HasUnsavedWork => _busy || ((IUnsavedWork)_side).HasUnsavedWork;
+    public bool HasUnsavedWork => _busy || ((IUnsavedWork)_side).HasUnsavedWork || _give is { HasUnsavedWork: true };
 
     /// <summary>True once the student is on the screen.</summary>
     public bool IsReady => _profile is not null && !_busy;
 
     /// <summary>The form in the open drawer.</summary>
     public StudentForm? Form => _side.IsOpen ? _form : null;
+
+    /// <summary>The drawer that gives a discount. Null for a role that may not.</summary>
+    public DiscountDrawer? Discount => _give;
 
     /// <summary>
     /// The tabs of later stages. Off, so that a school does not see them. Only checks turn it on.
@@ -217,7 +232,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
     private void GoBack()
     {
-        if (!_busy && (!_side.IsOpen || _side.RequestClose()))
+        if (!_busy && CloseDrawers())
         {
             BackAsked?.Invoke(this, EventArgs.Empty);
         }
@@ -272,6 +287,19 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             }
 
             _sections = sections.Value;
+        }
+
+        // Whoever sees the fees also sees who gave which discount.
+        if (_give is not null)
+        {
+            var discounts = await new ReadDiscountsAction(_parts.Discounts).RunAsync(_user, _studentId);
+
+            if (!discounts.IsSuccess)
+            {
+                return discounts;
+            }
+
+            _discounts = discounts.Value;
         }
 
         _profile = read.Value;
@@ -336,7 +364,12 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             "Details" => new DetailsTab(student),
             "Fees" => new FeesTab(
                 student, _parts.Clock.Today, May(OptOutAction.Permission) && student.Status == StudentStatus.Active,
-                button => Open(button, new OptOutForm(_parts, _user, student)), UndoOptOutAsync),
+                button => Open(button, new OptOutForm(_parts, _user, student)), UndoOptOutAsync,
+                _give is null ? null : new DiscountButtons(
+                    _discounts,
+                    May(CancelDiscountAction.Permission),
+                    async button => await GiveAsync(button),
+                    (button, discount, cancel) => Open(button, new DiscountEndForm(_parts, _user, discount, cancel)))),
             "Documents" => new DocumentsTab(
                 student.Documents!,
                 May(new Permission(Area.StudentDocuments, Verb.Edit))
@@ -353,7 +386,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
     private void Open(Button opener, StudentForm form)
     {
         // The page stays in view beside the drawer, so another button can be pressed.
-        if (_busy || _profile is null || (_side.IsOpen && !_side.RequestClose()))
+        if (_busy || _profile is null || !CloseDrawers())
         {
             return;
         }
@@ -375,6 +408,52 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         _side.HasChanges = false;
         _side.IsOpen = true;
         SetEdit();
+    }
+
+    /// <summary>False when the user keeps editing, or while a discount is being saved.</summary>
+    private bool CloseDrawers() =>
+        (!_side.IsOpen || _side.RequestClose())
+        && (_give is null || (!_give.IsBusy && (!_give.Side.IsOpen || _give.Side.RequestClose())));
+
+    private async Task GiveAsync(Button opener)
+    {
+        if (_busy || !CloseDrawers() || _stale)
+        {
+            return;
+        }
+
+        _done.Text = _problem.Text = string.Empty;
+        _opener = opener;
+        _busy = true;
+
+        try
+        {
+            if ((await _give!.OpenAsync(_studentId)).Error is { } error)
+            {
+                _problem.Text = error.Message;
+            }
+        }
+        finally
+        {
+            _busy = false;
+            SetEdit();
+        }
+    }
+
+    private async Task AfterGivingAsync()
+    {
+        _busy = true;
+
+        try
+        {
+            await LoadAsync();
+            _done.Text = _profile is null ? string.Empty : "The discount was given.";
+        }
+        finally
+        {
+            _busy = false;
+            AfterClosing();
+        }
     }
 
     private async Task SaveAsync()
@@ -409,7 +488,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             }
 
             form.Refuse(saved.Error!.Message);
-            _stale = saved.Error.Message == ConcurrentChange.Message;
+            _stale = form.MeansOld(saved.Error.Message);
         }
         finally
         {
@@ -426,6 +505,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
     private async void OnClosed()
     {
+        _stale |= _form is { IsOld: true };
         _form = null;
         _viewed = null;
         _side.Content = null;
@@ -437,13 +517,19 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             _stale = false;
         }
 
+        AfterClosing();
+    }
+
+    // The keyboard goes back to the button that opened the drawer.
+    private async void AfterClosing()
+    {
         SetEdit();
         var opener = _opener;
 
         await Dispatcher.InvokeAsync(
             () =>
             {
-                if (_side.IsOpen)
+                if (_side.IsOpen || _give is { Side.IsOpen: true })
                 {
                     return;
                 }
@@ -465,7 +551,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
     {
         if (EditButton is not null)
         {
-            EditButton.IsEnabled = _profile is not null && !_side.IsOpen;
+            EditButton.IsEnabled = _profile is not null && !_side.IsOpen && _give is not { Side.IsOpen: true };
         }
     }
 
@@ -477,7 +563,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
     private async Task UndoOptOutAsync(StudentOptOut optOut)
     {
-        if (_busy || (_side.IsOpen && !_side.RequestClose()))
+        if (_busy || !CloseDrawers())
         {
             return;
         }
@@ -521,7 +607,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
     private async Task ViewAsync(Button opener, StudentDocument document)
     {
-        if (_busy || (_side.IsOpen && !_side.RequestClose()) || await ReadDocumentAsync(document) is not { } file)
+        if (_busy || !CloseDrawers() || await ReadDocumentAsync(document) is not { } file)
         {
             return;
         }

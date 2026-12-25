@@ -353,6 +353,55 @@ public sealed class DiscountRepositoryTests : FeeTests
         Assert.Equal(PrincipalApproval.NotPrincipal, (await action.RunAsync(_accountant, good, new Approval(_second, "x"))).Error?.Message);
     }
 
+    // TASK-040: leaving cancels the fees and their discounts, and coming back brings both back.
+    [Fact]
+    public async Task A_student_who_comes_back_has_the_discount_again()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        On("2026-04-01");
+        var student = await Admit("2026-04-01");
+        await Give(Principal, student, 1000, null, "2026-04-01", "2027-03-31");
+        On("2026-06-20");
+        long Version() => Number($"SELECT row_version FROM student WHERE id = {student};");
+        var left = await new MarkLeftAction(_students, _clock).RunAsync(
+            Principal, new Leaving(student, Version(), Date("2026-06-20"), "Moved"));
+        Assert.True(left.IsSuccess, left.Error?.Message);
+        Assert.Equal(2700, Total(student));
+
+        On("2026-09-15");
+        var back = await new TakeBackAction(_students, _clock).RunAsync(
+            Principal, new Returning(student, Version(), Date("2026-09-15")));
+
+        // April to June, and September to March, each at 900.
+        Assert.True(back.IsSuccess, back.Error?.Message);
+        Assert.Equal(9000, Total(student));
+        Assert.Equal((false, Money.FromRupees(1000)), ((await List(student)).Single().IsEnded, (await List(student)).Single().TakenOff));
+    }
+
+    [Fact]
+    public async Task The_students_history_tells_of_the_discount_in_plain_words()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        On("2026-04-01");
+        var student = await Admit("2026-04-01");
+        await Give(Principal, student, 1250, null, "2026-04-01", "2027-03-31");
+        await Give(Principal, student, null, 100, "2026-04-01", "2026-04-30");
+        var given = await List(student);
+        Assert.True((await new EndDiscountAction(_discounts).RunAsync(Principal, given[1].Id, "Job found")).IsSuccess);
+        Assert.True((await new CancelDiscountAction(_discounts).RunAsync(Principal, given[0].Id, "Wrong child")).IsSuccess);
+
+        var history = _students.Profile(student, new ProfileScope(null, true, true, true, true)).Value.History!;
+
+        Assert.Contains(history, line => line is { What: "Discount given", Reason: "Scholarship" }
+            && line.Details.Contains("Percentage: 12.5%") && line.Details.Contains("Fee: Tuition") && line.Details.Contains("Taken off: ₹1,500"));
+        Assert.Contains(history, line => line is { What: "Discount given" } && line.Details.Contains("Amount: ₹100"));
+        Assert.Contains(history, line => line is { What: "Discount ended", Reason: "Job found" });
+        Assert.Contains(history, line => line is { What: "Discount cancelled", Reason: "Wrong child" } && line.Details.Contains("Owed after: ₹12,000"));
+        // The history must not tell an admin about money.
+        var admin = await new ReadProfileAction(_students).RunAsync(new CurrentUser(1, "Test", Role.Admin), student);
+        Assert.DoesNotContain(admin.Value.History!, line => line.What.StartsWith("Discount", StringComparison.Ordinal));
+    }
+
     // TEST-242 (DEC-67): April is paid, May is billed and unpaid, and June to March are still to come.
     [Fact]
     public async Task Ending_keeps_billed_fees_and_cancelling_also_opens_the_unpaid_ones()

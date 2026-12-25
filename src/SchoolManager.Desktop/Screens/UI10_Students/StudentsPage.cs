@@ -1,6 +1,7 @@
 using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI11_Profile;
@@ -13,6 +14,8 @@ public sealed record StudentParts(
     IStudentStore Store,
     IStudentMoves Moves,
     IChargeStore Charges,
+    IDiscountStore Discounts,
+    PrincipalApproval Approval,
     IPhotoShrinker Photos,
     IClock Clock);
 

@@ -404,13 +404,14 @@ public partial class App : System.Windows.Application
         };
     }
 
-    private static StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
         var students = new StudentRepository(database, clock);
 
         return new StudentsPage(
             new StudentParts(
-                students, students, students, new ChargeRepository(database, clock), new PhotoShrinker(), clock),
+                students, students, students, new ChargeRepository(database, clock),
+                new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(), clock),
             user);
     }
 

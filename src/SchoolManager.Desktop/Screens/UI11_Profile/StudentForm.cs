@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Desktop.Common;
 
 namespace SchoolManager.Desktop.Screens.UI11_Profile;
@@ -44,6 +45,9 @@ public abstract class StudentForm : UserControl
 
     public event EventHandler? Changed;
 
+    /// <summary>The page has to be read again once the form is closed, although nothing was saved.</summary>
+    public bool IsOld { get; protected set; }
+
     public string Problem => _problem.Text;
 
     protected StackPanel Fields { get; } = new();
@@ -55,6 +59,9 @@ public abstract class StudentForm : UserControl
 
     /// <summary>The box that a refusal of the action is about. Null shows it above the form.</summary>
     protected virtual FieldLabel? FieldFor(string message) => null;
+
+    /// <summary>True for a refusal that means the page shows something that has changed since.</summary>
+    public virtual bool MeansOld(string message) => message == ConcurrentChange.Message;
 
     /// <summary>Called by a form once its boxes are filled.</summary>
     protected void Opened() => _asOpened = Snapshot();

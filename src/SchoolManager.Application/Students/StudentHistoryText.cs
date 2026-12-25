@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Fees;
 
 namespace SchoolManager.Application.Students;
 
@@ -36,7 +37,14 @@ public static class StudentHistoryText
         ["feeTypeId"] = "Fee",
         ["fees"] = "Number of fees",
         ["totalPaise"] = "Total",
+        ["percentBp"] = "Percentage",
         ["amountPaise"] = "Amount",
+        ["fromDate"] = "From",
+        ["toDate"] = "To",
+        ["givenPaise"] = "Taken off",
+        ["approvalReason"] = "Why it was approved",
+        ["owesBeforePaise"] = "Owed before",
+        ["owesAfterPaise"] = "Owed after",
         ["firstDue"] = "First due date",
         ["lastDue"] = "Last due date",
     };
@@ -59,6 +67,9 @@ public static class StudentHistoryText
         ("student_document", _) => "Document added",
         ("fee_opt_out", "ADD") => "Opted out of a fee",
         ("fee_opt_out", _) => "Opt-out undone",
+        ("concession", "ADD") => "Discount given",
+        ("concession", "CANCEL") => "Discount cancelled",
+        ("concession", _) => "Discount ended",
         ("charge", "ADD") => "Fees made",
         ("charge", "CANCEL") => "Fees cancelled",
         ("charge", _) => "Fee changed",
@@ -103,6 +114,7 @@ public static class StudentHistoryText
         JsonValueKind.False => "No",
         JsonValueKind.Number when key.EndsWith("Paise", StringComparison.Ordinal) =>
             IndianFormat.Rupees(new Money(value.GetInt64())),
+        JsonValueKind.Number when key == "percentBp" => $"{PercentText.Write(value.GetInt32())}%",
         JsonValueKind.Number when key.EndsWith("Id", StringComparison.Ordinal) => nameOf(key, value.GetInt64()),
         JsonValueKind.Number => IndianFormat.Count(value.GetInt64()),
         JsonValueKind.String => Show(key, value.GetString()!),

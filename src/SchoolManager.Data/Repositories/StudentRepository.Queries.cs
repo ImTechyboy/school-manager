@@ -319,6 +319,8 @@ public sealed partial class StudentRepository : IStudentQueries
 
     private const string MoneyHistory = """
         OR (entity = 'fee_opt_out' AND entity_id IN (SELECT id FROM enrolment WHERE student_id = @studentId))
+        OR (entity = 'concession' AND entity_id IN (SELECT g.id FROM concession g
+            JOIN enrolment e ON e.id = g.enrolment_id WHERE e.student_id = @studentId))
         OR (entity = 'charge' AND (entity_id IN (SELECT id FROM charge WHERE student_id = @studentId)
             OR json_extract(ifnull(new_json, old_json), '$.studentId') = @studentId))
         """;

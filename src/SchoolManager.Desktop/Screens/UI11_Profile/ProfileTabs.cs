@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Domain.Amounts;
@@ -169,12 +170,20 @@ public sealed record DiscountLine(StudentDiscount Discount)
     public StatusKind Kind => Discount.IsCancelled ? StatusKind.Neutral : StatusKind.Success;
 }
 
+/// <summary>The discounts given to the student, and what the user may do with them (DEC-67).</summary>
+/// <param name="MayCancel">Only the principal.</param>
+/// <param name="End">Opens the form that ends the discount, or cancels it when the last part is true.</param>
+internal sealed record DiscountButtons(
+    IReadOnlyList<GivenDiscount> Given, bool MayCancel, Action<Button> Add, Action<Button, GivenDiscount, bool> End);
+
 /// <summary>Every due with its status, the receipts, the discounts and the fees the student does not pay.</summary>
 internal sealed class FeesTab : UserControl
 {
     /// <param name="mayOptOut">Only the principal (DEC-61).</param>
+    /// <param name="manual">Null for a role that may not give discounts.</param>
     public FeesTab(
-        StudentProfile student, DateOnly today, bool mayOptOut, Action<Button> optOut, Func<StudentOptOut, Task> undo)
+        StudentProfile student, DateOnly today, bool mayOptOut, Action<Button> optOut, Func<StudentOptOut, Task> undo,
+        DiscountButtons? manual)
     {
         Focusable = false;
         var money = student.Money!;
@@ -221,6 +230,11 @@ internal sealed class FeesTab : UserControl
             FormParts.Column("Note", nameof(ReceiptLine.Note), 3),
             FormParts.PillColumn("Status", nameof(ReceiptLine.Status), nameof(ReceiptLine.Kind), 140));
 
+        if (manual is not null)
+        {
+            Given(page, manual);
+        }
+
         var discounts = new PagedRows<DiscountLine>(money.Discounts.Select(discount => new DiscountLine(discount)))
             .SortBy(nameof(DiscountLine.Date), line => line.Discount.At)
             .SortBy(nameof(DiscountLine.Fee), line => line.Fee)
@@ -229,7 +243,7 @@ internal sealed class FeesTab : UserControl
             .SortBy(nameof(DiscountLine.By), line => line.By)
             .SortBy(nameof(DiscountLine.Status), line => line.Status);
         Section(
-            page, "Discounts", "No discounts.", discounts,
+            page, "Discounts and removed fines on each fee", "None.", discounts,
             FormParts.Column("Date", nameof(DiscountLine.Date), 115, isShare: false),
             FormParts.Column("Fee", nameof(DiscountLine.Fee), 3),
             FormParts.Column("Amount", nameof(DiscountLine.Amount), 105, isShare: false, isNumber: true),
@@ -274,6 +288,63 @@ internal sealed class FeesTab : UserControl
         }
 
         Content = page;
+    }
+
+    private static void Given(StackPanel page, DiscountButtons manual)
+    {
+        page.Children.Add(FormParts.Text("Discounts", "SectionTitle", 8));
+
+        if (manual.Given.Count == 0)
+        {
+            page.Children.Add(FormParts.Text("No discounts.", "Label", 8));
+        }
+
+        foreach (var one in manual.Given)
+        {
+            var buttons = FormParts.Row();
+            buttons.VerticalAlignment = VerticalAlignment.Center;
+
+            if (one.IsEnded)
+            {
+                buttons.Children.Add(new StatusPill { Content = "Ended", Kind = StatusKind.Neutral, VerticalAlignment = VerticalAlignment.Center });
+            }
+
+            void Add(string text, bool cancel)
+            {
+                Button? button = null;
+                button = FormParts.Button(text, "SecondButton", () => manual.End(button!, one, cancel));
+                button.Margin = new Thickness(8, 0, 0, 0);
+                buttons.Children.Add(button);
+            }
+
+            if (one.CanEnd)
+            {
+                Add("End discount", cancel: false);
+            }
+
+            if (one.CanCancel && manual.MayCancel)
+            {
+                Add("Cancel discount", cancel: true);
+            }
+
+            var words = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
+            words.Children.Add(FormParts.Text(DiscountEndForm.Describe(one)));
+            words.Children.Add(FormParts.Text(
+                $"{one.Reason}  ·  Given on {IndianFormat.Date(one.GivenOn)} by {one.GivenBy}  ·  Takes off {IndianFormat.Rupees(one.TakenOff)} in all",
+                "Label"));
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
+            DockPanel.SetDock(buttons, Dock.Right);
+            row.Children.Add(buttons);
+            row.Children.Add(words);
+            page.Children.Add(row);
+        }
+
+        Button? add = null;
+        add = FormParts.Button("Add discount", "SecondButton", () => manual.Add(add!));
+        add.Name = "AddDiscount";
+        add.HorizontalAlignment = HorizontalAlignment.Left;
+        add.Margin = new Thickness(0, 0, 0, 16);
+        page.Children.Add(add);
     }
 
     private static string Sum(StudentMoney money, Func<StudentFeeLine, bool> which) =>

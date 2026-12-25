@@ -39,6 +39,7 @@ internal static class StudentsCheck
         problems.AddRange(Edit(themes, folder));
         problems.AddRange(Moves(themes, folder));
         problems.AddRange(OptOuts(themes));
+        problems.AddRange(Discounts(themes, folder));
         problems.AddRange(Documents(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -244,9 +245,14 @@ internal static class StudentsCheck
             {
                 Choose(page, "Fees");
 
-                if (GalleryCheck.Elements(page).OfType<Button>().Any(b => b.Content is "Opt out of a fee" or "Undo opt-out"))
+                if (GalleryCheck.Elements(page).OfType<Button>().Any(b => b.Content is "Opt out of a fee" or "Undo opt-out" or "Cancel discount"))
                 {
-                    yield return "The accountant can opt a student out";
+                    yield return "The accountant can opt a student out or cancel a discount";
+                }
+
+                if (GalleryCheck.Elements(page).OfType<Button>().Count(b => b.Content is "Add discount" or "End discount") != 2)
+                {
+                    yield return "The accountant cannot add or end a discount";
                 }
 
                 Choose(page, "Documents");
@@ -565,6 +571,116 @@ internal static class StudentsCheck
         window.Close();
     }
 
+    // DEC-67: the drawer of UI-19 on the Fees tab, and End and Cancel beside each discount.
+    private static IEnumerable<string> Discounts(ThemeService themes, string folder)
+    {
+        var school = new School();
+        var (window, page) = Open(themes, school, Role.Principal, 1080);
+        OpenProfile(page, "Asha Rao");
+        Choose(page, "Fees");
+        var give = page.Profile!.Discount!;
+        var side = (Drawer)give.FindName("Side");
+        ShellCheck.Click(Named<Button>(page, "AddDiscount"));
+        Until(() => side.IsOpen);
+        Settle(window);
+
+        if (!side.IsOpen || page.MainButton!.IsEnabled || !InView(window, Named<Button>(give, "Save")))
+        {
+            yield return "Add discount does not open the drawer in view, with Edit off";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "students-give.png"));
+
+        // Another form asks before it takes the place of a discount that is half typed.
+        Named<TextBox>(give, "PercentBox").Text = "10";
+        Named<TextBox>(give, "Reason").Text = "Staff child";
+        var asked = 0;
+        side.AskToLeave = _ =>
+        {
+            asked++;
+            return false;
+        };
+        ShellCheck.Click(Named<Button>(page, "MarkLeft"));
+        ShellCheck.Click(Named<Button>(page, "ToList"));
+        ShellCheck.Pump();
+
+        if (asked != 2 || page.Profile is null || page.Profile.Form is not null || !page.HasUnsavedWork)
+        {
+            yield return "A discount that is not saved can be lost without a question";
+        }
+
+        ShellCheck.Click(Named<Button>(give, "Save"));
+        Until(() => SettingsCheck.Words(page).Contains("The discount was given."));
+        Settle(window);
+        var words = SettingsCheck.Words(page);
+
+        if (side.IsOpen || school.Given.Count != 2 || !page.MainButton!.IsEnabled || page.HasUnsavedWork
+            || !words.Contains("Tuition: 10% off each fee, December 2026") || !words.Contains("Tuition: ₹200 off each fee, July 2026"))
+        {
+            yield return $"A given discount is not shown on the Fees tab: {string.Join(" | ", words.Where(word => word.Contains("off", StringComparison.Ordinal)))}";
+        }
+
+        // End: first what will be owed, and a reason is needed.
+        ShellCheck.Click(Button(page, "End discount"));
+        Until(() => SettingsCheck.Words(page).Contains("Will owe: ₹5,100"));
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Settle(window);
+        words = SettingsCheck.Words(page);
+
+        if (!words.Contains("Owes now: ₹5,000") || !words.Contains("Will owe: ₹5,100") || !words.Contains(AddDiscountAction.NoReason)
+            || !Side(page).IsOpen || !IsOn(window, Named<TextBox>(page, "EndReason")))
+        {
+            yield return "End discount does not show what the student will owe, or saves without a reason";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "students-end-discount.png"));
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"end discount: {problem}";
+        }
+
+        Named<TextBox>(page, "EndReason").Text = "Left the job";
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Until(() => !Side(page).IsOpen);
+        Settle(window);
+
+        if (school.Ended != (2, false, "Left the job") || !SettingsCheck.Words(page).Contains("Ended")
+            || !SettingsCheck.Words(page).Contains("The discount was ended. The student now owes ₹5,100."))
+        {
+            yield return $"End discount saved {school.Ended}";
+        }
+
+        // Cancel, when somebody else was faster: the page is read again once the form is closed.
+        ShellCheck.Click(Button(page, "Cancel discount"));
+        Settle(window);
+        Named<TextBox>(page, "EndReason").Text = "Wrong child";
+        school.Given.RemoveAll(one => one.Id == 2);
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Until(() => page.Profile!.Form?.Problem.Length > 0);
+        Side(page).IsOpen = false;
+        Until(() => page.Profile!.IsReady && !SettingsCheck.Words(page).Contains("Ended"));
+        Settle(window);
+
+        if (SettingsCheck.Words(page).Contains("Ended"))
+        {
+            yield return "A discount that somebody else cancelled stays on the page";
+        }
+
+        ShellCheck.Click(Button(page, "Cancel discount"));
+        Settle(window);
+        Named<TextBox>(page, "EndReason").Text = "Wrong child";
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Until(() => !Side(page).IsOpen);
+
+        if (school.Ended != (1, true, "Wrong child"))
+        {
+            yield return $"Cancel discount saved {school.Ended}";
+        }
+
+        window.Close();
+    }
+
     private static IEnumerable<string> Documents(ThemeService themes, string folder)
     {
         var school = new School();
@@ -635,7 +751,8 @@ internal static class StudentsCheck
 
     private static CurrentUser User(Role role) => new(2, "Test user", role);
 
-    private static StudentParts Parts(School school) => new(school, school, school, school, new PhotoShrinker(), school);
+    private static StudentParts Parts(School school) => new(
+        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school);
 
     private static (ShellWindow Window, StudentsPage Page) Open(
         ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false, string wait = "Asha Rao")
@@ -727,8 +844,14 @@ internal static class StudentsCheck
 
     private static void Until(Func<bool> done) => SettingsCheck.Until(done);
 
+    private sealed class Nobody : IPasswordCheck
+    {
+        public Task<Result<CurrentUser>> CheckAsync(string username, string password, CancellationToken cancel) =>
+            throw new NotSupportedException();
+    }
+
     /// <summary>The students in memory. It stands in for the data, which the Gallery does not use.</summary>
-    private sealed class School : IStudentQueries, IStudentStore, IStudentMoves, IChargeStore, IClock
+    private sealed class School : IStudentQueries, IStudentStore, IStudentMoves, IChargeStore, IDiscountStore, IClock
     {
         public static readonly byte[] Picture = Draw();
 
@@ -749,6 +872,14 @@ internal static class StudentsCheck
             Person(1, "2026/1", "Asha Rao", "आशा राव", 1, 1), Person(2, "2026/2", "Binu Shah", null, 2, null),
             Person(3, "2026/10", "Ravi Kumar", null, 3, 12), Person(4, "2025/7", "Old Student", null, 3, null) with { Status = StudentStatus.Left },
         ];
+
+        public List<GivenDiscount> Given { get; } =
+        [
+            new(1, "Tuition", false, null, Rupees(200), new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31), "Merit",
+                "Asha Principal", new DateOnly(2026, 7, 1), Rupees(200), false, true),
+        ];
+
+        public (long Id, bool Cancel, string Reason) Ended { get; private set; }
 
         public bool Fails { get; set; }
 
@@ -825,6 +956,49 @@ internal static class StudentsCheck
         {
             IsOptedOut = false;
             return Result.Success();
+        }
+
+        Result<DiscountForm> IDiscountStore.Read(long studentId) => Result.Success(new DiscountForm(
+            "Asha Rao",
+            [
+                new DiscountFeeType(1, "Tuition", false,
+                    [new(new DateOnly(2026, 12, 1), "December 2026", Rupees(1000)), new(new DateOnly(2027, 1, 1), "January 2027", Rupees(1000))]),
+            ],
+            new LimitUse(Rupees(200), Rupees(5000))));
+
+        public Result<IReadOnlyList<GivenDiscount>> List(long studentId) => Ready<IReadOnlyList<GivenDiscount>>(() => Given.ToList());
+
+        public Result<DiscountResult> Give(NewDiscount discount, CurrentUser user, Approval? approval, bool save)
+        {
+            if (save)
+            {
+                Given.Insert(0, new GivenDiscount(
+                    2, "Tuition", false, discount.BasisPoints, discount.Amount, discount.From, discount.To, discount.Reason,
+                    user.Name, Today, Rupees(100), false, true));
+            }
+
+            return Result.Success(new DiscountResult(
+                save, false, [new("December 2026", discount.From, Rupees(1000), Rupees(900))], Rupees(100),
+                new LimitUse(Rupees(300), Rupees(5000))));
+        }
+
+        public Result<DiscountEnd> End(long discountId, bool cancel, string reason, CurrentUser user, bool save)
+        {
+            var at = Given.FindIndex(one => one.Id == discountId);
+
+            if (at < 0)
+            {
+                return Result.Failure<DiscountEnd>(new AppError(AppErrorKind.Input, "This discount was not found."));
+            }
+
+            if (save)
+            {
+                Ended = (discountId, cancel, reason);
+                Given[at] = Given[at] with { IsEnded = true, CanCancel = !cancel };
+            }
+
+            return Result.Success(new DiscountEnd(
+                save, [new("December 2026", new DateOnly(2026, 12, 10), Rupees(900), Rupees(1000))], Rupees(5000), Rupees(5100)));
         }
 
         public Result<AdmitOutcome> Admit(Admission admission, bool continueAnyway, CurrentUser user) => throw new NotSupportedException();
