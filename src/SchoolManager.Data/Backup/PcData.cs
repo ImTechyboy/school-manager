@@ -1,8 +1,10 @@
 using Dapper;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
+using SchoolManager.Data.Reports;
 
 namespace SchoolManager.Data.Backup;
 
@@ -11,7 +13,7 @@ namespace SchoolManager.Data.Backup;
 /// has been undone, because a cut-off restore may have changed the key files (DEC-36).
 /// </summary>
 public sealed class PcData(SchoolFiles files, IKeyProtector protector, string appVersion, IClock clock)
-    : IDailyData, IBackups, IUserChoices, IDisposable
+    : IDailyData, IBackups, IUserChoices, IReportData, IDisposable
 {
     private DataKey? _key;
     private DbConnectionFactory? _database;
@@ -159,6 +161,9 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
             return Result.Success(true);
         });
     }
+
+    // Named in full, because IDailyData has a Read of its own.
+    Result<ReportData> IReportData.Read() => new ReportDataReader(Opened(_database)).Read();
 
     public void Dispose() => _key?.Dispose();
 

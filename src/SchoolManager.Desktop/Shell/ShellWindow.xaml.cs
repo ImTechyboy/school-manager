@@ -7,7 +7,9 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI46_About;
 using SchoolManager.Desktop.Screens.UI47_Problem;
 using SchoolManager.Desktop.Theme;
 
@@ -20,6 +22,9 @@ public sealed record ShellServices(
 {
     /// <summary>Makes the content of a page. Without it, a page only says that it is not built yet.</summary>
     public Func<PageId, FrameworkElement?>? Pages { get; init; }
+
+    /// <summary>For "Save problem report". Without it the button is off.</summary>
+    public ProblemReport? Report { get; init; }
 }
 
 /// <summary>The frame around every screen (UI_GUIDE.md section 2).</summary>
@@ -55,6 +60,11 @@ public partial class ShellWindow : Window
 
         Bar.UserName.Text = services.User.Name;
         Bar.MenuButton.Click += (_, _) => PressMenu();
+        Bar.AboutButton.Click += (_, _) =>
+        {
+            CloseMenu();
+            Go(PageId.About);
+        };
         Bar.ThemeButton.Click += (_, _) => SwitchTheme();
         Bar.MinimiseButton.Click += (_, _) => WindowState = WindowState.Minimized;
         Bar.MaximiseButton.Click += (_, _) =>
@@ -107,7 +117,7 @@ public partial class ShellWindow : Window
         Wait.Visibility = Visibility.Collapsed;
         var failed = Current;
         ShowFooter(null);
-        Page.Content = new ProblemView(number, () => Show(failed), () => Show(PageId.Home));
+        Page.Content = new ProblemView(number, () => Show(failed), () => Show(PageId.Home), _services.Report);
     }
 
     /// <summary>Called once the window is up: the first backup, and then every few minutes.</summary>
@@ -209,7 +219,9 @@ public partial class ShellWindow : Window
     {
         // Set first, so that "Try again" after a failure comes back to this page.
         Current = page;
-        var item = Navigation.For(_services.User.Role).FirstOrDefault(i => i.Page == page);
+        var item = page == PageId.About
+            ? Navigation.About
+            : Navigation.For(_services.User.Role).FirstOrDefault(i => i.Page == page);
 
         if (item is null)
         {
@@ -221,7 +233,9 @@ public partial class ShellWindow : Window
         ShowNotice();
         Arrange();
         Page.Content = null;
-        Page.Content = _services.Pages?.Invoke(Current) ?? NotBuilt();
+        Page.Content = Current == PageId.About && _services.Report is { } report
+            ? new AboutView(report)
+            : _services.Pages?.Invoke(Current) ?? NotBuilt();
         ShowFooter(Page.Content as IPageFooter);
         PageScroll.ScrollToTop();
     }
