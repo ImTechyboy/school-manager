@@ -169,6 +169,14 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
                 AddDocument(unit, user, id, document, now);
             }
 
+            // The student and the fees are saved together, or not at all (RULE-24).
+            var fees = ChargeRepository.Fit(unit, clock, user, id);
+
+            if (!fees.IsSuccess)
+            {
+                return Result.Failure<AdmitOutcome>(fees.Error!);
+            }
+
             work.Commit();
             return Result.Success(new AdmitOutcome(id, admissionNo, []));
         });
@@ -291,9 +299,21 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
             // A corrected admission date moves the joining day with it, while this is the only year.
             if (saved.Student.AdmissionDate != change.Student.AdmissionDate)
             {
+                var enrolled = CurrentEnrolment(unit, change.StudentId);
+
                 if (MoveJoining(unit, user, change.StudentId, change.Student.AdmissionDate!.Value, now) is { } wrong)
                 {
                     return Refuse<bool>(wrong);
+                }
+
+                if (enrolled is not null && CurrentEnrolment(unit, change.StudentId) != enrolled)
+                {
+                    var fees = ChargeRepository.Fit(unit, clock, user, change.StudentId, Day(enrolled.JoinedOn));
+
+                    if (!fees.IsSuccess)
+                    {
+                        return Result.Failure<bool>(fees.Error!);
+                    }
                 }
             }
 

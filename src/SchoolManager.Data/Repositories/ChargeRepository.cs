@@ -1,0 +1,598 @@
+using System.Globalization;
+using Dapper;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
+using SchoolManager.Data.Connection;
+using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Fees;
+
+namespace SchoolManager.Data.Repositories;
+
+/// <summary>
+/// What students owe (TBL-28 and TBL-30). The static methods work inside a transaction that is
+/// already open, so that admission, import and fee setup save their fees together with the rest.
+/// Permissions are checked by the actions, not here.
+/// </summary>
+public sealed class ChargeRepository(DbConnectionFactory connections, IClock clock) : IChargeStore
+{
+    internal const string PaidTowards =
+        """
+        EXISTS (SELECT 1 FROM receipt_line l JOIN receipt r ON r.id = l.receipt_id
+                WHERE l.charge_id = c.id AND r.status = 'VALID')
+        """;
+
+    // Billed means that the due date has come, or that money was paid towards the fee (RULE-24, DEC-61).
+    internal const string Unbilled =
+        $"c.source IN ('PLAN', 'TRANSPORT') AND c.cancelled_at IS NULL AND c.due_date > @today AND NOT {PaidTowards}";
+
+    private const string NoYear = "The school year is not set up yet.";
+    private const string NoStudent = "This student is not in a class this year.";
+    private const string LeftSchool = "Left school";
+    private const string DoesNotPay = "Does not pay this fee";
+    private const string NoLongerFits = "Class or joining day changed";
+    private const string Dates = "yyyy-MM-dd";
+
+    private readonly UnitOfWorkFactory _work = new(connections, clock);
+
+    public Result<FeesMade> Create(long? studentId, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (studentId is { } id && Enrolment(unit, id) is null)
+            {
+                return Refuse<FeesMade>(NoStudent);
+            }
+
+            var made = Fit(unit, clock, user, studentId);
+
+            if (made.IsSuccess)
+            {
+                work.Commit();
+            }
+
+            return made;
+        });
+    }
+
+    public Result SavePreviousDues(long studentId, Money amount, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var saved = WritePreviousDues((UnitOfWork)work, clock, user, studentId, amount);
+
+            if (saved.IsSuccess)
+            {
+                work.Commit();
+            }
+
+            return saved;
+        });
+    }
+
+    public Result OptOut(long studentId, long feeTypeId, string reason, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Enrolment(unit, studentId) is not { } enrolment)
+            {
+                return Refuse<bool>(NoStudent);
+            }
+
+            if (Count(
+                unit,
+                "SELECT count(*) FROM fee_head WHERE id = @feeTypeId AND kind IN ('REGULAR', 'TRANSPORT') AND is_active = 1;",
+                new { feeTypeId }) == 0)
+            {
+                return Refuse<bool>("Choose a fee type that students pay.");
+            }
+
+            if (Count(
+                unit,
+                "SELECT count(*) FROM fee_opt_out WHERE enrolment_id = @enrolment AND fee_head_id = @feeTypeId;",
+                new { enrolment, feeTypeId }) > 0)
+            {
+                return Refuse<bool>("This student already does not pay this fee.");
+            }
+
+            Execute(
+                unit,
+                """
+                INSERT INTO fee_opt_out (enrolment_id, fee_head_id, reason, created_at, created_by)
+                VALUES (@enrolment, @feeTypeId, @reason, @now, @user);
+                """,
+                new { enrolment, feeTypeId, reason, now = Now(clock), user = user.Id });
+            work.History.Add(user, new HistoryEntry(
+                "ADD", "fee_opt_out", enrolment, reason, NewValues: new { studentId, feeTypeId }));
+
+            return FitAndCommit(unit, user, studentId);
+        });
+    }
+
+    public Result OptIn(long studentId, long feeTypeId, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Enrolment(unit, studentId) is not { } enrolment)
+            {
+                return Refuse<bool>(NoStudent);
+            }
+
+            if (Execute(
+                unit,
+                "DELETE FROM fee_opt_out WHERE enrolment_id = @enrolment AND fee_head_id = @feeTypeId;",
+                new { enrolment, feeTypeId }) == 0)
+            {
+                return Refuse<bool>("This student already pays this fee.");
+            }
+
+            work.History.Add(user, new HistoryEntry(
+                "REMOVE", "fee_opt_out", enrolment, OldValues: new { studentId, feeTypeId }));
+
+            return FitAndCommit(unit, user, studentId);
+        });
+    }
+
+    private Result<bool> FitAndCommit(UnitOfWork unit, CurrentUser user, long studentId)
+    {
+        var made = Fit(unit, clock, user, studentId);
+
+        if (!made.IsSuccess)
+        {
+            return Result.Failure<bool>(made.Error!);
+        }
+
+        unit.Commit();
+        return Result.Success(true);
+    }
+
+    /// <summary>Makes the missing fees, and cancels unbilled ones that no longer fit (RULE-24, DEC-61).</summary>
+    /// <param name="studentId">Null for every student of the current school year.</param>
+    /// <param name="before">
+    /// The joining day before it was corrected. Months that only an earlier day brings in are made even
+    /// if something is billed already, due today.
+    /// </param>
+    internal static Result<FeesMade> Fit(
+        UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, DateOnly? before = null) =>
+        Fit(unit, clock, user, studentId, null, before);
+
+    /// <summary>Makes the missing fees of every student in these classes.</summary>
+    internal static Result<FeesMade> Make(
+        UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyCollection<long> classIds) =>
+        Fit(unit, clock, user, null, classIds, null);
+
+    private static Result<FeesMade> Fit(
+        UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, IReadOnlyCollection<long>? classIds,
+        DateOnly? before)
+    {
+        if (Query<long>(unit, "SELECT id FROM academic_year WHERE is_current = 1;").ToList() is not [var year])
+        {
+            return Refuse<FeesMade>(NoYear);
+        }
+
+        var today = clock.Today;
+        var scope = new { year, studentId, all = classIds is null, classIds = classIds ?? [] };
+        var students = Students(unit, scope);
+        var here = students.Where(student => !(student.Year.LeftOn <= today)).ToList();
+
+        if (unit.Settings.Get(Settings.FeesStartDate) is not { } start)
+        {
+            // Without students there is nothing to make yet, for example during setup.
+            return here.Count == 0
+                ? Result.Success(new FeesMade(0, 0))
+                : Refuse<FeesMade>(CreateChargesAction.FinishSetup);
+        }
+
+        var plans = Plans(unit, year);
+        var gst = GstRates(unit);
+        var fullYear = unit.Settings.Get(Settings.MidYearJoiner) == MidYearJoiner.FullYear;
+        var charges = Charges(unit, scope);
+        var made = 0;
+        var cancelled = 0;
+
+        foreach (var student in students)
+        {
+            var plan = plans[(student.ClassId, student.StreamId)];
+            var owed = StudentFees.For(plan, student.Year, fullYear, start);
+            var live = charges[student.Enrolment].ToList();
+
+            if (classIds is null)
+            {
+                var wrong = Wrong(live, student.Year, owed, today);
+                Cancel(unit, clock, user, student, wrong);
+                cancelled += wrong.Count;
+                live.RemoveAll(charge => wrong.Exists(one => one.Charge == charge));
+            }
+
+            // Someone who has left gets no new fees.
+            if (student.Year.LeftOn <= today)
+            {
+                continue;
+            }
+
+            var has = live.Where(charge => charge.FromPlan).Select(charge => (charge.FeeTypeId, charge.Label)).ToHashSet();
+            var hadFees = has.Count > 0;
+            var known = before is { } old && old > student.Year.JoinedOn
+                ? StudentFees.For(plan, student.Year with { JoinedOn = old }, fullYear, start)
+                    .Select(fee => fee.Planned.Id).ToHashSet()
+                : null;
+
+            // The label tells the month or term, so one billed in another class is not charged again.
+            // With fees already, a new one starts after today (DEC-53).
+            var missing = owed
+                .Where(fee => !has.Contains((fee.Planned.FeeTypeId, fee.Planned.Label)))
+                .Where(fee => !hadFees || fee.DueOn > today || known?.Contains(fee.Planned.Id) == false)
+                .Select(fee => hadFees && fee.DueOn < today ? fee with { DueOn = today } : fee)
+                .ToList();
+            Add(unit, clock, user, student, missing, gst);
+            made += missing.Count;
+        }
+
+        return Result.Success(new FeesMade(made, cancelled));
+    }
+
+    // Unbilled fees that this student should not have. After leaving, unpaid is enough.
+    private static List<(Charge Charge, string Reason)> Wrong(
+        List<Charge> live, StudentYear student, IReadOnlyList<StudentFee> owed, DateOnly today)
+    {
+        var fits = owed.Select(fee => (fee.Planned.Id, fee.DueOn)).ToHashSet();
+        var wrong = new List<(Charge, string)>();
+
+        foreach (var charge in live.Where(charge => !charge.PaidTowards))
+        {
+            if (charge.DueOn > student.LeftOn)
+            {
+                wrong.Add((charge, LeftSchool));
+            }
+            else if (charge.DueOn > today && student.OptedOut.Contains(charge.FeeTypeId))
+            {
+                wrong.Add((charge, DoesNotPay));
+            }
+            else if (charge.DueOn > today && charge.FromPlan && !fits.Contains((charge.DueId ?? 0, charge.DueOn)))
+            {
+                wrong.Add((charge, NoLongerFits));
+            }
+        }
+
+        return wrong;
+    }
+
+    private static void Cancel(
+        UnitOfWork unit, IClock clock, CurrentUser user, Student student, List<(Charge Charge, string Reason)> wrong)
+    {
+        foreach (var group in wrong.GroupBy(one => one.Reason))
+        {
+            var ids = group.Select(one => one.Charge.Id).ToList();
+            CancelCharges(unit, clock, user, ids, group.Key);
+            unit.History.Add(user, new HistoryEntry(
+                "CANCEL", "charge", Reason: group.Key,
+                OldValues: new { studentId = student.Id, enrolmentId = student.Enrolment, chargeIds = ids }));
+        }
+    }
+
+    private static void CancelCharges(
+        UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyList<long> ids, string reason) => Execute(
+        unit,
+        """
+        UPDATE charge SET cancelled_at = @now, cancelled_by = @user, cancel_reason = @reason, updated_at = @now,
+            updated_by = @user, row_version = row_version + 1
+        WHERE id IN @ids;
+        """,
+        new { ids, reason, now = Now(clock), user = user.Id });
+
+    private static void Add(
+        UnitOfWork unit, IClock clock, CurrentUser user, Student student, List<StudentFee> fees,
+        Dictionary<long, int> gst)
+    {
+        if (fees.Count == 0)
+        {
+            return;
+        }
+
+        var now = Now(clock);
+        var rows = fees.Select(fee => new
+        {
+            student = student.Id,
+            enrolment = student.Enrolment,
+            type = fee.Planned.FeeTypeId,
+            due = fee.Planned.Id,
+            fee.Planned.Label,
+            on = Text(fee.DueOn),
+            gross = fee.Planned.Amount.Paise,
+            gst = StudentFees.Gst(fee.Planned.Amount, gst[fee.Planned.FeeTypeId]).Paise,
+            now,
+            user = user.Id,
+        }).ToList();
+        Execute(
+            unit,
+            """
+            INSERT INTO charge (student_id, enrolment_id, fee_head_id, fee_plan_due_id, source, period_label, due_date,
+                gross_paise, gst_paise, created_at, created_by)
+            VALUES (@student, @enrolment, @type, @due, 'PLAN', @Label, @on, @gross, @gst, @now, @user);
+            """,
+            rows);
+        unit.History.Add(user, new HistoryEntry(
+            "ADD", "charge",
+            NewValues: new
+            {
+                studentId = student.Id,
+                enrolmentId = student.Enrolment,
+                fees = rows.Count,
+                totalPaise = rows.Sum(row => row.gross + row.gst),
+                firstDue = Text(fees.Min(fee => fee.DueOn)),
+                lastDue = Text(fees.Max(fee => fee.DueOn)),
+            }));
+    }
+
+    /// <summary>
+    /// The unbilled fees that a change affects. The same list is counted for the question and changed by
+    /// <see cref="Change"/>, so the number shown is the number changed (DEC-60).
+    /// </summary>
+    internal static List<UnbilledFee> UnbilledOf(
+        UnitOfWork unit, IClock clock, IReadOnlyCollection<long> planDueIds, IReadOnlyCollection<long> feeTypeIds) =>
+        Query<(long Id, long? DueId, long TypeId, long Gross, long Discounts, string DueOn, string? JoinedOn)>(
+                unit,
+                $"""
+                SELECT c.id, c.fee_plan_due_id, c.fee_head_id, c.gross_paise, c.sibling_discount_paise + c.adjusted_paise,
+                    c.due_date, e.joined_on
+                FROM charge c LEFT JOIN enrolment e ON e.id = c.enrolment_id
+                WHERE {Unbilled} AND (c.fee_plan_due_id IN @planDueIds OR c.fee_head_id IN @feeTypeIds);
+                """,
+                new { today = Text(clock.Today), planDueIds, feeTypeIds })
+            .Select(row => new UnbilledFee(
+                row.Id, row.DueId, row.TypeId, new Money(row.Gross), new Money(row.Discounts), Date(row.DueOn),
+                row.JoinedOn is { } joined ? Date(joined) : null))
+            .ToList();
+
+    /// <summary>Writes a new amount and due date, and works the GST out again at today's rate.</summary>
+    internal static void Change(
+        UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyList<UnbilledFee> fees,
+        IReadOnlyDictionary<long, (DateOnly DueOn, Money Amount)> planDues, string reason)
+    {
+        if (fees.Count == 0)
+        {
+            return;
+        }
+
+        var rates = GstRates(unit);
+        var now = Now(clock);
+        Execute(
+            unit,
+            """
+            UPDATE charge SET gross_paise = @gross, gst_paise = @gst, due_date = @on, updated_at = @now,
+                updated_by = @user, row_version = row_version + 1
+            WHERE id = @Id;
+            """,
+            fees.Select(fee =>
+            {
+                var (on, gross) = fee.PlanDueId is { } id && planDues.TryGetValue(id, out var due)
+                    ? (StudentFees.DueOn(due.DueOn, fee.JoinedOn ?? due.DueOn), due.Amount)
+                    : (fee.DueOn, fee.Gross);
+                return new
+                {
+                    fee.Id,
+                    on = Text(on),
+                    gross = gross.Paise,
+                    gst = StudentFees.Gst(gross - fee.Discounts, rates[fee.FeeTypeId]).Paise,
+                    now,
+                    user = user.Id,
+                };
+            }).ToList());
+        unit.History.Add(user, new HistoryEntry("EDIT", "charge", Reason: reason, NewValues: new { fees = fees.Count }));
+    }
+
+    /// <summary>
+    /// RULE-26. For a student already in the app, <see cref="PreviousDuesAction"/> asks for the principal.
+    /// An import calls this in its own transaction (DEC-61).
+    /// </summary>
+    public static Result<bool> WritePreviousDues(
+        UnitOfWork unit, IClock clock, CurrentUser user, long studentId, Money amount)
+    {
+        if (unit.Settings.Get(Settings.FeesStartDate) is not { } start)
+        {
+            return Refuse<bool>(CreateChargesAction.FinishSetup);
+        }
+
+        if (Count(unit, "SELECT count(*) FROM student WHERE id = @studentId;", new { studentId }) == 0)
+        {
+            return Refuse<bool>("This student was not found.");
+        }
+
+        var saved = Query<(long Id, long Gross, long Discounts, long Paid)>(
+                unit,
+                $"""
+                SELECT c.id, c.gross_paise, c.sibling_discount_paise + c.adjusted_paise, {PaidTowards} FROM charge c
+                WHERE c.student_id = @studentId AND c.source = 'PREVIOUS_DUES' AND c.cancelled_at IS NULL;
+                """,
+                new { studentId })
+            .ToList();
+
+        if (saved is [var old])
+        {
+            if (old.Gross == amount.Paise)
+            {
+                return Result.Success(true);
+            }
+
+            if (old.Paid == 1)
+            {
+                return Refuse<bool>(PreviousDuesAction.AlreadyPaid);
+            }
+
+            if (amount.Paise < old.Discounts)
+            {
+                return Refuse<bool>("The previous dues cannot be less than the discount already given on them.");
+            }
+
+            var before = new { studentId, amountPaise = old.Gross };
+
+            if (amount == Money.Zero)
+            {
+                CancelCharges(unit, clock, user, [old.Id], "Corrected to zero");
+                unit.History.Add(user, new HistoryEntry("CANCEL", "charge", old.Id, "Corrected to zero", before));
+                return Result.Success(true);
+            }
+
+            Execute(
+                unit,
+                """
+                UPDATE charge SET gross_paise = @Paise, updated_at = @now, updated_by = @user, row_version = row_version + 1
+                WHERE id = @Id;
+                """,
+                new { amount.Paise, now = Now(clock), user = user.Id, old.Id });
+            unit.History.Add(user, new HistoryEntry(
+                "EDIT", "charge", old.Id, OldValues: before, NewValues: new { studentId, amountPaise = amount.Paise }));
+            return Result.Success(true);
+        }
+
+        if (amount == Money.Zero)
+        {
+            return Result.Success(true);
+        }
+
+        unit.EnsureOpen();
+        var id = unit.Connection.ExecuteScalar<long>(
+            """
+            INSERT INTO charge (student_id, enrolment_id, fee_head_id, source, period_label, due_date, gross_paise,
+                created_at, created_by)
+            VALUES (@studentId, @enrolment, (SELECT id FROM fee_head WHERE kind = 'PREVIOUS_DUES'), 'PREVIOUS_DUES',
+                'Previous dues', @on, @Paise, @now, @user)
+            RETURNING id;
+            """,
+            new
+            {
+                studentId,
+                enrolment = Enrolment(unit, studentId),
+                on = Text(start.AddDays(-1)),
+                amount.Paise,
+                now = Now(clock),
+                user = user.Id,
+            },
+            unit.Transaction);
+        unit.History.Add(user, new HistoryEntry(
+            "ADD", "charge", id, NewValues: new { studentId, source = "PREVIOUS_DUES", amountPaise = amount.Paise }));
+        return Result.Success(true);
+    }
+
+    private static List<Student> Students(UnitOfWork unit, object scope)
+    {
+        var optedOut = Query<(long Enrolment, long TypeId)>(
+                unit,
+                """
+                SELECT o.enrolment_id, o.fee_head_id FROM fee_opt_out o JOIN enrolment e ON e.id = o.enrolment_id
+                WHERE e.academic_year_id = @year AND (@studentId IS NULL OR e.student_id = @studentId);
+                """,
+                scope)
+            .ToLookup(row => row.Enrolment, row => row.TypeId);
+
+        return Query<(long Id, long StudentId, long ClassId, long? StreamId, string Joined, string? Left, long IsNew)>(
+                unit,
+                """
+                SELECT e.id, e.student_id, s.class_level_id, s.stream_id, e.joined_on, e.left_on, e.is_new_admission
+                FROM enrolment e JOIN class_section s ON s.id = e.class_section_id
+                WHERE e.academic_year_id = @year AND (@studentId IS NULL OR e.student_id = @studentId)
+                  AND (@all OR s.class_level_id IN @classIds)
+                ORDER BY e.id;
+                """,
+                scope)
+            .Select(row => new Student(
+                row.Id, row.StudentId, row.ClassId, row.StreamId,
+                new StudentYear(
+                    Date(row.Joined), row.IsNew == 1, row.Left is { } left ? Date(left) : null,
+                    optedOut[row.Id].ToHashSet())))
+            .ToList();
+    }
+
+    // The fees that are not cancelled, by enrolment. Fees are found by student, because that has an index.
+    private static ILookup<long, Charge> Charges(UnitOfWork unit, object scope) =>
+        Query<(long Id, long Enrolment, long TypeId, long? DueId, string Label, string DueOn, string Source, long Paid)>(
+                unit,
+                $"""
+                SELECT c.id, c.enrolment_id, c.fee_head_id, c.fee_plan_due_id, c.period_label, c.due_date, c.source,
+                    {PaidTowards}
+                FROM enrolment e JOIN class_section s ON s.id = e.class_section_id
+                JOIN charge c ON c.student_id = e.student_id AND c.enrolment_id = e.id
+                WHERE e.academic_year_id = @year AND (@studentId IS NULL OR e.student_id = @studentId)
+                  AND (@all OR s.class_level_id IN @classIds)
+                  AND c.source IN ('PLAN', 'TRANSPORT') AND c.cancelled_at IS NULL;
+                """,
+                scope)
+            .ToLookup(
+                row => row.Enrolment,
+                row => new Charge(
+                    row.Id, row.TypeId, row.DueId, row.Label, Date(row.DueOn), row.Source == "PLAN", row.Paid == 1));
+
+    // By class and stream, the oldest due date first and then in the school's order of fee types.
+    private static ILookup<(long ClassId, long? StreamId), PlannedFee> Plans(UnitOfWork unit, long year) =>
+        Query<(long Id, long ClassId, long? StreamId, long TypeId, string Label, string DueOn, long Paise, long NewOnly,
+                long DueDates)>(
+                unit,
+                """
+                SELECT d.id, p.class_level_id, p.stream_id, p.fee_head_id, d.period_label, d.due_date, d.amount_paise,
+                    p.applies_to = 'NEW_ONLY', count(*) OVER (PARTITION BY p.id)
+                FROM fee_plan p JOIN fee_plan_due d ON d.fee_plan_id = p.id JOIN fee_head h ON h.id = p.fee_head_id
+                WHERE p.academic_year_id = @year
+                ORDER BY d.due_date, h.priority;
+                """,
+                new { year })
+            .ToLookup(
+                row => (row.ClassId, row.StreamId),
+                row => new PlannedFee(
+                    row.Id, row.TypeId, row.Label, Date(row.DueOn),
+                    StudentFees.PeriodEnd(Date(row.DueOn), (int)row.DueDates), new Money(row.Paise), row.NewOnly == 1));
+
+    private static Dictionary<long, int> GstRates(UnitOfWork unit) =>
+        Query<(long Id, long Rate)>(unit, "SELECT id, gst_rate_bp FROM fee_head;")
+            .ToDictionary(row => row.Id, row => (int)row.Rate);
+
+    private static long? Enrolment(UnitOfWork unit, long studentId) => Query<long?>(
+        unit,
+        """
+        SELECT e.id FROM enrolment e JOIN academic_year y ON y.id = e.academic_year_id
+        WHERE e.student_id = @studentId AND y.is_current = 1;
+        """,
+        new { studentId }).SingleOrDefault();
+
+    private static Result<T> Refuse<T>(string message) => Result.Failure<T>(new AppError(AppErrorKind.Rule, message));
+
+    private static IEnumerable<T> Query<T>(UnitOfWork unit, string sql, object? values = null) =>
+        unit.Connection.Query<T>(sql, values, unit.Transaction);
+
+    private static long Count(UnitOfWork unit, string sql, object values) =>
+        unit.Connection.ExecuteScalar<long>(sql, values, unit.Transaction);
+
+    private static int Execute(UnitOfWork unit, string sql, object values)
+    {
+        unit.EnsureOpen();
+        return unit.Connection.Execute(sql, values, unit.Transaction);
+    }
+
+    private static DateOnly Date(string text) => DateOnly.ParseExact(text, Dates, CultureInfo.InvariantCulture);
+
+    private static string Text(DateOnly date) => date.ToString(Dates, CultureInfo.InvariantCulture);
+
+    private static string Now(IClock clock) =>
+        clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    /// <param name="Discounts">Already taken off the gross amount.</param>
+    internal sealed record UnbilledFee(
+        long Id, long? PlanDueId, long FeeTypeId, Money Gross, Money Discounts, DateOnly DueOn, DateOnly? JoinedOn);
+
+    private sealed record Student(long Enrolment, long Id, long ClassId, long? StreamId, StudentYear Year);
+
+    private sealed record Charge(
+        long Id, long FeeTypeId, long? DueId, string Label, DateOnly DueOn, bool FromPlan, bool PaidTowards);
+}

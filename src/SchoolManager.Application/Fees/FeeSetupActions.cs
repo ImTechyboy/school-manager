@@ -63,10 +63,21 @@ public sealed record OtherFeeRules(MidYearJoiner MidYearJoiner, Money Accountant
 /// <summary>What Save did.</summary>
 /// <param name="Saved">False when the user has to agree first: nothing has been saved yet.</param>
 /// <param name="Unbilled">How many fees the change affects that are not billed yet (RULE-24).</param>
-public sealed record FeeSave(bool Saved, long Unbilled)
+/// <param name="Made">How many new fees it makes for students already in the class (DEC-61).</param>
+public sealed record FeeSave(bool Saved, long Unbilled, long Made = 0)
 {
-    public string Question =>
-        $"This changes {IndianFormat.Count(Unbilled)} unbilled {(Unbilled == 1 ? "fee" : "fees")}. Billed fees stay the same.";
+    /// <summary>What the user agrees to. Above zero, the user is asked.</summary>
+    public long Affected => Unbilled + Made;
+
+    public string Question => (Unbilled, Made) switch
+    {
+        (0, > 0) => $"This makes {Fees(Made, "new")}.",
+        (_, 0) => $"This changes {Fees(Unbilled, "unbilled")}. Billed fees stay the same.",
+        _ => $"This changes {Fees(Unbilled, "unbilled")}. Billed fees stay the same. It also makes {Fees(Made, "new")}.",
+    };
+
+    private static string Fees(long count, string kind) =>
+        $"{IndianFormat.Count(count)} {kind} {(count == 1 ? "fee" : "fees")}";
 }
 
 public interface IFeeSetupStore
@@ -75,7 +86,7 @@ public interface IFeeSetupStore
     Result<IReadOnlyList<FeeType>> ReadTypes();
 
     /// <param name="types">Those the school can change, in their new order.</param>
-    /// <param name="agreedTo">The number of unbilled fees the user has agreed to change, or null.</param>
+    /// <param name="agreedTo">The <see cref="FeeSave.Affected"/> that the user has agreed to, or null.</param>
     Result<FeeSave> SaveTypes(IReadOnlyList<FeeType> types, long? agreedTo, CurrentUser user);
 
     Result<FeeAmounts> ReadAmounts();

@@ -26,6 +26,9 @@ public sealed class FeeSetupStoreTests : IDisposable
     public FeeSetupStoreTests()
     {
         _pc.Execute("UPDATE academic_year SET is_current = 1;");
+
+        // The student has left, so saving amounts makes no fees by itself. ChargeRepositoryTests covers that.
+        _pc.Execute("UPDATE enrolment SET left_on = joined_on;");
         _pc.Execute($"INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (2, 1, 2, 'A', {By});");
         var clock = new FixedClock();
         _store = new FeeSetupStore(_pc.Database, clock);
@@ -34,7 +37,6 @@ public sealed class FeeSetupStoreTests : IDisposable
 
     public void Dispose() => _pc.Dispose();
 
-    // TEST-060
     // BUG-102. Today is 8 December: the last term is due on the 10th, and the 3rd has passed.
     [Fact]
     public async Task A_due_day_that_one_class_cannot_take_never_blocks_the_page()
@@ -61,6 +63,25 @@ public sealed class FeeSetupStoreTests : IDisposable
         await Save([.. plans.Select(p => p.Key.FeeTypeId == exam ? p with { Amount = Money.FromRupees(200) } : p)]);
     }
 
+    // BUG-104. The school year ends in April, so the last due date cannot move past the 30th.
+    [Fact]
+    public async Task A_due_day_that_the_last_month_does_not_have_is_refused_with_the_day_to_enter()
+    {
+        _pc.Execute("UPDATE academic_year SET start_date = '2026-05-01', end_date = '2027-04-30';");
+        var tuition = Type("Tuition");
+        await Save(Plan(1, tuition, 1000));
+        Charge("1 = 1");
+        var store = new FeeSetupStore(_pc.Database, new FixedClock(new DateOnly(2027, 3, 31)));
+        var before = store.ReadAmounts().Value.Plans;
+        Task<Result<FeeSave>> Day(int day) => new SaveFeeAmountsAction(store).RunAsync(
+            Principal, new FeeAmountChanges([before[0] with { Timing = Tenth with { DueDay = day } }], before), 1);
+
+        Assert.EndsWith(" has no later due date that can move to it. Enter 30 instead.", (await Day(31)).Error?.Message, StringComparison.Ordinal);
+        Assert.True((await Day(30)).Value.Saved);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM charge WHERE due_date = '2027-04-30';"));
+    }
+
+    // TEST-060
     [Fact]
     public async Task Copying_last_year_and_changing_one_class_changes_only_that_class()
     {
@@ -134,8 +155,9 @@ public sealed class FeeSetupStoreTests : IDisposable
         await Save(read);
         Assert.Equal(history, History("fee_plan"));
 
-        // Students' fees are not touched here (TASK-025).
-        Assert.Equal(4, _pc.Read<long>("SELECT count(*) FROM charge WHERE gross_paise = 100000;"));
+        // The student's fees follow: December and February. November is billed, and January has money towards it.
+        Assert.Equal(2, _pc.Read<long>("SELECT count(*) FROM charge WHERE gross_paise = 100000 AND due_date IN ('2026-11-10', '2027-01-10');"));
+        Assert.Equal(2, _pc.Read<long>("SELECT count(*) FROM charge WHERE gross_paise = 120000 AND due_date IN ('2026-12-10', '2027-02-05');"));
     }
 
     [Fact]
@@ -336,6 +358,7 @@ public sealed class FeeSetupStoreTests : IDisposable
         await Save(Plan(1, Type("Tuition"), 1000));
         _pc.Execute($"INSERT INTO family (id, label, created_at, created_by) VALUES (1, 'Verma', {By});");
         _pc.Execute("UPDATE student SET family_id = 1;");
+        _pc.Execute("UPDATE enrolment SET left_on = NULL;");
 
         foreach (var (id, born) in new[] { (2, "2017-01-01"), (3, "2016-01-01"), (4, "2018-01-01") })
         {
@@ -469,10 +492,15 @@ public sealed class FeeSetupStoreTests : IDisposable
     private Task<Result<FeeSave>> SaveTypes(params FeeType[] types) =>
         new SaveFeeTypesAction(_store).RunAsync(Principal, types);
 
-    private sealed class FixedClock : IClock
+    private sealed class FixedClock(DateOnly today) : IClock
     {
-        public DateTimeOffset UtcNow => new(2026, 12, 8, 6, 0, 0, TimeSpan.Zero);
+        public FixedClock()
+            : this(new DateOnly(2026, 12, 8))
+        {
+        }
 
-        public DateOnly Today => new(2026, 12, 8);
+        public DateTimeOffset UtcNow => new(today.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero);
+
+        public DateOnly Today => today;
     }
 }
