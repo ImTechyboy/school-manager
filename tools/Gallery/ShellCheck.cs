@@ -7,10 +7,12 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI46_About;
 using SchoolManager.Desktop.Screens.UI47_Problem;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -58,6 +60,8 @@ internal static class ShellCheck
         problems.AddRange(Cursor(themes));
         problems.AddRange(Helpers());
         problems.AddRange(Problem(themes, folder));
+        problems.AddRange(About(themes, folder));
+        problems.AddRange(Report(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -327,16 +331,129 @@ internal static class ShellCheck
         window.Close();
     }
 
+    // TASK-049: every role reaches UI-46 from the top bar, with the keyboard too (DEC-44).
+    private static IEnumerable<string> About(ThemeService themes, string folder)
+    {
+        foreach (var (role, _) in Menus)
+        {
+            var window = Open(themes, role, 1080, 560, report: NewReport(folder));
+            var button = (Button)Part<TopBar>(window, "Bar").FindName("AboutButton");
+
+            if (Name(button) != "About and problem report" || !Equals(button.ToolTip, "About and problem report"))
+            {
+                yield return "The info button has the wrong name or hover text";
+            }
+
+            var steps = 0;
+            ((Button)Part<TopBar>(window, "Bar").FindName("MenuButton")).Focus();
+
+            while (FocusManager.GetFocusedElement(window) is UIElement at && at != button && steps++ < 30)
+            {
+                at.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            }
+
+            if (FocusManager.GetFocusedElement(window) != button)
+            {
+                yield return $"Tab does not reach the info button for the {role}";
+            }
+
+            Click(button);
+            window.UpdateLayout();
+            Pump();
+
+            if (window.Current != PageId.About || !GalleryCheck.Elements(window).OfType<AboutView>().Any())
+            {
+                yield return $"The {role} cannot open the About page";
+            }
+            else
+            {
+                var about = GalleryCheck.Elements(window).OfType<AboutView>().Single();
+                var licence = (TextBlock)about.FindName("Licence");
+                PumpUntil(() => licence.Text.Length > 0);
+
+                if (licence.Text != "Licence: no valid key")
+                {
+                    yield return $"The About page shows \"{licence.Text}\" for the licence";
+                }
+            }
+
+            if (role == Role.Teacher && window.Current == PageId.About)
+            {
+                window.UpdateLayout();
+                GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "shell-about.png"));
+            }
+
+            window.Close();
+        }
+    }
+
+    // UI-46 and UI-47: the list is shown first, and what is saved is where the user chose.
+    private static IEnumerable<string> Report(ThemeService themes, string folder)
+    {
+        var path = Path.Combine(folder, "problem-report.zip");
+        File.Delete(path);
+        var window = Open(themes, Role.Teacher, 1366, 720, report: NewReport(folder));
+        window.ShowProblem("7F3A");
+        window.UpdateLayout();
+        var view = GalleryCheck.Elements(window).OfType<ProblemView>().Single();
+        var button = (Button)view.FindName("Report");
+
+        if (!button.IsEnabled)
+        {
+            yield return "Save problem report is off on the problem screen";
+            window.Close();
+            yield break;
+        }
+
+        Click(button);
+        var panel = (ReportPanel)((ContentControl)view.FindName("ReportPlace")).Content;
+        var list = (ItemsControl)panel.FindName("Files");
+        PumpUntil(() => list.Items.Count > 0);
+
+        if (list.Items.Count < 3 || File.Exists(path))
+        {
+            yield return "The report was not listed before saving";
+        }
+
+        panel.ChoosePath = _ => path;
+        window.UpdateLayout();
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "shell-report.png"));
+        Click((Button)panel.FindName("Save"));
+        var message = (MessageBar)panel.FindName("Message");
+        PumpUntil(() => message.Text.Length > 0);
+
+        if (message.Text != ReportPanel.Saved || !File.Exists(path))
+        {
+            yield return "The report was not saved";
+        }
+
+        window.Close();
+    }
+
+    // The report is built on another thread, so the screen has to be given time to hear back.
+    private static void PumpUntil(Func<bool> done)
+    {
+        for (var tries = 0; tries < 500 && !done(); tries++)
+        {
+            Thread.Sleep(10);
+            Pump();
+        }
+    }
+
+    private static ProblemReport NewReport(string folder) => new(
+        new SampleData(), folder, "1.0.0", () => new PcFacts("Windows", 0, "1366 x 768", []), new SystemClock());
+
     // Windows keeps a window no wider than the screen, and the test PC's screen is small. So the content is
     // given the size itself: it is laid out at that size even where the window is smaller.
     private static ShellWindow Open(
         ThemeService themes, Role role, int width, int height, bool dark = false,
-        Func<PageId, FrameworkElement?>? pages = null)
+        Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null)
     {
         var services = new ShellServices(
             new CurrentUser(1, "Test user", role), themes, new Choices(dark), null, _ => { })
         {
             Pages = pages,
+            Report = report,
         };
         var window = new ShellWindow(services)
         {
@@ -381,6 +498,12 @@ internal static class ShellCheck
     private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
 
     private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+    private sealed class SampleData : IReportData
+    {
+        public Result<ReportData> Read() =>
+            Result.Success(new ReportData([new TableCount("student", 1)], [], ["Asha Verma"], ["98765 43210"], null, null));
+    }
 
     private sealed class Choices(bool dark) : IUserChoices
     {

@@ -16,6 +16,9 @@ public enum PageId
     Certificates,
     Backup,
     Settings,
+
+    /// <summary>Opened from the info button in the top bar, not from the menu (DEC-44).</summary>
+    About,
 }
 
 /// <summary>One line of the menu (UI_GUIDE.md section 2).</summary>
@@ -40,6 +43,9 @@ public static class Navigation
         new(PageId.Backup, "Backup", "IconBackup", true),
         new(PageId.Settings, "Settings", "IconSettings", true),
     ];
+
+    /// <summary>UI-46, which every role may open.</summary>
+    public static MenuItem About { get; } = new(PageId.About, "About and problem report", "IconInfo", false);
 
     public static IReadOnlyList<MenuItem> For(Role role) => All.Where(item => Shown(item.Page, role)).ToList();
 
