@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
 using SchoolManager.Data.Repositories;
 
 namespace SchoolManager.Data.Connection;
@@ -30,6 +31,7 @@ public sealed class UnitOfWork : IUnitOfWork
         History = new AuditRepository(this, clock);
         Numbers = new NumberSeries(this);
         Settings = new SettingsRepository(this, clock);
+        Users = new UserRepository(this, clock);
     }
 
     public SqliteConnection Connection { get; }
@@ -41,6 +43,8 @@ public sealed class UnitOfWork : IUnitOfWork
     public INumberSeries Numbers { get; }
 
     public ISettings Settings { get; }
+
+    public IUsers Users { get; }
 
     public void Commit()
     {

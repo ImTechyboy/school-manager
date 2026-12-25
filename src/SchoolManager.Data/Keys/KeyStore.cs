@@ -14,6 +14,9 @@ public enum KeyProblem
     WrongPassword,
     WrongRecoveryKey,
     CouldNotSave,
+
+    /// <summary>Busy, or not allowed to be read. It is not known to be damaged (BUG-074).</summary>
+    CouldNotRead,
 }
 
 /// <summary>A key problem the user can be told about. It carries only the plain message.</summary>
@@ -25,6 +28,8 @@ public sealed class KeyException(KeyProblem problem) : Exception(MessageFor(prob
     {
         KeyProblem.Missing => "The saved key was not found. Enter the backup password or Recovery Key.",
         KeyProblem.Damaged => "The saved key is damaged. Enter the backup password or Recovery Key.",
+        KeyProblem.CouldNotRead => "The saved key could not be read. Close other programs that may be using it, "
+            + "then try again.",
         KeyProblem.WrongPassword => "That password is not right.",
         KeyProblem.WrongRecoveryKey => "That Recovery Key is not right.",
         KeyProblem.CouldNotSave => "The school's protected key could not be saved. Check that the disk is not full "
@@ -185,7 +190,7 @@ public sealed class KeyStore
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new KeyException(KeyProblem.Damaged);
+            throw new KeyException(KeyProblem.CouldNotRead);
         }
     }
 
