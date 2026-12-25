@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 239 tests, in 4 stages.
+**Size:** 79 tickets and 240 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 159 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 160 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -1006,7 +1006,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-024
 - **Objective:** Turn the fee plan into what each student owes.
-- **Spec References:** DEC-32, DEC-53, DEC-54, DEC-60, DEC-61, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
+- **Spec References:** DEC-32, DEC-53, DEC-54, DEC-60, DEC-61, DEC-64, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CreateChargesAction.cs, UpdateUnbilledCharges.cs, PreviousDuesAction.cs, OptOutAction.cs
@@ -1021,7 +1021,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. For a late joiner, use the joining day when the plan's due date is earlier (RULE-24).
 5. Running it twice must not create anything twice.
 6. Count and change the unbilled fees of a plan with the same code (DEC-60).
-7. Follow DEC-61 for a change of class, a corrected admission date, new amounts, GST, and who may opt out or save previous dues.
+7. Follow DEC-61 and DEC-64 for a change of class, a corrected admission date, new amounts, GST, and who may opt out or save previous dues.
 8. Fix BUG-104 as in DEC-60, with the test in the last QA verdict on PR 30. Move the comment `// TEST-060` back above its own test.
 
 **DO NOT Touch / Out of Scope**
@@ -1033,14 +1033,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Joining on the last day of a month, a plan with no amounts, and a class change during the year.
 
-**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069, TEST-236, TEST-237, TEST-239
+**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069, TEST-236, TEST-237, TEST-239, TEST-240
 
 ### TASK-026 — Discounts
 
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025
 - **Objective:** Work out sibling and manual discounts, and hold accountants to their limit.
-- **Spec References:** DEC-60, DEC-63, UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
+- **Spec References:** DEC-60, DEC-63, DEC-64, UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Fees/Discounts.cs
@@ -1055,6 +1055,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. Follow the school's choice when an older child leaves.
 5. When the sibling percentages change, count and change the unbilled fees with the same code, in one transaction (DEC-60). Include younger children who keep the discount after the oldest has left.
 6. When an unbilled fee changes, work out its discounts again on the new amount. A rupee discount is never more than what is left (DEC-63).
+7. Add the test for GST after a discount when an amount changes, number 5 of BUG-151 on PR 33 (DEC-64).
 
 **DO NOT Touch / Out of Scope**
 - Never change a billed fee through the sibling rule.
