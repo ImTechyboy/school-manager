@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 232 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 233 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 102 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 103 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -210,7 +210,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-202 | TASK-021 | Print | Send a short and a very long 80mm picture to a stand-in 80mm printer, then to one set to A4, then print an A4 page | The picture goes out 72 mm wide with no dot lost and no grey, the A4 printer is refused with a plain message, and the A4 page is unchanged |
 | TEST-230 | TASK-021 | Data | Make a report from clean logs with a printer called `Brother_HL_L2321D_series_USB_Printer`, a student address of only `12`, and a user called `Staff`. Then put one private detail of each kind in a log, and phone numbers written with dots, slashes, spaced dashes and Hindi digits | The first gives a report, with "name left out" for that printer. Each of the others stops the report |
 | TEST-231 | TASK-021 | Data | Read the classes and the subjects twice, save a change from the first copy, then save another change to the same row from the second | The second save is refused with "Someone else changed this. Reload and try again." and saves nothing |
-| TEST-228 | TASK-021 | Data | Rename and remove sections and subjects that are unused, in use, used only in a closed year, linked to a teacher, or whose only student has left. Then add a hidden subject again | Only what DEC-45 allows happens, old results keep their subject, the hidden subject comes back, and each change has a history row |
+| TEST-228 | TASK-021 | Data | Rename and remove sections and subjects that are unused, in use, used only in a closed year, linked to a teacher, or whose only student has left. Then add a hidden subject again, first as the other kind and then as the same kind | Only what DEC-45 allows happens, old results keep their subject, the other kind is refused with the message in DEC-51, the hidden subject comes back as the same kind, and each change has a history row |
 | TEST-059 | TASK-022 | Auto | Make monthly due dates on day 31 for a full year | Every month has one correct date, including February |
 | TEST-060 | TASK-022 | Data | Copy last year's amounts, then change one class | Only that class changes |
 | TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |
@@ -269,6 +269,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-109 | TASK-039 | Data | Add cash entries to a closed day | Refused until the principal reopens it |
 | TEST-110 | TASK-040 | Auto | Ask for a profile as each role | Fee details are missing for roles without access |
 | TEST-111 | TASK-040 | Data | Two people save the same student | The second sees "Someone else changed this" |
+| TEST-233 | TASK-041 | Data | Type a phone as `00` and 9 digits, and add a document whose file name has extra spaces and an invisible character | The phone is refused, and the file name is saved clean |
 | TEST-112 | TASK-041 | Windows | Admit with only the required fields | Saved with the right fees |
 | TEST-113 | TASK-041 | Windows | Admit a possible duplicate | The warning shows, and Continue anyway works |
 | TEST-114 | TASK-042 | Data | Import 200 rows with 12 known mistakes | 188 ready, and the 12 have the right reasons |
@@ -291,7 +292,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-129 | TASK-049 | Data | Fill the sample school, force errors, make a report, and search it for every sample name and phone | None are found |
 | TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there, and a backup was made first |
 | TEST-131 | TASK-050 | Windows | Uninstall with the default answers, then install again | All data is still there |
-| TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee and make a backup. Sign back in as the first user | Both users can start, save, back up and write logs, and the second user is asked for the password only once |
+| TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee, make a backup and change a printer setting that the first user saved. Sign back in as the first user | Both users can start, save, back up, change printer settings and write logs, and the second user is asked for the password only once |
 | TEST-214 | TASK-051 | Manual | The Product Owner makes a licence key for their own school with their private key, and enters it in the installed app. Then they change one letter of the school name | The key unlocks the app. The app warns before the name is changed |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |

@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-50 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-51 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -557,6 +557,16 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester and t
 - **The login on a real PC:** TASK-017 can be Done without it. The 8 steps are TEST-232, in TASK-051, and may not stay NOT TESTED there. They should be tried soon after PR 27 is merged, with a made-up school from `tools/TestSchool`. The Senior Developer prepares a test copy for the Product Owner.
 - The other choices in PR 27 are accepted: one password box with **Show**, only the school name on the login card for now, and the new words.
 - There are now 232 tests.
+
+### DEC-51: Notes from the reviews of PR 26 and PR 28
+25 December 2026. Asked by the Product Owner, and decided by the Senior Developer.
+
+- **A hidden subject added again as the other kind** (main or activity) is refused, and nothing is saved. The message is "Dance was used before as a main subject. Add it as a main subject, or use another name." (or "as an activity" both times, the other way round). Changing the kind would change old results, because main subjects count in the average and activities do not.
+  - This makes DEC-45 exact: a wrong kind is put right by removing and adding again only if the subject was never used.
+  - The Coder adds it to PR 28, and TEST-228 covers it.
+- **`pc.json` and a second Windows user:** the installer gives every Windows user the right to change files in the `SchoolManager` folder itself, and everything inside inherits it, `pc.json` included. The app replaces `pc.json` by writing a new file beside it, so the right on the file alone would not be enough. TASK-050 builds this, and TEST-197 now changes a printer setting as the second user.
+- **Phone numbers:** the 10 digits left after cleaning may not start with 0. A number typed with two zeros in front was accepted with a digit missing. **File names of added documents** are cleaned as in RULE-44. TASK-041 does both, with TEST-233, before the first screen where they are typed.
+- There are now 233 tests.
 
 ## Fee rules requested in the Batch 2 review
 

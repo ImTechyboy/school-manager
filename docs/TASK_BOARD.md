@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 232 tests, in 4 stages.
+**Size:** 79 tickets and 233 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 152 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 153 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -75,14 +75,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
-| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Doing (part 1 of 2 merged) |
+| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Done |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing (part 1 of 2 merged) |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
-| TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Doing |
+| TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
@@ -857,7 +857,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-020, TASK-005, TASK-006
 - **Objective:** Build the settings frame and the general sections.
-- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, DEC-48, DEC-49, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, DEC-48, DEC-49, DEC-51, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI42_Settings/
@@ -874,7 +874,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. **Use two pull requests (DEC-46).** Part 1 is step 2 only, and may start before TASK-020 is merged. Part 2 is the rest, after TASK-020 is merged.
 2. Part 1: fix BUG-078, BUG-080, BUG-082 and BUG-084 in the problem report, as in DEC-46 and the QA verdict on PR 22, with its test. Also scan for UAN, ESI number and IFSC, and add the two missing tests named in DEC-46.
 3. Build the School, Calendar and holidays, Security and Printing sections.
-4. Add **Rename** and **Remove** for sections and subjects to the pages from TASK-020, by the rules in DEC-45.
+4. Add **Rename** and **Remove** for sections and subjects to the pages from TASK-020, by the rules in DEC-45. A hidden subject added again as the other kind is refused (DEC-51).
 5. Part 2: fix BUG-115 and BUG-117 in the problem report, with the test and the fix in the QA verdict on PR 25 (DEC-48).
 6. On the Classes and Subjects pages, fix BUG-111 and BUG-113 with the tests in the last QA verdict on PR 23, and add the `row_version` check to `ClassStore` (DEC-47).
 7. Make logos small enough for TBL-07 when they are added.
@@ -1448,14 +1448,17 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-040, TASK-026
 - **Objective:** Admit a student and create their fees in one step.
-- **Spec References:** UI-12, REQ-20, REQ-22, RULE-17, RULE-24, RULE-36
+- **Spec References:** DEC-51, RULE-44, UI-12, REQ-20, REQ-22, RULE-17, RULE-24, RULE-36
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI12_Admission
+- src/SchoolManager.Domain/Students/PhoneNumber.cs
+- src/SchoolManager.Application/Students/AdmitStudentAction.cs, EditStudentAction.cs
 
 **Detailed Implementation Instructions**
 1. Build the four cards of UI-12, with the duplicate warning and sibling suggestions.
 2. Show the year's fees before saving, using the same code that creates them.
+3. Refuse a phone number that starts with 0 after cleaning, and clean the file names of added documents as in RULE-44 (DEC-51).
 
 **DO NOT Touch / Out of Scope**
 - The bus stop box appears in Stage 3.
@@ -1467,7 +1470,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - A full or missing section, no fee plan for the class (warn), and a photo in the wrong format.
 
-**Required Tests / Verification for Tester Agent:** TEST-112, TEST-113
+**Required Tests / Verification for Tester Agent:** TEST-233, TEST-112, TEST-113
 
 ### TASK-042 — Import students from Excel
 
@@ -1700,14 +1703,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-023, TASK-047
 - **Objective:** Give schools one setup file that never harms their data.
-- **Spec References:** DEC-17, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
+- **Spec References:** DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
 
 **Files to Create / Modify**
 - installer/SchoolManager.iss
 - build/build-installer.ps1
 
 **Detailed Implementation Instructions**
-1. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `data`, `keys`, `backups` and `logs`, inherited by new files. On an update, set the permissions again.
+1. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `SchoolManager` itself and on `data`, `keys`, `backups` and `logs`, inherited by new files. This covers `pc.json` too (DEC-51). On an update, set the permissions again.
 2. On update, close the app, replace the program files, and let the first start back up and upgrade.
 3. On uninstall, keep the data unless the box is ticked and DELETE is typed.
 4. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).

@@ -254,7 +254,7 @@ For each staff member and day, in this order:
 - **Possible duplicate:** same name and date of birth, or same parent phone and first name, or same SRN/APAAR ID. Warn and let staff continue. The exception is the SRN/APAAR ID, which the database refuses twice.
 - Names are compared after removing extra spaces and ignoring capital letters.
 - Admission numbers come from the app and are never reused. When importing, the school's own numbers are kept.
-- Phone numbers are 10 digits after removing spaces, dashes, dots, brackets, +91 (or 91 in front of 10 digits) and a leading 0 (DEC-50).
+- Phone numbers are 10 digits after removing spaces, dashes, dots, brackets, +91 (or 91 in front of 10 digits) and a leading 0 (DEC-50). They may not start with 0 after that (DEC-51).
 - Aadhaar numbers are not stored. **[NEW]**
 - Students are never deleted. One entered by mistake is marked LEFT with the reason "Entered by mistake".
 - **Import:** every row is checked first. The app shows the good rows and the problem rows with plain reasons. Nothing is saved until staff press Import, and then all good rows are saved together.
