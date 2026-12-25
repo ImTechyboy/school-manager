@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-74 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-75 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -810,6 +810,20 @@ Decided by the Senior Developer, 25 December 2026, answering the Coder and the Q
   - Documents are added in the profile, not on this page.
 - **Admission numbers after an import:** the app goes on after the highest imported number that has only digits. Otherwise it would start at 0001, and could give a new student the number of an old one who is not in the file (RULE-17). The check page says it before the import: "New students will get numbers from 5001." TASK-042 builds and tests it.
 - **Real PC:** no automatic check goes from the screen to the real data in one run. TEST-247 in TASK-051 does one admission by hand. There are now 247 tests.
+
+### DEC-75: Linking brothers and sisters who are already in the school
+Decided by the Senior Developer, 25 December 2026, answering the Coders on PR 39 and PR 40.
+
+**The gap.** The sibling discount is automatic (Q-20), but until now only New admission could link brothers and sisters. A school that imports its students would give no sibling discount at all, and a forgotten link could not be put right.
+
+- **TASK-042 is done in two pull requests.** PR 40 is part 1 and does not change for this. Part 2 builds the points below, after PR 39 and PR 40 are merged. TASK-042 is Done after part 2.
+- **In the import (UI-13):** the check page lists the students who have the same parent phone, in the file and in the school, as groups. Each group has a tick box, and **Tick all** ticks every group. Nothing is ticked at first, because a phone can belong to a hostel or a neighbour. The ticked groups are linked in the same transaction, before the fees are made. So the first fees already have the discount.
+- **In the profile (UI-11), Details tab:** a **Brothers and sisters** list with **Link** and **Remove**, for everyone who can edit a student. **Link** finds a student by name, admission number or phone, and shows those with the same phone first. If both already have brothers and sisters, the two groups become one, after a question that names them all.
+- **Fees:** a link or a removal changes only unbilled fees, as for every other change (RULE-02). For a month already billed, the principal can give a manual discount. Removing somebody by hand stops the discount from the next unbilled fee, whatever `fees.sibling_leaves` says, because that setting is for a child who leaves the school.
+- **History:** each link and each removal is one history row for each student whose group changes.
+- **Setup, step 10 (UI-03):** part 2 also switches on **Import students** and **Add a student**. **Try Practice mode** is switched on by TASK-048.
+- **Accepted:** the Coders' other readings in the reports of PR 39 (choices 1 to 8) and PR 40 (points 1 to 8).
+- There are now 249 tests, with TEST-248 and TEST-249.
 
 ## Fee rules requested in the Batch 2 review
 

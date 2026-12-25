@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 247 tests, in 4 stages.
+**Size:** 79 tickets and 249 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 167 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 169 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -1500,7 +1500,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-041
 - **Objective:** Bring in an existing school's students with clear checks.
-- **Spec References:** DEC-71, DEC-74, DEC-61, UI-13, REQ-21, RULE-26, RULE-36, TBL-10
+- **Spec References:** DEC-71, DEC-74, DEC-75, DEC-61, UI-03, UI-11, UI-13, RULE-02, TBL-19, REQ-21, RULE-26, RULE-36, TBL-10
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Students/ImportStudentsAction.cs, ImportCheck.cs
@@ -1514,6 +1514,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. Add the **Import** button to the Students page (DEC-71).
 5. First, in its own commit, fix BUG-159, BUG-161, BUG-163 and BUG-165 from the QA verdict on PR 37, each with its test. Ctrl+N works from one shared place (DEC-74).
 6. After the import, new admission numbers go on after the highest imported number that has only digits. The check page shows the next number (DEC-74). Add a test.
+7. **Part 2, a second pull request after PR 39 and PR 40 are merged (DEC-75).** Link brothers and sisters in the import and in the profile, and switch on **Import students** and **Add a student** in step 10 of the setup wizard.
 
 **DO NOT Touch / Out of Scope**
 - Do not guess wrong values. Report them.
@@ -1524,7 +1525,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Phone numbers Excel turned into 9.8E+09, dates as text, repeated admission numbers, Hindi names, an empty file, a file open in Excel, and a file with macros.
 
-**Required Tests / Verification for Tester Agent:** TEST-114, TEST-115, TEST-116
+**Required Tests / Verification for Tester Agent:** TEST-248, TEST-249, TEST-114, TEST-115, TEST-116
 
 ### TASK-043 — Quick search
 
@@ -1671,7 +1672,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-044, TASK-042
 - **Objective:** Let staff learn with made-up data that can never mix with real records.
-- **Spec References:** REQ-12, RULE-43, TEST_PLAN.md section 4
+- **Spec References:** DEC-75, UI-03, REQ-12, RULE-43, TEST_PLAN.md section 4
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Settings/PracticeMode.cs
@@ -1681,6 +1682,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build the sample school in TEST_PLAN.md section 4 from code, with a fixed seed so it is always the same.
 2. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
 3. Add **Reset practice data**.
+4. Switch on **Try Practice mode** in step 1 of the setup wizard (DEC-75).
 
 **DO NOT Touch / Out of Scope**
 - Nothing is copied between practice and real data.
