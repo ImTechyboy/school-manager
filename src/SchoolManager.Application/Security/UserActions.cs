@@ -423,8 +423,9 @@ public sealed class SwitchOnUserAction(IUnitOfWorkFactory data, IClock clock) : 
                     id, hash, unit.Users.Get(id)!.PinHash, mustChangePassword: true, user.Id, clock.UtcNow);
                 unit.Users.SetTries(id, 0, 0, null);
                 unit.History.Add(user, new HistoryEntry(
-                    "EDIT", "app_user", id,
-                    OldValues: new { active = false }, NewValues: new { active = true, newPassword = true }));
+                    "EDIT", "app_user", id, OldValues: new { active = false }, NewValues: new { active = true }));
+                // The new password has its own line, so a principal is told of it as after any reset.
+                unit.History.Add(user, new HistoryEntry("PASSWORD_RESET", "app_user", id));
                 unit.Commit();
                 return Result.Success(password);
             });

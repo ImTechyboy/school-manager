@@ -72,15 +72,27 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
     {
         unit.EnsureOpen();
 
+        // While a given password is in use, they are told at every login. A login counts as having
+        // told them for good only if the password before it was their own choice.
+        var since = mustChangePassword
+            ? """
+              own.action = 'PASSWORD_CHANGED' OR (own.action = 'LOGIN' AND
+                  (SELECT p.user_id FROM audit_log p
+                   WHERE p.entity = 'app_user' AND p.entity_id = @id AND p.id < own.id
+                     AND p.action IN ('PASSWORD_CHANGED', 'PASSWORD_RESET')
+                   ORDER BY p.id DESC LIMIT 1) = @id)
+              """
+            : "own.action = 'LOGIN'";
+
         return unit.Connection
             .Query<(string By, string At)>(
-                """
+                $"""
                 SELECT user_name, at FROM audit_log
                 WHERE entity = 'app_user' AND entity_id = @id AND action = 'PASSWORD_RESET' AND user_id <> @id
-                  AND id > ifnull((SELECT max(id) FROM audit_log WHERE user_id = @id AND action = @since), 0)
+                  AND id > ifnull((SELECT max(own.id) FROM audit_log own WHERE own.user_id = @id AND ({since})), 0)
                 ORDER BY id;
                 """,
-                new { id, since = mustChangePassword ? "PASSWORD_CHANGED" : "LOGIN" },
+                new { id },
                 unit.Transaction)
             .Select(row => new PasswordReset(row.By, When(row.At)))
             .ToList();

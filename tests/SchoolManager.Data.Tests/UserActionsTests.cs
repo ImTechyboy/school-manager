@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Students;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -347,6 +348,80 @@ public sealed class UserActionsTests : IDisposable
         Assert.False(session.MustChooseSecrets);
         Assert.Contains("Test admin reset your password", session.Notice, StringComparison.Ordinal);
         Assert.Null(_school.Login.LogIn("principal", "my own password").Value.Notice);
+    }
+
+    // BUG-141
+    [Fact]
+    public async Task A_reset_that_was_told_is_not_told_again_after_a_later_one()
+    {
+        await Reset(_admin, "principal");
+        await Add(_principal, Details("second", Role.Principal));
+        Assert.True(new RecoveryCodeService(_school.Data, _school.Clock)
+            .Reset("principal", _school.Made.ResetCode, "my own password").IsSuccess);
+        Assert.Contains("Test admin reset", _school.Login.LogIn("principal", "my own password").Value.Notice, StringComparison.Ordinal);
+
+        var password = (await Reset(Who("second"), "principal")).Value;
+
+        // Told until they choose, and only of the new one.
+        for (var i = 0; i < 2; i++)
+        {
+            var notice = _school.Login.LogIn("principal", password).Value.Notice;
+            Assert.StartsWith("New second reset your password", notice, StringComparison.Ordinal);
+            Assert.DoesNotContain("Test admin", notice, StringComparison.Ordinal);
+        }
+    }
+
+    // Closed before choosing a PIN, then the reset code: the admin's reset has not been told yet.
+    [Fact]
+    public async Task A_new_principal_who_uses_the_reset_code_is_told_of_the_reset_before_it()
+    {
+        await Add(_principal, Details("second", Role.Principal));
+        await Reset(_admin, "second");
+        Assert.True(new RecoveryCodeService(_school.Data, _school.Clock)
+            .Reset("second", _school.Made.ResetCode, "my own password").IsSuccess);
+
+        Assert.Contains("Test admin reset", _school.Login.LogIn("second", "my own password").Value.Notice, StringComparison.Ordinal);
+        Assert.Null(_school.Login.LogIn("second", "my own password").Value.Notice);
+    }
+
+    // BUG-145
+    [Fact]
+    public void A_principal_is_not_told_of_their_own_reset()
+    {
+        Assert.True(new RecoveryCodeService(_school.Data, _school.Clock)
+            .Reset("principal", _school.Made.ResetCode, "my own password").IsSuccess);
+
+        Assert.Null(_school.Login.LogIn("principal", "my own password").Value.Notice);
+    }
+
+    // BUG-143, and DEC-33 for a principal who is switched on again.
+    [Fact]
+    public async Task Switch_on_is_a_reset_in_the_history_and_the_principal_is_told()
+    {
+        await Add(_principal, Details("second", Role.Principal));
+        await SwitchOff(_principal, "second");
+        var password = (await SwitchOn(_principal, "second")).Value;
+
+        Assert.Equal(1, History("PASSWORD_RESET"));
+        Assert.StartsWith("Test principal reset your password", _school.Login.LogIn("second", password).Value.Notice, StringComparison.Ordinal);
+    }
+
+    // BUG-139: a username is tidied when it is saved, so it is tidied when it is typed too.
+    [Theory]
+    [InlineData("asha  rao")]
+    [InlineData("\tasha\u200B rao ")]
+    [InlineData("ल\u095Cका")]
+    [InlineData("\u095Boya")]
+    public async Task A_username_logs_in_as_it_was_typed_for_the_new_user(string typed)
+    {
+        var password = (await Add(_principal, Details(typed, Role.Principal))).Value;
+
+        Assert.True(_school.Login.LogIn(typed, password).IsSuccess);
+        Assert.True(_school.Login.LogIn(TextCleaner.Clean(typed), password).IsSuccess);
+        Assert.True(new RecoveryCodeService(_school.Data, _school.Clock)
+            .Reset(typed, _school.Made.ResetCode, "my own password").IsSuccess);
+        Assert.True(_school.Login.LogIn(typed, "my own password").IsSuccess);
+        Assert.Equal(UserRules.UsernameUsed, (await Add(_principal, Details(typed))).Error!.Message);
     }
 
     [Fact]

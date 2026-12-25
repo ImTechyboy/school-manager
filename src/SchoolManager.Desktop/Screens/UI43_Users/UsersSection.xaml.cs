@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Desktop.Screens.UI43_Users;
 
@@ -292,7 +293,9 @@ public partial class UsersSection : UserControl, IUnsavedWork
                 }
 
                 await LoadAsync();
-                ShowGiven(added.Value, $"{typed.DisplayName.Trim()} can log in as \"{typed.Username.Trim()}\" with this password:");
+                // As it was saved, so that it can be written down from here.
+                var (name, username) = (TextCleaner.Clean(typed.DisplayName), TextCleaner.Clean(typed.Username));
+                ShowGiven(added.Value, $"{name} can log in as \"{username}\" with this password:");
                 Done.Text = "Saved.";
                 return;
             }

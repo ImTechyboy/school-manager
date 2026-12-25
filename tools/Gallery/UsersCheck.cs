@@ -131,7 +131,7 @@ internal static class UsersCheck
             yield return "A used username does not take the cursor back to its box";
         }
 
-        Part<TextBox>(section, "Username").Text = "meena";
+        Part<TextBox>(section, "Username").Text = " meena  joshi ";
         ShellCheck.Click(Part<Button>(section, "Save"));
         var password = Part<TextBlock>(section, "NewPassword");
         Until(() => password.Text.Length > 0);
@@ -141,6 +141,12 @@ internal static class UsersCheck
             || FocusManager.GetFocusedElement(window) != Part<Button>(section, "Noted"))
         {
             yield return "The first password is not shown after adding a user";
+        }
+
+        // BUG-139: the username as it was saved.
+        if (!Part<TextBlock>(section, "GivenTo").Text.Contains("\"meena joshi\"", StringComparison.Ordinal))
+        {
+            yield return "The drawer does not show the username as it was saved";
         }
 
         // The picture must not depend on chance.

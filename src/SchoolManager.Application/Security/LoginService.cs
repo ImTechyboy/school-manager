@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Security;
 
@@ -213,7 +214,7 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
     // Saves the count of wrong tries itself. After a success the caller saves and commits.
     private Result<UserAccount> Check(IUnitOfWork unit, string? username, string? password)
     {
-        var account = string.IsNullOrWhiteSpace(username) ? null : unit.Users.Find(username.Trim());
+        var account = unit.Users.Find(TextCleaner.Clean(username));
 
         // Switched off, or a teacher while teacher logins are off: told apart from nobody by nothing.
         if (account is not { IsActive: true, PasswordHash: not null }

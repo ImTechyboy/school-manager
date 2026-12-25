@@ -37,7 +37,10 @@ public sealed record PasswordReset(string By, DateTimeOffset At);
 /// <summary>The users and the password reset codes, inside one transaction.</summary>
 public interface IUsers
 {
-    /// <summary>Capital and small letters do not matter.</summary>
+    /// <summary>
+    /// Capital and small letters do not matter. A username is saved tidied (RULE-44), so what was typed
+    /// is tidied the same way first.
+    /// </summary>
     UserAccount? Find(string username);
 
     UserAccount? Get(long id);
@@ -58,7 +61,8 @@ public interface IUsers
 
     /// <summary>
     /// The resets of this user's password by somebody else that they have not been told about: those
-    /// since the last login. While a given password is still in use, those since they last chose their own.
+    /// since the last login. While a given password is still in use, those since they last chose their own,
+    /// or since they were last told while using their own.
     /// </summary>
     IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword);
 

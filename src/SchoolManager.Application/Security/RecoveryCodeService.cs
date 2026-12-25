@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using SchoolManager.Application.Common;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Security;
 
@@ -33,7 +34,7 @@ public sealed class RecoveryCodeService(IUnitOfWorkFactory data, IClock clock)
 
         return data.Run(unit =>
         {
-            var account = string.IsNullOrWhiteSpace(username) ? null : unit.Users.Find(username.Trim());
+            var account = unit.Users.Find(TextCleaner.Clean(username));
 
             if (account is not { IsActive: true, Role: Role.Principal }
                 || !PasswordHasher.Matches(Read(code), unit.Users.ResetCodeHash()))
