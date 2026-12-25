@@ -50,6 +50,8 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", true, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
 
+        // Each as wide as its own words: equal widths would cut "Calendar and holidays" on a small screen.
+        _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
         _tabs.SelectionChanged += (_, _) => Choose(_tabs.SelectedIndex);
         var page = new StackPanel();
         page.Children.Add(_tabs);

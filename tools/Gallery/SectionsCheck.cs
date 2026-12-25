@@ -101,7 +101,8 @@ internal static class SectionsCheck
 
         if (FocusManager.GetFocusedElement(window) != school.SaveButton)
         {
-            yield return "After Save the keyboard is not on Save again (DEC-48)";
+            yield return "After Save the keyboard is not on Save again (DEC-48), it is on "
+                + (FocusManager.GetFocusedElement(window)?.ToString() ?? "nothing");
         }
 
         // A file that is not a picture.
