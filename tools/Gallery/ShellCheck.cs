@@ -123,7 +123,7 @@ internal static class ShellCheck
             var before = page.ActualWidth;
             var ways = new (string Name, Action Close)[]
             {
-                ("Esc", () => Press((UIElement)Keyboard.FocusedElement!, Key.Escape)),
+                ("Esc", () => Press((UIElement)FocusManager.GetFocusedElement(window)!, Key.Escape)),
                 ("a click beside it", () => Click((UIElement)window.FindName("Outside"))),
                 ("the button", () => Click(button)),
                 ("choosing a page", () => Click(Part<Sidebar>(window, "Menu").Buttons.First(b => Name(b) == "Students"))),
@@ -140,7 +140,7 @@ internal static class ShellCheck
                     yield return $"{width}: the menu did not open over the page";
                 }
 
-                if (!Part<Sidebar>(window, "Menu").IsKeyboardFocusWithin)
+                if (FocusManager.GetFocusedElement(window) is not Visual at || !Part<Sidebar>(window, "Menu").IsAncestorOf(at))
                 {
                     yield return $"{width}: the cursor did not move into the menu";
                 }
