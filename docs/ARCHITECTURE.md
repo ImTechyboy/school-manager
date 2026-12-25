@@ -171,7 +171,7 @@ SchoolManager/
 | `C:\ProgramData\SchoolManager\logs` | Logs |
 | `C:\ProgramData\SchoolManager\pc.json` | This PC's printer and receipt layout |
 
-- The installer makes `C:\ProgramData\SchoolManager` and its `data`, `keys`, `backups` and `logs` folders. It gives every Windows user on that PC permission to change files in all of them (Inno Setup `users-modify`), and new files inherit it (DEC-17).
+- The installer makes `C:\ProgramData\SchoolManager` and its `data`, `keys`, `backups` and `logs` folders. It gives every Windows user on that PC permission to change files in all of them, `SchoolManager` itself included (Inno Setup `users-modify`), and new files inherit it (DEC-17). So every Windows user can also change `pc.json` (DEC-51).
 - Make each temporary file in the same folder as the final file, then rename it. A file moved in from another folder keeps its old permissions, and another Windows user could be locked out.
 - Only one copy of the app can run at a time. Starting it again shows the open window.
 - The app refuses a data folder on a network drive or inside OneDrive, Google Drive or Dropbox.
