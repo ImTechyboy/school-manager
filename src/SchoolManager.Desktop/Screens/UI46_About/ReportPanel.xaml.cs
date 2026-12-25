@@ -30,7 +30,9 @@ public partial class ReportPanel : UserControl
     {
         Ready.Visibility = Visibility.Collapsed;
         Message.Text = string.Empty;
+        Wait.Visibility = Visibility.Visible;
         var made = await Task.Run(_report.Prepare);
+        Wait.Visibility = Visibility.Collapsed;
 
         if (!made.IsSuccess)
         {

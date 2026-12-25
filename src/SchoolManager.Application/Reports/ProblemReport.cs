@@ -15,13 +15,15 @@ public sealed record TableCount(string Table, long Rows);
 /// <summary>One line of the backup history. It has no folder or file name.</summary>
 public sealed record BackupLine(string Kind, string At, bool Succeeded, long? SizeBytes);
 
+/// <param name="Names">Every person's name in the data, in English and Hindi.</param>
 /// <param name="Private">
-/// Every name, phone detail, address, hash and key in the data. None of it may be in a report.
+/// Addresses, numbers, emails, hashes and the licence key. Neither these nor a name may be in a report.
 /// </param>
 /// <param name="Phones">Phone numbers, which are looked for however they are spaced.</param>
 public sealed record ReportData(
     IReadOnlyList<TableCount> Tables,
     IReadOnlyList<BackupLine> Backups,
+    IReadOnlyList<string> Names,
     IReadOnlyList<string> Private,
     IReadOnlyList<string> Phones,
     string? SchoolName,
@@ -43,7 +45,8 @@ public sealed record PreparedReport(IReadOnlyList<ReportItem> Items, byte[] Zip)
 /// sent anywhere. Everyone may make one (UI-46), so there is no permission to check.
 /// </summary>
 public sealed partial class ProblemReport(
-    IReportData data, string logFolder, string appVersion, Func<PcFacts> pc, IClock clock)
+    IReportData data, string logFolder, string appVersion, Func<PcFacts> pc, IClock clock,
+    string publicKey = LicenceKey.AppPublicKey)
 {
     public const string HoldsPrivateDetails = "The report was not saved, because it may hold private details.";
 
@@ -54,16 +57,29 @@ public sealed partial class ProblemReport(
 
     private const int LogDays = 7;
 
+    private const string NameLeftOut = "name left out";
+
+    // These hold only the app's own words, numbers and dates, so names are not looked for (DEC-46).
+    private const string TablesFile = "tables.txt";
+    private const string BackupsFile = "backups.txt";
+
     public string SuggestedName => $"SchoolManager-problem-report-{clock.Today:yyyy-MM-dd}.zip";
 
     public string AppVersion => appVersion;
 
-    /// <summary>Whether this school has a valid licence key. Null if the data cannot be read.</summary>
-    public bool? Licensed()
+    /// <summary>The licence line of UI-46. It never shows the key.</summary>
+    public string LicenceLine()
     {
         var read = data.Read();
 
-        return read.IsSuccess ? LicenceKey.IsValid(read.Value.LicenceKey, read.Value.SchoolName) : null;
+        if (!read.IsSuccess)
+        {
+            return "Licence: could not be checked";
+        }
+
+        return LicenceKey.IsValid(read.Value.LicenceKey, read.Value.SchoolName, publicKey)
+            ? "Licence: valid"
+            : "Licence: no valid key";
     }
 
     /// <summary>
@@ -79,6 +95,7 @@ public sealed partial class ProblemReport(
             return Result.Failure<PreparedReport>(read.Error!);
         }
 
+        var values = new PrivateValues(read.Value);
         var items = new List<ReportItem>();
         var zip = new MemoryStream();
 
@@ -93,9 +110,9 @@ public sealed partial class ProblemReport(
                     items.Add(new ReportItem(file, holds));
                 }
 
-                Add("about.txt", "App and Windows versions, memory, screen size and printer names", About(appVersion, pc()));
-                Add("tables.txt", "How many rows each table has", Tables(read.Value));
-                Add("backups.txt", "Backup history, without folder names", Backups(read.Value));
+                Add("about.txt", "App and Windows versions, memory, screen size and printer names", About(appVersion, WithoutPrivateNames(pc(), values)));
+                Add(TablesFile, "How many rows each table has", Tables(read.Value));
+                Add(BackupsFile, "Backup history, without folder names", Backups(read.Value));
 
                 foreach (var (name, text) in Logs())
                 {
@@ -110,7 +127,7 @@ public sealed partial class ProblemReport(
 
         var bytes = zip.ToArray();
 
-        return IsClean(bytes, read.Value)
+        return IsClean(bytes, values)
             ? Result.Success(new PreparedReport(items, bytes))
             : Result.Failure<PreparedReport>(new AppError(AppErrorKind.Rule, HoldsPrivateDetails));
     }
@@ -144,6 +161,13 @@ public sealed partial class ProblemReport(
 
     private static Result<T> Fail<T>(string message) =>
         Result.Failure<T>(new AppError(AppErrorKind.Outside, message));
+
+    // A printer is often named after a person. Its name is left out rather than the whole report.
+    private static PcFacts WithoutPrivateNames(PcFacts facts, PrivateValues values) =>
+        facts with { Printers = [.. facts.Printers.Select(name => Holds(name, values, names: true) ? NameLeftOut : name)] };
+
+    private static bool Holds(string text, PrivateValues values, bool names) =>
+        LongSecret().IsMatch(text) || RecoveryKeyShape().IsMatch(text) || values.AreIn(text, names);
 
     private static string About(string appVersion, PcFacts facts) => string.Create(CultureInfo.InvariantCulture, $"""
         App version: {appVersion}
@@ -193,19 +217,16 @@ public sealed partial class ProblemReport(
     }
 
     // Reads the finished zip back, so what is scanned is what would be saved.
-    private static bool IsClean(byte[] zip, ReportData read)
+    private static bool IsClean(byte[] zip, PrivateValues values)
     {
-        var values = new PrivateValues(read);
-
         using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
 
         foreach (var entry in archive.Entries)
         {
             using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-            var text = reader.ReadToEnd();
+            var names = entry.FullName is not (TablesFile or BackupsFile);
 
-            if (LongSecret().IsMatch(text) || RecoveryKeyShape().IsMatch(text)
-                || values.AreIn(entry.FullName) || values.AreIn(text))
+            if (Holds(reader.ReadToEnd(), values, names) || Holds(entry.FullName, values, names))
             {
                 return false;
             }
@@ -222,21 +243,17 @@ public sealed partial class ProblemReport(
 
         private const int FewestDigits = 6;
 
-        private readonly HashSet<string> _words = new(StringComparer.OrdinalIgnoreCase);
+        // So few digits on their own are in any count or date (DEC-46).
+        private const int MostDigitsIgnored = 4;
+
+        private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _others = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _phones = new(StringComparer.Ordinal);
 
         public PrivateValues(ReportData read)
         {
-            foreach (var value in read.Private)
-            {
-                var words = Words(value).Take(MostWords).ToArray();
-
-                // One letter or digit on its own says nothing about anyone.
-                if (words.Sum(w => w.Length) > 1)
-                {
-                    _words.Add(string.Join(' ', words));
-                }
-            }
+            Add(_names, read.Names);
+            Add(_others, read.Private);
 
             foreach (var phone in read.Phones)
             {
@@ -255,10 +272,26 @@ public sealed partial class ProblemReport(
             }
         }
 
-        public bool AreIn(string text)
+        private static void Add(HashSet<string> set, IReadOnlyList<string> values)
+        {
+            foreach (var value in values)
+            {
+                var words = Words(value).Take(MostWords).ToArray();
+                var length = words.Sum(w => w.Length);
+                var fewDigits = length <= MostDigitsIgnored && words.All(w => w.All(char.IsDigit));
+
+                // One letter or digit on its own says nothing about anyone.
+                if (length > 1 && !fewDigits)
+                {
+                    set.Add(string.Join(' ', words));
+                }
+            }
+        }
+
+        public bool AreIn(string text, bool names)
         {
             var words = Words(text).ToArray();
-            var longest = _words.Count == 0 ? 0 : MostWords;
+            var longest = _names.Count + _others.Count == 0 ? 0 : MostWords;
 
             for (var start = 0; start < words.Length; start++)
             {
@@ -267,8 +300,9 @@ public sealed partial class ProblemReport(
                 for (var end = start; end < words.Length && end - start < longest; end++)
                 {
                     run.Append(end == start ? "" : " ").Append(words[end]);
+                    var found = run.ToString();
 
-                    if (_words.Contains(run.ToString()))
+                    if (_others.Contains(found) || (names && _names.Contains(found)))
                     {
                         return true;
                     }
@@ -277,15 +311,25 @@ public sealed partial class ProblemReport(
 
             var lengths = _phones.Select(p => p.Length).Distinct().ToArray();
 
-            return NumberRun().Matches(text).Select(m => Digits(m.Value)).Any(number => lengths.Any(length =>
+            return NumberRun().Matches(PlainDigits(text)).Select(m => Digits(m.Value)).Any(number => lengths.Any(length =>
                 Enumerable.Range(0, Math.Max(0, number.Length - length + 1))
                     .Any(at => _phones.Contains(number.Substring(at, length)))));
         }
 
+        // Hindi digits, and those of other scripts, become 0 to 9.
+        private static string PlainDigits(string text) => string.Create(text.Length, text, (to, from) =>
+        {
+            for (var i = 0; i < from.Length; i++)
+            {
+                var digit = CharUnicodeInfo.GetDecimalDigitValue(from[i]);
+                to[i] = digit < 0 ? from[i] : (char)('0' + digit);
+            }
+        });
+
         private static IEnumerable<string> Words(string text) =>
             Word().Matches(text.Normalize(NormalizationForm.FormC)).Select(m => m.Value);
 
-        private static string Digits(string text) => string.Concat(text.Where(char.IsAsciiDigit));
+        private static string Digits(string text) => string.Concat(PlainDigits(text).Where(char.IsAsciiDigit));
     }
 
     [GeneratedRegex(@"^app-(\d{8})(?:_\d+)?\.log$")]
@@ -295,7 +339,8 @@ public sealed partial class ProblemReport(
     [GeneratedRegex(@"[\p{L}\p{M}\p{Nd}_]+")]
     private static partial Regex Word();
 
-    [GeneratedRegex(@"\+?\d(?:[ \-()]{0,2}\d)+")]
+    // Digits with up to 3 spaces, dashes, dots, slashes or brackets between two of them.
+    [GeneratedRegex(@"\+?\d(?:[ \p{Pd}./()]{0,3}\d)+")]
     private static partial Regex NumberRun();
 
     // Hashes, data keys and licence keys: 32 or more key characters in a row, with a digit among

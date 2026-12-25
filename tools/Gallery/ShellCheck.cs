@@ -409,7 +409,19 @@ internal static class ShellCheck
         Click(button);
         var panel = (ReportPanel)((ContentControl)view.FindName("ReportPlace")).Content;
         var list = (ItemsControl)panel.FindName("Files");
-        PumpUntil(() => list.Items.Count > 0);
+
+        // BUG-080: until the list is there, the button is off and the screen says why.
+        if (button.IsEnabled || ((TextBlock)panel.FindName("Wait")).Visibility != Visibility.Visible)
+        {
+            yield return "Nothing shows while the report is being made";
+        }
+
+        PumpUntil(() => button.IsEnabled);
+
+        if (((TextBlock)panel.FindName("Wait")).Visibility == Visibility.Visible)
+        {
+            yield return "The waiting words stayed after the report was made";
+        }
 
         if (list.Items.Count < 3 || File.Exists(path))
         {
@@ -503,7 +515,7 @@ internal static class ShellCheck
     private sealed class SampleData : IReportData
     {
         public Result<ReportData> Read() =>
-            Result.Success(new ReportData([new TableCount("student", 1)], [], ["Asha Verma"], ["98765 43210"], null, null));
+            Result.Success(new ReportData([new TableCount("student", 1)], [], ["Asha Verma"], [], ["98765 43210"], null, null));
     }
 
     private sealed class Choices(bool dark) : IUserChoices

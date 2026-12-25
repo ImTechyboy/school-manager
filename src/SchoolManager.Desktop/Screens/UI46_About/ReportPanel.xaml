@@ -4,6 +4,8 @@
              xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
              IsTabStop="False">
     <StackPanel Margin="0,16,0,0">
+        <TextBlock x:Name="Wait" Style="{DynamicResource Body}" Text="Making the report. Please wait."
+                   Visibility="Collapsed" />
         <common:MessageBar x:Name="Message" />
         <StackPanel x:Name="Ready" Visibility="Collapsed">
             <TextBlock Style="{DynamicResource Body}" TextWrapping="Wrap"
