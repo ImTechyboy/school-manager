@@ -83,11 +83,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | Done |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
-| TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | Doing |
-| TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
-| TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
+| TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | Done |
+| TASK-026 | Discounts | 1 | P0 | TASK-025 | Doing |
+| TASK-027 | Late fines | 1 | P0 | TASK-025 | Doing |
 | TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
-| TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Doing |
+| TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Done |
 | TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | To do |
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | To do |
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | To do |
@@ -98,7 +98,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | To do |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
-| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | To do |
+| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Doing |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | To do |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | To do |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | To do |
@@ -1436,7 +1436,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025, TASK-015
 - **Objective:** Let staff find a student and see everything they are allowed to see.
-- **Spec References:** UI-10, UI-11, REQ-19, REQ-23, RULE-24, RULE-36
+- **Spec References:** DEC-61, DEC-64, UI-10, UI-11, REQ-19, REQ-23, RULE-24, RULE-36
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI10_Students, UI11_Profile
@@ -1444,7 +1444,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Build the list, the drawer, and the Details, Fees, Documents and History tabs. Later tickets fill the other tabs.
-2. Add Edit, Change section, Mark as left and Opt out of a fee.
+2. Add Edit, Change section, Mark as left and Opt out of a fee. Only the principal can opt a student out or undo it, and undoing follows DEC-64. A change of class follows DEC-61 and DEC-64.
 3. Mark as left shows unpaid fees first, and cancels later fees by RULE-24.
 
 **DO NOT Touch / Out of Scope**
