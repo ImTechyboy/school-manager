@@ -1286,7 +1286,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-032
 - **Objective:** Find, reprint and cancel receipts.
-- **Spec References:** UI-16, RULE-28, REQ-32, TBL-33, TBL-34
+- **Spec References:** DEC-79, UI-16, RULE-28, REQ-32, TBL-33, TBL-34
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CancelReceiptAction.cs, ReceiptQueries.cs
@@ -1296,6 +1296,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build UI-16 with its filters and drawer.
 2. Follow RULE-28 for who can cancel and when. Use the PC's local date for "same day".
 3. Cancelling changes only the status, and the dues open again by themselves.
+4. Add the tabs of the Fees page, with Collect fee first and Receipts second (DEC-79).
 
 **DO NOT Touch / Out of Scope**
 - No editing of receipts.
@@ -1313,7 +1314,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-034
 - **Objective:** Track cheques until they clear or bounce.
-- **Spec References:** DEC-76, UI-17, RULE-04, REQ-33, REQ-42, TBL-35
+- **Spec References:** DEC-76, DEC-79, UI-17, RULE-04, REQ-33, REQ-42, TBL-35
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/ChequeActions.cs
@@ -1323,6 +1324,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Allow only the changes listed in RULE-04.
 2. On a bounce, use the saved lines, reopen the same dues, and add the bounce charge if one is set.
 3. A reprint of a bounced receipt says BOUNCED where a cancelled one says CANCELLED (DEC-76).
+4. Open it from the Cheques tab of the Fees page (DEC-79).
 
 **DO NOT Touch / Out of Scope**
 - Never run the split again for a bounced receipt.
@@ -1367,7 +1369,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-032
 - **Objective:** Show who owes money, and help the school remind them.
-- **Spec References:** DEC-73, UI-15, RULE-29, RULE-15, REQ-40, REQ-75
+- **Spec References:** DEC-73, DEC-79, UI-15, RULE-29, RULE-15, REQ-40, REQ-75
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/UnpaidFeesQuery.cs
@@ -1379,6 +1381,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Load the list in the background, using `v_student_dues`, with today's late fines added by `LateFineRepository.WorkOut`. The view shows a saved fine as it was saved (DEC-73).
 2. Print 3 reminder slips on a page, and save the phone list as Excel.
 3. Build `ExcelExport` once for all lists, with the safe text rule in RULE-20.
+4. Open it from the Unpaid fees tab of the Fees page (DEC-79). TASK-034 builds the tabs. If it is not merged yet, build the same tabs here.
 
 **DO NOT Touch / Out of Scope**
 - No SMS or WhatsApp sending.

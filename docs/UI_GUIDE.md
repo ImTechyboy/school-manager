@@ -328,6 +328,8 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 ### Fees
 
+**The Fees page has tabs in its title line (DEC-79):** Collect fee (first), Receipts, Cheques, Unpaid fees. A tab is shown when its ticket is built.
+
 #### UI-14 Collect Fee
 - **Who:** P and AC. **Purpose:** take one payment and print a receipt. **Rules:** RULE-01, RULE-22, RULE-27.
 

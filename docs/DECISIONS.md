@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-78 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-79 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -871,6 +871,15 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester and t
 - **Two tickets start before TASK-032 is merged.** TASK-034 (Coder B) and TASK-037 (Coder A, after PR 45) first build the parts that do not touch the Collect fee page: the actions, the queries, the slips and the Excel file. Their pull requests go to QA only after PR 43 is merged and taken in.
 - **The choices in the reports of PR 43 (1 to 9) and PR 45 (1 to 5) are accepted.** Whether each pull request passes is still for the QA Tester to say.
 - There are now 254 tests.
+
+### DEC-79: Tabs on the Fees page
+Decided by the Senior Developer, 25 December 2026, answering the Coder of TASK-034.
+
+- UI_GUIDE did not say where Receipts, Cheques and Unpaid fees open from. The menu item **Fees** gets tabs: **Collect fee** (shown first), **Receipts**, **Cheques** and **Unpaid fees**. Each tab comes with its own ticket. Until then it is not shown.
+- The tabs stand in the line of the page's title, so that Collect fee loses no height at 1366 x 720 (TASK-032).
+- Leaving Collect fee with something typed asks first, as when leaving any page with unsaved work.
+- Alt+F and every **Collect fee** button go straight to the first tab.
+- TASK-034 builds the tabs. TASK-037 and TASK-035 add theirs. There are still 254 tests.
 
 ## Fee rules requested in the Batch 2 review
 
