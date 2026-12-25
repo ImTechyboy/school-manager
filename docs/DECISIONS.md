@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-71 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-72 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -775,6 +775,14 @@ Decided by the Senior Developer, 25 December 2026, answering the Coder of TASK-0
 - **Import** on the Students page is added by TASK-042.
 - **Excel and Print** on the Students, Receipts and Expenses lists had no ticket. TASK-045 adds them, because the Excel file and the table report exist by then. They follow the filters, and show only for roles with O in the role table.
 - There are now 245 tests, with TEST-245.
+
+### DEC-72: Late fine when a receipt has an earlier date (BUG-118)
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester and the Coder on PR 34. It completes DEC-70.
+
+- The late fine is worked out as of the receipt date. If a fee of the same due date already has a payment with a later date, it is worked out for the day of the latest such payment. That fee was still unpaid until then, so the fine was still growing (RULE-25).
+- Example: due 10 December, 5 days of grace, ₹10 a day. Tuition is paid on 24 December. Then transport gets a receipt dated 20 December. The fine is ₹90, not ₹50.
+- Once all the fees of the date are paid, the fine stays fixed, also when the fine settings change.
+- PR 34 fixes it with its own test. TASK-030 tests it again with real receipts. There are now 246 tests, with TEST-246.
 
 ## Fee rules requested in the Batch 2 review
 
