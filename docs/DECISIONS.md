@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-73 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-74 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -795,6 +795,20 @@ Decided by the Senior Developer, 25 December 2026, on the suggestion of the Code
 - TASK-023 is Done only after part 2. TASK-050 waits for it.
 - **TASK-037** uses `WorkOut` for late fines, because `v_student_dues` shows a saved fine as it was saved (QA note on PR 34).
 - There are still 246 tests.
+
+### DEC-74: Notes from the review of PR 37 (New admission)
+Decided by the Senior Developer, 25 December 2026, answering the Coder and the QA Tester.
+
+- TASK-041 is Done. PR 37 passed QA and was merged. TASK-042 is Doing.
+- **BUG-159, BUG-161, BUG-163 and BUG-165 (all P3)** go in TASK-042, in their own commit before the import, each with its test.
+- **BUG-163:** Ctrl+N is handled in one shared place. A page names its "new" button, and the key presses it when it is shown and on. The Users page uses the same way. Later pages get it too.
+- **The Coder's 8 readings are accepted.** The ones that matter to users:
+  - The Fees card shows one line for each fee type with the year's total, then the first due date and its amount.
+  - The admission number cannot be typed. If somebody else saves first, the student gets the next number.
+  - A student who has left is also suggested as a brother or sister. Staff decide.
+  - A class without fees gives a warning, and the student can still be admitted. The fees are made when the class's amounts are saved.
+  - Documents are added in the profile, not on this page.
+- **Real PC:** no automatic check goes from the screen to the real data in one run. TEST-247 in TASK-051 does one admission by hand. There are now 247 tests.
 
 ## Fee rules requested in the Batch 2 review
 
