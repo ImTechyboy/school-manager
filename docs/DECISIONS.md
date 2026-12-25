@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-39 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-40 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -442,6 +442,13 @@ Decided by the Product Owner, 24 December 2026.
 - **Wrong clock (RULE-23):** the action that saves a payment checks the clock again, not only the start of the app. If the principal confirms that the date is right, a history row is saved, and only records saved after that row are compared from then on. Otherwise, one day with a wrong future date would stop fee collection for years.
 - Confirming counts as changing a setting marked P, so only the principal can do it. TASK-030 builds the check and the confirmation, and TASK-032 shows them.
 - PR 19 needs no code change for these. There are now 222 tests.
+
+### DEC-40: Small items left from TASK-013, and TASK-016 in two parts
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 19.
+- **BUG-069:** the four missing start-up tests go in TASK-016.
+- **BUG-071:** the start report gets separate results for missing data, damaged data and any other data problem. A restore before login is offered only for the first two (DEC-36). Busy data or a read-only disk never offers it. TASK-016 builds this, and TASK-047 uses it.
+- **TASK-016 is done in two pull requests,** because it now holds six small bugs as well as the main window. Part 1 is the six bugs and sorting by keyboard. Part 2 is the window itself, and starts after part 1 is merged. The QA Tester checks each part, and the ticket is Done after part 2.
+- There are now 223 tests.
 
 ## Fee rules requested in the Batch 2 review
 
