@@ -1,3 +1,5 @@
+using SchoolManager.Application.Security;
+
 namespace SchoolManager.Application.Common;
 
 /// <summary>
@@ -10,6 +12,7 @@ public interface IUnitOfWork : IDisposable
     INumberSeries Numbers { get; }
 
     ISettings Settings { get; }
+    IUsers Users { get; }
 
     void Commit();
 }

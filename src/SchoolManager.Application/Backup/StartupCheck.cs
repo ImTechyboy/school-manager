@@ -68,8 +68,9 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
 
         if (!undone.IsSuccess)
         {
-            return new StartReport(
-                StartState.RestoreNotPutBack, undone.Error!.Message, false, false, null, undone.Error.Code);
+            // Only a failure that says the app must close is a restore that was not put back (BUG-091).
+            var state = undone.Error!.MustClose ? StartState.RestoreNotPutBack : StartState.DataProblem;
+            return new StartReport(state, undone.Error.Message, false, false, null, undone.Error.Code);
         }
 
         if (data.IsNewPc())
