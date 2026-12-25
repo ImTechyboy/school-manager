@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Connection;
+using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Fees;
 using Xunit;
 
@@ -75,7 +76,7 @@ public sealed class SavingTests : IDisposable
 
         Assert.Equal(160, saved.Count);
         Assert.Equal(Enumerable.Range(1, 160).Select(number => (long)number), saved.Order());
-        Assert.Null(Read(unit => unit.History.FirstBadRow()));
+        Assert.Null(new HistoryRepository(_database.Factory).FirstBadRow().Value);
     }
 
     [Fact]
@@ -132,7 +133,7 @@ public sealed class SavingTests : IDisposable
             unit.Commit();
             return Result.Success(true);
         });
-        Assert.Null(Read(unit => unit.History.FirstBadRow()));
+        Assert.Null(new HistoryRepository(_database.Factory).FirstBadRow().Value);
 
         using (var connection = _database.Factory.Open())
         {
@@ -140,7 +141,7 @@ public sealed class SavingTests : IDisposable
             connection.Execute(change);
         }
 
-        Assert.Equal(bad, Read(unit => unit.History.FirstBadRow()));
+        Assert.Equal(bad, new HistoryRepository(_database.Factory).FirstBadRow().Value);
     }
 
     // TEST-211 (BUG-051): every name with the word key, code or passcode goes, except four (RULE-42).

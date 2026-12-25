@@ -156,21 +156,6 @@ public sealed class ChooseBackupFolderAction(IUnitOfWorkFactory work) : IAction
     }
 }
 
-/// <summary>"Check history" (RULE-42). The value is the first bad row, or null if all are good.</summary>
-public sealed class CheckHistoryAction(IUnitOfWorkFactory work) : IAction
-{
-    public static Permission Permission => new(Area.History, Verb.View);
-
-    public async Task<Result<long?>> RunAsync(CurrentUser user)
-    {
-        var allowed = RolePermissions.Check<CheckHistoryAction>(user);
-
-        return allowed.IsSuccess
-            ? await Task.Run(() => work.Run(unit => Result.Success(unit.History.FirstBadRow())))
-            : Result.Failure<long?>(allowed.Error!);
-    }
-}
-
 /// <summary>Makes and saves the Recovery Key. Neither step ever logs it.</summary>
 public interface IRecoveryKeys
 {

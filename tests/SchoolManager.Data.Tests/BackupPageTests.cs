@@ -5,6 +5,7 @@ using SchoolManager.Application.Security;
 using SchoolManager.Data.Backup;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
+using SchoolManager.Data.Repositories;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -212,7 +213,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.True((await new ChooseBackupFolderAction(units).RunAsync(_principal, folder)).IsSuccess);
         var made = await new MakeBackupAction(data).RunAsync(_principal, folder);
         Assert.True((await new CopyBackupToUsbAction(data).RunAsync(_principal, Path.Combine(_newPc, "usb"))).IsSuccess);
-        Assert.Null((await new CheckHistoryAction(units).RunAsync(_principal)).Value);
+        Assert.Null((await new CheckHistoryAction(new HistoryRepository(data.Database!)).RunAsync(_principal)).Value);
         Assert.True((await RestoreAsync(
             new RestoreAsUser(data, runner, _principal), made.Value.Path, _school.Made.BackupPassword)).IsSuccess);
 
@@ -224,6 +225,28 @@ public sealed class BackupPageTests : IDisposable
             [BackupKind.Manual, BackupKind.PreRestore],
             shown.Files.Select(one => one.Kind).Order());
         Assert.True(shown.SpaceNeeded > 0);
+    }
+
+    // TEST-123, the part of HistoryTests that needs keys and a backup folder.
+    [Fact]
+    public async Task Every_action_on_the_page_adds_a_history_row_with_its_user()
+    {
+        using var data = Open();
+        using var runner = new BackupRunner(new BackupSchedule(data, data, _school.Clock), data, _school.Clock);
+        var watch = new HistoryWatch(_school.Database);
+        var folder = Path.Combine(_newPc, "chosen");
+
+        await watch.Step(nameof(ChooseBackupFolderAction), _admin,
+            () => new ChooseBackupFolderAction(new UnitOfWorkFactory(data.Database!, _school.Clock)).RunAsync(_admin, folder));
+        var made = await watch.Step(nameof(MakeBackupAction), _admin, () => new MakeBackupAction(data).RunAsync(_admin, folder));
+        await watch.Step(nameof(CopyBackupToUsbAction), _admin,
+            () => new CopyBackupToUsbAction(data).RunAsync(_admin, Path.Combine(_newPc, "usb")));
+        var key = new NewRecoveryKeyAction(data).Make(_principal).Value;
+        await watch.Step(nameof(NewRecoveryKeyAction), _principal, () => new NewRecoveryKeyAction(data).SaveAsync(_principal, key, key[^7..]));
+        await watch.Step(nameof(RestoreBackupAction), _principal,
+            () => RestoreAsync(new RestoreAsUser(data, runner, _principal), made.Value.Path, _school.Made.BackupPassword));
+
+        Assert.Equal(HistoryTests.OfBackups.Order(StringComparer.Ordinal), watch.Ran);
     }
 
     // DEC-37: once the data was replaced, or is stuck halfway, nothing more is saved.
@@ -254,7 +277,7 @@ public sealed class BackupPageTests : IDisposable
 
         Assert.True((await new ShowBackupsAction(data, data, _school.Clock).RunAsync(_admin)).IsSuccess);
         Assert.True((await new ChooseBackupFolderAction(units).RunAsync(_admin, _newPc)).IsSuccess);
-        Assert.True((await new CheckHistoryAction(units).RunAsync(_admin)).IsSuccess);
+        Assert.True((await new CheckHistoryAction(new HistoryRepository(data.Database!)).RunAsync(_admin)).IsSuccess);
         Assert.Equal(NotAllowed, new NewRecoveryKeyAction(data).Make(_admin).Error?.Message);
         Assert.Equal(NotAllowed, (await new NewRecoveryKeyAction(data)
             .SaveAsync(_admin, _school.Made.RecoveryKey, _school.Made.RecoveryKey[^6..])).Error?.Message);
@@ -264,7 +287,7 @@ public sealed class BackupPageTests : IDisposable
 
         Assert.Equal(NotAllowed, (await new ShowBackupsAction(data, data, _school.Clock).RunAsync(clerk)).Error?.Message);
         Assert.Equal(NotAllowed, (await new ChooseBackupFolderAction(units).RunAsync(clerk, _newPc)).Error?.Message);
-        Assert.Equal(NotAllowed, (await new CheckHistoryAction(units).RunAsync(clerk)).Error?.Message);
+        Assert.Equal(NotAllowed, (await new CheckHistoryAction(new HistoryRepository(data.Database!)).RunAsync(clerk)).Error?.Message);
     }
 
     [Fact]
@@ -286,7 +309,7 @@ public sealed class BackupPageTests : IDisposable
     {
         _school.Login.LogIn("principal", _school.Password("principal"));
         _school.Login.LogIn("principal", _school.Password("principal"));
-        var check = new CheckHistoryAction(_school.Data);
+        var check = new CheckHistoryAction(new HistoryRepository(_school.Database()));
         Assert.Null((await check.RunAsync(_principal)).Value);
 
         // The app itself cannot change a row, so its guard is taken away first.

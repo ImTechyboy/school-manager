@@ -613,7 +613,7 @@ internal static class SetupCheck
                 new SettingsParts(
                     classes, classes, new SchoolStore(database, _clock), new HolidayStore(database, _clock), work,
                     new PcSettingsFile(Path.Combine(Root, "pc.json")), new TestPagePrinter(new PrinterService()),
-                    new FeeSetupStore(database, _clock), new FeePercents(_clock), _clock, setup)
+                    new FeeSetupStore(database, _clock), new FeePercents(_clock), _clock, setup, new HistoryRepository(database))
                 {
                     PublicKey = PublicKey,
                 });

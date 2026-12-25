@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -47,6 +48,7 @@ internal static partial class StudentsCheck
         problems.AddRange(Imports(themes, folder));
         problems.AddRange(Siblings(themes, folder));
         problems.AddRange(UnpaidFees(themes, folder));
+        problems.AddRange(History(themes, folder));
         problems.AddRange(FromSetup(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -860,7 +862,9 @@ internal static partial class StudentsCheck
         ShellCheck.Pump();
     }
 
-    private static void Until(Func<bool> done) => SettingsCheck.Until(done);
+    private static void Until(
+        Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "", [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0) => SettingsCheck.Until(done, what, file, line);
 
     private sealed class Nobody : IPasswordCheck
     {

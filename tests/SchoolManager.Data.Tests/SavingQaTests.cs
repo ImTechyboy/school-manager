@@ -2,6 +2,7 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Common;
 using SchoolManager.Data.Connection;
+using SchoolManager.Data.Repositories;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -107,5 +108,5 @@ public sealed class SavingQaTests : IDisposable
         return Result.Success(id);
     });
 
-    private long? FirstBadRow() => _units.Run(unit => Result.Success(unit.History.FirstBadRow())).Value;
+    private long? FirstBadRow() => new HistoryRepository(_database.Factory).FirstBadRow().Value;
 }
