@@ -12,12 +12,14 @@ using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
 using SchoolManager.Data.Repositories;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens;
 using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI02_Lock;
 using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
+using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
@@ -33,6 +35,8 @@ namespace SchoolManager.Desktop;
 /// <summary>Where the parts are joined, and the order of the start (DEC-36).</summary>
 public partial class App : System.Windows.Application
 {
+    private const string CollectTab = "Collect fee";
+
     private readonly BackupWork _backupWork = new();
     private SingleInstance? _instance;
     private AppLog? _log;
@@ -532,7 +536,7 @@ public partial class App : System.Windows.Application
         {
             PageId.Home => HomeScreen(database, user, clock),
             PageId.Students => StudentScreen(database, user, clock),
-            PageId.Fees when StudentsPage.MayCollect(user) => CollectScreen(database, user, clock),
+            PageId.Fees when StudentsPage.MayCollect(user) => FeesScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
             _ => null,
         };
@@ -563,13 +567,46 @@ public partial class App : System.Windows.Application
         return page;
     }
 
-    private CollectFeeView CollectScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
+    // Collect fee is always the first tab (DEC-79). A student is opened only once, by the button that asked.
+    private FeesPage FeesScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var student = _collectFrom;
+        FeesPage page = null!;
+        page = new FeesPage(
+        [
+            new FeesTab(CollectTab, () =>
+            {
+                var collect = CollectScreen(database, user, clock, student);
+                student = null;
+                return collect;
+            }),
+            new FeesTab("Receipts", () =>
+            {
+                var receipts = ReceiptScreen(database, user, clock);
+                receipts.CollectAsked += (_, _) => page.Open(CollectTab);
+                return receipts;
+            }),
+        ]);
+        return page;
+    }
+
+    private ReceiptsView ReceiptScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var receipts = new ReceiptRepository(database, clock);
+        return new(
+            new ReceiptParts(
+                receipts, receipts, new PcSettingsFile(PcFile), new ReceiptPrinter(new PrinterService()), clock,
+                error => _log?.Problem(error)),
+            user);
+    }
+
+    private CollectFeeView CollectScreen(DbConnectionFactory database, CurrentUser user, IClock clock, long? student) =>
         new(
             new CollectFeeParts(
                 new StudentRepository(database, clock), new ReceiptRepository(database, clock), _data!, new PcSettingsFile(PcFile),
                 new ReceiptPrinter(new PrinterService()), new PrincipalApproval(_login!), clock, _login!.SchoolName(),
                 error => _log?.Problem(error)),
-            user, _collectFrom);
+            user, student);
 
     private static string PcFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");

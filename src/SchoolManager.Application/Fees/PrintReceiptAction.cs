@@ -7,7 +7,8 @@ namespace SchoolManager.Application.Fees;
 /// <summary>What the printing needs besides the saved receipt.</summary>
 /// <param name="Logo">Null if the school has none.</param>
 /// <param name="Duplicate">True for every print after the first.</param>
-public sealed record ReceiptPrint(ReceiptSnapshot Saved, byte[]? Logo, bool Duplicate);
+/// <param name="Cancelled">The receipt is no longer valid, and the paper says so.</param>
+public sealed record ReceiptPrint(ReceiptSnapshot Saved, byte[]? Logo, bool Duplicate, bool Cancelled = false);
 
 public interface IReceiptPaper
 {
@@ -22,7 +23,7 @@ public sealed class PrintReceiptAction(IReceiptStore store, IPcSettings pc, IRec
 
     public static Permission Permission => new(Area.FeeCollection, Verb.Create);
 
-    public Task<Result<TestPrint>> RunAsync(CurrentUser user, ReceiptSnapshot saved, bool duplicate)
+    public Task<Result<TestPrint>> RunAsync(CurrentUser user, ReceiptSnapshot saved, bool duplicate, bool cancelled = false)
     {
         ArgumentNullException.ThrowIfNull(saved);
 
@@ -38,7 +39,7 @@ public sealed class PrintReceiptAction(IReceiptStore store, IPcSettings pc, IRec
             // A logo that cannot be read never stops a receipt.
             var logo = saved.School.LogoId is { } id && store.Logo(id) is { IsSuccess: true, Value: var picture } ? picture : null;
 
-            return Result.Success(paper.Print(new ReceiptPrint(saved, logo, duplicate), here.Layout, here.Printer));
+            return Result.Success(paper.Print(new ReceiptPrint(saved, logo, duplicate, cancelled), here.Layout, here.Printer));
         });
     }
 }
