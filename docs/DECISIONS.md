@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-42 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-43 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -473,6 +473,15 @@ Decided by the Product Owner, 24 December 2026.
 - **This does not make PR 21 pass.** BUG-073 and BUG-075 must be fixed first. The seven small bugs (BUG-077, 079, 081, 083, 085, 087 and 089) are fixed in the same pull request, because they are in the same files.
 - **Accepted from PR 21:** Reports is shown to every role that may export something, "Last backup: none yet", and buttons that are switched off until their ticket is built.
 - There are now 225 tests.
+
+### DEC-43: BUG-091, and TASK-017 in two parts
+25 December 2026. Decided by the Senior Developer after TASK-016 was merged (PR 21).
+- **BUG-091:** if this Windows user may not read the data folder, the app wrongly says that a restore did not finish. TASK-017 fixes it, because it works on the same start results.
+- **TASK-017 is done in two pull requests,** like TASK-016. Part 1 is BUG-091 and the rules behind the login, with no screens. Part 2 is the screens, and removing `--role` and `--fail-page`. It starts after part 1 is merged. The ticket is Done after part 2.
+- **A test school for testers:** after TASK-017 nobody can open the app without a real user, and the setup wizard (TASK-023) comes later. So part 1 also makes `tools/TestSchool`, a small separate program. It creates a made-up school with one user for each role. It never touches data that is already there, and it is never given to schools.
+- **On a PC with no school yet,** the app shows "School Manager is not set up on this PC yet." until TASK-023 replaces that with the wizard.
+- **TASK-020 can run at the same time as TASK-017.** Their listed files do not overlap.
+- There are now 227 tests.
 
 ## Fee rules requested in the Batch 2 review
 

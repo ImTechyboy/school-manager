@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 225 tests, in 4 stages.
+**Size:** 79 tickets and 227 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 145 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 147 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -74,7 +74,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | Done |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
-| TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Doing (part 1 of 2 merged) |
+| TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
@@ -728,7 +728,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-016
 - **Objective:** Let staff log in safely and lock the screen.
-- **Spec References:** DEC-37, DEC-41, DEC-42, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
+- **Spec References:** DEC-37, DEC-41, DEC-42, DEC-43, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/LoginService.cs, PasswordHasher.cs, SessionLock.cs, RecoveryCodeService.cs
@@ -736,16 +736,24 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Desktop/App.xaml.cs
 - src/SchoolManager.Application/Security/UnlockData.cs
 - src/SchoolManager.Data/Keys/ (only what `UnlockData` needs)
+- src/SchoolManager.Data/Repositories/UserRepository.cs
+- src/SchoolManager.Application/Backup/StartupCheck.cs
+- src/SchoolManager.Data/Backup/ (BUG-091 only)
+- tools/TestSchool/
 
 **Detailed Implementation Instructions**
-1. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
-2. Remove the test user and the switches `--role` and `--fail-page` from `App.xaml.cs`. The role comes only from the person who logged in. Checks that need another role or a failing page belong in `tools/Gallery` (DEC-42).
-3. Before login, build the "Unlock this PC" box of UI-01. It opens when the Windows key copy is missing or damaged, or the start result is `DataNotUnlocked`. Follow the four cases of DEC-41. TASK-047 adds the restore button, so give it a clear result for cases 3 and 4.
-4. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
-5. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37). A test proves that a switched-off principal is refused there (DEC-38).
-6. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
-7. The reset code works once. Then a new one is made and printed.
-8. First login asks for a new password and a PIN.
+1. **Use two pull requests (DEC-43).** Part 1 is BUG-091, `tools/TestSchool`, and the rules in step 4 and steps 7 to 12, without screens. Part 2 is the screens and steps 5 and 6, after part 1 is merged.
+2. Part 1: fix BUG-091 with its tests, as in the QA Tester's last comment on PR 21.
+3. Part 1: `TestSchool` makes a made-up school in the normal data folder, with one user for each role except Teacher, and prints their made-up passwords. It refuses if any data or key file is already there. No real names or numbers.
+4. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
+5. Remove the test user and the switches `--role` and `--fail-page` from `App.xaml.cs`. The role comes only from the person who logged in. Checks that need another role or a failing page belong in `tools/Gallery` (DEC-42).
+6. On a PC with no school, show "School Manager is not set up on this PC yet." and **Close**. TASK-023 replaces it (DEC-43).
+7. Before login, build the "Unlock this PC" box of UI-01. It opens when the Windows key copy is missing or damaged, or the start result is `DataNotUnlocked`. Follow the four cases of DEC-41. TASK-047 adds the restore button, so give it a clear result for cases 3 and 4.
+8. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
+9. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37). A test proves that a switched-off principal is refused there (DEC-38).
+10. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
+11. The reset code works once. Then a new one is made and printed.
+12. First login asks for a new password and a PIN.
 
 **DO NOT Touch / Out of Scope**
 - No user list page.
@@ -758,7 +766,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - The last active principal, a switched-off user, Caps Lock on (show a hint), and a clock change during a wait.
 
-**Required Tests / Verification for Tester Agent:** TEST-049, TEST-225, TEST-224, TEST-218, TEST-050, TEST-051
+**Required Tests / Verification for Tester Agent:** TEST-049, TEST-226, TEST-227, TEST-225, TEST-224, TEST-218, TEST-050, TEST-051
 
 ### TASK-018 — Users
 

@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 225 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 227 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 96 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 98 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 45 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -192,6 +192,8 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560, press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
 | TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
 | TEST-049 | TASK-017 | Auto | Enter 5 wrong PINs, then 5 wrong passwords | The PIN stops working, then the wait starts and doubles |
+| TEST-226 | TASK-017 | Data | Take away the right to read the `data` folder, then the whole `SchoolManager` folder, and start | Both give `DataProblem` with the right message, and no file changes |
+| TEST-227 | TASK-017 | Data | Run `TestSchool` on an empty folder, then again, then beside a lone key file | The first makes a school whose users can log in. The other two refuse and change nothing |
 | TEST-225 | TASK-017 | Windows | Start the app with `--role Principal`, then with `--fail-page Students` | Both times only the login shows, as on any start |
 | TEST-224 | TASK-017 | Data | Open the box with a missing key copy, with the key copy of another school, with byte 3,000 of `school.db` changed, and with both shared key copies damaged. Try a wrong and a right answer in each | A wrong answer never leads to a restore while a shared copy can be read. The first two open the data and save a new copy. The last two report that a restore may be offered, and `school.db` is unchanged |
 | TEST-218 | TASK-017 | Data | Enter 5 wrong passwords for a principal, some in the approval box and some at login | The same wait starts in both places. An approval with the right password during the wait is refused |

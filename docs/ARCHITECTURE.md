@@ -130,6 +130,7 @@ SchoolManager/
   tools/
     Stage0/                       the test app
     LicenceMaker/                 makes licence keys. Never shipped to schools
+    TestSchool/                   makes a made-up school for testers. Never shipped to schools
   installer/
     SchoolManager.iss
 ```
