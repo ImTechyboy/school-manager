@@ -6,5 +6,6 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\src\SchoolManager.Domain\SchoolManager.Domain.csproj" />
+    <ProjectReference Include="..\..\tools\LicenceMaker\LicenceMaker.csproj" />
   </ItemGroup>
 </Project>
