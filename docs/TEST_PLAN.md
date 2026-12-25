@@ -202,7 +202,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-051 | TASK-017 | Windows | Leave the app for the lock time while a form is open | It locks, and the form is still there after unlocking |
 | TEST-052 | TASK-018 | Auto | Do each user action as every role | Matches ARCHITECTURE.md section 8 |
 | TEST-053 | TASK-018 | Data | Switch off the last active principal | Refused with a plain message |
-| TEST-238 | TASK-018 | Data | Switch a clerk off and on again as an admin, then try to switch on a principal as an admin | The clerk has a new password that must be changed, the old one fails, and the history shows both steps. The principal is refused |
+| TEST-238 | TASK-018 | Data | Switch a clerk off and on again as an admin, then try to switch on a principal as an admin, and do it as another principal | The clerk has a new password that must be changed, the old one fails, and the history shows both steps. The principal is refused. When one principal switches another one on, that principal is told at the next login |
 | TEST-054 | TASK-019 | Auto | Check a good key, a changed key and another school's key | Only the good one is accepted |
 | TEST-055 | TASK-019 | Auto | Change the school name after unlocking | The app warns before saving |
 | TEST-056 | TASK-020 | Data | Set up Nursery to Class 12 with streams | Saved, and shown in the right order |

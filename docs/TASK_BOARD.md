@@ -775,7 +775,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-017
 - **Objective:** Let the principal or an admin manage logins.
-- **Spec References:** DEC-33, DEC-56, UI-43, RULE-40, REQ-13, REQ-17, TBL-11
+- **Spec References:** DEC-33, DEC-56, DEC-62, UI-43, RULE-40, REQ-13, REQ-17, TBL-11
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/UserActions.cs

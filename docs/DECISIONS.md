@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-61 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-62 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -668,6 +668,14 @@ Decided by the Senior Developer, 25 December 2026, answering the Junior Develope
 - **GST** is worked out on new and changed fees. A changed GST rate changes the unbilled fees it counted.
 - **Paid towards:** a fee with any line on a valid receipt counts as billed, even if the money was refunded later.
 - There are now 239 tests, with TEST-239.
+
+### DEC-62: A principal is told after Switch on too (PR 31)
+Decided by the Senior Developer, 25 December 2026, as the QA Tester recommended.
+
+- When another principal switches a principal on again, the history gets a password reset line as well as the switch on line. So that principal is told at the next login, as after any other reset (DEC-33).
+- The Coder does this in PR 31, together with the fixes for BUG-139, 141, 143 and 145. TEST-238 also covers it.
+- **The Print to PDF test** in Windows CI failed several times on this branch, for a reason not yet known. If it fails again, it gets its own bug number and a place on the task board. It may never be skipped.
+- There are still 239 tests.
 
 ## Fee rules requested in the Batch 2 review
 
