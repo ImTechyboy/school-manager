@@ -94,6 +94,16 @@ public sealed class CalendarSection : SettingsSection
 
     protected override async Task<Result?> WriteAsync()
     {
+        // Save is only for the weekly days off, so "Saved." must not be shown over a holiday that is not.
+        if (_name.Text.Length > 0 || _from.SelectedDate is not null || _to.SelectedDate is not null)
+        {
+            return Result.Failure(new AppError(
+                AppErrorKind.Input,
+                _editing is null
+                    ? "Press Add holiday first, or empty its boxes. Then press Save."
+                    : "Press Save holiday or Cancel first. Then press Save."));
+        }
+
         var days = Enumerable.Range(1, 7).Where(day => _off[day - 1].IsChecked == true).ToList();
 
         return await new SaveWeeklyOffAction(_work).RunAsync(_user, days);

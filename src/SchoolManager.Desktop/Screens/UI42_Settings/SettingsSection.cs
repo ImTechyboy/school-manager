@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Desktop.Common;
 
@@ -92,7 +93,13 @@ public abstract class SettingsSection : UserControl, ISettingsSection
 
         _saving = true;
         var had = KeyboardPlace.IsOn(SaveButton);
+        var box = Window.GetWindow(this) is { } window
+            && FocusManager.GetFocusedElement(window) is FrameworkElement focused && Fields.IsAncestorOf(focused)
+                ? focused
+                : null;
         SaveButton.IsEnabled = false;
+        // The page is read again after saving, so anything typed meanwhile would be lost.
+        Fields.IsEnabled = false;
         Clear();
 
         try
@@ -113,10 +120,15 @@ public abstract class SettingsSection : UserControl, ISettingsSection
         {
             _saving = false;
             SaveButton.IsEnabled = true;
+            Fields.IsEnabled = true;
 
             if (had)
             {
                 KeyboardPlace.Return(SaveButton, SaveButton);
+            }
+            else if (box is not null)
+            {
+                KeyboardPlace.Return(box, box);
             }
         }
     }

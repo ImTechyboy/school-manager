@@ -397,6 +397,92 @@ public sealed class SettingsTests : IDisposable
         Assert.DoesNotContain(_classes.ReadSubjects(null, null).Value.Subjects, s => s.Name == "Art");
     }
 
+    [Theory]
+    [InlineData(Role.Admin)]
+    [InlineData(Role.Accountant)]
+    [InlineData(Role.AdmissionClerk)]
+    [InlineData(Role.Receptionist)]
+    [InlineData(Role.Teacher)]
+    public async Task Only_the_principal_can_rename_or_remove_a_section_or_a_subject(Role role)
+    {
+        var user = new CurrentUser(1, "Someone", role);
+        var level = _classes.ReadClasses().Value.Classes[0].Id;
+        _pc.Execute($"INSERT INTO class_section (academic_year_id, class_level_id, name, created_at, created_by) SELECT id, {level}, 'Q', {By} FROM academic_year WHERE is_current = 1;");
+        _pc.Execute($"INSERT INTO subject (name, kind, created_at, created_by) VALUES ('Zed', 'MAIN', {By});");
+        var section = _classes.ReadClasses().Value.Sections.Single(one => one.Name == "Q");
+        var subject = _classes.ReadSubjects(null, null).Value.Subjects.Single(one => one.Name == "Zed");
+
+        Assert.False((await new RenameSectionAction(_classes).RunAsync(user, section.Id, section.Version, "R")).IsSuccess);
+        Assert.False((await new RemoveSectionAction(_classes).RunAsync(user, section.Id, section.Version)).IsSuccess);
+        Assert.False((await new RenameSubjectAction(_classes).RunAsync(user, subject.Id, subject.Version, "Y", null)).IsSuccess);
+        Assert.False((await new RemoveSubjectAction(_classes).RunAsync(user, subject.Id, subject.Version)).IsSuccess);
+    }
+
+    [Fact]
+    public void A_subject_only_a_teacher_had_in_a_closed_year_is_hidden_and_comes_back_with_history()
+    {
+        var level = _classes.ReadClasses().Value.Classes[0].Id;
+        _pc.Execute($"INSERT INTO academic_year (label, start_date, end_date, is_closed, created_at, created_by) VALUES ('old', '2019-04-01', '2020-03-31', 1, {By});");
+        _pc.Execute($"INSERT INTO class_section (academic_year_id, class_level_id, name, created_at, created_by) SELECT id, {level}, 'Q', {By} FROM academic_year WHERE label = 'old';");
+        _pc.Execute($"INSERT INTO subject (name, kind, created_at, created_by) VALUES ('Zed', 'MAIN', {By});");
+        _pc.Execute($"INSERT INTO staff (staff_no, full_name, designation, joined_on, created_at, created_by) VALUES ('T1', 'Made Up', 'Teacher', '2019-04-01', {By});");
+        _pc.Execute($"INSERT INTO section_teacher (class_section_id, staff_id, subject_id, created_at, created_by) SELECT c.id, t.id, s.id, {By} FROM class_section c, staff t, subject s WHERE c.name = 'Q' AND t.staff_no = 'T1' AND s.name = 'Zed';");
+        var subject = _classes.ReadSubjects(null, null).Value.Subjects.Single(one => one.Name == "Zed");
+
+        Assert.True(_classes.RemoveSubject(subject.Id, subject.Version, Principal).IsSuccess);
+        Assert.Equal(0, _pc.Read<long>("SELECT is_active FROM subject WHERE name = 'Zed';"));
+
+        Assert.True(_classes.SaveSubjects(new SubjectChanges(null, null, [new NewSubject("Zed", null, false)], []), Principal).IsSuccess);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'subject' AND old_json LIKE '%\"hidden\":true%' AND new_json LIKE '%\"hidden\":false%';"));
+    }
+
+    [Fact]
+    public void A_removed_holiday_keeps_its_name_in_the_history()
+    {
+        Assert.True(_holidays.Add(new NewHoliday("Diwali", new(2026, 11, 8), new(2026, 11, 8), HolidayFor.Both), true, Principal).IsSuccess);
+        var holiday = _holidays.Read().Value[0];
+
+        Assert.True(_holidays.Remove(holiday.Id, holiday.Version, Principal).IsSuccess);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'holiday' AND action = 'REMOVE' AND old_json LIKE '%Diwali%';"));
+    }
+
+    [Theory]
+    [InlineData(HolidayFor.Staff, false)]
+    [InlineData(HolidayFor.Both, false)]
+    [InlineData(HolidayFor.Students, true)]
+    public void A_holiday_on_marked_staff_days_asks_first(HolidayFor who, bool added)
+    {
+        _pc.Execute($"INSERT INTO staff (staff_no, full_name, designation, joined_on, created_at, created_by) VALUES ('T1', 'Made Up', 'Teacher', '2019-04-01', {By});");
+        _pc.Execute($"INSERT INTO daily_staff_attendance (staff_id, attendance_date, status, source, created_at, created_by) SELECT id, '2026-11-08', 'PRESENT', 'MANUAL', {By} FROM staff WHERE staff_no = 'T1';");
+
+        Assert.Equal(added, _holidays.Add(new NewHoliday("Diwali", new(2026, 11, 7), new(2026, 11, 9), who), false, Principal).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Printer_settings_that_cannot_be_written_leave_no_history_and_no_change()
+    {
+        // A file where the folder should be, so nothing can be written there.
+        var file = Path.Combine(_pc.Root, "a-file");
+        File.WriteAllText(file, "x");
+
+        var saved = await new SavePrintingAction(_work, new PcSettingsFile(Path.Combine(file, "pc.json")))
+            .RunAsync(Principal, new PcSettings("Office", ReceiptLayout.Thermal), receiptHindi: true);
+
+        Assert.False(saved.IsSuccess);
+        Assert.Equal(0, History("pc_setting"));
+        Assert.Equal("OFF", Setting("print.receipt_hindi"));
+    }
+
+    [Fact]
+    public void A_new_logo_is_in_the_history()
+    {
+        var page = _school.Read().Value;
+        var logo = new LogoChange(new LogoImage("logo.png", "image/png", [0x89, 0x50, 0x4E, 0x47]));
+
+        Assert.True(_school.Save(page.Profile, page.Version, logo, Principal).IsSuccess);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'school_profile' AND old_json LIKE '%\"logoId\":null%' AND new_json LIKE '%\"logoId\":' || (SELECT logo_id FROM school_profile) || '%';"));
+    }
+
     private string Setting(string key) => _pc.Read<string>($"SELECT value FROM app_setting WHERE key = '{key}';");
 
     private long History(string entity) => _pc.Read<long>($"SELECT count(*) FROM audit_log WHERE entity = '{entity}';");

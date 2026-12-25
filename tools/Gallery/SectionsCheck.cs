@@ -32,7 +32,31 @@ internal static class SectionsCheck
         problems.AddRange(ClassBoxes(themes));
         problems.AddRange(SavedButNotRead(themes));
         problems.AddRange(ReportKeyboard(themes));
+        problems.AddRange(HolidayNotAdded(themes));
         return problems;
+    }
+
+    // BUG-096: Save must not say "Saved." over a holiday that was typed and never added.
+    private static IEnumerable<string> HolidayNotAdded(ThemeService themes)
+    {
+        var office = new Office();
+        var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), 1366, 720, office: office);
+        var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
+        var calendar = Choose<CalendarSection>(window, page, tabs, 3);
+        Named<TextBox>(calendar, "HolidayName").Text = "Diwali";
+        Named<DatePicker>(calendar, "From").SelectedDate = new DateTime(2026, 11, 8);
+        Wait(calendar.SaveAsync());
+
+        if (office.Holidays.Count == 0 && (calendar.Message == SettingsSection.Saved || !calendar.HasUnsavedWork))
+        {
+            yield return "Save said a holiday was saved that was never added";
+        }
+
+        // Emptied and saved, or closing the window would ask about unsaved work.
+        Named<TextBox>(calendar, "HolidayName").Text = string.Empty;
+        Named<DatePicker>(calendar, "From").SelectedDate = null;
+        Wait(calendar.SaveAsync());
+        window.Close();
     }
 
     // Every section at the two sizes, in both themes.
@@ -79,13 +103,22 @@ internal static class SectionsCheck
         var name = Named<TextBox>(school, "SchoolName");
         name.Text = "Moonrise School";
         var warned = 0;
+        var open = true;
         school.ConfirmName = _ =>
         {
             warned++;
+            open = name.IsEnabled;
             return false;
         };
         office.WarnName = true;
+        name.Focus();
         Wait(school.SaveAsync());
+
+        // BUG-098: nothing can be typed while the page is being saved.
+        if (open || !name.IsEnabled || FocusManager.GetFocusedElement(window) != name)
+        {
+            yield return "The boxes were not off during Save, or the keyboard did not come back to its box";
+        }
 
         if (warned != 1 || office.School.Name != "Sunrise School" || !school.HasUnsavedWork)
         {
