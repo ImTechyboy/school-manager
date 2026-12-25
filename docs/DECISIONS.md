@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-35
+**Last updated:** 25 December 2026, with DEC-35 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -554,3 +554,14 @@ Requested by the school clerk. Approved by the Product Owner and Gemini Helium, 
 - P2: in Mode C, spilled money is shared again by the same percentages among heads that still have room. Heads without their own percentage share "Others" by what they owe.
 - P3: replaced by the Largest Remainder Method above. No head takes more than ₹1 of rounding.
 - P4: the principal's override moves money between the regular heads of one month. It cannot skip an older month, fill the late fine early, or go above what a head owes.
+
+## Future v2 ideas
+
+Requested by the Product Owner, 25 December 2026. These are ideas only. They do not change the first version (v1) or its 79 tickets, and no v1 ticket may build or prepare for them.
+
+- **Optional add-ons,** starting with WhatsApp and SMS reminders for parents and teachers.
+  - Each add-on runs as a separate program, outside the main app. It reuses the idea of the separate helper from DEC-06 and TASK-077, so a failing add-on cannot stop the app.
+  - It is off until a school chooses to turn it on, and its use is written to the history.
+  - It receives only what one message needs. It never gets the database location, keys or passwords.
+- **v1 stays 100% offline.** Fee reminders in v1 are printed slips and an Excel phone list (RULE-15).
+- **To decide before v2:** sending a message needs the internet and shares phone numbers with an outside company. This needs its own approved decision first.
