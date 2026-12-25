@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-80 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-81 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -889,6 +889,17 @@ Decided by the Senior Developer, 25 December 2026.
 - **An upgrade that fails and is tried again** makes a new full backup each time. TASK-050 part 2 keeps the backup that was already made, if the data has not changed since.
 - **PR 43 was merged while its last check was running,** and without PR 46 in it. QA tested both together on Linux, and all tests passed. The Senior Developer starts the Windows check on `main` by hand after such a merge.
 - There are still 254 tests.
+
+### DEC-81: A payment that is undone after the student left
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester and the Coder on PR 47.
+
+- TASK-034 is Done. PR 47 passed QA and was merged. Its 9 choices are accepted. TASK-035 is Doing, and also fixes BUG-185 and BUG-187.
+- **The case:** a student pays ahead and leaves. Then the receipt is cancelled, or its cheque bounces. The months after leaving would become unpaid, although RULE-24 says that a student who left does not owe them.
+- **The rule:** when a receipt of a student who left is cancelled or bounces, the app applies the leaving rule again, in the same transaction. The fees that this makes unpaid are cancelled as "Left school" if both their due date and their first due date in the class's plan are after the leaving date (DEC-68). It uses the same code as **Mark as left**. Fees of the months the student attended are owed again.
+- If the student is taken back later, these fees come back with the others that the leaving cancelled.
+- A bounce charge is still owed. It is not a fee for a month.
+- **A refund** does not use this rule. There, the principal chooses **Fee cancelled** or **Due again** for each line.
+- There are now 255 tests, with TEST-255.
 
 ## Fee rules requested in the Batch 2 review
 

@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 254 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 255 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 62 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 121 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 122 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 47 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -268,6 +268,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-096 | TASK-034 | Data | Cancel as accountant today and tomorrow | Allowed, then refused |
 | TEST-097 | TASK-034 | Data | Cancel a receipt that paid 3 fees | Exactly those 3 are unpaid again |
 | TEST-098 | TASK-034 | Data | Cancel a refunded receipt | Refused |
+| TEST-255 | TASK-035 | Data | A student pays April to June and leaves on 20 April. Cancel the receipt. Do the same with a cheque that bounces, with a bounce charge. Then take the student back | April is owed, and the bounce charge too. May and June are cancelled as "Left school". After the return, May and June are owed again |
 | TEST-099 | TASK-035 | Data | Bounce a cheque that paid 2 months | The same lines are unpaid, with their old due dates |
 | TEST-100 | TASK-035 | Data | Bounce a cleared cheque as accountant, then as principal | Refused, then allowed with a reason |
 | TEST-251 | TASK-036 | Data | Pay part of a fee that has GST, refund part of that payment, then pay the rest | The GST of the lines that still count, less the refunded part, adds up to the fee's GST |
