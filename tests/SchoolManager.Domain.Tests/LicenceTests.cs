@@ -1,0 +1,227 @@
+using System.Security.Cryptography;
+using System.Text;
+using SchoolManager.Domain.Licence;
+using SchoolManager.LicenceMaker;
+using Xunit;
+
+namespace SchoolManager.Domain.Tests;
+
+/// <summary>TEST-054, TEST-055 and the TASK-019 rule that no private key is in the build.</summary>
+public sealed class LicenceTests : IDisposable
+{
+    private const string School = "St. Mary's Public School";
+
+    private readonly ECDsa _signer = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+    private string PublicKey => Convert.ToBase64String(_signer.ExportSubjectPublicKeyInfo());
+
+    public void Dispose() => _signer.Dispose();
+
+    [Fact]
+    public void A_good_key_is_accepted() =>
+        Assert.True(LicenceKey.IsValid(LicenceKey.Create(School, _signer), School, PublicKey));
+
+    [Theory]
+    [InlineData("  St. Mary's Public School  ")]
+    [InlineData("ST. MARY'S PUBLIC SCHOOL")]
+    [InlineData("st. mary's   public\tschool")]
+    public void Spaces_and_capital_letters_in_the_name_are_ignored(string typed) =>
+        Assert.True(LicenceKey.IsValid(LicenceKey.Create(School, _signer), typed, PublicKey));
+
+    [Fact]
+    public void A_Hindi_name_works_however_it_was_typed()
+    {
+        // The same letter as one character, and as a letter with a dot under it.
+        var key = LicenceKey.Create("\u095B\u093F\u0932\u093E विद्यालय", _signer);
+
+        Assert.True(LicenceKey.IsValid(key, " \u091C\u093C\u093F\u0932\u093E  विद्यालय ", PublicKey));
+        Assert.False(LicenceKey.IsValid(key, "जिला विद्यालय", PublicKey));
+    }
+
+    [Fact]
+    public void A_key_pasted_over_two_lines_is_accepted()
+    {
+        var key = LicenceKey.Create(School, _signer);
+
+        Assert.True(LicenceKey.IsValid($"  {key[..40]}\r\n{key[40..]} ", School, PublicKey));
+    }
+
+    [Fact]
+    public void A_key_with_any_one_character_changed_is_refused()
+    {
+        var key = LicenceKey.Create(School, _signer);
+
+        for (var i = 0; i < key.Length; i++)
+        {
+            foreach (var other in new[] { 'A', 'B', '_' }.Where(c => c != key[i]))
+            {
+                var changed = key[..i] + other + key[(i + 1)..];
+
+                Assert.False(LicenceKey.IsValid(changed, School, PublicKey), $"Accepted a change at {i}.");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(".")]
+    [InlineData("not a key")]
+    [InlineData("a.b.c")]
+    [InlineData("!!!!.????")]
+    public void Text_that_is_not_a_key_is_refused(string? key) =>
+        Assert.False(LicenceKey.IsValid(key, School, PublicKey));
+
+    [Fact]
+    public void Another_schools_key_is_refused() =>
+        Assert.False(LicenceKey.IsValid(LicenceKey.Create("Another School", _signer), School, PublicKey));
+
+    [Fact]
+    public void A_key_signed_by_someone_else_is_refused()
+    {
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        Assert.False(LicenceKey.IsValid(LicenceKey.Create(School, other), School, PublicKey));
+    }
+
+    [Fact]
+    public void The_app_refuses_every_key_until_the_public_key_is_put_in()
+    {
+        if (LicenceKey.AppPublicKey.Length == 0)
+        {
+            Assert.False(LicenceKey.IsValid(LicenceKey.Create(School, _signer), School));
+        }
+        else
+        {
+            using var appKey = ECDsa.Create();
+            appKey.ImportSubjectPublicKeyInfo(Convert.FromBase64String(LicenceKey.AppPublicKey), out _);
+            Assert.Equal(256, appKey.KeySize);
+        }
+    }
+
+    [Theory]
+    [InlineData("St. Mary's Senior School", true)]
+    [InlineData("St Mary's Public School", true)]
+    [InlineData("", true)]
+    [InlineData(School, false)]
+    [InlineData("  ST. MARY'S  public school ", false)]
+    public void The_app_warns_before_a_name_change_that_would_stop_the_key(string newName, bool warns) =>
+        Assert.Equal(warns, LicenceKey.NameChangeNeedsWarning(
+            LicenceKey.Create(School, _signer), School, newName, PublicKey));
+
+    [Fact]
+    public void There_is_no_warning_without_a_working_key() =>
+        Assert.False(LicenceKey.NameChangeNeedsWarning(null, School, "New Name", PublicKey));
+
+    [Theory]
+    [InlineData(LicenceUse.PracticeMode, true)]
+    [InlineData(LicenceUse.ViewSchoolData, true)]
+    [InlineData(LicenceUse.BackUp, true)]
+    [InlineData(LicenceUse.Export, true)]
+    [InlineData(LicenceUse.ChangeSchoolData, false)]
+    public void Without_a_key_school_data_cannot_be_changed(LicenceUse use, bool allowed)
+    {
+        Assert.Equal(allowed, LicenceKey.Allows(false, use));
+        Assert.True(LicenceKey.Allows(true, use));
+    }
+
+    [Fact]
+    public void LicenceMaker_makes_keys_that_the_new_public_key_accepts()
+    {
+        var folder = Directory.CreateTempSubdirectory("licence-").FullName;
+
+        try
+        {
+            var file = Path.Combine(folder, "private.pem");
+            var publicKey = Maker.NewKeys(file);
+
+            Assert.True(LicenceKey.IsValid(Maker.MakeKey(file, School), School, publicKey));
+            Assert.Throws<IOException>(() => Maker.NewKeys(file));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void LicenceMaker_refuses_a_private_key_inside_the_project()
+    {
+        var file = Path.Combine(ProjectRoot(), "tools", "private.pem");
+
+        Assert.Throws<ArgumentException>(() => Maker.NewKeys(file));
+        Assert.Throws<ArgumentException>(() => Maker.MakeKey(file, School));
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public void No_private_key_is_in_the_project_or_the_build()
+    {
+        var found = FilesToSearch().Where(file => HoldsPrivateKey(File.ReadAllBytes(file))).ToArray();
+
+        Assert.True(found.Length == 0, "A private key is in: " + string.Join(", ", found));
+    }
+
+    [Fact]
+    public void The_search_finds_a_private_key_in_each_form()
+    {
+        Assert.True(HoldsPrivateKey(Encoding.ASCII.GetBytes(_signer.ExportPkcs8PrivateKeyPem())));
+        Assert.True(HoldsPrivateKey(Encoding.ASCII.GetBytes(_signer.ExportECPrivateKeyPem())));
+        Assert.True(HoldsPrivateKey(_signer.ExportPkcs8PrivateKey()));
+        Assert.True(HoldsPrivateKey(_signer.ExportECPrivateKey()));
+        Assert.True(HoldsPrivateKey(Encoding.Unicode.GetBytes(Convert.ToBase64String(_signer.ExportPkcs8PrivateKey()))));
+        Assert.False(HoldsPrivateKey(_signer.ExportSubjectPublicKeyInfo()));
+    }
+
+    // Every file of the project, and the built parts beside this test. The test's own file is left
+    // out, because it holds the patterns being searched for.
+    private static IEnumerable<string> FilesToSearch()
+    {
+        var root = ProjectRoot();
+        var project = new[] { "src", "tools", "tests", "build", "schema" }
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories))
+            .Where(file => !Path.GetRelativePath(root, file)
+                .Split(Path.DirectorySeparatorChar)
+                .Any(part => part is "bin" or "obj" or "TestResults"));
+
+        return project.Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, "SchoolManager*.dll")
+            .Concat(Directory.EnumerateFiles(AppContext.BaseDirectory, "LicenceMaker.dll"))
+            .Where(file => !file.EndsWith(".Tests.dll", StringComparison.Ordinal)));
+    }
+
+    private static bool HoldsPrivateKey(byte[] content)
+    {
+        // Put together here so that this file does not match itself.
+        var words = "PRIVATE " + "KEY-----";
+        // The fixed first bytes of a P-256 private key in its two usual layouts.
+        byte[] pkcs8 = [0x02, 0x01, 0x00, 0x30, 0x13, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01];
+        byte[] sec1 = [0x02, 0x01, 0x01, 0x04, 0x20];
+        string[] base64 = ["AgEAMBMG" + "ByqGSM49", "MHcCAQEE" + "I"];
+
+        var texts = base64.Append(words).ToArray();
+        ReadOnlySpan<byte> bytes = content;
+
+        foreach (var text in texts)
+        {
+            if (bytes.IndexOf(Encoding.ASCII.GetBytes(text)) >= 0 || bytes.IndexOf(Encoding.Unicode.GetBytes(text)) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return bytes.IndexOf(pkcs8) >= 0 || bytes.IndexOf(sec1) >= 0;
+    }
+
+    private static string ProjectRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "SchoolManager.sln")))
+            {
+                return folder.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException("SchoolManager.sln was not found above the test folder.");
+    }
+}
