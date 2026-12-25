@@ -30,7 +30,6 @@ public sealed class GalleryTests
             // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, 11 of the
             // main window, 5 of classes and subjects and 9 of login and lock.
             Assert.Equal(53, Directory.GetFiles(folder, "*.png").Length);
-            Assert.Fail(string.Join("\n", Directory.GetFiles(folder, "*.png").Where(f => Path.GetFileName(f).StartsWith("lo", StringComparison.Ordinal)).Select(f => "PNG " + Path.GetFileName(f) + " " + Convert.ToBase64String(File.ReadAllBytes(f)))));
         }
         finally
         {
