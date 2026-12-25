@@ -204,7 +204,7 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 | Left, Right, then Enter or Space | On a table's headings: move between them, then sort. The headings are one Tab stop before the rows (DEC-38) |
 | F1 | Short help for this page |
 
-The box in use always has a clear 2-wide `Primary` outline.
+The box in use always has a clear 2-wide `Primary` outline. When a button is switched off while the app works, the keyboard goes to the next sensible box or button when the work ends (DEC-48).
 
 **The five daily jobs, counted from Home**
 

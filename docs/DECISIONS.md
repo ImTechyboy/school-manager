@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-47 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-48 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -528,6 +528,13 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester. Neit
 - **Two people editing:** the rule in SCHEMA.md section 2 stays, also for pages that save a whole list at once. The page remembers the `row_version` of each row it read. If one changed row has a newer version, nothing is saved and "Someone else changed this. Reload and try again." shows. Only one copy of the app runs today, but sharing over a network is planned for later. TASK-021 part 2 adds this to `ClassStore`, with TEST-231.
 - **A key file that Windows does not allow the app to read:** its message also says to ask the computer person to check the permission, in the same words as the message for the data file. TASK-017 part 2 adds this.
 - There are now 231 tests.
+
+### DEC-48: Notes from PR 25
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester. PR 25 does not change for these.
+
+- **BUG-115** (one missing test for the problem report) and **BUG-117** (the keyboard loses its place after a report is made) go in TASK-021 part 2, with the test and the fix in the QA verdict on PR 25.
+- The general rule from BUG-117, for every page: when the app switches off the button that has the keyboard, it puts the keyboard on the next sensible box or button when the work ends.
+- There are still 231 tests.
 
 ## Fee rules requested in the Batch 2 review
 
