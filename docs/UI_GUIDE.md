@@ -536,7 +536,8 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-43 Users
 - **Who:** P and AD. **Pattern:** List and drawer. Fields: name, username, role, linked staff member.
-- **Buttons:** **Add user**, **Reset password**, **Switch off**. The new password is shown once and must be changed at login.
+- **Opens from:** the last tab in Settings (DEC-56).
+- **Buttons:** **Add user**, **Reset password**, **Switch off**, and **Switch on** for a switched-off user. The new password, also after **Switch on**, is shown once and must be changed at login.
 - Only the principal can add or change a Principal or Admin.
 - **Reset password** is off on a principal's own row, with "Use the Password reset code to change your own password." (DEC-33)
 
