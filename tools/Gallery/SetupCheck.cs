@@ -1,0 +1,525 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Windows;
+using System.Windows.Controls;
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Security;
+using SchoolManager.Data.Backup;
+using SchoolManager.Data.Connection;
+using SchoolManager.Data.Keys;
+using SchoolManager.Data.Repositories;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI01_Login;
+using SchoolManager.Desktop.Screens.UI03_Setup;
+using SchoolManager.Desktop.Screens.UI20_FeeSetup;
+using SchoolManager.Desktop.Screens.UI42_Settings;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Licence;
+using SchoolManager.Printing.Certificates;
+using SchoolManager.Printing.Common;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>
+/// TEST-061 and TEST-063: the wizard of UI-03 on real, locked data in a folder of its own. The licence key
+/// pair is made here for one run, and is never saved or shown.
+/// </summary>
+internal static class SetupCheck
+{
+    private const string SchoolName = "Test School (made up)";
+    private const string Password = "test-password-1";
+    private const string BackupPassword = "test-backup-1";
+    private const int LicenceTab = 7;
+
+    public static IEnumerable<string> Run(ThemeService themes, string folder)
+    {
+        themes.Apply(AppTheme.Light);
+        var problems = new List<string>();
+
+        using (var pc = new Pc())
+        {
+            problems.AddRange(OnlyDefaults(themes, pc, folder));
+        }
+
+        using (var pc = new Pc())
+        {
+            problems.AddRange(Skipped(themes, pc, folder));
+        }
+
+        themes.Apply(AppTheme.Light);
+        return problems;
+    }
+
+    // TEST-061. Only what has no default is typed. Setup is closed once on the way.
+    private static IEnumerable<string> OnlyDefaults(ThemeService themes, Pc pc, string folder)
+    {
+        var problems = new List<string>();
+        var setup = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open);
+        Show(setup);
+        Type(setup, "LicenceName", SchoolName);
+        Type(setup, "LicenceKey", LicenceKey.Create("Another School", pc.Signer));
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+        Rest(setup);
+
+        if (setup.Step != SetupStep.Licence || !pc.Data.IsNewPc()
+            || setup.Forms[0].Problem != SaveLicenceAction.WrongKey)
+        {
+            problems.Add("Step 1 goes on with a key for another school");
+        }
+
+        // No picture holds a key, not even one of a made-up pair.
+        Type(setup, "LicenceKey", string.Empty);
+        problems.AddRange(Look(setup, folder, "1-licence"));
+        themes.Apply(AppTheme.Dark);
+        problems.AddRange(Look(setup, folder, "1-licence-dark"));
+        themes.Apply(AppTheme.Light);
+        Type(setup, "LicenceKey", LicenceKey.Create(SchoolName, pc.Signer));
+        Next(setup, SetupStep.School, problems);
+        problems.AddRange(Look(setup, folder, "2-school"));
+
+        if (FeeSetupCheck.Named<TextBox>(Body(setup), "SchoolName") is not { Text: SchoolName, IsEnabled: false })
+        {
+            problems.Add("Step 2 does not keep the name of step 1");
+        }
+
+        Type(setup, "Address", "12 Station Road");
+        Next(setup, SetupStep.Years, problems);
+        problems.AddRange(Look(setup, folder, "3-years"));
+        Next(setup, SetupStep.Principal, problems);
+        problems.AddRange(Look(setup, folder, "4-principal"));
+        Type(setup, "PrincipalName", "Test principal");
+        Type(setup, "PrincipalUsername", "principal");
+        Secret(setup, "PrincipalPassword", Password);
+        Secret(setup, "PrincipalPin", "2468");
+        Next(setup, SetupStep.Safety, problems);
+        problems.AddRange(Safety(themes, setup, pc, folder));
+
+        // Closed here, and started again as the app does it.
+        setup.Close();
+        var progress = pc.Parts().Setup.ReadProgress().Value;
+        var session = pc.Parts().Login.LogIn("principal", Password).Value;
+
+        if (setup.IsVisible || setup.Finished || setup.Session?.User.Role != Role.Principal
+            || progress.Next != SetupStep.Classes)
+        {
+            problems.Add("Closing setup after step 5 does not keep its place");
+        }
+
+        setup = SetupWindow.ToGoOn(pc.Parts(), progress, session);
+        Show(setup);
+        problems.AddRange(Look(setup, folder, "6-classes"));
+
+        // Back shows what is there, and Next goes on without asking for it again.
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Back"));
+        Rest(setup);
+        problems.AddRange(Look(setup, folder, "5-safety-done"));
+        Next(setup, SetupStep.Classes, problems);
+        Next(setup, SetupStep.Fees, problems);
+        problems.AddRange(Look(setup, folder, "7-fee-types"));
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+        Rest(setup);
+        var amounts = GalleryCheck.Elements(Body(setup)).OfType<MoneyBox>().ToList();
+
+        if (amounts.Count == 0 || setup.Forms is not [ClassAmountsForm])
+        {
+            problems.Add("The class amounts do not come after the fee types: " + setup.Forms[0].Problem);
+            setup.AskToLeave = () => true;
+            setup.Close();
+            return problems;
+        }
+
+        amounts[0].Amount = Money.FromRupees(1500);
+        problems.AddRange(Look(setup, folder, "7-class-amounts"));
+        Next(setup, SetupStep.Payments, problems);
+        problems.AddRange(Look(setup, folder, "8-payments"));
+        Next(setup, SetupStep.Printing, problems);
+        problems.AddRange(Look(setup, folder, "9-printing"));
+        Next(setup, SetupStep.Finish, problems);
+        problems.AddRange(Look(setup, folder, "10-finish"));
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+        Rest(setup);
+
+        if (!setup.Finished || setup.IsVisible)
+        {
+            problems.Add("Go to Home does not end setup");
+        }
+
+        problems.AddRange(Saved(pc, session.User));
+
+        // Home then opens for the principal, with no card, and Settings has the Licence section.
+        var page = new SettingsPage(pc.Parts().Settings, session.User);
+        var shell = ShellCheck.Open(themes, Role.Principal, 1080, 560, pages: at => at == PageId.Settings ? page : null);
+
+        if (shell.Current != PageId.Home)
+        {
+            problems.Add("The main window does not open on Home");
+        }
+
+        shell.Go(PageId.Settings);
+        GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = LicenceTab;
+        shell.UpdateLayout();
+        var licence = SettingsCheck.Shown<LicenceSection>(page);
+        SettingsCheck.Until(() => licence.IsReady);
+        shell.UpdateLayout();
+        GalleryCheck.Save((FrameworkElement)shell.Content, 1, Path.Combine(folder, "setup-licence-settings.png"));
+        problems.AddRange(GalleryCheck.Cut(licence).Select(problem => $"Licence in Settings: {problem}"));
+
+        if (FeeSetupCheck.Named<TextBox>(licence, "LicenceKey").Text.Length > 0
+            || !SettingsCheck.Words(licence).Contains($"✓ The licence key for {SchoolName} is entered and works."))
+        {
+            problems.Add("The Licence section shows the key, or does not say that it works");
+        }
+
+        shell.Close();
+        return problems;
+    }
+
+    // TEST-063, and the way through step 5.
+    private static List<string> Safety(ThemeService themes, SetupWindow setup, Pc pc, string folder)
+    {
+        var problems = new List<string>();
+        var step = setup.Forms.OfType<SafetyStep>().Single();
+        var words = SettingsCheck.Words(step);
+
+        if (!words.Contains(SafetyStep.BothLost) || !words.Contains(SafetyStep.WindowsPassword))
+        {
+            problems.Add("Step 5 does not show the Recovery Key warning and the Windows password reminder");
+        }
+
+        var key = FeeSetupCheck.Named<TextBlock>(step, "RecoveryKey");
+        var code = FeeSetupCheck.Named<TextBlock>(step, "ResetCode");
+        var (recovery, reset) = (key.Text, code.Text);
+
+        // The codes of this run open nothing that is kept, but a picture still shows made-up ones.
+        (key.Text, code.Text) = ("AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH-JJJJ-KKKK-MMMM-NNNN-PPPP", "QQQQ-RRRR-SSSS");
+        problems.AddRange(Look(setup, folder, "5-safety"));
+        themes.Apply(AppTheme.Dark);
+        problems.AddRange(Look(setup, folder, "5-safety-dark"));
+        themes.Apply(AppTheme.Light);
+        (key.Text, code.Text) = (recovery, reset);
+
+        Refused(string.Empty, SaveSafetyAction.ShortPassword);
+        Secret(setup, "BackupPassword", BackupPassword);
+        Refused("different passwords", "The two backup passwords are not the same. Type them again.");
+        Secret(setup, "BackupPasswordAgain", BackupPassword);
+        Refused("no paper", SaveSafetyAction.NotOnPaper);
+
+        var file = Path.Combine(pc.Root, "sheet.pdf");
+        step.AskFile = () => file;
+        ShellCheck.Click(FeeSetupCheck.Named<Button>(step, "SavePdf"));
+        SettingsCheck.Until(() => step.Message.Length > 0);
+
+        if (step.Message != SafetyStep.MovePdf || !File.Exists(file))
+        {
+            problems.Add($"The sheet is not saved as a PDF, or the warning to move it is missing: {step.Problem}");
+        }
+
+        // The first Next hides the codes. Then only the right characters go on.
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+        Rest(setup);
+
+        if (SettingsCheck.Words(step).Contains(recovery) || SettingsCheck.Words(step).Contains(reset))
+        {
+            problems.Add("The codes are still shown while part of the key is typed back");
+        }
+
+        if (System.Windows.Input.FocusManager.GetFocusedElement(setup) != FeeSetupCheck.Named<TextBox>(step, "TypedBack"))
+        {
+            problems.Add("The keyboard is not on the box for the 6 characters");
+        }
+
+        problems.AddRange(Look(setup, folder, "5-safety-type-back"));
+        Type(setup, "TypedBack", "ZZZZZZ");
+        Refused("wrong characters", NewRecoveryKeyAction.NotTheSame);
+        Type(setup, "TypedBack", recovery[^7..]);
+        Next(setup, SetupStep.Classes, problems);
+
+        if (!pc.Has("password.json") || !pc.Has("recovery.json"))
+        {
+            problems.Add("Step 5 does not save the protected key copies");
+        }
+
+        return problems;
+
+        void Refused(string when, string message)
+        {
+            ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+            Rest(setup);
+
+            if (setup.Step != SetupStep.Safety || step.Problem != message)
+            {
+                problems.Add($"Step 5 with {when} says \"{step.Problem}\"");
+            }
+        }
+    }
+
+    private static IEnumerable<string> Saved(Pc pc, CurrentUser user)
+    {
+        var parts = pc.Parts();
+        var school = parts.Settings.School.Read().Value.Profile;
+        var classes = parts.Settings.Classes.ReadClasses().Value;
+        var fees = new ReadFeeAmountsAction(parts.Settings.Fees).RunAsync(user);
+        SettingsCheck.Until(() => fees.IsCompleted);
+        var plans = fees.Result.Value.Plans;
+
+        if (school.Name != SchoolName || school.Address != "12 Station Road")
+        {
+            yield return "The school is not saved";
+        }
+
+        var used = classes.Classes.Where(level => level.Used).ToList();
+
+        if (used.Count == 0 || classes.Sections.Count != used.Count || classes.Sections.Any(section => section.Name != "A"))
+        {
+            yield return $"The classes do not have one section A each: {used.Count} classes, {classes.Sections.Count} sections";
+        }
+
+        if (plans is not [{ Amount: var amount, Timing.DueDay: 10 }] || amount != Money.FromRupees(1500))
+        {
+            yield return $"The fee amounts are not saved: {plans.Count}";
+        }
+
+        if (parts.Setup.ReadYears().Value is not { StartMonth: 4, FeesFrom: { } from }
+            || from != new DateOnly(parts.Settings.Clock.Today.Year, parts.Settings.Clock.Today.Month, 1))
+        {
+            yield return "Fees do not start from this month";
+        }
+
+        if (parts.Setup.ReadProgress().Value is not { Next: null, Skipped.Count: 0 })
+        {
+            yield return "Setup is not saved as finished";
+        }
+    }
+
+    // Steps 6 to 9 skipped, then finished from the card on Home. And step 1's other ways out.
+    private static IEnumerable<string> Skipped(ThemeService themes, Pc pc, string folder)
+    {
+        var problems = new List<string>();
+        var first = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open);
+        Show(first);
+        ShellCheck.Click(FeeSetupCheck.Named<Button>(Body(first), "Restore"));
+
+        if (first.IsVisible || !first.RestoreAsked || first.Finished)
+        {
+            problems.Add("Restore a backup on step 1 does the wrong thing");
+        }
+
+        first = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open);
+        Show(first);
+        Type(first, "LicenceName", SchoolName);
+        var asked = 0;
+        first.AskToLeave = () => asked++ > 0;
+        first.Close();
+        var stayed = first.IsVisible;
+        first.Close();
+
+        if (!stayed || first.IsVisible || first.RestoreAsked || asked != 2)
+        {
+            problems.Add("Closing setup does not ask about what was typed");
+        }
+
+        var user = pc.UntilClasses();
+        var setup = SetupWindow.ToGoOn(pc.Parts(), pc.Parts().Setup.ReadProgress().Value, new Session(user, "principal", false));
+        Show(setup);
+
+        foreach (var next in new[] { SetupStep.Fees, SetupStep.Payments, SetupStep.Printing, SetupStep.Finish })
+        {
+            ShellCheck.Click(ShellCheck.Part<Button>(setup, "Skip"));
+            Rest(setup);
+
+            if (setup.Step != next)
+            {
+                problems.Add($"Skip goes to {setup.Step} and not {next}");
+            }
+        }
+
+        problems.AddRange(Look(setup, folder, "10-finish-skipped"));
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+        Rest(setup);
+        var progress = pc.Parts().Setup.ReadProgress().Value;
+
+        if (!setup.Finished || progress is not { Next: null, Skipped.Count: 4 })
+        {
+            problems.Add("Skipped steps are not remembered");
+        }
+
+        var pressed = false;
+        var shell = ShellCheck.Open(themes, Role.Principal, 1080, 560,
+            pages: at => at == PageId.Home ? new FinishSetupCard(progress.Skipped, () => pressed = true) : null);
+        shell.UpdateLayout();
+        GalleryCheck.Save((FrameworkElement)shell.Content, 1, Path.Combine(folder, "setup-home-card.png"));
+        ShellCheck.Click(FeeSetupCheck.Named<Button>((FrameworkElement)shell.Content, "FinishSetup"));
+
+        if (!pressed)
+        {
+            problems.Add("Finish setup on Home does nothing");
+        }
+
+        shell.Close();
+        var rest = SetupWindow.ForSkipped(pc.Parts(), progress, user);
+        Show(rest);
+
+        // One page for each step, and two for Fees.
+        for (var pages = 0; pages < 5 && rest.IsVisible; pages++)
+        {
+            ShellCheck.Click(ShellCheck.Part<Button>(rest, "Next"));
+            Rest(rest);
+        }
+
+        if (!rest.Finished || pc.Parts().Setup.ReadProgress().Value.Skipped.Count > 0)
+        {
+            problems.Add($"The skipped steps cannot be finished from Home: it stops at {rest.Step}");
+            rest.AskToLeave = () => true;
+            rest.Close();
+        }
+
+        return problems;
+    }
+
+    private static void Next(SetupWindow setup, SetupStep step, List<string> problems)
+    {
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+        Rest(setup);
+
+        if (setup.Step != step)
+        {
+            // Nothing after this can work.
+            throw new InvalidOperationException(
+                $"Setup stays at {setup.Step} and does not go to {step}: "
+                + string.Join(' ', setup.Forms.Select(form => form.Problem).Append(ShellCheck.Part<MessageBar>(setup, "Problem").Text)) + ' '
+                + string.Join(' ', problems));
+        }
+    }
+
+    private static StackPanel Body(SetupWindow setup) => ShellCheck.Part<StackPanel>(setup, "Body");
+
+    private static void Rest(SetupWindow setup)
+    {
+        SettingsCheck.Until(() => !setup.IsBusy);
+        setup.UpdateLayout();
+    }
+
+    private static void Type(SetupWindow setup, string box, string text) =>
+        FeeSetupCheck.Named<TextBox>(Body(setup), box).Text = text;
+
+    private static void Secret(SetupWindow setup, string box, string text) =>
+        FeeSetupCheck.Named<SecretField>(Body(setup), box).Type(text);
+
+    // At the smallest size of the window.
+    private static IEnumerable<string> Look(SetupWindow setup, string folder, string name)
+    {
+        setup.UpdateLayout();
+        ShellCheck.Pump();
+        GalleryCheck.Save((FrameworkElement)setup.Content, 1, Path.Combine(folder, $"setup-{name}.png"));
+
+        if (ShellCheck.Part<ScrollViewer>(setup, "Scroll").ScrollableWidth > 0.5)
+        {
+            yield return $"setup {name}: too wide";
+        }
+
+        foreach (var problem in GalleryCheck.Cut((FrameworkElement)setup.Content))
+        {
+            yield return $"setup {name}: {problem}";
+        }
+    }
+
+    private static void Show(SetupWindow window)
+    {
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -20000;
+        window.Top = -20000;
+        window.ShowInTaskbar = false;
+        var content = (FrameworkElement)window.Content;
+        content.Width = 1080;
+        content.Height = 560;
+        window.Show();
+        ShellCheck.Pump();
+        Rest(window);
+    }
+
+    /// <summary>A PC with nothing on it, in a folder that is deleted afterwards.</summary>
+    private sealed class Pc : IDisposable
+    {
+        private readonly SystemClock _clock = new();
+        private SetupParts? _parts;
+
+        public Pc()
+        {
+            Data = new PcData(
+                new SchoolFiles(
+                    Path.Combine(Root, "data", "school.db"), Path.Combine(Root, "keys"), Path.Combine(Root, "backups")),
+                new DpapiProtector(), "1.0.0", _clock);
+        }
+
+        public string Root { get; } = Directory.CreateTempSubdirectory("setup-check-").FullName;
+
+        public PcData Data { get; }
+
+        public ECDsa Signer { get; } = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+
+        public string PublicKey => Convert.ToBase64String(Signer.ExportSubjectPublicKeyInfo());
+
+        public bool Has(string key) => File.Exists(Path.Combine(Root, "keys", key));
+
+        public SetupParts? Open() => new StartupCheck(Data, _clock).Run(() => false).State == StartState.Ready ? Parts() : null;
+
+        public SetupParts Parts()
+        {
+            var database = Data.Database!;
+            var work = new UnitOfWorkFactory(database, _clock);
+            var setup = new SetupStore(database, _clock);
+            var classes = new ClassStore(database, _clock);
+
+            return _parts ??= new SetupParts(
+                setup, Data, Data, new RecoverySheetPrinter(new PrinterService()), Data.OwnBackupFolder,
+                new LoginService(work, _clock),
+                new SettingsParts(
+                    classes, classes, new SchoolStore(database, _clock), new HolidayStore(database, _clock), work,
+                    new PcSettingsFile(Path.Combine(Root, "pc.json")), new TestPagePrinter(new PrinterService()),
+                    new FeeSetupStore(database, _clock), new FeePercents(_clock), _clock, setup)
+                {
+                    PublicKey = PublicKey,
+                });
+        }
+
+        /// <summary>Steps 1 to 5 without the screens.</summary>
+        public CurrentUser UntilClasses()
+        {
+            Must(new StartSchoolAction(Data, PublicKey).RunAsync(SchoolName, LicenceKey.Create(SchoolName, Signer)));
+            var parts = Open()!;
+            var (work, clock) = (parts.Settings.Work, parts.Settings.Clock);
+            Must(new RecordStepAction(work).RunAsync(Setup.FirstUser, SetupStep.School, skipped: false));
+            Must(new SaveYearsAction(parts.Setup, clock).RunAsync(
+                Setup.FirstUser, new SchoolYears(4, new DateOnly(clock.Today.Year, clock.Today.Month, 1))));
+            Must(new AddFirstPrincipalAction(work).RunAsync(Setup.FirstUser, "Test principal", "principal", Password, "2468"));
+            var user = parts.Login.LogIn("principal", Password).Value.User;
+            var safety = new SaveSafetyAction(parts.Safety, parts.Keys, parts.Sheet, clock);
+            var codes = safety.Make(user).Value;
+            Must(safety.SavePdfAsync(SchoolName, codes, Path.Combine(Root, "sheet.pdf")));
+            Must(safety.SaveAsync(user, codes, codes.RecoveryKey[^7..], BackupPassword, parts.BackupFolder));
+            return user;
+        }
+
+        public void Dispose()
+        {
+            Data.Dispose();
+            Signer.Dispose();
+            Directory.Delete(Root, recursive: true);
+        }
+
+        private static void Must(Task<Result> work)
+        {
+            SettingsCheck.Until(() => work.IsCompleted);
+
+            if (!work.Result.IsSuccess)
+            {
+                throw new InvalidOperationException(work.Result.Error!.Message);
+            }
+        }
+    }
+}
