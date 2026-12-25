@@ -133,6 +133,22 @@ public sealed class DiscountRepositoryTests : FeeTests
         Assert.Equal(Money.FromRupees(500), (await Form(student)).Limit.Used);
     }
 
+    // BUG-153
+    [Theory]
+    [InlineData("RECEPTION")]
+    [InlineData("ADMIN")]
+    public async Task What_an_accountant_gave_still_counts_after_a_change_of_role(string role)
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        Limit(500);
+        Assert.True((await Give(_accountant, student, null, 500, "2026-04-01", "2026-04-30")).Saved);
+        _pc.Execute($"UPDATE app_user SET role = '{role}', is_active = 0 WHERE id = {_accountant.Id};");
+
+        Assert.Equal(Money.FromRupees(500), (await Form(student)).Limit.Used);
+        Assert.True((await Give(_second, student, null, 1, "2026-05-01", "2026-05-31")).NeedsPrincipal);
+    }
+
     [Fact]
     public async Task Removed_fines_count_towards_the_limit_and_reversed_rows_do_not()
     {
@@ -216,6 +232,7 @@ public sealed class DiscountRepositoryTests : FeeTests
             Principal,
             new StudentChange(older, saved.RowVersion, saved.Student with { DateOfBirth = Date("2015-01-01") }, saved.Parents))).IsSuccess);
         Assert.Equal((12_000, (7 * 1000) + (5 * 900)), (Total(first), Total(older)));
+        Assert.Equal(2, Number("SELECT count(*) FROM audit_log WHERE entity = 'charge' AND reason = 'Discounts worked out again';"));
     }
 
     [Fact]
@@ -433,6 +450,27 @@ public sealed class DiscountRepositoryTests : FeeTests
         // The other discount of May keeps its ₹400: 900 - 400 = 500 and GST.
         Assert.True((await cancel.RunAsync(Principal, hundred, "Mistake")).Value.Saved);
         Assert.Equal(590, Due(student, "2026-05-10"));
+    }
+
+    // BUG-155
+    [Fact]
+    public async Task Previous_dues_get_no_sibling_discount_and_keep_a_manual_one_in_a_later_year()
+    {
+        _pc.Execute("UPDATE fee_head SET sibling_discount_applies = 1 WHERE kind = 'PREVIOUS_DUES';");
+        await Siblings(1000, 1000);
+        var (_, student, _) = await Children();
+        await Dues(student, 5000);
+        Assert.Equal(5000, Total(student));
+        var type = (await Form(student)).Types.Single();
+        var month = type.Fees.Single().Month;
+        Assert.True((await new AddDiscountAction(_discounts).RunAsync(
+            Principal, new NewDiscount(student, type.Id, 1000, null, month, month, "Old case"))).Value.Saved);
+
+        _pc.Execute("UPDATE academic_year SET is_current = 0;");
+        _pc.Execute($"INSERT INTO academic_year (id, label, start_date, end_date, is_current, created_at, created_by) VALUES (90, '2027-28', '2027-04-01', '2028-03-31', 1, {By});");
+        On("2027-04-15");
+        await Dues(student, 3000);
+        Assert.Equal(2700, Total(student));
     }
 
     [Fact]
