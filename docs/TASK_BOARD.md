@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 207 tests, in 4 stages.
+**Size:** 79 tickets and 208 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 127 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 128 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -68,7 +68,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Done |
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Done (DEC-27) |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
-| TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Doing |
+| TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Done |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
 | TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
@@ -86,7 +86,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
-| TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Doing |
+| TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
 | TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | To do |
 | TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | To do |
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | To do |
@@ -486,7 +486,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-009, TASK-010
 - **Objective:** Build the shared parts of every action: one transaction, one history row, one permission check.
-- **Spec References:** DEC-01, DEC-16, DEC-26, DEC-28, REQ-13, REQ-18, RULE-42, RULE-44, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
+- **Spec References:** DEC-01, DEC-16, DEC-26, DEC-28, DEC-32, REQ-13, REQ-18, RULE-42, RULE-44, SCHEMA.md sections 2 and 4, TBL-03, TBL-06, TBL-08, ARCHITECTURE.md sections 4 and 8
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Common/ (Result, AppError, IClock, IUnitOfWork, CurrentUser, ISettings)
@@ -494,6 +494,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Data/Connection/UnitOfWork.cs, NumberSeries.cs, DbConnectionFactory.cs
 - tests/SchoolManager.Data.Tests/DbConnectionQaTests.cs
 - Repositories/AuditRepository.cs, SettingsRepository.cs
+- src/SchoolManager.Data/Connection/FirstRunRows.cs
+- tests/SchoolManager.Data.Tests/MigrationTests.cs
 - src/SchoolManager.Domain/Students/TextCleaner.cs
 - tests/SchoolManager.Domain.Tests/
 
@@ -509,6 +511,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 9. `AuditRepository.Add` links each row to the one before it with SHA-256 over all its fields.
 10. Put the whole table from ARCHITECTURE.md section 8 in `RolePermissions.cs`. Every action states its permission.
 11. `Settings` gives typed values and checks the allowed range.
+12. Add the new setting `fees.start_date` to `FirstRunRows.cs`, empty, and to its test. It is refused unless it is the first day of a month (DEC-32).
 
 **DO NOT Touch / Out of Scope**
 - No screens.
@@ -869,7 +872,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-017, TASK-019, TASK-012
 - **Objective:** Get a new school ready to collect fees in under 10 minutes.
-- **Spec References:** UI-03, REQ-11, RULE-12, RULE-41, DEC-09, DEC-11
+- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI03_Setup/ (one view for each step)
@@ -879,8 +882,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build the 10 steps of UI-03 with their defaults. Reuse the settings views.
 2. Save after each step and continue there after a restart.
-3. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
-4. Show codes only once. Keep them out of the history and logs.
+3. Step 3 saves `fees.start_date`, as in RULE-26 (DEC-32).
+4. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
+5. Show codes only once. Keep them out of the history and logs.
 
 **DO NOT Touch / Out of Scope**
 - No new settings beyond UI-03. The Import and Add a student buttons are switched on by their own tickets.
@@ -929,7 +933,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-024
 - **Objective:** Turn the fee plan into what each student owes.
-- **Spec References:** RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
+- **Spec References:** DEC-32, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CreateChargesAction.cs, UpdateUnbilledCharges.cs, PreviousDuesAction.cs, OptOutAction.cs
@@ -938,8 +942,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow RULE-24 for new students, mid-year joiners, new-only fees, opt-outs and students who leave.
 2. Update only unbilled fees when a plan changes.
-3. Save previous dues as in RULE-26.
-4. Running it twice must not create anything twice.
+3. Save previous dues as in RULE-26, and never create any other fee due before `fees.start_date`. If that setting is empty, refuse with "Finish setup first." and create nothing.
+4. For a late joiner, use the joining day when the plan's due date is earlier (RULE-24).
+5. Running it twice must not create anything twice.
 
 **DO NOT Touch / Out of Scope**
 - No discounts or fines. No transport fees until Stage 3.
@@ -950,7 +955,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Joining on the last day of a month, a plan with no amounts, and a class change during the year.
 
-**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-069
+**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069
 
 ### TASK-026 — Discounts
 
@@ -1047,10 +1052,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI21_AutoFill
 - src/SchoolManager.Application/Settings/AutoFillActions.cs
+- tests/SchoolManager.Domain.Tests/PaymentSplitterTests.cs
 
 **Detailed Implementation Instructions**
 1. Build UI-21 with the "Try it" line, using the real `PaymentSplitter`.
 2. Keep Save off until the percentages total 100.
+3. Add the QA Tester's test for ties (BUG-048) from the comment on PR 13 to `PaymentSplitterTests.cs`. The code itself is correct.
 
 **DO NOT Touch / Out of Scope**
 - No change to old receipts.
@@ -1407,7 +1414,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Make the template with headings, an example row and pick lists for class and gender.
 2. Check every row first. Save all good rows in one transaction.
-3. Include admission number, parents, phones and previous dues.
+3. Include admission number, parents, phones and previous dues. Say in the template that previous dues means everything unpaid before the "Fees start from" month (RULE-26, DEC-32).
 
 **DO NOT Touch / Out of Scope**
 - Do not guess wrong values. Report them.

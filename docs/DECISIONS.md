@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-31
+**Last updated:** 25 December 2026, with DEC-32
 
 ## Confirmed answers: Batch 1
 
@@ -352,6 +352,17 @@ Decided by the Product Owner, 24 December 2026.
 - **TASK-012 makes this change,** with TEST-207, because it already builds the backup that is made before an upgrade. No school has the app yet, so nothing is at risk today.
 - **BUG-049 (P3),** missing tests for the starting values, is also fixed in TASK-012.
 - There are now 207 tests.
+
+### DEC-32: Schools that start using the app in the middle of a year
+25 December 2026. Decided by the Senior Developer, answering the QA Tester's question on TASK-028. The Product Owner can still change it before TASK-025 starts.
+- **The problem:** previous dues are dated the day before the school started. If the app also created older fees, such as April's, previous dues were no longer the oldest, and the payment was refused. Families could also be charged twice for the same months.
+- **The decision:** Setup asks "Fees start from" and suggests this month. The app creates no fee due before that month. Everything unpaid from before it goes in as one previous dues amount (RULE-24, RULE-26).
+- A school that wants every month in the app chooses the first month of its school year. Then previous dues hold only last year's money.
+- **A student who joins late** is never late on the first day. A fee whose due date has already passed is due on the joining day.
+- `PaymentSplitter` does not change. The start date is a new setting, `fees.start_date`. No database table changes.
+- TASK-011 adds the setting, TASK-023 asks for it, and TASK-025 uses it, with TEST-208.
+- **BUG-048 (P3),** a missing test for ties, goes in TASK-029.
+- There are now 208 tests.
 
 ## Fee rules requested in the Batch 2 review
 

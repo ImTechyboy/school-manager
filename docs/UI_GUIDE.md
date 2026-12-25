@@ -238,7 +238,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 |---|---|
 | 1. Licence | Licence key and school name. Or **Try Practice mode** |
 | 2. School | Address, phone, board, registration number, GSTIN (optional), logo (optional) |
-| 3. Years | School year start month (April), current year (worked out from today) |
+| 3. Years | School year start month (April), current year (worked out from today), "Fees start from" (this month). Under it: "Enter anything unpaid from before this month as previous dues." |
 | 4. Principal | Name, username, password, PIN |
 | 5. Safety | Backup password, backup folder, then print the two codes. The principal types back 6 characters of the Recovery Key. A reminder says: "Keep a Windows login password switched on for this PC. Without it, a stolen PC can be opened." |
 | 6. Classes | Tick classes, and set the number of sections (1) |

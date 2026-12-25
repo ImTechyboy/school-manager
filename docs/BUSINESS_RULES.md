@@ -35,6 +35,8 @@
 - When a student is enrolled, the app creates one `charge` for each due date in the class's fee plan for the year.
 - Skip heads the student has opted out of (TBL-28). Skip NEW_ONLY heads unless this is a new admission.
 - **Joining mid-year (Q-26, RULE-12):** the default is fees from the joining month onward, including that whole month. A ONCE fee is charged in full. A school can choose the full year instead.
+- **Due date for a late joiner (DEC-32):** if a fee's due date in the plan is before the day the student joined, the fee is due on the joining day. So nobody is late, or fined, on their first day. Several months of one head can then share a due date. They are filled oldest month first.
+- **Fees start date (DEC-32):** after the rule above, a fee due before `fees.start_date` is not created. Previous dues already cover that time.
 - **Transport:** created from the student's stop, one for each month from the start date. The fee is the stop's monthly fee.
 - **Billed** means the due date has arrived, or money has been paid towards it.
 - If the school changes a plan during the year, only unbilled fees change. Billed fees never change.
@@ -71,7 +73,9 @@
 
 ### RULE-26: Previous dues (Q-44)
 - One amount for each student, entered at the start or imported.
-- The due date is the day before the school began using the app, so it is always the oldest.
+- The due date is the day before `fees.start_date`. No other fee can be older, because RULE-24 creates none before that date (DEC-32).
+- `fees.start_date` is always the first day of a month. Setup asks "Fees start from" and offers each month of the current school year up to this month. It starts on this month. It cannot be changed once any student has a fee or previous dues.
+- Example: a school starts on 14 December and keeps December. A student who owes ₹3,000 up to November gets ₹3,000 as previous dues, due 30 November. December's tuition, due on the 10th, is created as usual. April to November are not created.
 - It can be corrected until money is paid towards it. After that, use a discount.
 
 ## 3. Collecting a fee
@@ -357,6 +361,7 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `fees.fine_max_paise` | 0 | P | Highest fine for each due date. 0 means no maximum |
 | `fees.accountant_limit_paise` | 0 | P | Discounts and removed fines for each student each year |
 | `fees.bounce_charge_paise` | 0 | P | Added when a cheque bounces |
+| `fees.start_date` | Set in setup | P | First day of the month from which the app creates fees. Fixed once a student has a fee |
 | `fees.mid_year_joiner` | FROM_JOINING_MONTH | P | Or FULL_YEAR |
 | `fees.sibling_leaves` | KEEP_TO_YEAR_END | P | Or STOP_NEXT_MONTH |
 | `security.auto_lock_minutes` | 10 | P | 1 to 60 |

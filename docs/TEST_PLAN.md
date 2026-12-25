@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 207 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 208 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 57 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 88 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 89 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 39 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
@@ -207,6 +207,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-066 | TASK-024 | Auto | Compare Hindi names typed in two Unicode forms | They match |
 | TEST-067 | TASK-025 | Data | Join in August with "from joining month", then "full year" | 8 months and 12 months of fees for an April school |
 | TEST-068 | TASK-025 | Data | Raise tuition in October | Billed months stay the same, and later months change |
+| TEST-208 | TASK-025 | Data | Fees start in December in an April school. Create fees for an old student with previous dues, and for one who joins on 15 January and pays the full year. Then share a payment with `PaymentSplitter` | The old student has previous dues of 30 November and fees from December only. The new one has all 12 months, with none due before 15 January. Previous dues are paid first, with no error |
 | TEST-069 | TASK-025 | Data | Leave on 15 December | Fees due after that date are cancelled, and earlier dues stay |
 | TEST-070 | TASK-026 | Auto | Fee 1,000 with 10% sibling and 20% manual | 720 |
 | TEST-071 | TASK-026 | Data | Give discounts up to the limit, then ₹1 more | The last one needs the principal |
