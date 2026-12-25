@@ -155,9 +155,7 @@ public abstract class FeeTests : IDisposable
     {
         public DateOnly Today { get; set; } = new(2026, 4, 1);
 
-        public TimeOnly Time { get; set; } = new(6, 0);
-
-        public DateTimeOffset UtcNow => new(Today.ToDateTime(Time), TimeSpan.Zero);
+        public DateTimeOffset UtcNow => new(Today.ToDateTime(new TimeOnly(6, 0)), TimeSpan.Zero);
     }
 
     private protected sealed class NoPhotos : IPhotoShrinker
