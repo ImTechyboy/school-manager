@@ -651,6 +651,15 @@ internal static class StudentsCheck
             yield return $"End discount saved {school.Ended}";
         }
 
+        Button(page, "Cancel discount").BringIntoView();
+        Settle(window);
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "students-discounts.png"));
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"given discounts: {problem}";
+        }
+
         // Cancel, when somebody else was faster: the page is read again once the form is closed.
         ShellCheck.Click(Button(page, "Cancel discount"));
         Settle(window);
