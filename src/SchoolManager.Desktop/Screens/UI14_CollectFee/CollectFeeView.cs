@@ -25,6 +25,8 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     public const string Printed = "The receipt was sent to the printer.";
     public const string NoDate = "Choose the date of the receipt.";
     public const string NoStudent = "Choose the student first.";
+    public const string NothingToMove = "Only a month that is part paid, with two fees or more, can be split another way.";
+    public const string SplitTakenBack = "The changed split was taken back.";
     public const string DateOpen = "Press Use this date or Cancel first.";
 
     private const double LabelWidth = 100;
@@ -51,6 +53,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     private readonly TextBlock _none = FormParts.Text(string.Empty, "SectionTitle", 8);
     private readonly FeeTable _table = new();
     private readonly TextBlock _note = FormParts.Text(string.Empty, "Label");
+    private readonly OverridePanel _override = new(LabelWidth);
     private readonly ReceiptPreview _receipt = new();
     private readonly Border _card;
     private readonly Grid _form = new();
@@ -60,6 +63,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
     };
+
+    // The scrolling part, with the reason for a changed split right above the footer.
+    private readonly Grid _column = new();
 
     private readonly Button _save;
     private readonly Button _split;
@@ -75,6 +81,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     private DateOnly _baseOn;
     private PaymentPreview? _shown;
     private Payment? _payment;
+
+    // The school's own split of what is typed, which a change starts from.
+    private PaymentPreview? _automatic;
 
     private int _ticked;
     private DateOnly? _earlier;
@@ -126,7 +135,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _clockRight.Name = "DateIsRight";
         _save = FormParts.Button("Save and print", "MainButton", async () => await SaveAsync());
         _save.Name = "SaveAndPrint";
-        _split = LockedSplit();
+        _split = MayApprove ? FormParts.Button(ChangeSplit, "SecondButton", OnSplitPressed) : LockedSplit();
+        _split.Name = "ChangeSplit";
+        ToolTipService.SetShowOnDisabled(_split, true);
         _printAgain = FormParts.Button("Print again", "SecondButton", async () => await PrintAsync(_printAgain!));
         _printAgain.Name = "PrintAgain";
         _next = FormParts.Button("Next student", "MainButton", NextStudent);
@@ -141,7 +152,12 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
         page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(316) });
         Grid.SetColumn(_receipt, 2);
-        page.Children.Add(_left);
+        _column.RowDefinitions.Add(new RowDefinition());
+        _column.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(_override, 1);
+        _column.Children.Add(_left);
+        _column.Children.Add(_override);
+        page.Children.Add(_column);
         page.Children.Add(_receipt);
         Content = page;
         PageRoom.Fill(this);
@@ -154,11 +170,14 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
             if (typed != _typed)
             {
                 _typed = typed;
+                CloseSplit();
                 Changed();
             }
         };
         _amount.InputErrorChanged += (_, _) => ShowMessage();
         _reference.TextChanged += (_, _) => Changed();
+        _table.Typed += (_, _) => SplitTyped();
+        _override.Reason.TextChanged += (_, _) => SplitTyped();
         _newDate.SelectedDateChanged += (_, _) => ForgetNotice();
         _dateReason.TextChanged += (_, _) => ForgetNotice();
         _paidBy.SelectionChanged += (_, _) =>
@@ -176,12 +195,23 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     /// <summary>Null once the receipt is saved, so the same money cannot be sent twice.</summary>
     public Button? MainButton => _saved is null ? _save : null;
 
-    /// <summary>The split is changed in TASK-033. Until then its button is locked for everyone.</summary>
+    /// <summary>Changes the split or takes the change back. Locked for everyone but the principal (RULE-22).</summary>
     public Button? SecondButton => _saved is null ? _split : null;
 
-    public string Status => _saved is null && _shown is { } shown && _payment is { } payment
-        ? $"Balanced: {IndianFormat.Rupees(Sum(shown.Lines.Select(line => line.Amount)))} / {IndianFormat.Rupees(payment.Amount)} ✓"
-        : string.Empty;
+    public string Status
+    {
+        get
+        {
+            if (_saved is not null || _payment is not { } payment || (_shown is null && !_override.IsOpen))
+            {
+                return string.Empty;
+            }
+
+            var given = Sum(Lines().Select(line => line.Amount));
+            var words = $"{IndianFormat.Rupees(given)} / {IndianFormat.Rupees(payment.Amount)}";
+            return given == payment.Amount ? $"Balanced: {words} ✓" : $"Not balanced: {words}";
+        }
+    }
 
     public bool HasUnsavedWork => _busy || (_saved is null && _amount.Text.Length > 0);
 
@@ -194,6 +224,8 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     /// <summary>Asks for a principal's name, password and reason. Replaced only by checks.</summary>
     public Func<Approval?> AskPrincipal { get; set; }
 
+    private const string ChangeSplit = "Change split";
+    private const string UndoSplit = "Undo change";
     private const string ClockIsRight = "The date is right";
 
     private DateOnly On => _earlier ?? _parts.Clock.Today;
@@ -205,6 +237,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     /// <summary>What was begun on the page and would not be on the receipt. Nothing is saved before it is finished.</summary>
     private string Unfinished => !_student.IsSettled ? NoStudent
         : _datePanel.Visibility == Visibility.Visible ? DateOpen
+        : !_override.IsOpen || _automatic is null ? string.Empty
+        : OverridePanel.Problem(_automatic, _table.Amounts) is { Length: > 0 } problem ? problem
+        : string.IsNullOrWhiteSpace(_override.Reason.Text) ? CollectFeeAction.NoSplitReason
         : string.Empty;
 
     private bool MayApprove => RolePermissions.For(_user.Role, CollectFeeAction.Special) == Grant.Yes;
@@ -386,7 +421,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         icon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, "IconLock");
         icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextMuted");
         var words = new TextBlock { Text = "Change split (principal only)", VerticalAlignment = VerticalAlignment.Center };
-        var button = new Button { Name = "ChangeSplit", Content = FormParts.Row(icon, words), IsEnabled = false }.With("SecondButton");
+        var button = new Button { Content = FormParts.Row(icon, words), IsEnabled = false }.With("SecondButton");
         AutomationProperties.SetName(button, words.Text);
         return button;
     }
@@ -439,6 +474,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
             _ticked = 0;
             _base = null;
             CloseDate(null);
+            CloseSplit();
         }
 
         Changed();
@@ -465,6 +501,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     {
         if (_payer is not { } payer)
         {
+            _automatic = null;
             ShowAll();
             return;
         }
@@ -484,6 +521,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
             if (!dues.IsSuccess)
             {
+                _automatic = null;
                 _refusal = dues.Error!.Message;
                 ShowAll();
                 return;
@@ -501,6 +539,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
         if (amount == Money.Zero && _ticked == 0)
         {
+            _automatic = null;
             _refusal = _amount.Amount is null ? string.Empty : CollectFeeAction.WrongAmount;
             ShowAll();
             return;
@@ -512,6 +551,35 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         if (asked != _asked)
         {
             return;
+        }
+
+        _automatic = split.IsSuccess ? split.Value : null;
+        _payment = payment;
+
+        // The part-paid month can be another one by now, such as after midnight.
+        if (_automatic is not null && _override.IsOpen && !_table.Amounts.Keys.ToHashSet().SetEquals(_automatic.Movable))
+        {
+            CloseSplit();
+            _notice = SplitTakenBack;
+        }
+
+        if (_automatic is not null && _override.IsOpen)
+        {
+            var typed = _table.Amounts;
+
+            if (OverridePanel.Problem(_automatic, typed).Length > 0)
+            {
+                ShowAll();
+                return;
+            }
+
+            payment = payment with { NewAmounts = typed.ToDictionary(box => box.Key, box => box.Value!.Value) };
+            split = await preview.RunAsync(_user, payment);
+
+            if (asked != _asked)
+            {
+                return;
+            }
         }
 
         if (split.IsSuccess)
@@ -541,6 +609,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
             {
                 _ticked = tick.IsChecked == true ? at + 1 : at;
                 ShowMonths();
+                CloseSplit();
                 Changed();
             };
             _months.Children.Add(tick);
@@ -563,10 +632,25 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
     // ---- What the page shows ----
 
+    // With the boxes open, what is in them. A box that cannot be read counts as nothing.
+    private IReadOnlyList<PaymentLine> Lines()
+    {
+        if (!_override.IsOpen || _automatic is null)
+        {
+            return _shown?.Lines ?? _base?.Lines ?? [];
+        }
+
+        var typed = _table.Amounts;
+        return [.. _automatic.Lines.Select(line => line.ChargeId is { } charge && typed.TryGetValue(charge, out var amount)
+            ? line with { Amount = amount ?? Money.Zero }
+            : line)];
+    }
+
     private void ShowAll()
     {
-        var lines = _shown?.Lines ?? _base?.Lines ?? [];
-        var total = _shown is null ? Money.Zero : _payment!.Amount;
+        var lines = Lines();
+        var split = _override.IsOpen ? _automatic : _shown;
+        var total = split is null ? Money.Zero : _payment!.Amount;
         _due.Text = _base is null ? string.Empty : $"Due {IndianFormat.Rupees(_base.Due)}";
         _fill.Content = _base is null ? "Fill" : $"Fill {IndianFormat.Rupees(Most())}";
         _none.Text = _base is { } dues && dues.Due == Money.Zero && _payer is not null
@@ -574,14 +658,14 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
             : string.Empty;
         _none.Visibility = _none.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _table.Visibility = _note.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _table.Show(lines, On);
-        _note.Text = _base?.Mode switch
+        _table.Show(lines, On, _override.IsOpen ? _automatic?.Movable : null);
+        _note.Text = _shown is { Changed: true } ? "How it was split: Changed by the principal." : _base?.Mode switch
         {
             SplitMode.Proportional => "How it was split: Proportional. Late fine last.",
             SplitMode.SchoolPercentages => "How it was split: School percentages. Late fine last.",
             _ => "How it was split: Priority order. Late fine last.",
         };
-        _receipt.Show(_parts.School, null, On, _payer, lines, total, _shown?.Balance, Mode, ReferenceText);
+        _receipt.Show(_parts.School, null, On, _payer, lines, total, split?.Balance, Mode, ReferenceText);
         ShowReference();
         ShowButtons();
         ShowMessage();
@@ -606,9 +690,23 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _day.Text = IndianFormat.Date(On);
         _amount.IsEnabled = _paidBy.IsEnabled = _change.IsEnabled = _payer is not null;
         _fill.IsEnabled = Most() > Money.Zero;
+        ShowSplitButton();
         _save.IsEnabled = !_busy && _payer is not null && !_clockWrong && _refusal.Length == 0 && Unfinished.Length == 0
             && _amount.Amount is { } amount && amount > Money.Zero;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void ShowSplitButton()
+    {
+        if (!MayApprove)
+        {
+            return;
+        }
+
+        var canMove = _automatic is { Movable.Count: > 0 };
+        _split.Content = _override.IsOpen ? UndoSplit : ChangeSplit;
+        _split.IsEnabled = !_busy && (_override.IsOpen || (canMove && !_clockWrong && _refusal.Length == 0 && Unfinished.Length == 0));
+        _split.ToolTip = canMove || _override.IsOpen ? null : NothingToMove;
     }
 
     private void ShowMessage()
@@ -622,6 +720,52 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _clockRight.Visibility = _clockWrong ? Visibility.Visible : Visibility.Collapsed;
         FieldLabel.SetHasError(_amount, !_clockWrong && (_refusal.Length > 0 || _amount.InputError.Length > 0));
         AutomationProperties.SetHelpText(_amount, _message.Text);
+    }
+
+    // ---- The principal's own split ----
+
+    private void OnSplitPressed()
+    {
+        if (_busy || _saved is not null)
+        {
+            return;
+        }
+
+        if (_override.IsOpen)
+        {
+            CloseSplit();
+            Changed();
+            return;
+        }
+
+        // Not while a newer amount is still being split.
+        if (_shown is null || _automatic is not { Movable.Count: > 0 })
+        {
+            return;
+        }
+
+        _override.Open();
+        _notice = string.Empty;
+        ShowAll();
+        _column.UpdateLayout();
+        _table.Boxes[0].Focus();
+    }
+
+    // It is for one receipt, and only for the money it was made for.
+    private void CloseSplit()
+    {
+        if (_override.IsOpen)
+        {
+            _override.Close();
+        }
+    }
+
+    private void SplitTyped()
+    {
+        if (_override.IsOpen)
+        {
+            Changed();
+        }
     }
 
     // ---- The date ----
@@ -676,6 +820,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         if (chosen == today && !_yearClosed)
         {
             CloseDate(null);
+            CloseSplit();
             Changed();
             _amount.Focus();
             return;
@@ -703,6 +848,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         CloseDate(_amount);
         _earlier = chosen;
         _dateApproval = approved.Value;
+        CloseSplit();
         Changed();
     }
 
@@ -773,13 +919,14 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _busy = true;
         _student.Show(payer);
         var was = Window.GetWindow(this) is { } window && FocusManager.GetFocusedElement(window) is FrameworkElement focused
-            && (focused == _save || _card.IsAncestorOf(focused))
+            && (focused == _save || _column.IsAncestorOf(focused))
                 ? focused
                 : null;
-        _card.IsEnabled = false;
+        _column.IsEnabled = false;
         ShowButtons();
         SavedReceipt? saved = null;
         IReadOnlyList<PaymentLine> lines = [];
+        var isChanged = _override.IsOpen;
 
         try
         {
@@ -791,10 +938,11 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
             await NewestAsync();
 
-            if (_shown is { } shown && _payment is { } payment && !_clockWrong)
+            if (_shown is { } shown && _payment is { } payment && !_clockWrong && _override.IsOpen == isChanged)
             {
                 var result = await new CollectFeeAction(_parts.Receipts).RunAsync(_user, new CollectFee(
-                    _request, payment, shown.Lines, Mode, ReferenceText, DateApproval: _dateApproval));
+                    _request, payment, shown.Lines, Mode, ReferenceText,
+                    _override.IsOpen ? new Approval(_user, _override.Reason.Text) : null, _dateApproval));
 
                 if (result.IsSuccess)
                 {
@@ -810,7 +958,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         finally
         {
             _busy = false;
-            _card.IsEnabled = true;
+            _column.IsEnabled = true;
             ShowButtons();
         }
 
@@ -825,7 +973,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         }
         else if (was is not null)
         {
-            KeyboardPlace.Return(was, was.IsEnabled ? was : _amount);
+            KeyboardPlace.Return(was, was.IsEnabled && was.IsVisible ? was : _amount);
         }
     }
 
@@ -837,6 +985,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         }
         else if (message == CollectFeeAction.FeesChanged)
         {
+            // The amounts were chosen for the old dues.
+            message = _override.IsOpen ? $"{message} {SplitTakenBack}" : message;
+            CloseSplit();
             _base = null;
             Changed();
             await NewestAsync();
@@ -859,6 +1010,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     {
         _saved = saved;
         _wasPrinted = false;
+        CloseSplit();
         var print = saved.Print;
         var total = new Money(print.TotalPaise);
         var words = new StackPanel();
@@ -924,7 +1076,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
         _saved = null;
         _payer = null;
-        _base = _shown = null;
+        _base = _shown = _automatic = null;
         _payment = null;
         _clockWrong = false;
         _ticked = 0;
@@ -934,6 +1086,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _filling = false;
         _months.Children.Clear();
         CloseDate(null);
+        CloseSplit();
         _student.Show(null);
         ((Panel)_printState.Parent).Children.Remove(_printState);
         _left.Content = _form;
@@ -979,13 +1132,15 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         }
 
         var ticks = _months.Children.OfType<CheckBox>().Where(tick => tick.Visibility == Visibility.Visible).ToList();
-        IEnumerable<FrameworkElement> rest = at is ListBoxItem && _paidBy.IsAncestorOf(at) ? [_reference, .. ticks, _save]
-            : at == _reference ? [.. ticks, _save]
-            : at is CheckBox tick && ticks.Contains(tick) ? [.. ticks.SkipWhile(one => one != tick).Skip(1), _save]
+        List<FrameworkElement> split = _override.IsOpen ? [.. _table.Boxes, _override.Reason] : [];
+        IEnumerable<FrameworkElement> rest = at is ListBoxItem && _paidBy.IsAncestorOf(at) ? [_reference, .. ticks, .. split, _save]
+            : at == _reference ? [.. ticks, .. split, _save]
+            : at is CheckBox tick && ticks.Contains(tick) ? [.. ticks.SkipWhile(one => one != tick).Skip(1), .. split, _save]
+            : split.Contains(at) ? [.. split.SkipWhile(one => one != at).Skip(1), _save]
             : [];
 
-        // With Save off, the keyboard goes back to the amount, which is what is missing or wrong.
-        return rest.FirstOrDefault(part => part.IsEnabled) ?? (rest.Any() ? _amount : null);
+        // With Save off, the keyboard goes back to the amount, or to the split, which is what is missing or wrong.
+        return rest.FirstOrDefault(part => part.IsEnabled) ?? (rest.Any() ? split.FirstOrDefault() ?? _amount : null);
     }
 
     private static Money Sum(IEnumerable<Money> amounts) => amounts.Aggregate(Money.Zero, (sum, amount) => sum + amount);

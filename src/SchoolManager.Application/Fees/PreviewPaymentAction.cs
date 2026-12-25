@@ -36,6 +36,12 @@ public sealed record PaymentPreview(
 {
     /// <summary>The PC's date is before the last saved record, so nothing can be saved yet (RULE-23).</summary>
     public bool ClockWrong { get; init; }
+
+    /// <summary>The charges whose amounts the principal can change (RULE-22). Empty when no money can move.</summary>
+    public IReadOnlyList<long> Movable { get; init; } = [];
+
+    /// <summary>What the school's own rule gives each of the <see cref="Movable"/> charges.</summary>
+    public IReadOnlyDictionary<long, Money> Automatic { get; init; } = new Dictionary<long, Money>();
 }
 
 /// <summary>One unpaid fee as the database has it.</summary>
@@ -139,13 +145,18 @@ public static class PaymentPlan
         }
 
         var amounts = split.ToDictionary(line => line.LineId, line => line.Amount);
+        var movable = PaymentSplitter.Movable(dates, automatic);
         var balance = payment.Amount >= due ? Money.Zero : due - payment.Amount;
 
         return Result.Success(new PaymentPreview(
             due, balance, fees.Mode,
             [.. Lines(fees, payment).Select(line => line with { Amount = amounts[line.ChargeId ?? FineId(line.DueOn)] })],
             ahead,
-            !split.SequenceEqual(automatic)));
+            !split.SequenceEqual(automatic))
+        {
+            Movable = movable,
+            Automatic = automatic.Where(line => movable.Contains(line.LineId)).ToDictionary(line => line.LineId, line => line.Amount),
+        });
     }
 
     private static List<UnpaidDate> Reached(UnpaidFees fees, Payment payment) =>

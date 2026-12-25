@@ -207,11 +207,13 @@ public sealed class ReceiptRepositoryTests : FeeTests
         Assert.Equal(Date("2026-07-10"), (await Preview(student, 0)).Ahead[0].DueOn);
     }
 
+    // TEST-093
     [Fact]
     public async Task Only_a_principal_with_a_reason_changes_the_split()
     {
         var student = await Student(("Tuition", 1000), ("Exam", 500));
         On("2026-04-10");
+        var admin = Accountant with { Role = Role.Admin };
         var lines = (await Preview(student, 600)).Lines;
         var payment = Pay(student, 600) with
         {
@@ -220,6 +222,9 @@ public sealed class ReceiptRepositoryTests : FeeTests
 
         Assert.Equal(PrincipalApproval.NotPrincipal, (await Send(Accountant, payment)).Error!.Message);
         Assert.Equal(PrincipalApproval.NotPrincipal, (await Send(Accountant, payment, split: new Approval(Accountant, "Mine"))).Error!.Message);
+        Assert.False((await Send(admin, payment)).IsSuccess);
+        Assert.False((await Send(admin, payment, split: new Approval(Head, "Exam first"))).IsSuccess);
+        Assert.Equal(PrincipalApproval.NotPrincipal, (await Send(Accountant, payment, split: new Approval(admin, "Mine"))).Error!.Message);
         Assert.Equal(CollectFeeAction.NoSplitReason, (await Send(Principal, payment)).Error!.Message);
         Assert.Equal(CollectFeeAction.NoSplitReason, (await Send(Accountant, payment, split: new Approval(Head, " "))).Error!.Message);
         Assert.Equal(PaymentPlan.WrongSplit, (await TryPreview(payment with
@@ -232,6 +237,35 @@ public sealed class ReceiptRepositoryTests : FeeTests
         Assert.Equal(1, Number($"SELECT count(*) FROM receipt WHERE id = {saved.Value.Id} AND override_by = 72 AND override_reason = 'Exam first' AND created_by = 71;"));
         Assert.Equal(1, Number($"SELECT count(*) FROM audit_log WHERE entity = 'receipt' AND entity_id = {saved.Value.Id} AND reason = 'Exam first' AND json_extract(new_json, '$.splitChangedBy') = 'Head';"));
         Assert.Equal([200L, 400], saved.Value.Print.Lines.Select(line => line.AmountPaise / 100));
+
+        // Both splits are in the history, and only when there was a change.
+        const string Splits = "SELECT count(*) FROM audit_log WHERE entity = 'receipt' AND entity_id = {0} AND json_extract(new_json, '$.automaticSplit') {1} AND json_extract(new_json, '$.changedSplit') {2};";
+        Assert.Equal(1, Number(string.Format(System.Globalization.CultureInfo.InvariantCulture, Splits, saved.Value.Id, Split(600, 0), Split(200, 400))));
+        var plain = await Send(Accountant, Pay(student, 100));
+        Assert.Equal(1, Number(string.Format(System.Globalization.CultureInfo.InvariantCulture, Splits, plain.Value.Id, "IS NULL", "IS NULL")));
+
+        string Split(int tuition, int exam) =>
+            $"= '[{{\"fee\":\"Tuition\",\"period\":\"{lines[0].Period}\",\"amountPaise\":{tuition * 100}}},{{\"fee\":\"Exam\",\"period\":\"{lines[0].Period}\",\"amountPaise\":{exam * 100}}}]'";
+    }
+
+    [Fact]
+    public async Task Only_the_fees_of_a_part_paid_month_can_be_changed()
+    {
+        var student = await Student(("Tuition", 1000), ("Exam", 500));
+        On("2026-05-10");
+        var all = await Preview(student, 0);
+        var (april, may) = (all.Lines.Take(2).Select(line => line.ChargeId!.Value), all.Lines.Skip(2).Select(line => line.ChargeId!.Value));
+
+        Assert.Empty(all.Movable);
+        Assert.Equal(april, (await Preview(student, 1)).Movable);
+        Assert.Empty((await Preview(student, 1500)).Movable);
+        Assert.Equal(may, (await Preview(student, 2700)).Movable);
+        Assert.Equal([Rupees(1000), Rupees(200)], (await Preview(student, 2700)).Automatic.Values);
+        Assert.Empty((await Preview(student, 3000)).Movable);
+
+        // One fee alone has nowhere to move its money.
+        await Collect(student, 1000);
+        Assert.Empty((await Preview(student, 100)).Movable);
     }
 
     // TEST-082
