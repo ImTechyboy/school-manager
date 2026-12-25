@@ -43,7 +43,7 @@
         </StackPanel>
 
         <TextBlock Style="{DynamicResource SectionTitle}" Text="Backups on this PC" Margin="0,0,0,8" />
-        <TextBlock x:Name="NoBackups" Style="{DynamicResource Body}" TextWrapping="Wrap" Visibility="Collapsed" />
+        <TextBlock x:Name="AboutList" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed" />
         <common:ListTable x:Name="List" MaxHeight="380" AutomationProperties.Name="Backups on this PC">
             <common:ListTable.Columns>
                 <DataGridTextColumn Header="Made" Binding="{Binding Made}" SortMemberPath="MadeAt" Width="2*"

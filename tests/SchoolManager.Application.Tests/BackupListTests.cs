@@ -23,7 +23,7 @@ public sealed class BackupListTests : IDisposable
             File.WriteAllText(Path.Combine(_folder, name), "12345");
         }
 
-        var listed = BackupFiles.List([_folder, _folder + Path.DirectorySeparatorChar, "", Path.Combine(_folder, "none")])!;
+        var listed = BackupFiles.List([_folder, _folder + Path.DirectorySeparatorChar, "", Path.Combine(_folder, "none")]).Files;
 
         Assert.Equal([BackupKind.PreRestore, BackupKind.Daily, BackupKind.Manual], listed.Select(file => file.Kind));
         Assert.Equal((new DateTime(2026, 12, 25, 9, 0, 0), 5), (listed[0].MadeAt, listed[0].SizeBytes));

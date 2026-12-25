@@ -7,34 +7,41 @@ namespace SchoolManager.Application.Backup;
 /// <param name="MadeAt">The local time in its name.</param>
 public sealed record BackupOnPc(string Path, BackupKind Kind, DateTime MadeAt, long SizeBytes);
 
+/// <param name="Files">Newest first.</param>
+/// <param name="AllRead">False if a folder is there but could not be read.</param>
+public sealed record BackupList(IReadOnlyList<BackupOnPc> Files, bool AllRead);
+
 /// <summary>
 /// The backups in a folder. A backup gets its name only after it was opened and checked, so a
 /// half-written file is never listed.
 /// </summary>
 public static partial class BackupFiles
 {
-    /// <summary>Newest first. Null if a folder is there but cannot be read.</summary>
-    public static IReadOnlyList<BackupOnPc>? List(IEnumerable<string> folders)
+    /// <summary>A folder that is not there, or cannot be read, does not hide the backups in the others.</summary>
+    public static BackupList List(IEnumerable<string> folders)
     {
         ArgumentNullException.ThrowIfNull(folders);
         var found = new List<BackupOnPc>();
+        var allRead = true;
 
-        try
+        foreach (var folder in folders.Where(Path.IsPathFullyQualified).Select(Path.GetFullPath)
+            .Select(Path.TrimEndingDirectorySeparator)
+            .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+            .Where(Directory.Exists))
         {
-            foreach (var folder in folders.Where(Path.IsPathFullyQualified).Select(Path.GetFullPath)
-                .Select(Path.TrimEndingDirectorySeparator)
-                .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
-                .Where(Directory.Exists))
+            try
             {
-                found.AddRange(new DirectoryInfo(folder).EnumerateFiles().Select(Read).OfType<BackupOnPc>());
+                found.AddRange(new DirectoryInfo(folder).EnumerateFiles().Select(Read).OfType<BackupOnPc>().ToList());
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                allRead = false;
             }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
 
-        return found.OrderByDescending(file => file.MadeAt).ThenByDescending(file => file.Path, StringComparer.Ordinal).ToList();
+        return new BackupList(
+            found.OrderByDescending(file => file.MadeAt).ThenByDescending(file => file.Path, StringComparer.Ordinal).ToList(),
+            allRead);
     }
 
     private static BackupOnPc? Read(FileInfo file) =>

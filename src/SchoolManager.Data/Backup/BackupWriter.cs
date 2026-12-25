@@ -149,7 +149,6 @@ public sealed class BackupWriter(
                 throw new BackupException(BackupProblem.CouldNotSave);
             }
 
-
             var path = FreeName(folder, kind, now.ToLocalTime());
             var length = new FileInfo(zip).Length;
             File.Move(zip, path);

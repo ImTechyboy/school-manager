@@ -191,6 +191,14 @@ internal static class BackupCheck
         // The folder's disk is not on this PC, as after a move. "Cancel" tries the old one.
         school.Folder = OperatingSystem.IsWindows() ? @"B:\backups" : disk;
         Wait(page.RefreshAsync());
+
+        // BUG-131.
+        if (OperatingSystem.IsWindows()
+            && !Words(page).Contains("The backup folder could not be read. Check that its disk is connected."))
+        {
+            yield return "With the backup disk unplugged the page does not say so";
+        }
+
         school.OtherFolder = true;
         school.Answer = disk;
         Wait(page.BackUpAsync());

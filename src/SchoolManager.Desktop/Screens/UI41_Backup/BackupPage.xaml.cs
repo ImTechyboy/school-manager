@@ -188,13 +188,13 @@ public partial class BackupPage : UserControl, IPageFooter
         Next.Text = !now.Status.SetUp ? "Choose a backup folder first, with Back up now."
             : now.NextAt is { } next ? Written(next)
             : "Within the hour";
-        var lines = (now.Files ?? []).Select(file => new Line(file)).ToList();
+        var lines = now.Files.Select(file => new Line(file)).ToList();
         List.ItemsSource = lines;
         List.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        NoBackups.Visibility = lines.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-        NoBackups.Text = now.Files is null
-            ? "The backup folder could not be read. Check that its disk is connected."
-            : "No backups on this PC yet.";
+        AboutList.Visibility = now.FolderRead && lines.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        AboutList.Text = now.FolderRead
+            ? "No backups on this PC yet."
+            : "The backup folder could not be read. Check that its disk is connected.";
         _parts.StatusChanged(now.Status);
     }
 

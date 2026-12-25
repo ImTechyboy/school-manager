@@ -222,7 +222,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.Equal(folder, shown.Facts.Folder);
         Assert.Equal(
             [BackupKind.Manual, BackupKind.PreRestore],
-            shown.Files!.Select(one => one.Kind).Order());
+            shown.Files.Select(one => one.Kind).Order());
         Assert.True(shown.SpaceNeeded > 0);
     }
 
@@ -363,6 +363,33 @@ public sealed class BackupPageTests : IDisposable
         Assert.Equal(before, File.ReadAllText(file));
     }
 
+    // BUG-131: the list says that backups are missing, and still shows those on this PC.
+    [Fact]
+    public async Task An_unplugged_backup_disk_is_not_shown_as_no_backups()
+    {
+        using var data = Open();
+        var disk = Path.Combine(_newPc, "disk");
+        var folder = Path.Combine(disk, "backups");
+        var show = new ShowBackupsAction(data, data, _school.Clock);
+        await new ChooseBackupFolderAction(new UnitOfWorkFactory(data.Database!, _school.Clock)).RunAsync(_principal, folder);
+        var before = (await show.RunAsync(_principal)).Value;
+        Assert.True(before.FolderRead);
+        Assert.Empty(before.Files);
+        Assert.True((await new MakeBackupAction(data).RunAsync(_principal, folder)).IsSuccess);
+        var there = (await show.RunAsync(_principal)).Value;
+        Assert.True(there.FolderRead);
+        Assert.Single(there.Files);
+        Directory.CreateDirectory(data.OwnBackupFolder);
+        File.Copy(
+            there.Files[0].Path, Path.Combine(data.OwnBackupFolder, "SchoolManager-20261201-100000-PRE_RESTORE.smbackup"));
+
+        Directory.Delete(disk, recursive: true);
+
+        var gone = (await show.RunAsync(_principal)).Value;
+        Assert.False(gone.FolderRead);
+        Assert.Equal(BackupKind.PreRestore, Assert.Single(gone.Files).Kind);
+    }
+
     // TEST-125, without a real USB stick: the folder goes while the copy is being made.
     [Fact]
     public void A_USB_drive_pulled_out_gives_a_plain_message_and_no_listed_file()
@@ -379,7 +406,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.Equal(
             "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.",
             made.Error?.Message);
-        Assert.Empty(BackupFiles.List([usb])!);
+        Assert.Empty(BackupFiles.List([usb]).Files);
         Assert.Null(data.Read().Value.LastUsbAt);
     }
 

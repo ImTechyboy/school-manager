@@ -64,10 +64,12 @@ public sealed class RestoreBackupAction(IBackups backups) : IAction
 
 /// <summary>What UI-41 shows.</summary>
 /// <param name="NextAt">Local time. Null if a backup is due now.</param>
-/// <param name="Files">Null if the backup folder could not be read.</param>
+/// <param name="Files">Those that could be read.</param>
+/// <param name="FolderRead">False if backups may be missing from the list, as when the backup disk is unplugged.</param>
 /// <param name="DatabaseBytes">The size of the data. A backup needs twice this much free space.</param>
 public sealed record BackupOverview(
-    BackupFacts Facts, BackupStatus Status, DateTime? NextAt, IReadOnlyList<BackupOnPc>? Files, long DatabaseBytes)
+    BackupFacts Facts, BackupStatus Status, DateTime? NextAt, IReadOnlyList<BackupOnPc> Files, bool FolderRead,
+    long DatabaseBytes)
 {
     public long SpaceNeeded => DatabaseBytes * 2;
 }
@@ -104,9 +106,13 @@ public sealed class ShowBackupsAction(IDailyData data, IBackupPlace place, ICloc
         var now = clock.UtcNow;
 
         // The copy made before a restore is always in this PC's own folder, so both are listed.
+        var list = BackupFiles.List([facts.Folder, place.OwnBackupFolder]);
+
+        // Before the first backup the folder may not be there yet. After it, its disk is away (BUG-131).
+        var gone = facts.LastBackupAt is not null && Path.IsPathFullyQualified(facts.Folder) && !Directory.Exists(facts.Folder);
         return Result.Success(new BackupOverview(
             facts, BackupSchedule.Status(facts, now), BackupSchedule.NextAt(facts, now),
-            BackupFiles.List([facts.Folder, place.OwnBackupFolder]), place.DatabaseBytes));
+            list.Files, list.AllRead && !gone, place.DatabaseBytes));
     }
 }
 
