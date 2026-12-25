@@ -180,7 +180,7 @@ SchoolManager/
 ### Power cuts
 - **WAL mode** writes changes to a side file first. **Full syncing** makes Windows confirm that each save reached the disk.
 - Every money action is one transaction, so a power cut leaves all of it or none of it.
-- **On start:** a quick check of the database, and a full integrity check once a week in the background.
+- **On start, in this order (DEC-36):** check that no other copy of the app runs on this PC, undo any unfinished restore, open the data, then do a quick check of it. A full integrity check runs once a week in the background.
 - **If the check fails:** the app does not open the data for editing. It offers to restore the latest good backup and keeps the damaged file.
 
 ### The data key (DEC-09)
@@ -218,6 +218,18 @@ Use these exact words. The log holds the SQLite error number, never the key or a
 | A setting is outside its range | "That value is not allowed." |
 | `fees.start_date` is changed after a student has a fee | "The fees start date cannot be changed once a student has a fee." |
 
+**Messages about backups and starting** (DEC-36, never show a file path):
+
+| When | Message |
+|---|---|
+| A backup cannot be written | "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again." |
+| A backup file cannot be read | "The backup file could not be read. Check that the disk is connected, then try again." |
+| A backup is damaged | "This backup is damaged and cannot be used. Your current data has not changed." |
+| A restore fails | "The backup could not be restored. Your current data has not changed." |
+| At the start, a cut-off restore was undone | "The last restore did not finish, so your earlier data was put back. You can try the restore again." |
+| At the start, a cut-off restore cannot be undone | "The last restore did not finish, and your earlier data could not be put back yet. Do not delete any files. Restart the PC and open School Manager again. If this keeps happening, ask for help." |
+| Another Windows user has the app open | "School Manager is already open for another Windows user on this PC. Close it there first." |
+
 **Messages about the protected key** (never show or log a file path):
 
 | When | Message |
@@ -254,7 +266,7 @@ A backup is one `.smbackup` file. It is a zip with:
 - Passwords and PINs: PBKDF2-SHA256, 600,000 rounds, a random 16-byte salt for each, compared in constant time.
 - A PIN is short, so it only unlocks an already logged-in session, and only 5 tries are allowed.
 - The Password reset code is stored only as a hash and works once.
-- Licence keys are signed with an ECDSA P-256 private key that stays with the Product Owner. The app holds only the public key.
+- Licence keys are signed with an ECDSA P-256 private key that stays with the Product Owner. The app holds only the public key. DEC-35 says when and how the pair is made.
 - Every database value is a parameter.
 - Imported files are treated as unsafe: size limits, no macros run, and no formulas kept.
 - The history (TBL-08) links each row to the one before it with a hash. A change or removal shows up in the check. This detects tampering, but a person with the data key and enough skill could rebuild the chain, so backups are the second proof.

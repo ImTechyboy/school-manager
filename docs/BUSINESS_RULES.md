@@ -329,6 +329,7 @@ Setup prints one sheet with two codes. **[NEW]**
 - Spaces at the ends and capital letters in the school name are ignored.
 - The app warns before the school name is changed.
 - Without a valid key, the app opens in Practice mode only. School data already saved can always be viewed, backed up and exported. **[NEW]**
+- Without a valid key, logging in, restoring a backup and entering a licence key also still work. Everything else that saves school data is refused with: "This needs a valid licence key. You can still view, back up and export your data." Practice mode is not limited (DEC-35).
 
 ### RULE-43: Practice mode (Q-45)
 - It uses a separate database file with made-up students. A bold PRACTICE bar is always visible, and every printout says PRACTICE.
