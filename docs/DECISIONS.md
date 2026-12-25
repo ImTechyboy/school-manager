@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-37 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-38 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -422,8 +422,17 @@ Decided by the Product Owner, 24 December 2026.
 - **BUG-056, 058, 060, 062 and 064** are all fixed in TASK-012 before it is merged, as the QA Tester describes on PR 18.
 - **Backup page (TASK-047):** after a failed restore, it opens the file again before another try. "Back up now" first checks that a backup folder is set.
 - **Principal's approval box (TASK-015):** only a principal can approve. TASK-017 supplies the real password check, and wrong tries there count with the login's wrong tries (RULE-40).
-- **Lists (TASK-015):** the small new words are accepted. In this version, sorting needs the mouse, and Windows can shut down without asking about unsaved work.
+- **Lists (TASK-015):** the small new words are accepted. Windows can shut down without asking about unsaved work. (Sorting by keyboard was left out here. DEC-38 corrects that.)
 - There are now 219 tests.
+
+### DEC-38: Small items left from TASK-012 and TASK-015
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 17 and PR 18.
+- **BUG-066 (TASK-012):** the two missing backup tests go in TASK-013.
+- **BUG-059, 061, 063 and 065 (TASK-015):** these four small bugs go in TASK-016. They do not hold up PR 17.
+- **Sorting by keyboard:** DEC-37 left this out, which was a mistake. UI_GUIDE.md section 12 says every screen works with the keyboard alone. The headings are one Tab stop before the rows. Left and Right move between them, and Enter or Space sorts. TASK-016 builds it.
+- **Changing page** with unsaved work in a drawer asks first, in TASK-016.
+- **Approval box:** TASK-017 also proves that a switched-off principal is refused.
+- There are now 220 tests.
 
 ## Fee rules requested in the Batch 2 review
 

@@ -200,6 +200,7 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 | Tab, Shift+Tab | Next and previous box, in reading order |
 | Enter | Next box in a form. Presses the button when one is focused. It never saves money by accident |
 | Up, Down | Move in tables and lists |
+| Left, Right, then Enter or Space | On a table's headings: move between them, then sort. The headings are one Tab stop before the rows (DEC-38) |
 | F1 | Short help for this page |
 
 The box in use always has a clear 2-wide `Primary` outline.

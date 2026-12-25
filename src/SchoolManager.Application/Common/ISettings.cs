@@ -69,15 +69,15 @@ public static class Settings
     public static readonly Setting<FineType> FineType = Choice("fees.fine_type", P,
         ("NONE", Common.FineType.None), ("FIXED", Common.FineType.Fixed), ("DAILY", Common.FineType.Daily));
 
-    public static readonly Setting<long> FineAmountPaise = Paise("fees.fine_amount_paise", P);
+    public static readonly Setting<long> FineAmountPaise = WholeRupees("fees.fine_amount_paise", P);
 
     public static readonly Setting<int> FineGraceDays = Number("fees.fine_grace_days", P, 0, int.MaxValue);
 
-    public static readonly Setting<long> FineMaxPaise = Paise("fees.fine_max_paise", P);
+    public static readonly Setting<long> FineMaxPaise = WholeRupees("fees.fine_max_paise", P);
 
-    public static readonly Setting<long> AccountantLimitPaise = Paise("fees.accountant_limit_paise", P);
+    public static readonly Setting<long> AccountantLimitPaise = WholeRupees("fees.accountant_limit_paise", P);
 
-    public static readonly Setting<long> BounceChargePaise = Paise("fees.bounce_charge_paise", P);
+    public static readonly Setting<long> BounceChargePaise = WholeRupees("fees.bounce_charge_paise", P);
 
     public static readonly Setting<MidYearJoiner> MidYearJoiner = Choice("fees.mid_year_joiner", P,
         ("FROM_JOINING_MONTH", Common.MidYearJoiner.FromJoiningMonth), ("FULL_YEAR", Common.MidYearJoiner.FullYear));
@@ -176,11 +176,13 @@ public static class Settings
             && value >= minimum && value <= maximum,
         value => value.ToString(CultureInfo.InvariantCulture));
 
-    // NumberStyles.None allows digits only, so an amount below zero is refused.
-    private static Setting<long> Paise(string key, SettingOwner owner) => new(
+    // NumberStyles.None allows digits only, so an amount below zero is refused. Fees are whole rupees
+    // (RULE-13), so paise are refused too (DEC-34).
+    private static Setting<long> WholeRupees(string key, SettingOwner owner) => new(
         key,
         owner,
-        (string text, out long value) => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value),
+        (string text, out long value) =>
+            long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value % 100 == 0,
         value => value.ToString(CultureInfo.InvariantCulture));
 
     private static Setting<T> Choice<T>(string key, SettingOwner owner, params (string Text, T Value)[] choices)
