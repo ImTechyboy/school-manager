@@ -30,9 +30,9 @@ public sealed class YearsStep : SettingsSection
         _from.Name = "FeesFrom";
         _year.Name = "CurrentYear";
         _start.SelectionChanged += (_, _) => ShowYear();
-        Fields.Children.Add(Field("The school year starts in", _start));
+        Fields.Children.Add(Row(Field("The school year starts in", _start)));
         Fields.Children.Add(_year);
-        Fields.Children.Add(Field("Fees start from", _from));
+        Fields.Children.Add(Row(Field("Fees start from", _from)));
         Fields.Children.Add(Text("Enter anything unpaid from before this month as previous dues."));
     }
 

@@ -161,6 +161,7 @@ internal static class SetupCheck
         }
 
         shell.Go(PageId.Settings);
+        shell.UpdateLayout();
         GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = LicenceTab;
         shell.UpdateLayout();
         var licence = SettingsCheck.Shown<LicenceSection>(page);
@@ -437,6 +438,8 @@ internal static class SetupCheck
         var content = (FrameworkElement)window.Content;
         content.Width = 1080;
         content.Height = 560;
+        content.HorizontalAlignment = HorizontalAlignment.Left;
+        content.VerticalAlignment = VerticalAlignment.Top;
         window.Show();
         ShellCheck.Pump();
         Rest(window);

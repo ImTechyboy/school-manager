@@ -10,7 +10,7 @@ namespace SchoolManager.Desktop.Common;
 /// </summary>
 public static class PageRoom
 {
-    private const double SmallestHeight = 300;
+    private const double SmallestHeight = 280;
     private const double RoomBelow = 16;
 
     public static void Fill(FrameworkElement part)

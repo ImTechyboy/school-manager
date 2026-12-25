@@ -38,10 +38,10 @@ public sealed class PrincipalStep : SettingsSection
 
         Fields.Children.Add(Text(
             "The principal can do everything in School Manager. Logins for other staff are added later."));
-        Fields.Children.Add(Field("Principal's name", _name, 360));
-        Fields.Children.Add(Field("Username, to log in with", _username, 360));
-        Fields.Children.Add(Field("Password (8 characters or more)", _password, 360));
-        Fields.Children.Add(Field("PIN (4 to 6 digits), to unlock the screen", _pin, 360));
+        Fields.Children.Add(Row(Field("Principal's name", _name, 360)));
+        Fields.Children.Add(Row(Field("Username, to log in with", _username, 360)));
+        Fields.Children.Add(Row(Field("Password (8 characters or more)", _password, 360)));
+        Fields.Children.Add(Row(Field("PIN (4 to 6 digits), to unlock the screen", _pin, 360)));
     }
 
     /// <summary>The principal, once they are added here.</summary>

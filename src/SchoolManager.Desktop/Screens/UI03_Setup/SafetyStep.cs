@@ -121,10 +121,10 @@ public sealed class SafetyStep : SettingsSection
         _showing.Children.Add(Text("Password reset code: lets the principal choose a new password, once"));
         _showing.Children.Add(_code);
         _showing.Children.Add(_noPrinter);
-        _showing.Children.Add(Field("Printer", _printers));
+        _showing.Children.Add(Row(Field("Printer", _printers)));
         _showing.Children.Add(Row(_print, _pdf));
 
-        _proving.Children.Add(Field("Last 6 characters of the Recovery Key, from your paper", _typed, 420));
+        _proving.Children.Add(Row(Field("Last 6 characters of the Recovery Key, from your paper", _typed, 420)));
         _proving.Children.Add(show);
     }
 

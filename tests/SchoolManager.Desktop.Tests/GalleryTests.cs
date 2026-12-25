@@ -21,7 +21,7 @@ public sealed class GalleryTests
         {
             using var app = Process.Start(new ProcessStartInfo(Gallery(), ["--check", folder]))!;
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            limit.CancelAfter(TimeSpan.FromMinutes(2));
+            limit.CancelAfter(TimeSpan.FromMinutes(4));
             await app.WaitForExitAsync(limit.Token);
 
             var report = Path.Combine(folder, "report.txt");

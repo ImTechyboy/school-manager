@@ -43,8 +43,8 @@ public sealed class LicenceSection : SettingsSection
         _state.Name = "LicenceState";
         Fields.Children.Add(_state);
         Fields.Children.Add(Text("The key works only with the school's name it was made for."));
-        Fields.Children.Add(Field("School name", _name, 480));
-        Fields.Children.Add(Field("Licence key", _key, 480));
+        Fields.Children.Add(Row(Field("School name", _name, 480)));
+        Fields.Children.Add(Row(Field("Licence key", _key, 480)));
     }
 
     protected override async Task<Result> ReadAsync()
