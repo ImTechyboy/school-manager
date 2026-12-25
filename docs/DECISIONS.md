@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-60 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-62 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -651,6 +651,31 @@ Decided by the Senior Developer, 25 December 2026.
 - **The number shown must be the number changed.** The count of unbilled fees before a save, and the save itself, choose the fees with the same code. TASK-025 does this for class amounts, and TASK-026 for the sibling discount.
   - If the oldest child has left and the school keeps the discount until the year ends, the younger children still count (RULE-02).
 - PR 30 does not change. There are still 238 tests.
+
+### DEC-61: Fee creation details for TASK-025
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's questions.
+
+- **Opt out of a fee** is for the principal only, because it lowers what a student owes.
+- **Previous dues:** for a student already in the app, only the principal can add or correct them. While a student is being imported, whoever may import (UI-13) also saves the previous dues in the sheet, in the same transaction.
+- **Changing class:** unbilled fees of the old class are cancelled, and the new class's fees are made. Billed fees stay.
+  - If nothing is billed yet, everything in RULE-24 is made again. If something is, only fees due after today are made.
+  - A month already billed for a fee type in the old class is never charged again in the new class.
+- **Correcting the admission date:**
+  - To a later date: unbilled fees that no longer fit are cancelled. A billed fee stays owed, and the principal can use a discount.
+  - To an earlier date: the missing months are made, due on the day of the correction, so nobody is suddenly late.
+- **Saving class amounts** also makes the missing fees of that class's students, by DEC-53. If there are any, the question adds "It also makes 40 new fees."
+- **"Finish setup first."** stops an admission while `fees.start_date` is empty. It stops saving class amounts only if there are enrolled students.
+- **GST** is worked out on new and changed fees. A changed GST rate changes the unbilled fees it counted.
+- **Paid towards:** a fee with any line on a valid receipt counts as billed, even if the money was refunded later.
+- There are now 239 tests, with TEST-239.
+
+### DEC-62: A principal is told after Switch on too (PR 31)
+Decided by the Senior Developer, 25 December 2026, as the QA Tester recommended.
+
+- When another principal switches a principal on again, the history gets a password reset line as well as the switch on line. So that principal is told at the next login, as after any other reset (DEC-33).
+- The Coder does this in PR 31, together with the fixes for BUG-139, 141, 143 and 145. TEST-238 also covers it.
+- **The Print to PDF test** in Windows CI failed several times on this branch, for a reason not yet known. If it fails again, it gets its own bug number and a place on the task board. It may never be skipped.
+- There are still 239 tests.
 
 ## Fee rules requested in the Batch 2 review
 

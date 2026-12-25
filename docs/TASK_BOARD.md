@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 238 tests, in 4 stages.
+**Size:** 79 tickets and 239 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 158 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 159 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -775,7 +775,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-017
 - **Objective:** Let the principal or an admin manage logins.
-- **Spec References:** DEC-33, DEC-56, UI-43, RULE-40, REQ-13, REQ-17, TBL-11
+- **Spec References:** DEC-33, DEC-56, DEC-62, UI-43, RULE-40, REQ-13, REQ-17, TBL-11
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/UserActions.cs
@@ -1005,7 +1005,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-024
 - **Objective:** Turn the fee plan into what each student owes.
-- **Spec References:** DEC-32, DEC-53, DEC-54, DEC-60, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
+- **Spec References:** DEC-32, DEC-53, DEC-54, DEC-60, DEC-61, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CreateChargesAction.cs, UpdateUnbilledCharges.cs, PreviousDuesAction.cs, OptOutAction.cs
@@ -1020,7 +1020,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. For a late joiner, use the joining day when the plan's due date is earlier (RULE-24).
 5. Running it twice must not create anything twice.
 6. Count and change the unbilled fees of a plan with the same code (DEC-60).
-7. Fix BUG-104 as in DEC-60, with the test in the last QA verdict on PR 30. Move the comment `// TEST-060` back above its own test.
+7. Follow DEC-61 for a change of class, a corrected admission date, new amounts, GST, and who may opt out or save previous dues.
+8. Fix BUG-104 as in DEC-60, with the test in the last QA verdict on PR 30. Move the comment `// TEST-060` back above its own test.
 
 **DO NOT Touch / Out of Scope**
 - No discounts or fines. No transport fees until Stage 3.
@@ -1031,7 +1032,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Joining on the last day of a month, a plan with no amounts, and a class change during the year.
 
-**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069, TEST-236, TEST-237
+**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069, TEST-236, TEST-237, TEST-239
 
 ### TASK-026 — Discounts
 
@@ -1487,7 +1488,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-041
 - **Objective:** Bring in an existing school's students with clear checks.
-- **Spec References:** UI-13, REQ-21, RULE-26, RULE-36, TBL-10
+- **Spec References:** DEC-61, UI-13, REQ-21, RULE-26, RULE-36, TBL-10
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Students/ImportStudentsAction.cs, ImportCheck.cs
