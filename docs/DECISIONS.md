@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-58 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-59 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -635,6 +635,13 @@ Decided by the Senior Developer, 25 December 2026.
 - **BUG-137 (P3),** a missing test for a backup folder that cannot be read, goes in TASK-050 beside BUG-135.
 - **TEST-125, 126, 217 and 219** passed their automatic parts, but still need a real USB stick, a real restore and two real PCs. They must pass before the Stage 1 gate, TASK-051.
 - There are still 238 tests.
+
+### DEC-59: Two choices on the fee setup page (PR 30)
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's hand-over note.
+
+- Once students have a fee from a plan, a change that can reach no later due date is refused with a message, instead of saving nothing.
+- **Copy from last year** fills the boxes it has amounts for, and leaves the other boxes as they are. Nothing is kept until **Save**.
+- PR 30 does not change. There are still 238 tests.
 
 ## Fee rules requested in the Batch 2 review
 
