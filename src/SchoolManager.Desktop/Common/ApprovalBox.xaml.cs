@@ -1,0 +1,91 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using SchoolManager.Application.Security;
+
+namespace SchoolManager.Desktop.Common;
+
+/// <summary>The small box for a principal's approval. The person logged in stays logged in.</summary>
+public partial class ApprovalBox : Window
+{
+    private readonly PrincipalApproval _approval;
+
+    public ApprovalBox(PrincipalApproval approval)
+    {
+        _approval = approval;
+        InitializeComponent();
+        Loaded += (_, _) => Username.Focus();
+    }
+
+    /// <summary>Who approved, or null while nobody has.</summary>
+    public Approval? Approval { get; private set; }
+
+    /// <summary>Shows the box. Null when it was cancelled.</summary>
+    public static Approval? Ask(Window? owner, PrincipalApproval approval)
+    {
+        var box = new ApprovalBox(approval);
+
+        if (owner is { IsVisible: true })
+        {
+            box.Owner = owner;
+        }
+        else
+        {
+            box.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        return box.ShowDialog() == true ? box.Approval : null;
+    }
+
+    /// <summary>Checks what is typed. True when a principal approved; otherwise the box says why not.</summary>
+    public async Task<bool> TryApproveAsync()
+    {
+        var (username, password, reason) = (Username.Text, Password.Password, Reason.Text);
+        Approve.IsEnabled = false;
+        Problem.Text = string.Empty;
+
+        // Checking a password takes a while on purpose, so it is kept off the screen's thread.
+        var result = await Task.Run(() => _approval.RunAsync(username, password, reason));
+
+        Approve.IsEnabled = true;
+
+        if (result.IsSuccess)
+        {
+            Approval = result.Value;
+            return true;
+        }
+
+        Problem.Text = result.Error!.Message;
+
+        if (result.Error.Message != PrincipalApproval.NoReason)
+        {
+            Password.Clear();
+            Password.Focus();
+        }
+        else
+        {
+            Reason.Focus();
+        }
+
+        return false;
+    }
+
+    private async void OnApprove(object sender, RoutedEventArgs e)
+    {
+        // Cancel may have closed the box while the password was being checked.
+        if (await TryApproveAsync() && IsVisible)
+        {
+            DialogResult = true;
+        }
+    }
+
+    // Enter goes to the next box, and presses a button only when the button has the cursor.
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.OriginalSource is TextBox or PasswordBox)
+        {
+            e.Handled = true;
+            ((UIElement)e.OriginalSource).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        }
+    }
+}

@@ -1,0 +1,156 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using SchoolManager.Application.Common;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Desktop.Common;
+
+/// <summary>
+/// The table of a list (UI_GUIDE.md section 6). Only the rows in view are drawn. A heading sorts the
+/// whole list, and a total row under the table shows the money totals of all pages.
+/// </summary>
+public sealed class ListTable : DataGrid
+{
+    public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
+        nameof(Source), typeof(IPagedRows), typeof(ListTable),
+        new PropertyMetadata(null, (sender, e) => ((ListTable)sender).UseSource((IPagedRows?)e.OldValue)));
+
+    private Panel? _totals;
+
+    /// <summary>The user clicked a row, or pressed Enter on it.</summary>
+    public event EventHandler<object>? RowOpened;
+
+    public IPagedRows? Source
+    {
+        get => (IPagedRows?)GetValue(SourceProperty);
+        set => SetValue(SourceProperty, value);
+    }
+
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        _totals = GetTemplateChild("PART_Totals") as Panel;
+        ShowTotals();
+    }
+
+    protected override void OnSorting(DataGridSortingEventArgs eventArgs)
+    {
+        if (Source is null)
+        {
+            base.OnSorting(eventArgs);
+            return;
+        }
+
+        // The grid would sort only the page in front of it.
+        eventArgs.Handled = true;
+        var column = eventArgs.Column;
+        var direction = column.SortDirection == ListSortDirection.Ascending
+            ? ListSortDirection.Descending
+            : ListSortDirection.Ascending;
+
+        Source.Sort(column.SortMemberPath, direction == ListSortDirection.Descending);
+
+        foreach (var other in Columns)
+        {
+            other.SortDirection = other == column ? direction : null;
+        }
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && SelectedItem is { } row)
+        {
+            e.Handled = true;
+            RowOpened?.Invoke(this, row);
+            return;
+        }
+
+        base.OnPreviewKeyDown(e);
+    }
+
+    // Tab leaves the table. The grid's own handling would walk every cell of every row.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Key != Key.Tab)
+        {
+            base.OnKeyDown(e);
+        }
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+
+        for (var at = e.OriginalSource as DependencyObject; at is Visual; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is DataGridRow row)
+            {
+                RowOpened?.Invoke(this, row.Item);
+                return;
+            }
+        }
+    }
+
+    private void UseSource(IPagedRows? old)
+    {
+        if (old is not null)
+        {
+            old.Changed -= OnRowsChanged;
+        }
+
+        if (Source is not null)
+        {
+            Source.Changed += OnRowsChanged;
+        }
+
+        ItemsSource = Source?.Rows;
+        ShowTotals();
+    }
+
+    private void OnRowsChanged(object? sender, EventArgs e)
+    {
+        ItemsSource = Source!.Rows;
+
+        if (Items.Count > 0)
+        {
+            ScrollIntoView(Items[0]);
+        }
+
+        ShowTotals();
+    }
+
+    private void ShowTotals()
+    {
+        if (_totals is null)
+        {
+            return;
+        }
+
+        _totals.Children.Clear();
+        var totals = Source?.Totals;
+        _totals.Visibility = totals is { Count: > 0 } && Source!.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_totals.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        foreach (var column in Columns.OrderBy(c => c.DisplayIndex))
+        {
+            var isMoney = totals!.TryGetValue(column.SortMemberPath ?? string.Empty, out var amount);
+            var cell = new TextBlock
+            {
+                Text = isMoney ? IndianFormat.Rupees(amount) : column.DisplayIndex == 0 ? "Total" : string.Empty,
+                Padding = new Thickness(8, 0, 8, 0),
+            };
+            cell.SetResourceReference(StyleProperty, isMoney ? "CellNumber" : "CellText");
+            cell.FontWeight = FontWeights.SemiBold;
+            cell.SetBinding(WidthProperty, new Binding(nameof(DataGridColumn.ActualWidth)) { Source = column });
+            _totals.Children.Add(cell);
+        }
+    }
+}

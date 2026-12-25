@@ -27,7 +27,8 @@ public sealed class GalleryTests
             var report = Path.Combine(folder, "report.txt");
             Assert.True(File.Exists(report), $"The Gallery stopped with {app.ExitCode} and wrote no report.");
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
-            Assert.Equal(8, Directory.GetFiles(folder, "*.png").Length);
+            // 8 of the small controls, and 10 of the page patterns and pop-ups in each theme.
+            Assert.Equal(26, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
