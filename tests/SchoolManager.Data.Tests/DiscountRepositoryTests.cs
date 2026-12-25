@@ -427,6 +427,32 @@ public sealed class DiscountRepositoryTests : FeeTests
         Assert.Equal(1000, Due(ended, "2026-05-10"));
     }
 
+    // DEC-68: ₹300 of ₹1,000 is paid in April, and May is paid off at the lower price.
+    [Fact]
+    public async Task A_mistake_on_a_part_paid_fee_is_put_right_but_a_fee_paid_off_since_stays_closed()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        Pay(student, "2026-04-10", 300);
+        On("2026-04-15");
+        await Give(Principal, student, 10_000, null, "2026-04-01", "2026-04-30");
+        await Give(Principal, student, 1000, null, "2026-05-01", "2026-05-31");
+        On("2026-04-16");
+        Pay(student, "2026-05-10", 900);
+        Assert.Equal((300, 900), (Due(student, "2026-04-10"), Due(student, "2026-05-10")));
+        var given = await List(student);
+        Assert.Equal([false, true], given.Select(one => one.CanCancel));
+
+        var cancel = new CancelDiscountAction(_discounts);
+        Assert.Equal(
+            "Every fee with this discount is already paid, so it cannot be cancelled.",
+            (await cancel.RunAsync(Principal, given[0].Id, "Mistake")).Error?.Message);
+        var done = (await cancel.RunAsync(Principal, given[1].Id, "Mistake")).Value;
+
+        Assert.Equal(Money.FromRupees(700), done.OwesAfter - done.OwesBefore);
+        Assert.Equal((1000, 900), (Due(student, "2026-04-10"), Due(student, "2026-05-10")));
+    }
+
     [Fact]
     public async Task Cancelling_takes_away_only_that_discount_and_works_the_gst_out()
     {

@@ -172,6 +172,7 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
     {
         var unit = (UnitOfWork)work;
         var fees = Fees(unit, clock, $"c.id IN ({WithDiscount})", new { student = studentId, discount = (long?)null }, long.MaxValue);
+        var paidSince = PaidSince(unit, studentId);
 
         return Result.Success<IReadOnlyList<GivenDiscount>>(unit.Connection.Query<GivenRow>(
                 """
@@ -193,7 +194,7 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
                     Date(row.GivenOn),
                     on.SelectMany(fee => fee.Saved).Where(one => one.Concession == row.Id)
                         .Aggregate(Money.Zero, (sum, one) => sum + one.Amount),
-                    row.IsEnded == 1, on.Any(fee => !fee.IsPaid));
+                    row.IsEnded == 1, on.Any(fee => !IsClosed(fee, row.Id, paidSince)));
             })
             .ToList());
     });
@@ -229,8 +230,9 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
                 """,
                 new { discountId, now, user = user.Id },
                 unit.Transaction);
+            var paidSince = PaidSince(unit, student);
             var fees = Fees(unit, clock, $"c.id IN ({WithDiscount})", new { student, discount = (long?)discountId }, long.MaxValue)
-                .Where(fee => !fee.Billed || (cancel && !fee.IsPaid))
+                .Where(fee => !fee.Billed || (cancel && !IsClosed(fee, discountId, paidSince)))
                 .ToList();
 
             if (cancel && fees.Count == 0)
@@ -311,6 +313,23 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
     /// <summary>The newest fee so far, for <see cref="Follow"/>.</summary>
     internal static long LastFee(UnitOfWork unit) => unit.Connection.ExecuteScalar<long>(
         "SELECT coalesce(max(id), 0) FROM charge;", transaction: unit.Transaction);
+
+    // DEC-68: a fee that was paid off at the lower price is never opened again. One that only the discount
+    // itself left without anything to pay is, because then the discount can have been a mistake.
+    private static bool IsClosed(Fee fee, long discount, HashSet<(long, long)> paidSince) =>
+        fee.Left == Money.Zero && paidSince.Contains((fee.Id, discount));
+
+    /// <summary>The fees with a payment that came after one of their discounts was given, each with that discount.</summary>
+    private static HashSet<(long Charge, long Concession)> PaidSince(UnitOfWork unit, long student) =>
+        unit.Connection.Query<(long, long)>(
+            """
+            SELECT a.charge_id, a.concession_id
+            FROM charge c JOIN charge_adjustment a ON a.charge_id = c.id JOIN concession g ON g.id = a.concession_id
+            JOIN receipt_line l ON l.charge_id = c.id JOIN receipt r ON r.id = l.receipt_id
+            WHERE c.student_id = @student AND a.reversed_at IS NULL AND r.status = 'VALID' AND r.created_at >= g.created_at;
+            """,
+            new { student },
+            unit.Transaction).ToHashSet();
 
     private static List<DiscountLine> Lines(List<Change> changes) => changes
         .OrderBy(change => change.Fee.Month)
@@ -538,9 +557,6 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
         bool HasSiblingDiscount, bool IsPreviousDues, bool Billed, List<Saved> Saved)
     {
         public Money Left => ToPay - Paid;
-
-        // A fee that is zero because of its discounts has nothing left either, but nobody paid it.
-        public bool IsPaid => Left == Money.Zero && Paid + Credited > Money.Zero;
     }
 
     private sealed record RuleSet(
