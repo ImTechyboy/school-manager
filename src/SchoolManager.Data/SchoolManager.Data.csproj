@@ -12,4 +12,8 @@
     <PackageReference Include="SQLite3MC.PCLRaw.bundle" />
 
   </ItemGroup>
+  <!-- The upgrade scripts travel inside the program. A released script is never edited (SCHEMA.md section 12). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Migrations\*.sql" LogicalName="Migrations.%(Filename).sql" />
+  </ItemGroup>
 </Project>
