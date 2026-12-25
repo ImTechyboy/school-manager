@@ -255,7 +255,8 @@ internal static class ShellCheck
         window.Close();
     }
 
-    // Shown far off the screen, so no screen size limits it.
+    // Windows keeps a window no wider than the screen, and the test PC's screen is small. So the content is
+    // given the size itself: it is laid out at that size even where the window is smaller.
     private static ShellWindow Open(
         ThemeService themes, Role role, int width, int height, bool dark = false,
         Func<PageId, FrameworkElement?>? pages = null)
@@ -274,6 +275,9 @@ internal static class ShellCheck
             Top = -20000,
             ShowInTaskbar = false,
         };
+        var content = (FrameworkElement)window.Content;
+        content.Width = width;
+        content.Height = height;
         window.Show();
         window.UpdateLayout();
         Pump();

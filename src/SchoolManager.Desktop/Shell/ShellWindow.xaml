@@ -9,7 +9,7 @@
         <WindowChrome CaptionHeight="44" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Grid x:Name="Root">
+    <Grid x:Name="Root" Background="{DynamicResource Background}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

@@ -67,7 +67,7 @@ public partial class ShellWindow : Window
         Outside.MouseDown += (_, _) => CloseMenu();
         PreviewMouseDown += OnAnyMouseDown;
         PreviewKeyDown += OnAnyKey;
-        SizeChanged += (_, _) => Arrange();
+        Root.SizeChanged += (_, _) => Arrange();
         _timer.Tick += async (_, _) => await BackUpAsync(BackupMoment.WhileOpen);
 
         ApplyTheme();
@@ -78,7 +78,7 @@ public partial class ShellWindow : Window
 
     public bool IsMenuOpen => Over.Visibility == Visibility.Visible;
 
-    private bool Narrow => (ActualWidth > 0 ? ActualWidth : Width) < NarrowBelow;
+    private bool Narrow => (Root.ActualWidth > 0 ? Root.ActualWidth : Width) < NarrowBelow;
 
     /// <summary>Asks first if the page holds unsaved work (DEC-38). False if the user stays.</summary>
     public Func<bool> AskToLeave { get; set; } = null!;
