@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-81 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-82 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -900,6 +900,16 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester and t
 - A bounce charge is still owed. It is not a fee for a month.
 - **A refund** does not use this rule. There, the principal chooses **Fee cancelled** or **Due again** for each line.
 - There are now 255 tests, with TEST-255.
+
+### DEC-82: Unpaid fees, a changed split, and what an admin sees in the history
+Decided by the Senior Developer, 25 December 2026, after the reviews of PR 48 and PR 49.
+
+- TASK-037 is Done. PR 48 passed QA and was merged. Its 8 choices are accepted. TASK-043 is Doing, and also fixes BUG-130.
+- **The Excel phone list says when a student left,** in a column of its own with the leaving date. Otherwise staff may write to the parents as if the child still came to school. The reminder slip does not say it. TASK-043 adds the column.
+- **TASK-033:** the 6 choices of PR 49 are accepted. The reason box stays right above the footer and does not scroll. UI-14 said both.
+- **BUG-189 (P3),** the setup check that failed once on Windows, goes in TASK-046: `SettingsCheck.Until` stops with a clear message when its time is over. The check is never skipped.
+- **History (TASK-046):** an admin can open the history, but the role table gives an admin no access to fees, receipts, expenses, salaries and settings marked P. So for such rows an admin sees who, when and what kind of change, but not the values: "Only the principal can see the details." The query leaves the values out, not only the screen.
+- There are now 256 tests, with TEST-256.
 
 ## Fee rules requested in the Batch 2 review
 

@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 255 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 256 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 62 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 122 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 123 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 47 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -301,6 +301,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-245 | TASK-045 | Data | Export the Students list with a class filter as the principal and as an admission clerk. Then try as a receptionist and as a teacher | The first two get exactly the filtered rows, with no fee data for the clerk. The other two have no buttons, and the action refuses them |
 | TEST-121 | TASK-045 | Data | Compare the daily collection report with the daily book | Equal to the rupee |
 | TEST-122 | TASK-045 | Print | Make a 60-page list | Headings repeat, and no row is cut |
+| TEST-256 | TASK-046 | Data | Save a receipt, a discount, a setting marked P, a setting marked A and a new student. Read the history as an admin and as the principal | The admin gets all five rows, but no values for the first three. The principal gets all values |
 | TEST-123 | TASK-046 | Auto | Run every saving action once | Each adds one history row with the right user |
 | TEST-124 | TASK-046 | Data | Remove a history row directly in the file | The check reports it |
 | TEST-125 | TASK-047 | Windows | Copy to USB and pull it out halfway | A plain message, and no broken file is listed |
