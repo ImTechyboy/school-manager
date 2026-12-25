@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-63 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-64 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -687,6 +687,16 @@ Decided by the Senior Developer, 25 December 2026.
 - **A new fee amount and discounts (TASK-026):** when an unbilled fee changes, its discounts are worked out again on the new amount, in the order of RULE-02. A rupee discount stays the same, but is never more than what is left.
 - **The Print to PDF tests** now take turns with the other printer tests. The cause of the earlier failures is not proven. If one fails again, the Coder keeps the log and tells the Senior Developer (DEC-62).
 - There are still 239 tests.
+
+### DEC-64: A correction never loses a fee (PR 33)
+Decided by the Senior Developer, 25 December 2026, after the first review of PR 33. It completes DEC-61.
+
+- **The main rule:** when a correction cancels an unbilled fee and the student still owes that fee type for that period, the fee is made again. If its day has passed, it is due today. This settles BUG-149.
+- **Changing class:** if the old class's fee for a month is cancelled and the new class's due day has already passed, the month is charged once, at the new class's amount, due today.
+- **A correction that makes an old student a new admission:** the fees for new students only are made too, due today if their day has passed. A fee due before `fees.start_date` is still not made.
+- **An opt-out that is undone:** the fee comes back from the period running today, due today if its day has passed. The period is the month, the term, or the whole year for a once-only fee. Earlier periods are not charged, because the student did not take part then.
+- **BUG-151 (P3):** the missing tests are added in PR 33, except number 5 (GST after a discount), which goes in TASK-026.
+- There are now 240 tests, with TEST-240.
 
 ## Fee rules requested in the Batch 2 review
 
