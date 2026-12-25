@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-57 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-58 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -626,6 +626,14 @@ Decided by the Senior Developer, 25 December 2026.
 - **Restoring when the data is damaged:** the window opens in this PC's own backup folder and the user picks the file. This is what "offers to restore the latest good backup" in ARCHITECTURE.md section 6 means. The app cannot read the chosen backup folder then, because that setting is inside the damaged data.
 - **BUG-133 (P3)** is fixed in TASK-050. A running USB copy, and its last message, are kept outside the page, so leaving the page never hides a failure.
 - **BUG-135 (P3)** gets its missing test in TASK-050 too.
+- There are still 238 tests.
+
+### DEC-58: Notes from the last review of PR 29
+Decided by the Senior Developer, 25 December 2026.
+
+- TASK-047 is Done. PR 29 passed QA and was merged.
+- **BUG-137 (P3),** a missing test for a backup folder that cannot be read, goes in TASK-050 beside BUG-135.
+- **TEST-125, 126, 217 and 219** passed their automatic parts, but still need a real USB stick, a real restore and two real PCs. They must pass before the Stage 1 gate, TASK-051.
 - There are still 238 tests.
 
 ## Fee rules requested in the Batch 2 review
