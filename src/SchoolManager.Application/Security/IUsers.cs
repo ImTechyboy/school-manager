@@ -61,10 +61,9 @@ public interface IUsers
 
     /// <summary>
     /// The resets of this user's password by somebody else that they have not been told about: those
-    /// since the last login. While a given password is still in use, those since they last chose their own,
-    /// or since they were last told while using their own.
+    /// since they last chose their own, or since they were last told while using their own.
     /// </summary>
-    IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword);
+    IReadOnlyList<PasswordReset> ResetsToTell(long id);
 
     void SetTries(long id, int failedPasswords, int failedPins, DateTimeOffset? waitUntil);
 
@@ -83,4 +82,7 @@ public interface IUsers
     void UseResetCode(string newHash, DateTimeOffset at);
 
     void AddResetCode(string hash, DateTimeOffset at);
+
+    /// <summary>For setup: a code made before, which may never have been printed, stops working.</summary>
+    void ReplaceResetCode(string hash, DateTimeOffset at);
 }

@@ -491,7 +491,7 @@ internal static class SectionsCheck
 
     /// <summary>Everything the four sections read and save, kept in memory.</summary>
     internal sealed class Office : ISchoolStore, IHolidayStore, IUnitOfWorkFactory, IUnitOfWork, ISettings, IHistory,
-        IPcSettings, IReceiptPrinter
+        IPcSettings, IReceiptPrinter, ILicenceStore
     {
         public Dictionary<string, string> Values { get; } = new()
         {
@@ -541,6 +541,10 @@ internal static class SectionsCheck
         public Result<string?> ReadLicenceKey() => WarnName
             ? Result.Failure<string?>(new AppError(AppErrorKind.Rule, SaveSchoolAction.NameWarning))
             : Result.Success<string?>(null);
+
+        public Result<(string SchoolName, string? Key)> ReadLicence() => Result.Success((School.Name, (string?)null));
+
+        public Result SaveLicence(string schoolName, string licenceKey, CurrentUser user) => throw new NotSupportedException();
 
         public Result Save(SchoolProfile profile, long version, LogoChange? logo, CurrentUser user)
         {

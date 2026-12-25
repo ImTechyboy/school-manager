@@ -21,16 +21,17 @@ public sealed class GalleryTests
         {
             using var app = Process.Start(new ProcessStartInfo(Gallery(), ["--check", folder]))!;
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            limit.CancelAfter(TimeSpan.FromMinutes(2));
+            limit.CancelAfter(TimeSpan.FromMinutes(4));
             await app.WaitForExitAsync(limit.Token);
 
             var report = Path.Combine(folder, "report.txt");
             Assert.True(File.Exists(report), $"The Gallery stopped with {app.ExitCode} and wrote no report.");
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, 11 of the
-            // main window, 5 of classes and subjects, 8 of users, 9 of login and lock, 14 of backups, 6 of
-            // the fee setup, 3 of auto-fill, 3 of discounts, 19 of students and 9 of a new admission.
-            Assert.Equal(115, Directory.GetFiles(folder, "*.png").Length);
+            // main window, 5 of classes and subjects, 8 of users, 9 of login and lock, 12 of backups, 6 of
+            // the fee setup, 3 of auto-fill, 3 of discounts, 19 of students, 9 of a new admission
+            // and 18 of setup.
+            Assert.Equal(131, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {

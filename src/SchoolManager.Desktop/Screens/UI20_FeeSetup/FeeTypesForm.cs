@@ -13,7 +13,7 @@ namespace SchoolManager.Desktop.Screens.UI20_FeeSetup;
 /// <summary>"Fee types" on UI-20: their order, names, GST and sibling discount.</summary>
 public sealed class FeeTypesForm : FeeForm
 {
-    private static readonly double[] Widths = [32, 40, 40, 216, 196, 88, 160, 104];
+    private static readonly double[] Widths = [32, 40, 40, 200, 180, 88, 160, 104];
 
     private readonly IFeeSetupStore _store;
     private readonly StackPanel _first = new();

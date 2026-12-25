@@ -1,7 +1,9 @@
+using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
 using SchoolManager.Data.Reports;
@@ -13,17 +15,158 @@ namespace SchoolManager.Data.Backup;
 /// has been undone, because a cut-off restore may have changed the key files (DEC-36).
 /// </summary>
 public sealed class PcData(SchoolFiles files, IKeyProtector protector, string appVersion, IClock clock)
-    : IDailyData, IBackups, IBackupPlace, IRecoveryKeys, IUserChoices, IReportData, IDisposable
+    : IDailyData, IBackups, IBackupPlace, IRecoveryKeys, IUserChoices, IReportData,
+        INewSchool, ISafetyStore, IDisposable
 {
+    private const string AlreadyASchool = "This PC already has a school. Close School Manager and open it again.";
+    private const string FolderRefused = "Backups cannot be saved in this folder. Choose another one.";
+
     private DataKey? _key;
     private DbConnectionFactory? _database;
     private DailyData? _daily;
     private BackupStore? _store;
 
     // New only if the folders can be read and hold neither the data nor any saved key: a PC with a
-    // key but no data has lost its data (DEC-33, BUG-079).
+    // key but no data has lost its data (DEC-33, BUG-079). The one exception is a power cut while
+    // setup made the data: then the half-made file is there, and no shared key copy.
     public bool IsNewPc() =>
-        HoldsNone(DataFolder, Path.GetFileName(files.DatabasePath)) && HoldsNone(files.KeysFolder, "*.json");
+        HoldsNone(DataFolder, Path.GetFileName(files.DatabasePath))
+        && (HoldsNone(files.KeysFolder, "*.json")
+            || (File.Exists(HalfMade) && HoldsNone(files.KeysFolder, KeyStore.PasswordFile)
+                && HoldsNone(files.KeysFolder, KeyStore.RecoveryFile)));
+
+    private string HalfMade => files.DatabasePath + ".setup";
+
+    /// <summary>
+    /// Step 1 of setup. The data is made under another name and renamed at the end, so a power cut
+    /// leaves a new PC or a whole school, and never data without its key.
+    /// </summary>
+    public Result Create(string schoolName, string licenceKey)
+    {
+        if (!IsNewPc())
+        {
+            return Result.Failure(new AppError(AppErrorKind.Rule, AlreadyASchool));
+        }
+
+        return DatabaseGuard.Run(() =>
+        {
+            try
+            {
+                Directory.CreateDirectory(DataFolder);
+                RemoveHalfMade();
+                using var key = DataKey.Create();
+                Fill(new DbConnectionFactory(HalfMade, key), schoolName, licenceKey);
+                new KeyStore(files.KeysFolder, protector).SaveForWindowsUser(key);
+                File.Move(HalfMade, files.DatabasePath);
+                return Result.Success(true);
+            }
+            catch (KeyException error)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Outside, error.Message));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Its own text may hold a file path.
+                return Result.Failure<bool>(new AppError(
+                    AppErrorKind.Outside, new DatabaseException(DatabaseProblem.ReadWriteFailed).Message));
+            }
+        });
+    }
+
+    private void RemoveHalfMade()
+    {
+        foreach (var end in new[] { string.Empty, "-wal", "-shm" })
+        {
+            File.Delete(HalfMade + end);
+        }
+    }
+
+    private void Fill(DbConnectionFactory database, string schoolName, string licenceKey)
+    {
+        using (var connection = database.OpenOrCreate())
+        {
+            new MigrationRunner(appVersion).Upgrade(connection, _ => { });
+        }
+
+        using var unit = new UnitOfWork(database, clock);
+        unit.Connection.Execute(
+            """
+            INSERT INTO school_profile (id, name, licence_key, created_at, created_by)
+            VALUES (1, @schoolName, @licenceKey, @now, @user);
+            """,
+            new
+            {
+                schoolName,
+                licenceKey,
+                now = clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+                user = CurrentUser.System.Id,
+            },
+            unit.Transaction);
+        unit.History.Add(CurrentUser.System, new HistoryEntry("ADD", "school_profile", 1, NewValues: new { name = schoolName }));
+        unit.History.Add(CurrentUser.System, Setup.Record(SetupStep.Licence));
+        unit.Commit();
+    }
+
+    public Result SaveSafety(
+        string backupPassword, string recoveryKey, string resetCodeHash, string folder, CurrentUser user)
+    {
+        var key = RecoveryKey.Parse(recoveryKey)
+            ?? throw new ArgumentException("This is not a Recovery Key.", nameof(recoveryKey));
+
+        if (!CanHoldBackups(folder))
+        {
+            return Result.Failure(new AppError(AppErrorKind.Input, FolderRefused));
+        }
+
+        return DatabaseGuard.Run(() =>
+        {
+            using var unit = new UnitOfWork(Opened(_database), clock);
+            unit.Users.ReplaceResetCode(resetCodeHash, clock.UtcNow);
+            var before = unit.Settings.Get(Settings.BackupFolder);
+            var saved = unit.Settings.Set(Settings.BackupFolder, folder, user);
+
+            if (!saved.IsSuccess)
+            {
+                return Result.Failure<bool>(saved.Error!);
+            }
+
+            unit.History.Add(user, new HistoryEntry(
+                "EDIT", "app_setting",
+                OldValues: new { setting = Settings.BackupFolder.Key, value = before },
+                NewValues: new { setting = Settings.BackupFolder.Key, value = folder }));
+            unit.History.Add(user, new HistoryEntry("NEW_RECOVERY_KEY", "recovery_copy"));
+            unit.History.Add(user, Setup.Record(SetupStep.Safety));
+
+            try
+            {
+                // The history and the key copies are kept together, or neither is.
+                new KeyStore(files.KeysFolder, protector)
+                    .ReplaceSharedCopies(Opened(_key), backupPassword, key, unit.Commit);
+                return Result.Success(true);
+            }
+            catch (KeyException error)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Outside, error.Message));
+            }
+        });
+    }
+
+    private static bool CanHoldBackups(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            using var probe = new FileStream(
+                Path.Combine(folder, $".write-check-{Guid.NewGuid():N}"), FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, bufferSize: 1, FileOptions.DeleteOnClose);
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException)
+        {
+            return false;
+        }
+    }
 
     private string DataFolder => Path.GetDirectoryName(files.DatabasePath)!;
 

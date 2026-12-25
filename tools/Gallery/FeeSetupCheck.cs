@@ -427,7 +427,7 @@ internal static class FeeSetupCheck
     private static T Labelled<T>(FrameworkElement root, string label)
         where T : FrameworkElement => GalleryCheck.Elements(root).OfType<T>().First(part => Label(part) == label);
 
-    private static T Named<T>(FrameworkElement root, string name)
+    internal static T Named<T>(FrameworkElement root, string name)
         where T : FrameworkElement => GalleryCheck.Elements(root).OfType<T>().First(part => part.Name == name);
 
     private static void Wait(Task task)

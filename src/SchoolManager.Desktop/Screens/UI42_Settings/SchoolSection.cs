@@ -5,6 +5,7 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
@@ -13,6 +14,7 @@ public sealed class SchoolSection : SettingsSection
 {
     private readonly ISchoolStore _store;
     private readonly CurrentUser _user;
+    private readonly string _publicKey;
     private readonly TextBox[] _boxes;
     private readonly Image _logo = new() { Name = "Logo", MaxWidth = 120, MaxHeight = 120, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _noLogo = Text("No logo.");
@@ -20,10 +22,13 @@ public sealed class SchoolSection : SettingsSection
     private LogoChange? _change;
     private long _version;
 
-    public SchoolSection(ISchoolStore store, CurrentUser user)
+    /// <param name="nameIsSet">In setup, the name was entered with its licence key one step earlier.</param>
+    public SchoolSection(
+        ISchoolStore store, CurrentUser user, string publicKey = LicenceKey.AppPublicKey, bool nameIsSet = false)
     {
         _store = store;
         _user = user;
+        _publicKey = publicKey;
         (string Name, string Label, int Longest, bool Optional)[] fields =
         [
             ("SchoolName", "School name", 120, false),
@@ -44,6 +49,13 @@ public sealed class SchoolSection : SettingsSection
             box.Name = field.Name;
             return box;
         }).ToArray();
+
+        if (nameIsSet)
+        {
+            _boxes[0].IsEnabled = false;
+            Fields.Children.Add(Text("The school's name belongs to the licence key. Press Back to change it."));
+        }
+
         Fields.Children.Add(Row(fields.Select((field, i) => (UIElement)Field(field.Label, _boxes[i], optional: field.Optional)).ToArray()));
 
         var choose = Second("Choose logo");
@@ -101,7 +113,7 @@ public sealed class SchoolSection : SettingsSection
     {
         var t = _boxes.Select(box => box.Text).ToArray();
         var profile = new SchoolProfile(t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9], t[10]);
-        var save = new SaveSchoolAction(_store);
+        var save = new SaveSchoolAction(_store, _publicKey);
         var saved = await save.RunAsync(_user, profile, _version, _change, nameConfirmed: false);
 
         if (saved.Error?.Message == SaveSchoolAction.NameWarning)
