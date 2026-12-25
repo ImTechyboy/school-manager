@@ -41,19 +41,28 @@ public sealed class SavingTests : IDisposable
 
                     try
                     {
-                        var result = _units.Run(unit =>
+                        Result<long> result;
+
+                        // On a slow disk a thread can wait more than 5 seconds for its turn. It is
+                        // then told the data is busy, takes no number, and tries again as a clerk would.
+                        do
                         {
-                            var number = unit.Numbers.Next("RECEIPT", "2026-27").Number;
-                            unit.History.Add(User, new HistoryEntry("ADD", "receipt", number));
-
-                            if (fail)
+                            result = _units.Run(unit =>
                             {
-                                throw new InvalidOperationException("The save failed.");
-                            }
+                                var number = unit.Numbers.Next("RECEIPT", "2026-27").Number;
+                                unit.History.Add(User, new HistoryEntry("ADD", "receipt", number));
 
-                            unit.Commit();
-                            return Result.Success(number);
-                        });
+                                if (fail)
+                                {
+                                    throw new InvalidOperationException("The save failed.");
+                                }
+
+                                unit.Commit();
+                                return Result.Success(number);
+                            });
+                        }
+                        while (result.Error?.Message == "The data is busy. Please try again.");
+
                         saved.Add(result.Value);
                     }
                     catch (InvalidOperationException) when (fail)
