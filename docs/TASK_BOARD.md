@@ -70,14 +70,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Done |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | Done |
-| TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
+| TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | Doing |
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
-| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | To do |
+| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Doing |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
-| TASK-019 | Licence key | 1 | P1 | TASK-011 | To do |
+| TASK-019 | Licence key | 1 | P1 | TASK-011 | Doing |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | To do |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | To do |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
