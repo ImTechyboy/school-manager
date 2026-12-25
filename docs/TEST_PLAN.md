@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 214 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 217 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,9 +9,9 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 91 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 92 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 39 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 41 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -180,12 +180,14 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-211 | TASK-012 | Data | Save history values named `WrappedKey`, `KeyHex`, `NewCode`, `OneTimeCode` and `passcode`, and the four safe names in RULE-42 | Only the four safe names are kept |
 | TEST-041 | TASK-013 | Auto | Move a test clock through 40 days | The right 14 daily and monthly files remain |
 | TEST-042 | TASK-013 | Auto | Start with a clock earlier than the last receipt | The warning appears and fee collection waits |
+| TEST-215 | TASK-013 | Data | Stop a restore after each step from the start of the swap, then run `StartupCheck` twice. Do it again with a file that cannot be moved, and with another copy running | The old data is whole and opens, and the message shows once. If the move fails, the data is not opened. With another copy running, no file changes |
 | TEST-043 | TASK-014 | Windows | Compare Gallery pictures in Light and Dark with the approved ones in `docs/approved/task-014/` | They match |
 | TEST-044 | TASK-014 | Auto | Type and paste many amounts into MoneyBox | Only allowed amounts are accepted |
 | TEST-205 | TASK-014 | Auto | Read 4,000, 2,16,400, 216,400 and 92233720368547758, then 4,50, 4000,50, 40,00, 4,,000 and 92233720368547759 | The first four are accepted, and the rest are refused with the plain message |
 | TEST-045 | TASK-015 | Windows | Open each state of ListPage | The words match UI_GUIDE.md section 7 |
 | TEST-046 | TASK-015 | Auto | Approve with a clerk, an admin and a principal | Only the principal is accepted for money |
 | TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
+| TEST-216 | TASK-016 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
 | TEST-192 | TASK-016 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
 | TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560, press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
 | TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
@@ -271,6 +273,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-123 | TASK-046 | Auto | Run every saving action once | Each adds one history row with the right user |
 | TEST-124 | TASK-046 | Data | Remove a history row directly in the file | The check reports it |
 | TEST-125 | TASK-047 | Windows | Copy to USB and pull it out halfway | A plain message, and no broken file is listed |
+| TEST-217 | TASK-047 | Windows | Before login, restore on a PC with no data, then on one with a damaged `school.db`. Then look for it on a PC with healthy data | Both work with the Recovery Key, and the damaged file is kept. With healthy data it is not offered |
 | TEST-126 | TASK-047 | Windows | Restore a backup from the Windows 11 PC on the Windows 10 machine | It opens with the Recovery Key |
 | TEST-127 | TASK-048 | Data | Work in practice, then compare the real file | The real file has not changed |
 | TEST-128 | TASK-048 | Print | Print from Practice mode | PRACTICE is on every page |

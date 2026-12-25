@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-35 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-36 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -404,6 +404,16 @@ Decided by the Product Owner, 24 December 2026.
 - **Two gaps closed:** no ticket made the app obey a missing licence, and none built the Licence section in Settings. TASK-023 now does both. TASK-021 shows the warning before the school name is changed.
 - The installer is not built while the public key is empty, and it never contains LicenceMaker.
 - PR 16 needs no code change. There are now 214 tests.
+
+### DEC-36: Repairing a cut-off restore, and restoring before login
+25 December 2026. Decided by the Senior Developer, answering the Coder's notes on PR 18 (TASK-012).
+- **The problem:** if the power fails in the middle of a restore, the school's old files are set aside. TASK-012 can put them back, but nothing calls that step yet.
+- **At every start, in this order:** make sure no other copy of the app is running on the PC, undo any unfinished restore, open the data, then run the quick check. TASK-013 builds the order, and TASK-016 connects it to the app's start.
+- **One running copy for the whole PC,** also when another Windows user has it open. Without this, a second copy could undo a restore that is still running.
+- If a restore was undone, the user is told. If it cannot be undone, the data is not opened and no file is deleted.
+- **Restoring before login:** a new PC, or one with damaged data, has nobody who can log in. "Restore a backup" is then offered on step 1 of setup, or on the damaged-data message. The backup password or Recovery Key is the permission. It is never offered before login while the data is healthy. TASK-047 builds this.
+- **Accepted from PR 18:** the new messages, the file names, the fingerprint in `backup_log`, keeping damaged files in `data\damaged-<time>`, and asking other Windows users for the password once after a restore with a different key.
+- PR 18 needs no code change. There are now 217 tests.
 
 ## Fee rules requested in the Batch 2 review
 
