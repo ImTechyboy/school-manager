@@ -64,13 +64,15 @@ public sealed class ReceiptRepositoryTests : FeeTests
     }
 
     [Fact]
-    public async Task A_fee_type_with_zero_is_not_on_the_page_or_the_receipt()
+    public async Task A_fee_with_nothing_to_pay_is_not_on_the_page_or_the_receipt()
     {
-        var student = await Student(("Tuition", 1000), ("Exam", 0));
+        var student = await Student(("Tuition", 1000), ("Exam", 300));
+        On("2026-04-02");
+        Assert.True((await Discount(student, 100)).IsSuccess);
         On("2026-04-10");
 
-        Assert.All((await TryPreview(Pay(student, 1000))).Value.Lines, line => Assert.Equal("Tuition", line.Fee));
-        Assert.All((await Collect(student, 1000)).Print.Lines, line => Assert.Equal("Tuition", line.Fee));
+        Assert.Equal(["Exam"], (await TryPreview(Pay(student, 300))).Value.Lines.Select(line => line.Fee).Distinct());
+        Assert.Equal(["Exam"], (await Collect(student, 300)).Print.Lines.Select(line => line.Fee));
     }
 
     // BUG-120
