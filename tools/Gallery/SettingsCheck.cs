@@ -307,7 +307,7 @@ internal static class SettingsCheck
         var page = new SettingsPage(
             new SettingsParts(
                 school, school, office, office, office, office, office, fees ?? new FeeSetupCheck.Plans(),
-                percents ?? new AutoFillCheck.Percents(), new UsersCheck.People()),
+                percents ?? new AutoFillCheck.Percents(), new UsersCheck.People(), office),
             new CurrentUser(1, "Test user", role));
 
         var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);

@@ -140,7 +140,9 @@ internal static partial class StudentsCheck
         }
 
         Pick(status, "Left");
-        ShellCheck.Pump();
+
+        // The list is read again first, and has no button meanwhile.
+        Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(button => Equals(button.Content, "Clear filters")));
         ShellCheck.Click(Button(page, "Clear filters"));
         Until(() => Names(page).Count == 3);
 

@@ -12,6 +12,9 @@ public enum LicenceUse
     ViewSchoolData,
     BackUp,
     Export,
+    LogIn,
+    RestoreBackup,
+    EnterLicenceKey,
     ChangeSchoolData,
 }
 
@@ -95,10 +98,11 @@ public static class LicenceKey
 
     /// <summary>
     /// Without a valid key only Practice mode, viewing, backup and export are allowed (RULE-16,
-    /// N-17).
+    /// N-17), and logging in, restoring a backup and entering a key (DEC-35).
     /// </summary>
     public static bool Allows(bool keyIsValid, LicenceUse use) =>
-        keyIsValid || use is LicenceUse.PracticeMode or LicenceUse.ViewSchoolData or LicenceUse.BackUp or LicenceUse.Export;
+        keyIsValid || use is LicenceUse.PracticeMode or LicenceUse.ViewSchoolData or LicenceUse.BackUp or LicenceUse.Export
+            or LicenceUse.LogIn or LicenceUse.RestoreBackup or LicenceUse.EnterLicenceKey;
 
     private static bool SameName(string inKey, string? typed) =>
         string.Equals(inKey, TextCleaner.Clean(typed), StringComparison.OrdinalIgnoreCase);

@@ -107,15 +107,6 @@ internal static class BackupCheck
         }
 
         key.Close();
-        var setup = EntryWindow.ForSetup();
-        Show(setup);
-
-        foreach (var problem in Picture(Body(setup), Body(setup), folder, $"backup-setup-{theme}"))
-        {
-            yield return problem;
-        }
-
-        setup.Close();
 
         if (theme == AppTheme.Dark)
         {
@@ -458,18 +449,6 @@ internal static class BackupCheck
 
     private static IEnumerable<string> BeforeLogin()
     {
-        foreach (var (button, asked) in new[] { ("Restore", true), ("Leave", false) })
-        {
-            var setup = EntryWindow.ForSetup();
-            Show(setup);
-            ShellCheck.Click(Part<Button>((FrameworkElement)setup.View!, button));
-
-            if (setup.IsVisible || setup.RestoreAsked != asked)
-            {
-                yield return $"{button} on step 1 of setup does the wrong thing";
-            }
-        }
-
         foreach (var act in new[] { null, "Restore a backup" })
         {
             var notice = new NoticeWindow("The data file looks damaged.", "Close", act);

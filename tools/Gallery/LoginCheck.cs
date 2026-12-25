@@ -389,7 +389,7 @@ internal static class LoginCheck
 
         public IReadOnlyList<PasswordReset> Resets { get; init; } = [];
 
-        public IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword) => Resets;
+        public IReadOnlyList<PasswordReset> ResetsToTell(long id) => Resets;
 
         public void SetTries(long id, int failedPasswords, int failedPins, DateTimeOffset? waitUntil) =>
             _user = _user with { FailedPasswords = failedPasswords, FailedPins = failedPins, WaitUntil = waitUntil };
@@ -409,6 +409,10 @@ internal static class LoginCheck
         public string? ResetCodeHash() => null;
 
         public void UseResetCode(string newHash, DateTimeOffset at)
+        {
+        }
+
+        public void ReplaceResetCode(string hash, DateTimeOffset at)
         {
         }
 
