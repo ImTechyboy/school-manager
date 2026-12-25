@@ -1,0 +1,33 @@
+name: Try the signing key kit
+on:
+  push:
+    branches: [claude/try-licence-kit]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+      - shell: pwsh
+        run: |
+          $d = "C:\try\SchoolManager Key (1)"
+          New-Item -ItemType Directory $d | Out-Null
+          dotnet publish tools/LicenceMaker -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o $d
+          Copy-Item kit\* $d
+          Set-Location $d
+          $secret = "$env:USERPROFILE\SchoolManagerKey\PRIVATE-KEY-never-share.pem"
+          "== first run"; "" | cmd /c '"Make my signing key.cmd"'
+          "== safe file"; Get-Content "SAFE-TO-SEND.txt" -Encoding utf8
+          "secret exists: $(Test-Path $secret); safe file mentions PRIVATE: $((Get-Content SAFE-TO-SEND.txt -Raw) -match 'PRIVATE')"
+          $h = (Get-FileHash $secret).Hash
+          "== second run"; "" | cmd /c '"Make my signing key.cmd"'
+          "secret unchanged: $($h -eq (Get-FileHash $secret).Hash)"
+          "== Hindi name"; .\LicenceMaker.exe make $secret "सरस्वती विद्यालय"
+          Get-ChildItem | Select-Object Name, Length
