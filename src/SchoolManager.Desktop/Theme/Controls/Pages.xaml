@@ -50,7 +50,9 @@
                                 <Button x:Name="PART_Excel" Style="{DynamicResource SecondButton}" Content="Excel" />
                                 <Button x:Name="PART_Print" Style="{DynamicResource SecondButton}" Content="Print" Margin="8,0,0,0" />
                             </StackPanel>
-                            <common:Pager x:Name="PageButtons" Source="{TemplateBinding Source}" HorizontalAlignment="Left" />
+                            <Border x:Name="PageButtons" HorizontalAlignment="Left">
+                                <common:Pager Source="{TemplateBinding Source}" />
+                            </Border>
                         </DockPanel>
                         <Grid>
                             <ContentPresenter x:Name="Rows" ContentSource="Table" />
@@ -73,21 +75,28 @@
                             <Setter TargetName="Export" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="State" Value="Loading">
+                            <Setter TargetName="PageButtons" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Export" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Rows" Property="Visibility" Value="Collapsed" />
-                            <Setter TargetName="PageButtons" Property="IsEnabled" Value="False" />
                         </Trigger>
                         <Trigger Property="IsWaiting" Value="True">
                             <Setter TargetName="Loading" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="State" Value="Empty">
+                            <Setter TargetName="PageButtons" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Export" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Rows" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Empty" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="State" Value="NoMatch">
+                            <Setter TargetName="PageButtons" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Export" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Rows" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="NoMatch" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="State" Value="Error">
+                            <Setter TargetName="PageButtons" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Export" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Rows" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Error" Property="Visibility" Value="Visible" />
                         </Trigger>

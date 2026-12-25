@@ -82,6 +82,11 @@ internal static class PageCheck
                 yield return $"{theme} {state}: \"{word}\" is not shown";
             }
 
+            if (state != ListState.Rows && (shown.Contains("Excel") || shown.Contains("Next")))
+            {
+                yield return $"{theme} {state}: the pager or the export buttons still show";
+            }
+
             if (state != ListState.Rows && shown.Contains("Name"))
             {
                 yield return $"{theme} {state}: the table still shows";
