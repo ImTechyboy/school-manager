@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-48 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-50 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -535,6 +535,28 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester. PR 2
 - **BUG-115** (one missing test for the problem report) and **BUG-117** (the keyboard loses its place after a report is made) go in TASK-021 part 2, with the test and the fix in the QA verdict on PR 25.
 - The general rule from BUG-117, for every page: when the app switches off the button that has the keyboard, it puts the keyboard on the next sensible box or button when the work ends.
 - There are still 231 tests.
+
+### DEC-49: Holidays, and the other choices in PR 28
+Decided by the Senior Developer, 25 December 2026, answering the Coder on TASK-021 part 2.
+
+- **Holidays:** an admin can add, change and remove them, like the principal. BUSINESS_RULES.md section 12 already lets an admin set the weekly days off, and an admin runs attendance (N-18). Holidays were missing from that section by mistake. The question about days that are already marked, and the history row, are the same for both roles. This changes PR 28, and TEST-057 covers it.
+- **Paper for 80mm receipts:** paper of 71.5 to 85 mm with at least 71.9 mm that can be printed is accepted, because some printers call 80mm paper 72 mm. The real printer is tested in TASK-079.
+- **Rename and Remove** save at once, and ask for Save first if the page has unsaved ticks. Accepted.
+- **No "someone else changed this" check** for single settings, or for the one save right after a list could not be read again. Accepted for the first version, because only one copy of the app can run. It must be looked at again before the app is shared over a network.
+- Leaving holidays out of the attendance percentage belongs to the attendance tickets.
+- There are still 231 tests.
+
+### DEC-50: Notes from PR 26 and PR 27
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester and the Coders on TASK-024 and TASK-017 part 2.
+
+- **Main contact:** must have a phone number, when a student is admitted and after every edit. Otherwise saving is refused with "The main contact needs a phone number." Fee reminders and the unpaid list use this phone.
+- **TEST-064 is corrected.** It did not agree with RULE-36, which warns about a shared phone only when the first name is also the same. Twins with different first names are not duplicates. The app suggests them as brother and sister instead.
+- **Typed phone numbers:** dashes, dots and brackets are removed too, and 91 in front of 10 digits is removed even without the plus. Staff often paste numbers like this. The result must still be exactly 10 digits. RULE-36 now says so.
+- The three points above change PR 26. The Coder's other readings there are accepted, with the limits from BUG-090 and BUG-092.
+- **Locking while a Windows file or print box is open** is accepted. The app cannot see typing in those boxes. Nothing is lost, and the login or PIN brings the work back.
+- **The login on a real PC:** TASK-017 can be Done without it. The 8 steps are TEST-232, in TASK-051, and may not stay NOT TESTED there. They should be tried soon after PR 27 is merged, with a made-up school from `tools/TestSchool`. The Senior Developer prepares a test copy for the Product Owner.
+- The other choices in PR 27 are accepted: one password box with **Show**, only the school name on the login card for now, and the new words.
+- There are now 232 tests.
 
 ## Fee rules requested in the Batch 2 review
 

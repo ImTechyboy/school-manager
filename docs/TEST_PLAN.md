@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 231 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 232 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -11,7 +11,7 @@
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 102 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 45 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -81,7 +81,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | Meera Nair, 1215, Class 2 C | No Transport. Owes 2,200, 500, 300 |
 | Kabir Singh, 1163, Class 7 B | November and December unpaid, for the order of months |
 | Aarav, Diya and Vihaan Gupta | Three siblings, for the 2nd and 3rd child discounts. Aarav leaves in January |
-| Riya and Siya Das | Twins with the same birth date and phone, for duplicate warnings |
+| Riya and Siya Das | Twins with the same birth date and phone, for suggesting brothers and sisters |
 | Sana Ali, 1019 | Joined on 17 August |
 | Dev Patel, 1230 | Left on 15 December with money unpaid |
 | Imran Khan, 0988 | Cheque receipt that bounced after he paid the next month |
@@ -218,7 +218,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-063 | TASK-023 | Windows | Look at step 5 | The Recovery Key warning and the Windows password reminder are shown |
 | TEST-212 | TASK-023 | Auto | Check the Product Owner's test licence key with the app's real public key, for "School Manager Test School" and for another name | Only the right name is accepted |
 | TEST-213 | TASK-023 | Data | With no licence key, do every action built so far as the Principal | Only the ones RULE-16 allows work. The others give the exact message and save nothing |
-| TEST-064 | TASK-024 | Data | Admit twins with the same phone and birth date | A warning is returned, and saving is still allowed |
+| TEST-064 | TASK-024 | Data | Admit a child with the same parent's phone and first name as another. Then admit twins with the same phone and birth date, but different first names | The first gives a warning, and saving is still allowed. The twins give no duplicate warning, but are suggested as brother and sister |
 | TEST-065 | TASK-024 | Data | Use the same SRN/APAAR ID twice | Refused with a plain message |
 | TEST-066 | TASK-024 | Auto | Compare Hindi names typed in two Unicode forms | They match |
 | TEST-067 | TASK-025 | Data | Join in August with "from joining month", then "full year" | 8 months and 12 months of fees for an April school |
@@ -298,6 +298,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-192 | TASK-051 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
 | TEST-216 | TASK-051 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
 | TEST-221 | TASK-051 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged or renamed | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
+| TEST-232 | TASK-051 | Windows | With a made-up school, do the 8 steps for a real PC in the Handoff Report of PR 27: start and first login, start switches, a PC with no school, the idle lock, another user, the reset code with printing, another Windows user, and a search of the logs | Each step works as the report says, and no password, PIN or code is found |
 | TEST-020 | TASK-051 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-023 | TASK-051 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then press "Check after restart" before "Keep saving" after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
 | TEST-025 | TASK-051 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |

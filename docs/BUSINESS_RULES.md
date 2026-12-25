@@ -250,11 +250,11 @@ For each staff member and day, in this order:
 ## 7. Students and certificates
 
 ### RULE-17 and RULE-36: Student records
-- Required: name, date of birth, gender, admission date, class, and one parent's name and phone.
+- Required: name, date of birth, gender, admission date, class, and one parent's name and phone. The main contact must have a phone (DEC-50).
 - **Possible duplicate:** same name and date of birth, or same parent phone and first name, or same SRN/APAAR ID. Warn and let staff continue. The exception is the SRN/APAAR ID, which the database refuses twice.
 - Names are compared after removing extra spaces and ignoring capital letters.
 - Admission numbers come from the app and are never reused. When importing, the school's own numbers are kept.
-- Phone numbers are 10 digits after removing spaces, +91 and a leading 0.
+- Phone numbers are 10 digits after removing spaces, dashes, dots, brackets, +91 (or 91 in front of 10 digits) and a leading 0 (DEC-50).
 - Aadhaar numbers are not stored. **[NEW]**
 - Students are never deleted. One entered by mistake is marked LEFT with the reason "Entered by mistake".
 - **Import:** every row is checked first. The app shows the good rows and the problem rows with plain reasons. Nothing is saved until staff press Import, and then all good rows are saved together.
@@ -379,6 +379,8 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
+
+**Holidays** are kept in their own table (TBL-42), not in `app_setting`. They count as marked A: the principal or an admin can add, change and remove them (DEC-49).
 
 ## 13. Defaults
 
