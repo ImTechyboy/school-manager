@@ -42,6 +42,7 @@ internal static partial class StudentsCheck
         problems.AddRange(Discounts(themes, folder));
         problems.AddRange(Documents(themes, folder));
         problems.AddRange(Admissions(themes, folder));
+        problems.AddRange(CollectFees(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -918,7 +919,8 @@ internal static partial class StudentsCheck
                     .Where(one => (filter.Status is null || one.Status == filter.Status)
                         && (filter.ClassId is null || one.Place!.ClassId == filter.ClassId)
                         && (filter.SectionId is null || one.Place!.SectionId == filter.SectionId)
-                        && one.Student.FullName.Contains(filter.Text ?? "", StringComparison.OrdinalIgnoreCase))
+                        && (one.Student.FullName.Contains(filter.Text ?? "", StringComparison.OrdinalIgnoreCase)
+                            || one.AdmissionNo.Contains(filter.Text ?? "", StringComparison.Ordinal)))
                     .Select(one => new StudentRow(
                         one.Id, one.AdmissionNo, one.Student.FullName, one.Student.NameHindi, one.Place!.ClassName,
                         (int)one.Place.ClassId, one.Place.RollNo, one.Parents[0].Name, one.Parents[0].Phone, one.Status))

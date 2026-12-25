@@ -92,8 +92,6 @@ public sealed class MoneyBox : TextBox
 
     protected override void OnTextChanged(TextChangedEventArgs e)
     {
-        base.OnTextChanged(e);
-
         // Kept up to date while typing, so Ctrl+S reads what is on screen.
         _reading = true;
         SetCurrentValue(AmountProperty, IndianFormat.TryReadRupees(Text, out var amount) ? amount : Shown());
@@ -103,6 +101,9 @@ public sealed class MoneyBox : TextBox
         {
             Report(string.Empty);
         }
+
+        // Last, so that whoever listens already reads the new amount.
+        base.OnTextChanged(e);
     }
 
     // The current amount, if the text is still the way it was written.

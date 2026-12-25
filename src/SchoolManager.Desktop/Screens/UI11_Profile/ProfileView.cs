@@ -149,6 +149,8 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
     public event EventHandler? BackAsked;
 
+    public event EventHandler<long>? CollectAsked;
+
     /// <summary>The page's main button. Null for a role that may not edit students.</summary>
     public Button? EditButton { get; }
 
@@ -366,6 +368,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             "Fees" => new FeesTab(
                 student, _parts.Clock.Today, May(OptOutAction.Permission) && student.Status == StudentStatus.Active,
                 button => Open(button, new OptOutForm(_parts, _user, student)), UndoOptOutAsync,
+                StudentsPage.MayCollect(_user) ? () => CollectAsked?.Invoke(this, _studentId) : null,
                 _give is null ? null : new DiscountButtons(
                     _discounts,
                     May(CancelDiscountAction.Permission),

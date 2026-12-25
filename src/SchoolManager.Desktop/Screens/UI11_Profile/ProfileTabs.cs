@@ -180,17 +180,30 @@ internal sealed record DiscountButtons(
 internal sealed class FeesTab : UserControl
 {
     /// <param name="mayOptOut">Only the principal (DEC-61).</param>
+    /// <param name="collect">Null for a role that may not take fees (DEC-71).</param>
     /// <param name="manual">Null for a role that may not give discounts.</param>
     public FeesTab(
         StudentProfile student, DateOnly today, bool mayOptOut, Action<Button> optOut, Func<StudentOptOut, Task> undo,
-        DiscountButtons? manual)
+        Action? collect, DiscountButtons? manual)
     {
         Focusable = false;
         var money = student.Money!;
         var page = new StackPanel();
-        page.Children.Add(FormParts.Text(
+        var due = FormParts.Text(
             $"Due up to today: {Sum(money, fee => fee.DueOn <= today)}   ·   Due later: {Sum(money, fee => fee.DueOn > today)}",
-            "SectionTitle", 12));
+            "SectionTitle");
+        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+
+        if (collect is not null)
+        {
+            var take = FormParts.Button("Collect fee", "SecondButton", collect);
+            take.Name = "CollectFee";
+            DockPanel.SetDock(take, Dock.Right);
+            top.Children.Add(take);
+        }
+
+        top.Children.Add(due);
+        page.Children.Add(top);
 
         var fees = new PagedRows<FeeLine>(money.Fees.Select(fee => new FeeLine(fee, today)))
             .SortBy(nameof(FeeLine.Type), line => line.Type)

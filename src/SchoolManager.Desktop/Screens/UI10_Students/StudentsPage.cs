@@ -37,6 +37,7 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         List = new StudentListView(parts, user);
         List.ProfileAsked += (_, id) => OpenProfile(id);
         List.AdmissionAsked += (_, _) => OpenAdmission();
+        List.CollectAsked += OnCollectAsked;
         Content = List;
         PageRoom.Fill(this);
     }
@@ -59,6 +60,13 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
 
     public event EventHandler? MainButtonChanged;
 
+    /// <summary>Collect fee was pressed for this student (UI-14).</summary>
+    public event EventHandler<long>? CollectAsked;
+
+    /// <summary>DEC-71: only those who take fees see the button.</summary>
+    internal static bool MayCollect(CurrentUser user) =>
+        RolePermissions.For(user.Role, CollectFeeAction.Permission) == Grant.Yes;
+
     // An admission can wait behind the profile of a possible duplicate.
     public bool HasUnsavedWork => Profile?.HasUnsavedWork == true || _admission?.HasUnsavedWork == true;
 
@@ -68,11 +76,14 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private void OnCollectAsked(object? sender, long studentId) => CollectAsked?.Invoke(this, studentId);
+
     private void OpenProfile(long studentId)
     {
         var profile = _admission is null
             ? new ProfileView(_parts, _user, studentId)
             : new ProfileView(_parts, _user, studentId, "Back to new admission");
+        profile.CollectAsked += OnCollectAsked;
         profile.BackAsked += async (_, _) =>
         {
             if (_admission is { } waiting)
@@ -91,6 +102,7 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
     {
         var admission = _admission = new AdmissionView(_parts, _user);
         admission.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        admission.CollectAsked += OnCollectAsked;
         admission.DuplicateAsked += (_, id) => OpenProfile(id);
         admission.ProfileAsked += (_, id) =>
         {

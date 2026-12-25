@@ -99,6 +99,8 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
     /// <summary>The user wants to see the student who was just admitted.</summary>
     public event EventHandler<long>? ProfileAsked;
 
+    public event EventHandler<long>? CollectAsked;
+
     public event EventHandler? MainButtonChanged;
 
     /// <summary>Null once the student is saved.</summary>
@@ -458,10 +460,14 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
         FormParts.Facts(done, ("Admission number", admissionNo));
         var open = FormParts.Button("Open profile", "MainButton", () => ProfileAsked?.Invoke(this, id));
         open.Name = "OpenAdmitted";
+        var collect = FormParts.Button("Collect fee", "SecondButton", () => CollectAsked?.Invoke(this, id));
+        collect.Name = "CollectFee";
+        collect.Margin = new Thickness(8, 0, 0, 0);
+        collect.Visibility = StudentsPage.MayCollect(_user) ? Visibility.Visible : Visibility.Collapsed;
         var another = FormParts.Button("Add another", "SecondButton", async () => await AgainAsync());
         another.Name = "AddAnother";
         another.Margin = new Thickness(8, 0, 0, 0);
-        var buttons = FormParts.Row(open, another);
+        var buttons = FormParts.Row(open, collect, another);
         buttons.Margin = new Thickness(0, 8, 0, 0);
         done.Children.Add(buttons);
         var card = FormParts.Card("The student and the fees are saved", done);
