@@ -401,7 +401,7 @@ public sealed partial class ReceiptRepository(DbConnectionFactory connections, I
             ? new StudentSnapshot(row.Name, row.Hindi, row.AdmissionNo, row.Class, row.Parent)
             : null;
 
-    private static SchoolSnapshot? School(UnitOfWork unit) =>
+    internal static SchoolSnapshot? School(UnitOfWork unit) =>
         Query<(string Name, string? Hindi, string Address, string? AddressHindi, string Phone, string? Registration,
             string? Gstin, long? Logo, string Signature)>(
             unit,

@@ -19,6 +19,7 @@ using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
+using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI41_Backup;
@@ -588,6 +589,16 @@ public partial class App : System.Windows.Application
                 return receipts;
             }),
             new FeesTab("Cheques", () => new ChequesView(new ReceiptRepository(database, clock), user)),
+            new FeesTab("Unpaid fees", () =>
+            {
+                var unpaid = UnpaidScreen(database, user, clock);
+                unpaid.CollectAsked += (_, id) =>
+                {
+                    student = id;
+                    page.Open(CollectTab);
+                };
+                return unpaid;
+            }),
         ]);
         return page;
     }
@@ -601,6 +612,13 @@ public partial class App : System.Windows.Application
                 error => _log?.Problem(error)),
             user);
     }
+
+    private static UnpaidView UnpaidScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
+        new(
+            new UnpaidParts(
+                new StudentRepository(database, clock), new ReminderSlipsPrinter(new PrinterService()), new PhoneListFile(),
+                new PcSettingsFile(PcFile)),
+            user);
 
     private CollectFeeView CollectScreen(DbConnectionFactory database, CurrentUser user, IClock clock, long? student) =>
         new(

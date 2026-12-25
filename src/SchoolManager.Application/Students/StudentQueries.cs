@@ -57,6 +57,7 @@ public enum FeeStatus
 }
 
 /// <summary>One amount the student owes, or owed (TBL-30).</summary>
+/// <param name="Id">0 for a late fine that is not saved yet (RULE-25).</param>
 /// <param name="Net">What has to be paid, after discounts and with GST.</param>
 /// <param name="Discount">Sibling and other discounts together.</param>
 /// <param name="CancelReason">Null unless the fee is cancelled.</param>
