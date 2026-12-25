@@ -902,17 +902,20 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-021
 - **Objective:** Let the school set what each class pays and when.
-- **Spec References:** UI-20, REQ-25, RULE-02, RULE-24, TBL-25, TBL-26, TBL-27, TBL-29
+- **Spec References:** DEC-52, UI-20, REQ-25, RULE-02, RULE-24, TBL-25, TBL-26, TBL-27, TBL-29
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/FeeSetupActions.cs
 - src/SchoolManager.Domain/Fees/FeeSchedule.cs
 - src/SchoolManager.Desktop/Screens/UI20_FeeSetup
+- src/SchoolManager.Desktop/Screens/UI42_Settings/ (CalendarSection only)
+- tools/Gallery/
 
 **Detailed Implementation Instructions**
 1. Build the four tabs of UI-20, with the priority order, the class grid, copying, sibling discounts and the late fine.
 2. `FeeSchedule` makes due dates for monthly, term and once-only fees. A due day of 31 becomes the last day of a short month.
 3. Before saving a change, count the unbilled fees it affects and show that number.
+4. On the Calendar page, switch the holiday boxes off while **Add holiday** or **Save holiday** runs, with a Gallery check (DEC-52).
 
 **DO NOT Touch / Out of Scope**
 - Do not create or change students' fees here.
