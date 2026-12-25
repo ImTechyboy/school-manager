@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-48 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-49 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -534,6 +534,16 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester. PR 2
 
 - **BUG-115** (one missing test for the problem report) and **BUG-117** (the keyboard loses its place after a report is made) go in TASK-021 part 2, with the test and the fix in the QA verdict on PR 25.
 - The general rule from BUG-117, for every page: when the app switches off the button that has the keyboard, it puts the keyboard on the next sensible box or button when the work ends.
+- There are still 231 tests.
+
+### DEC-49: Holidays, and the other choices in PR 28
+Decided by the Senior Developer, 25 December 2026, answering the Coder on TASK-021 part 2.
+
+- **Holidays:** an admin can add, change and remove them, like the principal. BUSINESS_RULES.md section 12 already lets an admin set the weekly days off, and an admin runs attendance (N-18). Holidays were missing from that section by mistake. The question about days that are already marked, and the history row, are the same for both roles. This changes PR 28, and TEST-057 covers it.
+- **Paper for 80mm receipts:** paper of 71.5 to 85 mm with at least 71.9 mm that can be printed is accepted, because some printers call 80mm paper 72 mm. The real printer is tested in TASK-079.
+- **Rename and Remove** save at once, and ask for Save first if the page has unsaved ticks. Accepted.
+- **No "someone else changed this" check** for single settings, or for the one save right after a list could not be read again. Accepted for the first version, because only one copy of the app can run. It must be looked at again before the app is shared over a network.
+- Leaving holidays out of the attendance percentage belongs to the attendance tickets.
 - There are still 231 tests.
 
 ## Fee rules requested in the Batch 2 review

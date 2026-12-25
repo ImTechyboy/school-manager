@@ -380,6 +380,8 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
 
+**Holidays** are kept in their own table (TBL-42), not in `app_setting`. They count as marked A: the principal or an admin can add, change and remove them (DEC-49).
+
 ## 13. Defaults
 
 All 18 are confirmed for now (DEC-12). The Product Owner may still change any of them before Stage 1 starts.

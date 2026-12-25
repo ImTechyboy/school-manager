@@ -79,7 +79,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
-| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing |
+| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing (part 1 of 2 merged) |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Doing |
@@ -857,7 +857,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-020, TASK-005, TASK-006
 - **Objective:** Build the settings frame and the general sections.
-- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, DEC-48, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, DEC-48, DEC-49, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI42_Settings/
@@ -887,7 +887,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Fee settings have their own ticket. The real receipts are in TASK-031.
 
 **Acceptance Criteria**
-- [ ] An admin can change only the settings marked A.
+- [ ] An admin can change only the settings marked A, and holidays (DEC-49).
 - [ ] "Print a test page" works for A4 and 80mm. Until an 80mm printer is bought, the 80mm part is proved with a stand-in for the printer, and the Handoff Report says so.
 
 **Edge Cases to Handle**
