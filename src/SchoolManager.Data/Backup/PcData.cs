@@ -59,7 +59,12 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         }
     }
 
-    public Result<bool> UndoUnfinishedRestore() => DailyData.Undo(Reader(currentKey: null));
+    // A folder that may not be read is said to be just that. It is not known to hold a restore, and one
+    // that does is undone at the next start that can read it (BUG-091).
+    public Result<bool> UndoUnfinishedRestore() => DataFolderCanBeRead()
+        ? DailyData.Undo(Reader(currentKey: null))
+        : Result.Failure<bool>(new AppError(
+            AppErrorKind.Outside, new DatabaseException(DatabaseProblem.CouldNotOpen).Message));
 
     public Result QuickCheck()
     {
