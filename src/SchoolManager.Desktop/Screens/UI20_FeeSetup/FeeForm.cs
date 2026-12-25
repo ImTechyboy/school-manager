@@ -57,7 +57,7 @@ public abstract class FeeForm : SettingsSection
                 return null;
             }
 
-            saved = await save(waiting.Unbilled);
+            saved = await save(waiting.Affected);
         }
 
         return saved;

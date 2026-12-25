@@ -26,6 +26,7 @@ public sealed class StudentRepositoryTests : IDisposable
     public StudentRepositoryTests()
     {
         _pc.Execute("UPDATE academic_year SET is_current = 1, start_date = '2026-04-01', end_date = '2027-03-31';");
+        _pc.Execute("UPDATE app_setting SET value = '2026-04-01' WHERE key = 'fees.start_date';");
         _pc.Execute(
             """
             INSERT INTO class_section (academic_year_id, class_level_id, name, created_at, created_by)

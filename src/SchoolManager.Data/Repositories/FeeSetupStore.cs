@@ -10,21 +10,15 @@ using SchoolManager.Domain.Fees;
 namespace SchoolManager.Data.Repositories;
 
 /// <summary>
-/// Fee types, class amounts and the sibling discount (TBL-25, 26, 27 and 29). It never changes a
-/// student's fees: it only counts the ones a change affects.
+/// Fee types, class amounts and the sibling discount (TBL-25, 26, 27 and 29). A change saves the
+/// students' unbilled fees in the same transaction, through <see cref="ChargeRepository"/>.
 /// </summary>
 public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock) : IFeeSetupStore
 {
     private const string NoYear = "The school year is not set up yet.";
     private const string Dates = "yyyy-MM-dd";
 
-    // Billed means that the due date has come, or that money was paid (RULE-24). The view leaves out
-    // cancelled fees.
-    private const string Unbilled =
-        """
-        SELECT count(*) FROM charge c JOIN v_charge_balance b ON b.charge_id = c.id
-        WHERE c.source IN ('PLAN', 'TRANSPORT') AND c.due_date > @today AND b.paid_paise <= 0
-        """;
+    private const string Unbilled = $"SELECT count(*) FROM charge c WHERE {ChargeRepository.Unbilled}";
 
     private static readonly (FeeKind Kind, string Text)[] Kinds =
     [
@@ -87,10 +81,14 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
             }
 
             // A new name or place changes no fee. GST and the sibling discount do.
-            var affected = given
-                .Where(type => old[type.Id!.Value] is var was
-                    && (was.GstBasisPoints != type.GstBasisPoints || was.SiblingDiscount != type.SiblingDiscount))
-                .Sum(type => Count(unit, $"{Unbilled} AND c.fee_head_id = @Id;", new { today = Today(), type.Id }));
+            var taxed = Fees(given.Where(type => old[type.Id!.Value].GstBasisPoints != type.GstBasisPoints));
+
+            // TASK-026 gives these their new discount. Until then they are only counted.
+            var discounted = Fees(given.Where(type => old[type.Id!.Value].SiblingDiscount != type.SiblingDiscount));
+            long affected = taxed.Concat(discounted).DistinctBy(fee => fee.Id).Count();
+
+            List<ChargeRepository.UnbilledFee> Fees(IEnumerable<FeeType> changed) =>
+                ChargeRepository.UnbilledOf(unit, clock, [], changed.Select(type => type.Id!.Value).ToList());
 
             if (affected > 0 && agreedTo != affected)
             {
@@ -98,6 +96,8 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
             }
 
             WriteTypes(unit, user, before, types);
+            ChargeRepository.Change(
+                unit, clock, user, taxed, new Dictionary<long, (DateOnly, Money)>(), "GST rate changed");
             work.Commit();
             return Result.Success(new FeeSave(true, affected));
         });
@@ -312,21 +312,14 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
                 if (DayAfter(row, dues) != NewDay(plan, year.Start))
                 {
                     return Refuse(
-                        $"The due day of {fee} cannot be changed to {plan.Timing.DueDay} now: {ClassName(unit, plan.Key)} has no later due date that can move to it.");
+                        $"The due day of {fee} cannot be changed to {plan.Timing.DueDay} now: {ClassName(unit, plan.Key)} has no later due date that can move to it.{Instead(row, dues, plan)}");
                 }
 
                 edits.Add(new Edit(row, plan, dues));
             }
 
-            var affected = Count(
-                unit,
-                $"{Unbilled} AND c.fee_plan_due_id IN @dues;",
-                new { today = Today(), dues = edits.SelectMany(edit => edit.Dues ?? []).Select(due => due.Id) });
-
-            if (affected > 0 && agreedTo != affected)
-            {
-                return Result.Success(new FeeSave(false, affected));
-            }
+            var dates = edits.SelectMany(edit => edit.Dues ?? []).ToDictionary(due => due.Id, due => (due.On, due.Amount));
+            var unbilled = ChargeRepository.UnbilledOf(unit, clock, dates.Keys, []);
 
             foreach (var row in removed)
             {
@@ -344,8 +337,26 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
                 ChangePlan(unit, user, year.Start, edit);
             }
 
+            ChargeRepository.Change(unit, clock, user, unbilled, dates, "Class amounts changed");
+            var classes = added.Concat(edits.Select(edit => edit.Plan)).Select(plan => plan.Key.ClassId).ToHashSet();
+            var made = ChargeRepository.Make(unit, clock, user, classes);
+
+            if (!made.IsSuccess)
+            {
+                return Result.Failure<FeeSave>(made.Error!);
+            }
+
+            // Everything is done before asking, so the numbers shown are the numbers saved (DEC-60).
+            // Without a yes, nothing is committed.
+            var save = new FeeSave(true, unbilled.Count, made.Value.Made);
+
+            if (save.Affected > 0 && agreedTo != save.Affected)
+            {
+                return Result.Success(save with { Saved = false });
+            }
+
             work.Commit();
-            return Result.Success(new FeeSave(true, affected));
+            return Result.Success(save);
         });
     }
 
@@ -392,6 +403,16 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
     private static int DayAfter(PlanRow row, List<DueRow> changed) => FeeSchedule.Read(
         row.Plan.Timing.Frequency,
         row.Dues.Select(due => changed.Find(other => other.Id == due.Id)?.On ?? due.On).ToList()).DueDay;
+
+    // Day 31 may be out of reach only because the last month left is shorter (DEC-60).
+    private static string Instead(PlanRow row, List<DueRow> changed, FeePlan plan)
+    {
+        var last = changed.Find(due => due.Id == row.Dues[^1].Id)?.On ?? row.Dues[^1].On;
+
+        return last.Day < plan.Timing.DueDay && last.Day == DateTime.DaysInMonth(last.Year, last.Month)
+            ? string.Create(CultureInfo.InvariantCulture, $" Enter {last.Day} instead.")
+            : string.Empty;
+    }
 
     private static int NewDay(FeePlan plan, DateOnly yearStart) => FeeSchedule.Read(
         plan.Timing.Frequency, FeeSchedule.Make(yearStart, plan.Timing).Select(due => due.DueOn).ToList()).DueDay;
