@@ -165,7 +165,7 @@ internal static class SettingsCheck
         var school = new School { FailClasses = true };
         var (window, page) = Open(themes, school, 1366, 720);
         var classes = Shown<ClassesSection>(page);
-        Until(() => Words(classes).Count > 0 && classes.IsLoaded);
+        Until(() => Words(classes).Contains("The data is busy. Please try again."));
         window.UpdateLayout();
         ShellCheck.Click(classes.SaveButton);
         ShellCheck.Pump();
@@ -228,7 +228,8 @@ internal static class SettingsCheck
         }
 
         ShellCheck.Click(classes.SaveButton);
-        Until(() => school.SavedClasses is not null);
+        // The window is closed only once the save has been read back, or it would ask and wait.
+        Until(() => school.SavedClasses is not null && !classes.HasUnsavedWork);
 
         if (school.SavedClasses is not { NewSections: [{ Name: "C" }] })
         {
