@@ -17,7 +17,7 @@ public sealed class SampleReceiptThermal : IDocument
     public const int Dots = 576;
 
     // Half a dot more than 576, because QuestPDF drops the part of a dot when it draws.
-    private const float WidthInPoints = (Dots + 0.5f) * 72 / DotsPerInch;
+    internal const float WidthInPoints = (Dots + 0.5f) * 72 / DotsPerInch;
 
     // The most that fits between the 10 mm margins of an A4 page: 277 mm.
     private const int DotsOnA4 = 277 * DotsPerInch * 10 / 254;
@@ -61,9 +61,10 @@ public sealed class SampleReceiptThermal : IDocument
     /// The same picture at true size on A4, for use until a thermal printer is bought. Print it
     /// with <see cref="IPrinterService.Print"/>. A very long receipt continues on a second page.
     /// </summary>
-    public IDocument OnA4()
+    public IDocument OnA4() => OnA4(Draw());
+
+    internal static IDocument OnA4(BlackWhite picture)
     {
-        var picture = Draw();
         var pieces = picture.Pieces(DotsOnA4).Select(p => (Png: picture.ToPng(DotsPerInch, p.First, p.Rows), p.Rows)).ToArray();
 
         return Document.Create(document =>

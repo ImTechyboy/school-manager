@@ -16,8 +16,9 @@ public sealed class BlackWhite
     // One byte for each dot, 0 or 255, row after row.
     private readonly byte[] _dots;
 
-    private BlackWhite(int width, int height, byte[] dots)
+    private BlackWhite(int width, int height, byte[] dots, int unclear)
     {
+        UnclearDots = unclear;
         Width = width;
         Height = height;
         _dots = dots;
@@ -26,6 +27,9 @@ public sealed class BlackWhite
     public int Width { get; }
 
     public int Height { get; }
+
+    /// <summary>How many dots were grey or coloured before they became black or white.</summary>
+    internal int UnclearDots { get; }
 
     /// <summary>Reads an 8-bit colour PNG, which is what QuestPDF makes.</summary>
     public static BlackWhite From(byte[] png)
@@ -64,6 +68,7 @@ public sealed class BlackWhite
         var line = new byte[stride];
         var above = new byte[stride];
         var dots = new byte[width * height];
+        var unclear = 0;
 
         for (var y = 0; y < height; y++)
         {
@@ -76,13 +81,15 @@ public sealed class BlackWhite
                 var at = x * channels;
                 // How bright the eye finds the colour.
                 var shade = ((299 * line[at]) + (587 * line[at + 1]) + (114 * line[at + 2])) / 1000;
+                var (least, most) = (Math.Min(line[at], Math.Min(line[at + 1], line[at + 2])), Math.Max(line[at], Math.Max(line[at + 1], line[at + 2])));
+                unclear += most - least > 48 || shade is >= 64 and < 192 ? 1 : 0;
                 dots[(y * width) + x] = shade < Limit ? (byte)0 : (byte)255;
             }
 
             (line, above) = (above, line);
         }
 
-        return new(width, height, dots);
+        return new(width, height, dots, unclear);
     }
 
     public bool IsWhiteRow(int y) => !_dots.AsSpan(y * Width, Width).Contains((byte)0);

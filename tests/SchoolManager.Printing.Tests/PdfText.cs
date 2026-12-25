@@ -11,7 +11,10 @@ namespace SchoolManager.Printing.Tests;
 /// </summary>
 internal static partial class PdfText
 {
-    public static string Read(byte[] pdf)
+    public static string Read(byte[] pdf) => string.Concat(Pages(pdf));
+
+    /// <summary>The words of each page, for the pages that have any.</summary>
+    public static IReadOnlyList<string> Pages(byte[] pdf)
     {
         // Latin1 keeps one character for each byte.
         var text = Encoding.Latin1.GetString(pdf);
@@ -28,11 +31,12 @@ internal static partial class PdfText
             }
         }
 
-        var words = new StringBuilder();
+        var pages = new List<string>();
 
         foreach (var content in objects.Values.Where(o => o.Contains("stream", StringComparison.Ordinal)).Select(Stream))
         {
             Dictionary<int, string>? letters = null;
+            var words = new StringBuilder();
 
             foreach (Match step in TextStep().Matches(content))
             {
@@ -51,9 +55,14 @@ internal static partial class PdfText
                     }
                 }
             }
+
+            if (words.Length > 0)
+            {
+                pages.Add(words.ToString().Replace("\0", "", StringComparison.Ordinal));
+            }
         }
 
-        return words.ToString().Replace("\0", "", StringComparison.Ordinal);
+        return pages;
     }
 
     private static string Stream(string body)
