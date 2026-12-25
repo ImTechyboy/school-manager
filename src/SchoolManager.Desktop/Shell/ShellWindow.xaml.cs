@@ -115,6 +115,16 @@ public partial class ShellWindow : Window
         Close();
     }
 
+    /// <summary>
+    /// While a restore replaces the data, nothing here may read or save it: no backup, no lock and
+    /// no closing. After a restore that failed and changed nothing, all of it goes on.
+    /// </summary>
+    public void HoldStill(bool hold)
+    {
+        _closing = hold;
+        _timer.IsEnabled = !hold;
+    }
+
     public bool IsMenuOpen => Over.Visibility == Visibility.Visible;
 
     private bool Narrow => (Root.ActualWidth > 0 ? Root.ActualWidth : Width) < NarrowBelow;

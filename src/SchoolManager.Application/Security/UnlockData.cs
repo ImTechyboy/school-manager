@@ -55,7 +55,7 @@ public sealed record UnlockReport(UnlockState State, string? Message)
     public bool MayOfferRestore => State is UnlockState.DataDamaged or UnlockState.CannotCheck;
 }
 
-/// <summary>The four cases of DEC-41. TASK-017 part 2 shows the box, and TASK-047 adds the restore.</summary>
+/// <summary>The four cases of DEC-41. UI-01 shows the box, and then offers the restore.</summary>
 public sealed class UnlockData(IUnlockSteps steps)
 {
     public const string WrongAnswer = "That password or Recovery Key is not right.";
@@ -64,7 +64,26 @@ public sealed class UnlockData(IUnlockSteps steps)
         "The saved key could not be read. Close other programs that may be using it, then try again. "
         + "If this keeps happening, ask your computer person to check that you are allowed to open it.";
 
+    private UnlockState? _last;
+
     public UnlockReport Unlock(string answer)
+    {
+        var report = Check(answer);
+        _last = report.State;
+        return report;
+    }
+
+    /// <summary>
+    /// Looks again, just before a restore, whether the last answer still allows it (DEC-36, DEC-41).
+    /// </summary>
+    public bool MayStillRestore() => _last switch
+    {
+        UnlockState.DataDamaged => steps.Open().Result == OpenCheck.Damaged,
+        UnlockState.CannotCheck => steps.Try(string.Empty) == SecretCheck.CannotCheck,
+        _ => false,
+    };
+
+    private UnlockReport Check(string answer)
     {
         switch (steps.Try(answer ?? ""))
         {

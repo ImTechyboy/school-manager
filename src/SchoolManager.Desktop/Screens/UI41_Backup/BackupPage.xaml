@@ -1,0 +1,58 @@
+<UserControl x:Class="SchoolManager.Desktop.Screens.UI41_Backup.BackupPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+             Focusable="False">
+    <StackPanel>
+        <common:MessageBar x:Name="Done" Kind="Success" Margin="0,0,0,8" />
+        <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,8" />
+
+        <Border Padding="16" CornerRadius="8" BorderThickness="1" Background="{DynamicResource Surface}"
+                BorderBrush="{DynamicResource Line}" Margin="0,0,0,12">
+            <StackPanel>
+                <UniformGrid Columns="3">
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Style="{DynamicResource Label}" Text="Last backup" />
+                        <TextBlock x:Name="Last" Style="{DynamicResource Body}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Style="{DynamicResource Label}" Text="Next backup" />
+                        <TextBlock x:Name="Next" Style="{DynamicResource Body}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Style="{DynamicResource Label}" Text="Last USB copy" />
+                        <TextBlock x:Name="LastUsb" Style="{DynamicResource Body}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </UniformGrid>
+                <TextBlock Style="{DynamicResource Label}" TextWrapping="Wrap" Margin="0,12,0,0"
+                           Text="Keep a Windows login password switched on for this PC. Without it, a stolen PC can be opened." />
+            </StackPanel>
+        </Border>
+
+        <WrapPanel x:Name="Buttons" Margin="0,0,0,4">
+            <Button x:Name="Usb" Style="{DynamicResource SecondButton}" Content="Copy to USB" Margin="0,0,12,8" />
+            <Button x:Name="Restore" Style="{DynamicResource SecondButton}" Content="Restore" Margin="0,0,12,8" />
+            <Button x:Name="History" Style="{DynamicResource SecondButton}" Content="Check history" Margin="0,0,12,8" />
+            <Button x:Name="NewKey" Style="{DynamicResource SecondButton}" Content="New Recovery Key" Margin="0,0,0,8" />
+        </WrapPanel>
+
+        <StackPanel x:Name="Working" Visibility="Collapsed" Margin="0,0,0,12">
+            <TextBlock x:Name="Doing" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <ProgressBar IsIndeterminate="True" Height="4" BorderThickness="0"
+                         Foreground="{DynamicResource Primary}" Background="{DynamicResource SurfaceAlt}" />
+        </StackPanel>
+
+        <TextBlock Style="{DynamicResource SectionTitle}" Text="Backups on this PC" Margin="0,0,0,8" />
+        <TextBlock x:Name="NoBackups" Style="{DynamicResource Body}" TextWrapping="Wrap" Visibility="Collapsed" />
+        <common:ListTable x:Name="List" MaxHeight="380" AutomationProperties.Name="Backups on this PC">
+            <common:ListTable.Columns>
+                <DataGridTextColumn Header="Made" Binding="{Binding Made}" SortMemberPath="MadeAt" Width="2*"
+                                    ElementStyle="{DynamicResource CellText}" />
+                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" SortMemberPath="Kind" Width="2*"
+                                    ElementStyle="{DynamicResource CellText}" />
+                <DataGridTextColumn Header="Size" Binding="{Binding Size}" SortMemberPath="SizeBytes" Width="*"
+                                    ElementStyle="{DynamicResource CellNumber}" HeaderStyle="{DynamicResource NumberHeading}" />
+            </common:ListTable.Columns>
+        </common:ListTable>
+    </StackPanel>
+</UserControl>
