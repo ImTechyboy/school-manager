@@ -392,6 +392,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Who:** P and AC. **Pattern:** Drawer from the student's Fees tab.
 - **Fields:** fee type, percentage or rupees, from month, to month, reason. It shows the new amount and "₹1,500 of ₹2,000 limit used".
 - **Over the limit:** the principal's approval box opens.
+- **On the Fees tab,** each discount has **End discount** (P, AC) and **Cancel discount** (P). Both ask for a reason and show what the student will owe (DEC-67).
 
 #### UI-20 Fee setup
 - **Who:** P edits, AC views. **Tabs:** Fee types (drag or use the arrows to set priority), Class amounts, Sibling discount, Late fine, Other rules.

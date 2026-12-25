@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 241 tests, in 4 stages.
+**Size:** 79 tickets and 242 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 161 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 162 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -1040,11 +1040,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025
 - **Objective:** Work out sibling and manual discounts, and hold accountants to their limit.
-- **Spec References:** DEC-60, DEC-63, DEC-64, UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
+- **Spec References:** DEC-60, DEC-63, DEC-64, DEC-66, DEC-67, UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Fees/Discounts.cs
-- src/SchoolManager.Application/Fees/AddDiscountAction.cs, SiblingDiscountAction.cs
+- src/SchoolManager.Application/Fees/AddDiscountAction.cs, EndDiscountAction.cs
 - src/SchoolManager.Desktop/Screens/UI19_Discounts
 - src/SchoolManager.Data/Repositories/FeeSetupStore.cs (the sibling discount count only)
 
@@ -1056,6 +1056,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 5. When the sibling percentages change, count and change the unbilled fees with the same code, in one transaction (DEC-60). Include younger children who keep the discount after the oldest has left.
 6. When an unbilled fee changes, work out its discounts again on the new amount. A rupee discount is never more than what is left (DEC-63).
 7. Add the test for GST after a discount when an amount changes, number 5 of BUG-151 on PR 33 (DEC-64).
+8. Add `EndDiscountAction` with the two ways of DEC-67. Its buttons come in TASK-040.
 
 **DO NOT Touch / Out of Scope**
 - Never change a billed fee through the sibling rule.
@@ -1067,7 +1068,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - 100% discount, a rupee discount larger than what is left, GST on a discounted fee, and two accountants saving at once.
 
-**Required Tests / Verification for Tester Agent:** TEST-070, TEST-071, TEST-072
+**Required Tests / Verification for Tester Agent:** TEST-070, TEST-071, TEST-072, TEST-242
 
 ### TASK-027 — Late fines
 
@@ -1436,7 +1437,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025, TASK-015
 - **Objective:** Let staff find a student and see everything they are allowed to see.
-- **Spec References:** DEC-61, DEC-64, UI-10, UI-11, REQ-19, REQ-23, RULE-24, RULE-36
+- **Spec References:** DEC-61, DEC-64, DEC-67, UI-10, UI-11, REQ-19, REQ-23, RULE-24, RULE-36
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI10_Students, UI11_Profile
@@ -1445,7 +1446,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build the list, the drawer, and the Details, Fees, Documents and History tabs. Later tickets fill the other tabs.
 2. Add Edit, Change section, Mark as left and Opt out of a fee. Only the principal can opt a student out or undo it, and undoing follows DEC-64. A change of class follows DEC-61 and DEC-64.
-3. Mark as left shows unpaid fees first, and cancels later fees by RULE-24.
+3. On the Fees tab, open the drawer of UI-19 with **Add discount**, and give each discount **End discount** and **Cancel discount** (DEC-67). This part needs TASK-026 to be merged first.
+4. Mark as left shows unpaid fees first, and cancels later fees by RULE-24.
 
 **DO NOT Touch / Out of Scope**
 - Attendance, Results and Certificates tabs show "Coming in a later stage" and are hidden from schools.

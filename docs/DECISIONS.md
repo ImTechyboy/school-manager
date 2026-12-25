@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-66 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-67 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -714,6 +714,18 @@ Decided by the Senior Developer, 25 December 2026.
 - **After a whole fine is removed,** a daily fine goes on growing from the next day while the fees are unpaid (RULE-25).
 - **If a discount takes off the last unpaid part,** the fine stops at the day of the last payment.
 - There are now 241 tests, with TEST-241.
+
+### DEC-67: Ending a discount, and choices in PR 35
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's questions.
+
+- **A discount can be ended,** because a wrong one could not be put right before. RULE-03 already says that a cancelled adjustment no longer counts towards the limit. A reason is always needed, and it goes to the history. There are two ways:
+  - **End discount** (principal and accountant): it stops for unbilled fees. Billed fees keep it.
+  - **Cancel discount** (principal only), for a discount given by mistake: it is also taken off billed fees that are not fully paid. A fully paid fee is never opened again.
+- What is taken off no longer counts towards the accountant's limit. The fees are worked out again by RULE-02, and late fines follow RULE-25.
+- TASK-026 builds the action in PR 35, with TEST-242. TASK-040 puts the two buttons on the student's Fees tab, beside each discount.
+- **A percentage discount that grows with its fee** needs no new approval. The principal made the fee larger, and the discount counts towards the limit for the next one.
+- The other choices in the hand-over note of PR 35 are accepted.
+- There are now 242 tests.
 
 ## Fee rules requested in the Batch 2 review
 
