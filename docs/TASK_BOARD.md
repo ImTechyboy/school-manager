@@ -80,10 +80,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Done |
-| TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | Doing |
+| TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | Done |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
-| TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
+| TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | Doing |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
 | TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
@@ -1005,11 +1005,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-024
 - **Objective:** Turn the fee plan into what each student owes.
-- **Spec References:** DEC-32, DEC-53, DEC-54, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
+- **Spec References:** DEC-32, DEC-53, DEC-54, DEC-60, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CreateChargesAction.cs, UpdateUnbilledCharges.cs, PreviousDuesAction.cs, OptOutAction.cs
-- src/SchoolManager.Data/Repositories/ChargeRepository.cs
+- src/SchoolManager.Data/Repositories/ChargeRepository.cs, FeeSetupStore.cs
+- src/SchoolManager.Application/Fees/FeeSetupActions.cs
+- tests/SchoolManager.Data.Tests/FeeSetupStoreTests.cs
 
 **Detailed Implementation Instructions**
 1. Follow RULE-24 for new students, mid-year joiners, new-only fees, opt-outs and students who leave.
@@ -1017,6 +1019,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. Save previous dues as in RULE-26, and never create any other fee due before `fees.start_date`. If that setting is empty, refuse with "Finish setup first." and create nothing.
 4. For a late joiner, use the joining day when the plan's due date is earlier (RULE-24).
 5. Running it twice must not create anything twice.
+6. Count and change the unbilled fees of a plan with the same code (DEC-60).
+7. Fix BUG-104 as in DEC-60, with the test in the last QA verdict on PR 30. Move the comment `// TEST-060` back above its own test.
 
 **DO NOT Touch / Out of Scope**
 - No discounts or fines. No transport fees until Stage 3.
@@ -1034,18 +1038,20 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025
 - **Objective:** Work out sibling and manual discounts, and hold accountants to their limit.
-- **Spec References:** UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
+- **Spec References:** DEC-60, UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Fees/Discounts.cs
 - src/SchoolManager.Application/Fees/AddDiscountAction.cs, SiblingDiscountAction.cs
 - src/SchoolManager.Desktop/Screens/UI19_Discounts
+- src/SchoolManager.Data/Repositories/FeeSetupStore.cs (the sibling discount count only)
 
 **Detailed Implementation Instructions**
 1. Follow the four steps of RULE-02 in order, rounding each one.
 2. Order brothers and sisters by birth date, then admission number.
 3. Check the yearly limit inside the same transaction as the save. Over the limit, use `ApprovalBox`.
 4. Follow the school's choice when an older child leaves.
+5. When the sibling percentages change, count and change the unbilled fees with the same code, in one transaction (DEC-60). Include younger children who keep the discount after the oldest has left.
 
 **DO NOT Touch / Out of Scope**
 - Never change a billed fee through the sibling rule.
