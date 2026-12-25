@@ -3,12 +3,14 @@ using System.Windows;
 using System.Windows.Threading;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Backup;
 using SchoolManager.Data.Keys;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
+using SchoolManager.Printing.Common;
 
 namespace SchoolManager.Desktop;
 
@@ -70,6 +72,7 @@ public partial class App : System.Windows.Application
         _window = new ShellWindow(new ShellServices(TestUser(e.Args), themes, _data, _backups, error => _log?.Problem(error))
         {
             Pages = FailingPage(e.Args),
+            Report = new ProblemReport(_data, Path.Combine(root, "logs"), Version(), PcFacts, clock),
         });
         ScreenFit.Attach(_window);
         _window.ShowBackups(report.Backups);
@@ -135,6 +138,15 @@ public partial class App : System.Windows.Application
 
         return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
     }
+
+    // Asked for when a report is made, because printers come and go.
+    private static PcFacts PcFacts() => new(
+        System.Runtime.InteropServices.RuntimeInformation.OSDescription,
+        GC.GetGCMemoryInfo().TotalAvailableMemoryBytes,
+        string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{SystemParameters.PrimaryScreenWidth:0} x {SystemParameters.PrimaryScreenHeight:0}"),
+        new PrinterService().Printers());
 
     private static string Version() => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
 

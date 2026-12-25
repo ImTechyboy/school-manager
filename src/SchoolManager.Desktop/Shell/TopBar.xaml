@@ -24,8 +24,16 @@
                 <Path Width="18" Height="18" Data="{DynamicResource IconMinimise}" Stroke="{DynamicResource Text}" StrokeThickness="1.6" />
             </Button>
             <TextBlock x:Name="UserName" DockPanel.Dock="Right" Style="{DynamicResource Body}" Margin="12,0" />
-            <Button x:Name="ThemeButton" DockPanel.Dock="Right" Style="{DynamicResource SecondButton}" Height="32" Content="Dark"
-                    WindowChrome.IsHitTestVisibleInChrome="True" />
+            <!-- Left to right in this panel, so that Tab follows the order on screen. -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="AboutButton" Style="{DynamicResource TitleButton}" Margin="0,0,8,0"
+                        AutomationProperties.Name="About and problem report" ToolTip="About and problem report"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Path Width="18" Height="18" Data="{DynamicResource IconInfo}" Stroke="{DynamicResource Text}" StrokeThickness="1.8" />
+                </Button>
+                <Button x:Name="ThemeButton" Style="{DynamicResource SecondButton}" Height="32" Content="Dark"
+                        WindowChrome.IsHitTestVisibleInChrome="True" />
+            </StackPanel>
 
             <StackPanel Orientation="Horizontal">
                 <Path x:Name="OldIcon" Width="18" Height="18" Margin="0,0,6,0" Data="{DynamicResource IconExclamation}"
