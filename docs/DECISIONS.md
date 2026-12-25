@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-76 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-77 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -850,6 +850,17 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Testers and 
 - **The next admission number (DEC-74)** counts every number in the file that has only digits, also in the rows with problems. Otherwise a new student could get the number of a row that is corrected later. Part 2 does this, so that PR 40 is not held up.
 - A very large file that is refused slowly can wait.
 - There are now 251 tests, with TEST-250 and TEST-251.
+
+### DEC-77: Receipts merged, letters that can be printed, and updating before setup is finished
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester on PR 41 and the Coder of TASK-050.
+
+- TASK-031 is Done. PR 41 passed QA and was merged. TASK-032 is Doing.
+- **BUG-173 and BUG-175 (P3)** go in TASK-032. There, a receipt longer than one page also repeats the month at the top of the next page when its fees go on, such as "December (continued)".
+- **Only English and Hindi letters can be printed** in this version. Letters of other alphabets would print as empty boxes. So names of students and parents with such letters are refused, in the student form and in the import: "Use English or Hindi letters. Other letters cannot be printed." English letters with accents are fine. TASK-042 part 2 builds one shared check. Another alphabet needs its own font later.
+- **An update backs up and upgrades at the first start,** as ARCHITECTURE.md section 11 says. Until now nothing did this at a normal start. TASK-050 part 1 adds it. An older app refuses newer data at the start too.
+- **An update before step 5 of setup is finished:** there is no backup password yet, so no normal backup can be made. The app copies the locked data file first, then upgrades. If the upgrade fails, the copy is put back. If it works, the copy is removed. This is allowed only under the same conditions as **Start setup again** (DEC-76). In all other cases, no backup means no upgrade (RULE-19). TASK-050 part 1 builds it, before the first upgrade script exists.
+- **Checks on GitHub:** the Windows check also runs `.github/scripts/test-installer.ps1` when that file is there, and may take 30 minutes. The setup files it makes are deleted at the end.
+- There are now 253 tests, with TEST-252 and TEST-253.
 
 ## Fee rules requested in the Batch 2 review
 
