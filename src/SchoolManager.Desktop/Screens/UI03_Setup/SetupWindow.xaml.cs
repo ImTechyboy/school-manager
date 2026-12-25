@@ -455,6 +455,12 @@ public partial class SetupWindow : Window
             {
                 StudentsAsked = part;
                 await NextAsync();
+
+                // Not saved: the next press may be "Go to Home" (BUG-128).
+                if (!Finished)
+                {
+                    StudentsAsked = null;
+                }
             }
         });
         button.Name = name;

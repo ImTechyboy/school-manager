@@ -14,13 +14,14 @@ using SchoolManager.Data.Repositories;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI03_Setup;
-using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 using SchoolManager.Desktop.Screens.UI10_Students;
+using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Licence;
+using SchoolManager.Domain.Time;
 using SchoolManager.Printing.Certificates;
 using SchoolManager.Printing.Common;
 
@@ -347,7 +348,8 @@ internal static class SetupCheck
         }
 
         var user = pc.UntilClasses();
-        var setup = SetupWindow.ToGoOn(pc.Parts(), pc.Parts().Setup.ReadProgress().Value, new Session(user, "principal", false));
+        var parts = pc.Parts() with { Setup = new FinishFailsOnce(pc.Parts().Setup) };
+        var setup = SetupWindow.ToGoOn(parts, parts.Setup.ReadProgress().Value, new Session(user, "principal", false));
         Show(setup);
 
         foreach (var next in new[] { SetupStep.Fees, SetupStep.Payments, SetupStep.Printing, SetupStep.Finish })
@@ -368,6 +370,15 @@ internal static class SetupCheck
         if (!ways.TrueForAll(button => button.IsEnabled))
         {
             problems.Add("Import students and Add a student are off in the last step of setup");
+        }
+
+        // BUG-128: a press that did not end setup is forgotten.
+        ShellCheck.Click(ways[1]);
+        Rest(setup);
+
+        if (setup.Finished || setup.StudentsAsked is not null)
+        {
+            problems.Add("Add a student is still asked for after setup could not be saved");
         }
 
         // It ends setup like Go to Home, and says what the app opens then.
@@ -538,6 +549,29 @@ internal static class SetupCheck
         window.Show();
         ShellCheck.Pump();
         Rest(window);
+    }
+
+    /// <summary>The first try to end setup fails, as on a full disk.</summary>
+    private sealed class FinishFailsOnce(ISetupStore store) : ISetupStore
+    {
+        private bool _failed;
+
+        public Result<SetupProgress> ReadProgress() => store.ReadProgress();
+
+        public Result<SchoolYears> ReadYears() => store.ReadYears();
+
+        public Result SaveYears(AcademicYear year, SchoolYears years, CurrentUser user) => store.SaveYears(year, years, user);
+
+        public Result Finish(CurrentUser user)
+        {
+            if (_failed)
+            {
+                return store.Finish(user);
+            }
+
+            _failed = true;
+            return Result.Failure(new AppError(AppErrorKind.Outside, "The disk is full."));
+        }
     }
 
     /// <summary>A PC with nothing on it, in a folder that is deleted afterwards.</summary>
