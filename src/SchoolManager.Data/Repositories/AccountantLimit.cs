@@ -14,11 +14,9 @@ namespace SchoolManager.Data.Repositories;
 /// </summary>
 internal static class AccountantLimit
 {
-    public const string NeedsPrincipal = "This is above the accountants' limit for this student. The principal has to approve it.";
-
     /// <summary>Call this before the new rows are added.</summary>
     /// <param name="extra">What is about to be given.</param>
-    /// <returns>The user for approved_by, or a failure with <see cref="NeedsPrincipal"/>.</returns>
+    /// <returns>The user for approved_by, or a failure with <see cref="LimitUse.NeedsPrincipal"/>.</returns>
     public static Result<long> Check(UnitOfWork unit, CurrentUser user, Approval? approval, long studentId, Money extra)
     {
         if (approval is not null)
@@ -37,7 +35,7 @@ internal static class AccountantLimit
 
         return use.Used + extra <= use.Limit
             ? Result.Success(user.Id)
-            : Result.Failure<long>(new AppError(AppErrorKind.Permission, NeedsPrincipal));
+            : Result.Failure<long>(new AppError(AppErrorKind.Permission, LimitUse.NeedsPrincipal));
     }
 
     /// <summary>What accountants gave this student in the current school year, and the limit.</summary>

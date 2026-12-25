@@ -14,7 +14,11 @@ public sealed record OpenFee(DateOnly Month, string Label, Money Left);
 public sealed record DiscountFeeType(long Id, string Name, bool IsPreviousDues, IReadOnlyList<OpenFee> Fees);
 
 /// <summary>The accountants' limit for one student in one school year (RULE-03).</summary>
-public sealed record LimitUse(Money Used, Money Limit);
+public sealed record LimitUse(Money Used, Money Limit)
+{
+    /// <summary>The refusal after which a screen opens the principal's approval box.</summary>
+    public const string NeedsPrincipal = "This is above the accountants' limit for this student. The principal has to approve it.";
+}
 
 /// <summary>What the drawer of UI-19 needs.</summary>
 public sealed record DiscountForm(string StudentName, IReadOnlyList<DiscountFeeType> Types, LimitUse Limit);
