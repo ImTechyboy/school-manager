@@ -28,6 +28,9 @@ public interface IHolidayStore
     Result Add(NewHoliday holiday, bool marksConfirmed, CurrentUser user);
 
     Result Remove(long id, long version, CurrentUser user);
+
+    /// <summary>Corrects a holiday. Marked days are asked about as for a new one.</summary>
+    Result Change(long id, long version, NewHoliday holiday, bool marksConfirmed, CurrentUser user);
 }
 
 /// <summary>Holidays count as marked A: the principal or an admin (DEC-49).</summary>
@@ -62,19 +65,47 @@ public sealed class AddHolidayAction(IHolidayStore store) : IAction
             return allowed;
         }
 
+        var clean = Clean(holiday);
+
+        return clean.IsSuccess
+            ? await Task.Run(() => store.Add(clean.Value, marksConfirmed, user))
+            : Result.Failure(clean.Error!);
+    }
+
+    internal static Result<NewHoliday> Clean(NewHoliday holiday)
+    {
         var name = TextCleaner.Clean(holiday.Name);
 
         if (name.Length == 0)
         {
-            return Result.Failure(new AppError(AppErrorKind.Input, "Enter the holiday's name."));
+            return Result.Failure<NewHoliday>(new AppError(AppErrorKind.Input, "Enter the holiday's name."));
         }
 
-        if (holiday.To < holiday.From)
+        return holiday.To < holiday.From
+            ? Result.Failure<NewHoliday>(new AppError(AppErrorKind.Input, "The last day cannot be before the first day."))
+            : Result.Success(holiday with { Name = name });
+    }
+}
+
+public sealed class ChangeHolidayAction(IHolidayStore store) : IAction
+{
+    public static Permission Permission => new(Area.Settings, Verb.Edit);
+
+    public async Task<Result> RunAsync(CurrentUser user, long id, long version, NewHoliday holiday, bool marksConfirmed)
+    {
+        ArgumentNullException.ThrowIfNull(holiday);
+        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.PrincipalOrAdmin);
+
+        if (!allowed.IsSuccess)
         {
-            return Result.Failure(new AppError(AppErrorKind.Input, "The last day cannot be before the first day."));
+            return allowed;
         }
 
-        return await Task.Run(() => store.Add(holiday with { Name = name }, marksConfirmed, user));
+        var clean = AddHolidayAction.Clean(holiday);
+
+        return clean.IsSuccess
+            ? await Task.Run(() => store.Change(id, version, clean.Value, marksConfirmed, user))
+            : Result.Failure(clean.Error!);
     }
 }
 

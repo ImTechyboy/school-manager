@@ -66,10 +66,13 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(adminOnes, (await new ReadHolidaysAction(_holidays).RunAsync(user)).IsSuccess);
         var there = _holidays.Read().Value;
         Assert.Equal(adminOnes ? 1 : 0, there.Count);
+        var changed = await new ChangeHolidayAction(_holidays).RunAsync(
+            user, adminOnes ? there[0].Id : 1, 1, new NewHoliday("Deepavali", new(2026, 11, 8), new(2026, 11, 9), HolidayFor.Both), true);
+        Assert.Equal(adminOnes, changed.IsSuccess);
         var removed = await new RemoveHolidayAction(_holidays).RunAsync(
-            user, adminOnes ? there[0].Id : 1, adminOnes ? there[0].Version : 1);
+            user, adminOnes ? there[0].Id : 1, adminOnes ? 2 : 1);
         Assert.Equal(adminOnes, removed.IsSuccess);
-        Assert.Equal(adminOnes ? 2 : 0, History("holiday"));
+        Assert.Equal(adminOnes ? 3 : 0, History("holiday"));
         Assert.Equal(adminOnes, weekly.IsSuccess);
         Assert.Equal(adminOnes, printing.IsSuccess);
         Assert.Equal(adminOnes, (await new ReadWeeklyOffAction(_work).RunAsync(user)).IsSuccess);
@@ -243,6 +246,29 @@ public sealed class SettingsTests : IDisposable
         Assert.True((await remove.RunAsync(Principal, holiday.Id, holiday.Version)).IsSuccess);
         Assert.Empty(_holidays.Read().Value);
         Assert.Equal(2, History("holiday"));
+    }
+
+    [Fact]
+    public async Task A_holiday_moved_onto_marked_days_asks_first_and_a_stale_change_is_refused()
+    {
+        _pc.Execute("DELETE FROM student_attendance; DELETE FROM attendance_register; DELETE FROM daily_staff_attendance;");
+        _pc.Execute($"INSERT INTO attendance_register (class_section_id, attendance_date, created_at, created_by) VALUES (1, '2026-08-15', {By});");
+        Assert.True((await new AddHolidayAction(_holidays).RunAsync(
+            Principal, new NewHoliday("Break", new(2026, 8, 1), new(2026, 8, 2), HolidayFor.Both), false)).IsSuccess);
+        var old = Assert.Single(_holidays.Read().Value);
+        var change = new ChangeHolidayAction(_holidays);
+        var moved = new NewHoliday("Break", new(2026, 8, 14), new(2026, 8, 16), HolidayFor.Students);
+
+        var asked = await change.RunAsync(Principal, old.Id, old.Version, moved, marksConfirmed: false);
+        Assert.Equal(AddHolidayAction.MarksThere, asked.Error!.Message);
+        Assert.Equal(old, Assert.Single(_holidays.Read().Value));
+        Assert.True((await change.RunAsync(Principal, old.Id, old.Version, moved, marksConfirmed: true)).IsSuccess);
+        var stale = await change.RunAsync(Principal, old.Id, old.Version, moved with { Name = "Other" }, marksConfirmed: true);
+
+        Assert.Equal(ConcurrentChange.Message, stale.Error!.Message);
+        var now = Assert.Single(_holidays.Read().Value);
+        Assert.Equal(("Break", new DateOnly(2026, 8, 14), HolidayFor.Students), (now.Name, now.From, now.AppliesTo));
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'holiday' AND action = 'EDIT' AND old_json LIKE '%2026-08-01%' AND new_json LIKE '%2026-08-14%';"));
     }
 
     // TEST-228, sections.

@@ -27,7 +27,11 @@ public sealed class CalendarSection : SettingsSection
     private readonly DatePicker _to = Date();
     private readonly ComboBox _who = new();
     private readonly Button _add = Second("Add holiday");
+    private readonly Button _cancel = Second("Cancel");
     private readonly StackPanel _list = new();
+
+    // The holiday whose details are in the boxes for correcting, or null for a new one.
+    private Holiday? _editing;
 
     public CalendarSection(IUnitOfWorkFactory work, IHolidayStore store, CurrentUser user)
     {
@@ -53,10 +57,18 @@ public sealed class CalendarSection : SettingsSection
         _who.SelectedIndex = 0;
         _add.VerticalAlignment = VerticalAlignment.Bottom;
         _add.Click += async (_, _) => await AddAsync();
+        _cancel.Name = "CancelHoliday";
+        _cancel.VerticalAlignment = VerticalAlignment.Bottom;
+        _cancel.Visibility = Visibility.Collapsed;
+        _cancel.Click += (_, _) =>
+        {
+            Clear();
+            Edit(null);
+        };
         Fields.Children.Add(Text("Holidays", "SectionTitle"));
         Fields.Children.Add(Row(
             Field("Name", _name, 220), Field("First day", _from, 160), Field("Last day", _to, 160, optional: true),
-            Field("For", _who, 200), _add));
+            Field("For", _who, 200), _add, _cancel));
         Fields.Children.Add(_list);
     }
 
@@ -114,9 +126,15 @@ public sealed class CalendarSection : SettingsSection
             var words = Text($"{holiday.Name}  ·  {dates}  ·  {Who.Single(w => w.Who == holiday.AppliesTo).Text}", "Body");
             words.VerticalAlignment = VerticalAlignment.Center;
             words.Margin = new Thickness(0, 0, 12, 8);
+            var edit = Second("Edit");
+            edit.Click += (_, _) =>
+            {
+                Clear();
+                Edit(holiday);
+            };
             var remove = Second("Remove");
             remove.Click += async (_, _) => await RemoveAsync(holiday);
-            _list.Children.Add(Row(words, remove));
+            _list.Children.Add(Row(words, edit, remove));
         }
 
         return read;
@@ -142,19 +160,22 @@ public sealed class CalendarSection : SettingsSection
 
         try
         {
-            var add = new AddHolidayAction(_store);
-            var added = await add.RunAsync(_user, holiday, marksConfirmed: false);
+            var editing = _editing;
+            Task<Result> Save(bool confirmed) => editing is null
+                ? new AddHolidayAction(_store).RunAsync(_user, holiday, confirmed)
+                : new ChangeHolidayAction(_store).RunAsync(_user, editing.Id, editing.Version, holiday, confirmed);
+            var added = await Save(false);
 
             if (added.Error?.Message == AddHolidayAction.MarksThere)
             {
-                var message = $"{AddHolidayAction.MarksThere} Add the holiday?";
+                var message = $"{AddHolidayAction.MarksThere} Save the holiday?";
 
-                if (!(Confirm?.Invoke(message) ?? Ask("Add this holiday?", message, "Add holiday", "Cancel")))
+                if (!(Confirm?.Invoke(message) ?? Ask("Save this holiday?", message, "Save holiday", "Cancel")))
                 {
                     return;
                 }
 
-                added = await add.RunAsync(_user, holiday, marksConfirmed: true);
+                added = await Save(true);
             }
 
             if (!added.IsSuccess)
@@ -163,11 +184,9 @@ public sealed class CalendarSection : SettingsSection
                 return;
             }
 
-            _name.Text = string.Empty;
-            _from.SelectedDate = null;
-            _to.SelectedDate = null;
+            Edit(null);
             await ListAsync();
-            Say("The holiday was added.");
+            Say(editing is null ? "The holiday was added." : "The holiday was changed.");
         }
         finally
         {
@@ -177,6 +196,23 @@ public sealed class CalendarSection : SettingsSection
             {
                 KeyboardPlace.Return(_add, _name);
             }
+        }
+    }
+
+    // Puts a holiday into the boxes to be corrected, or empties them.
+    private void Edit(Holiday? holiday)
+    {
+        _editing = holiday;
+        _name.Text = holiday?.Name ?? string.Empty;
+        _from.SelectedDate = holiday?.From.ToDateTime(TimeOnly.MinValue);
+        _to.SelectedDate = holiday?.To.ToDateTime(TimeOnly.MinValue);
+        _who.SelectedIndex = holiday is null ? 0 : Array.FindIndex(Who, w => w.Who == holiday.AppliesTo);
+        _add.Content = holiday is null ? "Add holiday" : "Save holiday";
+        _cancel.Visibility = holiday is null ? Visibility.Collapsed : Visibility.Visible;
+
+        if (holiday is not null)
+        {
+            _name.Focus();
         }
     }
 
@@ -191,6 +227,12 @@ public sealed class CalendarSection : SettingsSection
         }
 
         var removed = await new RemoveHolidayAction(_store).RunAsync(_user, holiday.Id, holiday.Version);
+
+        if (_editing?.Id == holiday.Id)
+        {
+            Edit(null);
+        }
+
         await ListAsync();
 
         if (removed.IsSuccess)

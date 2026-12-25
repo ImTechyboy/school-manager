@@ -36,26 +36,9 @@ public sealed class HolidayStore(DbConnectionFactory connections, IClock clock) 
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
-            var values = new
-            {
-                holiday.Name,
-                from = holiday.From.ToString(Dates, CultureInfo.InvariantCulture),
-                to = holiday.To.ToString(Dates, CultureInfo.InvariantCulture),
-                appliesTo = holiday.AppliesTo.ToString().ToUpperInvariant(),
-                students = holiday.AppliesTo != HolidayFor.Staff,
-                staff = holiday.AppliesTo != HolidayFor.Students,
-                now = clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
-                user = user.Id,
-            };
+            var values = Values(holiday, user);
 
-            if (!marksConfirmed && unit.Connection.ExecuteScalar<bool>(
-                """
-                SELECT (@students AND EXISTS (SELECT 1 FROM attendance_register WHERE attendance_date BETWEEN @from AND @to))
-                    OR (@staff AND EXISTS (SELECT 1 FROM daily_staff_attendance
-                        WHERE attendance_date BETWEEN @from AND @to AND status NOT IN ('HOLIDAY', 'WEEKLY_OFF')));
-                """,
-                values,
-                unit.Transaction))
+            if (!marksConfirmed && Marked(unit, values))
             {
                 return Result.Failure<bool>(new AppError(AppErrorKind.Rule, AddHolidayAction.MarksThere));
             }
@@ -68,13 +51,91 @@ public sealed class HolidayStore(DbConnectionFactory connections, IClock clock) 
                 """,
                 values,
                 unit.Transaction);
-            work.History.Add(user, new HistoryEntry(
-                "ADD", "holiday", id,
-                NewValues: new { name = values.Name, values.from, values.to, values.appliesTo }));
+            work.History.Add(user, new HistoryEntry("ADD", "holiday", id, NewValues: Recorded(values.Name, values.from, values.to, values.appliesTo)));
             work.Commit();
             return Result.Success(true);
         });
     }
+
+    public Result Change(long id, long version, NewHoliday holiday, bool marksConfirmed, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(holiday);
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Stored(unit, id) is not { } old || old.Version != version)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, ConcurrentChange.Message));
+            }
+
+            var values = Values(holiday, user);
+
+            if (old.Name == values.Name && old.From == values.from && old.To == values.to && old.For == values.appliesTo)
+            {
+                return Result.Success(true);
+            }
+
+            if (!marksConfirmed && Marked(unit, values))
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, AddHolidayAction.MarksThere));
+            }
+
+            unit.EnsureOpen();
+            unit.Connection.Execute(
+                """
+                UPDATE holiday SET name = @Name, from_date = @from, to_date = @to, applies_to = @appliesTo,
+                    updated_at = @now, updated_by = @user, row_version = row_version + 1
+                WHERE id = @id;
+                """,
+                new { values.Name, values.from, values.to, values.appliesTo, values.now, values.user, id },
+                unit.Transaction);
+            work.History.Add(user, new HistoryEntry(
+                "EDIT", "holiday", id,
+                OldValues: Recorded(old.Name!, old.From, old.To, old.For),
+                NewValues: Recorded(values.Name, values.from, values.to, values.appliesTo)));
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    private Row Values(NewHoliday holiday, CurrentUser user) => new(
+        holiday.Name,
+        holiday.From.ToString(Dates, CultureInfo.InvariantCulture),
+        holiday.To.ToString(Dates, CultureInfo.InvariantCulture),
+        holiday.AppliesTo.ToString().ToUpperInvariant(),
+        holiday.AppliesTo != HolidayFor.Staff,
+        holiday.AppliesTo != HolidayFor.Students,
+        clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+        user.Id);
+
+    // Whether attendance is already marked on one of the days, for those the holiday is for.
+    private static bool Marked(UnitOfWork unit, Row values) => unit.Connection.ExecuteScalar<bool>(
+        """
+        SELECT (@students AND EXISTS (SELECT 1 FROM attendance_register WHERE attendance_date BETWEEN @from AND @to))
+            OR (@staff AND EXISTS (SELECT 1 FROM daily_staff_attendance
+                WHERE attendance_date BETWEEN @from AND @to AND status NOT IN ('HOLIDAY', 'WEEKLY_OFF')));
+        """,
+        values,
+        unit.Transaction);
+
+    private static object Recorded(string name, string from, string to, string appliesTo) =>
+        new { name, from, to, appliesTo };
+
+    private static (string? Name, string From, string To, string For, long Version)? Stored(UnitOfWork unit, long id)
+    {
+        var row = unit.Connection.QuerySingleOrDefault<(string? Name, string From, string To, string For, long Version)>(
+            "SELECT name, from_date, to_date, applies_to, row_version FROM holiday WHERE id = @id;",
+            new { id },
+            unit.Transaction);
+
+        return row.Name is null ? null : row;
+    }
+
+    private sealed record Row(
+        string Name, string from, string to, string appliesTo, bool students, bool staff, string now, long user);
 
     public Result Remove(long id, long version, CurrentUser user)
     {
@@ -83,12 +144,7 @@ public sealed class HolidayStore(DbConnectionFactory connections, IClock clock) 
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
-            var old = unit.Connection.QuerySingleOrDefault<(string? Name, string From, string To, string For, long Version)>(
-                "SELECT name, from_date, to_date, applies_to, row_version FROM holiday WHERE id = @id;",
-                new { id },
-                unit.Transaction);
-
-            if (old.Name is null || old.Version != version)
+            if (Stored(unit, id) is not { } old || old.Version != version)
             {
                 return Result.Failure<bool>(new AppError(AppErrorKind.Rule, ConcurrentChange.Message));
             }

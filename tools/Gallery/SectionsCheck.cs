@@ -202,6 +202,18 @@ internal static class SectionsCheck
             yield return $"Calendar with a holiday: {problem}";
         }
 
+        // A holiday can be corrected.
+        ShellCheck.Click(Buttons(calendar, "Edit")[0]);
+        Named<TextBox>(calendar, "HolidayName").Text = "Deepavali";
+        ShellCheck.Click(add);
+        SettingsCheck.Until(() => office.Holidays[0].Name == "Deepavali" && add.IsEnabled && !calendar.HasUnsavedWork);
+        window.UpdateLayout();
+
+        if (office.Holidays is not [{ Name: "Deepavali" }] || add.Content as string != "Add holiday")
+        {
+            yield return "A holiday was not corrected";
+        }
+
         // Printing: a printer that has gone is asked for again.
         office.Here = new PcSettings("Old printer", ReceiptLayout.Thermal);
         var printing = Choose<PrintingSection>(window, page, tabs, 5);
@@ -478,6 +490,12 @@ internal static class SectionsCheck
             }
 
             Holidays.Add(new Holiday(1, holiday.Name, holiday.From, holiday.To, holiday.AppliesTo, 1));
+            return Result.Success();
+        }
+
+        public Result Change(long id, long version, NewHoliday holiday, bool marksConfirmed, CurrentUser user)
+        {
+            Holidays[0] = Holidays[0] with { Name = holiday.Name, From = holiday.From, To = holiday.To, AppliesTo = holiday.AppliesTo };
             return Result.Success();
         }
 
