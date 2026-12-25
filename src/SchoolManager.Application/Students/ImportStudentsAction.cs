@@ -14,12 +14,12 @@ public interface IImportStore
     /// <summary>
     /// Saves all the students with their fees and previous dues, or nothing, with the history and TBL-10.
     /// </summary>
-    /// <param name="choose">Gets the facts of this moment and gives the students to save, or a refusal.</param>
+    /// <param name="choose">Gets the facts of this moment and gives what to save, or a refusal.</param>
     /// <param name="saved">Told now and then how many are written. They count only once all of them are.</param>
     /// <param name="stop">Until the very end, stopping leaves nothing.</param>
     /// <returns>How many students were added.</returns>
     Result<int> Import(
-        StudentFile file, Func<ImportFacts, Result<IReadOnlyList<ImportStudent>>> choose, CurrentUser user, IProgress<int>? saved,
+        StudentFile file, Func<ImportFacts, Result<ImportPlan>> choose, CurrentUser user, IProgress<int>? saved,
         CancellationToken stop);
 }
 
@@ -32,8 +32,10 @@ public sealed class ImportStudentsAction(IImportStore store, IClock clock) : IAc
     public static Permission Permission => new(Area.StudentDetails, Verb.Create);
 
     /// <param name="withPossible">Also those who may be in the app already, once staff have seen them.</param>
+    /// <param name="linked">The phones of the groups that staff ticked as brothers and sisters (DEC-75).</param>
     public async Task<Result<int>> RunAsync(
-        CurrentUser user, ImportCheck check, bool withPossible, IProgress<int>? saved = null, CancellationToken stop = default)
+        CurrentUser user, ImportCheck check, bool withPossible, IReadOnlyCollection<string>? linked = null,
+        IProgress<int>? saved = null, CancellationToken stop = default)
     {
         ArgumentNullException.ThrowIfNull(check);
         var allowed = StudentRules.Allowed(user, Permission);
@@ -48,6 +50,7 @@ public sealed class ImportStudentsAction(IImportStore store, IClock clock) : IAc
             return StudentRules.Refuse<int>("No row is ready to import.");
         }
 
+        var groups = linked ?? [];
         return await Task.Run(() => store.Import(
             check.File,
             facts =>
@@ -56,8 +59,10 @@ public sealed class ImportStudentsAction(IImportStore store, IClock clock) : IAc
                 var now = ImportCheck.Run(check.File, facts, clock.Today);
                 return Same(check.Ready, now.Ready)
                     && Same(check.Possible.Select(one => one.Student), now.Possible.Select(one => one.Student))
-                        ? Result.Success(now.Chosen(withPossible))
-                        : StudentRules.Refuse<IReadOnlyList<ImportStudent>>(Changed);
+                    && check.HasSameGroups(now, withPossible, groups)
+                    && now.Plan(withPossible, groups) is { } plan
+                        ? Result.Success(plan)
+                        : StudentRules.Refuse<ImportPlan>(Changed);
             },
             user,
             saved,

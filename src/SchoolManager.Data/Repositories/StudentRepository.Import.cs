@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
@@ -24,7 +25,7 @@ public sealed partial class StudentRepository : IImportStore
     });
 
     public Result<int> Import(
-        StudentFile file, Func<ImportFacts, Result<IReadOnlyList<ImportStudent>>> choose, CurrentUser user, IProgress<int>? saved,
+        StudentFile file, Func<ImportFacts, Result<ImportPlan>> choose, CurrentUser user, IProgress<int>? saved,
         CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(file);
@@ -48,7 +49,8 @@ public sealed partial class StudentRepository : IImportStore
                 return Result.Failure<int>(chosen.Error!);
             }
 
-            var students = chosen.Value;
+            var students = chosen.Value.Students;
+            var ids = new Dictionary<int, long>();
             var year = CurrentYear(unit)!.Value;
             var now = Now();
             var lastEnrolment = Query<long>(unit, "SELECT coalesce(max(id), 0) FROM enrolment;").Single();
@@ -58,6 +60,7 @@ public sealed partial class StudentRepository : IImportStore
             {
                 var (id, _) = AddStudent(
                     unit, user, student.Admission, student.AdmissionNo, year, student.Admission.ClassSectionId!.Value, [], now);
+                ids[student.Row] = id;
                 var dues = student.PreviousDues == Money.Zero
                     ? Result.Success(true)
                     : ChargeRepository.WritePreviousDues(unit, clock, user, id, student.PreviousDues);
@@ -74,6 +77,16 @@ public sealed partial class StudentRepository : IImportStore
                 }
             }
 
+            // Before the fees are made, so that the first ones have the discount already (DEC-75).
+            var inSchool = new List<long>();
+
+            foreach (var family in chosen.Value.Families)
+            {
+                stop.ThrowIfCancellationRequested();
+                Join(unit, user, [.. family.Rows.Select(row => ids[row]), .. family.StudentIds], now);
+                inSchool.AddRange(family.StudentIds);
+            }
+
             var fees = ChargeRepository.MakeForNew(unit, clock, user, lastEnrolment);
 
             if (!fees.IsSuccess)
@@ -81,8 +94,16 @@ public sealed partial class StudentRepository : IImportStore
                 return Result.Failure<int>(fees.Error!);
             }
 
+            if (inSchool.Count > 0)
+            {
+                // A new younger or older child can change the place of those who were here before.
+                DiscountRepository.Follow(
+                    unit, clock, user, "c.student_id IN (SELECT value FROM json_each(@inSchool))",
+                    new { inSchool = JsonSerializer.Serialize(inSchool) });
+            }
+
             // A number of the school's own is never given to another student (DEC-74).
-            unit.Numbers.StartAfter("ADMISSION", "ALL", ImportCheck.HighestNumber(students));
+            unit.Numbers.StartAfter("ADMISSION", "ALL", ImportCheck.HighestNumber(file));
             var batch = Insert(
                 unit,
                 """
@@ -114,10 +135,15 @@ public sealed partial class StudentRepository : IImportStore
         var phones = Query<(long Id, string Phone)>(
                 unit, "SELECT student_id, phone_digits FROM guardian WHERE phone_digits IS NOT NULL;")
             .ToLookup(row => row.Id, row => row.Phone);
-        var students = Query<(long Id, string AdmissionNo, string Name, string? Hindi, string Birth, string? Srn)>(
-                unit, "SELECT id, admission_no, full_name, name_hindi, date_of_birth, srn_apaar_id FROM student ORDER BY id;")
+        var students = Query<(long Id, string AdmissionNo, string Name, string? Hindi, string Birth, string? Srn, long? FamilyId, long IsActive)>(
+                unit,
+                """
+                SELECT id, admission_no, full_name, name_hindi, date_of_birth, srn_apaar_id, family_id, status = 'ACTIVE'
+                FROM student ORDER BY id;
+                """)
             .Select(row => new KnownStudent(
-                row.AdmissionNo, row.Name, row.Hindi, Day(row.Birth), row.Srn, phones[row.Id].Distinct().ToList()))
+                row.AdmissionNo, row.Name, row.Hindi, Day(row.Birth), row.Srn, phones[row.Id].Distinct().ToList(), row.Id,
+                row.FamilyId, row.IsActive == 1))
             .ToList();
         var next = Query<(long Next, long Digits)>(
                 unit, "SELECT next_number, min_digits FROM number_series WHERE series = 'ADMISSION' AND scope = 'ALL';")

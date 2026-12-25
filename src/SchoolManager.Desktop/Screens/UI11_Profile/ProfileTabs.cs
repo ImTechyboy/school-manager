@@ -12,7 +12,9 @@ namespace SchoolManager.Desktop.Screens.UI11_Profile;
 /// <summary>What is known about the student, in cards.</summary>
 internal sealed class DetailsTab : UserControl
 {
-    public DetailsTab(StudentProfile student)
+    /// <param name="link">Links a brother or sister. Null for a role that may not edit students.</param>
+    /// <param name="remove">Takes one out of the group. Null for the same roles.</param>
+    public DetailsTab(StudentProfile student, Action<Button>? link, Func<StudentSummary, Task>? remove)
     {
         Focusable = false;
         var details = student.Student;
@@ -70,13 +72,38 @@ internal sealed class DetailsTab : UserControl
 
             foreach (var sibling in siblings)
             {
-                family.Children.Add(FormParts.Text(sibling.Name));
-                family.Children.Add(FormParts.Text($"{sibling.ClassName}  ·  Admission no. {sibling.AdmissionNo}", "Label", 8));
+                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+
+                if (remove is not null)
+                {
+                    var button = FormParts.Button("Remove", "QuietButton", async () => await remove(sibling));
+                    button.Name = "RemoveSibling";
+                    System.Windows.Automation.AutomationProperties.SetName(button, $"Remove {sibling.Name} from the brothers and sisters");
+                    DockPanel.SetDock(button, Dock.Right);
+                    row.Children.Add(button);
+                }
+
+                var words = new StackPanel();
+                words.Children.Add(FormParts.Text(sibling.Name));
+                words.Children.Add(FormParts.Text($"{sibling.ClassName}  ·  Admission no. {sibling.AdmissionNo}", "Label"));
+                row.Children.Add(words);
+                family.Children.Add(row);
             }
 
             if (siblings.Count == 0)
             {
                 family.Children.Add(FormParts.Text("None in this school.", "Label"));
+            }
+
+            if (link is not null)
+            {
+                Button? button = null;
+                button = FormParts.Button("Link", "SecondButton", () => link(button!));
+                button.Name = "LinkSibling";
+                button.HorizontalAlignment = HorizontalAlignment.Left;
+                button.Margin = new Thickness(0, 8, 0, 0);
+                System.Windows.Automation.AutomationProperties.SetName(button, "Link a brother or sister");
+                family.Children.Add(button);
             }
 
             Card("Brothers and sisters", family);

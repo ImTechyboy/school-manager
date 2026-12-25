@@ -132,7 +132,7 @@ public sealed class ImportTests : FeeTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => Import(check, saved: new Now(_ => throw new InvalidOperationException())));
         using var stop = new CancellationTokenSource();
         await Assert.ThrowsAsync<OperationCanceledException>(() => new ImportStudentsAction(_students, _clock).RunAsync(
-            Principal, check, false, new Now(_ => stop.Cancel()), stop.Token));
+            Principal, check, false, saved: new Now(_ => stop.Cancel()), stop: stop.Token));
         _pc.Execute("CREATE TRIGGER stop_it BEFORE INSERT ON import_batch BEGIN SELECT RAISE(ABORT, 'no'); END;");
         await Assert.ThrowsAnyAsync<Exception>(() => Import(check));
 
@@ -259,6 +259,109 @@ public sealed class ImportTests : FeeTests
         Assert.Equal(["0950", "A/99999", "71", "12"], Rows("SELECT admission_no FROM student WHERE full_name LIKE 'Pupil%' ORDER BY id;"));
     }
 
+    // DEC-76
+    [Fact]
+    public async Task The_number_of_a_row_with_a_problem_is_not_given_to_another_student()
+    {
+        var rows = Rows(4);
+        rows[1][StudentColumn.AdmissionNo] = new("7003");
+        rows[1][StudentColumn.FullName] = new("");
+        rows[2][StudentColumn.AdmissionNo] = new("1234567890123456");
+        rows[3][StudentColumn.AdmissionNo] = new("9.8E+09");
+        var check = await Check(rows);
+
+        Assert.Equal("7004", check.NextNumber(false));
+        Assert.Equal(1, (await Import(check)).Value);
+        Assert.Equal("7004", (await TryAdmit("2026-04-01")).Value.AdmissionNo);
+        rows[1][StudentColumn.FullName] = new("Pupil P1");
+        Assert.Equal(1, (await Import(await Check([rows[1]]))).Value);
+    }
+
+    // TEST-248. Pupil P0 is the youngest, because each later row is born a day earlier.
+    [Fact]
+    public async Task Ticked_groups_with_the_same_phone_get_the_sibling_discount_on_the_first_fees()
+    {
+        await Save(Plan(1, "Tuition", 1000), Plan(2, "Tuition", 1000));
+        await Discount();
+        On("2026-08-20");
+        var rows = Rows(6);
+        SamePhone(rows, "9111111111", 0, 1, 2);
+        SamePhone(rows, "9222222222", 3, 4);
+        var check = await Check(rows);
+
+        Assert.Equal([("9222222222", 2), ("9111111111", 3)], check.Groups(false).Select(group => (group.Phone, group.Count)));
+        Assert.Equal(6, (await Import(check, linked: ["9111111111"])).Value);
+
+        // All their fees are new, so those due already have the discount too (RULE-02).
+        Assert.Equal(
+            ["P0 Pupil|2000", "P1 Pupil|1000", "P2 Pupil|0", "P3 Pupil|0", "P4 Pupil|0", "Pupil P5|0"],
+            Rows("SELECT DISTINCT s.full_name || '|' || (c.sibling_discount_paise / 10) FROM charge c JOIN student s ON s.id = c.student_id WHERE c.source = 'PLAN' AND s.full_name LIKE 'P%' ORDER BY 1;"));
+        Assert.Equal(3, Number("SELECT count(*) FROM student WHERE family_id IS NOT NULL;"));
+        Assert.Equal(3, Number("SELECT count(*) FROM audit_log WHERE action = 'LINK' AND entity = 'student';"));
+    }
+
+    [Fact]
+    public async Task A_group_takes_in_the_students_of_the_school_and_overlapping_groups_are_one_family()
+    {
+        await Save(Plan(1, "Tuition", 1000), Plan(2, "Tuition", 1000));
+        await Discount();
+        var older = await Admit("2026-04-01", born: "2016-05-01");
+        var sister = await Admit("2026-04-01", 11, "2017-05-01", older);
+        var gone = await Admit("2026-04-01", born: "2017-06-01");
+        _pc.Execute($"UPDATE student SET status = 'LEFT', left_on = '2026-04-01' WHERE id = {gone};");
+        _pc.Execute($"UPDATE guardian SET phone = '9333333333', phone_digits = '9333333333' WHERE student_id = {sister};");
+        On("2026-10-10");
+        var rows = Rows(4);
+        SamePhone(rows, "9876500000", 0, 1);
+        rows[1][StudentColumn.MotherPhone] = rows[2][StudentColumn.MotherPhone] = new("9444444444");
+        var check = await Check(rows);
+        var groups = check.Groups(false);
+
+        Assert.Equal(["9444444444", "9876500000"], groups.Select(group => group.Phone));
+        Assert.Equal([older, sister], groups[1].InSchool.Select(one => one.Id));
+        Assert.Null(check.Plan(false, ["9000000003"]));
+        var family = Assert.Single(check.Plan(false, ["9444444444", "9876500000"])!.Families);
+        Assert.Equal([2, 3, 4], family.Rows);
+        Assert.Equal([older, sister], family.StudentIds);
+
+        Assert.Equal(4, (await Import(check, linked: ["9444444444", "9876500000"])).Value);
+        Assert.Equal(5, Number($"SELECT count(*) FROM student WHERE family_id = (SELECT family_id FROM student WHERE id = {older});"));
+
+        // Three older children came, so the two of the school are 4th and 5th from November.
+        Assert.Equal((12_000 - (5 * 200), (7 * 900) + (5 * 800)), (Total(older), Total(sister)));
+    }
+
+    [Fact]
+    public async Task A_group_that_changed_after_the_check_is_not_linked()
+    {
+        var rows = Rows(2);
+        SamePhone(rows, "9876500000", 0, 1);
+        var check = await Check(rows);
+        await TryAdmit("2026-04-01");
+
+        Assert.Equal(ImportStudentsAction.Changed, (await Import(check, linked: ["9876500000"])).Error?.Message);
+        Assert.Equal(2, (await Import(check)).Value);
+        Assert.Equal(0, Number("SELECT count(*) FROM student WHERE family_id IS NOT NULL;"));
+    }
+
+    // TEST-252
+    [Fact]
+    public async Task Names_that_cannot_be_printed_are_reported()
+    {
+        var rows = Rows(6);
+        rows[0][StudentColumn.FullName] = new("Jos\u00E9 P0");
+        rows[1][StudentColumn.FatherName] = new("मोहन राव");
+        rows[2][StudentColumn.FullName] = new("ਗੁਰਪ੍ਰੀਤ");
+        rows[3][StudentColumn.NameHindi] = new("علی");
+        rows[4][StudentColumn.MotherName] = new("Lata 😀");
+        var check = await Check(rows);
+
+        Assert.Equal([2, 3, 7], check.Ready.Select(one => one.Row));
+        Assert.Equal(
+            [$"Full name: {StudentMessages.WrongLetters}", $"Name in Hindi: {StudentMessages.WrongLetters}", $"Mother's name: {StudentMessages.WrongLetters}"],
+            check.Problems.SelectMany(one => one.Reasons));
+    }
+
     [Fact]
     public async Task A_change_after_the_check_stops_the_import()
     {
@@ -311,18 +414,26 @@ public sealed class ImportTests : FeeTests
     public async Task Five_thousand_rows_are_checked_and_saved_within_a_minute()
     {
         await Save(Plan(1, "Tuition", 1000), Plan(2, "Tuition", 1200), Plan(1, "Exam", 500));
+        await Discount();
         var rows = Rows(5000);
+
+        for (var i = 0; i < 3000; i += 3)
+        {
+            SamePhone(rows, $"{8000000000 + i}", i, i + 1, i + 2);
+        }
+
         var path = Written(rows);
         var watch = Stopwatch.StartNew();
 
         var check = (await new CheckImportAction(_sheets, _students, _clock).RunAsync(Principal, path)).Value;
         var checkedAfter = watch.Elapsed;
-        var saved = await Import(check);
+        var saved = await Import(check, linked: check.Groups(false).Select(group => group.Phone).ToList());
 
         TestContext.Current.TestOutputHelper?.WriteLine($"checked in {checkedAfter.TotalSeconds:0.0} s, all in {watch.Elapsed.TotalSeconds:0.0} s");
         Assert.Equal(5000, saved.Value);
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 60);
         Assert.Equal(2500, Number("SELECT count(*) FROM charge WHERE source = 'PREVIOUS_DUES';"));
+        Assert.Equal(1000, Number("SELECT count(DISTINCT family_id) FROM student WHERE family_id IS NOT NULL;"));
     }
 
     private string Class(long id) => Rows($"SELECT name FROM class_level WHERE id = {id};").Single();
@@ -348,6 +459,26 @@ public sealed class ImportTests : FeeTests
         }).ToList();
     }
 
+    private static void SamePhone(List<Dictionary<StudentColumn, SheetCell>> rows, string phone, params int[] which)
+    {
+        foreach (var i in which)
+        {
+            rows[i][StudentColumn.FatherPhone] = new(phone);
+
+            // The same phone and first name would be a possible duplicate.
+            rows[i][StudentColumn.FullName] = new($"P{i} Pupil");
+            rows[i][StudentColumn.NameHindi] = new("");
+        }
+    }
+
+    // 10 % for the 2nd child and 20 % for later ones.
+    private async Task Discount()
+    {
+        var read = _setup.ReadSiblingDiscount().Value;
+        Assert.True((await new SaveSiblingDiscountAction(_setup).RunAsync(
+            Principal, read with { SecondChild = 1000, LaterChildren = 2000 })).Value.Saved);
+    }
+
     private string Written(List<Dictionary<StudentColumn, SheetCell>> rows)
     {
         var path = Path.Combine(_pc.Root, "students.xlsx");
@@ -364,8 +495,9 @@ public sealed class ImportTests : FeeTests
         return check.Value;
     }
 
-    private Task<Result<int>> Import(ImportCheck check, bool withPossible = false, IProgress<int>? saved = null) =>
-        new ImportStudentsAction(_students, _clock).RunAsync(Principal, check, withPossible, saved);
+    private Task<Result<int>> Import(
+        ImportCheck check, bool withPossible = false, IProgress<int>? saved = null, IReadOnlyCollection<string>? linked = null) =>
+        new ImportStudentsAction(_students, _clock).RunAsync(Principal, check, withPossible, linked, saved);
 
     // Progress<T> tells later. This one tells at once.
     private sealed class Now(Action<int> tell) : IProgress<int>

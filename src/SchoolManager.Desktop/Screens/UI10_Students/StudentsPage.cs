@@ -21,7 +21,15 @@ public sealed record StudentParts(
     IPhotoShrinker Photos,
     IImportStore Imports,
     IStudentSheets Sheets,
+    ISiblingStore Siblings,
     IClock Clock);
+
+/// <summary>What the last step of setup can open on the Students page (UI-03).</summary>
+public enum StudentsPart
+{
+    Import,
+    Admission,
+}
 
 /// <summary>The Students page: the list, and in its place the profile of one student, a new admission or an import.</summary>
 public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
@@ -88,6 +96,18 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
     }
 
     private void OnCollectAsked(object? sender, long studentId) => CollectAsked?.Invoke(this, studentId);
+
+    public void Open(StudentsPart part)
+    {
+        if (part == StudentsPart.Import)
+        {
+            OpenImport();
+        }
+        else
+        {
+            OpenAdmission();
+        }
+    }
 
     private void OpenProfile(long studentId)
     {

@@ -159,6 +159,7 @@ public interface IPhotoShrinker
 public static class StudentMessages
 {
     public const string NoName = "Enter the student's name.";
+    public const string WrongLetters = "Use English or Hindi letters. Other letters cannot be printed.";
     public const string NoBirthDate = "Enter the date of birth.";
     public const string FutureBirthDate = "Date of birth cannot be in the future.";
     public const string NoGender = "Choose the gender.";
@@ -202,6 +203,7 @@ internal static class StudentRules
 
         var missing =
             tidy.FullName.Length == 0 ? StudentMessages.NoName
+            : !NameLetters.CanPrint(tidy.FullName) || !NameLetters.CanPrint(tidy.NameHindi) ? StudentMessages.WrongLetters
             : tidy.DateOfBirth is null ? StudentMessages.NoBirthDate
             : tidy.DateOfBirth > today ? StudentMessages.FutureBirthDate
             : tidy.Gender is null ? StudentMessages.NoGender
@@ -239,6 +241,11 @@ internal static class StudentRules
             if (one.Name.Length == 0)
             {
                 return Refuse<IReadOnlyList<ParentDetails>>(StudentMessages.NoParentName);
+            }
+
+            if (!NameLetters.CanPrint(one.Name) || !NameLetters.CanPrint(one.NameHindi))
+            {
+                return Refuse<IReadOnlyList<ParentDetails>>(StudentMessages.WrongLetters);
             }
 
             if (one.Phone is not null)
