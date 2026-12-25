@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-64 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-65 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -697,6 +697,13 @@ Decided by the Senior Developer, 25 December 2026, after the first review of PR 
 - **An opt-out that is undone:** the fee comes back from the period running today, due today if its day has passed. The period is the month, the term, or the whole year for a once-only fee. Earlier periods are not charged, because the student did not take part then.
 - **BUG-151 (P3):** the missing tests are added in PR 33, except number 5 (GST after a discount), which goes in TASK-026.
 - There are now 240 tests, with TEST-240.
+
+### DEC-65: A fee type added in the middle of a month
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester's question on PR 33.
+
+- The app stays as it is. If a fee type is added during a month, an undone opt-out or an earlier joining day may also charge that student for that month, by DEC-64 and DEC-61.
+- It is rare, the fee is shown on the student's page, and the principal can take it off with a discount. A special rule would make the fee code harder to check.
+- TASK-025 and TASK-029 are Done. PR 33 and PR 32 passed QA and were merged. There are still 240 tests.
 
 ## Fee rules requested in the Batch 2 review
 
