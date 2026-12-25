@@ -500,6 +500,8 @@ internal static class SectionsCheck
             ["security.attendance_edit_days"] = "7",
             ["calendar.weekly_off_days"] = "7",
             ["print.receipt_hindi"] = "OFF",
+            ["fees.split_mode"] = "A",
+            ["fees.split_others_percent"] = "10",
             ["fees.fine_type"] = "NONE",
             ["fees.fine_amount_paise"] = "0",
             ["fees.fine_grace_days"] = "0",

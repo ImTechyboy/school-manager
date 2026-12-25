@@ -18,7 +18,8 @@ public sealed record SettingsParts(
     IUnitOfWorkFactory Work,
     IPcSettings Pc,
     IReceiptPrinter Printer,
-    IFeeSetupStore Fees);
+    IFeeSetupStore Fees,
+    IFeePercents Percents);
 
 /// <summary>
 /// UI-42: the sections of TASK-020 and TASK-021, each with its own Save. The other sections belong to
@@ -52,7 +53,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("Classes", all, () => new ClassesSection(new ClassesViewModel(parts.Classes, user)));
         Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
         Section("Calendar and holidays", marked, () => new CalendarSection(parts.Work, parts.Holidays, user));
-        Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, user));
+        Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, parts.Percents, user));
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
 

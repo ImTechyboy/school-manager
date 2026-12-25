@@ -2,11 +2,13 @@ using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI21_AutoFill;
 
 namespace SchoolManager.Desktop.Screens.UI20_FeeSetup;
 
-/// <summary>UI-20: five tabs, each a form with its own Save. It is the Fees section of UI-42.</summary>
+/// <summary>The five tabs of UI-20 and UI-21, each a form with its own Save. It is the Fees section of UI-42.</summary>
 public sealed class FeeSetupView : UserControl, IPageFooter, IUnsavedWork
 {
     private readonly SegmentedChoice _tabs = new() { Name = "FeeTabs", HorizontalAlignment = HorizontalAlignment.Left };
@@ -14,7 +16,7 @@ public sealed class FeeSetupView : UserControl, IPageFooter, IUnsavedWork
     private readonly Func<FeeForm>[] _forms;
     private int _shown = -1;
 
-    public FeeSetupView(IFeeSetupStore store, IUnitOfWorkFactory work, CurrentUser user)
+    public FeeSetupView(IFeeSetupStore store, IUnitOfWorkFactory work, IFeePercents percents, CurrentUser user)
     {
         _forms =
         [
@@ -23,9 +25,10 @@ public sealed class FeeSetupView : UserControl, IPageFooter, IUnsavedWork
             () => new SiblingForm(store, user),
             () => new LateFineForm(work, user),
             () => new OtherRulesForm(work, user),
+            () => new AutoFillForm(work, percents, user),
         ];
 
-        foreach (var name in new[] { "Fee types", "Class amounts", "Sibling discount", "Late fine", "Other rules" })
+        foreach (var name in new[] { "Fee types", "Class amounts", "Sibling discount", "Late fine", "Other rules", "Auto-fill" })
         {
             _tabs.Items.Add(name);
         }

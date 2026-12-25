@@ -43,6 +43,19 @@ public sealed class PaymentSplitterTests
         Assert.Equal(expected.Where(rupees => rupees >= 0).Select(rupees => (long)rupees), InRupees(paid));
     }
 
+    // BUG-048: the heads are given in the opposite order, so the order given cannot decide a tie.
+    [Theory]
+    [InlineData(B)]
+    [InlineData(C)]
+    public void A_tie_goes_to_the_head_later_in_priority_order(SplitMode mode)
+    {
+        FeeLine[] heads = [Line(1, 100, 4, 25), Line(2, 100, 3, 25), Line(3, 100, 2, 25), Line(4, 100, 1, 25)];
+
+        var paid = PaymentSplitter.Split([new(December, heads)], Rupees(50), mode);
+
+        Assert.Equal([13, 13, 12, 12], InRupees(paid));
+    }
+
     // TEST-077: without Transport, its 25% moves to the others by 50, 15 and 10.
     [Fact]
     public void A_missing_head_leaves_its_share_to_the_others()

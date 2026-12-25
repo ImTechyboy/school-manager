@@ -63,6 +63,9 @@ public abstract class SettingsSection : UserControl, ISettingsSection
     /// <summary>The box that a refused save was about. It gets the cursor (UI_GUIDE.md section 6).</summary>
     protected Control? Wrong { get; set; }
 
+    /// <summary>False while what is on the screen cannot be saved. The form says why.</summary>
+    protected virtual bool MaySave => true;
+
     /// <summary>Puts the saved values on the screen.</summary>
     protected abstract Task<Result> ReadAsync();
 
@@ -83,13 +86,16 @@ public abstract class SettingsSection : UserControl, ISettingsSection
         }
 
         _kept = Snapshot();
-        SaveButton.IsEnabled = true;
+        SaveButton.IsEnabled = MaySave;
     }
+
+    /// <summary>For a form with a <see cref="MaySave"/> of its own, after each change.</summary>
+    protected void CheckSave() => SaveButton.IsEnabled = IsReady && !_saving && MaySave;
 
     public async Task SaveAsync()
     {
         // A second Ctrl+S while the first is being saved does nothing.
-        if (_saving || !IsReady)
+        if (_saving || !IsReady || !MaySave)
         {
             return;
         }
@@ -122,7 +128,7 @@ public abstract class SettingsSection : UserControl, ISettingsSection
         finally
         {
             _saving = false;
-            SaveButton.IsEnabled = true;
+            CheckSave();
             Fields.IsEnabled = true;
 
             if (Wrong is { } wrong)
