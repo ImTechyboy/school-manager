@@ -1,0 +1,296 @@
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Domain.Students;
+
+namespace SchoolManager.Application.Students;
+
+public enum Gender
+{
+    Male,
+    Female,
+    Other,
+}
+
+public enum ParentRelation
+{
+    Father,
+    Mother,
+    Guardian,
+}
+
+/// <summary>What is typed about the student. Everything from the category on may be left empty.</summary>
+public sealed record StudentDetails(
+    string FullName,
+    string? NameHindi,
+    DateOnly? DateOfBirth,
+    Gender? Gender,
+    DateOnly? AdmissionDate,
+    string? Category = null,
+    string? BloodGroup = null,
+    string? SrnApaarId = null,
+    string? Address = null,
+    string? PreviousSchool = null);
+
+/// <param name="Id">Null for a parent not saved yet.</param>
+public sealed record ParentDetails(
+    ParentRelation Relation,
+    string? Name,
+    string? Phone,
+    bool IsMain = false,
+    string? Occupation = null,
+    string? NameHindi = null,
+    string? Email = null,
+    long? Id = null);
+
+/// <summary>A paper such as a birth certificate: JPG, PNG or PDF, 2 MB at most.</summary>
+public sealed record DocumentFile(string Title, string FileName, byte[] Content);
+
+/// <param name="ClassSectionId">A section of the current year.</param>
+/// <param name="OptionalSubjectIds">The class's optional subjects that the student takes.</param>
+/// <param name="SiblingIds">Brothers and sisters that staff have confirmed.</param>
+public sealed record Admission(
+    StudentDetails Student,
+    IReadOnlyList<ParentDetails> Parents,
+    long? ClassSectionId,
+    IReadOnlyList<long>? OptionalSubjectIds = null,
+    IReadOnlyList<long>? SiblingIds = null,
+    byte[]? Photo = null,
+    IReadOnlyList<DocumentFile>? Documents = null);
+
+/// <summary>A change to a student. Class, section and leaving have their own actions.</summary>
+/// <param name="RowVersion">As read, so that two people cannot overwrite each other.</param>
+/// <param name="Parents">Every parent. One already saved is never removed, only changed.</param>
+/// <param name="OptionalSubjectIds">Null leaves them as they are.</param>
+/// <param name="Photo">A new photo, or null to keep the one there is.</param>
+public sealed record StudentChange(
+    long StudentId,
+    long RowVersion,
+    StudentDetails Student,
+    IReadOnlyList<ParentDetails> Parents,
+    IReadOnlyList<long>? OptionalSubjectIds = null,
+    IReadOnlyList<long>? SiblingIds = null,
+    byte[]? Photo = null,
+    IReadOnlyList<DocumentFile>? NewDocuments = null);
+
+/// <summary>One saved student, as the edit screen needs it.</summary>
+public sealed record StudentRecord(
+    long Id,
+    string AdmissionNo,
+    long RowVersion,
+    StudentDetails Student,
+    IReadOnlyList<ParentDetails> Parents,
+    long? ClassSectionId,
+    IReadOnlyList<long> OptionalSubjectIds,
+    IReadOnlyList<StudentSummary> Siblings,
+    bool HasPhoto,
+    IReadOnlyList<string> Documents);
+
+public sealed record StudentSummary(long Id, string AdmissionNo, string Name, DateOnly DateOfBirth, string ClassName);
+
+public enum DuplicateReason
+{
+    SameNameAndBirthDate,
+    SamePhoneAndFirstName,
+    SameSrnApaarId,
+}
+
+/// <summary>A saved student who may be the one being typed.</summary>
+public sealed record Duplicate(StudentSummary Student, IReadOnlyList<DuplicateReason> Reasons);
+
+/// <param name="Name">The English name, and the Hindi name if there is one.</param>
+public sealed record DuplicateSearch(
+    string? Name,
+    string? NameHindi,
+    DateOnly? DateOfBirth,
+    IReadOnlyList<string?> Phones,
+    string? SrnApaarId);
+
+/// <summary>What one press of Save did.</summary>
+/// <param name="StudentId">Null if nothing was saved because of the warnings.</param>
+/// <param name="Duplicates">Shown with "Open" and "Continue anyway". Empty once saved.</param>
+public sealed record AdmitOutcome(long? StudentId, string? AdmissionNo, IReadOnlyList<Duplicate> Duplicates);
+
+public interface IStudentStore
+{
+    /// <summary>
+    /// Saves everything or nothing, with the history. Unless told to continue, it saves nothing when a
+    /// student may be there already. An SRN or APAAR ID is never accepted twice.
+    /// </summary>
+    Result<AdmitOutcome> Admit(Admission admission, bool continueAnyway, CurrentUser user);
+
+    Result Edit(StudentChange change, CurrentUser user);
+
+    Result<StudentRecord> Read(long studentId);
+
+    Result<IReadOnlyList<Duplicate>> FindDuplicates(DuplicateSearch search);
+
+    /// <summary>Students with one of these parent phones, to suggest as brothers and sisters.</summary>
+    Result<IReadOnlyList<StudentSummary>> FindByParentPhone(IReadOnlyList<string> phoneDigits, long? exceptStudentId);
+}
+
+/// <summary>Makes a photo at most 400 x 500 and 100 KB, as a JPEG.</summary>
+public interface IPhotoShrinker
+{
+    public const int MaxBytes = 100 * 1024;
+
+    Result<byte[]> Shrink(byte[] photo);
+}
+
+/// <summary>RULE-36 and RULE-44: what must be filled in, and how it is tidied before saving.</summary>
+internal static class StudentRules
+{
+    public const int MaxDocumentBytes = 2 * 1024 * 1024;
+
+    public static Result Allowed(CurrentUser user, Permission permission)
+    {
+        var allowed = RolePermissions.Check(user, permission);
+
+        return allowed is { IsSuccess: true, Value: Grant.Yes }
+            ? Result.Success()
+            : Result.Failure(new AppError(AppErrorKind.Permission, "You are not allowed to do this."));
+    }
+
+    public static Result<StudentDetails> Tidy(StudentDetails student, DateOnly today)
+    {
+        var tidy = student with
+        {
+            FullName = TextCleaner.Clean(student.FullName),
+            NameHindi = OrNull(student.NameHindi),
+            Category = OrNull(student.Category),
+            BloodGroup = OrNull(student.BloodGroup),
+            SrnApaarId = OrNull(student.SrnApaarId),
+            Address = TextCleaner.Clean(student.Address),
+            PreviousSchool = OrNull(student.PreviousSchool),
+        };
+
+        var missing =
+            tidy.FullName.Length == 0 ? "Enter the student's name."
+            : tidy.DateOfBirth is null ? "Enter the date of birth."
+            : tidy.DateOfBirth > today ? "Date of birth cannot be in the future."
+            : tidy.Gender is null ? "Choose the gender."
+            : tidy.AdmissionDate is null ? "Enter the admission date."
+            : null;
+
+        return missing is null ? Result.Success(tidy) : Refuse<StudentDetails>(missing);
+    }
+
+    /// <summary>
+    /// Drops empty rows, turns each phone into its 10 digits and makes exactly one parent the main
+    /// contact: the one chosen, or else the first with a name and a phone.
+    /// </summary>
+    public static Result<IReadOnlyList<ParentDetails>> Tidy(IReadOnlyList<ParentDetails> parents)
+    {
+        var tidy = new List<ParentDetails>();
+
+        foreach (var parent in parents)
+        {
+            var one = parent with
+            {
+                Name = TextCleaner.Clean(parent.Name),
+                NameHindi = OrNull(parent.NameHindi),
+                Phone = OrNull(parent.Phone),
+                Occupation = OrNull(parent.Occupation),
+                Email = OrNull(parent.Email),
+            };
+
+            if (one.Id is null && one.Name.Length == 0 && one.Phone is null)
+            {
+                continue;
+            }
+
+            if (one.Name.Length == 0)
+            {
+                return Refuse<IReadOnlyList<ParentDetails>>("Enter the parent's name.");
+            }
+
+            if (one.Phone is not null)
+            {
+                if (!PhoneNumber.TryDigits(one.Phone, out var digits))
+                {
+                    return Refuse<IReadOnlyList<ParentDetails>>("Enter a 10-digit phone number.");
+                }
+
+                one = one with { Phone = digits };
+            }
+
+            tidy.Add(one);
+        }
+
+        var complete = tidy.FindIndex(parent => parent.Phone is not null);
+
+        if (complete < 0)
+        {
+            return Refuse<IReadOnlyList<ParentDetails>>("Enter one parent's name and phone number.");
+        }
+
+        var chosen = tidy.FindIndex(parent => parent.IsMain);
+        var main = chosen < 0 ? complete : chosen;
+
+        return Result.Success<IReadOnlyList<ParentDetails>>(
+            tidy.Select((parent, index) => parent with { IsMain = index == main }).ToList());
+    }
+
+    public static Result<IReadOnlyList<DocumentFile>> Tidy(IReadOnlyList<DocumentFile>? documents)
+    {
+        var tidy = new List<DocumentFile>();
+
+        foreach (var document in documents ?? [])
+        {
+            var title = TextCleaner.Clean(document.Title);
+
+            var wrong =
+                title.Length == 0 ? "Enter a name for the document."
+                : document.Content.Length > MaxDocumentBytes ? "This file is larger than 2 MB."
+                : FileKind.MimeType(document.Content) is null ? "Only JPG, PNG or PDF files can be added."
+                : null;
+
+            if (wrong is not null)
+            {
+                return Refuse<IReadOnlyList<DocumentFile>>(wrong);
+            }
+
+            tidy.Add(document with { Title = title });
+        }
+
+        return Result.Success<IReadOnlyList<DocumentFile>>(tidy);
+    }
+
+    public static Result<byte[]?> Tidy(byte[]? photo, IPhotoShrinker shrinker)
+    {
+        if (photo is null)
+        {
+            return Result.Success<byte[]?>(null);
+        }
+
+        var small = shrinker.Shrink(photo);
+
+        if (!small.IsSuccess)
+        {
+            return Result.Failure<byte[]?>(small.Error!);
+        }
+
+        return small.Value.Length <= IPhotoShrinker.MaxBytes && FileKind.MimeType(small.Value) == FileKind.Jpeg
+            ? Result.Success<byte[]?>(small.Value)
+            : Refuse<byte[]?>("This photo could not be made small enough.");
+    }
+
+    public static Result<T> Refuse<T>(string message) => Result.Failure<T>(new AppError(AppErrorKind.Input, message));
+
+    private static string? OrNull(string? text)
+    {
+        var clean = TextCleaner.Clean(text);
+        return clean.Length == 0 ? null : clean;
+    }
+}
+
+/// <summary>What kind of file it is, read from its first bytes and not from its name.</summary>
+public static class FileKind
+{
+    public const string Jpeg = "image/jpeg";
+
+    public static string? MimeType(ReadOnlySpan<byte> content) =>
+        content.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]) ? Jpeg
+        : content.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) ? "image/png"
+        : content.StartsWith("%PDF"u8) ? "application/pdf"
+        : null;
+}
