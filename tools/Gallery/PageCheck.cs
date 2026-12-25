@@ -344,6 +344,22 @@ internal static class PageCheck
             yield return $"{theme}: Shift+Tab into the table went to {Focused()}, not to the rows";
         }
 
+        // BUG-068: Up on the first row stays there. Only Tab leaves the rows.
+        table.SelectedIndex = 0;
+        ((UIElement)table.ItemContainerGenerator.ContainerFromIndex(0)).MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        var up = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(table), 0, Key.Up) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        ((UIElement)Cursor(window)!).RaiseEvent(up);
+
+        if (!up.Handled)
+        {
+            Press((UIElement)Cursor(window)!, Key.Up);
+        }
+
+        if (Cursor(window) is not DataGridCell)
+        {
+            yield return $"{theme}: Up on the first row went to {Focused()}";
+        }
+
         before.Focus();
         before.MoveFocus(next);
 

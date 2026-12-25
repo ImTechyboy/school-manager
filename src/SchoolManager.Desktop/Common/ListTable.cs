@@ -97,6 +97,14 @@ public sealed class ListTable : DataGrid
             return;
         }
 
+        // Up on the first row stays there. Only Tab leads to the headings (BUG-068).
+        if (e.Key == Key.Up && ContainerFromElement(this, (DependencyObject)e.OriginalSource) is DataGridRow first
+            && first.GetIndex() == 0)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Tab)
         {
             e.Handled = true;

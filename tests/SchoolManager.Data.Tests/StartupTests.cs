@@ -167,6 +167,22 @@ public sealed class StartupTests : IDisposable
         }
     }
 
+    // BUG-072: the other ways the data can be missing or damaged (DEC-40).
+    [Fact]
+    public void A_missing_folder_and_an_impossible_file_are_told_apart_too()
+    {
+        var whole = File.ReadAllBytes(_pc.DatabasePath);
+
+        foreach (var broken in new[] { [], whole[..10], whole[..^100] })
+        {
+            File.WriteAllBytes(_pc.DatabasePath, broken);
+            Assert.Equal(StartState.DataDamaged, Start(_pc.Root).State);
+        }
+
+        Directory.Delete(Path.GetDirectoryName(_pc.DatabasePath)!, recursive: true);
+        Assert.Equal(StartState.DataMissing, Start(_pc.Root).State);
+    }
+
     [Fact]
     public async Task The_full_check_runs_once_a_week()
     {
