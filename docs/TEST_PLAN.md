@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 249 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 251 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 117 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 119 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 47 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -219,6 +219,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |
 | TEST-062 | TASK-023 | Data | Stop the app after each step and start again | It continues at the right step |
 | TEST-063 | TASK-023 | Windows | Look at step 5 | The Recovery Key warning and the Windows password reminder are shown |
+| TEST-250 | TASK-023 | Data | Stop setup after step 4 and press Start setup again. Do the same after step 5, and with only password.json left on the PC | Setup starts at step 1 with nothing left of the old data. In the other two cases it is not offered, the action refuses, and no file changes |
 | TEST-212 | TASK-023 | Auto | Check the Product Owner's test licence key with the app's real public key, for "School Manager Test School" and for another name | Only the right name is accepted |
 | TEST-213 | TASK-023 | Data | With no licence key, do every action built so far as the Principal | Only the ones RULE-16 allows work. The others give the exact message and save nothing |
 | TEST-064 | TASK-024 | Data | Admit a child with the same parent's phone and first name as another. Then admit twins with the same phone and birth date, but different first names | The first gives a warning, and saving is still allowed. The twins give no duplicate warning, but are suggested as brother and sister |
@@ -269,6 +270,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-098 | TASK-034 | Data | Cancel a refunded receipt | Refused |
 | TEST-099 | TASK-035 | Data | Bounce a cheque that paid 2 months | The same lines are unpaid, with their old due dates |
 | TEST-100 | TASK-035 | Data | Bounce a cleared cheque as accountant, then as principal | Refused, then allowed with a reason |
+| TEST-251 | TASK-036 | Data | Pay part of a fee that has GST, refund part of that payment, then pay the rest | The GST of the lines that still count, less the refunded part, adds up to the fee's GST |
 | TEST-101 | TASK-036 | Data | Refund ₹500 as "Fee cancelled", then as "Due again" | The balance is 0, then ₹500 |
 | TEST-102 | TASK-036 | Data | Refund a pending cheque and more than was paid | Both refused |
 | TEST-103 | TASK-036 | Auto | Refund as every role | Only the principal succeeds |

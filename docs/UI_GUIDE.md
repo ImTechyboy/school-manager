@@ -253,6 +253,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 | 10. Finish | **Import students**, **Add a student** or **Go to Home** |
 
 - Steps 6 to 9 can be skipped. Home then shows a "Finish setup" card.
+- **Start setup again** is on the login that setup shows, only until step 5 is finished (DEC-76).
 
 #### UI-04 Forgot password
 - **Principal:** enter the Password reset code, then a new password. A new code is printed.
@@ -569,7 +570,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Lines:** each month, then each head and amount, any GST, Round-off if used, **Total received**, amount in words, paid by, reference, **Balance still due**, collected by, signature.
 - Up to 12 lines fit in each half. With more, each copy gets its own page.
 - **Go by the real height, not only the line count.** If long names wrap and a copy no longer fits in half a page, each copy gets its own page. If one copy needs more than one page, repeat the heading, add "Page 1 of 2", and keep the total, amount in words, balance and signature together.
-- Cheques say "Subject to cheque clearance". Cancelled receipts print CANCELLED across the page.
+- Cheques say "Subject to cheque clearance". Cancelled receipts print CANCELLED across the page, and bounced ones BOUNCED (DEC-76).
 
 #### 80mm thermal receipt
 - Paper 80 mm, printed area 72 mm, which is 576 dots at 203 dpi. The length follows the content.
