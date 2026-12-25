@@ -21,7 +21,6 @@ internal static class SettingsCheck
         problems.AddRange(Subjects(themes, folder));
         problems.AddRange(Admin(themes));
         problems.AddRange(Failures(themes));
-        SectionsCheck.Folder = folder;
         problems.AddRange(SectionsCheck.Run(themes));
         themes.Apply(AppTheme.Light);
         return problems;

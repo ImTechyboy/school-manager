@@ -21,8 +21,6 @@ namespace SchoolManager.Gallery;
 /// </summary>
 internal static class SectionsCheck
 {
-    public static string Folder = "";
-
     public static IEnumerable<string> Run(ThemeService themes)
     {
         var problems = new List<string>();
@@ -50,8 +48,6 @@ internal static class SectionsCheck
                 window.UpdateLayout();
                 SettingsCheck.Until(() => page.MainButton is { IsEnabled: true });
                 window.UpdateLayout();
-
-                GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(Folder, $"sections-{tab}-{width}.png"));
 
                 foreach (var problem in GalleryCheck.Cut(page))
                 {
