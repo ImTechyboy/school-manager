@@ -32,6 +32,10 @@ public interface IUsers
 
     void LoggedIn(long id, DateTimeOffset at);
 
+    string? SchoolName();
+
+    bool LastLoginWasDark();
+
     void SetSecrets(long id, string passwordHash, string? pinHash, bool mustChangePassword, long by, DateTimeOffset at);
 
     /// <summary>The hash of the reset code that can still be used.</summary>

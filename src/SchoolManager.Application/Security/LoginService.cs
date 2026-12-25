@@ -17,6 +17,8 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
     public const string ShortPassword = "The password needs at least 8 characters.";
     public const string BadPin = "The PIN needs 4 to 6 digits.";
     public const string SamePassword = "Choose a new password, not the old one.";
+    public const string ChooseFirst = "Log in and choose your own password first, then approve.";
+    private const int UsualLockMinutes = 10;
 
     public const int MinPasswordLength = 8;
     public const int TriesAllowed = 5;
@@ -68,6 +70,14 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
                     }
 
                     var account = checkedUser.Value;
+
+                    // A password someone else gave may not approve anything (DEC-46). It was right,
+                    // so it is not a wrong try.
+                    if (account is { Role: Role.Principal, MustChangePassword: true })
+                    {
+                        return Refuse<CurrentUser>(AppErrorKind.Rule, ChooseFirst);
+                    }
+
                     unit.Users.SetTries(account.Id, 0, account.FailedPins, null);
                     unit.Commit();
                     return Result.Success(Current(account));
@@ -75,6 +85,21 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
             }
         },
         cancel);
+
+    /// <summary>For the top of the login card. Empty if it cannot be read.</summary>
+    public string SchoolName() => Look(unit => unit.Users.SchoolName() ?? string.Empty, string.Empty);
+
+    /// <summary>The login screen uses the theme of the last person on this PC (UI_GUIDE.md section 4).</summary>
+    public bool StartsDark() => Look(unit => unit.Users.LastLoginWasDark(), false);
+
+    /// <summary>After how many minutes without use the screen locks.</summary>
+    public int LockMinutes() => Look(unit => unit.Settings.Get(Settings.AutoLockMinutes), UsualLockMinutes);
+
+    private T Look<T>(Func<IUnitOfWork, T> read, T otherwise)
+    {
+        var found = data.Run(unit => Result.Success(read(unit)));
+        return found.IsSuccess ? found.Value : otherwise;
+    }
 
     /// <summary>Opens the lock screen. After 5 wrong PINs only the password does.</summary>
     public Result CheckPin(long userId, string pin)

@@ -1,0 +1,17 @@
+<Window x:Class="SchoolManager.Desktop.Screens.UI01_Login.EntryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="School Manager" Width="1080" Height="640" MinWidth="520" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Background}" UseLayoutRounding="True">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <Border Width="400" Padding="24" Margin="16" CornerRadius="8" BorderThickness="1"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
+            <StackPanel>
+                <TextBlock x:Name="Heading" Style="{DynamicResource PageTitle}" Text="School Manager"
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="0,0,0,16" />
+                <ContentControl x:Name="Card" IsTabStop="False" />
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</Window>

@@ -29,7 +29,8 @@ public sealed class KeyException(KeyProblem problem) : Exception(MessageFor(prob
         KeyProblem.Missing => "The saved key was not found. Enter the backup password or Recovery Key.",
         KeyProblem.Damaged => "The saved key is damaged. Enter the backup password or Recovery Key.",
         KeyProblem.CouldNotRead => "The saved key could not be read. Close other programs that may be using it, "
-            + "then try again.",
+            + "then try again. If this keeps happening, ask your computer person to check that you are allowed "
+            + "to open it.",
         KeyProblem.WrongPassword => "That password is not right.",
         KeyProblem.WrongRecoveryKey => "That Recovery Key is not right.",
         KeyProblem.CouldNotSave => "The school's protected key could not be saved. Check that the disk is not full "
