@@ -500,7 +500,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Finish `TextCleaner` as in RULE-44, before any ticket saves typed text: remove U+200B and U+FEFF, keep U+200C and U+200D, and drop half of a broken character instead of stopping with an error (BUG-037).
 2. `UnitOfWork` starts with `BEGIN IMMEDIATE`, and undoes everything unless `Commit` is called.
-3. Turn every `DatabaseException` from TASK-002 into a `Result` error with the same plain message, in one place.
+3. Turn every `DatabaseException` from TASK-002, and `NewerDatabaseException` from TASK-010, into a `Result` error with the same plain message, in one place.
 4. Finish the data file messages in ARCHITECTURE.md section 6, word for word. Add SQLite errors 10, 13 and 14, and change error 11 to the damaged message.
 5. For the school's own `school.db`, an empty file or an impossible size gives the damaged message. Keep "This file is not a School Manager database." for a file the user picked.
 6. Treat an existing file of 1 to 15 bytes as an impossible size, in `CheckPlace` and before the key is sent, for both `Open` and `OpenOrCreate`. Never write to it. Today 2 to 15 bytes stops the app with an error it does not catch (BUG-036).
@@ -586,6 +586,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Edge Cases to Handle**
 - The clock is moved back a day, or the backup folder has gone.
+- `backup.folder` is empty, because setup is not finished. No backup is tried, nothing is written beside the app, and the shell is told that backups are not set up (DEC-30).
 
 **Required Tests / Verification for Tester Agent:** TEST-041, TEST-042
 
@@ -1778,7 +1779,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 2, P1
 - **Depends On:** TASK-052
 - **Objective:** Set staff working hours, machines and approved leave.
-- **Spec References:** UI-29, REQ-51, DEC-06, TBL-45, TBL-46, TBL-47, TBL-48, TBL-51
+- **Spec References:** UI-29, REQ-51, DEC-06, DEC-30, TBL-45, TBL-46, TBL-47, TBL-48, TBL-51
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Attendance/ShiftActions.cs, MachineActions.cs, LeaveActions.cs
@@ -1788,6 +1789,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build the three tabs of UI-29 and the Leave tab of UI-37.
 2. Match Machine User IDs to staff.
+3. The three starter shifts say "Check these times" until the school saves them once. Staff cannot be put on a shift that is not confirmed (SCHEMA.md section 11, DEC-30).
 
 **DO NOT Touch / Out of Scope**
 - **Test connection** appears in Stage 3. No night shifts.
@@ -2231,7 +2233,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 3, P0
 - **Depends On:** TASK-070
 - **Objective:** Set how each person's salary is made up.
-- **Spec References:** UI-38, UI-37, REQ-60, REQ-62, DEC-05, TBL-67, TBL-68, TBL-69
+- **Spec References:** UI-38, UI-37, REQ-60, REQ-62, DEC-05, DEC-30, TBL-67, TBL-68, TBL-69
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Payroll/SalaryActions.cs
@@ -2241,6 +2243,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-38 and the Salary tab.
 2. Every rate starts at 0 and is typed in by the school.
+3. Before starting, the Senior Developer checks with the Product Owner how the school works out ESI. The starter part is a percentage of Basic, and some schools may need a different base (DEC-30).
 
 **DO NOT Touch / Out of Scope**
 - No built-in PF, ESI or tax rates.

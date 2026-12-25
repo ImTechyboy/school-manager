@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-29
+**Last updated:** 25 December 2026, with DEC-30
 
 ## Confirmed answers: Batch 1
 
@@ -336,6 +336,13 @@ Decided by the Product Owner, 24 December 2026.
 - **The Senior Developer confirms the `App.xaml.cs` change** from TASK-014. The app uses the Indian format for date boxes on every PC, so 5/4/2026 can never mean 4 May on one PC and 5 April on another.
 - **It does not replace `IndianFormat`.** The Windows Indian format can write "4 Sept 2026, 1:05 pm", but RULE-23 needs "4 Sep 2026, 1:05 PM". So text outside date boxes always uses `IndianFormat`.
 - **TASK-010 and TASK-028 may run at the same time.** Neither needs the other, and they change different projects.
+
+### DEC-30: Starting values in a new database
+25 December 2026. Decided by the Senior Developer, answering the Junior Developer's questions on TASK-010.
+- **All six starting values in TASK-010 are accepted as they are.** They are listed in SCHEMA.md section 11. The school can change them, except the System user and the settings kept for each PC.
+- **Shift times of 08:00 to 14:00 are only a stand-in.** If nobody noticed them, drivers and office staff could be marked Late wrongly, and later lose pay. So in TASK-056 a shift is not used until the school has saved its times once.
+- **An empty backup folder means "not set up".** TASK-013 must not treat it as a place to write files.
+- **ESI as a percentage of Basic** is a starting point, not legal advice. The Senior Developer checks the base with the Product Owner before TASK-073. Rates start at 0, so nothing is taken from anyone's pay until the school types one in.
 
 ## Fee rules requested in the Batch 2 review
 

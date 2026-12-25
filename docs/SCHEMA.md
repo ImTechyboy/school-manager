@@ -1873,6 +1873,14 @@ CREATE TRIGGER tr_refund_allowed BEFORE INSERT ON refund WHEN NOT EXISTS (SELECT
 
 Amounts, rates and percentages for PF, ESI and tax start at 0. The school fills them in.
 
+**Starting values (DEC-30)**
+- `app_user`: the username is `system`.
+- `fee_head`: priority follows the order above. Previous dues, Late fine and Bounce charge get no sibling discount.
+- `grade_scale`: the name is Standard.
+- `shift_group`: 08:00 to 14:00, only because the table needs times. A shift counts as not confirmed while `updated_at` is empty, and is not used until the school saves it once.
+- `salary_component`: PF and ESI are a percentage of Basic, and the rest are fixed. Earnings reduce with absence, and deductions do not.
+- `app_setting`: `backup.folder` is empty until the Setup Wizard saves it. `print.receipt_layout` is not a row, because it is kept for each PC.
+
 ## 12. Upgrading the database
 
 1. Each change is a new numbered file, such as `0002_add_library.sql`. A file that has been released is never edited.
