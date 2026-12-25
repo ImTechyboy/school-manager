@@ -445,7 +445,7 @@ internal static class ShellCheck
 
     // Windows keeps a window no wider than the screen, and the test PC's screen is small. So the content is
     // given the size itself: it is laid out at that size even where the window is smaller.
-    private static ShellWindow Open(
+    internal static ShellWindow Open(
         ThemeService themes, Role role, int width, int height, bool dark = false,
         Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null)
     {
@@ -473,11 +473,11 @@ internal static class ShellCheck
         return window;
     }
 
-    private static T Part<T>(Window window, string name) => (T)window.FindName(name);
+    internal static T Part<T>(Window window, string name) => (T)window.FindName(name);
 
     private static string Name(Button button) => System.Windows.Automation.AutomationProperties.GetName(button);
 
-    private static void Click(UIElement on)
+    internal static void Click(UIElement on)
     {
         if (on is ButtonBase button)
         {
@@ -497,7 +497,7 @@ internal static class ShellCheck
     [DllImport("user32.dll", EntryPoint = "SendMessageW")]
     private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
 
-    private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+    internal static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
     private sealed class SampleData : IReportData
     {

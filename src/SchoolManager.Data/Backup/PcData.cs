@@ -106,6 +106,9 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         return _daily.QuickCheck();
     }
 
+    /// <summary>The open data, for the screens. Null until the quick check has read the key.</summary>
+    public DbConnectionFactory? Database => _database;
+
     public Result<BackupFacts> Read() => Opened(_daily).Read();
 
     public Result<bool> FullCheckIfDue(DateTimeOffset now) => Opened(_daily).FullCheckIfDue(now);

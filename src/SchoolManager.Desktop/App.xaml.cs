@@ -7,7 +7,9 @@ using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Backup;
 using SchoolManager.Data.Keys;
+using SchoolManager.Data.Repositories;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Printing.Common;
@@ -69,9 +71,11 @@ public partial class App : System.Windows.Application
             _backups = new BackupRunner(new BackupSchedule(_data, _data, clock), _data, clock);
         }
 
-        _window = new ShellWindow(new ShellServices(TestUser(e.Args), themes, _data, _backups, error => _log?.Problem(error))
+        var user = TestUser(e.Args);
+        var failing = FailingPage(e.Args);
+        _window = new ShellWindow(new ShellServices(user, themes, _data, _backups, error => _log?.Problem(error))
         {
-            Pages = FailingPage(e.Args),
+            Pages = page => failing?.Invoke(page) ?? Screen(page, user, clock),
             Report = new ProblemReport(_data, Path.Combine(root, "logs"), Version(), PcFacts, clock),
         });
         ScreenFit.Attach(_window);
@@ -92,6 +96,18 @@ public partial class App : System.Windows.Application
         {
             _window.Warn(weekly.Error!.Message, weekly.Error.Code);
         }
+    }
+
+    // The screens built so far. The others say that they are not built yet.
+    private SettingsPage? Screen(PageId page, CurrentUser user, IClock clock)
+    {
+        if (page != PageId.Settings || _data?.Database is not { } database)
+        {
+            return null;
+        }
+
+        var store = new ClassStore(database, clock);
+        return new SettingsPage(store, store, user);
     }
 
     private bool AnotherCopyRunning(SingleInstance instance)
