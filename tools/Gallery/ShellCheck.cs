@@ -1,0 +1,318 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI47_Problem;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>The checks of TASK-016: the main window, its menu and the problem screen.</summary>
+internal static class ShellCheck
+{
+    private static readonly string[] Always = ["Lock / Out"];
+
+    // TEST-047: the menu of each role, from the table in ARCHITECTURE.md section 8.
+    private static readonly (Role Role, string[] Lines)[] Menus =
+    [
+        (Role.Principal,
+            ["Home", "Students", "Fees", "Attendance", "Exams", "Transport", "Daily book", "Reports",
+                "Staff & Payroll", "Certificates", "Backup", "Settings"]),
+        (Role.Admin,
+            ["Home", "Students", "Attendance", "Exams", "Transport", "Reports",
+                "Staff & Payroll", "Certificates", "Backup", "Settings"]),
+        (Role.Accountant,
+            ["Home", "Students", "Fees", "Attendance", "Transport", "Daily book", "Reports", "Staff & Payroll"]),
+        (Role.AdmissionClerk, ["Home", "Students", "Reports", "Certificates"]),
+        (Role.Receptionist, ["Home", "Students", "Attendance", "Transport"]),
+        (Role.Teacher, ["Home", "Students", "Attendance", "Exams"]),
+    ];
+
+    public static IEnumerable<string> Run(ThemeService themes, string folder)
+    {
+        var problems = new List<string>();
+
+        foreach (var (role, lines) in Menus)
+        {
+            problems.AddRange(Menu(themes, role, lines));
+        }
+
+        foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+        {
+            problems.AddRange(Sizes(themes, theme, folder));
+        }
+
+        problems.AddRange(Overlay(themes, folder));
+        problems.AddRange(Leaving(themes));
+        problems.AddRange(Problem(themes, folder));
+        themes.Apply(AppTheme.Light);
+        return problems;
+    }
+
+    private static IEnumerable<string> Menu(ThemeService themes, Role role, string[] lines)
+    {
+        var window = Open(themes, role, 1366, 720);
+        var shown = Part<Sidebar>(window, "Rail").Buttons.Select(Name).ToArray();
+
+        if (!shown.SequenceEqual(lines.Concat(Always)))
+        {
+            yield return $"The menu of the {role} is {string.Join(", ", shown)}";
+        }
+
+        window.Close();
+    }
+
+    private static IEnumerable<string> Sizes(ThemeService themes, AppTheme theme, string folder)
+    {
+        foreach (var (width, height, menu) in new[] { (1366, 720, 204), (1093, 566, 56), (1080, 560, 56) })
+        {
+            var window = Open(themes, Role.Principal, width, height, dark: theme == AppTheme.Dark);
+            var size = $"{theme} {width}x{height}";
+
+            if (Math.Abs(Part<Sidebar>(window, "Rail").ActualWidth - menu) > 0.5)
+            {
+                yield return $"{size}: the menu is {Part<Sidebar>(window, "Rail").ActualWidth:0} wide";
+            }
+
+            // Every line is inside the window. At 1366x720 nothing has to scroll.
+            var root = (FrameworkElement)window.Content;
+
+            foreach (var button in Part<Sidebar>(window, "Rail").Buttons)
+            {
+                var bottom = button.TranslatePoint(new Point(0, button.ActualHeight), root).Y;
+
+                if (height == 720 && bottom > root.ActualHeight + 0.5)
+                {
+                    yield return $"{size}: {Name(button)} is below the window";
+                }
+            }
+
+            var upper = (ScrollViewer)Part<Sidebar>(window, "Rail").FindName("UpperScroll");
+
+            if (height == 720 && upper.ScrollableHeight > 0)
+            {
+                yield return $"{size}: the menu has to scroll";
+            }
+
+            GalleryCheck.Save(root, 1, Path.Combine(folder, $"shell-{theme}-{width}.png"));
+
+            foreach (var problem in GalleryCheck.Cut(root))
+            {
+                yield return $"{size}: {problem}";
+            }
+
+            window.Close();
+        }
+    }
+
+    // TEST-200: the menu button in a narrow window, and the four ways to close the menu.
+    private static IEnumerable<string> Overlay(ThemeService themes, string folder)
+    {
+        foreach (var (width, height) in new[] { (1093, 566), (1080, 560) })
+        {
+            var window = Open(themes, Role.Principal, width, height);
+            var button = (Button)Part<TopBar>(window, "Bar").FindName("MenuButton");
+            var page = (FrameworkElement)window.FindName("PageScroll");
+            var before = page.ActualWidth;
+            var ways = new (string Name, Action Close)[]
+            {
+                ("Esc", () => Press((UIElement)Keyboard.FocusedElement!, Key.Escape)),
+                ("a click beside it", () => Click((UIElement)window.FindName("Outside"))),
+                ("the button", () => Click(button)),
+                ("choosing a page", () => Click(Part<Sidebar>(window, "Menu").Buttons.First(b => Name(b) == "Students"))),
+            };
+
+            foreach (var (name, close) in ways)
+            {
+                Click(button);
+                window.UpdateLayout();
+
+                if (!window.IsMenuOpen || Math.Abs(Part<Sidebar>(window, "Menu").ActualWidth - 204) > 0.5
+                    || Math.Abs(page.ActualWidth - before) > 0.5)
+                {
+                    yield return $"{width}: the menu did not open over the page";
+                }
+
+                if (!Part<Sidebar>(window, "Menu").IsKeyboardFocusWithin)
+                {
+                    yield return $"{width}: the cursor did not move into the menu";
+                }
+
+                if (name == "Esc")
+                {
+                    GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"shell-menu-{width}.png"));
+
+                    foreach (var problem in GalleryCheck.Cut(Part<Sidebar>(window, "Menu")))
+                    {
+                        yield return $"{width} menu: {problem}";
+                    }
+                }
+
+                close();
+                Pump();
+
+                if (window.IsMenuOpen || FocusManager.GetFocusedElement(window) != button)
+                {
+                    yield return $"{width}: after {name} the menu is open or the cursor is not on the button";
+                }
+            }
+
+            if (window.Current != PageId.Students)
+            {
+                yield return $"{width}: choosing a page in the menu did not go there";
+            }
+
+            window.Close();
+        }
+    }
+
+    // TEST-220, second half: changing page with unsaved work asks, and staying keeps the text.
+    private static IEnumerable<string> Leaving(ThemeService themes)
+    {
+        var box = new TextBox { Text = "Asha" };
+        var drawer = new Drawer { Title = "Asha", Content = box };
+        var window = Open(themes, Role.Principal, 1366, 720, pages: page => page == PageId.Students ? drawer : null);
+        window.Go(PageId.Students);
+        drawer.IsOpen = true;
+        drawer.HasChanges = true;
+        window.UpdateLayout();
+        var asked = 0;
+        var leave = false;
+        window.AskToLeave = () =>
+        {
+            asked++;
+            return leave;
+        };
+
+        var went = window.Go(PageId.Fees);
+
+        if (went || asked != 1 || window.Current != PageId.Students || box.Text != "Asha" || !drawer.IsOpen)
+        {
+            yield return "Changing page with unsaved work did not ask and stay";
+        }
+
+        window.Close();
+
+        if (asked != 2 || !window.IsVisible)
+        {
+            yield return "Closing with unsaved work did not ask and stay open";
+        }
+
+        leave = true;
+
+        if (!window.Go(PageId.Fees) || window.Current != PageId.Fees)
+        {
+            yield return "Leave did not change the page";
+        }
+
+        window.Close();
+    }
+
+    // TEST-048: the problem screen takes the place of the page, and both ways back work.
+    private static IEnumerable<string> Problem(ThemeService themes, string folder)
+    {
+        var window = Open(themes, Role.Principal, 1366, 720);
+        window.Go(PageId.Fees);
+        window.ShowProblem("7F3A");
+        window.UpdateLayout();
+        var view = GalleryCheck.Elements(window).OfType<ProblemView>().Single();
+        var words = GalleryCheck.Elements(view).OfType<TextBlock>().Select(t => t.Text).ToList();
+
+        foreach (var word in new[]
+        {
+            "Something went wrong. Your saved records are safe. Error number 7F3A.",
+            "Try again", "Go to Home", "Save problem report",
+        }.Where(w => !words.Contains(w)))
+        {
+            yield return $"The problem screen does not show \"{word}\"";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "shell-problem.png"));
+        Click((Button)view.FindName("Again"));
+        window.UpdateLayout();
+
+        if (window.Current != PageId.Fees || GalleryCheck.Elements(window).OfType<ProblemView>().Any())
+        {
+            yield return "Try again did not bring the page back";
+        }
+
+        window.ShowProblem("7F3A");
+        window.UpdateLayout();
+        Click((Button)GalleryCheck.Elements(window).OfType<ProblemView>().Single().FindName("Home"));
+
+        if (window.Current != PageId.Home)
+        {
+            yield return "Go to Home did not go home";
+        }
+
+        window.Close();
+    }
+
+    // Shown far off the screen, so no screen size limits it.
+    private static ShellWindow Open(
+        ThemeService themes, Role role, int width, int height, bool dark = false,
+        Func<PageId, FrameworkElement?>? pages = null)
+    {
+        var services = new ShellServices(
+            new CurrentUser(1, "Test user", role), themes, new Choices(dark), null, _ => { })
+        {
+            Pages = pages,
+        };
+        var window = new ShellWindow(services)
+        {
+            Width = width,
+            Height = height,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+        };
+        window.Show();
+        window.UpdateLayout();
+        Pump();
+        return window;
+    }
+
+    private static T Part<T>(Window window, string name) => (T)window.FindName(name);
+
+    private static string Name(Button button) => System.Windows.Automation.AutomationProperties.GetName(button);
+
+    private static void Click(UIElement on)
+    {
+        if (on is ButtonBase button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            return;
+        }
+
+        on.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseDownEvent });
+    }
+
+    private static void Press(UIElement on, Key key) =>
+        on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on), 0, key)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        });
+
+    private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+    private sealed class Choices(bool dark) : IUserChoices
+    {
+        private UserChoices _now = new(dark, SidebarFolded: false);
+
+        public UserChoices Read(long userId) => _now;
+
+        public Result Save(long userId, UserChoices choices)
+        {
+            _now = choices;
+            return Result.Success();
+        }
+    }
+}

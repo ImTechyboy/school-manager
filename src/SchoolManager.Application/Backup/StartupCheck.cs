@@ -19,6 +19,12 @@ public enum StartState
     DataDamaged,
 
     /// <summary>
+    /// The data cannot be unlocked: the saved key or the data itself is wrong. A restore comes only
+    /// after the backup password or Recovery Key has been asked for (DEC-41, TASK-017).
+    /// </summary>
+    DataNotUnlocked,
+
+    /// <summary>
     /// Anything else, such as busy or read-only data. It is not opened for editing, and a restore is
     /// never offered.
     /// </summary>
@@ -63,6 +69,11 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
             return new StartReport(StartState.RestoreNotPutBack, undone.Error!.Message, false, false, null);
         }
 
+        if (data.IsNewPc())
+        {
+            return new StartReport(StartState.Ready, undone.Value ? Undone : null, undone.Value, false, null);
+        }
+
         var check = data.QuickCheck();
         var facts = check.IsSuccess ? data.Read() : null;
 
@@ -72,6 +83,7 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
             {
                 DataFault.Missing => StartState.DataMissing,
                 DataFault.Damaged => StartState.DataDamaged,
+                DataFault.NotUnlocked => StartState.DataNotUnlocked,
                 _ => StartState.DataProblem,
             };
 

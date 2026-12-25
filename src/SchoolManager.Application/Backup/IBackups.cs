@@ -67,6 +67,9 @@ public enum DataFault
     Other,
     Missing,
     Damaged,
+
+    /// <summary>A wrong key and a damaged first page look the same (DEC-41).</summary>
+    NotUnlocked,
 }
 
 /// <summary>A failed quick check, saying what kind of problem it was (DEC-40).</summary>
@@ -83,6 +86,9 @@ public interface IDailyData
     /// must not be opened.
     /// </summary>
     Result<bool> UndoUnfinishedRestore();
+
+    /// <summary>True on a PC where setup has not made any data yet, so there is nothing to check.</summary>
+    bool IsNewPc() => false;
 
     /// <summary>Opens the data and runs the quick check.</summary>
     Result QuickCheck();

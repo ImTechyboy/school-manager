@@ -28,6 +28,14 @@ public sealed class BackupSchedule(IBackups backups, IDailyData data, IClock clo
     // While the app stays open, a failed backup is not tried again every time it asks.
     private static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
 
+    /// <summary>Whether <see cref="RunIfDue"/> would make a backup now.</summary>
+    public bool IsDueNow(BackupMoment moment)
+    {
+        var read = data.Read();
+
+        return read.IsSuccess && IsDue(read.Value, moment);
+    }
+
     /// <summary>Makes the backup if one is due. The value is null if none was due.</summary>
     public Result<BackupInfo?> RunIfDue(BackupMoment moment)
     {
@@ -39,12 +47,8 @@ public sealed class BackupSchedule(IBackups backups, IDailyData data, IClock clo
         }
 
         var facts = read.Value;
-        var now = clock.UtcNow;
-        var waiting = moment == BackupMoment.WhileOpen && facts.LastAttemptFailed
-            && now - facts.LastAttemptAt < RetryAfter && now >= facts.LastAttemptAt;
 
-        if (!IsSetUp(facts) || waiting
-            || !IsDue(facts.LastDailyAt?.ToLocalTime().DateTime, now.ToLocalTime().DateTime, facts.DailyTime, moment))
+        if (!IsDue(facts, moment))
         {
             return Result.Success<BackupInfo?>(null);
         }
@@ -58,6 +62,16 @@ public sealed class BackupSchedule(IBackups backups, IDailyData data, IClock clo
 
         Retention.Apply(facts.Folder, made.Value.Path, facts.KeepDaily, facts.KeepMonthly);
         return Result.Success<BackupInfo?>(made.Value);
+    }
+
+    private bool IsDue(BackupFacts facts, BackupMoment moment)
+    {
+        var now = clock.UtcNow;
+        var waiting = moment == BackupMoment.WhileOpen && facts.LastAttemptFailed
+            && now - facts.LastAttemptAt < RetryAfter && now >= facts.LastAttemptAt;
+
+        return IsSetUp(facts) && !waiting
+            && IsDue(facts.LastDailyAt?.ToLocalTime().DateTime, now.ToLocalTime().DateTime, facts.DailyTime, moment);
     }
 
     /// <summary>All times are the PC's local time.</summary>

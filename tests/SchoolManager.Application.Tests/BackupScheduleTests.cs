@@ -151,6 +151,21 @@ public sealed class BackupScheduleTests : IDisposable
         Assert.Equal(due, BackupSchedule.Status(facts, start.AddDays(today)).UsbDue);
     }
 
+    // TEST-221: the closing message shows only when there is a backup to make.
+    [Fact]
+    public async Task The_screen_is_told_before_a_backup_and_only_then()
+    {
+        using var runner = new BackupRunner(_schedule, _pc, _pc);
+        var told = 0;
+        _pc.Local = new DateTime(2026, 12, 25, 14, 0, 0);
+
+        Assert.NotNull((await runner.BackUpIfDueAsync(BackupMoment.Closing, () => told++)).Value);
+        Assert.Null((await runner.BackUpIfDueAsync(BackupMoment.Closing, () => told++)).Value);
+
+        Assert.Equal((1, 1), (told, _pc.Tries));
+        Assert.False((await runner.StatusAsync())!.Failed);
+    }
+
     private string[] Dates(string kind) =>
         Directory.GetFiles(_folder, $"*-{kind}.smbackup").Select(path => Path.GetFileName(path).Split('-')[1]).Order().ToArray();
 

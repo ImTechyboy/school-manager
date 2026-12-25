@@ -39,6 +39,10 @@ public static class IndianFormat
         return text.ToString();
     }
 
+    /// <summary>A recent moment, without the year: 24 Dec, 1:00 PM.</summary>
+    public static string DayAndTime(DateTime local) =>
+        $"{local.ToString("d MMM", CultureInfo.InvariantCulture)}, {Time(TimeOnly.FromDateTime(local))}";
+
     /// <summary>A count in Indian grouping: 1,20,000.</summary>
     public static string Count(long count)
     {

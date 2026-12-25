@@ -183,6 +183,82 @@ public sealed class StartupTests : IDisposable
         Assert.Equal(StartState.DataMissing, Start(_pc.Root).State);
     }
 
+    // DEC-41, BUG-070: damage to the first page looks like a wrong key.
+    [Fact]
+    public void A_changed_byte_in_the_first_page_cannot_be_unlocked()
+    {
+        var bytes = File.ReadAllBytes(_pc.DatabasePath);
+        bytes[3000] ^= 0xFF;
+        File.WriteAllBytes(_pc.DatabasePath, bytes);
+
+        var report = Start(_pc.Root);
+
+        Assert.Equal(
+            (StartState.DataNotUnlocked, "This data could not be unlocked."), (report.State, report.Message));
+    }
+
+    [Fact]
+    public void The_app_starts_on_healthy_data_with_the_saved_key()
+    {
+        using var data = Pc(_pc.Root);
+        var report = new StartupCheck(data, new Tomorrow()).Run(() => false);
+
+        Assert.Equal(StartState.Ready, report.State);
+        Assert.NotNull(report.Backups);
+        Assert.True(data.Save(1, new UserChoices(Dark: true, SidebarFolded: true)).IsSuccess);
+        Assert.Equal(new UserChoices(true, true), data.Read(1));
+    }
+
+    [Fact]
+    public void Without_the_saved_key_the_data_cannot_be_unlocked()
+    {
+        foreach (var file in Directory.GetFiles(_pc.KeysFolder, "windows-*.json"))
+        {
+            File.Delete(file);
+        }
+
+        using var data = Pc(_pc.Root);
+        var report = new StartupCheck(data, new Tomorrow()).Run(() => false);
+
+        Assert.Equal(StartState.DataNotUnlocked, report.State);
+        Assert.Equal("The saved key was not found. Enter the backup password or Recovery Key.", report.Message);
+    }
+
+    [Fact]
+    public void A_PC_without_any_data_is_new_and_nothing_is_made_on_it()
+    {
+        var empty = Directory.CreateTempSubdirectory("start-new-").FullName;
+
+        try
+        {
+            using var data = Pc(empty);
+            var report = new StartupCheck(data, new Tomorrow()).Run(() => false);
+
+            Assert.Equal((StartState.Ready, null, null), (report.State, report.Message, report.Backups));
+            Assert.Empty(Directory.GetFileSystemEntries(empty));
+        }
+        finally
+        {
+            Directory.Delete(empty, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Data_that_is_gone_after_setup_is_missing_not_new()
+    {
+        File.Delete(_pc.DatabasePath);
+
+        using var data = Pc(_pc.Root);
+
+        Assert.Equal(StartState.DataMissing, new StartupCheck(data, new Tomorrow()).Run(() => false).State);
+    }
+
+    private PcData Pc(string root) => new(
+        new SchoolFiles(Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups")),
+        _pc.Protector,
+        "1.0.0",
+        new SystemClock());
+
     [Fact]
     public async Task The_full_check_runs_once_a_week()
     {

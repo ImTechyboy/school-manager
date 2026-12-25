@@ -1,8 +1,208 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Data.Backup;
+using SchoolManager.Data.Keys;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
 
 namespace SchoolManager.Desktop;
 
+/// <summary>Where the parts are joined, and the order of the start (DEC-36).</summary>
 public partial class App : System.Windows.Application
 {
+    private SingleInstance? _instance;
+    private AppLog? _log;
+    private PcData? _data;
+    private BackupRunner? _backups;
+    private ShellWindow? _window;
+    private bool _showingProblem;
+
     public App() => DisplayCulture.Use();
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager");
+        _log = OpenLog(Path.Combine(root, "logs"));
+        CatchEverything();
+        var themes = new ThemeService(Resources);
+
+        _instance = new SingleInstance();
+        var files = new SchoolFiles(
+            Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups"));
+        var clock = new SystemClock();
+        _data = new PcData(files, new DpapiProtector(), Version(), clock);
+        var check = new StartupCheck(_data, clock);
+
+        // Another copy is asked about first, so no file is touched while it runs.
+        var report = check.Run(() => AnotherCopyRunning(_instance));
+
+        if (report.State == StartState.AnotherCopyRunning && _instance.CallMine())
+        {
+            Shutdown();
+            return;
+        }
+
+        if (report.State != StartState.Ready)
+        {
+            new NoticeWindow(report.Message!, "Close").ShowDialog();
+            Shutdown();
+            return;
+        }
+
+        if (report.Message is not null)
+        {
+            new NoticeWindow(report.Message, "Continue").ShowDialog();
+        }
+
+        if (report.Backups is not null)
+        {
+            _backups = new BackupRunner(new BackupSchedule(_data, _data, clock), _data, clock);
+        }
+
+        _window = new ShellWindow(new ShellServices(TestUser(e.Args), themes, _data, _backups, error => _log?.Problem(error))
+        {
+            Pages = FailingPage(e.Args),
+        });
+        ScreenFit.Attach(_window);
+        _window.ShowBackups(report.Backups);
+        _window.Closed += (_, _) => Shutdown();
+        MainWindow = _window;
+        _window.Show();
+
+        if (_backups is null)
+        {
+            return;
+        }
+
+        await _window.StartBackupsAsync();
+        var weekly = await check.RunWeeklyCheckAsync();
+
+        if (!weekly.IsSuccess)
+        {
+            _window.Warn(weekly.Error!.Message);
+        }
+    }
+
+    private bool AnotherCopyRunning(SingleInstance instance)
+    {
+        if (instance.IsTaken())
+        {
+            return true;
+        }
+
+        // Listening from the first moment, so a second start during the checks is not taken for
+        // another user's.
+        instance.Answer(() => Dispatcher.BeginInvoke(BringToFront));
+        return false;
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _instance?.Dispose();
+        _backups?.Dispose();
+        _data?.Dispose();
+        _log?.Dispose();
+        base.OnExit(e);
+    }
+
+    // There is no login yet (TASK-017). "--role Accountant" shows the menu of another role.
+    private static CurrentUser TestUser(string[] args)
+    {
+        var role = After(args, "--role") is { } text && Enum.TryParse<Role>(text, ignoreCase: true, out var asked)
+            ? asked
+            : Role.Principal;
+
+        return new CurrentUser(CurrentUser.System.Id, "Test user", role);
+    }
+
+    // "--fail-page Students" makes that page fail, to try UI-47 (TEST-048).
+    private static Func<PageId, FrameworkElement?>? FailingPage(string[] args) =>
+        Enum.TryParse<PageId>(After(args, "--fail-page"), ignoreCase: true, out var failing)
+            ? page => page == failing ? throw new InvalidOperationException("A test failure.") : null
+            : null;
+
+    private static string? After(string[] args, string name)
+    {
+        var at = Array.IndexOf(args, name);
+
+        return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
+    }
+
+    private static string Version() => typeof(App).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+
+    private static AppLog? OpenLog(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return new AppLog(folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The app can work without a log.
+            return null;
+        }
+    }
+
+    private void CatchEverything()
+    {
+        DispatcherUnhandledException += OnUnexpected;
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception error)
+            {
+                _log?.Unexpected(error);
+            }
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) => _log?.Unexpected(e.Exception);
+    }
+
+    private void OnUnexpected(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        var number = _log?.Unexpected(e.Exception) ?? "0000";
+
+        // A second failure while the first is being shown ends the app, or it would never stop.
+        if (_showingProblem)
+        {
+            return;
+        }
+
+        _showingProblem = true;
+        e.Handled = true;
+
+        if (_window is { IsLoaded: true })
+        {
+            _window.ShowProblem(number);
+        }
+        else
+        {
+            new NoticeWindow(
+                $"Something went wrong. Your saved records are safe. Error number {number}.", "Close").ShowDialog();
+            Shutdown();
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _showingProblem = false);
+    }
+
+    private void BringToFront()
+    {
+        if (_window is null)
+        {
+            return;
+        }
+
+        if (_window.WindowState == WindowState.Minimized)
+        {
+            SystemCommands.RestoreWindow(_window);
+        }
+
+        _window.Activate();
+    }
 }
