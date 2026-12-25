@@ -327,8 +327,11 @@ public sealed class ListTable : DataGrid
             return;
         }
 
-        // Columns cannot be moved, so they are shown in the order they were added.
-        foreach (var column in Columns)
+        // Columns cannot be moved, so they are shown in the order they were added. Nothing stands after the
+        // last total: every width is rounded, and many of them together could be wider than the table.
+        var last = Columns.LastOrDefault(column => totals!.ContainsKey(column.SortMemberPath ?? string.Empty));
+
+        foreach (var column in Columns.TakeWhile(column => last is not null && column.DisplayIndex <= last.DisplayIndex))
         {
             var isMoney = totals!.TryGetValue(column.SortMemberPath ?? string.Empty, out var amount);
             var cell = new TextBlock
