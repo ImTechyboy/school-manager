@@ -433,7 +433,7 @@ public partial class SetupWindow : Window
 
         yield return FormParts.Text("Next, bring in the students.", "SectionTitle", 8);
         yield return Off("Import students", "Import is not built yet.");
-        yield return Off("Add a student", "Adding a student from here is not built yet.");
+        yield return Off("Add a student", "For now, add students on the Students page.");
     }
 
     // Switched on by the ticket that builds what it opens.
