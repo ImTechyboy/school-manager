@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -34,6 +35,7 @@ internal static class PageCheck
         }
 
         themes.Apply(AppTheme.Light);
+        problems.AddRange(RowButtons());
         problems.AddRange(ManyRows());
         return problems;
     }
@@ -139,6 +141,16 @@ internal static class PageCheck
             yield return "The total row does not show the total of all pages";
         }
 
+        // BUG-053: other rows on show do not take the sort arrow away.
+        rows.Page = 2;
+
+        if (table.Columns[2].SortDirection != ListSortDirection.Descending)
+        {
+            yield return "The sort arrow is lost on page 2";
+        }
+
+        rows.Page = 1;
+
         object? opened = null;
         table.RowOpened += (_, row) =>
         {
@@ -226,6 +238,63 @@ internal static class PageCheck
         if (table.IsKeyboardFocusWithin || Keyboard.FocusedElement is not ButtonBase)
         {
             yield return $"Tab from the table went to {Keyboard.FocusedElement?.GetType().Name}";
+        }
+
+        window.Close();
+    }
+
+    // BUG-055: a button inside a row is reached with Tab, and Enter presses it and does not open the row.
+    private static IEnumerable<string> RowButtons()
+    {
+        var page = Page(Samples.Rows(3));
+        var table = (ListTable)page.Table!;
+        var factory = new FrameworkElementFactory(typeof(Button));
+        factory.SetValue(ContentControl.ContentProperty, "Collect");
+        factory.SetValue(FrameworkElement.HeightProperty, 32.0);
+        factory.SetResourceReference(FrameworkElement.StyleProperty, "SecondButton");
+        table.Columns.Add(new DataGridTemplateColumn
+        {
+            CellTemplate = new DataTemplate { VisualTree = factory },
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+        });
+        var window = Host(page);
+        var opened = 0;
+        var pressed = 0;
+        table.RowOpened += (_, _) => opened++;
+        table.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>
+        {
+            if (e.OriginalSource is Button { Content: "Collect" })
+            {
+                pressed++;
+            }
+        }));
+
+        table.SelectedIndex = 0;
+        table.UpdateLayout();
+        var row = (DataGridRow)table.ItemContainerGenerator.ContainerFromIndex(0);
+        row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        Press((UIElement)Keyboard.FocusedElement, Key.Tab, preview: true);
+
+        if (Keyboard.FocusedElement is not Button { Content: "Collect" } button)
+        {
+            yield return $"Tab from a row did not reach its button but {Keyboard.FocusedElement?.GetType().Name}";
+        }
+        else
+        {
+            Press(button, Key.Enter, preview: true);
+            Press(button, Key.Enter);
+
+            if (pressed != 1 || opened != 0)
+            {
+                yield return $"Enter on a row's button pressed it {pressed} times and opened the row {opened} times";
+            }
+
+            Press(button, Key.Tab, preview: true);
+
+            if (table.IsKeyboardFocusWithin)
+            {
+                yield return "Tab from a row's last button stays inside the table";
+            }
         }
 
         window.Close();

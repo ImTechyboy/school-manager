@@ -43,6 +43,18 @@ public sealed class PagedRowsTests
         Assert.Equal(3, ((Line)rows.Rows[0]).Number);
     }
 
+    // BUG-057
+    [Fact]
+    public void Other_rows_go_back_to_page_1()
+    {
+        var rows = Rows(120);
+        rows.Page = 3;
+
+        rows.Replace([new Line(1), new Line(2)]);
+
+        Assert.Equal((1, 2), (rows.Page, rows.Rows.Count));
+    }
+
     [Fact]
     public void An_empty_list_has_one_page() => Assert.Equal((1, 0), (Rows(0).PageCount, Rows(0).Rows.Count));
 
