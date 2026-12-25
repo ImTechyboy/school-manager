@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 230 tests, in 4 stages.
+**Size:** 79 tickets and 231 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 150 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 151 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -79,7 +79,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Doing |
-| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | To do |
+| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | To do |
@@ -728,7 +728,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-016
 - **Objective:** Let staff log in safely and lock the screen.
-- **Spec References:** DEC-37, DEC-41, DEC-42, DEC-43, DEC-46, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
+- **Spec References:** DEC-37, DEC-41, DEC-42, DEC-43, DEC-46, DEC-47, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/LoginService.cs, PasswordHasher.cs, SessionLock.cs, RecoveryCodeService.cs
@@ -755,6 +755,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 11. The reset code works once. Then a new one is made and printed.
 12. First login asks for a new password and a PIN.
 13. Part 2: the approval box refuses a principal who must still choose their own password, with the message in DEC-46.
+14. Part 2: add the permission advice to the message for a key file that cannot be read (DEC-47).
 
 **DO NOT Touch / Out of Scope**
 - No user list page.
@@ -856,7 +857,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-020, TASK-005, TASK-006
 - **Objective:** Build the settings frame and the general sections.
-- **Spec References:** DEC-23, DEC-45, DEC-46, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI42_Settings/
@@ -874,11 +875,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Part 1: fix BUG-078, BUG-080, BUG-082 and BUG-084 in the problem report, as in DEC-46 and the QA verdict on PR 22, with its test. Also scan for UAN, ESI number and IFSC, and add the two missing tests named in DEC-46.
 3. Build the School, Calendar and holidays, Security and Printing sections.
 4. Add **Rename** and **Remove** for sections and subjects to the pages from TASK-020, by the rules in DEC-45.
-5. Make logos small enough for TBL-07 when they are added.
-6. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
-7. Keep the printer and layout in `pc.json`, not in the database.
-8. Write every change to the history with the old and new value.
-9. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
+5. On the same pages, fix BUG-111 and BUG-113 with the tests in the last QA verdict on PR 23, and add the `row_version` check to `ClassStore` (DEC-47).
+6. Make logos small enough for TBL-07 when they are added.
+7. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
+8. Keep the printer and layout in `pc.json`, not in the database.
+9. Write every change to the history with the old and new value.
+10. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
 
 **DO NOT Touch / Out of Scope**
 - Fee settings have their own ticket. The real receipts are in TASK-031.
@@ -892,7 +894,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - The chosen printer has the wrong paper for the chosen layout. Nothing is printed, and a plain message says which paper to choose.
 - A logo that is too large, or not a picture, is refused with a plain message.
 
-**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058, TEST-202, TEST-230, TEST-228
+**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058, TEST-202, TEST-230, TEST-231, TEST-228
 
 ### TASK-022 — Fee types and class amounts
 
