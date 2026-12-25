@@ -50,7 +50,10 @@ public sealed class ImportCheckTests
         Assert.Equal("Excel changed the admission number to 1.2E+11. Type it again.", Reason((StudentColumn.AdmissionNo, "1.2E+11")));
         Assert.Equal("Father's phone: Excel changed the number to 9.8E+09. Type all 10 digits again.", Reason((StudentColumn.FatherPhone, "9.8E+09")));
         Assert.Equal(
-            "Admission no.: Excel changed this to a date. Type it again.",
+            "SRN or APAAR ID: Excel changed the number to 1.23457E+11. Type all its digits again.",
+            Reason((StudentColumn.SrnApaarId, "1.23457E+11")));
+        Assert.Equal(
+            "Admission no.: Excel changed this to a date or a time. Type it again.",
             Reason(StudentColumn.AdmissionNo, new SheetCell("01/12/2024", CellKind.Date)));
         Assert.Equal(
             "Previous dues: the formula in this cell gives #N/A. Type the value.",

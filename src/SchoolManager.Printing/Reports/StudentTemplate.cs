@@ -31,6 +31,7 @@ public sealed class StudentTemplate : IStudentSheets
     private const int MostColumns = 100;
     private const string SheetName = "Students";
     private const string ListName = "Lists";
+    private const string TimeForm = "c";
     private const string TextFormat = "@";
 
     public Result Write(string path, SheetChoices choices, IReadOnlyList<ProblemRow> rows)
@@ -248,21 +249,22 @@ public sealed class StudentTemplate : IStudentSheets
 
         if (value.IsTimeSpan)
         {
-            return new SheetCell(value.ToString(CultureInfo.InvariantCulture), CellKind.Date);
+            return new SheetCell(value.GetTimeSpan().ToString(TimeForm, CultureInfo.InvariantCulture), CellKind.Date);
         }
 
         return new SheetCell(value.IsNumber ? Number(cell, value.GetNumber()) : value.ToString(CultureInfo.InvariantCulture));
     }
 
-    // 9.8E+09 comes back from a CSV file as 9800000000. Its last digits are lost, so it is told as Excel
-    // shows it. A whole phone number that Excel only shows that way still has all its digits.
+    // 1.23457E+11 comes back from a CSV file as 123457000000. Its last digits are lost, so it is told in the
+    // short form. A whole phone number that Excel only shows that way still has all its digits.
+    // Excel keeps 15 digits, so a longer number has lost some too. "R" gives that one in the short form.
     private static string Number(IXLCell cell, double number)
     {
         var format = cell.Style.NumberFormat;
-        var isShort = format.NumberFormatId == 11 || format.Format.Contains("E+", StringComparison.OrdinalIgnoreCase);
+        var isShort = format.NumberFormatId is 11 or 48 || format.Format.Contains("E+", StringComparison.OrdinalIgnoreCase);
 
-        return isShort && Math.Abs(number) >= 1e6 && number == double.Parse(number.ToString("E2", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
-            ? number.ToString("0.##E+00", CultureInfo.InvariantCulture)
+        return isShort && number != 0 && number % 1000 == 0
+            ? number.ToString("0.##############E+00", CultureInfo.InvariantCulture)
             : Math.Abs(number) < 1e15 && number == Math.Floor(number)
                 ? number.ToString("0", CultureInfo.InvariantCulture)
                 : number.ToString("R", CultureInfo.InvariantCulture);
@@ -320,12 +322,27 @@ public sealed class StudentTemplate : IStudentSheets
 
             var cell = sheet.Cell(row, i + 1);
 
-            // What Excel changed to a date stays one, so that it is still told when the file comes back.
+            // What Excel spoilt stays so, never as plain text. It is then told again when the file comes back.
             if (value.Kind == CellKind.Date
-                && DateTime.TryParseExact(value.Text, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+                && DateTime.TryParseExact(value.Text, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+                && day.Year >= 1900)
             {
                 cell.Value = day;
                 cell.Style.NumberFormat.Format = "dd/mm/yyyy";
+                continue;
+            }
+
+            if (value.Kind == CellKind.Date
+                && TimeSpan.TryParseExact(value.Text, TimeForm, CultureInfo.InvariantCulture, out var time))
+            {
+                cell.Value = time;
+                cell.Style.NumberFormat.Format = "hh:mm:ss";
+                continue;
+            }
+
+            if (value.Kind != CellKind.Text)
+            {
+                cell.Value = XLError.NoValueAvailable;
                 continue;
             }
 

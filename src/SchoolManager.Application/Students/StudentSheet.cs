@@ -79,7 +79,7 @@ public enum CellKind
 {
     Text,
 
-    /// <summary>A real date in Excel. The text is day/month/year.</summary>
+    /// <summary>A real date in Excel, with the text day/month/year, or a time.</summary>
     Date,
 
     /// <summary>A formula that failed, such as #N/A.</summary>

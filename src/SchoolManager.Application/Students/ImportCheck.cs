@@ -168,10 +168,17 @@ public sealed partial class ImportCheck
             line.Wrong(StudentColumn.PreviousDues, $"Previous dues: {IndianFormat.WholeRupeesMessage}");
         }
 
+        var id = line.Text(StudentColumn.SrnApaarId);
+
+        if (Shortened().IsMatch(id))
+        {
+            line.Wrong(StudentColumn.SrnApaarId, $"SRN or APAAR ID: Excel changed the number to {id}. Type all its digits again.");
+        }
+
         line.AdmissionNo = number;
         line.Details = new StudentDetails(
             name, line.Text(StudentColumn.NameHindi), born, gender, admitted, line.Text(StudentColumn.Category),
-            line.Text(StudentColumn.BloodGroup), line.Text(StudentColumn.SrnApaarId), line.Text(StudentColumn.Address),
+            line.Text(StudentColumn.BloodGroup), id, line.Text(StudentColumn.Address),
             line.Text(StudentColumn.PreviousSchool));
         line.Phones = parents.Select(parent => parent.Phone).OfType<string>().Distinct().ToList();
 
@@ -400,7 +407,7 @@ public sealed partial class ImportCheck
             }
             else if (cell.Kind == CellKind.Date && column is not (StudentColumn.BirthDate or StudentColumn.AdmissionDate))
             {
-                Wrong(column, $"{info.Heading}: Excel changed this to a date. Type it again.");
+                Wrong(column, $"{info.Heading}: Excel changed this to a date or a time. Type it again.");
             }
             else if (text.Length > info.Longest)
             {

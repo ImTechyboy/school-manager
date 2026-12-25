@@ -137,6 +137,49 @@ public sealed class StudentTemplateTests : IDisposable
         Assert.Equal(cells.OrderBy(cell => cell.Key), row.Cells.OrderBy(cell => cell.Key));
     }
 
+    // BUG-122: a cell that is missed among many must not become an accepted value.
+    [Fact]
+    public void What_Excel_spoilt_is_still_spoilt_after_the_problem_rows_are_saved()
+    {
+        var path = Change(sheet =>
+        {
+            Put(sheet, "Admission no. *", new TimeSpan(12, 30, 0), "hh:mm");
+            Put(sheet, "Full name *", XLError.NoValueAvailable);
+            Put(sheet, "Address", XLError.CellReference);
+            Put(sheet, "Category", new TimeSpan(36, 15, 0), "[h]:mm");
+            Put(sheet, "Section *", new DateTime(2026, 12, 1));
+        });
+
+        var first = Assert.Single(_sheets.Read(path).Value.Rows);
+        Assert.Equal(new SheetCell("12:30:00", CellKind.Date), first.Cells[StudentColumn.AdmissionNo]);
+        Assert.Equal(new SheetCell("#REF!", CellKind.Failed), first.Cells[StudentColumn.Address]);
+
+        var saved = File_("again.xlsx");
+        Assert.True(_sheets.Write(saved, Choices, [new ProblemRow(first, ["Correct it."])]).IsSuccess);
+        var again = Assert.Single(_sheets.Read(saved).Value.Rows);
+
+        Assert.Equal(first.Cells.Keys.Order(), again.Cells.Keys.Order());
+        Assert.All(again.Cells.Values, cell => Assert.NotEqual(CellKind.Text, cell.Kind));
+        Assert.Equal(first.Cells[StudentColumn.AdmissionNo], again.Cells[StudentColumn.AdmissionNo]);
+        Assert.Equal(first.Cells[StudentColumn.Section], again.Cells[StudentColumn.Section]);
+    }
+
+    // BUG-124: also when the short form had more digits than two, or the number was too long for Excel.
+    [Theory]
+    [InlineData(123457000000, "0.00E+00", "1.23457E+11")]
+    [InlineData(123457000000, "##0.0E+0", "1.23457E+11")]
+    [InlineData(9877000000, "0.00E+00", "9.877E+09")]
+    [InlineData(5000, "0.00E+00", "5E+03")]
+    [InlineData(123456789012, "0.00E+00", "123456789012")]
+    [InlineData(123457000000, "0", "123457000000")]
+    [InlineData(1234567890123456789, "0", "1.23456789012346E+18")]
+    public void A_number_that_lost_its_last_digits_is_told_in_the_short_form(double number, string format, string told)
+    {
+        var path = Change(sheet => Put(sheet, "SRN or APAAR ID", number, format));
+
+        Assert.Equal(new SheetCell(told), Assert.Single(_sheets.Read(path).Value.Rows).Cells[StudentColumn.SrnApaarId]);
+    }
+
     [Fact]
     public void A_file_with_macros_is_not_opened()
     {
