@@ -106,6 +106,7 @@ public abstract class SettingsSection : UserControl, ISettingsSection
             && FocusManager.GetFocusedElement(window) is FrameworkElement focused && Fields.IsAncestorOf(focused)
                 ? focused
                 : null;
+        var controls = Controls();
         SaveButton.IsEnabled = false;
         // The page is read again after saving, so anything typed meanwhile would be lost.
         Fields.IsEnabled = false;
@@ -142,7 +143,39 @@ public abstract class SettingsSection : UserControl, ISettingsSection
             }
             else if (box is not null)
             {
-                KeyboardPlace.Return(box, box);
+                KeyboardPlace.Return(box, Now(box, controls));
+            }
+        }
+    }
+
+    // Reading the page again can put new boxes on it. Then the one in the same place gets the keyboard
+    // (DEC-52), or Save if the page has changed shape.
+    private FrameworkElement Now(FrameworkElement was, List<Control> before)
+    {
+        var now = Controls();
+        var place = before.FindIndex(control => control == was);
+
+        return Fields.IsAncestorOf(was) ? was
+            : place >= 0 && now.Count == before.Count ? now[place]
+            : SaveButton;
+    }
+
+    private List<Control> Controls()
+    {
+        var found = new List<Control>();
+        Collect(Fields);
+        return found;
+
+        void Collect(DependencyObject part)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(part).OfType<DependencyObject>())
+            {
+                if (child is Control control)
+                {
+                    found.Add(control);
+                }
+
+                Collect(child);
             }
         }
     }

@@ -168,17 +168,14 @@ internal static class AutoFillCheck
             yield return "Mode A saved the percentages, or did not put the saved ones back";
         }
 
-        // BUG-108: after a save, the keyboard is on a percentage box that is on the screen.
+        // BUG-108: after a save, the keyboard is on the same percentage box.
         Choose(form, "ModeC");
         window.UpdateLayout();
-        Boxes(form)[0].Focus();
-        Boxes(form)[0].Text = "45";
         Named<TextBox>(form, "Others").Text = "15";
-        Wait(form.SaveAsync());
 
-        if (FocusManager.GetFocusedElement(window) is not TextBox place || !Boxes(form).Contains(place))
+        foreach (var problem in KeyboardStays(window, form, "Auto-fill", () => Boxes(form)[1], box => box.Text = "20"))
         {
-            yield return "Saving from a percentage box lost the keyboard";
+            yield return problem;
         }
 
         // BUG-106: a percentage above 100 does not matter in Modes A and B, on the screen or in the save.
@@ -192,6 +189,7 @@ internal static class AutoFillCheck
             Choose(form, "ModeC");
             var box = name == "Others" ? Named<TextBox>(form, "Others") : Boxes(form)[0];
             var right = box.Text;
+            var place = Boxes(form).IndexOf(box);
             amount.Text = "4000";
             box.Text = typo;
             Choose(form, mode);
@@ -202,6 +200,7 @@ internal static class AutoFillCheck
             }
 
             Wait(form.SaveAsync());
+            box = place < 0 ? box : Boxes(form)[place];
 
             if (office.Values["fees.split_mode"] != mode[^1..] || form.Message != SettingsSection.Saved || box.Text != right)
             {
@@ -266,6 +265,32 @@ internal static class AutoFillCheck
         SettingsCheck.Until(() => SettingsCheck.Shown<AutoFillForm>(view).IsReady);
         window.UpdateLayout();
         return (window, page, SettingsCheck.Shown<AutoFillForm>(view));
+    }
+
+    /// <summary>
+    /// BUG-108 and BUG-110: Ctrl+S from a box, on a page that puts new boxes on the screen after each
+    /// save. The box in the same place has the keyboard then. For every tab that does this.
+    /// </summary>
+    internal static IEnumerable<string> KeyboardStays<T>(
+        Window window, SettingsSection form, string page, Func<T> find, Action<T> change)
+        where T : Control
+    {
+        window.UpdateLayout();
+        var before = find();
+        before.Focus();
+        change(before);
+        Wait(form.SaveAsync());
+        window.UpdateLayout();
+
+        if (form.Message != SettingsSection.Saved || form.HasUnsavedWork)
+        {
+            yield return $"{page}: the save before looking at the keyboard failed: {form.Problem}";
+        }
+
+        if (FocusManager.GetFocusedElement(window) != find())
+        {
+            yield return $"{page}: saving from a box lost the keyboard: {FocusManager.GetFocusedElement(window)}";
+        }
     }
 
     private static void Choose(AutoFillForm form, string mode) => Named<RadioButton>(form, mode).IsChecked = true;

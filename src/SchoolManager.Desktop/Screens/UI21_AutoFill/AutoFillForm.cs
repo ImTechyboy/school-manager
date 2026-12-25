@@ -36,7 +36,6 @@ public sealed class AutoFillForm : FeeForm
         _percents = percents;
         _others.Name = "Others";
         _othersField = Field("Others, %", _others, 160);
-        _boxes.Children.Add(_othersField);
         _total.Name = "Total";
         _owes.Name = "Owes";
         _gets.Name = "Gets";
@@ -84,24 +83,9 @@ public sealed class AutoFillForm : FeeForm
         {
             var saved = read.Value;
             var most = Total(Owed(saved.Types.Count));
-
-            if (saved.Types.Select(type => (type.Id, type.Name)).SequenceEqual(_types.Select(one => (one.Type.Id, one.Type.Name))))
-            {
-                // The same boxes stay, so that the keyboard can come back to one of them (DEC-52).
-                _types = saved.Types.Zip(_types, (type, one) => (type, one.Box)).ToList();
-
-                foreach (var (type, box) in _types)
-                {
-                    box.Text = Written(type.Percent);
-                }
-            }
-            else
-            {
-                _boxes.Children.Clear();
-                _types = saved.Types.Select(type => (type, PercentBox(type))).ToList();
-                _boxes.Children.Add(_othersField);
-            }
-
+            _boxes.Children.Clear();
+            _types = saved.Types.Select(type => (type, PercentBox(type))).ToList();
+            _boxes.Children.Add(_othersField);
             _others.Text = Written(saved.OthersPercent);
             _modes[(int)saved.Mode].IsChecked = true;
             _owes.Text = saved.Types.Count == 0

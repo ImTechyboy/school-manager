@@ -19,7 +19,10 @@ public static class KeyboardPlace
             || (Window.GetWindow(control) is { } window && FocusManager.GetFocusedElement(window) == control);
     }
 
-    /// <summary>Puts the keyboard on <paramref name="next"/>, unless the user has moved it meanwhile.</summary>
+    /// <summary>
+    /// Puts the keyboard on <paramref name="next"/>, unless the user has moved it meanwhile. What had
+    /// it may be gone from the screen.
+    /// </summary>
     public static void Return(FrameworkElement was, FrameworkElement next)
     {
         ArgumentNullException.ThrowIfNull(was);
@@ -28,7 +31,8 @@ public static class KeyboardPlace
         var now = window is null ? null : FocusManager.GetFocusedElement(window);
 
         // Windows hands the keyboard of a switched-off button to whatever holds it.
-        if (now is null || now == window || now == was || (now is Visual holder && holder.IsAncestorOf(was)))
+        if (now is null || now == window || now == was
+            || (now is Visual holder && (holder.IsAncestorOf(was) || holder.IsAncestorOf(next))))
         {
             // It may only just have been shown.
             next.UpdateLayout();

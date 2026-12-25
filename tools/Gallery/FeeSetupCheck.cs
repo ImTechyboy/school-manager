@@ -155,6 +155,24 @@ internal static class FeeSetupCheck
             yield return "The fee types were not saved in their new order";
         }
 
+        // BUG-110, from a box, and from the line that is new and gets "Used" instead of "Remove".
+        foreach (var problem in AutoFillCheck.KeyboardStays(
+            window, form, "Fee types",
+            () => GalleryCheck.Elements(form).OfType<TextBox>().Where(box => Label(box) == "GST %").ElementAt(2), box => box.Text = "5"))
+        {
+            yield return problem;
+        }
+
+        ShellCheck.Click(Named<Button>(form, "AddFeeType"));
+        window.UpdateLayout();
+
+        foreach (var problem in AutoFillCheck.KeyboardStays(
+            window, form, "A new fee type",
+            () => GalleryCheck.Elements(form).OfType<TextBox>().Last(box => Label(box) == "Name"), box => box.Text = "Sports"))
+        {
+            yield return problem;
+        }
+
         window.Close();
     }
 
@@ -211,6 +229,16 @@ internal static class FeeSetupCheck
             ]) || saved.Read.Count != 1 || form.HasUnsavedWork)
         {
             yield return $"The class amounts were not saved as typed and copied: {form.Problem}";
+        }
+
+        // BUG-110.
+        foreach (var problem in AutoFillCheck.KeyboardStays(
+            window, form, "Class amounts", () => Cell("Tuition of Class 1"), box => box.Text = "1,600")
+            .Concat(AutoFillCheck.KeyboardStays(
+                window, form, "Class amounts, how often",
+                () => Labelled<ComboBox>(form, "How often Tuition is charged"), box => box.SelectedIndex = 2)))
+        {
+            yield return problem;
         }
 
         // TEST-060 on the screen: last year's amounts come into the boxes, and wait for Save.
