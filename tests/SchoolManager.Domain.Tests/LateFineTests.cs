@@ -119,6 +119,19 @@ public sealed class LateFineTests
         Assert.Equal(Money.Zero, One(Day("2026-12-26"), saved, Daily).Amount);
     }
 
+    // BUG-118
+    [Fact]
+    public void An_earlier_day_is_never_before_a_payment_that_is_already_saved()
+    {
+        var paid = Fee(Due, new FeePayment(Day("2026-12-24"), Rupees(1000)));
+
+        var early = One(Day("2026-12-20"), null, Daily, paid, Fee(Due));
+        Assert.Equal((Rupees(90), Day("2026-12-24")), (early.Amount, early.AsOf));
+
+        // Without a later payment, the fine is the one of the receipt date.
+        Assert.Equal(Rupees(50), One(Day("2026-12-20"), null, Daily, Fee(Due)).Amount);
+    }
+
     private static FineDue One(DateOnly today, SavedFine? saved, LateFineSettings settings, params FinedFee[] fees) =>
         Assert.Single(LateFine.For(fees, saved is null ? [] : [saved], settings, today));
 

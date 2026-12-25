@@ -234,6 +234,26 @@ public sealed class LateFineRepositoryTests : IDisposable
         Assert.Equal(LimitUse.NeedsPrincipal, (await Remove(Accountant, 1)).Error!.Message);
     }
 
+    // BUG-118: the last fee is paid with an earlier receipt date (DEC-70), after another fee was paid.
+    [Fact]
+    public void An_earlier_receipt_date_also_fixes_the_fine()
+    {
+        On("2026-12-24");
+        SaveFine();
+        Pay(701, 1000);
+
+        On("2026-12-20");
+        SaveFine();
+        Pay(702, 500);
+
+        On("2027-01-03");
+        Assert.Equal((Rupees(90), Date("2026-12-24")), Fine());
+        Rules("DAILY", 50, 0, 0);
+        Assert.Equal(Rupees(90), Fine().Owed);
+        Rules("NONE", 0, 0, 0);
+        Assert.Equal(Rupees(90), Fine().Owed);
+    }
+
     private Task<Result> Remove(CurrentUser user, long rupees, string reason = "Ill", Approval? approval = null) =>
         new RemoveFineAction(_fines).RunAsync(user, Student, Due, Rupees(rupees), reason, approval);
 

@@ -31,7 +31,10 @@ public sealed record SavedFine(DateOnly DueOn, Money Amount, DateOnly AsOf, Mone
 
 /// <summary>The one late fine of a due date.</summary>
 /// <param name="Amount">The whole fine, before what was paid or removed.</param>
-/// <param name="AsOf">Today, or the day the last regular fee of the due date was paid.</param>
+/// <param name="AsOf">
+/// Today, or the day the last regular fee of the due date was paid. For a receipt with an earlier date, never
+/// before a payment that is already saved.
+/// </param>
 public sealed record FineDue(DateOnly DueOn, Money Amount, DateOnly AsOf, Money Paid, Money Removed)
 {
     public Money Owed => Amount - Paid - Removed;
@@ -83,7 +86,12 @@ public static class LateFine
     {
         var paidOn = fees.Select(PaidOn).ToList();
         var allPaidOn = paidOn.Count > 0 && !paidOn.Contains(null) ? paidOn.Max() : null;
-        var asOf = allPaidOn ?? today;
+
+        // A receipt can have an earlier date than one already saved (DEC-70). If it pays the last fee, the fine
+        // is fixed on the day of the last payment, so it is never worked out for a day before that (BUG-118).
+        var lastPayment = fees.SelectMany(fee => fee.Payments).Where(payment => payment.Amount > Money.Zero)
+            .Select(payment => payment.On).DefaultIfEmpty(today).Max();
+        var asOf = allPaidOn ?? (lastPayment > today ? lastPayment : today);
 
         // A receipt saves every fine above zero. So if the fees are paid and nothing is saved, there was no
         // fine on that day, and new settings must not make one (BUG-112).
