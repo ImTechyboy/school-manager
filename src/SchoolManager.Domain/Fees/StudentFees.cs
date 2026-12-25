@@ -42,6 +42,15 @@ public static class StudentFees
     /// <summary>The plan's due date, or the joining day if that is later (DEC-32).</summary>
     public static DateOnly DueOn(DateOnly planned, DateOnly joinedOn) => planned < joinedOn ? joinedOn : planned;
 
+    /// <summary>
+    /// Whether leaving cancels an unpaid fee: only if neither its own due date nor that of the class's plan
+    /// has come by the leaving date (RULE-24, DEC-68).
+    /// </summary>
+    /// <param name="planned">Null for a fee that is not from the class's plan.</param>
+    /// <param name="leftOn">Null for a student who has not left.</param>
+    public static bool EndsWithLeaving(DateOnly dueOn, DateOnly? planned, DateOnly? leftOn) =>
+        dueOn > leftOn && !(planned <= leftOn);
+
     /// <summary>The last day a fee is for. Each fee is due in the first month of its period (DEC-53).</summary>
     /// <param name="dueDates">How many due dates the plan has in the year.</param>
     public static DateOnly PeriodEnd(DateOnly dueOn, int dueDates)

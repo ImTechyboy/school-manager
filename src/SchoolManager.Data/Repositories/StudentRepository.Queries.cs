@@ -215,8 +215,9 @@ public sealed partial class StudentRepository : IStudentQueries
                 SELECT c.id AS Id, h.name AS Type, c.period_label AS Period, c.due_date AS DueOn, c.net_paise AS Net,
                     c.sibling_discount_paise + c.adjusted_paise AS Discount, ifnull(b.paid_paise, 0) AS Paid,
                     c.cancel_reason AS Reason,
-                    c.source IN ('PLAN', 'TRANSPORT') AND ifnull(y.is_current, 0) = 1 AND NOT {ChargeRepository.PaidTowards} AS Ends
-                FROM charge c JOIN fee_head h ON h.id = c.fee_head_id
+                    c.source IN ('PLAN', 'TRANSPORT') AND ifnull(y.is_current, 0) = 1 AND NOT {ChargeRepository.PaidTowards} AS Ends,
+                    d.due_date AS PlannedOn
+                FROM charge c JOIN fee_head h ON h.id = c.fee_head_id LEFT JOIN fee_plan_due d ON d.id = c.fee_plan_due_id
                 LEFT JOIN v_charge_balance b ON b.charge_id = c.id
                 LEFT JOIN enrolment e ON e.id = c.enrolment_id LEFT JOIN academic_year y ON y.id = e.academic_year_id
                 WHERE c.student_id = @studentId ORDER BY c.due_date, h.priority, c.id;
@@ -224,7 +225,7 @@ public sealed partial class StudentRepository : IStudentQueries
                 new { studentId })
             .Select(row => new StudentFeeLine(
                 row.Id, row.Type, row.Period, Day(row.DueOn), new Money(row.Net), new Money(row.Discount), new Money(row.Paid),
-                row.Reason, row.Ends == 1))
+                row.Reason, row.Ends == 1, DayOrNull(row.PlannedOn)))
             .ToList();
         var receipts = Query<ReceiptRow>(
                 unit,
@@ -423,6 +424,8 @@ public sealed partial class StudentRepository : IStudentQueries
         public string? Reason { get; set; }
 
         public long Ends { get; set; }
+
+        public string? PlannedOn { get; set; }
     }
 
     private sealed class ReceiptRow

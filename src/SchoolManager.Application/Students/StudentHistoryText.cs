@@ -72,6 +72,7 @@ public static class StudentHistoryText
         ("concession", _) => "Discount ended",
         ("charge", "ADD") => "Fees made",
         ("charge", "CANCEL") => "Fees cancelled",
+        ("charge", "RESTORE") => "Fees put back",
         ("charge", _) => "Fee changed",
         _ => "Changed",
     };

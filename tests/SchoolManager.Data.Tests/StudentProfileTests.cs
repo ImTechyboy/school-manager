@@ -311,6 +311,73 @@ public sealed class StudentProfileTests : IDisposable
         Assert.Equal(12, Number($"SELECT count(DISTINCT period_label) FROM charge WHERE student_id = {id} AND cancelled_at IS NULL;"));
     }
 
+    // TEST-243 (DEC-68, BUG-116): back on the day after leaving means that the student never left.
+    [Theory]
+    [InlineData(true)]  // June to August were made on 15 September, by a corrected admission date
+    [InlineData(false)] // the student changed class after September was billed at 1,000
+    public async Task Undoing_a_leaving_leaves_every_fee_as_it_was(bool correction)
+    {
+        await Fees();
+        _clock.Today = new DateOnly(2026, 9, 1);
+        var id = await Admit("Asha Rao");
+        _clock.Today = new DateOnly(2026, 9, 15);
+
+        if (correction)
+        {
+            await Correct(id, new DateOnly(2026, 6, 1));
+        }
+        else
+        {
+            Assert.True((await Section(id, 12)).IsSuccess);
+        }
+
+        var before = Owed(id);
+        Assert.True((await Leave(id, "2026-09-05")).IsSuccess);
+        Assert.NotEqual(before, Owed(id));
+        Assert.True((await Back(id, "2026-09-06")).IsSuccess);
+
+        Assert.Equal(before, Owed(id));
+        var history = _store.Profile(id, new ProfileScope(null, true, true, true, true)).Value.History!;
+        Assert.Contains(history, line => line.What == "Fees put back");
+    }
+
+    // BUG-116, case 3: a billed fee stays owed after an opt-out, and a wrong leaving does not lose it.
+    [Fact]
+    public async Task Undoing_a_leaving_keeps_a_billed_fee_of_a_type_not_paid_any_more()
+    {
+        await Fees();
+        _clock.Today = new DateOnly(2026, 9, 1);
+        var id = await Admit("Asha Rao");
+        _clock.Today = new DateOnly(2026, 9, 15);
+        Assert.True((await new OptOutAction(_charges).RunAsync(Principal, id, Tuition, "Staff child")).IsSuccess);
+        var before = Owed(id);
+
+        Assert.True((await Leave(id, "2026-09-05")).IsSuccess);
+        Assert.Equal("", Owed(id));
+        Assert.True((await Back(id, "2026-09-06")).IsSuccess);
+
+        Assert.Equal("September 100000", before);
+        Assert.Equal(before, Owed(id));
+    }
+
+    // TEST-243, the third student: the months attended stay owed, though a correction made them due later.
+    [Fact]
+    public async Task Leaving_keeps_the_months_that_only_a_correction_made_due_later()
+    {
+        await Fees();
+        _clock.Today = new DateOnly(2026, 9, 1);
+        var id = await Admit("Asha Rao");
+        _clock.Today = new DateOnly(2026, 9, 15);
+        await Correct(id, new DateOnly(2026, 6, 1));
+        var day = new DateOnly(2026, 9, 5);
+        var shown = MoneyOf(id).Fees.Where(fee => fee.IsCancelledByLeaving(day)).Select(fee => fee.Id).ToList();
+
+        Assert.True((await Leave(id, "2026-09-05")).IsSuccess);
+
+        Assert.Equal("August 100000,July 100000,June 100000", Owed(id));
+        Assert.Equal(shown, MoneyOf(id).Fees.Where(fee => fee.CancelReason == "Left school").Select(fee => fee.Id));
+    }
+
     [Fact]
     public async Task A_student_who_left_in_an_earlier_year_is_not_taken_back_here()
     {
@@ -381,8 +448,9 @@ public sealed class StudentProfileTests : IDisposable
         var after = MoneyOf(id);
 
         Assert.Equal(
-            [FeeStatus.Paid, FeeStatus.PartPaid, FeeStatus.Overdue, FeeStatus.NotDueYet],
+            [FeeStatus.Paid, FeeStatus.Overdue, FeeStatus.Overdue, FeeStatus.NotDueYet],
             before.Fees.Take(4).Select(fee => fee.StatusOn(_clock.Today)));
+        Assert.Equal(FeeStatus.PartPaid, before.Fees[1].StatusOn(new DateOnly(2026, 5, 10)));
         Assert.Equal(Money.FromRupees(600), before.Fees[1].Unpaid);
         Assert.Equal((Money.FromRupees(800), Money.FromRupees(200)), (before.Fees[3].Net, before.Fees[3].Discount));
         Assert.False(before.Fees[1].IsCancelledByLeaving(new DateOnly(2026, 4, 1)));
@@ -473,6 +541,19 @@ public sealed class StudentProfileTests : IDisposable
 
     private Task<Result> Back(long id, string day) =>
         new TakeBackAction(_store, _clock).RunAsync(Principal, new Returning(id, Version(id), Date(day)));
+
+    private async Task Correct(long id, DateOnly admitted)
+    {
+        var editor = new EditStudentAction(_store, new Photos(), _clock);
+        var saved = (await editor.ReadAsync(Principal, id)).Value;
+        var edited = await editor.RunAsync(Principal, new StudentChange(
+            saved.Id, saved.RowVersion, saved.Student with { AdmissionDate = admitted }, saved.Parents));
+        Assert.True(edited.IsSuccess, edited.Error?.Message);
+    }
+
+    // Every fee that is not cancelled, with its amount.
+    private string Owed(long id) => Text(
+        $"SELECT ifnull(group_concat(period_label || ' ' || net_paise), '') FROM (SELECT * FROM charge WHERE student_id = {id} AND cancelled_at IS NULL ORDER BY period_label);");
 
     private Task<Result> Section(long id, long section, params long[] subjects) =>
         new ChangeSectionAction(_store).RunAsync(Principal, new SectionChange(id, Version(id), section, subjects));

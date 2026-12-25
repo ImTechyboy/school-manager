@@ -206,7 +206,7 @@ public sealed partial class StudentRepository : IStudentMoves
             "UPDATE student SET updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @studentId;",
             new { now, user = user.Id, studentId });
         var fees = back is { } day
-            ? ChargeRepository.FitAfterReturn(unit, clock, user, studentId, day)
+            ? ChargeRepository.FitAfterReturn(unit, clock, user, studentId, Day(student.LeftOn!), day)
             : ChargeRepository.Fit(unit, clock, user, studentId);
 
         if (!fees.IsSuccess)

@@ -157,7 +157,7 @@ public sealed class LeaveForm : StudentForm
         if (_student.Money is not { } money)
         {
             _unpaid.Children.Add(FormParts.Text(
-                "Unpaid fees due after the leaving date are cancelled. Fees due on or before it stay owed.", below: 12));
+                "Unpaid fees due after the leaving date are cancelled. Fees for the months or terms before it stay owed.", below: 12));
             return;
         }
 
@@ -239,7 +239,7 @@ public sealed class BackForm : StudentForm
             : null);
         Fields.Children.Add(FormParts.Text(
             $"The student goes back to {student.Place?.ClassName}. The fees are owed again from the month or term of this day. "
-            + "If the student never left, enter the day after the leaving date.",
+            + "If the student never left, enter the day after the leaving date. Then every cancelled fee comes back as it was.",
             "Label"));
         Opened();
     }

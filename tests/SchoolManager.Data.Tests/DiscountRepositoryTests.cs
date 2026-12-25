@@ -395,6 +395,31 @@ public sealed class DiscountRepositoryTests : FeeTests
         Assert.Equal((false, Money.FromRupees(1000)), ((await List(student)).Single().IsEnded, (await List(student)).Single().TakenOff));
     }
 
+    // DEC-68: a wrong leaving is undone with the discounts too, and they count towards the limit again.
+    [Fact]
+    public async Task Undoing_a_leaving_puts_the_discount_of_a_billed_fee_back()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        On("2026-04-01");
+        var student = await Admit("2026-04-01");
+        await Give(_accountant, student, 1000, null, "2026-04-01", "2027-03-31");
+        On("2026-04-20");
+        await Give(_accountant, student, null, 50, "2026-04-01", "2026-04-30");
+        var before = (Total(student), Due(student, "2026-05-10"), (await Form(student)).Limit.Used);
+        var given = await List(student);
+        long Version() => Number($"SELECT row_version FROM student WHERE id = {student};");
+
+        Assert.True((await new MarkLeftAction(_students, _clock).RunAsync(
+            Principal, new Leaving(student, Version(), Date("2026-04-05"), "Moved"))).IsSuccess);
+        Assert.Equal((0, Money.Zero), (Total(student), (await Form(student)).Limit.Used));
+        Assert.True((await new TakeBackAction(_students, _clock).RunAsync(
+            Principal, new Returning(student, Version(), Date("2026-04-06")))).IsSuccess);
+
+        Assert.Equal((10_750, 900, Money.FromRupees(1250)), before);
+        Assert.Equal(before, (Total(student), Due(student, "2026-05-10"), (await Form(student)).Limit.Used));
+        Assert.Equal(given, await List(student));
+    }
+
     [Fact]
     public async Task The_students_history_tells_of_the_discount_in_plain_words()
     {

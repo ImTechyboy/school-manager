@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Fees;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Students;
@@ -62,19 +63,21 @@ public enum FeeStatus
 /// <param name="EndsWithLeaving">Made from this year's plan, and no money was ever paid towards it.</param>
 public sealed record StudentFeeLine(
     long Id, string FeeType, string Period, DateOnly DueOn, Money Net, Money Discount, Money Paid,
-    string? CancelReason, bool EndsWithLeaving)
+    string? CancelReason, bool EndsWithLeaving, DateOnly? PlannedOn = null)
 {
     public Money Unpaid => CancelReason is null ? Net - Paid : Money.Zero;
 
     public FeeStatus StatusOn(DateOnly today) =>
         CancelReason is not null ? FeeStatus.Cancelled
         : Unpaid <= Money.Zero ? FeeStatus.Paid
-        : Paid > Money.Zero ? FeeStatus.PartPaid
+        // Late counts first. The amount paid is shown beside it (DEC-68).
         : DueOn < today ? FeeStatus.Overdue
+        : Paid > Money.Zero ? FeeStatus.PartPaid
         : FeeStatus.NotDueYet;
 
-    /// <summary>RULE-24: whether this fee is cancelled if the student leaves on this day.</summary>
-    public bool IsCancelledByLeaving(DateOnly leftOn) => CancelReason is null && EndsWithLeaving && DueOn > leftOn;
+    /// <summary>RULE-24 and DEC-68: whether this fee is cancelled if the student leaves on this day.</summary>
+    public bool IsCancelledByLeaving(DateOnly leftOn) => 
+        CancelReason is null && EndsWithLeaving && StudentFees.EndsWithLeaving(DueOn, PlannedOn, leftOn);
 }
 
 /// <param name="Mode">Cash, UPI and so on.</param>

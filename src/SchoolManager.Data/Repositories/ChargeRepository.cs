@@ -171,11 +171,56 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
     /// <summary>
     /// After a student who left is back. The fees that leaving cancelled are made again, from the period of
-    /// that day, due today if their day has passed.
+    /// that day, due today if their day has passed. Back on the day after leaving means that the student never
+    /// left, so exactly the cancelled fees come back instead, each as it was (DEC-68).
     /// </summary>
     internal static Result<FeesMade> FitAfterReturn(
-        UnitOfWork unit, IClock clock, CurrentUser user, long studentId, DateOnly back) =>
-        Fit(unit, clock, user, studentId, null, null, null, back);
+        UnitOfWork unit, IClock clock, CurrentUser user, long studentId, DateOnly left, DateOnly back)
+    {
+        if (back != left.AddDays(1))
+        {
+            return Fit(unit, clock, user, studentId, null, null, null, back);
+        }
+
+        PutBack(unit, clock, user, studentId);
+        return Fit(unit, clock, user, studentId);
+    }
+
+    // The fees that the last leaving cancelled, with their amounts and discounts. One whose day has passed is
+    // due today.
+    private static void PutBack(UnitOfWork unit, IClock clock, CurrentUser user, long studentId)
+    {
+        var fees = Query<(long Id, long Net, string CancelledAt)>(
+                unit,
+                """
+                SELECT id, net_paise, cancelled_at FROM charge
+                WHERE student_id = @studentId AND cancel_reason = @LeftSchool AND cancelled_at >= (
+                    SELECT max(at) FROM audit_log WHERE entity = 'student' AND entity_id = @studentId AND action = 'LEFT');
+                """,
+                new { studentId, LeftSchool })
+            .ToList();
+
+        if (fees.Count == 0)
+        {
+            return;
+        }
+
+        // Cancelling a fee ended its discounts, which are still taken off its amount.
+        Execute(
+            unit,
+            "UPDATE charge_adjustment SET reversed_at = NULL, reversed_by = NULL WHERE charge_id = @Id AND reversed_at >= @CancelledAt;",
+            fees.Select(fee => new { fee.Id, fee.CancelledAt }).ToList());
+        Execute(
+            unit,
+            """
+            UPDATE charge SET cancelled_at = NULL, cancelled_by = NULL, cancel_reason = NULL,
+                due_date = max(due_date, @today), updated_at = @now, updated_by = @user, row_version = row_version + 1
+            WHERE id IN @ids;
+            """,
+            new { ids = fees.Select(fee => fee.Id).ToList(), today = Text(clock.Today), now = Now(clock), user = user.Id });
+        unit.History.Add(user, new HistoryEntry(
+            "RESTORE", "charge", NewValues: new { studentId, fees = fees.Count, totalPaise = fees.Sum(fee => fee.Net) }));
+    }
 
     /// <summary>Makes the missing fees of every student in these classes.</summary>
     internal static Result<FeesMade> Make(
@@ -285,7 +330,8 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
         foreach (var charge in live.Where(charge => !charge.PaidTowards))
         {
-            if (charge.DueOn > student.LeftOn)
+            // A month or term that the student attended stays owed, even if a correction made it due later (DEC-68).
+            if (StudentFees.EndsWithLeaving(charge.DueOn, charge.PlannedOn, student.LeftOn))
             {
                 wrong.Add((charge, LeftSchool));
             }
@@ -550,13 +596,15 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
     // The fees that are not cancelled, by enrolment. Fees are found by student, because that has an index.
     private static ILookup<long, Charge> Charges(UnitOfWork unit, object scope) =>
-        Query<(long Id, long Enrolment, long TypeId, long? DueId, string Label, string DueOn, string Source, long Paid)>(
+        Query<(long Id, long Enrolment, long TypeId, long? DueId, string Label, string DueOn, string Source, long Paid,
+                string? PlannedOn)>(
                 unit,
                 $"""
                 SELECT c.id, c.enrolment_id, c.fee_head_id, c.fee_plan_due_id, c.period_label, c.due_date, c.source,
-                    {PaidTowards}
+                    {PaidTowards}, d.due_date
                 FROM enrolment e JOIN class_section s ON s.id = e.class_section_id
                 JOIN charge c ON c.student_id = e.student_id AND c.enrolment_id = e.id
+                LEFT JOIN fee_plan_due d ON d.id = c.fee_plan_due_id
                 WHERE e.academic_year_id = @year AND (@studentId IS NULL OR e.student_id = @studentId)
                   AND (@all OR s.class_level_id IN @classIds)
                   AND c.source IN ('PLAN', 'TRANSPORT') AND c.cancelled_at IS NULL;
@@ -565,7 +613,8 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             .ToLookup(
                 row => row.Enrolment,
                 row => new Charge(
-                    row.Id, row.TypeId, row.DueId, row.Label, Date(row.DueOn), row.Source == "PLAN", row.Paid == 1));
+                    row.Id, row.TypeId, row.DueId, row.Label, Date(row.DueOn), row.Source == "PLAN", row.Paid == 1,
+                    row.PlannedOn is { } planned ? Date(planned) : null));
 
     // By fee type and period, in this school year.
     private static HashSet<(long, string)> EndedByLeaving(UnitOfWork unit, long studentId) =>
@@ -636,6 +685,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
     private sealed record Student(long Enrolment, long Id, long ClassId, long? StreamId, StudentYear Year);
 
+    /// <param name="PlannedOn">The due date in the class's plan. The student's own can be later.</param>
     private sealed record Charge(
-        long Id, long FeeTypeId, long? DueId, string Label, DateOnly DueOn, bool FromPlan, bool PaidTowards);
+        long Id, long FeeTypeId, long? DueId, string Label, DateOnly DueOn, bool FromPlan, bool PaidTowards, DateOnly? PlannedOn);
 }
