@@ -323,7 +323,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 #### UI-13 Import students
 - **Who:** P, AD, AM. **Steps:** download the sheet, choose the filled file, check, import.
 - **Check page:** "212 ready, 6 need fixing". The problem rows show the row number and a plain reason. **Save problem rows to Excel** lets staff fix only those.
-- **Brothers and sisters (DEC-75):** groups with the same parent phone, each with a tick box, and **Tick all**. Nothing is ticked at first.
+- **Brothers and sisters (DEC-75):** groups with the same parent phone, each with a tick box, and **Tick all**. Nothing is ticked at first. **Tick all** leaves out groups of more than 6 students and says so (DEC-78).
 - **Main button:** "Import 212 students". Off when nothing is ready.
 
 ### Fees

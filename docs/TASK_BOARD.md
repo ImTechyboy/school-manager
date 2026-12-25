@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 253 tests, in 4 stages.
+**Size:** 79 tickets and 254 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 173 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 174 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -92,15 +92,15 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | Done |
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | Doing |
 | TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | To do |
-| TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | To do |
+| TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | Doing |
 | TASK-035 | Cheques | 1 | P0 | TASK-034 | To do |
 | TASK-036 | Refunds | 1 | P1 | TASK-035 | To do |
-| TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | To do |
+| TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Doing |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
 | TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
-| TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Doing |
+| TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | To do |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
@@ -1508,7 +1508,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-041
 - **Objective:** Bring in an existing school's students with clear checks.
-- **Spec References:** DEC-71, DEC-74, DEC-75, DEC-76, DEC-77, DEC-61, UI-03, UI-11, UI-13, RULE-02, TBL-19, REQ-21, RULE-26, RULE-36, TBL-10
+- **Spec References:** DEC-71, DEC-74, DEC-75, DEC-76, DEC-77, DEC-78, DEC-61, UI-03, UI-11, UI-13, RULE-02, TBL-19, REQ-21, RULE-26, RULE-36, TBL-10
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Students/ImportStudentsAction.cs, ImportCheck.cs
@@ -1523,6 +1523,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 5. First, in its own commit, fix BUG-159, BUG-161, BUG-163 and BUG-165 from the QA verdict on PR 37, each with its test. Ctrl+N works from one shared place (DEC-74).
 6. After the import, new admission numbers go on after the highest imported number that has only digits. The check page shows the next number (DEC-74). Add a test.
 7. **Part 2, a second pull request after PR 39 and PR 40 are merged (DEC-75).** Link brothers and sisters in the import and in the profile, and switch on **Import students** and **Add a student** in step 10 of the setup wizard. The next admission number also counts the rows with problems (DEC-76). Names with letters that cannot be printed are refused, in the form and in the import (DEC-77).
+8. **After part 2, in a small pull request (DEC-78):** fix BUG-128 from the QA verdict on PR 44, and let **Tick all** leave out groups of more than 6 students.
 
 **DO NOT Touch / Out of Scope**
 - Do not guess wrong values. Report them.
@@ -1533,7 +1534,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Phone numbers Excel turned into 9.8E+09, dates as text, repeated admission numbers, Hindi names, an empty file, a file open in Excel, and a file with macros.
 
-**Required Tests / Verification for Tester Agent:** TEST-248, TEST-249, TEST-252, TEST-114, TEST-115, TEST-116
+**Required Tests / Verification for Tester Agent:** TEST-248, TEST-249, TEST-254, TEST-252, TEST-114, TEST-115, TEST-116
 
 ### TASK-043 — Quick search
 

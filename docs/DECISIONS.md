@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-77 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-78 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -861,6 +861,16 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester on PR
 - **An update before step 5 of setup is finished:** there is no backup password yet, so no normal backup can be made. The app copies the locked data file first, then upgrades. If the upgrade fails, the copy is put back. If it works, the copy is removed. This is allowed only under the same conditions as **Start setup again** (DEC-76). In all other cases, no backup means no upgrade (RULE-19). TASK-050 part 1 builds it, before the first upgrade script exists.
 - **Checks on GitHub:** the Windows check also runs `.github/scripts/test-installer.ps1` when that file is there, and may take 30 minutes. The setup files it makes are deleted at the end.
 - There are now 253 tests, with TEST-252 and TEST-253.
+
+### DEC-78: "Tick all" in the import, and the next tickets
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester and the Coder on PR 44.
+
+- TASK-042 is Done. PR 44 passed QA and was merged. Its 7 readings are accepted.
+- **"Tick all" leaves out groups of more than 6 students** (a change to DEC-75). Some schools type one made-up phone, such as 9999999999, for everybody without a phone, and one press would give nearly all of them the sibling discount. The page says: "Groups of more than 6 students are not ticked. Check their phone number first." They can still be ticked by hand.
+- **BUG-128 (P3)** and this change go in one small pull request for TASK-042 now, with TEST-254.
+- **Two tickets start before TASK-032 is merged.** TASK-034 (Coder B) and TASK-037 (Coder A, after PR 45) first build the parts that do not touch the Collect fee page: the actions, the queries, the slips and the Excel file. Their pull requests go to QA only after PR 43 is merged and taken in.
+- **The choices in the reports of PR 43 (1 to 9) and PR 45 (1 to 5) are accepted.** Whether each pull request passes is still for the QA Tester to say.
+- There are now 254 tests.
 
 ## Fee rules requested in the Batch 2 review
 
