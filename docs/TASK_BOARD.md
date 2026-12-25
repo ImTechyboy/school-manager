@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 254 tests, in 4 stages.
+**Size:** 79 tickets and 255 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 174 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 175 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -92,8 +92,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | Done |
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | Done |
 | TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | Doing |
-| TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | Doing |
-| TASK-035 | Cheques | 1 | P0 | TASK-034 | To do |
+| TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | Done |
+| TASK-035 | Cheques | 1 | P0 | TASK-034 | Doing |
 | TASK-036 | Refunds | 1 | P1 | TASK-035 | To do |
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Doing |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
@@ -1314,7 +1314,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-034
 - **Objective:** Track cheques until they clear or bounce.
-- **Spec References:** DEC-76, DEC-79, UI-17, RULE-04, REQ-33, REQ-42, TBL-35
+- **Spec References:** DEC-76, DEC-79, DEC-81, UI-17, RULE-04, RULE-24, REQ-33, REQ-42, TBL-35
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/ChequeActions.cs
@@ -1325,6 +1325,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. On a bounce, use the saved lines, reopen the same dues, and add the bounce charge if one is set.
 3. A reprint of a bounced receipt says BOUNCED where a cancelled one says CANCELLED (DEC-76).
 4. Open it from the Cheques tab of the Fees page (DEC-79).
+5. When a receipt of a student who left is cancelled or bounces, apply the leaving rule again in the same transaction, with the code of **Mark as left** (DEC-81).
+6. Fix BUG-185 and BUG-187 from the QA verdict on PR 47.
 
 **DO NOT Touch / Out of Scope**
 - Never run the split again for a bounced receipt.
@@ -1335,7 +1337,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - A bounce after newer months were paid, a cheque from last financial year, and a bounce charge of zero.
 
-**Required Tests / Verification for Tester Agent:** TEST-099, TEST-100
+**Required Tests / Verification for Tester Agent:** TEST-255, TEST-099, TEST-100
 
 ### TASK-036 — Refunds
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Dapper;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
@@ -81,49 +82,73 @@ public sealed class LateFineRepository(DbConnectionFactory connections, IClock c
     /// in place of the saved LATE_FINE charges and not together with them.
     /// </summary>
     /// <param name="today">For a receipt with an earlier date, the date of the receipt.</param>
-    public static IReadOnlyList<FineDue> WorkOut(UnitOfWork unit, long studentId, DateOnly today)
+    public static IReadOnlyList<FineDue> WorkOut(UnitOfWork unit, long studentId, DateOnly today) =>
+        WorkOut(unit, "c.student_id = @studentId", new { studentId }, today).GetValueOrDefault(studentId, []);
+
+    /// <summary>The same for all students at once, by student.</summary>
+    /// <param name="unpaid">
+    /// The due dates with a regular fee that is not fully paid. Others can have a fine only if it is saved
+    /// (BUG-112), and those are found here.
+    /// </param>
+    public static IReadOnlyDictionary<long, IReadOnlyList<FineDue>> WorkOut(
+        UnitOfWork unit, IEnumerable<(long StudentId, string DueOn)> unpaid, DateOnly today) => WorkOut(
+            unit,
+            """
+            (c.student_id, c.due_date) IN (
+                SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(@dates)
+                UNION SELECT student_id, due_date FROM charge WHERE source = 'LATE_FINE' AND cancelled_at IS NULL)
+            """,
+            new { dates = JsonSerializer.Serialize(unpaid.Select(date => new object[] { date.StudentId, date.DueOn })) },
+            today);
+
+    private static Dictionary<long, IReadOnlyList<FineDue>> WorkOut(
+        UnitOfWork unit, string which, object values, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(unit);
 
         // A fee that a refund cancelled was paid, so it counts as paid. One that is due again was not.
         var payments = Query<(long Charge, string On, long Paise)>(
                 unit,
-                """
+                $"""
                 SELECT l.charge_id, r.receipt_date, l.amount_paise - ifnull(
                     (SELECT sum(f.amount_paise) FROM refund_line f
                      WHERE f.receipt_line_id = l.id AND f.effect = 'DUE_AGAIN'), 0)
                 FROM charge c JOIN receipt_line l ON l.charge_id = c.id JOIN receipt r ON r.id = l.receipt_id
-                WHERE c.student_id = @studentId AND r.status = 'VALID';
+                WHERE {which} AND r.status = 'VALID';
                 """,
-                new { studentId })
+                values)
             .ToLookup(row => row.Charge, row => new FeePayment(Date(row.On), new Money(row.Paise)));
-        var fees = Query<(long Id, string DueOn, long Paise)>(
+        var fees = Query<(long Student, long Id, string DueOn, long Paise)>(
                 unit,
-                """
-                SELECT id, due_date, net_paise + credited_paise FROM charge
-                WHERE student_id = @studentId AND source IN ('PLAN', 'TRANSPORT') AND cancelled_at IS NULL;
+                $"""
+                SELECT c.student_id, c.id, c.due_date, c.net_paise + c.credited_paise FROM charge c
+                WHERE {which} AND c.source IN ('PLAN', 'TRANSPORT') AND c.cancelled_at IS NULL;
                 """,
-                new { studentId })
-            .Select(row => new FinedFee(Date(row.DueOn), new Money(row.Paise), [.. payments[row.Id]]));
-        var saved = Query<(string DueOn, long Paise, string AsOf, long Credited, long Removed, long Paid)>(
+                values)
+            .ToLookup(
+                row => row.Student, row => new FinedFee(Date(row.DueOn), new Money(row.Paise), [.. payments[row.Id]]));
+        var saved = Query<(long Student, string DueOn, long Paise, string AsOf, long Credited, long Removed, long Paid)>(
                 unit,
-                """
-                SELECT c.due_date, c.gross_paise, ifnull(c.fine_as_of, c.due_date), c.credited_paise, c.adjusted_paise,
-                    b.paid_paise
+                $"""
+                SELECT c.student_id, c.due_date, c.gross_paise, ifnull(c.fine_as_of, c.due_date), c.credited_paise,
+                    c.adjusted_paise, b.paid_paise
                 FROM charge c JOIN v_charge_balance b ON b.charge_id = c.id
-                WHERE c.student_id = @studentId AND c.source = 'LATE_FINE' AND c.cancelled_at IS NULL;
+                WHERE {which} AND c.source = 'LATE_FINE' AND c.cancelled_at IS NULL;
                 """,
-                new { studentId })
-            .Select(row => new SavedFine(
-                Date(row.DueOn), new Money(row.Paise), Date(row.AsOf), new Money(row.Paid + row.Credited),
-                new Money(row.Removed)));
+                values)
+            .ToLookup(
+                row => row.Student,
+                row => new SavedFine(
+                    Date(row.DueOn), new Money(row.Paise), Date(row.AsOf), new Money(row.Paid + row.Credited),
+                    new Money(row.Removed)));
         var settings = new LateFineSettings(
             unit.Settings.Get(Settings.FineType),
             new Money(unit.Settings.Get(Settings.FineAmountPaise)),
             unit.Settings.Get(Settings.FineGraceDays),
             new Money(unit.Settings.Get(Settings.FineMaxPaise)));
 
-        return LateFine.For(fees, saved, settings, today);
+        return fees.Select(student => student.Key).Union(saved.Select(student => student.Key))
+            .ToDictionary(id => id, id => LateFine.For(fees[id], saved[id], settings, today));
     }
 
     /// <summary>

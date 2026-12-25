@@ -60,6 +60,9 @@ public sealed class PagedRows<T> : IPagedRows
 
     public int PageSize { get; }
 
+    /// <summary>The rows of all pages, in the order they are shown.</summary>
+    public IReadOnlyList<T> All => _all;
+
     public int Count => _all.Count;
 
     public int PageCount => Math.Max(1, (Count + PageSize - 1) / PageSize);
