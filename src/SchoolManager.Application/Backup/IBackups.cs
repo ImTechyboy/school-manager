@@ -41,7 +41,7 @@ public interface IBackups
 
 /// <summary>What the data says about its backups and its last saves. All times are UTC.</summary>
 /// <param name="Folder">The backup folder on this PC. Empty until setup is finished (DEC-30).</param>
-/// <param name="LastRecordAt">The newest saved record of any kind, to check the PC's clock.</param>
+/// <param name="LastRecordAt">The newest record of any kind, to check the PC's clock. Those before a confirmed date do not count (DEC-39).</param>
 /// <param name="LastBackupAt">The last backup that worked, of any kind.</param>
 /// <param name="FirstBackupAt">The first backup that worked.</param>
 /// <param name="LastUsbAt">The last copy to USB that worked.</param>

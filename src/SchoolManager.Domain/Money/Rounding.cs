@@ -25,8 +25,18 @@ public static class Rounding
         return Nearest((Int128)amount.Paise * basisPoints, BasisPointsPerWhole);
     }
 
+    /// <summary>The part of an amount that belongs to a part of a whole: amount x part / whole, rounded once.</summary>
+    public static Money Share(Money amount, Money part, Money whole)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(amount.Paise, nameof(amount));
+        ArgumentOutOfRangeException.ThrowIfNegative(part.Paise, nameof(part));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(whole.Paise, nameof(whole));
+
+        return Nearest((Int128)amount.Paise * part.Paise, whole.Paise);
+    }
+
     // Rounds numerator / denominator paise, which is zero or more, to whole rupees.
-    private static Money Nearest(Int128 numerator, int denominator)
+    private static Money Nearest(Int128 numerator, long denominator)
     {
         Int128 rupee = (Int128)Money.PaisePerRupee * denominator;
         var rupees = (numerator + (rupee / 2)) / rupee;
