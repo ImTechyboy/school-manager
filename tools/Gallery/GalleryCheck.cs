@@ -1,0 +1,360 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>
+/// "--check folder" writes the pictures for TEST-043 and a report of problems: anything cut off,
+/// any control the Tab key cannot reach or cannot outline, and controls that do not behave.
+/// </summary>
+internal static class GalleryCheck
+{
+    public static int Run(ThemeService themes, string folder)
+    {
+        var problems = new List<string>();
+
+        try
+        {
+            Directory.CreateDirectory(folder);
+
+            // Shown far off the screen: keys and the cursor only work in a real window.
+            var window = new MainWindow(themes)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -20000,
+                Top = -20000,
+                ShowInTaskbar = false,
+            };
+            window.Show();
+            window.UpdateLayout();
+            var page = (Controls)window.FindName("Page");
+
+            foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+            {
+                themes.Apply(theme);
+                window.UpdateLayout();
+
+                // The pictures must be a clean pair: not scrolled, and no control in use (BUG-042).
+                if (page.Parent is ScrollViewer { VerticalOffset: not 0 } || page.IsKeyboardFocusWithin)
+                {
+                    problems.Add($"{theme}: the page was scrolled or in use when pictured");
+                }
+
+                foreach (var (name, scale) in new[] { ("100", 1.0), ("125", 1.25) })
+                {
+                    Save(page, scale, Path.Combine(folder, $"gallery-{theme}-{name}.png"));
+                }
+
+                problems.AddRange(Cut(page).Select(p => $"{theme}: {p}"));
+            }
+
+            // Opening moves the cursor and may scroll, so it comes after all the page pictures.
+            foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+            {
+                themes.Apply(theme);
+                window.UpdateLayout();
+                problems.AddRange(Opened(page, folder, theme));
+            }
+
+            problems.AddRange(CheckKeyboard(window, page));
+            problems.AddRange(Behaviour(page));
+            problems.AddRange(MoneyBoxCheck.Run(page));
+            window.Close();
+        }
+        catch (Exception error)
+        {
+            problems.Add(error.ToString());
+        }
+
+        File.WriteAllLines(Path.Combine(folder, "report.txt"), problems.Distinct());
+        return problems.Count == 0 ? 0 : 1;
+    }
+
+    private static void Save(FrameworkElement view, double scale, string file)
+    {
+        var picture = new RenderTargetBitmap(
+            (int)Math.Round(view.ActualWidth * scale), (int)Math.Round(view.ActualHeight * scale),
+            96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        picture.Render(view);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(picture));
+        using var stream = File.Create(file);
+        png.Save(stream);
+    }
+
+    // The open list and the open calendar sit in pop-ups, so they get pictures of their own.
+    private static IEnumerable<string> Opened(FrameworkElement page, string folder, AppTheme theme)
+    {
+        var list = Elements(page).OfType<ComboBox>().First(c => c.IsEnabled);
+        list.IsDropDownOpen = true;
+
+        if (!SavePopup(list, Path.Combine(folder, $"gallery-{theme}-open-list.png")))
+        {
+            yield return $"{theme}: the list does not open";
+        }
+
+        list.IsDropDownOpen = false;
+
+        var date = Elements(page).OfType<DatePicker>().First(d => d.IsEnabled);
+        date.IsDropDownOpen = true;
+
+        if (!SavePopup(date, Path.Combine(folder, $"gallery-{theme}-open-calendar.png")))
+        {
+            yield return $"{theme}: the calendar does not open";
+        }
+
+        date.IsDropDownOpen = false;
+    }
+
+    private static bool SavePopup(Control control, string file)
+    {
+        control.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+        if (control.Template.FindName("PART_Popup", control) is not Popup { Child: FrameworkElement child })
+        {
+            return false;
+        }
+
+        child.UpdateLayout();
+
+        if (child.ActualWidth < 100 || child.ActualHeight < 60)
+        {
+            return false;
+        }
+
+        var drawing = new DrawingVisual();
+
+        using (var context = drawing.RenderOpen())
+        {
+            context.DrawRectangle(new VisualBrush(child), null, new Rect(0, 0, child.ActualWidth, child.ActualHeight));
+        }
+
+        var picture = new RenderTargetBitmap(
+            (int)Math.Ceiling(child.ActualWidth), (int)Math.Ceiling(child.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        picture.Render(drawing);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(picture));
+        using var stream = File.Create(file);
+        png.Save(stream);
+        return true;
+    }
+
+    // Walks the whole page with Tab. Every enabled control must be reached and must show where the cursor is.
+    private static IEnumerable<string> CheckKeyboard(Window window, FrameworkElement page)
+    {
+        var wanted = Elements(page)
+            .Where(e => e is ButtonBase or TextBox or PasswordBox or ComboBox or ListBoxItem)
+            .Where(e => e.IsEnabled && e.Focusable && !Inside<DatePicker>(e) && !Inside<Calendar>(e)
+                && !Inside<ComboBox>(e) && !Inside<ScrollBar>(e) && !Inside<SegmentedChoice>(e))
+            .ToHashSet();
+        var reached = new HashSet<FrameworkElement>();
+
+        ((UIElement)window.FindName("ThemeButton")).Focus();
+
+        for (var step = 0; step < 500; step++)
+        {
+            if (Keyboard.FocusedElement is not FrameworkElement focused || !focused.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)))
+            {
+                break;
+            }
+
+            if (Keyboard.FocusedElement is not FrameworkElement now || !reached.Add(now))
+            {
+                break;
+            }
+
+            // Text, password and list boxes draw their own 2-wide border. All others need a focus outline.
+            var drawsOwn = now is TextBox or PasswordBox or ComboBox;
+
+            if (!drawsOwn && now.FocusVisualStyle is null)
+            {
+                yield return $"{now.GetType().Name} has no focus outline";
+            }
+        }
+
+        foreach (var missed in wanted.Where(w => !reached.Contains(w)))
+        {
+            yield return $"Tab does not reach {missed.GetType().Name} {(missed as ContentControl)?.Content}";
+        }
+
+        if (!reached.OfType<ListBoxItem>().Any())
+        {
+            yield return "Tab does not reach the payment choice";
+        }
+
+        if (!reached.Any(Inside<DatePicker>))
+        {
+            yield return "Tab does not reach a date box";
+        }
+    }
+
+    private static IEnumerable<string> Behaviour(FrameworkElement page)
+    {
+        var paidBy = (SegmentedChoice)page.FindName("PaidBy");
+        var first = (ListBoxItem)paidBy.ItemContainerGenerator.ContainerFromIndex(0);
+        first.Focus();
+        first.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(first), 0, Key.Right)
+        {
+            RoutedEvent = Keyboard.KeyDownEvent,
+        });
+
+        if (paidBy.SelectedIndex != 1)
+        {
+            yield return $"Right arrow left the payment choice on {paidBy.SelectedIndex}";
+        }
+
+        var rows = Enumerable.Range(0, paidBy.Items.Count)
+            .Select(i => ((ListBoxItem)paidBy.ItemContainerGenerator.ContainerFromIndex(i)).TranslatePoint(default, page).Y)
+            .Distinct()
+            .Count();
+
+        if (rows != 1)
+        {
+            yield return $"The payment choice is on {rows} rows";
+        }
+
+        // BUG-041: taking the choice away leaves it chosen.
+        var chosen = (ListBoxItem)paidBy.ItemContainerGenerator.ContainerFromIndex(1);
+        chosen.IsSelected = false;
+
+        if (paidBy.SelectedIndex != 1)
+        {
+            yield return $"The payment choice could be cleared, to {paidBy.SelectedIndex}";
+        }
+
+        // BUG-040: Hindi letters need a line at least 1.5 times the size.
+        var hindi = Elements(page).OfType<TextBox>().First(t => t.Text.StartsWith("श्रीमती", StringComparison.Ordinal));
+        var text = Elements(hindi).Single(e => e.GetType().Name == "TextBoxView");
+
+        if (text.ActualHeight < 22)
+        {
+            yield return $"The Hindi text box gives its text only {text.ActualHeight:0} of height";
+        }
+
+        var date = Elements(page).OfType<DatePicker>().First(d => d.IsEnabled);
+        var box = Elements(date).OfType<DatePickerTextBox>().Single();
+
+        if (box.Text != "24/12/2026")
+        {
+            yield return $"The date box shows {box.Text}";
+        }
+
+        date.Text = "01/02/2027";
+
+        if (date.SelectedDate != new DateTime(2027, 2, 1))
+        {
+            yield return $"Typing 01/02/2027 chose {date.SelectedDate:yyyy-MM-dd}";
+        }
+
+        date.Text = "soon";
+        var field = (FieldLabel)date.Parent;
+
+        if (field.ShownError.Length == 0 || !FieldLabel.GetHasError(date))
+        {
+            yield return "A wrong date shows no error";
+        }
+
+        // BUG-039: the old date is back, and coming back to it must clear the message.
+        var elsewhere = Elements(page).OfType<Button>().First(b => b.IsEnabled);
+
+        foreach (var (start, typed) in new (DateTime?, string?)[] { (new DateTime(2026, 12, 24), "24/12/2026"), (null, null) })
+        {
+            date.SelectedDate = start;
+            var input = Elements(date).OfType<DatePickerTextBox>().Single();
+            input.Focus();
+            input.Text = "soon";
+            elsewhere.Focus();
+
+            if (field.ShownError.Length == 0)
+            {
+                yield return "Leaving a wrong date shows no error";
+            }
+
+            input.Focus();
+
+            if (typed is not null)
+            {
+                input.Text = typed;
+            }
+
+            elsewhere.Focus();
+
+            if (field.ShownError.Length != 0)
+            {
+                yield return $"The date error stays after {typed ?? "an empty box"}";
+            }
+        }
+    }
+
+    // WPF gives an element a layout clip when it did not get the room it asked for.
+    private static IEnumerable<string> Cut(FrameworkElement view)
+    {
+        foreach (var element in Elements(view))
+        {
+            if (element is ScrollContentPresenter or ScrollViewer or ScrollBar or Track or Thumb or RepeatButton
+                || Inside<TextBox>(element) || Inside<DatePickerTextBox>(element))
+            {
+                continue;
+            }
+
+            var clip = LayoutInformation.GetLayoutClip(element);
+
+            if (clip is not null
+                && (clip.Bounds.Width + 0.5 < element.RenderSize.Width || clip.Bounds.Height + 0.5 < element.RenderSize.Height))
+            {
+                // A long name in a list box is cut with "..." on purpose.
+                if (element is TextBlock { TextTrimming: not TextTrimming.None })
+                {
+                    continue;
+                }
+
+                var text = element is TextBlock block ? $" \"{block.Text}\"" : "";
+                yield return $"{element.GetType().Name}{text} is cut off";
+            }
+        }
+    }
+
+    private static IEnumerable<FrameworkElement> Elements(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+
+            if (child is UIElement { Visibility: not Visibility.Visible })
+            {
+                continue;
+            }
+
+            if (child is FrameworkElement element)
+            {
+                yield return element;
+            }
+
+            foreach (var below in Elements(child))
+            {
+                yield return below;
+            }
+        }
+    }
+
+    private static bool Inside<T>(DependencyObject element)
+    {
+        for (var parent = VisualTreeHelper.GetParent(element); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is T)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

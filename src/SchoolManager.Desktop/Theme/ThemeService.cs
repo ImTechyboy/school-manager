@@ -25,6 +25,14 @@ public sealed class ThemeService : IDisposable
         "Controls/CheckBox.xaml",
         "Controls/ScrollBar.xaml",
         "Controls/StatusPill.xaml",
+        "Controls/PasswordBox.xaml",
+        "Controls/ComboBox.xaml",
+        "Controls/RadioButton.xaml",
+        "Controls/DatePicker.xaml",
+        "Controls/SegmentedChoice.xaml",
+        "Controls/MessageBar.xaml",
+        "Controls/FieldLabel.xaml",
+        "Icons.xaml",
     ];
 
     private readonly ResourceDictionary _resources;

@@ -41,7 +41,8 @@ public static class IndianFormat
 
     /// <summary>
     /// Reads a whole-rupee box: digits and commas, with an optional ₹ in front. Returns false for
-    /// anything else, and the screen then shows <see cref="WholeRupeesMessage"/>.
+    /// anything else, including a comma in the wrong place, and the screen then shows
+    /// <see cref="WholeRupeesMessage"/>.
     /// </summary>
     public static bool TryReadRupees(string? text, out Money amount)
     {
@@ -53,7 +54,7 @@ public static class IndianFormat
             rest = rest[1..].TrimStart();
         }
 
-        if (rest.IsEmpty || !char.IsAsciiDigit(rest[0]) || !char.IsAsciiDigit(rest[^1]))
+        if (rest.IsEmpty || !char.IsAsciiDigit(rest[0]) || !char.IsAsciiDigit(rest[^1]) || !CommasAreSensible(rest))
         {
             return false;
         }
@@ -85,6 +86,39 @@ public static class IndianFormat
 
     /// <summary>1:05 PM.</summary>
     public static string Time(TimeOnly time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture);
+
+    // DEC-28. With no comma any length is fine. With commas, the last group has exactly three
+    // digits, each middle group two or three, and the first one to three.
+    private static bool CommasAreSensible(ReadOnlySpan<char> text)
+    {
+        var comma = text.IndexOf(',');
+
+        if (comma < 0)
+        {
+            return true;
+        }
+
+        if (comma is < 1 or > 3)
+        {
+            return false;
+        }
+
+        while (true)
+        {
+            text = text[(comma + 1)..];
+            comma = text.IndexOf(',');
+
+            if (comma < 0)
+            {
+                return text.Length == 3;
+            }
+
+            if (comma is < 2 or > 3)
+            {
+                return false;
+            }
+        }
+    }
 
     // The last three digits are one group, and every two digits before them are another.
     private static void AppendGrouped(StringBuilder text, string digits)
