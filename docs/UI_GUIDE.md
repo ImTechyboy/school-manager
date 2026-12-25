@@ -352,8 +352,8 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 - **Width at 1366 with the sidebar open:** main column 798, gap 16, receipt 316, page padding 16 each side.
 - **Paid by:** five equal buttons in one row that never wraps. The row gets the full width of the card, so each button is at least 120 wide at 1366 x 720 with the sidebar open. At 125% scaling and in smaller windows, each is at least 100 wide, and its text is never cut. They act as one group, and the arrow keys move between them.
-- **Nothing is squeezed.** The left column (student card, messages, fee table, note, reason) scrolls as one area. The fee table always shows all its rows and has no scroll bar of its own. The receipt has its own scroll. The footer stays in place.
-- **Reason box:** one line, 40 high, right above the footer: label on the left, box on the right. It shows only during an override.
+- **Nothing is squeezed.** The left column (student card, messages, fee table, note) scrolls as one area. The fee table always shows all its rows and has no scroll bar of its own. The receipt has its own scroll. The footer stays in place.
+- **Reason box:** one line, 40 high, right above the footer: label on the left, box on the right. It does not scroll (DEC-82). It shows only during an override.
 - **Messages** use one line under the student card.
 
 | Field | Default | Rule and message |
@@ -549,7 +549,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Reset password** is off on a principal's own row, with "Use the Password reset code to change your own password." (DEC-33)
 
 #### UI-44 History
-- **Who:** P and AD. **Pattern:** List, read-only. **Filters:** dates, user, type. A row opens the old and new values side by side.
+- **Who:** P and AD. **Pattern:** List, read-only. **Filters:** dates, user, type. A row opens the old and new values side by side. For money, salaries and settings marked P, an admin does not see the values (DEC-82).
 
 #### UI-45 Start a new school year
 - **Who:** P. **Steps:** dates, copy classes and sections, copy fee amounts, moving up (UI-32), check, start.

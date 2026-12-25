@@ -40,6 +40,8 @@ internal static partial class StudentsCheck
         problems.AddRange(OtherDate(themes, folder));
         problems.AddRange(HalfTypedName(themes));
         problems.AddRange(HalfChosenDate(themes));
+        problems.AddRange(OwnSplit(themes, folder));
+        problems.AddRange(SplitTakenBack(themes));
         problems.AddRange(PickStudent(themes, folder));
         problems.AddRange(CollectButtons(themes));
         return problems;
@@ -724,6 +726,227 @@ internal static partial class StudentsCheck
         }
 
         window.Close();
+    }
+
+    private static IReadOnlyList<MoneyBox> SplitBoxes(CollectFeeView view) =>
+        [.. GalleryCheck.Elements(view).OfType<MoneyBox>().Where(box => box.Name == "SplitBox")];
+
+    // TEST-094 and TEST-095
+    private static IEnumerable<string> OwnSplit(ThemeService themes, string folder)
+    {
+        var desk = new Desk();
+        var (window, view) = OpenCollect(themes, desk, Role.Principal, student: 1);
+        var amount = Named<MoneyBox>(view, "AmountReceived");
+        var split = view.SecondButton!;
+
+        if (split.IsEnabled || (string)split.Content != "Change split")
+        {
+            yield return "The principal can change a split before an amount is typed";
+        }
+
+        // Everything is paid in full, so nothing can move.
+        amount.Text = "4800";
+        Until(() => view.IsReady);
+        var isOffWhenPaid = !split.IsEnabled && (string?)split.ToolTip == CollectFeeView.NothingToMove;
+        amount.Text = "4000";
+        Until(() => view.IsReady);
+
+        if (!isOffWhenPaid || !split.IsEnabled)
+        {
+            yield return "Change split is on with everything paid, or off with a month that is part paid";
+        }
+
+        ShellCheck.Click(split);
+        Settle(window);
+        var boxes = SplitBoxes(view);
+        var reason = Named<TextBox>(view, "SplitReason");
+
+        if (!boxes.Select(box => box.Amount).SequenceEqual([Rupees(2500), Rupees(1200), Rupees(300), Money.Zero])
+            || !IsOn(window, boxes[0]) || (string)split.Content != "Undo change" || view.MainButton!.IsEnabled
+            || Message(view) != OverridePanel.NothingChanged)
+        {
+            yield return $"Change split opens with {string.Join(", ", boxes.Select(box => box.Text))} and \"{Message(view)}\"";
+        }
+
+        // ₹500 from Tuition to Computer.
+        (int Box, string Text, string Message, string Status)[] steps =
+        [
+            (0, "2000", "₹500 is not given to any fee yet.", "Not balanced: ₹3,500 / ₹4,000"),
+            (3, "900", "Computer cannot get more than the ₹800 it owes.", "Not balanced: ₹4,400 / ₹4,000"),
+            (3, "50.5", CollectFeeAction.WrongAmount, "Not balanced: ₹3,500 / ₹4,000"),
+            (3, "abc", CollectFeeAction.WrongAmount, "Not balanced: ₹3,500 / ₹4,000"),
+            (3, "", CollectFeeAction.WrongAmount, "Not balanced: ₹3,500 / ₹4,000"),
+            (3, "600", "The fees get ₹100 too much.", "Not balanced: ₹4,100 / ₹4,000"),
+            (3, "500", CollectFeeAction.NoSplitReason, "Balanced: ₹4,000 / ₹4,000 ✓"),
+        ];
+
+        foreach (var (box, text, message, status) in steps)
+        {
+            boxes[box].Text = text;
+            TrySave(window, view);
+
+            if (Message(view) != message || view.Status != status || view.MainButton is not { IsEnabled: false } || desk.Tried.Count > 0
+                || !ReferenceEquals(SplitBoxes(view)[box], boxes[box]))
+            {
+                yield return $"\"{text}\" shows \"{Message(view)}\" and \"{view.Status}\", or Save is on";
+            }
+        }
+
+        reason.Text = "  ";
+        Until(() => view.IsReady);
+        var isOff = !view.MainButton!.IsEnabled;
+        reason.Text = "Computer class first";
+        Until(() => view.IsReady);
+        Settle(window);
+        var words = SettingsCheck.Words(view);
+
+        if (!isOff || !view.MainButton.IsEnabled || Message(view).Length > 0 || !words.Contains("How it was split: Changed by the principal."))
+        {
+            yield return $"A changed split with a reason shows \"{Message(view)}\", or Save is off";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(view))
+        {
+            yield return $"collect split: {problem}";
+        }
+
+        // Right above the footer, however many fees there are.
+        if (Math.Abs(reason.TranslatePoint(new Point(0, reason.ActualHeight), view).Y - view.ActualHeight) > 1 || reason.ActualHeight < 40)
+        {
+            yield return $"The reason is {reason.ActualHeight} high, or not at the end of the page";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "collect-split.png"));
+
+        // Enter goes through the boxes to the reason and to Save.
+        boxes[2].Focus();
+        ShellCheck.Press(boxes[2], Key.Enter);
+        var onLast = IsOn(window, boxes[3]);
+        ShellCheck.Press(boxes[3], Key.Enter);
+        var onReason = IsOn(window, reason);
+        ShellCheck.Press(reason, Key.Enter);
+
+        if (!onLast || !onReason || !IsOn(window, view.MainButton))
+        {
+            yield return "Enter does not go through the split to Save";
+        }
+
+        // The amounts and the reason stay when a save fails.
+        desk.SaveProblem = Busy;
+        TrySave(window, view);
+        desk.SaveProblem = null;
+        var stays = Message(view) == Busy && reason.Text == "Computer class first" && SplitBoxes(view).Count == 4 && boxes[3].Amount == Rupees(500);
+        var tried = desk.Tried.Count;
+        window.Shortcut(Key.S, ModifierKeys.Control);
+        Until(() => view.Saved is not null && view.IsReady);
+        words = SettingsCheck.Words(Named<ReceiptPreview>(view, "ReceiptPreview"));
+
+        if (!stays || tried is 0 || desk.Saved is not [{ SplitApproval: { By.Role: Role.Principal, Reason: "Computer class first" } } fee]
+            || !fee.Shown.Select(line => line.Amount).SequenceEqual([Rupees(2000), Rupees(1200), Rupees(300), Rupees(500)])
+            || desk.Prints is not [{ Saved.Lines: [{ AmountPaise: 200_000 }, _, _, { AmountPaise: 50_000 }] }]
+            || !words.Contains("Computer") || !words.Contains("₹500"))
+        {
+            yield return "The changed split is not saved, or not on the receipt";
+        }
+
+        // It was for one receipt only.
+        ShellCheck.Click(Named<Button>(view, "NextStudent"));
+        Settle(window);
+        var student = Named<TextBox>(view, "StudentBox");
+        student.Text = "2026/1";
+        ShellCheck.Press(student, Key.Enter);
+        Until(() => view.IsReady && amount.IsEnabled);
+        amount.Text = "4000";
+        window.Shortcut(Key.S, ModifierKeys.Control);
+        Until(() => view.Saved is not null && view.IsReady);
+
+        if (desk.Saved is not [_, { SplitApproval: null, Payment.NewAmounts: null }])
+        {
+            yield return "The changed split stays for the next receipt";
+        }
+
+        window.Close();
+    }
+
+    // A changed split belongs to the money it was made for.
+    private static IEnumerable<string> SplitTakenBack(ThemeService themes)
+    {
+        var desk = new Desk();
+        var (window, view) = OpenCollect(themes, desk, Role.Principal, student: 1);
+        var amount = Named<MoneyBox>(view, "AmountReceived");
+        var split = view.SecondButton!;
+        amount.Text = "4000";
+        Until(() => view.IsReady);
+
+        void Change()
+        {
+            ShellCheck.Click(split);
+            Settle(window);
+            var boxes = SplitBoxes(view);
+            boxes[0].Text = "2000";
+            boxes[3].Text = "500";
+            Named<TextBox>(view, "SplitReason").Text = "Computer first";
+            Until(() => view.IsReady);
+        }
+
+        bool IsBack(string status) => SplitBoxes(view).Count == 0 && (string)split.Content == "Change split" && split.IsEnabled
+            && view.MainButton!.IsEnabled && view.Status == status
+            && !SettingsCheck.Words(view).Contains("How it was split: Changed by the principal.");
+
+        Change();
+        split.Focus();
+        ShellCheck.Click(split);
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (!IsBack("Balanced: ₹4,000 / ₹4,000 ✓") || !IsOn(window, split))
+        {
+            yield return "Undo change does not bring the school's split back";
+        }
+
+        // Another way to pay is no reason to take it back. Another amount is.
+        Change();
+        Named<SegmentedChoice>(view, "PaidBy").SelectedIndex = 1;
+        Until(() => view.IsReady);
+        var stays = SplitBoxes(view).Count == 4 && view.MainButton!.IsEnabled;
+        amount.Text = "3900";
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (!stays || !IsBack("Balanced: ₹3,900 / ₹3,900 ✓"))
+        {
+            yield return "Another amount does not take the changed split back, or UPI does";
+        }
+
+        // The reason of the last time is gone too.
+        ShellCheck.Click(split);
+        Settle(window);
+
+        if (Named<TextBox>(view, "SplitReason").Text.Length > 0)
+        {
+            yield return "The old reason is still there";
+        }
+
+        ShellCheck.Click(split);
+        Until(() => view.IsReady);
+        amount.Text = "4000";
+        Until(() => view.IsReady);
+        Change();
+
+        // Somebody else took money meanwhile: nothing is saved, and the page says that the split is gone.
+        desk.SaveProblem = CollectFeeAction.FeesChanged;
+        desk.Paid = Rupees(100);
+        TrySave(window, view);
+        desk.SaveProblem = null;
+        Settle(window);
+
+        if (Message(view) != $"{CollectFeeAction.FeesChanged} {CollectFeeView.SplitTakenBack}" || desk.Saved.Count > 0
+            || !IsBack("Balanced: ₹4,000 / ₹4,000 ✓"))
+        {
+            yield return $"With changed fees the page says \"{Message(view)}\"";
+        }
+
+        LeaveCollect(window, view);
     }
 
     private static IEnumerable<string> PickStudent(ThemeService themes, string folder)
