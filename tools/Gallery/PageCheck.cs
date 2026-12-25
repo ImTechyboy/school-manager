@@ -306,6 +306,10 @@ internal static class PageCheck
         }
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"pages-{theme}-heading.png"));
+        window.UpdateLayout();
+        yield return "TOTALS " + string.Join(", ", GalleryCheck.Elements(table).OfType<TextBlock>()
+            .Where(t => t.FontWeight == FontWeights.SemiBold && t.Parent is StackPanel)
+            .Select(t => $"'{t.Text}' w={t.Width:0} actual={t.ActualWidth:0}")) + " columns " + string.Join("/", table.Columns.Select(c => c.ActualWidth.ToString("0")));
         Key_(Key.Left);
         Key_(Key.Left);
 
