@@ -24,7 +24,7 @@ public sealed class PrincipalApproval(IPasswordCheck passwords)
     public const string NotPrincipal = "Only the principal can approve this.";
     public const string NoReason = "Enter a reason.";
 
-    public async Task<Result<Approval>> RunAsync(
+    public async Task<Result<Approval>> CheckAsync(
         string username, string password, string reason, CancellationToken cancel = default)
     {
         if (string.IsNullOrWhiteSpace(reason))

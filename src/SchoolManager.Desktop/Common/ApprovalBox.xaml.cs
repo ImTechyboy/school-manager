@@ -45,7 +45,7 @@ public partial class ApprovalBox : Window
         Problem.Text = string.Empty;
 
         // Checking a password takes a while on purpose, so it is kept off the screen's thread.
-        var result = await Task.Run(() => _approval.RunAsync(username, password, reason));
+        var result = await Task.Run(() => _approval.CheckAsync(username, password, reason));
 
         Approve.IsEnabled = true;
 

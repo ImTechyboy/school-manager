@@ -55,7 +55,7 @@ public sealed class PrincipalApprovalTests
     }
 
     private static Task<Result<Approval>> Run(Passwords passwords, string user, string password, string reason) =>
-        new PrincipalApproval(passwords).RunAsync(user, password, reason, TestContext.Current.CancellationToken);
+        new PrincipalApproval(passwords).CheckAsync(user, password, reason, TestContext.Current.CancellationToken);
 
     private sealed class Passwords(Role role) : IPasswordCheck
     {
