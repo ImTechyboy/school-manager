@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SchoolManager.Data.Tests;
 
-/// <summary>TEST-052, TEST-053 and the edge cases of TASK-018.</summary>
+/// <summary>TEST-052, TEST-053, TEST-238 and the edge cases of TASK-018.</summary>
 public sealed class UserActionsTests : IDisposable
 {
     private const string NotAllowed = "You are not allowed to do this.";
@@ -55,6 +55,12 @@ public sealed class UserActionsTests : IDisposable
         return new SwitchOffUserAction(_school.Data, _school.Clock).RunAsync(by, row.Id, row.Version);
     }
 
+    private Task<Result<string>> SwitchOn(CurrentUser by, string username)
+    {
+        var row = Row(username);
+        return new SwitchOnUserAction(_school.Data, _school.Clock).RunAsync(by, row.Id, row.Version);
+    }
+
     private long History(string action) =>
         _school.Read<long>($"SELECT count(*) FROM audit_log WHERE action = '{action}' AND entity = 'app_user';");
 
@@ -86,6 +92,10 @@ public sealed class UserActionsTests : IDisposable
             Same(manages, await Edit(by, target, d => d with { DisplayName = $"Changed {target}" }));
             Same(resets, await Reset(by, target));
             Same(manages, await SwitchOff(by, target));
+            _school.Execute($"UPDATE app_user SET is_active = 0 WHERE username = '{target}';");
+            Same(manages, await SwitchOn(by, target));
+            Assert.Equal(manages, Row(target).IsActive);
+            _school.Execute($"UPDATE app_user SET is_active = 1 WHERE username = '{target}';");
         }
 
         static void Same(bool allowed, Result result)
@@ -239,6 +249,8 @@ public sealed class UserActionsTests : IDisposable
             .RunAsync(_principal, old.Id, old.Version)).Error!.Message);
         Assert.Equal(UserRules.SomeoneElse, (await new SwitchOffUserAction(_school.Data, _school.Clock)
             .RunAsync(_principal, old.Id, old.Version)).Error!.Message);
+        Assert.Equal(UserRules.SomeoneElse, (await new SwitchOnUserAction(_school.Data, _school.Clock)
+            .RunAsync(_principal, old.Id, old.Version)).Error!.Message);
         Assert.Equal("First", Row("reception").DisplayName);
     }
 
@@ -248,6 +260,7 @@ public sealed class UserActionsTests : IDisposable
         Assert.DoesNotContain(All(), user => user.Id == 1);
         Assert.False((await new ResetPasswordAction(_school.Data, _school.Clock).RunAsync(_principal, 1, 1)).IsSuccess);
         Assert.False((await new SwitchOffUserAction(_school.Data, _school.Clock).RunAsync(_principal, 1, 1)).IsSuccess);
+        Assert.False((await new SwitchOnUserAction(_school.Data, _school.Clock).RunAsync(_principal, 1, 1)).IsSuccess);
     }
 
     [Fact]
@@ -265,6 +278,33 @@ public sealed class UserActionsTests : IDisposable
         Assert.Contains("Accountant", _school.Read<string>("SELECT new_json FROM audit_log WHERE action = 'EDIT' ORDER BY id LIMIT 1;"));
         Assert.Equal(0, _school.Read<long>($"SELECT count(*) FROM audit_log WHERE coalesce(new_json, '') LIKE '%{password}%';"));
         Assert.Null(_school.Data.Run(unit => Result.Success(unit.History.FirstBadRow())).Value);
+    }
+
+    // TEST-238
+    [Fact]
+    public async Task A_user_who_is_switched_on_again_gets_a_new_password()
+    {
+        var old = _school.Password("reception");
+        var id = Row("reception").Id;
+        Assert.True((await SwitchOff(_admin, "reception")).IsSuccess);
+        Assert.False(_school.Login.LogIn("reception", old).IsSuccess);
+
+        var password = (await SwitchOn(_admin, "reception")).Value;
+        Assert.Equal(id, Row("reception").Id);
+        Assert.Equal(LoginService.WrongLogin, _school.Login.LogIn("reception", old).Error!.Message);
+        Assert.True(_school.Login.LogIn("reception", password).Value.MustChooseSecrets);
+        Assert.Equal(UserRules.IsOn, (await SwitchOn(_admin, "reception")).Error!.Message);
+
+        Assert.Equal(2, History("EDIT"));
+        Assert.Equal(1, _school.Read<long>("SELECT count(*) FROM audit_log WHERE action = 'EDIT' AND new_json LIKE '%\"active\":false%';"));
+        Assert.Equal(1, _school.Read<long>("SELECT count(*) FROM audit_log WHERE action = 'EDIT' AND new_json LIKE '%\"active\":true%';"));
+        Assert.Equal(0, _school.Read<long>($"SELECT count(*) FROM audit_log WHERE coalesce(new_json, '') LIKE '%{password}%';"));
+
+        await Add(_principal, Details("second", Role.Principal));
+        await SwitchOff(_principal, "second");
+        Assert.Equal(NotAllowed, (await SwitchOn(_admin, "second")).Error!.Message);
+        Assert.False(Row("second").IsActive);
+        Assert.True((await SwitchOn(_principal, "second")).IsSuccess);
     }
 
     [Fact]

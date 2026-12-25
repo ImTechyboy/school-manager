@@ -24,6 +24,7 @@ public static class UserRules
     public const string NotYourRole = "You cannot change your own role.";
     public const string OwnPassword = "Use the Password reset code to change your own password.";
     public const string IsOff = "This user is switched off.";
+    public const string IsOn = "This user is already switched on.";
     public const string SomeoneElse = "Someone else changed this. Reload and try again.";
 
     // Small letters and digits without l, o, i, 0 and 1, so it can be read out and copied by hand.
@@ -39,7 +40,7 @@ public static class UserRules
     /// <summary>The role in words, as in ARCHITECTURE.md section 8.</summary>
     public static string NameOf(Role role) => role == Role.AdmissionClerk ? "Admission Clerk" : role.ToString();
 
-    /// <summary>May this user add, change or switch off somebody with that role?</summary>
+    /// <summary>May this user add, change, or switch off or on somebody with that role?</summary>
     public static bool MayManage(CurrentUser user, Permission permission, Role role)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -321,7 +322,7 @@ public sealed class ResetPasswordAction(IUnitOfWorkFactory data, IClock clock) :
     }
 }
 
-/// <summary>Ends a login for good. The user stays in the old records.</summary>
+/// <summary>Stops a login. The user stays in the old records, and can be switched on again (DEC-56).</summary>
 public sealed class SwitchOffUserAction(IUnitOfWorkFactory data, IClock clock) : IAction
 {
     public static Permission Permission => new(Area.Users, Verb.Edit);
@@ -365,11 +366,68 @@ public sealed class SwitchOffUserAction(IUnitOfWorkFactory data, IClock clock) :
                 return UserRules.Refuse<bool>(AppErrorKind.Rule, UserRules.IsOff);
             }
 
-            unit.Users.SwitchOff(id, version, user.Id, clock.UtcNow);
+            unit.Users.SetActive(id, version, false, user.Id, clock.UtcNow);
             unit.History.Add(user, new HistoryEntry(
                 "EDIT", "app_user", id, OldValues: new { active = true }, NewValues: new { active = false }));
             unit.Commit();
             return Result.Success(true);
         }));
+    }
+}
+
+/// <summary>
+/// Lets a switched-off user log in again, with the same history and a new password that is shown once
+/// (DEC-56). The old password stops working.
+/// </summary>
+public sealed class SwitchOnUserAction(IUnitOfWorkFactory data, IClock clock) : IAction
+{
+    public static Permission Permission => new(Area.Users, Verb.Edit);
+
+    /// <param name="version">As read in the list.</param>
+    public async Task<Result<string>> RunAsync(CurrentUser user, long id, long version)
+    {
+        var allowed = RolePermissions.Check(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return Result.Failure<string>(allowed.Error!);
+        }
+
+        return await Task.Run(() =>
+        {
+            var password = UserRules.NewPassword();
+            var hash = PasswordHasher.Hash(password);
+
+            return data.Run(unit =>
+            {
+                var read = UserRules.Read(unit, id, version);
+
+                if (!read.IsSuccess)
+                {
+                    return Result.Failure<string>(read.Error!);
+                }
+
+                if (!UserRules.MayManage(user, Permission, read.Value.Role))
+                {
+                    return UserRules.NotAllowed<string>();
+                }
+
+                if (read.Value.IsActive)
+                {
+                    return UserRules.Refuse<string>(AppErrorKind.Rule, UserRules.IsOn);
+                }
+
+                // The PIN is kept for the same reason as in a reset.
+                unit.Users.SetActive(id, version, true, user.Id, clock.UtcNow);
+                unit.Users.SetSecrets(
+                    id, hash, unit.Users.Get(id)!.PinHash, mustChangePassword: true, user.Id, clock.UtcNow);
+                unit.Users.SetTries(id, 0, 0, null);
+                unit.History.Add(user, new HistoryEntry(
+                    "EDIT", "app_user", id,
+                    OldValues: new { active = false }, NewValues: new { active = true, newPassword = true }));
+                unit.Commit();
+                return Result.Success(password);
+            });
+        });
     }
 }

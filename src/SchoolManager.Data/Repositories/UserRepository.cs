@@ -63,10 +63,10 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
             + "updated_at = @at, updated_by = @by, row_version = row_version + 1 WHERE id = @id AND row_version = @version;",
         new { id, version, details.Username, details.DisplayName, role = Text(details.Role), details.StaffId, by, at = Text(at) });
 
-    public void SwitchOff(long id, long version, long by, DateTimeOffset at) => Change(
-        "UPDATE app_user SET is_active = 0, updated_at = @at, updated_by = @by, row_version = row_version + 1 "
+    public void SetActive(long id, long version, bool active, long by, DateTimeOffset at) => Change(
+        "UPDATE app_user SET is_active = @active, updated_at = @at, updated_by = @by, row_version = row_version + 1 "
             + "WHERE id = @id AND row_version = @version;",
-        new { id, version, by, at = Text(at) });
+        new { id, version, active, by, at = Text(at) });
 
     public IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword)
     {

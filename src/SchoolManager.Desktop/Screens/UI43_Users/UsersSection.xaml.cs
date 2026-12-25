@@ -73,6 +73,7 @@ public partial class UsersSection : UserControl, IUnsavedWork
         Save.Click += async (_, _) => await SaveAsync();
         Reset.Click += async (_, _) => await ResetAsync();
         SwitchOff.Click += async (_, _) => await SwitchOffAsync();
+        SwitchOn.Click += async (_, _) => await SwitchOnAsync();
         Noted.Click += (_, _) => Side.IsOpen = false;
         Side.Closed += (_, _) => OnClosed();
 
@@ -219,8 +220,9 @@ public partial class UsersSection : UserControl, IUnsavedWork
         Save.Visibility = Shown(mayEdit);
         Reset.Visibility = Shown(row is not null);
         Reset.IsEnabled = row is { IsActive: true } && !own && UserRules.MayReset(_user, row.Role);
-        SwitchOff.Visibility = Shown(row is not null && mayEdit);
-        SwitchOff.IsEnabled = row is { IsActive: true } && !own;
+        SwitchOff.Visibility = Shown(row is { IsActive: true } && mayEdit);
+        SwitchOff.IsEnabled = !own;
+        SwitchOn.Visibility = Shown(row is { IsActive: false } && mayEdit);
         Note.Text = row switch
         {
             null => "The app makes the first password and shows it once.",
@@ -330,7 +332,7 @@ public partial class UsersSection : UserControl, IUnsavedWork
         if (_busy || _editing is not { } row || !MayDropChanges()
             || !Ask(
                 $"Switch off {row.DisplayName}?",
-                "They cannot log in any more, and cannot be switched on again. Their old records stay.",
+                "They cannot log in any more. Their old records stay.",
                 "Switch off",
                 "Keep user"))
         {
@@ -346,7 +348,34 @@ public partial class UsersSection : UserControl, IUnsavedWork
         });
     }
 
-    // Both buttons end the edit, so what was typed and not saved is asked about first.
+    private async Task SwitchOnAsync()
+    {
+        if (_busy || _editing is not { } row || !MayDropChanges()
+            || !Ask(
+                $"Switch on {row.DisplayName}?",
+                "They can log in again, with a new password. The old password stops working.",
+                "Switch on",
+                "Keep switched off"))
+        {
+            return;
+        }
+
+        await WorkAsync(async () =>
+        {
+            var on = await new SwitchOnUserAction(_work, _clock).RunAsync(_user, row.Id, row.Version);
+
+            if (Refused(on))
+            {
+                return;
+            }
+
+            await LoadAsync();
+            ShowGiven(on.Value, $"The new password of {row.DisplayName}, username \"{row.Username}\":");
+            Done.Text = $"{row.DisplayName} is switched on.";
+        });
+    }
+
+    // These buttons end the edit, so what was typed and not saved is asked about first.
     private bool MayDropChanges() => !Side.HasChanges || Side.AskToLeave(Window.GetWindow(this));
 
     // The boxes are off while the app works (DEC-52), and the keyboard comes back afterwards (DEC-48).

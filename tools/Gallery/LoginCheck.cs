@@ -385,7 +385,7 @@ internal static class LoginCheck
         public void Change(long id, long version, UserDetails details, long by, DateTimeOffset at) =>
             throw new NotSupportedException();
 
-        public void SwitchOff(long id, long version, long by, DateTimeOffset at) => throw new NotSupportedException();
+        public void SetActive(long id, long version, bool active, long by, DateTimeOffset at) => throw new NotSupportedException();
 
         public IReadOnlyList<PasswordReset> Resets { get; init; } = [];
 

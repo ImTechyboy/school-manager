@@ -14,6 +14,7 @@
                 <Grid>
                     <StackPanel x:Name="EditButtons" Orientation="Horizontal">
                         <Button x:Name="SwitchOff" Style="{DynamicResource SecondButton}" Content="Switch off" Margin="0,0,8,0" />
+                        <Button x:Name="SwitchOn" Style="{DynamicResource SecondButton}" Content="Switch on" Margin="0,0,8,0" />
                         <Button x:Name="Reset" Style="{DynamicResource SecondButton}" Content="Reset password" Margin="0,0,8,0" />
                         <Button x:Name="Save" Style="{DynamicResource MainButton}" Content="Save" />
                     </StackPanel>

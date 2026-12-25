@@ -225,6 +225,50 @@ internal static class UsersCheck
             yield return "Switch off does not say that it is done";
         }
 
+        // DEC-56: only Switch on for a user who is off. It asks, and shows the new password.
+        OpenRow(section, "Ravi Kumar");
+        var switchOn = Part<Button>(section, "SwitchOn");
+
+        if (!switchOn.IsVisible || Part<Button>(section, "SwitchOff").IsVisible || Part<Button>(section, "Reset").IsEnabled)
+        {
+            yield return "A switched-off user does not get Switch on in place of Switch off";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(section))
+        {
+            yield return $"switched-off user: {problem}";
+        }
+
+        answer = false;
+        asked = 0;
+        ShellCheck.Click(switchOn);
+        ShellCheck.Pump();
+
+        if (asked != 1 || people.List().Single(user => user.Username == "ravi").IsActive)
+        {
+            yield return "Switch on does not ask first";
+        }
+
+        answer = true;
+        ShellCheck.Click(switchOn);
+        Until(() => Part<TextBlock>(section, "NewPassword").Text.Length > 0);
+        Settle(window);
+
+        if (!people.List().Single(user => user.Username == "ravi").IsActive || !Words(section).Contains("Ravi Kumar is switched on.")
+            || FocusManager.GetFocusedElement(window) != Part<Button>(section, "Noted"))
+        {
+            yield return "Switch on does not switch the user on and show the new password";
+        }
+
+        ShellCheck.Click(Part<Button>(section, "Noted"));
+        Settle(window);
+        OpenRow(section, "Ravi Kumar");
+
+        if (switchOn.IsVisible || !Part<Button>(section, "SwitchOff").IsVisible)
+        {
+            yield return "A user who is on again does not get Switch off back";
+        }
+
         window.Close();
     }
 
@@ -404,8 +448,8 @@ internal static class UsersCheck
             Username = details.Username, DisplayName = details.DisplayName, Role = details.Role, StaffId = details.StaffId,
         });
 
-        public void SwitchOff(long id, long version, long by, DateTimeOffset at) =>
-            Put(id, user => user with { IsActive = false });
+        public void SetActive(long id, long version, bool active, long by, DateTimeOffset at) =>
+            Put(id, user => user with { IsActive = active });
 
         public void SetSecrets(
             long id, string passwordHash, string? pinHash, bool mustChangePassword, long by, DateTimeOffset at) =>

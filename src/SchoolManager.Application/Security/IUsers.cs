@@ -53,7 +53,8 @@ public interface IUsers
     /// <param name="version">The version that was read. Nothing is saved over a newer one.</param>
     void Change(long id, long version, UserDetails details, long by, DateTimeOffset at);
 
-    void SwitchOff(long id, long version, long by, DateTimeOffset at);
+    /// <summary>Switches a login on or off.</summary>
+    void SetActive(long id, long version, bool active, long by, DateTimeOffset at);
 
     /// <summary>
     /// The resets of this user's password by somebody else that they have not been told about: those
