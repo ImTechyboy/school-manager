@@ -12,6 +12,7 @@
     <ProjectReference Include="..\SchoolManager.Application\SchoolManager.Application.csproj" />
     <ProjectReference Include="..\SchoolManager.Domain\SchoolManager.Domain.csproj" />
 
+    <PackageReference Include="ClosedXML" />
     <PackageReference Include="QuestPDF" />
 
   </ItemGroup>

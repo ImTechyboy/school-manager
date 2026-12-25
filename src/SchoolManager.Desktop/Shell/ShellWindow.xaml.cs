@@ -379,6 +379,11 @@ public partial class ShellWindow : Window
             // Ctrl+S is the main button, when it is on.
             main.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         }
+        else if (key == Key.N && modifiers == ModifierKeys.Control && !IsMenuOpen
+            && _footerPage?.NewButton is { IsEnabled: true, IsVisible: true } add)
+        {
+            add.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
         else
         {
             return false;

@@ -84,9 +84,11 @@ public sealed partial class StudentRepository : IStudentQueries
         });
     }
 
-    public Result<IReadOnlyList<SectionChoice>> Sections(long? teacherId) => _work.Run(work =>
+    public Result<IReadOnlyList<SectionChoice>> Sections(long? teacherId) =>
+        _work.Run(work => Result.Success<IReadOnlyList<SectionChoice>>(Sections((UnitOfWork)work, teacherId)));
+
+    private static List<SectionChoice> Sections(UnitOfWork unit, long? teacherId)
     {
-        var unit = (UnitOfWork)work;
         var subjects = Query<(long Id, long ClassId, long? StreamId, string Name)>(
                 unit,
                 """
@@ -96,22 +98,21 @@ public sealed partial class StudentRepository : IStudentQueries
                 """)
             .ToLookup(row => (row.ClassId, row.StreamId), row => new SubjectChoice(row.Id, row.Name));
 
-        return Result.Success<IReadOnlyList<SectionChoice>>(
-            Query<(long Id, long ClassId, long? StreamId, string Class, string Group, string Name, long InUse)>(
-                    unit,
-                    $"""
-                    SELECT c.id, c.class_level_id, c.stream_id, l.name, {GroupName}, c.name, l.is_active
-                    FROM class_section c JOIN class_level l ON l.id = c.class_level_id
-                    JOIN academic_year y ON y.id = c.academic_year_id LEFT JOIN stream t ON t.id = c.stream_id
-                    WHERE y.is_current = 1 AND {Seen}
-                    ORDER BY l.sort_order, ifnull(c.stream_id, 0), c.name;
-                    """,
-                    new { teacherId })
-                .Select(row => new SectionChoice(
-                    row.Id, row.ClassId, row.StreamId, row.Class, row.Group, row.Name, row.InUse == 1,
-                    subjects[(row.ClassId, row.StreamId)].ToList()))
-                .ToList());
-    });
+        return Query<(long Id, long ClassId, long? StreamId, string Class, string Group, string Name, long InUse)>(
+                unit,
+                $"""
+                SELECT c.id, c.class_level_id, c.stream_id, l.name, {GroupName}, c.name, l.is_active
+                FROM class_section c JOIN class_level l ON l.id = c.class_level_id
+                JOIN academic_year y ON y.id = c.academic_year_id LEFT JOIN stream t ON t.id = c.stream_id
+                WHERE y.is_current = 1 AND {Seen}
+                ORDER BY l.sort_order, ifnull(c.stream_id, 0), c.name;
+                """,
+                new { teacherId })
+            .Select(row => new SectionChoice(
+                row.Id, row.ClassId, row.StreamId, row.Class, row.Group, row.Name, row.InUse == 1,
+                subjects[(row.ClassId, row.StreamId)].ToList()))
+            .ToList();
+    }
 
     public Result<StudentProfile> Profile(long studentId, ProfileScope scope)
     {

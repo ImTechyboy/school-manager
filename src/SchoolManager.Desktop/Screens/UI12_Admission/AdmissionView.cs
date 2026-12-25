@@ -285,7 +285,7 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
     private async Task FindDuplicatesAsync(AdmissionForm form, int asked)
     {
         var search = form.Search;
-        var key = string.Join('|', search.Name, search.NameHindi, search.DateOfBirth, string.Join(' ', form.Phones), search.SrnApaarId);
+        var key = SearchKey(form);
 
         if (key == _searched || IsLate(form, asked))
         {
@@ -300,6 +300,12 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
             _saveWaits = false;
             Warn(found.Value);
         }
+    }
+
+    private static string SearchKey(AdmissionForm form)
+    {
+        var search = form.Search;
+        return string.Join('|', search.Name, search.NameHindi, search.DateOfBirth, string.Join(' ', form.Phones), search.SrnApaarId);
     }
 
     private void Warn(IReadOnlyList<Duplicate> found)
@@ -367,13 +373,12 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
         _saveWaits = false;
         Warn([]);
 
+        // The button with the keyboard is gone, and saving may be refused.
+        _save.Focus();
+
         if (save)
         {
             await SaveAsync();
-        }
-        else
-        {
-            _save.Focus();
         }
     }
 
@@ -416,7 +421,9 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
             }
             else
             {
+                // These are the answer to what is typed now, so it is not asked again while Save waits.
                 _saveWaits = true;
+                _searched = SearchKey(form);
                 Warn(form.Outcome.Duplicates);
             }
         }
@@ -440,8 +447,8 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
             KeyboardPlace.Return(box, box);
         }
 
-        // Whatever was typed just before Save was not looked at yet.
-        if (_form is not null && !_saveWaits)
+        // Whatever was typed just before Save was not looked at yet, such as a brother or sister.
+        if (_form is not null)
         {
             await LookAsync();
         }

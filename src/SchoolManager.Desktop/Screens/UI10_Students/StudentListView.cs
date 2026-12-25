@@ -112,7 +112,13 @@ public sealed class StudentListView : UserControl
             AdmitButton.Name = "NewAdmission";
             var first = FormParts.Button("Add student", "MainButton", AskAdmission);
             first.Name = "AddStudent";
-            _list.EmptyActions = first;
+            var fromExcel = FormParts.Button("Import from Excel", "SecondButton", AskImport);
+            fromExcel.Name = "ImportFromExcel";
+            fromExcel.Margin = new Thickness(8, 0, 0, 0);
+            _list.EmptyActions = FormParts.Row(first, fromExcel);
+            var import = FormParts.Button("Import", "SecondButton", AskImport);
+            import.Name = "Import";
+            _list.Actions = import;
         }
 
         var page = new Grid();
@@ -146,6 +152,8 @@ public sealed class StudentListView : UserControl
     public event EventHandler<long>? ProfileAsked;
 
     public event EventHandler? AdmissionAsked;
+
+    public event EventHandler? ImportAsked;
 
     /// <summary>The page's main button. Null for a role that may not admit students.</summary>
     public Button? AdmitButton { get; }
@@ -372,6 +380,12 @@ public sealed class StudentListView : UserControl
     {
         _side.IsOpen = false;
         AdmissionAsked?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void AskImport()
+    {
+        _side.IsOpen = false;
+        ImportAsked?.Invoke(this, EventArgs.Empty);
     }
 
     private void OpenProfile()
