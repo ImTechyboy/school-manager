@@ -308,6 +308,13 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
                         $"{fee} of {ClassName(unit, plan.Key)} cannot be changed now: it has no due date after today that can change.");
                 }
 
+                // Otherwise this class would keep its old due day, and the fee type would have two (DEC-53).
+                if (DayAfter(row, dues) != NewDay(plan, year.Start))
+                {
+                    return Refuse(
+                        $"The due day of {fee} cannot be changed to {plan.Timing.DueDay} now: {ClassName(unit, plan.Key)} has no later due date that can move to it.");
+                }
+
                 edits.Add(new Edit(row, plan, dues));
             }
 
@@ -380,6 +387,14 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
             .Where(due => due.Saved.On > clock.Today && due.New != due.Saved)
             .Select(due => due.New)
             .ToList();
+
+    // The due day the page would show for the plan once these due dates have changed.
+    private static int DayAfter(PlanRow row, List<DueRow> changed) => FeeSchedule.Read(
+        row.Plan.Timing.Frequency,
+        row.Dues.Select(due => changed.Find(other => other.Id == due.Id)?.On ?? due.On).ToList()).DueDay;
+
+    private static int NewDay(FeePlan plan, DateOnly yearStart) => FeeSchedule.Read(
+        plan.Timing.Frequency, FeeSchedule.Make(yearStart, plan.Timing).Select(due => due.DueOn).ToList()).DueDay;
 
     private void ChangePlan(UnitOfWork unit, CurrentUser user, DateOnly yearStart, Edit edit)
     {
