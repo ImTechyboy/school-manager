@@ -471,11 +471,15 @@ internal static class UsersCheck
 
         public bool LastLoginWasDark() => throw new NotSupportedException();
 
-        public IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword) => [];
+        public IReadOnlyList<PasswordReset> ResetsToTell(long id) => [];
 
         public string? ResetCodeHash() => throw new NotSupportedException();
 
         public void UseResetCode(string newHash, DateTimeOffset at) => throw new NotSupportedException();
+
+        public void ReplaceResetCode(string hash, DateTimeOffset at)
+        {
+        }
 
         public void AddResetCode(string hash, DateTimeOffset at) => throw new NotSupportedException();
 

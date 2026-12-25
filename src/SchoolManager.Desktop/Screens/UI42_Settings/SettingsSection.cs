@@ -22,6 +22,7 @@ public abstract class SettingsSection : UserControl, ISettingsSection
 
     private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
     private readonly MessageBar _refused = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TaskCompletionSource _read = new();
     private string? _kept;
     private bool _saving;
 
@@ -41,7 +42,15 @@ public abstract class SettingsSection : UserControl, ISettingsSection
         async void Load(object sender, RoutedEventArgs e)
         {
             Loaded -= Load;
-            await LoadAsync();
+
+            try
+            {
+                await LoadAsync();
+            }
+            finally
+            {
+                _read.TrySetResult();
+            }
         }
 
         Loaded += Load;
@@ -53,6 +62,9 @@ public abstract class SettingsSection : UserControl, ISettingsSection
 
     /// <summary>True once the saved values are on the screen.</summary>
     public bool IsReady => _kept is not null;
+
+    /// <summary>Ends once the form has been read for the first time, whether that worked or not.</summary>
+    public Task FirstRead => _read.Task;
 
     public string Problem => _refused.Text;
 
@@ -92,12 +104,13 @@ public abstract class SettingsSection : UserControl, ISettingsSection
     /// <summary>For a form with a <see cref="MaySave"/> of its own, after each change.</summary>
     protected void CheckSave() => SaveButton.IsEnabled = IsReady && !_saving && MaySave;
 
-    public async Task SaveAsync()
+    /// <summary>True if everything on the form is saved now.</summary>
+    public async Task<bool> SaveAsync()
     {
         // A second Ctrl+S while the first is being saved does nothing.
         if (_saving || !IsReady || !MaySave)
         {
-            return;
+            return false;
         }
 
         _saving = true;
@@ -120,11 +133,15 @@ public abstract class SettingsSection : UserControl, ISettingsSection
             {
                 await LoadAsync();
                 Say(Saved);
+                return true;
             }
-            else if (saved is not null)
+
+            if (saved is not null)
             {
                 Refuse(saved.Error!.Message);
             }
+
+            return false;
         }
         finally
         {

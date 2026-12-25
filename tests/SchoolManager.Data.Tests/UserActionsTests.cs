@@ -350,6 +350,20 @@ public sealed class UserActionsTests : IDisposable
         Assert.Null(_school.Login.LogIn("principal", "my own password").Value.Notice);
     }
 
+    // BUG-147: somebody else may have used the given password, so that login told nobody.
+    [Fact]
+    public async Task A_principal_is_told_even_after_someone_else_used_the_given_password()
+    {
+        var given = (await Reset(_admin, "principal")).Value;
+        Assert.NotNull(_school.Login.LogIn("principal", given).Value.Notice);
+        Assert.True(new RecoveryCodeService(_school.Data, _school.Clock)
+            .Reset("principal", _school.Made.ResetCode, "my own password").IsSuccess);
+
+        Assert.Contains("Test admin reset your password",
+            _school.Login.LogIn("principal", "my own password").Value.Notice, StringComparison.Ordinal);
+        Assert.Null(_school.Login.LogIn("principal", "my own password").Value.Notice);
+    }
+
     // BUG-141
     [Fact]
     public async Task A_reset_that_was_told_is_not_told_again_after_a_later_one()

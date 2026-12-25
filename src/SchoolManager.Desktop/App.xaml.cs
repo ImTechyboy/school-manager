@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Backup;
 using SchoolManager.Data.Connection;
@@ -13,12 +14,15 @@ using SchoolManager.Data.Repositories;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI02_Lock;
+using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
+using SchoolManager.Domain.Licence;
+using SchoolManager.Printing.Certificates;
 using SchoolManager.Printing.Common;
 using SchoolManager.Printing.Reports;
 
@@ -116,20 +120,19 @@ public partial class App : System.Windows.Application
             new NoticeWindow(report.Message, "Continue").ShowDialog();
         }
 
+        Session? session = null;
+
         if (_data.IsNewPc())
         {
-            // TASK-023 puts the setup wizard here (DEC-43).
-            OfferRestore(
-                () =>
-                {
-                    var setup = EntryWindow.ForSetup();
-                    MainWindow = setup;
-                    setup.ShowDialog();
-                    return setup.RestoreAsked;
-                },
-                check.MayRestoreBeforeLogin);
-            Shutdown();
-            return;
+            session = SetUpNewPc(check, clock);
+
+            if (session is null)
+            {
+                Shutdown();
+                return;
+            }
+
+            report = check.Run(() => false);
         }
 
         if (report.Backups is not null)
@@ -138,11 +141,30 @@ public partial class App : System.Windows.Application
         }
 
         var units = new UnitOfWorkFactory(_data.Database!, clock);
-        _login = new LoginService(units, clock);
+        _login ??= new LoginService(units, clock);
         var codes = new RecoveryCodeService(units, clock);
         var services = new Parts(themes, clock, root, codes);
 
-        if (SignIn(services, report.Backups) is not { } window || _backups is null)
+        // The wizard goes on where it was. The principal logs in first, once there is one.
+        if (session is null
+            && new SetupStore(_data.Database!, clock).ReadProgress() is { IsSuccess: true, Value: { Next: not null } unfinished })
+        {
+            if (unfinished.HasPrincipal && (session = LogIn(services)) is null)
+            {
+                Shutdown();
+                return;
+            }
+
+            session = RunSetup(SetupWindow.ToGoOn(SetupFor(_data.Database!, clock), unfinished, session));
+
+            if (session is null)
+            {
+                Shutdown();
+                return;
+            }
+        }
+
+        if (SignIn(services, report.Backups, session) is not { } window || _backups is null)
         {
             return;
         }
@@ -167,6 +189,76 @@ public partial class App : System.Windows.Application
     }
 
     private sealed record Parts(ThemeService Themes, IClock Clock, string Root, RecoveryCodeService Codes);
+
+    // UI-03 on a PC with no school. Null if it was closed before its end, or a backup was restored.
+    private Session? SetUpNewPc(StartupCheck check, IClock clock)
+    {
+        Session? session = null;
+        OfferRestore(
+            () =>
+            {
+                var setup = SetupWindow.ForNewPc(_data!, LicenceKey.AppPublicKey, () => OpenNewSchool(check, clock));
+                session = RunSetup(setup);
+                return setup.RestoreAsked;
+            },
+            check.MayRestoreBeforeLogin);
+        return session;
+    }
+
+    private Session? RunSetup(SetupWindow setup)
+    {
+        MainWindow = setup;
+        setup.ShowDialog();
+        return setup.Finished ? setup.Session : null;
+    }
+
+    // The data that step 1 has just made is opened as at any start.
+    private SetupParts? OpenNewSchool(StartupCheck check, IClock clock)
+    {
+        var report = check.Run(() => false);
+
+        if (report.State == StartState.Ready && _data!.Database is { } database)
+        {
+            return SetupFor(database, clock);
+        }
+
+        _log?.Problem(new StartProblem(report.State, report.Code));
+        new NoticeWindow(report.Message!, "Close").ShowDialog();
+        return null;
+    }
+
+    private SetupParts SetupFor(DbConnectionFactory database, IClock clock)
+    {
+        _login ??= new LoginService(new UnitOfWorkFactory(database, clock), clock);
+
+        return new SetupParts(
+            new SetupStore(database, clock), _data!, _data!, new RecoverySheetPrinter(new PrinterService()),
+            _data!.OwnBackupFolder, _login, SettingsFor(database, clock));
+    }
+
+    // Steps that were skipped are shown on the principal's Home until they are done.
+    private FinishSetupCard? HomeScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        if (user.Role != Role.Principal
+            || new SetupStore(database, clock).ReadProgress() is not { IsSuccess: true, Value: { Next: null, Skipped.Count: > 0 } progress })
+        {
+            return null;
+        }
+
+        return new FinishSetupCard(progress.Skipped, () =>
+        {
+            var shell = _window;
+            var steps = SetupWindow.ForSkipped(SetupFor(database, clock), progress, user);
+            steps.Owner = shell;
+            steps.ShowDialog();
+
+            // Not if somebody else has logged in meanwhile.
+            if (shell is not null && shell == _window)
+            {
+                shell.Go(PageId.Home);
+            }
+        });
+    }
 
     private static bool AskToRestore(string message)
     {
@@ -252,15 +344,11 @@ public partial class App : System.Windows.Application
 
     // The login, then the main window for whoever logged in. Null when the login was closed, which
     // ends the app. Nothing typed after the program's name is read, here or anywhere (DEC-42).
-    private ShellWindow? SignIn(Parts parts, BackupStatus? backups)
+    private ShellWindow? SignIn(Parts parts, BackupStatus? backups, Session? already = null)
     {
         var login = _login!;
-        parts.Themes.Apply(login.StartsDark() ? AppTheme.Dark : AppTheme.Light);
-        var entry = EntryWindow.ForLogin(login, parts.Codes, PrintCode);
-        MainWindow = entry;
-        entry.ShowDialog();
 
-        if (entry.Session is not { } session)
+        if ((already ?? LogIn(parts)) is not { } session)
         {
             EndFromLogin();
             return null;
@@ -300,6 +388,15 @@ public partial class App : System.Windows.Application
         }
 
         return window;
+    }
+
+    private Session? LogIn(Parts parts)
+    {
+        parts.Themes.Apply(_login!.StartsDark() ? AppTheme.Dark : AppTheme.Light);
+        var entry = EntryWindow.ForLogin(_login, parts.Codes, PrintCode);
+        MainWindow = entry;
+        entry.ShowDialog();
+        return entry.Session;
     }
 
     private bool PrintCode(string school, string code) => Printed(() => ResetSheet.Print(school, code));
@@ -399,6 +496,7 @@ public partial class App : System.Windows.Application
 
         return page switch
         {
+            PageId.Home => HomeScreen(database, user, clock),
             PageId.Students => StudentScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
             _ => null,
@@ -417,22 +515,24 @@ public partial class App : System.Windows.Application
             user);
     }
 
-    private static SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    private static SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
+        new(SettingsFor(database, clock), user);
+
+    private static SettingsParts SettingsFor(DbConnectionFactory database, IClock clock)
     {
         var store = new ClassStore(database, clock);
         var here = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
 
-        return new SettingsPage(
-            new SettingsParts(
-                store, store, new SchoolStore(database, clock), new HolidayStore(database, clock),
-                new SchoolManager.Data.Connection.UnitOfWorkFactory(database, clock),
-                new SchoolManager.Application.SchoolSettings.PcSettingsFile(here),
-                new TestPagePrinter(new PrinterService()),
-                new FeeSetupStore(database, clock),
-                new FeePercents(clock),
-                clock),
-            user);
+        return new SettingsParts(
+            store, store, new SchoolStore(database, clock), new HolidayStore(database, clock),
+            new UnitOfWorkFactory(database, clock),
+            new PcSettingsFile(here),
+            new TestPagePrinter(new PrinterService()),
+            new FeeSetupStore(database, clock),
+            new FeePercents(clock),
+            clock,
+            new SetupStore(database, clock));
     }
 
     private bool AnotherCopyRunning(SingleInstance instance)

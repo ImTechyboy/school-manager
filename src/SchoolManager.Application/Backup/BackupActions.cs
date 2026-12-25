@@ -210,10 +210,12 @@ public sealed class NewRecoveryKeyAction(IRecoveryKeys keys) : IAction
             return allowed;
         }
 
-        return Plain(typed) == Plain(printedKey)[^TypedBack..]
+        return IsTypedBack(typed, printedKey)
             ? await Task.Run(() => keys.Save(printedKey, user))
             : Result.Failure(new AppError(AppErrorKind.Input, NotTheSame));
     }
+
+    internal static bool IsTypedBack(string? typed, string printedKey) => Plain(typed) == Plain(printedKey)[^TypedBack..];
 
     // Read as a Recovery Key is: capitals or not, no dashes or spaces, and O, I and L as 0 and 1.
     private static string Plain(string? text) => string.Concat((text ?? string.Empty)

@@ -97,37 +97,57 @@ public sealed class KeyStore
     }
 
     /// <summary>Saves a new Recovery Key copy. If <paramref name="commit"/> fails, the old one comes back.</summary>
-    public void ReplaceRecoveryKey(DataKey key, RecoveryKey recoveryKey, Action commit)
+    public void ReplaceRecoveryKey(DataKey key, RecoveryKey recoveryKey, Action commit) =>
+        Replace([RecoveryFile], () => SaveForRecoveryKey(key, recoveryKey), commit);
+
+    /// <summary>For setup: both shared copies, or neither if <paramref name="commit"/> fails.</summary>
+    public void ReplaceSharedCopies(DataKey key, string backupPassword, RecoveryKey recoveryKey, Action commit) =>
+        Replace(
+            [RecoveryFile, PasswordFile],
+            () =>
+            {
+                // The password copy comes last: with it on the PC, setup is past its Safety step (DEC-33).
+                SaveForRecoveryKey(key, recoveryKey);
+                SaveForPassword(key, backupPassword);
+            },
+            commit);
+
+    private void Replace(string[] files, Action save, Action commit)
     {
-        string? old;
+        var before = files.Select(file => (file, Text: ReadIfThere(file))).ToList();
 
         try
         {
-            old = Read(RecoveryFile);
-        }
-        catch (KeyException error) when (error.Problem == KeyProblem.Missing)
-        {
-            old = null;
-        }
-
-        SaveForRecoveryKey(key, recoveryKey);
-
-        try
-        {
+            save();
             commit();
         }
         catch
         {
-            if (old is not null)
+            foreach (var (file, text) in before)
             {
-                Write(RecoveryFile, old);
-            }
-            else
-            {
-                File.Delete(Path.Combine(_folder, RecoveryFile));
+                if (text is not null)
+                {
+                    Write(file, text);
+                }
+                else
+                {
+                    File.Delete(Path.Combine(_folder, file));
+                }
             }
 
             throw;
+        }
+    }
+
+    private string? ReadIfThere(string name)
+    {
+        try
+        {
+            return Read(name);
+        }
+        catch (KeyException error) when (error.Problem == KeyProblem.Missing)
+        {
+            return null;
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 using SchoolManager.Domain.Licence;
@@ -109,6 +110,17 @@ public sealed class LicenceTests : IDisposable
         Assert.Equal(warns, LicenceKey.NameChangeNeedsWarning(
             LicenceKey.Create(School, _signer), School, newName, PublicKey));
 
+    // BUG-054
+    [Fact]
+    public void A_key_of_another_version_is_refused()
+    {
+        byte[] payload = [2, .. Encoding.UTF8.GetBytes(School)];
+        var signature = _signer.SignData(payload, HashAlgorithmName.SHA256);
+        var key = Base64Url.EncodeToString(payload) + "." + Base64Url.EncodeToString(signature);
+
+        Assert.False(LicenceKey.IsValid(key, School, PublicKey));
+    }
+
     [Fact]
     public void There_is_no_warning_without_a_working_key() =>
         Assert.False(LicenceKey.NameChangeNeedsWarning(null, School, "New Name", PublicKey));
@@ -118,6 +130,9 @@ public sealed class LicenceTests : IDisposable
     [InlineData(LicenceUse.ViewSchoolData, true)]
     [InlineData(LicenceUse.BackUp, true)]
     [InlineData(LicenceUse.Export, true)]
+    [InlineData(LicenceUse.LogIn, true)]
+    [InlineData(LicenceUse.RestoreBackup, true)]
+    [InlineData(LicenceUse.EnterLicenceKey, true)]
     [InlineData(LicenceUse.ChangeSchoolData, false)]
     public void Without_a_key_school_data_cannot_be_changed(LicenceUse use, bool allowed)
     {

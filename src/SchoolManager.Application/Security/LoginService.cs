@@ -199,7 +199,7 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
             return null;
         }
 
-        var resets = unit.Users.ResetsToTell(account.Id, account.MustChangePassword).Select(reset =>
+        var resets = unit.Users.ResetsToTell(account.Id).Select(reset =>
         {
             var at = reset.At.ToLocalTime().DateTime;
             return $"{reset.By} reset your password on {IndianFormat.Date(DateOnly.FromDateTime(at))}, "

@@ -74,6 +74,7 @@ internal static class GalleryCheck
             problems.AddRange(DiscountCheck.Run(themes, folder));
             problems.AddRange(PhotoCheck.Run());
             problems.AddRange(BackupCheck.Run(themes, folder));
+            problems.AddRange(SetupCheck.Run(themes, folder));
         }
         catch (Exception error)
         {
