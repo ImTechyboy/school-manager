@@ -45,7 +45,7 @@ public sealed class UnpaidFeesTests : IDisposable
             Student(2) with { Phone = null, Parent = null });
 
         Assert.Equal(
-            ["Student", "Name in Hindi", "Class", "Admission no.", "Parent", "Phone", "Oldest due date", "Days late", "Total due"],
+            ["Student", "Name in Hindi", "Class", "Admission no.", "Parent", "Phone", "Oldest due date", "Days late", "Total due", "Left school on"],
             sheet.Row(1).CellsUsed().Select(cell => cell.GetString()));
         Assert.Equal(["Asha 1", "आशा राव", "Class 1 A", "0007", "Mohan", "9876500000"], Enumerable.Range(1, 6).Select(at => sheet.Cell(2, at).GetString()));
         Assert.Equal(XLDataType.Text, sheet.Cell(2, 6).DataType);
@@ -54,6 +54,18 @@ public sealed class UnpaidFeesTests : IDisposable
         Assert.Equal("₹12,34,567.50", sheet.Cell(2, 9).GetFormattedString());
         Assert.Equal("₹4,500", sheet.Cell(3, 9).GetFormattedString());
         Assert.True(sheet.Cell(3, 5).IsEmpty() && sheet.Cell(3, 6).IsEmpty());
+    }
+
+    // DEC-82: the file says it, and the slip does not.
+    [Fact]
+    public async Task A_student_who_left_has_the_leaving_date_in_the_file_only()
+    {
+        var left = Student(2) with { HasLeft = true, LeftOn = new DateOnly(2026, 12, 5) };
+        var sheet = await Sheet(Student(1), left);
+
+        Assert.True(sheet.Cell(2, 10).IsEmpty());
+        Assert.Equal(new DateTime(2026, 12, 5), sheet.Cell(3, 10).GetDateTime());
+        Assert.Equal(Words(Choice(Student(2))), Words(Choice(left)));
     }
 
     [Fact]

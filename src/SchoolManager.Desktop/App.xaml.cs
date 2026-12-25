@@ -36,8 +36,6 @@ namespace SchoolManager.Desktop;
 /// <summary>Where the parts are joined, and the order of the start (DEC-36).</summary>
 public partial class App : System.Windows.Application
 {
-    private const string CollectTab = "Collect fee";
-
     private readonly BackupWork _backupWork = new();
     private SingleInstance? _instance;
     private AppLog? _log;
@@ -52,6 +50,9 @@ public partial class App : System.Windows.Application
     private (string Message, int? Code)? _warning;
     private bool _showingProblem;
     private long? _collectFrom;
+
+    // What the quick search opens on the next page.
+    private SearchHit? _found;
     private bool _restoring;
     private bool _startAgain;
     private Task _weekly = Task.CompletedTask;
@@ -391,8 +392,10 @@ public partial class App : System.Windows.Application
         var window = new ShellWindow(new ShellServices(user, parts.Themes, _data!, _backups, error => _log?.Problem(error))
         {
             Pages = page => page == PageId.Backup ? BackupScreen(user, parts) : Screen(page, user, parts.Clock),
+            Search = _data?.Database is { } database ? new SearchRepository(database, parts.Clock) : null,
             Report = new ProblemReport(_data!, Path.Combine(parts.Root, "logs"), Version(), PcFacts, parts.Clock),
         });
+        window.SearchChosen += (_, hit) => OpenFound(window, hit);
         ScreenFit.Attach(window);
         window.ShowBackups(backups);
         var locked = new SessionLock(login);
@@ -543,6 +546,20 @@ public partial class App : System.Windows.Application
         };
     }
 
+    private void OpenFound(ShellWindow window, SearchHit hit)
+    {
+        _found = hit;
+        _collectFrom = (hit as CollectHit)?.Student.Id;
+        window.Go(hit switch
+        {
+            StudentHit => PageId.Students,
+            PlaceHit { Place.Page: var page } => page,
+            _ => PageId.Fees,
+        });
+        _found = null;
+        _collectFrom = null;
+    }
+
     private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
         var students = new StudentRepository(database, clock);
@@ -564,6 +581,14 @@ public partial class App : System.Windows.Application
         {
             page.Open(part);
         }
+        else if (_found is StudentHit { Student: var student })
+        {
+            page.OpenProfile(student.Id);
+        }
+        else if (_found is PlaceHit { Place: { IsPart: true } place })
+        {
+            page.Open(place.Title == Navigation.ImportStudents ? StudentsPart.Import : StudentsPart.Admission);
+        }
 
         return page;
     }
@@ -575,29 +600,40 @@ public partial class App : System.Windows.Application
         FeesPage page = null!;
         page = new FeesPage(
         [
-            new FeesTab(CollectTab, () =>
+            new FeesTab(Navigation.CollectFee, () =>
             {
                 var collect = CollectScreen(database, user, clock, student);
                 student = null;
                 return collect;
             }),
-            new FeesTab("Receipts", () =>
+            new FeesTab(Navigation.Receipts, () =>
             {
                 var receipts = ReceiptScreen(database, user, clock);
-                receipts.CollectAsked += (_, _) => page.Open(CollectTab);
+                receipts.CollectAsked += (_, _) => page.Open(Navigation.CollectFee);
                 return receipts;
             }),
-            new FeesTab("Unpaid fees", () =>
+            new FeesTab(Navigation.UnpaidFees, () =>
             {
                 var unpaid = UnpaidScreen(database, user, clock);
                 unpaid.CollectAsked += (_, id) =>
                 {
                     student = id;
-                    page.Open(CollectTab);
+                    page.Open(Navigation.CollectFee);
                 };
                 return unpaid;
             }),
         ]);
+
+        if (_found is ReceiptHit { Receipt: var receipt })
+        {
+            page.Open(Navigation.Receipts);
+            ((ReceiptsView)page.Screen).Find(receipt);
+        }
+        else if (_found is PlaceHit { Place: { IsPart: true } place })
+        {
+            page.Open(place.Title);
+        }
+
         return page;
     }
 

@@ -78,6 +78,7 @@ public sealed class UnpaidFeesTests : IDisposable
         Assert.Equal([14, 268, 0, 14, 14], mine.Select(row => row.DaysLate));
         Assert.Equal(new DateOnly(2026, 3, 31), mine[1].OldestDue);
         Assert.Equal([false, true, false, false, false], mine.Select(row => row.HasLeft));
+        Assert.Equal([null, new DateOnly(2026, 12, 5), null, null, null], mine.Select(row => row.LeftOn));
         Assert.Equal("Sunrise School", list.School.Name);
 
         var tabs = _pc.Read<string>("SELECT group_concat(id) FROM student;").Split(',').Select(long.Parse)

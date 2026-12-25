@@ -27,6 +27,14 @@ public sealed partial class StudentRepository : IStudentQueries
             s.full_name COLLATE NOCASE, s.id
         """;
 
+    private const string ListColumns = $"""
+        SELECT s.id AS Id, s.admission_no AS AdmissionNo, s.full_name AS Name, s.name_hindi AS Hindi,
+            {GroupName} || ' ' || c.name AS Class, e.roll_no AS RollNo, g.full_name AS Parent, g.phone AS Phone,
+            s.status AS Status
+        FROM student s {LatestEnrolment}
+        LEFT JOIN guardian g ON g.student_id = s.id AND g.is_primary = 1
+        """;
+
     // The sections where the user is the class teacher or teaches a subject.
     private const string OwnSections = """
         SELECT o.id FROM class_section o JOIN app_user u ON u.id = @teacherId JOIN academic_year w ON w.id = o.academic_year_id
@@ -60,11 +68,7 @@ public sealed partial class StudentRepository : IStudentQueries
             var rows = Query<ListRow>(
                     unit,
                     $"""
-                    SELECT s.id AS Id, s.admission_no AS AdmissionNo, s.full_name AS Name, s.name_hindi AS Hindi,
-                        {GroupName} || ' ' || c.name AS Class, e.roll_no AS RollNo, g.full_name AS Parent, g.phone AS Phone,
-                        s.status AS Status
-                    FROM student s {LatestEnrolment}
-                    LEFT JOIN guardian g ON g.student_id = s.id AND g.is_primary = 1
+                    {ListColumns}
                     WHERE {Seen} AND (@classId IS NULL OR l.id = @classId) AND (@sectionId IS NULL OR c.id = @sectionId)
                         AND (@status IS NULL OR s.status = @status)
                         {string.Concat(words.Select((_, i) => $" AND instr(s.search_text, @word{i}) > 0"))}

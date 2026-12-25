@@ -179,6 +179,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     /// <summary>The split is changed in TASK-033. Until then its button is locked for everyone.</summary>
     public Button? SecondButton => _saved is null ? _split : null;
 
+    /// <summary>Shown only after a payment is saved.</summary>
+    public Button? PrintButton => _printAgain;
+
     public string Status => _saved is null && _shown is { } shown && _payment is { } payment
         ? $"Balanced: {IndianFormat.Rupees(Sum(shown.Lines.Select(line => line.Amount)))} / {IndianFormat.Rupees(payment.Amount)} ✓"
         : string.Empty;

@@ -64,6 +64,8 @@ public sealed class ReceiptDrawer : Grid
 
     public bool IsOpen => _side.IsOpen;
 
+    public Button PrintButton => _print;
+
     /// <summary>Nothing is being read, printed or saved.</summary>
     public bool IsReady => !_busy && (!IsOpen || _receipt is not null || _state.Text.Length > 0);
 

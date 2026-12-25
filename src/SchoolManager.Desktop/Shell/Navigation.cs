@@ -1,4 +1,5 @@
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Desktop.Shell;
 
@@ -25,9 +26,20 @@ public enum PageId
 /// <param name="Lower">True for the group that stays at the bottom.</param>
 public sealed record MenuItem(PageId Page, string Title, string Icon, bool Lower);
 
+/// <summary>A screen that the quick search can open.</summary>
+/// <param name="IsPart">True for a part of the page, such as a tab. The title says which one.</param>
+public sealed record SearchPlace(string Title, PageId Page, bool IsPart = false);
+
 /// <summary>The menu, and which of its pages each role may open (ARCHITECTURE.md section 8).</summary>
 public static class Navigation
 {
+    // Parts of the Students page, and the tabs of Fees (DEC-79).
+    public const string NewAdmission = "New admission";
+    public const string ImportStudents = "Import students";
+    public const string CollectFee = "Collect fee";
+    public const string Receipts = "Receipts";
+    public const string UnpaidFees = "Unpaid fees";
+
     private static readonly MenuItem[] All =
     [
         new(PageId.Home, "Home", "IconHome", false),
@@ -48,6 +60,36 @@ public static class Navigation
     public static MenuItem About { get; } = new(PageId.About, "About and problem report", "IconInfo", false);
 
     public static IReadOnlyList<MenuItem> For(Role role) => All.Where(item => Shown(item.Page, role)).ToList();
+
+    /// <summary>The screens of this role where every typed word starts a word of the name.</summary>
+    public static IReadOnlyList<SearchPlace> Find(Role role, string text)
+    {
+        var words = TextCleaner.Clean(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        return words.Length == 0
+            ? []
+            : Places(role)
+                .Where(place => words.All(word => place.Title.Split(' ').Any(part => part.StartsWith(word, StringComparison.OrdinalIgnoreCase))))
+                .ToList();
+    }
+
+    private static IEnumerable<SearchPlace> Places(Role role)
+    {
+        var parts = new List<SearchPlace>();
+
+        if (May(role, Verb.Create, Area.StudentDetails))
+        {
+            parts.Add(new(NewAdmission, PageId.Students, IsPart: true));
+            parts.Add(new(ImportStudents, PageId.Students, IsPart: true));
+        }
+
+        if (May(role, Verb.Create, Area.FeeCollection))
+        {
+            parts.AddRange(new[] { CollectFee, Receipts, UnpaidFees }.Select(tab => new SearchPlace(tab, PageId.Fees, IsPart: true)));
+        }
+
+        return For(role).Append(About).Select(item => new SearchPlace(item.Title, item.Page)).Concat(parts);
+    }
 
     private static bool Shown(PageId page, Role role) => page switch
     {
