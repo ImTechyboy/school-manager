@@ -75,10 +75,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
-| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
+| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Doing |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
-| TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | To do |
+| TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Doing |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | To do |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
@@ -107,7 +107,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-046 | History page | 1 | P1 | TASK-034 | To do |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | To do |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
-| TASK-049 | About page and problem report | 1 | P2 | TASK-016 | To do |
+| TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Doing |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | To do |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049 | To do |
 | TASK-052 | Staff records | 2 | P0 | TASK-051 | To do |
@@ -1656,15 +1656,16 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P2
 - **Depends On:** TASK-016
 - **Objective:** Help support staff without sharing private details.
-- **Spec References:** UI-46, REQ-69, REQ-70, RULE-20, ARCHITECTURE.md section 11
+- **Spec References:** DEC-43, UI-46, UI-47, REQ-69, REQ-70, RULE-20, ARCHITECTURE.md section 11
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Reports/ProblemReport.cs
-- src/SchoolManager.Desktop/Screens/UI46_About
+- src/SchoolManager.Desktop/Screens/UI46_About, UI47_Problem (the report button only)
 
 **Detailed Implementation Instructions**
 1. Build the zip described in ARCHITECTURE.md section 11, and show its contents before saving.
-2. Scan the finished zip for student names, phones and key-like text. Stop if any are found.
+2. Switch on **Save problem report** on UI-47, which TASK-016 left off (DEC-43).
+3. Scan the finished zip for student names, phones and key-like text. Stop if any are found.
 
 **DO NOT Touch / Out of Scope**
 - Nothing is sent anywhere.

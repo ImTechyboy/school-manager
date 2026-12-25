@@ -480,7 +480,7 @@ Decided by the Product Owner, 24 December 2026.
 - **TASK-017 is done in two pull requests,** like TASK-016. Part 1 is BUG-091 and the rules behind the login, with no screens. Part 2 is the screens, and removing `--role` and `--fail-page`. It starts after part 1 is merged. The ticket is Done after part 2.
 - **A test school for testers:** after TASK-017 nobody can open the app without a real user, and the setup wizard (TASK-023) comes later. So part 1 also makes `tools/TestSchool`, a small separate program. It creates a made-up school with one user for each role. It never touches data that is already there, and it is never given to schools.
 - **On a PC with no school yet,** the app shows "School Manager is not set up on this PC yet." until TASK-023 replaces that with the wizard.
-- **TASK-020 can run at the same time as TASK-017.** Their listed files do not overlap.
+- **TASK-020 and TASK-049 can run at the same time as TASK-017.** Their listed files do not overlap. TASK-049 also switches on **Save problem report** on the problem screen, which TASK-016 left off.
 - There are now 227 tests.
 
 ## Fee rules requested in the Batch 2 review
