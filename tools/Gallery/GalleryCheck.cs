@@ -68,6 +68,7 @@ internal static class GalleryCheck
             problems.AddRange(Behaviour(page));
             problems.AddRange(MoneyBoxCheck.Run(page));
             window.Close();
+            problems.AddRange(PageCheck.Run(themes, folder));
         }
         catch (Exception error)
         {
@@ -78,7 +79,7 @@ internal static class GalleryCheck
         return problems.Count == 0 ? 0 : 1;
     }
 
-    private static void Save(FrameworkElement view, double scale, string file)
+    internal static void Save(FrameworkElement view, double scale, string file)
     {
         var picture = new RenderTargetBitmap(
             (int)Math.Round(view.ActualWidth * scale), (int)Math.Round(view.ActualHeight * scale),
@@ -295,7 +296,7 @@ internal static class GalleryCheck
     }
 
     // WPF gives an element a layout clip when it did not get the room it asked for.
-    private static IEnumerable<string> Cut(FrameworkElement view)
+    internal static IEnumerable<string> Cut(FrameworkElement view)
     {
         foreach (var element in Elements(view))
         {
@@ -322,7 +323,7 @@ internal static class GalleryCheck
         }
     }
 
-    private static IEnumerable<FrameworkElement> Elements(DependencyObject root)
+    internal static IEnumerable<FrameworkElement> Elements(DependencyObject root)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {

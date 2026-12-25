@@ -361,6 +361,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Tab order:** student, amount, Fill, Paid by, reference, future months, override, Save.
 - **Clerk:** the split boxes are plain text, and the override button shows a lock.
 - **Principal's override:** the regular heads of the part-paid month become boxes. **Undo change** goes back.
+- **Wrong clock:** "This PC's date looks wrong. Please check it before continuing." Save is off. **The date is right** opens the principal's approval box (RULE-23, DEC-39).
 - **Nothing owed:** "Asha Verma has no unpaid fees" with the option to pay future months.
 - **After saving:** the page shows the receipt number with **Print again** and **Next student**. The amount cannot be sent twice.
 - **Print:** see section 10.

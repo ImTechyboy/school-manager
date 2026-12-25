@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 220 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 222 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,9 +9,9 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 93 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 94 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 43 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 44 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -188,6 +188,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-046 | TASK-015 | Auto | Approve with a clerk, an admin and a principal | Only the principal is accepted for money |
 | TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
 | TEST-220 | TASK-016 | Windows | Without a mouse, Tab to a table's headings, sort by a middle one, and sort it again. Then change page with unsaved work in a drawer | The list sorts both ways and the arrow shows. The app asks before leaving, and staying keeps the typed text |
+| TEST-221 | TASK-016 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged or renamed | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
 | TEST-216 | TASK-016 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
 | TEST-192 | TASK-016 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
 | TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560, press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
@@ -230,6 +231,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-079 | TASK-028 | Auto | Override that skips a month, fills the fine early, or goes above a head | All refused |
 | TEST-080 | TASK-029 | Windows | Enter percentages that total 95 | Save is off and the message shows 95% |
 | TEST-081 | TASK-029 | Auto | Change the mode as every role | Only the principal succeeds |
+| TEST-222 | TASK-030 | Data | Save a record dated one year ahead, set the clock back and collect a fee. Then confirm the date as an accountant, and as the principal. Collect again, then set the clock back one more day | Refused, refused, and confirmed with a history row. The next payment is saved. The last change of the clock is noticed again |
 | TEST-082 | TASK-030 | Data | Send the same request twice | One receipt, and the same number comes back |
 | TEST-083 | TASK-030 | Data | Stop at each step of the save | Nothing is half saved and no number is lost |
 | TEST-084 | TASK-030 | Data | Change the fees after the preview, then save | Refused with "This student's fees have changed" |
