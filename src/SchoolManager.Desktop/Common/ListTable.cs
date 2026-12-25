@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -11,7 +12,8 @@ namespace SchoolManager.Desktop.Common;
 
 /// <summary>
 /// The table of a list (UI_GUIDE.md section 6). Only the rows in view are drawn. A heading sorts the
-/// whole list, and a total row under the table shows the money totals of all pages.
+/// whole list, and a total row under the table shows the money totals of all pages. A column may hold
+/// buttons: Tab goes through those of the row in use, and Enter presses the one with the cursor.
 /// </summary>
 public sealed class ListTable : DataGrid
 {
@@ -62,6 +64,13 @@ public sealed class ListTable : DataGrid
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
+        // Enter on a button in a row is the button's, not the row's.
+        if (e.Key == Key.Enter && e.OriginalSource is ButtonBase)
+        {
+            base.OnPreviewKeyDown(e);
+            return;
+        }
+
         if (e.Key == Key.Enter && SelectedItem is { } row)
         {
             e.Handled = true;
@@ -72,7 +81,13 @@ public sealed class ListTable : DataGrid
         if (e.Key == Key.Tab)
         {
             e.Handled = true;
-            Leave(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            var backwards = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+
+            if (!MoveAmongButtons(e.OriginalSource as DependencyObject, backwards))
+            {
+                Leave(backwards);
+            }
+
             return;
         }
 
@@ -89,6 +104,60 @@ public sealed class ListTable : DataGrid
             {
                 RowOpened?.Invoke(this, row.Item);
                 return;
+            }
+        }
+    }
+
+    // From a cell, Tab goes to the row's first button, then on to the next. Shift+Tab goes back, and
+    // from the first button returns to the row. False when there is nowhere left to go inside the row.
+    private bool MoveAmongButtons(DependencyObject? from, bool backwards)
+    {
+        var at = from;
+
+        while (at is Visual and not DataGridRow)
+        {
+            at = VisualTreeHelper.GetParent(at);
+        }
+
+        if (at is not DataGridRow row)
+        {
+            return false;
+        }
+
+        var buttons = Buttons(row).ToList();
+        var current = from is ButtonBase button ? buttons.IndexOf(button) : -1;
+
+        if (current < 0)
+        {
+            return !backwards && buttons.Count > 0 && buttons[0].Focus();
+        }
+
+        var next = current + (backwards ? -1 : 1);
+
+        if (next >= 0 && next < buttons.Count)
+        {
+            return buttons[next].Focus();
+        }
+
+        // Back from the first button to the row's first cell.
+        return next < 0 && row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private static IEnumerable<ButtonBase> Buttons(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+
+            if (child is ButtonBase { IsEnabled: true, IsVisible: true, Focusable: true } button)
+            {
+                yield return button;
+                continue;
+            }
+
+            foreach (var below in Buttons(child))
+            {
+                yield return below;
             }
         }
     }
@@ -122,7 +191,14 @@ public sealed class ListTable : DataGrid
 
     private void OnRowsChanged(object? sender, EventArgs e)
     {
+        // The grid forgets the sort arrows when it gets other rows (BUG-053).
+        var directions = Columns.Select(column => column.SortDirection).ToList();
         ItemsSource = Source!.Rows;
+
+        for (var i = 0; i < directions.Count; i++)
+        {
+            Columns[i].SortDirection = directions[i];
+        }
 
         if (Items.Count > 0)
         {
