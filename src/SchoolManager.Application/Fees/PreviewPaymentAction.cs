@@ -32,7 +32,11 @@ public sealed record MonthAhead(DateOnly DueOn, Money Owed);
 /// <param name="Ahead">All future months, oldest first, ticked or not.</param>
 /// <param name="Changed">True if the split differs from the automatic one.</param>
 public sealed record PaymentPreview(
-    Money Due, Money Balance, SplitMode Mode, IReadOnlyList<PaymentLine> Lines, IReadOnlyList<MonthAhead> Ahead, bool Changed);
+    Money Due, Money Balance, SplitMode Mode, IReadOnlyList<PaymentLine> Lines, IReadOnlyList<MonthAhead> Ahead, bool Changed)
+{
+    /// <summary>The PC's date is before the last saved record, so nothing can be saved yet (RULE-23).</summary>
+    public bool ClockWrong { get; init; }
+}
 
 /// <summary>One unpaid fee as the database has it.</summary>
 /// <param name="ChargeId">Null for a late fine.</param>
@@ -51,6 +55,9 @@ public interface IReceiptStore
 
     /// <summary>Saves the receipt completely, or not at all (RULE-27).</summary>
     Result<SavedReceipt> Save(CollectFee fee, CurrentUser user);
+
+    /// <summary>The picture that a receipt names as its logo. Null if there is none.</summary>
+    Result<byte[]?> Logo(long id);
 }
 
 /// <summary>Shows how an amount would be split. It saves nothing.</summary>

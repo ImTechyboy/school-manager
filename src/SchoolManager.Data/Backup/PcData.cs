@@ -3,6 +3,7 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Data.Connection;
@@ -18,7 +19,7 @@ namespace SchoolManager.Data.Backup;
 /// </summary>
 public sealed class PcData(SchoolFiles files, IKeyProtector protector, string appVersion, IClock clock)
     : IDailyData, IBackups, IBackupPlace, IRecoveryKeys, IUserChoices, IReportData,
-        INewSchool, IUnfinishedSetup, ISafetyStore, IDisposable
+        INewSchool, IUnfinishedSetup, ISafetyStore, IClockStore, IDisposable
 {
     private const string AlreadyASchool = "This PC already has a school. Close School Manager and open it again.";
     private const string NotUpdated =
@@ -434,6 +435,8 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     public DbConnectionFactory? Database => _database;
 
     public Result<BackupFacts> Read() => Opened(_daily).Read();
+
+    public Result<bool> ConfirmClock(CurrentUser user) => Opened(_daily).ConfirmClock(user);
 
     public Result<bool> FullCheckIfDue(DateTimeOffset now) => Opened(_daily).FullCheckIfDue(now);
 

@@ -43,7 +43,11 @@ public sealed class CollectFeeAction(IReceiptStore store) : IAction
     public const string NoDateReason = "Enter a reason for the earlier date.";
     public const string ClosedYearReason = "This financial year is closed. Enter a reason for adding a receipt to it.";
     public const string DateAhead = "A receipt cannot have a date after today.";
+    public const string TooEarly = "A receipt cannot have a date before the year 2000.";
     public const string UsedRequest = "This payment was already saved with other details. Please start it again.";
+
+    /// <summary>An earlier date is a typing mistake, and the very first years have no financial year (BUG-120).</summary>
+    public static DateOnly FirstDate { get; } = new(2000, 1, 1);
 
     public static Permission Permission => new(Area.FeeCollection, Verb.Create);
 

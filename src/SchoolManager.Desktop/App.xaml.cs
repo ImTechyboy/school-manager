@@ -17,6 +17,7 @@ using SchoolManager.Desktop.Screens.UI02_Lock;
 using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI10_Students;
+using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
@@ -24,6 +25,7 @@ using SchoolManager.Desktop.Theme;
 using SchoolManager.Domain.Licence;
 using SchoolManager.Printing.Certificates;
 using SchoolManager.Printing.Common;
+using SchoolManager.Printing.Receipts;
 using SchoolManager.Printing.Reports;
 
 namespace SchoolManager.Desktop;
@@ -44,6 +46,7 @@ public partial class App : System.Windows.Application
     private bool _someoneLoggedIn;
     private (string Message, int? Code)? _warning;
     private bool _showingProblem;
+    private long? _collectFrom;
     private bool _restoring;
     private bool _startAgain;
     private Task _weekly = Task.CompletedTask;
@@ -529,6 +532,7 @@ public partial class App : System.Windows.Application
         {
             PageId.Home => HomeScreen(database, user, clock),
             PageId.Students => StudentScreen(database, user, clock),
+            PageId.Fees when StudentsPage.MayCollect(user) => CollectScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
             _ => null,
         };
@@ -544,6 +548,12 @@ public partial class App : System.Windows.Application
                 new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(),
                 students, new StudentTemplate(), students, clock),
             user);
+        page.CollectAsked += (_, id) =>
+        {
+            _collectFrom = id;
+            _window?.Go(PageId.Fees);
+            _collectFrom = null;
+        };
 
         if (_studentsAsked is { } part)
         {
@@ -553,19 +563,28 @@ public partial class App : System.Windows.Application
         return page;
     }
 
+    private CollectFeeView CollectScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
+        new(
+            new CollectFeeParts(
+                new StudentRepository(database, clock), new ReceiptRepository(database, clock), _data!, new PcSettingsFile(PcFile),
+                new ReceiptPrinter(new PrinterService()), new PrincipalApproval(_login!), clock, _login!.SchoolName(),
+                error => _log?.Problem(error)),
+            user, _collectFrom);
+
+    private static string PcFile => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
+
     private static SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
         new(SettingsFor(database, clock), user);
 
     private static SettingsParts SettingsFor(DbConnectionFactory database, IClock clock)
     {
         var store = new ClassStore(database, clock);
-        var here = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
 
         return new SettingsParts(
             store, store, new SchoolStore(database, clock), new HolidayStore(database, clock),
             new UnitOfWorkFactory(database, clock),
-            new PcSettingsFile(here),
+            new PcSettingsFile(PcFile),
             new TestPagePrinter(new PrinterService()),
             new FeeSetupStore(database, clock),
             new FeePercents(clock),

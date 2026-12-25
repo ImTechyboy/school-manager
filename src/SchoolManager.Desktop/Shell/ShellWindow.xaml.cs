@@ -7,7 +7,9 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
+using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI46_About;
 using SchoolManager.Desktop.Screens.UI47_Problem;
@@ -288,10 +290,17 @@ public partial class ShellWindow : Window
             _footerPage.MainButtonChanged += OnMainButtonChanged;
         }
 
-        Footer.Content = _footerPage?.MainButton;
+        FillFooter();
     }
 
-    private void OnMainButtonChanged(object? sender, EventArgs e) => Footer.Content = _footerPage?.MainButton;
+    private void OnMainButtonChanged(object? sender, EventArgs e) => FillFooter();
+
+    private void FillFooter()
+    {
+        Footer.Content = _footerPage?.MainButton;
+        SecondFooter.Content = _footerPage?.SecondButton;
+        StatusLine.Text = _footerPage?.Status ?? string.Empty;
+    }
 
     private static FrameworkElement NotBuilt()
     {
@@ -358,7 +367,9 @@ public partial class ShellWindow : Window
         }
     }
 
-    private void OnAnyKey(object sender, KeyEventArgs e) => e.Handled |= Shortcut(e.Key, Keyboard.Modifiers);
+    private void OnAnyKey(object sender, KeyEventArgs e) => e.Handled |= Shortcut(
+        // Windows gives a key pressed with Alt in another place.
+        e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers);
 
     /// <summary>The keys that work anywhere in the window (UI_GUIDE.md section 8).</summary>
     /// <returns>True if the key did something.</returns>
@@ -378,6 +389,16 @@ public partial class ShellWindow : Window
         {
             // Ctrl+S is the main button, when it is on.
             main.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
+        else if (key == Key.F && modifiers == ModifierKeys.Alt
+            && RolePermissions.For(_services.User.Role, CollectFeeAction.Permission) == Grant.Yes)
+        {
+            // Pressed on the page itself, it does not throw away what is typed there.
+            if (Current != PageId.Fees || !HoldsUnsavedWork)
+            {
+                CloseMenu();
+                Go(PageId.Fees);
+            }
         }
         else if (key == Key.N && modifiers == ModifierKeys.Control && !IsMenuOpen
             && _footerPage?.NewButton is { IsEnabled: true, IsVisible: true } add)

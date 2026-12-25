@@ -12,12 +12,11 @@ namespace SchoolManager.Printing.Receipts;
 /// The words of one receipt, in the order both layouts print them (UI_GUIDE.md section 10). They come only
 /// from what was saved with the receipt, never from today's student record (RULE-27).
 /// </summary>
-/// <param name="Hindi">The setting <c>print.receipt_hindi</c>: show the saved Hindi names too.</param>
 /// <param name="Logo">The picture that <see cref="SchoolSnapshot.LogoId"/> names, or null.</param>
 /// <param name="Duplicate">True for every print after the first.</param>
 /// <param name="Practice">True in Practice mode (RULE-43).</param>
 public sealed record ReceiptModel(
-    ReceiptSnapshot Saved, bool Hindi = false, byte[]? Logo = null, bool Duplicate = false, bool Cancelled = false,
+    ReceiptSnapshot Saved, byte[]? Logo = null, bool Duplicate = false, bool Cancelled = false,
     bool Practice = false)
 {
     internal const string CancelledWord = "CANCELLED";
@@ -137,7 +136,7 @@ public sealed record ReceiptModel(
         return line.GstPaise > 0 ? $"{name} (includes GST {Rupees(line.GstPaise)})" : name;
     }
 
-    private string? Shown(string? hindi) => Hindi && !string.IsNullOrWhiteSpace(hindi) ? hindi : null;
+    private string? Shown(string? hindi) => Saved.Hindi && !string.IsNullOrWhiteSpace(hindi) ? hindi : null;
 
     private static string Rupees(long paise) => IndianFormat.Rupees(new Money(paise));
 

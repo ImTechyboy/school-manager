@@ -41,8 +41,11 @@
             <Border Grid.Row="2" Padding="16,0" Background="{DynamicResource Surface}"
                     BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
                 <DockPanel>
-                    <ContentControl x:Name="Footer" DockPanel.Dock="Right" IsTabStop="False" VerticalAlignment="Center" />
-                    <TextBlock x:Name="StatusLine" Style="{DynamicResource Label}" VerticalAlignment="Center" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ContentControl x:Name="SecondFooter" IsTabStop="False" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ContentControl x:Name="Footer" IsTabStop="False" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="StatusLine" Style="{DynamicResource SectionTitle}" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
         </Grid>

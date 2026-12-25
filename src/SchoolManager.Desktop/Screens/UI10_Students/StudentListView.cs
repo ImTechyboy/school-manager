@@ -47,6 +47,7 @@ public sealed class StudentListView : UserControl
     private readonly ComboBox _status = FormParts.List([]);
     private readonly TextBox _name = FormParts.Box();
     private readonly Button _open;
+    private readonly Button? _collect;
     private readonly DispatcherTimer _typing = new() { Interval = WaitWhileTyping };
     private readonly PagedRows<StudentLine> _rows = new PagedRows<StudentLine>([])
         .SortBy(nameof(StudentLine.AdmissionNo), line => StudentWords.Order(line.AdmissionNo))
@@ -106,6 +107,18 @@ public sealed class StudentListView : UserControl
         _side.Name = "Side";
         _side.Buttons = _open;
 
+        if (StudentsPage.MayCollect(user))
+        {
+            _collect = FormParts.Button("Collect fee", "SecondButton", () =>
+            {
+                _side.IsOpen = false;
+                CollectAsked?.Invoke(this, _shown);
+            });
+            _collect.Name = "CollectFee";
+            _collect.Margin = new Thickness(0, 0, 8, 0);
+            _side.Buttons = FormParts.Row(_collect, _open);
+        }
+
         if (RolePermissions.For(user.Role, AdmitStudentAction.Permission) == Grant.Yes)
         {
             AdmitButton = FormParts.Button("New admission", "MainButton", AskAdmission);
@@ -152,6 +165,8 @@ public sealed class StudentListView : UserControl
     public event EventHandler<long>? ProfileAsked;
 
     public event EventHandler? AdmissionAsked;
+
+    public event EventHandler<long>? CollectAsked;
 
     public event EventHandler? ImportAsked;
 
