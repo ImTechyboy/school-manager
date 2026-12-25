@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Desktop.Common;
@@ -28,6 +29,7 @@ public sealed class CalendarSection : SettingsSection
     private readonly ComboBox _who = new();
     private readonly Button _add = Second("Add holiday");
     private readonly Button _cancel = Second("Cancel");
+    private readonly WrapPanel _boxes;
     private readonly StackPanel _list = new();
 
     // The holiday whose details are in the boxes for correcting, or null for a new one.
@@ -66,9 +68,10 @@ public sealed class CalendarSection : SettingsSection
             Edit(null);
         };
         Fields.Children.Add(Text("Holidays", "SectionTitle"));
-        Fields.Children.Add(Row(
+        _boxes = Row(
             Field("Name", _name, 220), Field("First day", _from, 160), Field("Last day", _to, 160, optional: true),
-            Field("For", _who, 200), _add, _cancel));
+            Field("For", _who, 200), _add, _cancel);
+        Fields.Children.Add(_boxes);
         Fields.Children.Add(_list);
     }
 
@@ -166,7 +169,14 @@ public sealed class CalendarSection : SettingsSection
             DateOnly.FromDateTime(_to.SelectedDate ?? from),
             Who[_who.SelectedIndex].Who);
         var had = KeyboardPlace.IsOn(_add);
-        _add.IsEnabled = false;
+        var box = !had && Window.GetWindow(this) is { } window
+            && FocusManager.GetFocusedElement(window) is FrameworkElement focused && _boxes.IsAncestorOf(focused)
+                ? focused
+                : null;
+
+        // The boxes are emptied after saving, so anything typed or chosen meanwhile would be lost (DEC-52).
+        _boxes.IsEnabled = false;
+        _list.IsEnabled = false;
 
         try
         {
@@ -200,11 +210,16 @@ public sealed class CalendarSection : SettingsSection
         }
         finally
         {
-            _add.IsEnabled = true;
+            _boxes.IsEnabled = true;
+            _list.IsEnabled = true;
 
             if (had)
             {
                 KeyboardPlace.Return(_add, _name);
+            }
+            else if (box is not null)
+            {
+                KeyboardPlace.Return(box, box);
             }
         }
     }

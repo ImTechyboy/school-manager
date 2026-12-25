@@ -1,9 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
@@ -15,11 +17,12 @@ public sealed record SettingsParts(
     IHolidayStore Holidays,
     IUnitOfWorkFactory Work,
     IPcSettings Pc,
-    IReceiptPrinter Printer);
+    IReceiptPrinter Printer,
+    IFeeSetupStore Fees);
 
 /// <summary>
 /// UI-42: the sections of TASK-020 and TASK-021, each with its own Save. The other sections belong to
-/// their own tickets. An admin sees only those holding settings marked A.
+/// their own tickets. An admin sees only those holding settings marked A, and the accountant only Fees.
 /// </summary>
 public sealed class SettingsPage : UserControl, IPageFooter
 {
@@ -33,6 +36,8 @@ public sealed class SettingsPage : UserControl, IPageFooter
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(user);
         var all = RolePermissions.For(user.Role, SaveClassesAction.Permission) == Grant.Yes;
+        var marked = RolePermissions.For(user.Role, SaveClassesAction.Permission) != Grant.No;
+        var fees = RolePermissions.For(user.Role, ReadFeeTypesAction.Permission) == Grant.Yes;
 
         void Section(string name, bool shown, Func<FrameworkElement> make)
         {
@@ -46,9 +51,10 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("School", all, () => new SchoolSection(parts.School, user));
         Section("Classes", all, () => new ClassesSection(new ClassesViewModel(parts.Classes, user)));
         Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
-        Section("Calendar and holidays", true, () => new CalendarSection(parts.Work, parts.Holidays, user));
+        Section("Calendar and holidays", marked, () => new CalendarSection(parts.Work, parts.Holidays, user));
+        Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, user));
         Section("Security", all, () => new SecuritySection(parts.Work, user));
-        Section("Printing", true, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
+        Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
 
         // Each as wide as its own words: equal widths would cut "Calendar and holidays" on a small screen.
         _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
@@ -60,7 +66,9 @@ public sealed class SettingsPage : UserControl, IPageFooter
         _tabs.SelectedIndex = 0;
     }
 
-    public Button? MainButton => (_body.Content as ISettingsSection)?.SaveButton;
+    public Button? MainButton => _body.Content is IPageFooter own
+        ? own.MainButton
+        : (_body.Content as ISettingsSection)?.SaveButton;
 
     public event EventHandler? MainButtonChanged;
 
@@ -82,7 +90,15 @@ public sealed class SettingsPage : UserControl, IPageFooter
         }
 
         _shown = tab;
-        _body.Content = _sections[tab]();
+        var section = _sections[tab]();
+
+        // A section with tabs of its own has another Save on each.
+        if (section is IPageFooter own)
+        {
+            own.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        _body.Content = section;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 }

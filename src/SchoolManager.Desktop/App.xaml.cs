@@ -404,7 +404,8 @@ public partial class App : System.Windows.Application
                 store, store, new SchoolStore(database, clock), new HolidayStore(database, clock),
                 new SchoolManager.Data.Connection.UnitOfWorkFactory(database, clock),
                 new SchoolManager.Application.SchoolSettings.PcSettingsFile(here),
-                new TestPagePrinter(new PrinterService())),
+                new TestPagePrinter(new PrinterService()),
+                new FeeSetupStore(database, clock)),
             user);
     }
 
