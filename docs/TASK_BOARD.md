@@ -87,7 +87,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
 | TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
-| TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | To do |
+| TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Doing |
 | TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | To do |
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | To do |
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | To do |
@@ -105,7 +105,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
 | TASK-046 | History page | 1 | P1 | TASK-034 | To do |
-| TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Doing |
+| TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | To do |
@@ -1721,7 +1721,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. On update, close the app, replace the program files, and let the first start back up and upgrade.
 3. On uninstall, keep the data unless the box is ticked and DELETE is typed.
 4. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).
-5. Fix BUG-133 on the Backup page and add the missing test for BUG-135, both as in the first QA verdict on PR 29 (DEC-57).
+5. Fix BUG-133 on the Backup page and add the missing test for BUG-135, both as in the first QA verdict on PR 29 (DEC-57). Add the test for BUG-137 from the last verdict there (DEC-58).
 
 **DO NOT Touch / Out of Scope**
 - No automatic internet updates.
@@ -1740,7 +1740,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
-- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, DEC-50, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, DEC-50, DEC-58, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 
 **Files to Create / Modify**
 - docs/stage1-report.md
@@ -1758,6 +1758,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - [ ] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27).
 - [ ] TEST-192, 216 and 221, moved here from TASK-016, have passed on a real Windows PC. None of them may stay NOT TESTED (DEC-42).
 - [ ] TEST-232, the login on a real Windows PC, has passed (DEC-50).
+- [ ] TEST-125, 126, 217 and 219, on real PCs with a real USB stick, have passed. None of them may stay NOT TESTED (DEC-58).
 - [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
 - [ ] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal.
 

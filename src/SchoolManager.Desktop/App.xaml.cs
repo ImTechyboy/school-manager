@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -13,6 +14,7 @@ using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI02_Lock;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
+using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -34,6 +36,9 @@ public partial class App : System.Windows.Application
     private bool _someoneLoggedIn;
     private (string Message, int? Code)? _warning;
     private bool _showingProblem;
+    private bool _restoring;
+    private bool _startAgain;
+    private Task _weekly = Task.CompletedTask;
 
     public App() => DisplayCulture.Use();
 
@@ -90,7 +95,16 @@ public partial class App : System.Windows.Application
         if (report.State != StartState.Ready)
         {
             _log?.Problem(new StartProblem(report.State, report.Code));
-            new NoticeWindow(report.Message!, "Close").ShowDialog();
+
+            if (report.MayOfferRestore)
+            {
+                OfferRestore(() => AskToRestore(report.Message!), check.MayRestoreBeforeLogin);
+            }
+            else
+            {
+                new NoticeWindow(report.Message!, "Close").ShowDialog();
+            }
+
             Shutdown();
             return;
         }
@@ -103,7 +117,15 @@ public partial class App : System.Windows.Application
         if (_data.IsNewPc())
         {
             // TASK-023 puts the setup wizard here (DEC-43).
-            new NoticeWindow("School Manager is not set up on this PC yet.", "Close").ShowDialog();
+            OfferRestore(
+                () =>
+                {
+                    var setup = EntryWindow.ForSetup();
+                    MainWindow = setup;
+                    setup.ShowDialog();
+                    return setup.RestoreAsked;
+                },
+                check.MayRestoreBeforeLogin);
             Shutdown();
             return;
         }
@@ -124,7 +146,16 @@ public partial class App : System.Windows.Application
         }
 
         await window.StartBackupsAsync();
-        var weekly = await check.RunWeeklyCheckAsync();
+
+        // The restore waits for a check that is running, and none starts while it replaces the data.
+        if (_restoring)
+        {
+            return;
+        }
+
+        var checking = check.RunWeeklyCheckAsync();
+        _weekly = checking;
+        var weekly = await checking;
 
         if (!weekly.IsSuccess)
         {
@@ -135,18 +166,83 @@ public partial class App : System.Windows.Application
 
     private sealed record Parts(ThemeService Themes, IClock Clock, string Root, RecoveryCodeService Codes);
 
-    // "Unlock this PC" (DEC-41). True once the data opens again. TASK-047 adds the restore.
+    private static bool AskToRestore(string message)
+    {
+        var notice = new NoticeWindow(message, "Close", "Restore a backup");
+        notice.ShowDialog();
+        return notice.Acted;
+    }
+
+    // Before login (DEC-36). "Cancel" in the restore comes back to the question. The app ends
+    // afterwards in every case, and after a restore it starts again.
+    private void OfferRestore(Func<bool> ask, Func<bool> stillAllowed)
+    {
+        while (ask())
+        {
+            var window = new RestoreWindow(
+                new RestoreBeforeLogin(_data!, stillAllowed), _data!.OwnBackupFolder, file: null,
+                "This backup becomes the school's data on this PC. If there is a damaged data file, it is kept.")
+            {
+                WindowStartupLocation = WindowStartupLocation.CenterScreen,
+                ShowInTaskbar = true,
+                Log = error => _log?.Unexpected(error),
+            };
+            MainWindow = window;
+            window.ShowDialog();
+
+            if (window.End != RestoreEnd.None)
+            {
+                _startAgain = window.End == RestoreEnd.Restored;
+                return;
+            }
+        }
+    }
+
+    // From the Backup page.
+    private void RestoreFromPage(CurrentUser user, string? file)
+    {
+        var shell = _window!;
+        var window = new RestoreWindow(
+            new RestoreAsUser(_data!, _backups!, user), _data!.OwnBackupFolder, file,
+            "All data on this PC is replaced by this backup. The current data is saved as a backup first.")
+        {
+            Owner = shell,
+            Log = error => _log?.Unexpected(error),
+            BeforeReplacing = () =>
+            {
+                _restoring = true;
+                shell.HoldStill(true);
+                return Task.WhenAny(_weekly);
+            },
+            NotReplaced = () =>
+            {
+                _restoring = false;
+                shell.HoldStill(false);
+            },
+        };
+        window.ShowDialog();
+
+        if (window.End != RestoreEnd.None)
+        {
+            // Closes without a last backup, so nothing more is saved (DEC-37). That ends the app.
+            _startAgain = window.End == RestoreEnd.Restored;
+            shell.CloseForSwitch();
+        }
+    }
+
+    // "Unlock this PC" (DEC-41). True once the data opens again.
     private bool Unlock(SchoolFiles files, DpapiProtector protector, string why)
     {
         using var steps = new DataUnlocker(files.DatabasePath, new KeyStore(files.KeysFolder, protector));
-        var box = EntryWindow.ForUnlock(new UnlockData(steps), why);
+        var unlock = new UnlockData(steps);
+        var box = EntryWindow.ForUnlock(unlock, why);
         MainWindow = box;
         box.ShowDialog();
 
         if (box.Unlocked is { MayOfferRestore: true } report)
         {
             _log?.Problem(new StartProblem(StartState.DataNotUnlocked, null));
-            new NoticeWindow(report.Message!, "Close").ShowDialog();
+            OfferRestore(() => AskToRestore(report.Message!), unlock.MayStillRestore);
         }
 
         return box.Unlocked is { State: UnlockState.Unlocked };
@@ -173,7 +269,7 @@ public partial class App : System.Windows.Application
         var user = session.User;
         var window = new ShellWindow(new ShellServices(user, parts.Themes, _data!, _backups, error => _log?.Problem(error))
         {
-            Pages = page => Screen(page, user, parts.Clock),
+            Pages = page => page == PageId.Backup ? BackupScreen(user, parts) : Screen(page, user, parts.Clock),
             Report = new ProblemReport(_data!, Path.Combine(parts.Root, "logs"), Version(), PcFacts, parts.Clock),
         });
         ScreenFit.Attach(window);
@@ -204,11 +300,13 @@ public partial class App : System.Windows.Application
         return window;
     }
 
-    private bool PrintCode(string school, string code)
+    private bool PrintCode(string school, string code) => Printed(() => ResetSheet.Print(school, code));
+
+    private bool Printed(Func<bool> print)
     {
         try
         {
-            return ResetSheet.Print(school, code);
+            return print();
         }
         catch (Exception error)
         {
@@ -278,6 +376,17 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private BackupPage? BackupScreen(CurrentUser user, Parts parts) =>
+        _data is not { Database: { } database } data || _backups is not { } runner
+            ? null
+            : new BackupPage(new BackupParts(
+                user, data, data, data, new UnitOfWorkFactory(database, parts.Clock), data, runner, parts.Clock)
+            {
+                Restore = file => RestoreFromPage(user, file),
+                PrintKey = key => Printed(() => ResetSheet.PrintRecoveryKey(_login!.SchoolName(), key)),
+                StatusChanged = status => _window?.ShowBackups(status),
+            });
+
     // The screens built so far. The others say that they are not built yet.
     private SettingsPage? Screen(PageId page, CurrentUser user, IClock clock)
     {
@@ -318,6 +427,21 @@ public partial class App : System.Windows.Application
         _instance?.Dispose();
         _backups?.Dispose();
         _data?.Dispose();
+
+        // Only now, because one copy may run at a time and this one has just let go.
+        if (_startAgain && Environment.ProcessPath is { } program)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(program)?.Dispose();
+            }
+            catch (Exception error) when (error is Win32Exception or IOException)
+            {
+                // The restore is complete. The user opens the app by hand.
+                _log?.Unexpected(error);
+            }
+        }
+
         _log?.Dispose();
         base.OnExit(e);
     }

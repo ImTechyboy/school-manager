@@ -249,6 +249,13 @@ public sealed class BackupReader(
             try
             {
                 using var connection = new DbConnectionFactory(_database, key).Open();
+
+                // Copying can hide some damage, and a damaged file is always kept (DEC-36).
+                if (connection.Query<string>("PRAGMA quick_check;").ToArray() is not ["ok"])
+                {
+                    return false;
+                }
+
                 new BackupWriter(_keys, key, appVersion, clock, freeSpace)
                     .WriteOrThrow(connection, BackupKind.PreRestore, files.BackupFolder, user);
                 return true;

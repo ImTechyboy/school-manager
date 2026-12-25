@@ -28,8 +28,8 @@ public sealed class GalleryTests
             Assert.True(File.Exists(report), $"The Gallery stopped with {app.ExitCode} and wrote no report.");
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, 11 of the
-            // main window, 5 of classes and subjects, 8 of users and 9 of login and lock.
-            Assert.Equal(61, Directory.GetFiles(folder, "*.png").Length);
+            // main window, 5 of classes and subjects, 8 of users, 9 of login and lock and 14 of backups.
+            Assert.Equal(75, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
