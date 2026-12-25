@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text;
 using Dapper;
 using SchoolManager.Application.Common;
@@ -73,12 +74,13 @@ public sealed class ProblemReportTests : IDisposable
         Directory.Delete(_logs, recursive: true);
     }
 
-    private ProblemReport Report() => new(
+    private ProblemReport Report(string publicKey = "") => new(
         new ReportDataReader(_database.Factory),
         _logs,
         "1.2.3",
         () => new PcFacts("Microsoft Windows 10.0.19045", 4L * 1024 * 1024 * 1024, "1366 x 768", _printers),
-        new FixedDay());
+        new FixedDay(),
+        publicKey);
 
     private void Log(string day, string text) => File.WriteAllText(Path.Combine(_logs, $"app-{day}.log"), text);
 
@@ -126,6 +128,10 @@ public sealed class ProblemReportTests : IDisposable
     [InlineData("call 9800140001 now")]
     [InlineData("call 98001-40001")]
     [InlineData("call +91 9416055555")]
+    [InlineData("call 98001.40001")]
+    [InlineData("call 98001/40001")]
+    [InlineData("call 98001 - 40001")]
+    [InlineData("call ९८००१४०००१")]
     [InlineData(PasswordHash)]
     [InlineData(LicenceKey)]
     [InlineData("key 0123456789abcdef0123456789abcdef")]
@@ -140,10 +146,46 @@ public sealed class ProblemReportTests : IDisposable
         Assert.Equal(ProblemReport.HoldsPrivateDetails, made.Error?.Message);
     }
 
-    [Fact]
-    public void A_printer_named_after_a_student_stops_the_report()
+    // BUG-078
+    [Theory]
+    [InlineData("Diya Sharma's printer")]
+    [InlineData("Brother_HL_L2321D_series_USB_Printer")]
+    [InlineData("Reception 98001-40001")]
+    public void A_printer_name_that_fails_the_scan_is_left_out(string printer)
     {
-        _printers.Add("Diya Sharma's printer");
+        _printers.Add(printer);
+
+        var made = Report().Prepare();
+
+        Assert.True(made.IsSuccess, made.Error?.Message);
+        Assert.Contains("Printers: HP LaserJet 1005; name left out\n", Open(made.Value)["about.txt"].ReplaceLineEndings("\n"));
+    }
+
+    // TEST-230
+    [Fact]
+    public void An_address_of_digits_or_a_name_that_is_a_table_does_not_stop_a_clean_report()
+    {
+        using (var connection = _database.Factory.OpenOrCreate())
+        {
+            connection.Execute(
+                """
+                UPDATE student SET address = '12' WHERE id = 1;
+                UPDATE app_user SET display_name = 'Staff' WHERE id = 2;
+                """);
+        }
+
+        _printers.Add("Brother_HL_L2321D_series_USB_Printer");
+        Log("20261225", "[INF] 12 rows\n");
+
+        var made = Report().Prepare();
+
+        Assert.True(made.IsSuccess, made.Error?.Message);
+    }
+
+    [Fact]
+    public void A_name_that_is_a_word_in_a_log_still_stops_the_report()
+    {
+        Log("20261225", "Diya Sharma\n");
 
         Assert.False(Report().Prepare().IsSuccess);
     }
@@ -188,6 +230,42 @@ public sealed class ProblemReportTests : IDisposable
         var missing = Path.Combine(_logs, "no-such-folder", "report.zip");
         Assert.Equal(ProblemReport.CouldNotSave, report.Save(made, missing).Error?.Message);
         Assert.False(File.Exists(missing + ".part"));
+    }
+
+    // DEC-46: the report is written beside the chosen file first.
+    [Fact]
+    public void A_save_that_fails_leaves_the_chosen_file_alone_and_no_half_file()
+    {
+        var report = Report();
+        var made = report.Prepare().Value;
+        var kept = Path.Combine(_logs, "kept.zip");
+        File.WriteAllText(kept, "earlier");
+        Directory.CreateDirectory(kept + ".part");
+        var folder = Path.Combine(_logs, "a-folder.zip");
+        Directory.CreateDirectory(folder);
+
+        Assert.False(report.Save(made, kept).IsSuccess);
+        Assert.Equal("earlier", File.ReadAllText(kept));
+        Assert.False(report.Save(made, folder).IsSuccess);
+        Assert.False(File.Exists(folder + ".part"));
+    }
+
+    [Fact]
+    public void The_licence_line_is_right_with_and_without_a_valid_key()
+    {
+        using var signer = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var publicKey = Convert.ToBase64String(signer.ExportSubjectPublicKeyInfo());
+
+        Assert.Equal("Licence: no valid key", Report(publicKey).LicenceLine());
+
+        using (var connection = _database.Factory.OpenOrCreate())
+        {
+            connection.Execute(
+                "UPDATE school_profile SET licence_key = @key;",
+                new { key = Domain.Licence.LicenceKey.Create("Sample School", signer) });
+        }
+
+        Assert.Equal("Licence: valid", Report(publicKey).LicenceLine());
     }
 
     private sealed class FixedDay : IClock
