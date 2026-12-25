@@ -6,6 +6,7 @@ using Xunit;
 namespace SchoolManager.Printing.Tests;
 
 /// <summary>TEST-202 and DEC-23: the 80mm picture sent to a stand-in printer.</summary>
+[Collection(WindowsPrinter.Name)]
 public sealed class StripTests
 {
     private static readonly StripPaper Receipt = new(80, 72.1, 3000, 203, 203);
@@ -109,11 +110,9 @@ public sealed class StripTests
             var result = new PrinterService(system).PrintStrip(Long().Draw(), Pdf);
 
             Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
-
-            // The PDF is made after the call, and on a busy test PC that can take over 30 seconds.
-            long Size() => File.Exists(file) ? new FileInfo(file).Length : -1;
-            SpinWait.SpinUntil(() => Size() > 1000, TimeSpan.FromMinutes(2));
-            Assert.True(Size() > 1000, $"After 2 minutes the PDF has {Size()} bytes (-1 is no file).");
+            SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
+            var size = File.Exists(file) ? new FileInfo(file).Length : 0;
+            Assert.True(size > 1000, $"Windows wrote {size} bytes.");
         }
         finally
         {
