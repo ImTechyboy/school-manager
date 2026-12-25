@@ -7,6 +7,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 using SchoolManager.Desktop.Screens.UI21_AutoFill;
 using SchoolManager.Desktop.Screens.UI42_Settings;
@@ -75,6 +76,9 @@ public partial class SetupWindow : Window
 
     /// <summary>True once the last step is done.</summary>
     public bool Finished { get; private set; }
+
+    /// <summary>What to open on the Students page once setup is finished. Null for Home.</summary>
+    public StudentsPart? StudentsAsked { get; private set; }
 
     public SetupStep Step => _steps[_step];
 
@@ -438,8 +442,23 @@ public partial class SetupWindow : Window
         }
 
         yield return FormParts.Text("Next, bring in the students.", "SectionTitle", 8);
-        yield return Off("Import students", "Import is not built yet.");
-        yield return Off("Add a student", "For now, add students on the Students page.");
+        yield return Way("Import students", "ImportStudents", "From an Excel sheet, all together.", StudentsPart.Import);
+        yield return Way("Add a student", "AddStudent", "One at a time.", StudentsPart.Admission);
+    }
+
+    // Ends setup like "Go to Home", and opens a part of the Students page.
+    private StackPanel Way(string text, string name, string note, StudentsPart part)
+    {
+        var button = FormParts.Button(text, "SecondButton", async () =>
+        {
+            if (!_busy)
+            {
+                StudentsAsked = part;
+                await NextAsync();
+            }
+        });
+        button.Name = name;
+        return Beside(button, note);
     }
 
     // Switched on by the ticket that builds what it opens.
@@ -447,7 +466,12 @@ public partial class SetupWindow : Window
     {
         var button = FormParts.Button(text, "SecondButton", () => { });
         button.IsEnabled = false;
-        var note = FormParts.Text(why, "Label");
+        return Beside(button, why);
+    }
+
+    private static StackPanel Beside(Button button, string words)
+    {
+        var note = FormParts.Text(words, "Label");
         note.Margin = new Thickness(12, 0, 0, 0);
         note.VerticalAlignment = VerticalAlignment.Center;
         var row = FormParts.Row(button, note);

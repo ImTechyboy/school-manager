@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
@@ -22,6 +23,7 @@ internal static partial class StudentsCheck
         problems.AddRange(ImportLook(themes, AppTheme.Dark, 1366, 720, folder));
         problems.AddRange(ImportLook(themes, AppTheme.Light, 1080, 560, folder));
         problems.AddRange(ImportFile(themes));
+        problems.AddRange(ImportFamilies(themes));
         problems.AddRange(ImportRefused(themes));
         problems.AddRange(LeaveImport(themes));
         problems.AddRange(WhoImports(themes));
@@ -51,6 +53,17 @@ internal static partial class StudentsCheck
         Picture("steps");
         CheckFile(page, view, "mixed.xlsx");
         Picture("check");
+        var tabs = Named<SegmentedChoice>(page, "ImportTabs");
+        tabs.SelectedIndex = 1;
+        Picture("groups");
+
+        if (Below(page).OfType<ListTable>().Single().ActualHeight < 100)
+        {
+            problems.Add($"{name}: there is no room for a group in the table");
+        }
+
+        tabs.SelectedIndex = 0;
+        Settle(window);
 
         if (page.MainButton is not { IsVisible: true, IsEnabled: true, Content: "Import 212 students" } main || !IsOn(window, main))
         {
@@ -88,7 +101,9 @@ internal static partial class StudentsCheck
         CheckFile(page, view, "mixed.xlsx");
         var words = SettingsCheck.Words(page);
 
-        if (!words.Contains("212 ready, 6 need fixing, 3 may be duplicates") || !words.Contains("New students will get numbers from 5213.")
+        if (!words.Contains("212 ready, 6 need fixing, 3 may be duplicates") 
+            || !words.Contains("File: mixed.xlsx  ·  New students will get numbers from 5213.")
+            || !words.Contains("Rows to fix (9)") || !words.Contains("Brothers and sisters (3)")
             || !words.Contains("Enter the student's name.") || Bar(page).Length > 0
             || !words.Any(word => word.EndsWith("does not know them: Caste.", StringComparison.Ordinal)))
         {
@@ -158,6 +173,124 @@ internal static partial class StudentsCheck
         }
 
         window.Close();
+    }
+
+    // DEC-75, the part on the screen.
+    private static IEnumerable<string> ImportFamilies(ThemeService themes)
+    {
+        var school = new School();
+        var (window, page, view) = OpenImport(themes, school, Role.AdmissionClerk);
+        CheckFile(page, view, "mixed.xlsx");
+        Named<SegmentedChoice>(page, "ImportTabs").SelectedIndex = 1;
+        Settle(window);
+        var lines = Names<GroupLine>(page);
+
+        if (lines.Count != 3 || lines.Exists(line => line.IsLinked) || Named<CheckBox>(page, "TickAll").IsChecked != false
+            || !lines[1].Students.Contains("Asha Rao, already in the school, no. 2026/1", StringComparison.Ordinal)
+            || lines[1].Students.Contains("Old Student", StringComparison.Ordinal)
+            || !lines[2].Students.EndsWith("and 5 more", StringComparison.Ordinal))
+        {
+            yield return $"The groups with the same phone are not shown right: {string.Join(" / ", lines.Select(line => line.Students))}";
+        }
+
+        // One by its box, one by Enter on its row.
+        var table = Below(page).OfType<ListTable>().Single();
+        Below(table).OfType<CheckBox>().First().IsChecked = true;
+        table.SelectedItem = lines[1];
+        table.UpdateLayout();
+        var row = (DataGridRow)table.ItemContainerGenerator.ContainerFromItem(lines[1]);
+        row.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row)!, 0, Key.Enter)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        });
+        Settle(window);
+
+        if (!lines[0].IsLinked || !lines[1].IsLinked || lines[2].IsLinked || Named<CheckBox>(page, "TickAll").IsChecked != false)
+        {
+            yield return "A group cannot be ticked by its box or by its row";
+        }
+
+        TickAll(true);
+
+        if (!lines.TrueForAll(line => line.IsLinked))
+        {
+            yield return "Tick all does not tick every group";
+        }
+
+        lines[2].IsLinked = false;
+
+        if (Named<CheckBox>(page, "TickAll").IsChecked != false)
+        {
+            yield return "Tick all stays ticked when one group is not";
+        }
+
+        // The ticks are kept while the rows to fix are looked at, and when the possible duplicates are added.
+        Named<SegmentedChoice>(page, "ImportTabs").SelectedIndex = 0;
+        Settle(window);
+        var also = Named<CheckBox>(page, "WithPossible");
+        also.IsChecked = true;
+        also.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Settle(window);
+        ShellCheck.Click(page.MainButton!);
+        Until(() => view.Done is not null);
+        Settle(window);
+
+        if (school.Linked is not [{ Rows.Count: 2, StudentIds.Count: 0 }, { Rows.Count: 1, StudentIds: [1, 2, 3] }]
+            || !SettingsCheck.Words(page).Contains(
+                "2 groups of brothers and sisters are linked. You can link more on the Details tab of a student."))
+        {
+            yield return $"The ticked groups are not linked, or it is not said: {string.Join(" / ", SettingsCheck.Words(page))}";
+        }
+
+        // A file with nothing to fix shows its groups at once, with nothing ticked.
+        ShellCheck.Click(Named<Button>(page, "ImportAnother"));
+        Settle(window);
+        CheckFile(page, view, "family.xlsx");
+        lines = Names<GroupLine>(page);
+
+        if (lines.Count != 1 || lines[0].IsLinked || Below(page).OfType<SegmentedChoice>().Any()
+            || Below(page).OfType<Button>().Any(button => button.Name == "SaveProblems"))
+        {
+            yield return "A file with only good rows does not show its brothers and sisters";
+        }
+
+        window.Close();
+
+        void TickAll(bool tick)
+        {
+            var all = Named<CheckBox>(page, "TickAll");
+            all.IsChecked = tick;
+            all.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Settle(window);
+        }
+    }
+
+    // What the last step of setup opens. The list is read only when somebody goes back to it.
+    private static IEnumerable<string> FromSetup(ThemeService themes)
+    {
+        foreach (var part in new[] { StudentsPart.Import, StudentsPart.Admission })
+        {
+            var page = new StudentsPage(Parts(new School()), User(Role.Principal));
+            page.Open(part);
+            var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, false, at => at == PageId.Students ? page : null);
+            window.Go(PageId.Students);
+            Settle(window);
+
+            if ((part == StudentsPart.Import ? page.Import : (object?)page.Admission) is null || page.MainButton is not { IsVisible: true })
+            {
+                yield return $"Setup does not open {part}";
+            }
+
+            ShellCheck.Click(Named<Button>(page, "ToList"));
+            Until(() => Names(page).Contains("Asha Rao"));
+
+            if (!Names(page).Contains("Asha Rao"))
+            {
+                yield return $"Back from {part} after setup, the list is empty";
+            }
+
+            window.Close();
+        }
     }
 
     private static IEnumerable<string> ImportRefused(ThemeService themes)
@@ -290,19 +423,22 @@ internal static partial class StudentsCheck
 
         public int Imported { get; private set; }
 
+        public IReadOnlyList<ImportFamily> Linked { get; private set; } = [];
+
         /// <summary>Keeps an import waiting after the first 50 students.</summary>
         public ManualResetEventSlim? Hold { get; init; }
 
         public Result<ImportFacts> ReadFacts() => Ready(() => new ImportFacts(
             Places, new DateOnly(2027, 3, 31),
             Students.Select(one => new KnownStudent(
-                one.AdmissionNo, one.Student.FullName, one.Student.NameHindi, one.Student.DateOfBirth!.Value, null, [])).ToList(),
+                one.AdmissionNo, one.Student.FullName, one.Student.NameHindi, one.Student.DateOfBirth!.Value, null,
+                one.Parents.Select(parent => parent.Phone).OfType<string>().ToList(), one.Id, null, one.Status == StudentStatus.Active)).ToList(),
             16, 4));
 
         public Result<SheetChoices> ReadChoices() => Ready(() => new SheetChoices([("Class 1", ["A", "B"])], new DateOnly(2026, 4, 1)));
 
         public Result<int> Import(
-            StudentFile file, Func<ImportFacts, Result<IReadOnlyList<ImportStudent>>> choose, CurrentUser user, IProgress<int>? saved,
+            StudentFile file, Func<ImportFacts, Result<ImportPlan>> choose, CurrentUser user, IProgress<int>? saved,
             CancellationToken stop)
         {
             if (NoSetup)
@@ -320,9 +456,10 @@ internal static partial class StudentsCheck
             saved?.Report(50);
             Hold?.Wait(TimeSpan.FromSeconds(20), CancellationToken.None);
             stop.ThrowIfCancellationRequested();
-            Imported = chosen.Value.Count;
+            Imported = chosen.Value.Students.Count;
+            Linked = chosen.Value.Families;
 
-            foreach (var one in chosen.Value.Take(5))
+            foreach (var one in chosen.Value.Students.Take(5))
             {
                 Students.Add(Person(
                     Students.Count + 1, one.AdmissionNo, one.Admission.Student.FullName, null, (int)one.Admission.ClassSectionId!, null));
@@ -354,6 +491,27 @@ internal static partial class StudentsCheck
                 return Result.Success(new StudentFile(path, "", rows.Select(Whole).ToList(), []));
             }
 
+            // Three groups with the same phone: two in the file, one with three who are in the school, and a hostel.
+            string[] names = ["Anil", "Bela", "Chetan", "Divya", "Esha", "Farhan", "Gita", "Hari", "Indu", "Jai", "Kamal", "Leela"];
+
+            void SamePhone(int first, int count, string phone, string surname)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    rows[first + i].Cells[StudentColumn.FullName] = new($"{names[i]} {surname}");
+                    rows[first + i].Cells[StudentColumn.FatherPhone] = new(phone);
+                }
+            }
+
+            SamePhone(10, 2, "9811111111", "Kale");
+
+            if (path == "family.xlsx")
+            {
+                return Result.Success(new StudentFile(path, "", rows.Skip(10).Take(2).Select(Whole).ToList(), []));
+            }
+
+            SamePhone(50, 1, "9876543210", "Rao");
+            SamePhone(130, 12, "9822222222", "Bose");
             rows[1].Cells[StudentColumn.FullName] = new("");
             rows[8].Cells[StudentColumn.FatherPhone] = new("9.8E+09");
             rows[20].Cells[StudentColumn.BirthDate] = new("12/25/2016");

@@ -66,8 +66,8 @@ public sealed class AdmissionForm : StudentForm
         _photo.Chosen += (_, _) => Typed();
 
         var student = Boxes();
-        Put(student, "Full name", _name, () => Missing(_name.Text, StudentMessages.NoName));
-        Put(student, "Name in Hindi", _nameHindi, optional: true);
+        Put(student, "Full name", _name, () => Missing(_name.Text, StudentMessages.NoName) ?? WrongLetters(_name.Text));
+        Put(student, "Name in Hindi", _nameHindi, () => WrongLetters(_nameHindi.Text), optional: true);
         _bornField = Put(student, "Date of birth", _born, () => DayOf(_born) is not { } day ? StudentMessages.NoBirthDate
             : day > parts.Clock.Today ? StudentMessages.FutureBirthDate
             : null);
@@ -297,7 +297,8 @@ public sealed class AdmissionForm : StudentForm
 
         // One parent is enough, so an empty row is wrong only if every row is empty, and only on Save.
         Put(
-            into, $"{whose}'s name", parent.Name, () => parent.IsUnused ? null : Missing(parent.Name.Text, StudentMessages.NoParentName),
+            into, $"{whose}'s name", parent.Name,
+            () => parent.IsUnused ? null : Missing(parent.Name.Text, StudentMessages.NoParentName) ?? WrongLetters(parent.Name.Text),
             onSave: () => parent == _parents[0] && _parents.TrueForAll(one => one.IsUnused) ? StudentMessages.NoParent : null);
         Put(
             into, $"{whose}'s phone", parent.Phone,

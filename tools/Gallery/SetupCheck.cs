@@ -15,6 +15,7 @@ using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI20_FeeSetup;
+using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -149,7 +150,7 @@ internal static class SetupCheck
         ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
         Rest(setup);
 
-        if (!setup.Finished || setup.IsVisible)
+        if (!setup.Finished || setup.IsVisible || setup.StudentsAsked is not null)
         {
             problems.Add("Go to Home does not end setup");
         }
@@ -361,9 +362,23 @@ internal static class SetupCheck
         }
 
         problems.AddRange(Look(setup, folder, "10-finish-skipped"));
-        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
+        var ways = new[] { "ImportStudents", "AddStudent" }
+            .Select(name => FeeSetupCheck.Named<Button>((FrameworkElement)setup.Content, name)).ToList();
+
+        if (!ways.TrueForAll(button => button.IsEnabled))
+        {
+            problems.Add("Import students and Add a student are off in the last step of setup");
+        }
+
+        // It ends setup like Go to Home, and says what the app opens then.
+        ShellCheck.Click(ways[0]);
         Rest(setup);
         var progress = pc.Parts().Setup.ReadProgress().Value;
+
+        if (setup.StudentsAsked != StudentsPart.Import)
+        {
+            problems.Add("Import students in the last step of setup does not ask for the import");
+        }
 
         if (!setup.Finished || progress is not { Next: null, Skipped.Count: 4 })
         {
