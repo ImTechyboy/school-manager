@@ -69,7 +69,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Done (DEC-27) |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Done |
-| TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
+| TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | In review |
 | TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
@@ -535,7 +535,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-003, TASK-011
 - **Objective:** Make locked backups that are proved good, and restore them without risking current data.
-- **Spec References:** DEC-17, DEC-18, DEC-31, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6, SCHEMA.md section 12
+- **Spec References:** DEC-17, DEC-18, DEC-31, DEC-33, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6, SCHEMA.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Data/Backup/BackupWriter.cs, BackupReader.cs, BackupFile.cs
@@ -543,6 +543,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - tests/SchoolManager.Data.Tests/MigrationTests.cs
 - src/SchoolManager.Application/Backup/
 - tests/SchoolManager.Data.Tests/Samples/Keys/v1/, KeyCompatibilityTests.cs
+- tests/SchoolManager.Application.Tests/RolePermissionsTests.cs
+- src/SchoolManager.Application/Security/RolePermissions.cs (comments only)
 
 **Detailed Implementation Instructions**
 1. Write the `.smbackup` file exactly as described in ARCHITECTURE.md section 6, using `VACUUM INTO`.
@@ -554,6 +556,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 7. Save fixed sample key copies in the tests (BUG-017): `password.json`, `recovery.json` and a Windows copy made with the test protector, all with a made-up key and codes. Later code must open these same files. Never remake them to get a green test. A new format needs a new version number, and version 1 must still open.
 8. Make the real PRE_UPDATE backup for `MigrationRunner`, and switch links off only while upgrading, as in SCHEMA.md section 12, step 7 (DEC-31).
 9. Add the QA Tester's two tests for BUG-049 from the comment on PR 14 to `MigrationTests.cs`.
+10. In `RolePermissionsTests.cs`, remove `AddedForPrincipal` and the loop that uses it. In `RolePermissions.cs`, remove the two comments that say the table differs. The table now matches the code (DEC-33).
 
 **DO NOT Touch / Out of Scope**
 - No screens and no timer. No real `0002` script.
@@ -729,7 +732,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-017
 - **Objective:** Let the principal or an admin manage logins.
-- **Spec References:** UI-43, RULE-40, REQ-13, REQ-17, TBL-11
+- **Spec References:** DEC-33, UI-43, RULE-40, REQ-13, REQ-17, TBL-11
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/UserActions.cs
@@ -738,12 +741,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Add, edit, reset password and switch off, as in UI-43. The new password is shown once.
 2. An admin cannot add, change or switch off a Principal or Admin, except to reset the principal's password under RULE-08.
+3. A principal can reset another principal's password, but the action refuses their own and points to the Password reset code. Each reset of a principal's password is in the history, and that principal is told at the next login (DEC-33).
 
 **DO NOT Touch / Out of Scope**
 - Teacher logins come in Stage 2.
 
 **Acceptance Criteria**
 - [ ] A school with only one Principal can manage users without an Admin.
+- [ ] A test proves that a principal cannot reset their own password from this page.
 
 **Edge Cases to Handle**
 - Same username in different letter case, switching off yourself, and switching off the last principal.
@@ -872,7 +877,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-017, TASK-019, TASK-012
 - **Objective:** Get a new school ready to collect fees in under 10 minutes.
-- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32
+- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32, DEC-33
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI03_Setup/ (one view for each step)
@@ -883,8 +888,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build the 10 steps of UI-03 with their defaults. Reuse the settings views.
 2. Save after each step and continue there after a restart.
 3. Step 3 saves `fees.start_date`, as in RULE-26 (DEC-32).
-4. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
-5. Show codes only once. Keep them out of the history and logs.
+4. Only setup uses `OpenOrCreate`; every other start uses `Open`. If `password.json` is on the PC, never start a new school over a missing or empty `school.db`. Show the message from ARCHITECTURE.md section 6 (DEC-33).
+5. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
+6. Show codes only once. Keep them out of the history and logs.
 
 **DO NOT Touch / Out of Scope**
 - No new settings beyond UI-03. The Import and Add a student buttons are switched on by their own tickets.

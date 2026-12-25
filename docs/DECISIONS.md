@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-32
+**Last updated:** 25 December 2026, with DEC-33
 
 ## Confirmed answers: Batch 1
 
@@ -363,6 +363,18 @@ Decided by the Product Owner, 24 December 2026.
 - TASK-011 adds the setting, TASK-023 asks for it, and TASK-025 uses it, with TEST-208.
 - **BUG-048 (P3),** a missing test for ties, goes in TASK-029.
 - There are now 208 tests.
+
+### DEC-33: Answers to the notes on TASK-011
+25 December 2026. Decided by the Senior Developer, answering the Coder's notes on PR 15.
+- **Two permissions for the Principal:** both are right. ARCHITECTURE.md section 8 already says the Principal can do everything an Admin can, but two cells of its table did not. The table now matches: the Principal can view final results, and can reset a principal's password.
+- **A limit on the second one:** a principal can reset another principal's password, never their own this way. Otherwise anyone at an unlocked PC could take over the login. For their own, they use the Password reset code. TASK-018 builds and tests this limit.
+- **Settings:** an admin neither sees nor changes the settings marked P.
+- **Data file:** the messages and the handling of error 26 are accepted. `OpenOrCreate` may fill an empty file, so only setup may use it. A normal start uses `Open`. If `password.json` is already on the PC, setup got past its Safety step, so a missing or empty `school.db` is a problem to report, never a reason to start a new school. TASK-023 builds this.
+- **New messages and setting ranges:** accepted as written. They are in ARCHITECTURE.md section 6 and BUSINESS_RULES.md section 12.
+- **Waiting for a busy file:** 5 seconds stays. Only one PC uses the data in this version.
+- **A limit to know about:** the history check cannot see rows removed from the very end. Removing them needs the key to the locked data, so this is accepted.
+- PR 15 needs no code change. The two lines in the test that add these permissions are no longer needed, and TASK-012 removes them.
+- There are still 208 tests.
 
 ## Fee rules requested in the Batch 2 review
 

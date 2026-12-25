@@ -212,8 +212,11 @@ Use these exact words. The log holds the SQLite error number, never the key or a
 | The file cannot be opened (error 14) | "The data file could not be opened. Close other programs that may be using it, then try again. If this keeps happening, ask your computer person to check that you are allowed to open it." |
 | The disk cannot be read or written (error 10) | "The data could not be read or saved. Check that the disk is connected, then try again." |
 | The disk is full (error 13) | "The disk is full, so this change was not saved. Free some space, then try again." |
-| The data file is damaged (error 11), or `school.db` is empty or has an impossible size | "The data file looks damaged. Please restore a backup. The damaged file will be kept." |
-| A file the user picked is not ours | "This file is not a School Manager database." |
+| The data file is damaged (error 11, or error 26 after the file was already opened), or `school.db` is empty or has an impossible size | "The data file looks damaged. Please restore a backup. The damaged file will be kept." |
+| A file the user picked is not ours, or is empty or has an impossible size | "This file is not a School Manager database." |
+| The user's role does not allow an action | "You are not allowed to do this." |
+| A setting is outside its range | "That value is not allowed." |
+| `fees.start_date` is changed after a student has a fee | "The fees start date cannot be changed once a student has a fee." |
 
 **Messages about the protected key** (never show or log a file path):
 
@@ -280,7 +283,7 @@ V view, C create, E edit, X cancel, A approve, O export or print. A dash means n
 | Machines and shifts | V E | V E | - | - | - | - |
 | Exam setup | V E | V E | - | - | - | - |
 | Marks and remarks | V C E O | V C E O | - | - | - | V C E own subjects |
-| Medical, grace marks, final results, moving up | A | V | - | - | - | - |
+| Medical, grace marks, final results, moving up | V A | V | - | - | - | - |
 | Certificates and ID cards | V C X O | V C O | - | V C O | - | - |
 | Transfer Certificate with unpaid fees | A | - | - | - | - | - |
 | Transport | V C E | V C E | V | - | V | - |
@@ -291,12 +294,14 @@ V view, C create, E edit, X cancel, A approve, O export or print. A dash means n
 | Backup | C O | C O | - | - | - | - |
 | Restore, new Recovery Key | C | - | - | - | - | - |
 | History | V O | V | - | - | - | - |
-| Reset the principal's password | - | E | - | - | - | - |
+| Reset the principal's password | E | E | - | - | - | - |
 
 - The table is code in `RolePermissions.cs`. Schools cannot edit it in the first version.
 - Every action checks it. A test runs each action as each role and compares the result with this table.
 - Teachers never get fee or salary data, not even hidden fields.
-- An admin resetting the principal's password is written to the history, and the principal is told at the next login.
+- An admin can reset a principal's password. A principal can reset another principal's, but never their own this way (DEC-33). The action checks whose password it is, because the table cannot.
+- Each such reset is written to the history, and that principal is told at the next login.
+- "Items marked A" limits both seeing and changing. An admin does not see the settings marked P.
 
 ## 9. Printing
 
