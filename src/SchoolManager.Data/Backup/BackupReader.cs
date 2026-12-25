@@ -53,6 +53,9 @@ public sealed class BackupReader(
     /// <summary>The upgrade scripts this app knows. Tests add one.</summary>
     public IReadOnlyList<Migration> Migrations { get; init; } = MigrationRunner.Embedded();
 
+    /// <summary>How to wait between tries to undo. Tests give their own.</summary>
+    public Action<TimeSpan> Wait { get; init; } = Thread.Sleep;
+
     /// <summary>Called after each step. Only tests set it.</summary>
     public Action<RestoreStep>? AfterStep { get; init; }
 
@@ -122,14 +125,12 @@ public sealed class BackupReader(
         }
         catch (Exception error)
         {
-            // Whatever went wrong, the current data goes back first.
-            try
+            // Whatever went wrong, the current data goes back first. If it cannot, the app must close,
+            // and nothing more is saved: the next start puts the older files back (DEC-37).
+            if (!TryToUndo(backup.WorkingCopy))
             {
-                UndoUnfinishedRestore(keepWorkingCopy: backup.WorkingCopy);
-            }
-            catch (Exception second) when (BackupWriter.Explain(second) is not null)
-            {
-                // The note stays, so the next start finishes undoing it.
+                return Result.Failure(new AppError(
+                    AppErrorKind.Outside, new BackupException(BackupProblem.NotPutBack).Message, MustClose: true));
             }
 
             // A failed upgrade or check has no message of its own.
@@ -160,17 +161,54 @@ public sealed class BackupReader(
     /// </summary>
     public void UndoUnfinishedRestore() => UndoUnfinishedRestore(keepWorkingCopy: null);
 
+    // A virus scanner that holds a file usually lets go quickly, so it is tried a few times.
+    private bool TryToUndo(string workingCopy)
+    {
+        foreach (var pause in new[] { 0, 200, 500, 1000, 2000 })
+        {
+            if (pause > 0)
+            {
+                Wait(TimeSpan.FromMilliseconds(pause));
+            }
+
+            try
+            {
+                UndoUnfinishedRestore(keepWorkingCopy: workingCopy);
+                return true;
+            }
+            catch (Exception error) when (BackupWriter.Explain(error) is not null)
+            {
+                // The note stays until every file is back.
+            }
+        }
+
+        return false;
+    }
+
     private void UndoUnfinishedRestore(string? keepWorkingCopy)
     {
         if (File.Exists(NotePath))
         {
-            foreach (var entry in ReadNote())
+            var entries = ReadNote();
+            var database = Path.GetFileName(_database);
+            var sideFiles = new[] { database + "-wal", database + "-shm" };
+
+            // If the old database is already back, the files beside it are its own and may hold
+            // saves, so they stay. Before that, they belong to the restored one.
+            var oldIsBack = entries.Any(entry => !entry.InKeys && entry.Name == database && entry.Existed)
+                && !File.Exists(_database + Aside);
+
+            // The side files go first, while it can still be told whose they are.
+            foreach (var entry in entries.OrderByDescending(entry => !entry.InKeys && sideFiles.Contains(entry.Name)))
             {
                 var target = PathOf(entry);
 
                 if (!entry.Existed)
                 {
-                    File.Delete(target);
+                    if (!(oldIsBack && !entry.InKeys && sideFiles.Contains(entry.Name)))
+                    {
+                        File.Delete(target);
+                    }
                 }
                 else if (File.Exists(target + Aside))
                 {
@@ -385,18 +423,18 @@ public sealed class BackupReader(
         var recovery = WrappedKey.FromJson(copies.Recovery);
         var code = RecoveryKey.Parse(secret);
 
-        var key = (secret.Length > 0 ? password?.Unwrap(secret) : null)
-            ?? (code is null ? null : recovery?.Unwrap(code.Characters));
+        // Both copies are put on this PC, so a backup with one damaged copy is refused (BUG-056).
+        if (password is null || recovery is null)
+        {
+            throw new BackupException(BackupProblem.Damaged);
+        }
+
+        var key = (secret.Length > 0 ? password.Unwrap(secret) : null)
+            ?? (code is null ? null : recovery.Unwrap(code.Characters));
 
         if (key is not null)
         {
             return key;
-        }
-
-        // A damaged copy cannot say whether the secret was right.
-        if (code is null ? password is null : recovery is null)
-        {
-            throw new BackupException(BackupProblem.Damaged);
         }
 
         throw new KeyException(code is null ? KeyProblem.WrongPassword : KeyProblem.WrongRecoveryKey);
@@ -412,7 +450,7 @@ public sealed class BackupReader(
 
             var version = connection.ExecuteScalar<long?>("SELECT max(version) FROM schema_version;");
 
-            if (version is null || connection.Query("PRAGMA foreign_key_check;").Any())
+            if (version is null)
             {
                 throw new BackupException(BackupProblem.Damaged);
             }

@@ -68,11 +68,13 @@ internal sealed class TestPc : IDisposable
         bool knowsKey = true,
         Action<RestoreStep>? afterStep = null,
         Func<string, long?>? freeSpace = null,
-        IReadOnlyList<Migration>? migrations = null) =>
+        IReadOnlyList<Migration>? migrations = null,
+        Action<TimeSpan>? wait = null) =>
         new(new SchoolFiles(DatabasePath, KeysFolder, BackupFolder), Protector, knowsKey ? Key : null, "1.0.0",
             new SystemClock(), freeSpace)
         {
             AfterStep = afterStep,
+            Wait = wait ?? (_ => { }),
             Migrations = migrations ?? MigrationRunner.Embedded(),
         };
 
@@ -472,6 +474,117 @@ public sealed class BackupTests : IDisposable
         var restore = await new RestoreBackupAction(store).RunAsync(admin, opened);
         Assert.Equal(AppErrorKind.Permission, restore.Error?.Kind);
         Assert.True((await new RestoreBackupAction(store).RunAsync(admin with { Role = Role.Principal }, opened)).IsSuccess);
+    }
+
+    // BUG-058: the caller is told apart from an ordinary failure, and nothing more is written.
+    [Fact]
+    public void A_restore_that_cannot_be_undone_says_that_the_app_must_close()
+    {
+        var made = _pc.BackUp().Value;
+        var waits = 0;
+        var reader = _pc.Reader(afterStep: BlockTheUndo, wait: _ => waits++);
+        using var opened = reader.Open(made.Path, TestPc.Password, User).Value;
+
+        var result = reader.Restore(opened, User);
+
+        Assert.True(result.Error?.MustClose);
+        Assert.Equal(4, waits);
+        Assert.Equal(0, _pc.Read<long>("SELECT count(*) FROM backup_log WHERE succeeded = 0;"));
+    }
+
+    // BUG-058: a file that is let go after a moment does not close the app.
+    [Fact]
+    public void The_undo_is_tried_again_and_then_the_failure_is_an_ordinary_one()
+    {
+        var made = _pc.BackUp().Value;
+        var reader = _pc.Reader(afterStep: BlockTheUndo, wait: _ => Unblock());
+        using var opened = reader.Open(made.Path, TestPc.Password, User).Value;
+
+        var result = reader.Restore(opened, User);
+
+        Assert.False(result.IsSuccess);
+        Assert.False(result.Error?.MustClose);
+        Assert.Equal("The backup could not be restored. Your current data has not changed.", result.Error?.Message);
+    }
+
+    // BUG-058: the old database is back but the note remains, and staff have saved since.
+    [Fact]
+    public void Saves_beside_an_old_database_that_is_already_back_are_kept()
+    {
+        using var other = new TestPc("Hill School");
+        var made = other.BackUp().Value;
+        var after = Directory.CreateTempSubdirectory("already-back-").FullName;
+
+        try
+        {
+            var reader = _pc.Reader(afterStep: step =>
+            {
+                if (step != RestoreStep.SwapStarted)
+                {
+                    return;
+                }
+
+                // The note is written and the old database is in place. Now something is saved: it
+                // stays in the side file while the connection is open.
+                using var connection = _pc.Database.Open();
+                connection.Execute("UPDATE school_profile SET name = 'Saved since';");
+                Copy(_pc.Root, after);
+            });
+            using var opened = reader.Open(made.Path, TestPc.Password, User).Value;
+            Assert.True(reader.Restore(opened, User).IsSuccess);
+            var files = new SchoolFiles(
+                Path.Combine(after, "data", "school.db"), Path.Combine(after, "keys"), Path.Combine(after, "backups"));
+            Assert.True(new FileInfo(files.DatabasePath + "-wal").Length > 0);
+
+            new BackupReader(files, _pc.Protector, null, "1.0.0", new SystemClock()).UndoUnfinishedRestore();
+
+            using var database = new DbConnectionFactory(files.DatabasePath, _pc.Key).Open();
+            Assert.Equal("Saved since", database.ExecuteScalar<string>("SELECT name FROM school_profile;"));
+        }
+        finally
+        {
+            Directory.Delete(after, recursive: true);
+        }
+    }
+
+    // BUG-060
+    [Fact]
+    public void Old_working_files_of_a_cut_off_backup_are_removed()
+    {
+        Directory.CreateDirectory(_pc.BackupFolder);
+        var old = Path.Combine(_pc.BackupFolder, ".backup-old.db");
+        var recent = Path.Combine(_pc.BackupFolder, ".backup-recent.db");
+        File.WriteAllText(old, "x");
+        File.WriteAllText(recent, "x");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-2));
+
+        var made = _pc.BackUp().Value;
+
+        Assert.Equal([recent, made.Path], Directory.GetFiles(_pc.BackupFolder).Order(StringComparer.Ordinal));
+    }
+
+    // Fails the restore at its last step, with something in the way of putting the old keys back.
+    private void BlockTheUndo(RestoreStep step)
+    {
+        if (step != RestoreStep.Recorded)
+        {
+            return;
+        }
+
+        var password = Path.Combine(_pc.KeysFolder, "password.json");
+        File.Delete(password);
+        Directory.CreateDirectory(password);
+        throw new IOException("Stopped here.");
+    }
+
+    private void Unblock()
+    {
+        var password = Path.Combine(_pc.KeysFolder, "password.json");
+
+        if (Directory.Exists(password))
+        {
+            Directory.Delete(password);
+        }
     }
 
     private static void Restore(BackupReader reader, string path, string secret)

@@ -11,4 +11,7 @@ public enum AppErrorKind
 
 /// <summary>Something that was expected to be possible went wrong. The message is for the user.</summary>
 /// <param name="Code">The SQLite error number, for the log. It is never shown.</param>
-public sealed record AppError(AppErrorKind Kind, string Message, int? Code = null);
+/// <param name="MustClose">
+/// True if the app must show the message and close, saving nothing more (DEC-37).
+/// </param>
+public sealed record AppError(AppErrorKind Kind, string Message, int? Code = null, bool MustClose = false);

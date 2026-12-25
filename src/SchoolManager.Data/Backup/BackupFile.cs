@@ -12,6 +12,7 @@ public enum BackupProblem
     Damaged,
     CouldNotRead,
     CouldNotRestore,
+    NotPutBack,
 }
 
 /// <summary>A backup problem the user can be told about. It carries only the plain message, never a path.</summary>
@@ -26,6 +27,8 @@ public sealed class BackupException(BackupProblem problem) : Exception(MessageFo
         BackupProblem.Damaged => "This backup is damaged and cannot be used. Your current data has not changed.",
         BackupProblem.CouldNotRead => "The backup file could not be read. Check that the disk is connected, then try again.",
         BackupProblem.CouldNotRestore => "The backup could not be restored. Your current data has not changed.",
+        BackupProblem.NotPutBack => "The last restore did not finish, and your earlier data could not be put back yet. "
+            + "Do not delete any files. Restart the PC and open School Manager again. If this keeps happening, ask for help.",
         _ => throw new ArgumentOutOfRangeException(nameof(problem)),
     };
 }
@@ -131,6 +134,7 @@ internal static class BackupFile
         stream.Write(Encoding.UTF8.GetBytes(text));
     }
 
+    // The zip library does not compare a file's checksum when it reads, so it is done here (BUG-056).
     private static string Text(ZipArchive zip, string name)
     {
         var entry = zip.GetEntry(name);
@@ -140,7 +144,29 @@ internal static class BackupFile
             throw Damaged();
         }
 
-        using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-        return reader.ReadToEnd();
+        using var stream = entry.Open();
+        using var bytes = new MemoryStream();
+        stream.CopyTo(bytes);
+        var read = bytes.ToArray();
+
+        return Crc32(read) == entry.Crc32 ? Encoding.UTF8.GetString(read) : throw Damaged();
+    }
+
+    // The checksum that zip files use.
+    private static uint Crc32(ReadOnlySpan<byte> bytes)
+    {
+        var crc = uint.MaxValue;
+
+        foreach (var value in bytes)
+        {
+            crc ^= value;
+
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1)));
+            }
+        }
+
+        return ~crc;
     }
 }

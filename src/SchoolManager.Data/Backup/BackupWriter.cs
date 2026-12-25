@@ -18,6 +18,8 @@ public sealed class BackupWriter(
     IClock clock,
     Func<string, long?>? freeSpace = null)
 {
+    private const string WorkingName = ".backup-";
+
     /// <summary>
     /// Makes a backup of the open database and records the attempt in <c>backup_log</c>, whether it
     /// worked or not. The connection must not be inside a transaction.
@@ -106,6 +108,7 @@ public sealed class BackupWriter(
     private BackupInfo Make(SqliteConnection source, BackupKind kind, string folder)
     {
         Directory.CreateDirectory(folder);
+        RemoveLeftOvers(folder);
 
         var size = source.ExecuteScalar<long>("PRAGMA page_count;") * source.ExecuteScalar<long>("PRAGMA page_size;");
 
@@ -117,7 +120,7 @@ public sealed class BackupWriter(
         var copies = keys.ReadProtectedCopies();
 
         // Every working file is made inside the final folder, so it keeps its permissions (DEC-17).
-        var work = Path.Combine(folder, $".backup-{Guid.NewGuid():N}");
+        var work = Path.Combine(folder, $"{WorkingName}{Guid.NewGuid():N}");
         var clean = work + ".db";
         var zip = work + ".tmp";
         var check = work + ".check";
@@ -149,6 +152,17 @@ public sealed class BackupWriter(
         }
     }
 
+    // A backup cut off by a power cut leaves working files as large as the data (BUG-060). Only old
+    // ones go, so that a backup being made at this moment keeps its own.
+    private void RemoveLeftOvers(string folder)
+    {
+        var dayAgo = clock.UtcNow.UtcDateTime.AddDays(-1);
+
+        Remove(Directory.GetFiles(folder, WorkingName + "*")
+            .Where(file => File.GetLastWriteTimeUtc(file) < dayAgo)
+            .ToArray());
+    }
+
     // Read back from the disk, the backup must hold what was meant and its database must open.
     private void Verify(string zip, string check, KeyCopies copies, BackupAbout about)
     {
@@ -167,7 +181,8 @@ public sealed class BackupWriter(
 
     internal static void CheckWhole(SqliteConnection connection)
     {
-        if (connection.Query<string>("PRAGMA integrity_check;").ToArray() is not ["ok"])
+        if (connection.Query<string>("PRAGMA integrity_check;").ToArray() is not ["ok"]
+            || connection.Query("PRAGMA foreign_key_check;").Any())
         {
             throw new DatabaseException(DatabaseProblem.Damaged);
         }
