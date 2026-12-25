@@ -145,6 +145,13 @@ public sealed class DiscountRepositoryTests : FeeTests
 
         _pc.Execute("UPDATE charge_adjustment SET reversed_at = created_at, reversed_by = 1 WHERE charge_id <> 9000;");
         Assert.Equal(Money.FromRupees(90), (await Form(student)).Limit.Used);
+
+        // A fee without a school year of its own counts in the year in which it was given.
+        _pc.Execute("UPDATE charge SET enrolment_id = NULL WHERE id = 9000;");
+        Assert.Equal(Money.FromRupees(90), (await Form(student)).Limit.Used);
+        _pc.Execute("UPDATE charge_adjustment SET created_at = '2024-06-01T09:00:00Z' WHERE charge_id = 9000;");
+        _pc.Execute($"INSERT INTO academic_year (id, label, start_date, end_date, is_current, created_at, created_by) VALUES (90, '2024-25', '2024-04-01', '2025-03-31', 0, {By});");
+        Assert.Equal(Money.Zero, (await Form(student)).Limit.Used);
     }
 
     // TEST-072. The oldest leaves on 5 December, when December is not due yet.

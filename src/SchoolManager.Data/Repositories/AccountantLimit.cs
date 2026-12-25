@@ -49,10 +49,13 @@ internal static class AccountantLimit
             JOIN charge_adjustment a ON a.charge_id = c.id
             JOIN app_user u ON u.id = a.approved_by
             LEFT JOIN concession g ON g.id = a.concession_id
-            JOIN enrolment e ON e.id = CASE c.source
+            LEFT JOIN enrolment e ON e.id = CASE c.source
                 WHEN 'PREVIOUS_DUES' THEN g.enrolment_id ELSE coalesce(c.enrolment_id, g.enrolment_id) END
             WHERE c.student_id = @studentId AND a.reversed_at IS NULL AND u.role = 'ACCOUNTANT'
-              AND e.academic_year_id = coalesce(
+              AND coalesce(
+                e.academic_year_id,
+                (SELECT id FROM academic_year WHERE date(a.created_at, 'localtime') BETWEEN start_date AND end_date),
+                (SELECT id FROM academic_year WHERE is_current = 1)) = coalesce(
                 (SELECT f.academic_year_id FROM charge o JOIN enrolment f ON f.id = o.enrolment_id
                  WHERE o.id = @charge AND o.source <> 'PREVIOUS_DUES'),
                 (SELECT id FROM academic_year WHERE is_current = 1));
