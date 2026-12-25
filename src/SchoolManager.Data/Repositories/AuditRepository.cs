@@ -143,17 +143,17 @@ internal sealed partial class AuditRepository(UnitOfWork unit, IClock clock) : I
         }
     }
 
-    // Passwords, PINs, codes and keys, by name. "udise_code" and the "key" of a setting are not secrets.
+    // RULE-42: passwords, PINs, codes and keys, by name. Any name with the word key, code or passcode
+    // goes, except these four (DEC-34). A name nobody thought of is then hidden, not kept for ever.
+    private static readonly string[] SafeNames = ["key", "udise_code", "adapter_code", "sort_key"];
+
     private static bool IsSecret(string name)
     {
         var words = Word().Matches(name).Select(match => match.Value.ToLowerInvariant()).ToArray();
-        var whole = string.Concat(words);
 
-        return words.Any(word => word is "password" or "passwords" or "pin" or "pins" or "hash" or "secret")
-            || whole is "code" or "codes" or "keys"
-            || (words.Any(word => word is "code" or "codes") && words.Any(word => word is "recovery" or "reset"))
-            || (words.Any(word => word is "key" or "keys")
-                && words.Any(word => word is "recovery" or "data" or "licence" or "license" or "private" or "backup"));
+        return !SafeNames.Contains(string.Join('_', words), StringComparer.Ordinal)
+            && words.Any(word => word is "password" or "passwords" or "pin" or "pins" or "hash" or "secret"
+                or "key" or "keys" or "code" or "codes" or "passcode" or "passcodes");
     }
 
     // The words of password_hash, PinHash or RecoveryKey.
