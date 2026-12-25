@@ -271,6 +271,115 @@ public sealed class SetupTests : IDisposable
         Assert.False(File.Exists(HalfMade + "-wal"));
     }
 
+    // BUG-167: the power goes a second time, just when the half-made data is cleared. A folder in place
+    // of one of its files stops the clearing there.
+    [Fact]
+    public async Task A_second_power_cut_in_step_1_starts_it_again_too()
+    {
+        await StartedSchool();
+        _data.Dispose();
+        File.Move(DatabasePath, HalfMade);
+        Directory.CreateDirectory(HalfMade + "-wal");
+        Assert.Equal(StartState.Ready, Restart());
+
+        Assert.False((await Licence()).IsSuccess);
+        Assert.Equal(StartState.Ready, Restart());
+        Assert.True(_data.IsNewPc());
+
+        Directory.Delete(HalfMade + "-wal");
+        await StartedSchool();
+        Assert.Equal(SetupStep.School, Progress.Next);
+    }
+
+    // TEST-250 (DEC-76): the password was forgotten before there was a reset code.
+    [Fact]
+    public async Task Before_step_5_is_done_setup_can_be_started_again()
+    {
+        await SchoolWithPrincipal();
+        Assert.Equal(StartState.Ready, Restart());
+        Assert.True(_data.MayStartAgain().Value);
+
+        Assert.True((await new StartSetupAgainAction(_data).RunAsync()).IsSuccess);
+        Assert.Empty(AllFiles());
+        Assert.True(_data.IsNewPc());
+        Assert.Equal(StartState.Ready, Restart());
+
+        await StartedSchool();
+        Assert.Equal((SetupStep.School, false), (Progress.Next, Progress.HasPrincipal));
+        Assert.Equal(0, Read<int>("SELECT count(*) FROM academic_year;"));
+    }
+
+    // The power goes while the old data is removed: the PC is new at every moment.
+    [Fact]
+    public async Task Starting_again_is_safe_from_a_power_cut()
+    {
+        await SchoolWithPrincipal();
+        Directory.CreateDirectory(HalfMade + "-wal");
+
+        Assert.True((await new StartSetupAgainAction(_data).RunAsync()).IsSuccess);
+        Assert.NotEmpty(Directory.GetFiles(KeysFolder));
+        Assert.Equal(StartState.Ready, Restart());
+        Assert.True(_data.IsNewPc());
+
+        Directory.Delete(HalfMade + "-wal");
+        await StartedSchool();
+        Assert.False(Progress.HasPrincipal);
+    }
+
+    [Theory]
+    [InlineData("step 5")]
+    [InlineData("password.json")]
+    [InlineData("recovery.json")]
+    [InlineData("student")]
+    [InlineData("fee_plan")]
+    [InlineData("no setup")]
+    public async Task With_something_to_lose_setup_is_not_started_again(string there)
+    {
+        var user = await SchoolWithPrincipal();
+
+        switch (there)
+        {
+            case "step 5":
+                Assert.True((await Safety(user)).Saved.IsSuccess);
+                File.Delete(Path.Combine(KeysFolder, "password.json"));
+                File.Delete(Path.Combine(KeysFolder, "recovery.json"));
+                break;
+            case "student":
+                AddStudent();
+                break;
+            case "fee_plan":
+                AddFeePlan();
+                break;
+            case "no setup":
+                Execute("UPDATE school_profile SET setup_completed_at = '2027-01-10T09:00:00Z';");
+                break;
+            default:
+                File.WriteAllText(Path.Combine(KeysFolder, there), "{}");
+                break;
+        }
+
+        Assert.Equal(StartState.Ready, Restart());
+        var before = AllFiles();
+
+        Assert.False(_data.MayStartAgain().Value);
+        Assert.Equal(StartSetupAgainAction.TooLate, (await new StartSetupAgainAction(_data).RunAsync()).Error!.Message);
+        Assert.Equal(before, AllFiles());
+        Assert.Equal(StartState.Ready, Restart());
+        Assert.True(Progress.HasPrincipal);
+    }
+
+    // Every file of the school with its content.
+    private List<string> AllFiles() => Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Order()
+        .Select(file => $"{file} {Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)))}").ToList();
+
+    private void AddStudent() => Execute(
+        "INSERT INTO student (admission_no, full_name, search_text, date_of_birth, gender, admission_date, created_at, created_by) "
+        + "VALUES ('1', 'Test Student', 'test student', '2018-01-01', 'OTHER', '2026-04-01', '2027-01-10T09:00:00Z', 1);");
+
+    private void AddFeePlan() => Execute(
+        "INSERT INTO fee_plan (academic_year_id, class_level_id, fee_head_id, frequency, created_at, created_by) "
+        + "SELECT y.id, c.id, h.id, 'MONTHLY', '2027-01-10T09:00:00Z', 1 FROM academic_year y, class_level c, fee_head h LIMIT 1;");
+
     // DEC-33: with a key on the PC, missing or empty data is lost data and never a new school.
     [Theory]
     [InlineData(false, false)]
@@ -380,12 +489,25 @@ public sealed class SetupTests : IDisposable
         Assert.Equal((new DateOnly(2026, 4, 1), new DateOnly(year, month, 1)), (months[0], months[^1]));
     }
 
-    [Fact]
-    public async Task A_year_in_use_keeps_its_start()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_year_in_use_keeps_its_start(bool byStudent)
     {
         await SchoolWithPrincipal();
-        Execute("INSERT INTO fee_plan (academic_year_id, class_level_id, fee_head_id, frequency, created_at, created_by) "
-            + "SELECT y.id, c.id, h.id, 'MONTHLY', '2027-01-10T09:00:00Z', 1 FROM academic_year y, class_level c, fee_head h LIMIT 1;");
+
+        if (byStudent)
+        {
+            AddStudent();
+            Execute("INSERT INTO class_section (academic_year_id, class_level_id, name, created_at, created_by) "
+                + "SELECT y.id, c.id, 'A', '2027-01-10T09:00:00Z', 1 FROM academic_year y, class_level c LIMIT 1;");
+            Execute("INSERT INTO enrolment (student_id, academic_year_id, class_section_id, joined_on, created_at, created_by) "
+                + "SELECT s.id, y.id, c.id, '2026-04-01', '2027-01-10T09:00:00Z', 1 FROM student s, academic_year y, class_section c;");
+        }
+        else
+        {
+            AddFeePlan();
+        }
 
         Assert.Equal(AppErrorKind.Rule, (await Years(month: 6, from: new(2026, 6, 1))).Error!.Kind);
         Assert.Equal(4, Read<int>("SELECT academic_start_month FROM school_profile;"));
@@ -514,6 +636,50 @@ public sealed class SetupTests : IDisposable
 
         (string, string) Shared() =>
             (File.ReadAllText(Path.Combine(folder, "password.json")), File.ReadAllText(Path.Combine(folder, "recovery.json")));
+    }
+
+    // The same when there were none before: a school in step 5.
+    [Fact]
+    public void The_first_key_copies_are_removed_if_the_data_cannot_be_saved()
+    {
+        using var key = DataKey.Create();
+
+        Assert.Throws<InvalidOperationException>(() => Keys.ReplaceSharedCopies(
+            key, BackupPassword, RecoveryKey.Create(), () =>
+            {
+                Assert.Equal(2, Directory.GetFiles(KeysFolder).Length);
+                throw new InvalidOperationException();
+            }));
+
+        Assert.Empty(Directory.GetFiles(KeysFolder));
+    }
+
+    [Theory]
+    [InlineData(Role.Admin)]
+    [InlineData(Role.Accountant)]
+    [InlineData(Role.AdmissionClerk)]
+    [InlineData(Role.Receptionist)]
+    [InlineData(Role.Teacher)]
+    public async Task Only_the_principal_goes_on_with_setup(Role role)
+    {
+        var user = await SchoolWithPrincipal();
+        var other = user with { Role = role };
+        var codes = SafetyAction.Make(user).Value;
+        await SafetyAction.PrintAsync(School, codes, "Printer");
+        var rows = Read<int>("SELECT count(*) FROM audit_log;");
+
+        foreach (var refused in new[]
+        {
+            await Record(other, SetupStep.Classes),
+            await new SaveYearsAction(Store, _clock).RunAsync(other, new SchoolYears(4, new(2026, 12, 1))),
+            await SafetyAction.SaveAsync(other, codes, codes.RecoveryKey[^7..], BackupPassword, Backups),
+        })
+        {
+            Assert.Equal(AppErrorKind.Permission, refused.Error?.Kind);
+        }
+
+        Assert.Equal(rows, Read<int>("SELECT count(*) FROM audit_log;"));
+        Assert.False(File.Exists(Path.Combine(KeysFolder, "password.json")));
     }
 
     [Fact]

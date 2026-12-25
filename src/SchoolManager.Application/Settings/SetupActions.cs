@@ -60,6 +60,16 @@ public interface INewSchool
     Result Create(string schoolName, string licenceKey);
 }
 
+/// <summary>A school whose setup has not come past step 5.</summary>
+public interface IUnfinishedSetup
+{
+    /// <summary>True only while nothing worth keeping was saved, and no printed code can help (DEC-76).</summary>
+    Result<bool> MayStartAgain();
+
+    /// <summary>Asks <see cref="MayStartAgain"/> again, then removes the school. The PC is new afterwards.</summary>
+    Result StartAgain();
+}
+
 public interface ILicenceStore
 {
     Result<(string SchoolName, string? Key)> ReadLicence();
@@ -112,6 +122,17 @@ public sealed class StartSchoolAction(INewSchool pc, string publicKey = LicenceK
             ? Result.Failure(problem)
             : await Task.Run(() => pc.Create(name, SaveLicenceAction.Plain(licenceKey)));
     }
+}
+
+/// <summary>For a principal who forgot the password before step 5 was finished (DEC-76).</summary>
+public sealed class StartSetupAgainAction(IUnfinishedSetup pc) : IAction
+{
+    public const string TooLate = "Setup cannot be started again now. The school's data was not changed.";
+
+    // Nobody can log in. What allows it is that there is nothing to lose yet.
+    public static Permission Permission => new(Area.Settings, Verb.Edit);
+
+    public Task<Result> RunAsync() => Task.Run(pc.StartAgain);
 }
 
 public sealed class ReadLicenceAction(ILicenceStore store, string publicKey = LicenceKey.AppPublicKey) : IAction

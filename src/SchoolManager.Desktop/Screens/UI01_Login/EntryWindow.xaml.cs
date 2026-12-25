@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
+using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Common;
@@ -10,6 +11,9 @@ namespace SchoolManager.Desktop.Screens.UI01_Login;
 /// <summary>The card shown before any page: unlock, login, first login and forgot password.</summary>
 public partial class EntryWindow : Window
 {
+    private Func<Task<Result>>? _startAgain;
+    private bool _starting;
+
     private EntryWindow()
     {
         InitializeComponent();
@@ -21,13 +25,21 @@ public partial class EntryWindow : Window
 
     public UnlockReport? Unlocked { get; private set; }
 
+    /// <summary>The unfinished school was removed, so setup begins at step 1.</summary>
+    public bool StartedAgain { get; private set; }
+
+    /// <summary>Asked before that. Screen checks answer here.</summary>
+    public Func<bool>? AskToStartAgain { get; set; }
+
     /// <summary>What is on the card.</summary>
     public object? View => Card.Content;
 
     /// <param name="print">Prints the new reset code. True if it was sent to a printer.</param>
-    public static EntryWindow ForLogin(LoginService login, RecoveryCodeService codes, Func<string, string, bool> print)
+    /// <param name="startAgain">Removes the unfinished school. Null if that may not be offered.</param>
+    public static EntryWindow ForLogin(
+        LoginService login, RecoveryCodeService codes, Func<string, string, bool> print, Func<Task<Result>>? startAgain = null)
     {
-        var window = new EntryWindow();
+        var window = new EntryWindow { _startAgain = startAgain };
         var school = login.SchoolName();
 
         if (school.Length > 0)
@@ -56,6 +68,7 @@ public partial class EntryWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
+        e.Cancel |= _starting;
 
         if (!e.Cancel && Card.Content is ForgotView { MayLeave: false })
         {
@@ -66,7 +79,8 @@ public partial class EntryWindow : Window
 
     private void ShowLogin(LoginService login, RecoveryCodeService codes, Func<string, string, bool> print)
     {
-        var view = new LoginView(login);
+        var view = new LoginView(login) { OffersStartAgain = _startAgain is not null };
+        view.StartAgainAsked += async (_, _) => await StartAgainAsync(view);
         view.LoggedIn += (_, session) =>
         {
             if (session.Notice is not { } notice)
@@ -93,6 +107,34 @@ public partial class EntryWindow : Window
             Card.Content = forgot;
         };
         Card.Content = view;
+    }
+
+    private async Task StartAgainAsync(LoginView view)
+    {
+        if (!(AskToStartAgain?.Invoke() ?? ConfirmBox.Ask(
+            this, "Start setup again?",
+            "This removes the school's details and the login you made. Nothing else has been saved.",
+            "Start again", "Keep them")))
+        {
+            return;
+        }
+
+        view.Trouble = string.Empty;
+        view.IsEnabled = false;
+        _starting = true;
+        var done = await _startAgain!();
+        _starting = false;
+        view.IsEnabled = true;
+
+        if (done.IsSuccess)
+        {
+            StartedAgain = true;
+            Close();
+            return;
+        }
+
+        view.Trouble = done.Error!.Message;
+        KeyboardPlace.Return(view.StartAgain, view.StartAgain);
     }
 
     private void GoOn(LoginService login, Session session)
