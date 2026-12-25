@@ -31,9 +31,6 @@ public sealed class GalleryTests
             // main window, 5 of classes and subjects, 9 of login and lock, 14 of backups, 6 of the fee setup
             // and 3 of auto-fill.
             Assert.Equal(76, Directory.GetFiles(folder, "*.png").Length);
-            var pictures = Directory.GetFiles(folder, "auto-fill-*.png")
-                .Select(file => $"PIC {Path.GetFileNameWithoutExtension(file)} {Convert.ToBase64String(File.ReadAllBytes(file))} END");
-            Assert.Fail("\n" + string.Join("\n", pictures));
         }
         finally
         {
