@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Printing.Common;
 using SchoolManager.Printing.Receipts;
 using Xunit;
@@ -108,6 +109,47 @@ public sealed class ReceiptTests
             Assert.True(Different("a4-" + Name, Picture(new ReceiptA4(receipt))) > 20);
             Assert.True(Different("80mm-" + Name, Picture(new ReceiptThermal(receipt))) > 20);
         });
+    }
+
+    // BUG-181: the layout chosen for this PC, on the printer chosen for it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_receipt_goes_to_the_printer_in_the_chosen_layout_and_a_second_print_says_DUPLICATE(bool duplicate)
+    {
+        var printing = new Printing();
+        var paper = new ReceiptPrinter(printing);
+        var logo = Logo(colour: false);
+
+        var a4 = paper.Print(new(Plain, logo, duplicate), ReceiptLayout.A4, "Office");
+        var thermal = paper.Print(new(Plain, logo, duplicate), ReceiptLayout.Thermal, "Counter");
+
+        Assert.Equal([new TestPrint(true, "A4 on Office"), new TestPrint(false, "80mm on Counter")], [a4, thermal]);
+        Assert.Equal(duplicate, PdfText.Read(Assert.Single(printing.Documents).GeneratePdf()).Contains("DUPLICATE", StringComparison.Ordinal));
+        var strip = Assert.Single(printing.Strips).ToPng(203);
+        Assert.Equal(new ReceiptThermal(new(Plain, logo, duplicate)).Draw().ToPng(203), strip);
+        Assert.NotEqual(new ReceiptThermal(new(Plain, logo, !duplicate)).Draw().ToPng(203), strip);
+    }
+
+    private sealed class Printing : IPrinterService
+    {
+        public List<IDocument> Documents { get; } = [];
+
+        public List<BlackWhite> Strips { get; } = [];
+
+        public IReadOnlyList<string> Printers() => throw new NotSupportedException();
+
+        public PrintResult Print(IDocument document, string printer)
+        {
+            Documents.Add(document);
+            return new(true, $"A4 on {printer}", []);
+        }
+
+        public PrintResult PrintStrip(BlackWhite picture, string printer)
+        {
+            Strips.Add(picture);
+            return new(false, $"80mm on {printer}", []);
+        }
     }
 
     // TEST-087

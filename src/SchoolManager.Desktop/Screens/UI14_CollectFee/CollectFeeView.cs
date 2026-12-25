@@ -24,6 +24,8 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     public const string NotPrinted = "Receipt saved, but it did not print.";
     public const string Printed = "The receipt was sent to the printer.";
     public const string NoDate = "Choose the date of the receipt.";
+    public const string NoStudent = "Choose the student first.";
+    public const string DateOpen = "Press Use this date or Cancel first.";
 
     private const double LabelWidth = 100;
     private const double RowGap = 8;
@@ -106,6 +108,11 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _student = new StudentPicker(parts.Queries, user);
         _student.Taken += (_, payer) => Choose(payer);
         _student.NextAsked += (_, _) => _amount.Focus();
+        _student.Edited += (_, _) =>
+        {
+            ShowButtons();
+            ShowMessage();
+        };
         _fill = FormParts.Button("Fill", "SecondButton", () => _amount.Amount = Most());
         _fill.Name = "Fill";
         _reference.Name = "Reference";
@@ -194,6 +201,11 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     private PaymentMode Mode => (PaymentMode)_paidBy.SelectedIndex;
 
     private string? ReferenceText => Mode == PaymentMode.Cash ? null : _reference.Text;
+
+    /// <summary>What was begun on the page and would not be on the receipt. Nothing is saved before it is finished.</summary>
+    private string Unfinished => !_student.IsSettled ? NoStudent
+        : _datePanel.Visibility == Visibility.Visible ? DateOpen
+        : string.Empty;
 
     private bool MayApprove => RolePermissions.For(_user.Role, CollectFeeAction.Special) == Grant.Yes;
 
@@ -391,8 +403,8 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
         var read = await new ReadProfileAction(_parts.Queries).RunAsync(_user, id, quick: true);
 
-        // The user may have been faster.
-        if (_payer is not null)
+        // The user may have been faster, or be typing another name.
+        if (_payer is not null || !_student.IsSettled)
         {
             return;
         }
@@ -594,7 +606,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _day.Text = IndianFormat.Date(On);
         _amount.IsEnabled = _paidBy.IsEnabled = _change.IsEnabled = _payer is not null;
         _fill.IsEnabled = Most() > Money.Zero;
-        _save.IsEnabled = !_busy && _payer is not null && !_clockWrong && _refusal.Length == 0
+        _save.IsEnabled = !_busy && _payer is not null && !_clockWrong && _refusal.Length == 0 && Unfinished.Length == 0
             && _amount.Amount is { } amount && amount > Money.Zero;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -604,7 +616,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _message.Text = _clockWrong ? (_notice.Length > 0 ? _notice : StartupCheck.ClockWrong)
             : _refusal.Length > 0 ? _refusal
             : _amount.InputError.Length > 0 ? _amount.InputError
-            : _notice;
+            : _notice.Length > 0 ? _notice
+            : _payer is not null && _amount.Text.Length > 0 ? Unfinished
+            : string.Empty;
         _clockRight.Visibility = _clockWrong ? Visibility.Visible : Visibility.Collapsed;
         FieldLabel.SetHasError(_amount, !_clockWrong && (_refusal.Length > 0 || _amount.InputError.Length > 0));
         AutomationProperties.SetHelpText(_amount, _message.Text);
@@ -618,6 +632,8 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _newDate.DisplayDateEnd = _parts.Clock.Today.ToDateTime(TimeOnly.MinValue);
         _dateReason.Text = _dateApproval?.Reason ?? string.Empty;
         _datePanel.Visibility = Visibility.Visible;
+        ShowButtons();
+        ShowMessage();
         _datePanel.UpdateLayout();
         _newDate.Focus();
     }
@@ -638,6 +654,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         }
 
         _datePanel.Visibility = Visibility.Collapsed;
+        ShowButtons();
         ForgetNotice();
         next?.Focus();
     }
@@ -738,6 +755,12 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
             return;
         }
 
+        if (Unfinished.Length > 0)
+        {
+            ShowMessage();
+            return;
+        }
+
         if (!_amount.Check() || _amount.Amount is null)
         {
             ShowMessage();
@@ -745,8 +768,10 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
             return;
         }
 
-        // The boxes are off while the app saves (DEC-52). A second press does nothing.
+        // The boxes are off while the app saves (DEC-52). A second press does nothing. The list of
+        // students is closed too, so nobody else can be taken meanwhile.
         _busy = true;
+        _student.Show(payer);
         var was = Window.GetWindow(this) is { } window && FocusManager.GetFocusedElement(window) is FrameworkElement focused
             && (focused == _save || _card.IsAncestorOf(focused))
                 ? focused
@@ -754,6 +779,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _card.IsEnabled = false;
         ShowButtons();
         SavedReceipt? saved = null;
+        IReadOnlyList<PaymentLine> lines = [];
 
         try
         {
@@ -773,6 +799,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
                 if (result.IsSuccess)
                 {
                     saved = result.Value;
+                    lines = shown.Lines;
                 }
                 else
                 {
@@ -789,7 +816,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
         if (saved is not null)
         {
-            Finish(saved, payer);
+            Finish(saved, payer, lines);
             await PrintAsync(was ?? _save);
         }
         else if (_datePanel.IsVisible)
@@ -828,7 +855,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         ShowMessage();
     }
 
-    private void Finish(SavedReceipt saved, Payer payer)
+    private void Finish(SavedReceipt saved, Payer payer, IReadOnlyList<PaymentLine> lines)
     {
         _saved = saved;
         _wasPrinted = false;
@@ -849,7 +876,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _left.Content = card;
         _left.ScrollToTop();
         _receipt.Show(
-            print.School.Name, saved.Number, print.Date, payer, _shown!.Lines, total, new Money(print.BalancePaise), print.PaidBy, print.Reference);
+            print.School.Name, saved.Number, print.Date, payer, lines, total, new Money(print.BalancePaise), print.PaidBy, print.Reference);
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 

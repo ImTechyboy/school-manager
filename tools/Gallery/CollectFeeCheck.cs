@@ -38,6 +38,8 @@ internal static partial class StudentsCheck
         problems.AddRange(WhoOwes(themes, folder));
         problems.AddRange(Refusals(themes));
         problems.AddRange(OtherDate(themes, folder));
+        problems.AddRange(HalfTypedName(themes));
+        problems.AddRange(HalfChosenDate(themes));
         problems.AddRange(PickStudent(themes, folder));
         problems.AddRange(CollectButtons(themes));
         return problems;
@@ -614,6 +616,111 @@ internal static partial class StudentsCheck
         if (desk.Saved is not [{ DateApproval: { By.Id: 1, Reason: "Year closed early" } }])
         {
             yield return "The principal's approval of a closed year is not saved";
+        }
+
+        window.Close();
+    }
+
+    // Ctrl+S, and a click that arrives although the button is off.
+    private static void TrySave(ShellWindow window, CollectFeeView view)
+    {
+        window.Shortcut(Key.S, ModifierKeys.Control);
+
+        if (view.MainButton is { } save)
+        {
+            ShellCheck.Click(save);
+        }
+
+        Until(() => view.IsReady);
+    }
+
+    // BUG-177: the money is never saved for the student before while another name is in the box.
+    private static IEnumerable<string> HalfTypedName(ThemeService themes)
+    {
+        var desk = new Desk();
+        var (window, view) = OpenCollect(themes, desk, Role.Accountant, student: 1);
+        var (box, amount) = (Named<TextBox>(view, "StudentBox"), Named<MoneyBox>(view, "AmountReceived"));
+        amount.Text = "4000";
+        Until(() => view.IsReady);
+        box.Focus();
+        box.Text = "ravi";
+        TrySave(window, view);
+
+        if (desk.Tried.Count > 0 || view.MainButton is not { IsEnabled: false } || Message(view) != CollectFeeView.NoStudent)
+        {
+            yield return $"With another name typed, {desk.Tried.Count} receipts are saved";
+            window.Close();
+            yield break;
+        }
+
+        // The list is open, but nobody was taken from it.
+        TrySave(window, view);
+        ShellCheck.Press(box, Key.Escape);
+
+        if (desk.Tried.Count > 0 || !view.MainButton!.IsEnabled || Message(view).Length > 0)
+        {
+            yield return "Esc in the student box does not switch Save on again, or a receipt was saved with the list open";
+        }
+
+        // Enter is pressed, and Ctrl+S before the answer is there.
+        box.Text = "ravi";
+        ShellCheck.Press(box, Key.Enter);
+        TrySave(window, view);
+        Until(() => view.IsReady && box.Text.StartsWith("Ravi", StringComparison.Ordinal));
+
+        if (desk.Tried.Count > 0 || amount.Text.Length > 0)
+        {
+            yield return "Ctrl+S right after Enter saves the money for the student before";
+        }
+
+        // Letters typed after Enter: the answer to the old ones takes nobody.
+        box.Text = "asha";
+        ShellCheck.Press(box, Key.Enter);
+        box.Text = "binu";
+        Until(() => view.IsReady);
+        ShellCheck.Pump();
+
+        if (box.Text != "binu")
+        {
+            yield return $"Enter takes {box.Text} after another name was typed";
+        }
+
+        window.Close();
+    }
+
+    // BUG-179: a date that is chosen but not used yet is never left out without a word.
+    private static IEnumerable<string> HalfChosenDate(ThemeService themes)
+    {
+        var desk = new Desk();
+        var (window, view) = OpenCollect(themes, desk, Role.Principal, student: 3);
+        Named<MoneyBox>(view, "AmountReceived").Text = "100";
+        Until(() => view.IsReady);
+        ShellCheck.Click(Named<Button>(view, "ChangeDate"));
+        Settle(window);
+        Named<DatePicker>(view, "NewDate").SelectedDate = new DateTime(2026, 12, 20);
+        Named<TextBox>(view, "DateReason").Text = "Paid on Sunday";
+        TrySave(window, view);
+
+        if (desk.Tried.Count > 0 || view.MainButton is not { IsEnabled: false } || Message(view) != CollectFeeView.DateOpen)
+        {
+            yield return $"With a date half chosen, {desk.Tried.Count} receipts are saved";
+            window.Close();
+            yield break;
+        }
+
+        ShellCheck.Click(Named<Button>(view, "CancelDate"));
+
+        if (!view.MainButton!.IsEnabled || Message(view).Length > 0)
+        {
+            yield return "Cancel of the date does not switch Save on again";
+        }
+
+        window.Shortcut(Key.S, ModifierKeys.Control);
+        Until(() => view.Saved is not null && view.IsReady);
+
+        if (desk.Saved is not [{ Payment.StudentId: 3 } fee] || fee.Payment.On != Today || fee.DateApproval is not null)
+        {
+            yield return "After Cancel the receipt is not saved with the date of today";
         }
 
         window.Close();

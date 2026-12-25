@@ -57,8 +57,11 @@ public sealed class StudentPicker
         {
             if (!_filling)
             {
+                // An answer to the old letters, or an Enter that waits for it, no longer counts.
+                _asked++;
                 _typing.Stop();
                 _typing.Start();
+                Edited?.Invoke(this, EventArgs.Empty);
             }
         };
         Box.PreviewKeyDown += OnKey;
@@ -85,6 +88,12 @@ public sealed class StudentPicker
     /// <summary>The box holds what the page shows, and nothing is being looked for.</summary>
     public bool IsReady => !_typing.IsEnabled && _search.IsCompleted;
 
+    /// <summary>The box names the chosen student, and nobody else is being typed or looked for.</summary>
+    public bool IsSettled => Box.Text == (Chosen?.ToString() ?? string.Empty);
+
+    /// <summary>What is in the box changed, so <see cref="IsSettled"/> may have changed too.</summary>
+    public event EventHandler? Edited;
+
     /// <summary>A student was taken from the list.</summary>
     public event EventHandler<Payer>? Taken;
 
@@ -108,6 +117,7 @@ public sealed class StudentPicker
         Box.Text = Chosen?.ToString() ?? string.Empty;
         _filling = false;
         AutomationProperties.SetHelpText(Box, string.Empty);
+        Edited?.Invoke(this, EventArgs.Empty);
     }
 
     private void Search()
