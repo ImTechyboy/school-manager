@@ -44,6 +44,9 @@ public sealed class PrincipalApprovalTests
     [InlineData("anita", "secret-123", " ", PrincipalApproval.NoReason)]
     [InlineData(" ", "secret-123", "Fee waived", PrincipalApproval.WrongLogin)]
     [InlineData("anita", "", "Fee waived", PrincipalApproval.WrongLogin)]
+    // BUG-059: with more than one box empty, the message is about the first.
+    [InlineData(" ", "secret-123", " ", PrincipalApproval.WrongLogin)]
+    [InlineData("anita", "", " ", PrincipalApproval.WrongLogin)]
     public async Task An_empty_box_is_refused_without_counting_a_try(string user, string password, string reason, string message)
     {
         var passwords = new Passwords(Role.Principal);

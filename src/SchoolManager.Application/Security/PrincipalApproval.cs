@@ -27,15 +27,15 @@ public sealed class PrincipalApproval(IPasswordCheck passwords)
     public async Task<Result<Approval>> CheckAsync(
         string username, string password, string reason, CancellationToken cancel = default)
     {
-        if (string.IsNullOrWhiteSpace(reason))
-        {
-            return Refuse(AppErrorKind.Input, NoReason);
-        }
-
-        // An empty box is not a wrong try, so it is not sent on to be counted.
+        // The boxes are looked at from the top. An empty box is not a wrong try, so it is not counted.
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
             return Refuse(AppErrorKind.Input, WrongLogin);
+        }
+
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return Refuse(AppErrorKind.Input, NoReason);
         }
 
         var checkedUser = await passwords.CheckAsync(username.Trim(), password, cancel);

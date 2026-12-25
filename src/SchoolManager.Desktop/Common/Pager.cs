@@ -1,8 +1,8 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using SchoolManager.Application.Common;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Common;
 
@@ -71,7 +71,7 @@ public sealed class Pager : Control
 
         var first = ((rows.Page - 1) * rows.PageSize) + 1;
         var last = Math.Min(rows.Page * rows.PageSize, rows.Count);
-        _count.Text = string.Create(CultureInfo.InvariantCulture, $"{first:N0} to {last:N0} of {rows.Count:N0}");
+        _count.Text = $"{IndianFormat.Count(first)} to {IndianFormat.Count(last)} of {IndianFormat.Count(rows.Count)}";
         _previous.IsEnabled = rows.Page > 1;
         _next.IsEnabled = rows.Page < rows.PageCount;
     }

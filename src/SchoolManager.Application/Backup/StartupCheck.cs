@@ -12,7 +12,16 @@ public enum StartState
     /// <summary>A cut-off restore could not be undone. The app shows the message and closes.</summary>
     RestoreNotPutBack,
 
-    /// <summary>The data could not be opened or checked, so it is not opened for editing.</summary>
+    /// <summary>The data file or its folder is not there. A restore may be offered (DEC-36).</summary>
+    DataMissing,
+
+    /// <summary>The data is damaged, so it is not opened for editing. A restore may be offered.</summary>
+    DataDamaged,
+
+    /// <summary>
+    /// Anything else, such as busy or read-only data. It is not opened for editing, and a restore is
+    /// never offered.
+    /// </summary>
     DataProblem,
 }
 
@@ -59,7 +68,14 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
 
         if (facts is not { IsSuccess: true })
         {
-            return new StartReport(StartState.DataProblem, (check.Error ?? facts!.Error)!.Message, undone.Value, false, null);
+            var state = (check as QuickCheckFailure)?.Fault switch
+            {
+                DataFault.Missing => StartState.DataMissing,
+                DataFault.Damaged => StartState.DataDamaged,
+                _ => StartState.DataProblem,
+            };
+
+            return new StartReport(state, (check.Error ?? facts!.Error)!.Message, undone.Value, false, null);
         }
 
         var now = clock.UtcNow;

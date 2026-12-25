@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 
 namespace SchoolManager.Desktop.Common;
@@ -44,10 +45,17 @@ public partial class ApprovalBox : Window
         Approve.IsEnabled = false;
         Problem.Text = string.Empty;
 
-        // Checking a password takes a while on purpose, so it is kept off the screen's thread.
-        var result = await Task.Run(() => _approval.CheckAsync(username, password, reason));
+        Result<Approval> result;
 
-        Approve.IsEnabled = true;
+        try
+        {
+            // Checking a password takes a while on purpose, so it is kept off the screen's thread.
+            result = await Task.Run(() => _approval.CheckAsync(username, password, reason));
+        }
+        finally
+        {
+            Approve.IsEnabled = true;
+        }
 
         if (result.IsSuccess)
         {
@@ -57,14 +65,23 @@ public partial class ApprovalBox : Window
 
         Problem.Text = result.Error!.Message;
 
-        if (result.Error.Message != PrincipalApproval.NoReason)
+        // The first wrong box gets the cursor (UI_GUIDE.md section 6).
+        if (string.IsNullOrWhiteSpace(username))
         {
-            Password.Clear();
+            Username.Focus();
+        }
+        else if (password.Length == 0)
+        {
             Password.Focus();
+        }
+        else if (result.Error.Message == PrincipalApproval.NoReason)
+        {
+            Reason.Focus();
         }
         else
         {
-            Reason.Focus();
+            Password.Clear();
+            Password.Focus();
         }
 
         return false;
@@ -85,6 +102,14 @@ public partial class ApprovalBox : Window
         if (e.Key == Key.Enter && e.OriginalSource is TextBox or PasswordBox)
         {
             e.Handled = true;
+
+            // Cancel stands before Approve, but the last box leads to Approve.
+            if (e.OriginalSource == Reason)
+            {
+                Approve.Focus();
+                return;
+            }
+
             ((UIElement)e.OriginalSource).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
         }
     }

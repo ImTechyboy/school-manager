@@ -14,6 +14,8 @@ namespace SchoolManager.Desktop.Common;
 /// The table of a list (UI_GUIDE.md section 6). Only the rows in view are drawn. A heading sorts the
 /// whole list, and a total row under the table shows the money totals of all pages. A column may hold
 /// buttons: Tab goes through those of the row in use, and Enter presses the one with the cursor.
+/// The headings are one Tab stop before the rows: Left and Right move between them, and Enter or
+/// Space sorts (DEC-38).
 /// </summary>
 public sealed class ListTable : DataGrid
 {
@@ -22,6 +24,7 @@ public sealed class ListTable : DataGrid
         new PropertyMetadata(null, (sender, e) => ((ListTable)sender).UseSource((IPagedRows?)e.OldValue)));
 
     private Panel? _totals;
+    private DataGridColumnHeader? _heading;
 
     /// <summary>The user clicked a row, or pressed Enter on it.</summary>
     public event EventHandler<object>? RowOpened;
@@ -62,8 +65,24 @@ public sealed class ListTable : DataGrid
         }
     }
 
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+
+        if (e.NewFocus is DataGridColumnHeader heading)
+        {
+            _heading = heading;
+        }
+    }
+
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
+        if (e.OriginalSource is DataGridColumnHeader heading)
+        {
+            OnHeadingKey(heading, e);
+            return;
+        }
+
         // Enter on a button in a row is the button's, not the row's.
         if (e.Key == Key.Enter && e.OriginalSource is ButtonBase)
         {
@@ -78,12 +97,21 @@ public sealed class ListTable : DataGrid
             return;
         }
 
+        // Up on the first row stays there. Only Tab leads to the headings (BUG-068).
+        if (e.Key == Key.Up && ContainerFromElement(this, (DependencyObject)e.OriginalSource) is DataGridRow first
+            && first.GetIndex() == 0)
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Tab)
         {
             e.Handled = true;
             var backwards = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
 
-            if (!MoveAmongButtons(e.OriginalSource as DependencyObject, backwards))
+            if (!MoveAmongButtons(e.OriginalSource as DependencyObject, backwards)
+                && !(backwards && FocusHeadings()))
             {
                 Leave(backwards);
             }
@@ -106,6 +134,76 @@ public sealed class ListTable : DataGrid
                 return;
             }
         }
+    }
+
+    private void OnHeadingKey(DataGridColumnHeader heading, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter or Key.Space when heading.Column is { } column:
+                OnSorting(new DataGridSortingEventArgs(column));
+                break;
+
+            case Key.Left or Key.Right:
+                var headings = Headings();
+                var next = headings.IndexOf(heading) + (e.Key == Key.Right ? 1 : -1);
+
+                if (next >= 0 && next < headings.Count)
+                {
+                    headings[next].Focus();
+                }
+
+                break;
+
+            case Key.Up or Key.Down:
+                break;
+
+            case Key.Tab:
+                var backwards = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+
+                if (backwards || !FocusRows())
+                {
+                    Leave(backwards);
+                }
+
+                break;
+
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    // The sortable headings, from left to right.
+    private List<DataGridColumnHeader> Headings() =>
+        Below<DataGridColumnHeader>(this)
+            .Where(heading => heading is { Column: not null, Focusable: true, IsVisible: true })
+            .OrderBy(heading => heading.Column.DisplayIndex)
+            .ToList();
+
+    private bool FocusHeadings()
+    {
+        var headings = Headings();
+
+        return headings.Count > 0
+            && (_heading is not null && headings.Contains(_heading) ? _heading : headings[0]).Focus();
+    }
+
+    // To the chosen row, or the first. False when there are no rows.
+    private bool FocusRows()
+    {
+        if (Items.Count == 0)
+        {
+            return false;
+        }
+
+        SelectedItem ??= Items[0];
+        ScrollIntoView(SelectedItem);
+        UpdateLayout();
+
+        return ItemContainerGenerator.ContainerFromItem(SelectedItem) is DataGridRow row
+            && row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     // From a cell, Tab goes to the row's first button, then on to the next. Shift+Tab goes back, and
@@ -143,19 +241,24 @@ public sealed class ListTable : DataGrid
         return next < 0 && row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
-    private static IEnumerable<ButtonBase> Buttons(DependencyObject parent)
+    private static IEnumerable<ButtonBase> Buttons(DependencyObject parent) =>
+        Below<ButtonBase>(parent).Where(button => button is { IsEnabled: true, IsVisible: true, Focusable: true });
+
+    // Everything of one kind inside a part of the screen. What is found is not looked into.
+    private static IEnumerable<T> Below<T>(DependencyObject parent)
+        where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
 
-            if (child is ButtonBase { IsEnabled: true, IsVisible: true, Focusable: true } button)
+            if (child is T found)
             {
-                yield return button;
+                yield return found;
                 continue;
             }
 
-            foreach (var below in Buttons(child))
+            foreach (var below in Below<T>(child))
             {
                 yield return below;
             }
@@ -163,7 +266,7 @@ public sealed class ListTable : DataGrid
     }
 
     // Tab goes to the control before or after the table, never from cell to cell. Up and Down move
-    // inside it. The cells are closed to the keyboard for the one step that leaves.
+    // inside it. The cells and headings are closed to the keyboard for the one step that leaves.
     private void Leave(bool backwards)
     {
         var inside = KeyboardNavigation.GetTabNavigation(this);
