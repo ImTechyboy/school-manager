@@ -12,7 +12,7 @@ namespace SchoolManager.Data.Repositories;
 /// Students, parents, families and enrolments (TBL-07 and TBL-19 to TBL-24). A student is never
 /// deleted, and neither is a parent or a file.
 /// </summary>
-public sealed class StudentRepository(DbConnectionFactory connections, IClock clock) : IStudentStore
+public sealed partial class StudentRepository(DbConnectionFactory connections, IClock clock) : IStudentStore
 {
     private const string NoYear = "The school year is not set up yet.";
     private const string SameSrn = "Another student already has this SRN or APAAR ID.";
@@ -760,7 +760,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
 
     private static Saved? ReadStudent(UnitOfWork unit, long id)
     {
-        var rows = Query<StudentRow>(
+        var rows = Query<SavedRow>(
             unit,
             """
             SELECT admission_no AS AdmissionNo, row_version AS RowVersion, photo_id AS PhotoId,
@@ -887,7 +887,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
     private sealed record Enrolment(
         long Id, long YearId, long SectionId, long ClassId, long? StreamId, string JoinedOn, bool IsNew, string? LeftOn);
 
-    private sealed class StudentRow
+    private sealed class SavedRow
     {
         public string AdmissionNo { get; set; } = "";
         public long RowVersion { get; set; }

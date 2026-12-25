@@ -136,6 +136,24 @@ public interface IPhotoShrinker
     Result<byte[]> Shrink(byte[] photo);
 }
 
+/// <summary>What is said about a wrong box, so that a screen can say it under the right one.</summary>
+public static class StudentMessages
+{
+    public const string NoName = "Enter the student's name.";
+    public const string NoBirthDate = "Enter the date of birth.";
+    public const string FutureBirthDate = "Date of birth cannot be in the future.";
+    public const string NoGender = "Choose the gender.";
+    public const string NoAdmissionDate = "Enter the admission date.";
+    public const string AdmittedBeforeBirth = "The admission date cannot be before the date of birth.";
+    public const string NoParentName = "Enter the parent's name.";
+    public const string WrongPhone = "Enter a 10-digit phone number.";
+    public const string NoParent = "Enter one parent's name and phone number.";
+    public const string NoMainPhone = "The main contact needs a phone number.";
+    public const string NoTitle = "Enter a name for the document.";
+    public const string TooLarge = "This file is larger than 2 MB.";
+    public const string WrongKind = "Only JPG, PNG or PDF files can be added.";
+}
+
 /// <summary>RULE-36 and RULE-44: what must be filled in, and how it is tidied before saving.</summary>
 internal static class StudentRules
 {
@@ -164,12 +182,12 @@ internal static class StudentRules
         };
 
         var missing =
-            tidy.FullName.Length == 0 ? "Enter the student's name."
-            : tidy.DateOfBirth is null ? "Enter the date of birth."
-            : tidy.DateOfBirth > today ? "Date of birth cannot be in the future."
-            : tidy.Gender is null ? "Choose the gender."
-            : tidy.AdmissionDate is null ? "Enter the admission date."
-            : tidy.AdmissionDate < tidy.DateOfBirth ? "The admission date cannot be before the date of birth."
+            tidy.FullName.Length == 0 ? StudentMessages.NoName
+            : tidy.DateOfBirth is null ? StudentMessages.NoBirthDate
+            : tidy.DateOfBirth > today ? StudentMessages.FutureBirthDate
+            : tidy.Gender is null ? StudentMessages.NoGender
+            : tidy.AdmissionDate is null ? StudentMessages.NoAdmissionDate
+            : tidy.AdmissionDate < tidy.DateOfBirth ? StudentMessages.AdmittedBeforeBirth
             : null;
 
         return missing is null ? Result.Success(tidy) : Refuse<StudentDetails>(missing);
@@ -201,14 +219,14 @@ internal static class StudentRules
 
             if (one.Name.Length == 0)
             {
-                return Refuse<IReadOnlyList<ParentDetails>>("Enter the parent's name.");
+                return Refuse<IReadOnlyList<ParentDetails>>(StudentMessages.NoParentName);
             }
 
             if (one.Phone is not null)
             {
                 if (!PhoneNumber.TryDigits(one.Phone, out var digits))
                 {
-                    return Refuse<IReadOnlyList<ParentDetails>>("Enter a 10-digit phone number.");
+                    return Refuse<IReadOnlyList<ParentDetails>>(StudentMessages.WrongPhone);
                 }
 
                 one = one with { Phone = digits };
@@ -221,7 +239,7 @@ internal static class StudentRules
 
         if (complete < 0)
         {
-            return Refuse<IReadOnlyList<ParentDetails>>("Enter one parent's name and phone number.");
+            return Refuse<IReadOnlyList<ParentDetails>>(StudentMessages.NoParent);
         }
 
         var chosen = tidy.FindIndex(parent => parent.IsMain);
@@ -230,7 +248,7 @@ internal static class StudentRules
         // Fee reminders and the unpaid list use this phone (DEC-50).
         if (tidy[main].Phone is null)
         {
-            return Refuse<IReadOnlyList<ParentDetails>>("The main contact needs a phone number.");
+            return Refuse<IReadOnlyList<ParentDetails>>(StudentMessages.NoMainPhone);
         }
 
         return Result.Success<IReadOnlyList<ParentDetails>>(
@@ -246,9 +264,9 @@ internal static class StudentRules
             var title = TextCleaner.Clean(document.Title);
 
             var wrong =
-                title.Length == 0 ? "Enter a name for the document."
-                : document.Content.Length > MaxDocumentBytes ? "This file is larger than 2 MB."
-                : FileKind.MimeType(document.Content) is null ? "Only JPG, PNG or PDF files can be added."
+                title.Length == 0 ? StudentMessages.NoTitle
+                : document.Content.Length > MaxDocumentBytes ? StudentMessages.TooLarge
+                : FileKind.MimeType(document.Content) is null ? StudentMessages.WrongKind
                 : null;
 
             if (wrong is not null)

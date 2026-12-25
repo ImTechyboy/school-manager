@@ -82,6 +82,9 @@ public partial class DiscountDrawer : UserControl, IUnsavedWork
 
     public bool HasUnsavedWork => _busy || ((IUnsavedWork)Side).HasUnsavedWork;
 
+    /// <summary>A save is running, so the drawer must not be closed or used for another student.</summary>
+    public bool IsBusy => _busy;
+
     /// <summary>Shows the principal's approval box. Replaced only by checks.</summary>
     public Func<Approval?> AskPrincipal { get; set; }
 

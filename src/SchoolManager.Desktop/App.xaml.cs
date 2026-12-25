@@ -14,6 +14,7 @@ using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI02_Lock;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
+using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
@@ -388,13 +389,34 @@ public partial class App : System.Windows.Application
             });
 
     // The screens built so far. The others say that they are not built yet.
-    private SettingsPage? Screen(PageId page, CurrentUser user, IClock clock)
+    private FrameworkElement? Screen(PageId page, CurrentUser user, IClock clock)
     {
-        if (page != PageId.Settings || _data?.Database is not { } database)
+        if (_data?.Database is not { } database)
         {
             return null;
         }
 
+        return page switch
+        {
+            PageId.Students => StudentScreen(database, user, clock),
+            PageId.Settings => SettingsScreen(database, user, clock),
+            _ => null,
+        };
+    }
+
+    private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var students = new StudentRepository(database, clock);
+
+        return new StudentsPage(
+            new StudentParts(
+                students, students, students, new ChargeRepository(database, clock),
+                new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(), clock),
+            user);
+    }
+
+    private static SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
         var store = new ClassStore(database, clock);
         var here = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");

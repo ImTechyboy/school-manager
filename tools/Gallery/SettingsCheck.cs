@@ -27,6 +27,7 @@ internal static class SettingsCheck
         problems.AddRange(UsersCheck.Run(themes, folder));
         problems.AddRange(FeeSetupCheck.Run(themes, folder));
         problems.AddRange(AutoFillCheck.Run(themes, folder));
+        problems.AddRange(StudentsCheck.Run(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
