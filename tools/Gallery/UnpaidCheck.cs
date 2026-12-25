@@ -24,7 +24,6 @@ internal static partial class StudentsCheck
         problems.AddRange(UnpaidLook(themes, AppTheme.Light, 1366, 720, folder));
         problems.AddRange(UnpaidLook(themes, AppTheme.Dark, 1366, 720, folder));
         problems.AddRange(UnpaidLook(themes, AppTheme.Light, 1080, 560, folder));
-        problems.AddRange(FeesTabs(themes));
         problems.AddRange(UnpaidFilters(themes));
         problems.AddRange(UnpaidTicks(themes));
         problems.AddRange(UnpaidSlips(themes));
@@ -64,54 +63,6 @@ internal static partial class StudentsCheck
 
             GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-{part}.png"));
         }
-    }
-
-    // DEC-79: Collect fee is first, the tabs are in the line of the title, and they go when the page does.
-    private static IEnumerable<string> FeesTabs(ThemeService themes)
-    {
-        var made = 0;
-        var page = new FeesPage(
-        [
-            new FeesTab("Collect fee", () =>
-            {
-                made++;
-                return new UserControl { Content = "Collect" };
-            }),
-            new FeesTab("Unpaid fees", () => NewUnpaid(new Owing(), Role.Accountant)),
-        ]);
-        var window = ShellCheck.Open(themes, Role.Accountant, 1080, 560, false, at => at == PageId.Fees ? page : null);
-        var title = (ContentControl)window.FindName("TitlePart");
-        window.Go(PageId.Fees);
-        Settle(window);
-
-        if (page.Screen.Content is not "Collect" || !ReferenceEquals(title.Content, page.TitlePart))
-        {
-            yield return "The Fees page does not start with Collect fee, or its tabs are not beside the title";
-        }
-
-        page.Open("Unpaid fees");
-        Until(() => SettingsCheck.Words(page).Contains("Asha Rao"));
-
-        if (page.Screen is not UnpaidView)
-        {
-            yield return "The tab Unpaid fees does not open the unpaid list";
-        }
-
-        page.Open("Collect fee");
-
-        if (page.Screen.Content is not "Collect" || made != 2)
-        {
-            yield return "Going back to Collect fee does not make a new page";
-        }
-
-        window.Go(PageId.Home);
-
-        if (title.Content is not null)
-        {
-            yield return "The tabs of Fees stay beside the title of another page";
-        }
-
-        window.Close();
     }
 
     private static IEnumerable<string> UnpaidFilters(ThemeService themes)

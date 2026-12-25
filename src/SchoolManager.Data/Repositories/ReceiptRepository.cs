@@ -16,7 +16,7 @@ namespace SchoolManager.Data.Repositories;
 /// Receipts and their lines (TBL-33 to TBL-35). One payment is saved in one transaction, so a power cut
 /// leaves all of it or nothing, and two windows can never pay the same fee twice.
 /// </summary>
-public sealed class ReceiptRepository(DbConnectionFactory connections, IClock clock) : IReceiptStore
+public sealed partial class ReceiptRepository(DbConnectionFactory connections, IClock clock) : IReceiptStore
 {
     private const string NoYear = "The school year is not set up yet.";
     private const string NoStudent = "This student was not found.";
