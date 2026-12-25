@@ -33,6 +33,12 @@ public sealed class StudentNamesTests
     [InlineData("098765 43210", "9876543210")]
     [InlineData("+91 098765 43210", "9876543210")]
     [InlineData("9198765432", "9198765432")]
+    [InlineData("919876543210", "9876543210")]
+    [InlineData("91 98765 43210", "9876543210")]
+    [InlineData("98765-43210", "9876543210")]
+    [InlineData("98765\u201343210", "9876543210")]
+    [InlineData("(+91) 98765.43210", "9876543210")]
+    [InlineData("[098765] 43210", "9876543210")]
     public void Phones_become_10_digits(string typed, string digits)
     {
         Assert.True(PhoneNumber.TryDigits(typed, out var found));
@@ -44,11 +50,12 @@ public sealed class StudentNamesTests
     [InlineData("")]
     [InlineData("987654321")]
     [InlineData("98765432101")]
-    [InlineData("919876543210")]
     [InlineData("0987654321")]
     [InlineData("+91 0987654321")]
     [InlineData("0000000000")]
-    [InlineData("98765-43210")]
+    [InlineData("91919876543210")]
+    [InlineData("91 0987654321")]
+    [InlineData("98765/43210")]
     [InlineData("९८७६५४३२१०")]
     public void Anything_else_is_not_a_phone_number(string? typed) =>
         Assert.False(PhoneNumber.TryDigits(typed, out _));

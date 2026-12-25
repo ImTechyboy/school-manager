@@ -227,6 +227,12 @@ internal static class StudentRules
         var chosen = tidy.FindIndex(parent => parent.IsMain);
         var main = chosen < 0 ? complete : chosen;
 
+        // Fee reminders and the unpaid list use this phone (DEC-50).
+        if (tidy[main].Phone is null)
+        {
+            return Refuse<IReadOnlyList<ParentDetails>>("The main contact needs a phone number.");
+        }
+
         return Result.Success<IReadOnlyList<ParentDetails>>(
             tidy.Select((parent, index) => parent with { IsMain = index == main }).ToList());
     }

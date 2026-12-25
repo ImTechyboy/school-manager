@@ -57,7 +57,9 @@ public sealed class StudentRepositoryTests : IDisposable
     {
         await Admit(New("Ravi Kumar"));
 
-        // The same birth date and phone, another first name: not a possible duplicate.
+        // The same birth date and phone, another first name: not a duplicate, but suggested as a brother.
+        var suggested = await new FindDuplicates(_store).SiblingsAsync(Principal, ["9876500000"]);
+        Assert.Contains(suggested.Value, one => one.Name == "Ravi Kumar");
         var twin = await Admit(New("Ram Kumar"));
         Assert.NotNull(twin.StudentId);
         Assert.Empty(twin.Duplicates);
@@ -219,7 +221,7 @@ public sealed class StudentRepositoryTests : IDisposable
         var change = new StudentChange(
             id, record.RowVersion,
             record.Student with { FullName = "Asha Rani", Address = "12 Main Road" },
-            [record.Parents[0] with { Phone = "9000000009", IsMain = false }, new ParentDetails(ParentRelation.Mother, "Sita", null, IsMain: true)],
+            [record.Parents[0] with { Phone = "9000000009", IsMain = false }, new ParentDetails(ParentRelation.Mother, "Sita", "9000000008", IsMain: true)],
             OptionalSubjectIds: [_optional]);
 
         var saved = await Editor().RunAsync(Principal, change);
@@ -232,7 +234,7 @@ public sealed class StudentRepositoryTests : IDisposable
             """{"phone":"9000000001","mainContact":true}|{"phone":"9000000009","mainContact":false}""",
             Text("SELECT old_json || '|' || new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'guardian';"));
         Assert.Equal(1, Number("SELECT count(*) FROM audit_log WHERE action = 'EDIT' AND entity = 'student_subject';"));
-        Assert.Equal("asha rani 0001 9000000009", Text("SELECT search_text FROM student WHERE admission_no = '0001';"));
+        Assert.Equal("asha rani 0001 9000000009 9000000008", Text("SELECT search_text FROM student WHERE admission_no = '0001';"));
         var after = _store.Read(id).Value;
         Assert.Equal(record.RowVersion + 1, after.RowVersion);
         Assert.Equal("Sita", Assert.Single(after.Parents, parent => parent.IsMain).Name);
@@ -404,6 +406,33 @@ public sealed class StudentRepositoryTests : IDisposable
             $"SELECT new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
         Assert.DoesNotContain("null", Text(
             $"SELECT new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
+    }
+
+    // DEC-50
+    [Fact]
+    public async Task The_main_contact_needs_a_phone_on_admission_and_after_every_edit()
+    {
+        ParentDetails[] parents =
+        [
+            new(ParentRelation.Father, "Mohan", "9000000001"),
+            new(ParentRelation.Mother, "Sita", null, IsMain: true),
+        ];
+
+        var refused = await Action().RunAsync(Principal, New("Anu") with { Parents = parents });
+        var id = await Saved("Anu", "9000000001");
+        var cleared = await Change(id, one => one with
+        {
+            Parents = [one.Parents[0] with { Phone = null }, new ParentDetails(ParentRelation.Mother, "Sita", "9000000002")],
+        });
+        var moved = await Change(id, one => one with
+        {
+            Parents = [one.Parents[0] with { IsMain = false }, new ParentDetails(ParentRelation.Mother, "Sita", null, IsMain: true)],
+        });
+
+        Assert.Equal("The main contact needs a phone number.", refused.Error?.Message);
+        Assert.Equal("The main contact needs a phone number.", cleared.Error?.Message);
+        Assert.Equal("The main contact needs a phone number.", moved.Error?.Message);
+        Assert.Equal("9000000001", _store.Read(id).Value.Parents[0].Phone);
     }
 
     private static Admission NewFor(long section, string name, string phone, string? srn) => new(

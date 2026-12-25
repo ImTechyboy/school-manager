@@ -1,15 +1,22 @@
 namespace SchoolManager.Domain.Students;
 
-/// <summary>RULE-36: a phone number is 10 digits after removing spaces, +91 and a leading 0.</summary>
+/// <summary>
+/// RULE-36 and DEC-50: a phone number is 10 digits after removing spaces, dashes, dots, brackets, +91 (or
+/// 91 in front of 10 digits) and a leading 0.
+/// </summary>
 public static class PhoneNumber
 {
     public static bool TryDigits(string? text, out string digits)
     {
-        var rest = new string((text ?? "").Where(c => !char.IsWhiteSpace(c) && c is not ('\u200B' or '\uFEFF')).ToArray());
+        var rest = new string((text ?? "").Where(c => !Ignored(c)).ToArray());
 
         if (rest.StartsWith("+91", StringComparison.Ordinal))
         {
             rest = rest[3..];
+        }
+        else if (rest.Length == 12 && rest.StartsWith("91", StringComparison.Ordinal))
+        {
+            rest = rest[2..];
         }
 
         // A 0 in front is never one of the 10 digits, so a number with one digit forgotten is refused.
@@ -22,4 +29,10 @@ public static class PhoneNumber
         digits = good ? rest : "";
         return good;
     }
+
+    // Dash punctuation covers the long dashes that pasted numbers carry. U+2212 is the minus sign.
+    private static bool Ignored(char c) =>
+        char.IsWhiteSpace(c)
+        || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.DashPunctuation
+        || c is '.' or '(' or ')' or '[' or ']' or '\u2212' or '\u200B' or '\uFEFF';
 }
