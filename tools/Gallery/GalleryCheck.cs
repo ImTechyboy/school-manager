@@ -71,6 +71,7 @@ internal static class GalleryCheck
             problems.AddRange(PageCheck.Run(themes, folder));
             problems.AddRange(ShellCheck.Run(themes, folder));
             problems.AddRange(SettingsCheck.Run(themes, folder));
+            problems.AddRange(DiscountCheck.Run(themes, folder));
             problems.AddRange(PhotoCheck.Run());
             problems.AddRange(BackupCheck.Run(themes, folder));
         }

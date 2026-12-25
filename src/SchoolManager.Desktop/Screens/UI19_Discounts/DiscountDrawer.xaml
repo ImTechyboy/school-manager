@@ -1,0 +1,45 @@
+<UserControl x:Class="SchoolManager.Desktop.Screens.UI19_Discounts.DiscountDrawer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+             Focusable="False">
+    <common:Drawer x:Name="Side" Title="Give a discount">
+        <common:Drawer.Buttons>
+            <Button x:Name="Save" Style="{DynamicResource MainButton}" Content="Save" HorizontalAlignment="Left" />
+        </common:Drawer.Buttons>
+        <StackPanel x:Name="Fields">
+            <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,8" />
+            <TextBlock x:Name="Student" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,0,0,8" />
+            <common:FieldLabel x:Name="TypeField" Label="Fee type" Margin="0,0,0,8">
+                <ComboBox x:Name="TypeBox" Style="{DynamicResource DropDown}" />
+            </common:FieldLabel>
+            <common:SegmentedChoice x:Name="Unit" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                    AutomationProperties.Name="Percentage or rupees" />
+            <common:FieldLabel x:Name="PercentField" Label="Percentage off each fee" Margin="0,0,0,8">
+                <TextBox x:Name="PercentBox" Style="{DynamicResource InputBox}" MaxLength="6" />
+            </common:FieldLabel>
+            <common:FieldLabel x:Name="AmountField" Label="Rupees off each fee" Margin="0,0,0,8" Visibility="Collapsed">
+                <common:MoneyBox x:Name="AmountBox" Style="{DynamicResource InputBox}" MaxLength="15" />
+            </common:FieldLabel>
+            <Grid x:Name="Months">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <common:FieldLabel x:Name="FromField" Label="From month" Margin="0,0,0,8">
+                    <ComboBox x:Name="FromBox" Style="{DynamicResource DropDown}" />
+                </common:FieldLabel>
+                <common:FieldLabel x:Name="ToField" Label="To month" Margin="0,0,0,8" Grid.Column="2">
+                    <ComboBox x:Name="ToBox" Style="{DynamicResource DropDown}" />
+                </common:FieldLabel>
+            </Grid>
+            <common:FieldLabel x:Name="ReasonField" Label="Reason" Margin="0,0,0,12">
+                <TextBox x:Name="Reason" Style="{DynamicResource InputBox}" MaxLength="200" />
+            </common:FieldLabel>
+            <TextBlock x:Name="NewAmount" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,0,0,4" />
+            <TextBlock x:Name="LimitUsed" Style="{DynamicResource Label}" TextWrapping="Wrap" Margin="0,0,0,4" />
+            <TextBlock x:Name="Above" Style="{DynamicResource Label}" TextWrapping="Wrap" />
+        </StackPanel>
+    </common:Drawer>
+</UserControl>
