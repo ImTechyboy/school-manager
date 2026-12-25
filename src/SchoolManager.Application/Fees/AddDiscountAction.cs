@@ -36,7 +36,7 @@ public sealed record DiscountLine(string Label, DateOnly DueOn, Money Before, Mo
 /// <summary>What a discount does.</summary>
 /// <param name="Saved">False for a preview, and when a principal has to approve first.</param>
 /// <param name="Given">What the discount takes off all the fees together, before GST.</param>
-/// <param name="Limit">The limit as it was before this discount.</param>
+/// <param name="Limit">The limit as it was before this discount, in the school year of the fees.</param>
 public sealed record DiscountResult(
     bool Saved, bool NeedsPrincipal, IReadOnlyList<DiscountLine> Fees, Money Given, LimitUse Limit);
 

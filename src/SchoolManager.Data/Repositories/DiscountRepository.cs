@@ -107,17 +107,21 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
                 new { student = discount.StudentId, type = discount.FeeTypeId, from = Text(from), to = Text(to) },
                 long.MaxValue);
             var changes = WorkOut(unit, fees, id);
-            var given = changes.Aggregate(
-                Money.Zero, (sum, change) => sum + change.Manual.Where(one => one.Concession == id)
-                    .Aggregate(Money.Zero, (part, one) => part + one.Amount));
+            var given = Total(changes);
 
             if (given == Money.Zero)
             {
                 return Refuse<DiscountResult>(NothingLeft);
             }
 
-            var limit = AccountantLimit.Read(unit, discount.StudentId);
-            var approver = AccountantLimit.Check(unit, user, approval, discount.StudentId, given);
+            // The months may reach back into last year, and every school year has its own limit (DEC-66).
+            var years = changes.GroupBy(change => change.Fee.Enrolment ?? enrolled.Enrolment)
+                .Select(year => (Fee: year.First().Fee.Id, By: AccountantLimit.Check(
+                    unit, user, approval, discount.StudentId, Total(year), year.First().Fee.Id)))
+                .OrderBy(year => year.By.IsSuccess)
+                .ToList();
+            var (fee, approver) = years[0];
+            var limit = AccountantLimit.Read(unit, discount.StudentId, fee);
             var result = new DiscountResult(
                 false, !approver.IsSuccess,
                 changes.OrderBy(change => change.Fee.Month)
@@ -149,6 +153,10 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
                 }));
             work.Commit();
             return Result.Success(result with { Saved = true });
+
+            Money Total(IEnumerable<Change> some) => some.SelectMany(change => change.Manual)
+                .Where(one => one.Concession == id)
+                .Aggregate(Money.Zero, (sum, one) => sum + one.Amount);
         });
     }
 

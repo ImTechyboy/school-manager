@@ -90,6 +90,49 @@ public sealed class DiscountRepositoryTests : FeeTests
         Assert.Equal(12_000 - 200, Total(student));
     }
 
+    // BUG-114 and DEC-66
+    [Fact]
+    public async Task Every_school_year_has_its_own_limit_and_a_fee_counts_in_its_own_year()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        await Dues(student, 5000);
+        Limit(500);
+        Assert.True((await Give(_accountant, student, null, 100, "2026-04-01", "2026-05-31")).Saved);
+
+        // The next year starts, with a fee of its own.
+        _pc.Execute("UPDATE academic_year SET is_current = 0;");
+        _pc.Execute($"INSERT INTO academic_year (id, label, start_date, end_date, is_current, created_at, created_by) VALUES (90, '2027-28', '2027-04-01', '2028-03-31', 1, {By});");
+        _pc.Execute($"INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (91, 90, 2, 'Q', {By});");
+        _pc.Execute($"INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, joined_on, created_at, created_by) VALUES (9100, {student}, 90, 91, '2027-04-01', {By});");
+        _pc.Execute($"INSERT INTO charge (student_id, enrolment_id, fee_head_id, source, period_label, due_date, gross_paise, created_at, created_by) VALUES ({student}, 9100, {Type("Tuition")}, 'TRANSPORT', 'April', '2027-04-10', 100000, {By});");
+        On("2027-04-15");
+        Assert.Equal(Money.Zero, (await Form(student)).Limit.Used);
+
+        // ₹300 is left of last year's limit, however often it is tried and whenever it is given.
+        Assert.True((await Give(_accountant, student, null, 300, "2026-06-01", "2026-06-30")).Saved);
+
+        foreach (var month in new[] { "2026-07-01", "2026-08-01" })
+        {
+            var over = await Give(_accountant, student, null, 1, month, month);
+            Assert.Equal((false, true, Money.FromRupees(500)), (over.Saved, over.NeedsPrincipal, over.Limit.Used));
+        }
+
+        // This year's limit is still whole. One discount over both years needs room in both.
+        Assert.Equal(Money.Zero, (await Form(student)).Limit.Used);
+        Assert.True((await Give(_accountant, student, null, 100, "2027-04-01", "2027-04-30")).Saved);
+        Assert.True((await Give(_accountant, student, null, 100, "2027-03-01", "2027-04-30")).NeedsPrincipal);
+
+        // Previous dues have no year of their own, so they count in the year of the discount.
+        var dues = (await Form(student)).Types.Single(type => type.IsPreviousDues);
+        async Task<DiscountResult> OnDues(long rupees) => (await new AddDiscountAction(_discounts).RunAsync(
+            _accountant,
+            new NewDiscount(student, dues.Id, null, Money.FromRupees(rupees), dues.Fees[0].Month, dues.Fees[0].Month, "Help"))).Value;
+        Assert.True((await OnDues(400)).Saved);
+        Assert.True((await OnDues(1)).NeedsPrincipal);
+        Assert.Equal(Money.FromRupees(500), (await Form(student)).Limit.Used);
+    }
+
     [Fact]
     public async Task Removed_fines_count_towards_the_limit_and_reversed_rows_do_not()
     {
