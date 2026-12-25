@@ -163,15 +163,18 @@
                         </Border.Effect>
                         <DockPanel Margin="16">
                             <!-- The fields come first in the file, so they are first for Tab. -->
-                            <DockPanel x:Name="Head" DockPanel.Dock="Top" Margin="0,0,0,12" KeyboardNavigation.TabIndex="2">
+                            <DockPanel x:Name="Head" DockPanel.Dock="Top" Margin="0,0,0,12" KeyboardNavigation.TabNavigation="Local"
+                                       KeyboardNavigation.TabIndex="2">
                                 <Button x:Name="PART_Close" DockPanel.Dock="Right" Style="{DynamicResource QuietButton}"
                                         Content="Close" />
                                 <TextBlock Style="{DynamicResource SectionTitle}" Text="{TemplateBinding Title}"
                                            TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <ContentPresenter DockPanel.Dock="Bottom" ContentSource="Buttons" Margin="0,12,0,0"
-                                              HorizontalAlignment="Right" KeyboardNavigation.TabIndex="1" />
-                            <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" KeyboardNavigation.TabIndex="0">
+                                              HorizontalAlignment="Right" KeyboardNavigation.TabNavigation="Local"
+                                              KeyboardNavigation.TabIndex="1" />
+                            <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto"
+                                          KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
                                 <ContentPresenter Margin="3" />
                             </ScrollViewer>
                         </DockPanel>

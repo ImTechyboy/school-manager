@@ -95,6 +95,9 @@
 
     <Style x:Key="ListCell" TargetType="DataGridCell">
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <!-- Always the row's colour. Windows would paint a chosen row's text black or white. -->
+        <Setter Property="Foreground"
+                Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=DataGridRow}}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DataGridCell">

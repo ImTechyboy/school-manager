@@ -167,7 +167,15 @@ internal static class PageCheck
             yield return "The drawer does not take the cursor to its first box";
         }
 
-        GalleryCheck.Save(root, 1, Path.Combine(folder, $"pages-{theme}-drawer.png"));
+        // The chosen row keeps the theme's colour for chosen things, also while the drawer has the cursor.
+        var text = GalleryCheck.Elements(first).OfType<TextBlock>().First();
+
+        if (text.Foreground != System.Windows.Application.Current.FindResource("OnSelected"))
+        {
+            yield return $"{theme}: the chosen row's text is not in OnSelected";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"pages-{theme}-drawer.png"));
 
         foreach (var problem in GalleryCheck.Cut(drawer))
         {
@@ -213,11 +221,11 @@ internal static class PageCheck
 
         first = (DataGridRow)table.ItemContainerGenerator.ContainerFromIndex(0);
         first.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-        ((UIElement)Keyboard.FocusedElement).MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        Press((UIElement)Keyboard.FocusedElement, Key.Tab, preview: true);
 
-        if (table.IsKeyboardFocusWithin)
+        if (table.IsKeyboardFocusWithin || Keyboard.FocusedElement is not ButtonBase)
         {
-            yield return "Tab stays inside the table";
+            yield return $"Tab from the table went to {Keyboard.FocusedElement?.GetType().Name}";
         }
 
         window.Close();
@@ -275,7 +283,7 @@ internal static class PageCheck
             if (user == "admin")
             {
                 approval.UpdateLayout();
-                GalleryCheck.Save((FrameworkElement)approval.Content, 1, Path.Combine(folder, $"pages-{theme}-approval.png"));
+                GalleryCheck.Save(approval, 1, Path.Combine(folder, $"pages-{theme}-approval.png"));
             }
         }
 
@@ -284,7 +292,7 @@ internal static class PageCheck
             yield return "The approval box does not say who approved";
         }
 
-        GalleryCheck.Save((FrameworkElement)confirm.Content, 1, Path.Combine(folder, $"pages-{theme}-confirm.png"));
+        GalleryCheck.Save(confirm, 1, Path.Combine(folder, $"pages-{theme}-confirm.png"));
 
         foreach (var box in new Window[] { confirm, approval })
         {

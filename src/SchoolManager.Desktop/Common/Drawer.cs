@@ -106,9 +106,10 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
             {
-                if (IsOpen)
+                // The first box of the fields, not the Close button above them.
+                if (IsOpen && Content is UIElement fields)
                 {
-                    MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                    fields.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
                 }
             });
             return;

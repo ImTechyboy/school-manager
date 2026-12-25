@@ -69,16 +69,14 @@ public sealed class ListTable : DataGrid
             return;
         }
 
-        base.OnPreviewKeyDown(e);
-    }
-
-    // Tab leaves the table. The grid's own handling would walk every cell of every row.
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        if (e.Key != Key.Tab)
+        if (e.Key == Key.Tab)
         {
-            base.OnKeyDown(e);
+            e.Handled = true;
+            Leave(Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+            return;
         }
+
+        base.OnPreviewKeyDown(e);
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -93,6 +91,17 @@ public sealed class ListTable : DataGrid
                 return;
             }
         }
+    }
+
+    // Tab goes to the control before or after the table, never from cell to cell. Up and Down move
+    // inside it. The cells are closed to the keyboard for the one step that leaves.
+    private void Leave(bool backwards)
+    {
+        var inside = KeyboardNavigation.GetTabNavigation(this);
+        Focus();
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.None);
+        MoveFocus(new TraversalRequest(backwards ? FocusNavigationDirection.Previous : FocusNavigationDirection.Next));
+        KeyboardNavigation.SetTabNavigation(this, inside);
     }
 
     private void UseSource(IPagedRows? old)
