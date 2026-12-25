@@ -99,8 +99,7 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
         }
 
         var now = clock.UtcNow;
-        // Saved times are whole seconds, so a record saved this very second is not "later".
-        var wrong = facts.Value.LastRecordAt > now;
+        var wrong = IsClockWrong(facts.Value.LastRecordAt, now);
         var message = (undone.Value, wrong) switch
         {
             (true, true) => $"{Undone} {ClockWrong}",
@@ -112,6 +111,10 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
         return new StartReport(
             StartState.Ready, message, undone.Value, wrong, BackupSchedule.Status(facts.Value, now));
     }
+
+    /// <summary>RULE-23. Saving a payment asks this too, so both always agree (DEC-39).</summary>
+    // Saved times are whole seconds, so a record saved this very second is not "later".
+    public static bool IsClockWrong(DateTimeOffset? lastRecordAt, DateTimeOffset now) => lastRecordAt > now;
 
     /// <summary>
     /// Looks at the data again: only missing or damaged data may be replaced before login (DEC-36).
