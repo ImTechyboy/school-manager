@@ -18,9 +18,46 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     private DailyData? _daily;
     private BackupStore? _store;
 
-    // Setup writes password.json early, so with it a missing database is a problem (DEC-33).
+    // New only if the folders can be read and hold neither the data nor any saved key: a PC with a
+    // key but no data has lost its data (DEC-33, BUG-079).
     public bool IsNewPc() =>
-        !File.Exists(files.DatabasePath) && !File.Exists(Path.Combine(files.KeysFolder, KeyStore.PasswordFile));
+        HoldsNone(DataFolder, Path.GetFileName(files.DatabasePath)) && HoldsNone(files.KeysFolder, "*.json");
+
+    private string DataFolder => Path.GetDirectoryName(files.DatabasePath)!;
+
+    // A folder that is not there holds nothing. One that may not be read is not known to be empty.
+    private static bool HoldsNone(string folder, string pattern)
+    {
+        try
+        {
+            return !Directory.EnumerateFiles(folder, pattern).Any();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private bool DataFolderCanBeRead()
+    {
+        try
+        {
+            _ = Directory.EnumerateFiles(DataFolder).Any();
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     public Result<bool> UndoUnfinishedRestore() => DailyData.Undo(Reader(currentKey: null));
 
@@ -28,6 +65,12 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     {
         if (!File.Exists(files.DatabasePath))
         {
+            // Data that may not be read only looks missing, so no restore is offered for it.
+            if (!DataFolderCanBeRead())
+            {
+                return Failed(new DatabaseException(DatabaseProblem.CouldNotOpen).Message, DataFault.Other);
+            }
+
             var missing = Directory.Exists(Path.GetDirectoryName(files.DatabasePath))
                 ? DatabaseProblem.FileMissing
                 : DatabaseProblem.FolderMissing;

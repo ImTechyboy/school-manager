@@ -21,6 +21,8 @@ public partial class Sidebar : UserControl
 
     public void Show(IReadOnlyList<MenuItem> items, bool folded, PageId current)
     {
+        // The lines are made anew, so the cursor has to be put back if a line had it (BUG-085).
+        var had = Buttons.Any(b => b.IsFocused);
         Width = folded ? FoldedWidth : FullWidth;
         Upper.Children.Clear();
         Lower.Children.Clear();
@@ -37,6 +39,12 @@ public partial class Sidebar : UserControl
         var padlock = Line("Lock / Out", "IconLock", folded);
         padlock.IsEnabled = false;
         Lower.Children.Add(padlock);
+
+        if (had)
+        {
+            UpdateLayout();
+            TakeCursor();
+        }
     }
 
     /// <summary>Puts the cursor on the line of the page on show.</summary>

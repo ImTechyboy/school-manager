@@ -4,8 +4,22 @@ using System.Security.Cryptography;
 using System.Text;
 using Serilog;
 using Serilog.Core;
+using SchoolManager.Application.Backup;
 
 namespace SchoolManager.Desktop.Shell;
+
+/// <summary>An error of the app's own, which adds a few safe words to its log line.</summary>
+public interface ILogNote
+{
+    /// <summary>Only numbers and names from the code. Never anything a user typed or stored.</summary>
+    string Note { get; }
+}
+
+/// <summary>A start that did not get to the main window, for the log.</summary>
+public sealed class StartProblem(StartState state, int? code) : Exception("The app did not start."), ILogNote
+{
+    public string Note => code is null ? $"{state}" : $"{state} code {code}";
+}
 
 /// <summary>
 /// The log (ARCHITECTURE.md section 4): one file a day, kept 30 days, at most 10 MB each. It holds
@@ -48,9 +62,9 @@ public sealed class AppLog : IDisposable
         {
             text.Append(at.GetType().FullName).Append(CultureInfo.InvariantCulture, $" (0x{at.HResult:X8})");
 
-            if (at is BackupNotMade { Code: { } code })
+            if (at is ILogNote noted)
             {
-                text.Append(CultureInfo.InvariantCulture, $" code {code}");
+                text.Append(' ').Append(noted.Note);
             }
 
             // Method names only. The full trace can name folders on the PC that built the app.

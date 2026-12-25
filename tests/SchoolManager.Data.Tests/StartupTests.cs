@@ -102,6 +102,40 @@ public sealed class StartupTests : IDisposable
     public static TheoryData<RestoreStep> SwapSteps() =>
         new(Enum.GetValues<RestoreStep>().Where(step => step >= RestoreStep.SwapStarted));
 
+    // DEC-36: a cut-off restore may have moved both the data and the keys aside, which looks like a new PC.
+    [Theory]
+    [MemberData(nameof(SwapSteps))]
+    public void The_app_puts_a_cut_off_restore_back_before_it_looks_for_data(RestoreStep step)
+    {
+        var after = CutOffAt(step);
+
+        try
+        {
+            using var data = Pc(after);
+            var report = new StartupCheck(data, new Tomorrow()).Run(() => false);
+
+            Assert.Equal((StartState.Ready, true), (report.State, report.RestoreUndone));
+            Assert.NotNull(report.Backups);
+        }
+        finally
+        {
+            Directory.Delete(after, recursive: true);
+        }
+    }
+
+    // BUG-079: a saved key without any data is not a new PC.
+    [Fact]
+    public void A_PC_that_still_has_a_saved_key_is_not_new()
+    {
+        File.Delete(_pc.DatabasePath);
+        File.Delete(Path.Combine(_pc.KeysFolder, "password.json"));
+        Assert.NotEmpty(Directory.GetFiles(_pc.KeysFolder, "*.json"));
+
+        using var data = Pc(_pc.Root);
+
+        Assert.Equal(StartState.DataMissing, new StartupCheck(data, new Tomorrow()).Run(() => false).State);
+    }
+
     // TEST-042
     [Fact]
     public void A_clock_earlier_than_the_last_receipt_is_warned_about()

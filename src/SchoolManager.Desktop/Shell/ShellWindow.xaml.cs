@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using SchoolManager.Application.Backup;
@@ -26,6 +27,9 @@ public partial class ShellWindow : Window
 {
     private const double NarrowBelow = 1200;
 
+    // WM_NCLBUTTONDOWN
+    private const int TitleBarPressed = 0x00A1;
+
     // The message for a backup that cannot be written (ARCHITECTURE.md section 6).
     private const string BackupFailed =
         "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.";
@@ -37,6 +41,7 @@ public partial class ShellWindow : Window
     private UserChoices _choices;
     private (bool Folded, PageId Current)? _railShows;
     private bool _backupFailed;
+    private string? _warning;
     private bool _closing;
     private bool _closeNow;
 
@@ -110,10 +115,35 @@ public partial class ShellWindow : Window
         await BackUpAsync(BackupMoment.Start);
     }
 
-    /// <summary>A problem found while the app is open, such as by the weekly check.</summary>
-    public void Warn(string message)
+    /// <summary>
+    /// A problem found while the app is open, such as by the weekly check. It stays until the app
+    /// is closed.
+    /// </summary>
+    public void Warn(string message, int? code = null)
     {
-        Notice.Text = message;
+        _warning = message;
+        _services.Log(new DataWarning(code));
+        ShowNotice();
+    }
+
+    // The red message over the page. A warning about the data comes before one about backups.
+    private void ShowNotice() =>
+        Notice.Text = _warning ?? (Current == PageId.Home && _backupFailed ? BackupFailed : string.Empty);
+
+    // Windows itself takes clicks on the empty part of the title bar, so they are heard here (DEC-21).
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(
+            (IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled) =>
+            {
+                if (message == TitleBarPressed)
+                {
+                    CloseMenu();
+                }
+
+                return IntPtr.Zero;
+            });
     }
 
     protected override async void OnClosing(CancelEventArgs e)
@@ -141,6 +171,9 @@ public partial class ShellWindow : Window
         _closing = true;
         _timer.Stop();
         CloseMenu();
+
+        // Nothing can be typed from here on: the window will not ask about unsaved work again.
+        Root.IsEnabled = false;
 
         try
         {
@@ -183,7 +216,7 @@ public partial class ShellWindow : Window
         }
 
         PageName.Text = item.Title;
-        Notice.Text = Current == PageId.Home && _backupFailed ? BackupFailed : string.Empty;
+        ShowNotice();
         Arrange();
         Page.Content = null;
         Page.Content = _services.Pages?.Invoke(Current) ?? NotBuilt();
@@ -281,7 +314,7 @@ public partial class ShellWindow : Window
         _choices = choices;
         var saved = _services.Choices.Save(_services.User.Id, choices);
 
-        if (!saved.IsSuccess)
+        if (!saved.IsSuccess && _warning is null)
         {
             Notice.Text = saved.Error!.Message;
         }
@@ -295,14 +328,18 @@ public partial class ShellWindow : Window
         }
 
         var made = await backups.BackUpIfDueAsync(moment);
-        var status = await backups.StatusAsync() ?? (made.IsSuccess ? null : new BackupStatus(true, null, false, false, true));
+        var status = await backups.StatusAsync();
 
         if (!made.IsSuccess)
         {
             _services.Log(new BackupNotMade(made.Error!));
         }
 
-        ShowBackups(status);
+        // If the data is too busy to be read, what was shown last is still the best answer (BUG-081).
+        if (status is not null)
+        {
+            ShowBackups(status);
+        }
     }
 
     /// <summary>The top bar, and on Home the red message that stays until a backup works.</summary>
@@ -310,16 +347,18 @@ public partial class ShellWindow : Window
     {
         Bar.ShowBackups(status);
         _backupFailed = status is { Failed: true };
-
-        if (Current == PageId.Home)
-        {
-            Notice.Text = _backupFailed ? BackupFailed : string.Empty;
-        }
+        ShowNotice();
     }
 }
 
 /// <summary>A backup that could not be written, for the log. Only the error number goes there.</summary>
-public sealed class BackupNotMade(AppError error) : Exception("A backup was not made.")
+public sealed class BackupNotMade(AppError error) : Exception("A backup was not made."), ILogNote
 {
-    public int? Code { get; } = error.Code;
+    public string Note => error.Code is { } code ? $"code {code}" : string.Empty;
+}
+
+/// <summary>A problem with the data found while the app was open, for the log.</summary>
+public sealed class DataWarning(int? code) : Exception("The data check failed."), ILogNote
+{
+    public string Note => code is null ? string.Empty : $"code {code}";
 }

@@ -35,8 +35,10 @@ public enum StartState
 /// <param name="RestoreUndone">True once, at the start that put the earlier data back.</param>
 /// <param name="ClockLooksWrong">True if fee collection has to wait (RULE-23).</param>
 /// <param name="Backups">Null unless the data is ready.</param>
+/// <param name="Code">The SQLite error number behind a problem, for the log. It is never shown.</param>
 public sealed record StartReport(
-    StartState State, string? Message, bool RestoreUndone, bool ClockLooksWrong, BackupStatus? Backups);
+    StartState State, string? Message, bool RestoreUndone, bool ClockLooksWrong, BackupStatus? Backups,
+    int? Code = null);
 
 /// <summary>
 /// The checks at every start, in the order of ARCHITECTURE.md section 6 (DEC-36): another copy,
@@ -66,7 +68,8 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
 
         if (!undone.IsSuccess)
         {
-            return new StartReport(StartState.RestoreNotPutBack, undone.Error!.Message, false, false, null);
+            return new StartReport(
+                StartState.RestoreNotPutBack, undone.Error!.Message, false, false, null, undone.Error.Code);
         }
 
         if (data.IsNewPc())
@@ -87,7 +90,8 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
                 _ => StartState.DataProblem,
             };
 
-            return new StartReport(state, (check.Error ?? facts!.Error)!.Message, undone.Value, false, null);
+            var error = (check.Error ?? facts!.Error)!;
+            return new StartReport(state, error.Message, undone.Value, false, null, error.Code);
         }
 
         var now = clock.UtcNow;

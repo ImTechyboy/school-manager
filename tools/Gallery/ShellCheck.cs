@@ -1,10 +1,13 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -51,6 +54,9 @@ internal static class ShellCheck
 
         problems.AddRange(Overlay(themes, folder));
         problems.AddRange(Leaving(themes));
+        problems.AddRange(Warning(themes));
+        problems.AddRange(Cursor(themes));
+        problems.AddRange(Helpers());
         problems.AddRange(Problem(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -125,6 +131,8 @@ internal static class ShellCheck
             {
                 ("Esc", () => Press((UIElement)FocusManager.GetFocusedElement(window)!, Key.Escape)),
                 ("a click beside it", () => Click((UIElement)window.FindName("Outside"))),
+                // WM_NCLBUTTONDOWN with "nowhere", so that Windows does not start to move the window.
+                ("a click on the title bar", () => SendMessage(new WindowInteropHelper(window).Handle, 0x00A1, 0, 0)),
                 ("the button", () => Click(button)),
                 ("choosing a page", () => Click(Part<Sidebar>(window, "Menu").Buttons.First(b => Name(b) == "Students"))),
             };
@@ -213,6 +221,70 @@ internal static class ShellCheck
         }
 
         window.Close();
+    }
+
+    // A warning about damaged data stays through a backup check and a change of page (BUG-073).
+    private static IEnumerable<string> Warning(ThemeService themes)
+    {
+        const string Damaged = "The data file looks damaged. Please restore a backup. The damaged file will be kept.";
+        var window = Open(themes, Role.Principal, 1366, 720);
+        window.Warn(Damaged);
+        window.ShowBackups(new BackupStatus(true, DateTimeOffset.UtcNow, false, false, false));
+
+        if (Part<MessageBar>(window, "Notice").Text != Damaged)
+        {
+            yield return "A backup check removed the warning about damaged data";
+        }
+
+        window.Go(PageId.Students);
+        window.Go(PageId.Home);
+
+        if (Part<MessageBar>(window, "Notice").Text != Damaged)
+        {
+            yield return "Changing page removed the warning about damaged data";
+        }
+
+        window.Close();
+    }
+
+    // Choosing a page by keyboard keeps the cursor on its line of the menu (BUG-085).
+    private static IEnumerable<string> Cursor(ThemeService themes)
+    {
+        var window = Open(themes, Role.Principal, 1366, 720);
+        var line = Part<Sidebar>(window, "Rail").Buttons.First(b => Name(b) == "Fees");
+        line.Focus();
+        Click(line);
+        Pump();
+
+        if (FocusManager.GetFocusedElement(window) is not Button now || Name(now) != "Fees")
+        {
+            yield return "Choosing a page in the menu lost the cursor";
+        }
+
+        window.Close();
+    }
+
+    // The window's size for a screen, and what the log says about an error.
+    private static IEnumerable<string> Helpers()
+    {
+        if (ScreenFit.SizeFor(new Size(1920, 1040)) != new Size(1366, 720)
+            || ScreenFit.SizeFor(new Size(1093, 566)) != new Size(1093, 566))
+        {
+            yield return "The window does not take its size from the free part of the screen";
+        }
+
+        var said = AppLog.Describe(new InvalidOperationException(
+            "Asha 9876543210", new IOException(@"C:\Users\Asha\school.db")));
+
+        if (said.Contains("Asha", StringComparison.Ordinal) || !said.Contains("System.IO.IOException", StringComparison.Ordinal))
+        {
+            yield return $"The log says: {said}";
+        }
+
+        if (!AppLog.Describe(new StartProblem(StartState.DataDamaged, 11)).Contains("DataDamaged code 11", StringComparison.Ordinal))
+        {
+            yield return "The log does not give the error number of a start problem";
+        }
     }
 
     // TEST-048: the problem screen takes the place of the page, and both ways back work.
@@ -304,6 +376,9 @@ internal static class ShellCheck
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent,
         });
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
 
     private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 

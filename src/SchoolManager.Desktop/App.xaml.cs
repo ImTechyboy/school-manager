@@ -51,6 +51,7 @@ public partial class App : System.Windows.Application
 
         if (report.State != StartState.Ready)
         {
+            _log?.Problem(new StartProblem(report.State, report.Code));
             new NoticeWindow(report.Message!, "Close").ShowDialog();
             Shutdown();
             return;
@@ -86,7 +87,7 @@ public partial class App : System.Windows.Application
 
         if (!weekly.IsSuccess)
         {
-            _window.Warn(weekly.Error!.Message);
+            _window.Warn(weekly.Error!.Message, weekly.Error.Code);
         }
     }
 
@@ -168,24 +169,36 @@ public partial class App : System.Windows.Application
     {
         var number = _log?.Unexpected(e.Exception) ?? "0000";
 
-        // A second failure while the first is being shown ends the app, or it would never stop.
+        e.Handled = true;
+
+        // A second failure while the first is being shown is only logged (BUG-077).
         if (_showingProblem)
         {
             return;
         }
 
         _showingProblem = true;
-        e.Handled = true;
 
-        if (_window is { IsLoaded: true })
+        try
         {
-            _window.ShowProblem(number);
+            if (_window is { IsLoaded: true })
+            {
+                _window.ShowProblem(number);
+                _window.UpdateLayout();
+            }
+            else
+            {
+                new NoticeWindow(
+                    $"Something went wrong. Your saved records are safe. Error number {number}.", "Close").ShowDialog();
+                Shutdown();
+            }
         }
-        else
+        catch (Exception error)
         {
-            new NoticeWindow(
-                $"Something went wrong. Your saved records are safe. Error number {number}.", "Close").ShowDialog();
+            // The problem cannot even be shown, so the app ends, or it would never stop.
+            _log?.Unexpected(error);
             Shutdown();
+            return;
         }
 
         Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _showingProblem = false);
