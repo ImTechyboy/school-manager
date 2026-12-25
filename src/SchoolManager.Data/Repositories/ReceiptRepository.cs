@@ -235,6 +235,8 @@ public sealed class ReceiptRepository(DbConnectionFactory connections, IClock cl
                 dateReason = date?.Reason,
                 splitChangedBy = split?.By.Name,
                 splitReason = split?.Reason,
+                automaticSplit = split is null ? null : Shares(plan, line => plan.Automatic[line.ChargeId!.Value]),
+                changedSplit = split is null ? null : Shares(plan, line => line.Amount),
             }));
 
         // Step 6, on what is really in the database.
@@ -246,6 +248,11 @@ public sealed class ReceiptRepository(DbConnectionFactory connections, IClock cl
 
         return Result.Success(new SavedReceipt(id, number, print));
     }
+
+    /// <summary>For the history: what each fee of the part-paid month gets.</summary>
+    private static object Shares(PaymentPreview plan, Func<PaymentLine, Money> amount) =>
+        plan.Lines.Where(line => line.ChargeId is { } charge && plan.Movable.Contains(charge))
+            .Select(line => new { fee = line.Fee, period = line.Period, amountPaise = amount(line).Paise }).ToList();
 
     /// <summary>The first receipt of a repeated request, or a refusal if the details differ (DEC-70).</summary>
     private static Result<SavedReceipt>? Saved(UnitOfWork unit, CollectFee fee)

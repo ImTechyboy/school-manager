@@ -94,13 +94,7 @@ public static class PaymentSplitter
         var before = automatic.ToDictionary(line => line.LineId, line => line.Amount);
         var after = result.ToDictionary(line => line.LineId, line => line.Amount);
 
-        // The part-paid date got some money for its regular heads, but not all they owe.
-        var partPaid = dueDates.FirstOrDefault(due =>
-        {
-            var got = Sum(due.Heads.Select(head => before[head.Id]));
-            return got > Money.Zero && got < Sum(due.Heads.Select(head => head.Owed));
-        });
-
+        var partPaid = PartPaid(dueDates, before);
         var movable = partPaid?.Heads.ToDictionary(head => head.Id) ?? [];
 
         foreach (var line in result.Where(line => line.Amount != before[line.LineId]))
@@ -125,6 +119,27 @@ public static class PaymentSplitter
 
         return result;
     }
+
+    /// <summary>
+    /// The lines an override can change: the regular heads of the part-paid due date. Empty if there is
+    /// no such date, or if it has only one head, because then no money can move.
+    /// </summary>
+    /// <param name="automatic">The answer of <see cref="Split"/>.</param>
+    public static IReadOnlyList<long> Movable(IReadOnlyList<DueDateFees> dueDates, IReadOnlyList<PaidLine> automatic)
+    {
+        var heads = PartPaid(dueDates, automatic.ToDictionary(line => line.LineId, line => line.Amount))?.Heads
+            .Where(head => head.Owed > Money.Zero).Select(head => head.Id).ToList() ?? [];
+
+        return heads.Count > 1 ? heads : [];
+    }
+
+    // The part-paid date got some money for its regular heads, but not all they owe.
+    private static DueDateFees? PartPaid(IReadOnlyList<DueDateFees> dueDates, Dictionary<long, Money> paid) =>
+        dueDates.FirstOrDefault(due =>
+        {
+            var got = Sum(due.Heads.Select(head => paid[head.Id]));
+            return got > Money.Zero && got < Sum(due.Heads.Select(head => head.Owed));
+        });
 
     // What each head of one due date gets from the money still left, in the order the heads are given.
     private static long[] ShareDueDate(
