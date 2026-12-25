@@ -13,7 +13,7 @@ namespace SchoolManager.Desktop.Screens.UI41_Backup;
 /// <summary>What UI-41 needs from the app. The questions to the user can be answered by checks.</summary>
 public sealed record BackupParts(
     CurrentUser User, IDailyData Data, IBackupPlace Place, IBackups Backups, IUnitOfWorkFactory Units,
-    IRecoveryKeys Keys, BackupRunner Runner, IClock Clock)
+    IRecoveryKeys Keys, BackupRunner Runner, BackupWork Work, IClock Clock)
 {
     /// <summary>Opens the restore window, with the chosen backup if there is one.</summary>
     public required Action<string?> Restore { get; init; }
@@ -50,7 +50,9 @@ public partial class BackupPage : UserControl, IPageFooter
 {
     private readonly BackupParts _parts;
     private BackupOverview? _shown;
-    private bool _busy;
+    private bool _wasBusy;
+    private bool _mine;
+    private string _notRead = string.Empty;
 
     public BackupPage(BackupParts parts)
     {
@@ -79,9 +81,29 @@ public partial class BackupPage : UserControl, IPageFooter
         }
 
         Loaded += Load;
+
+        // Work begun on an earlier visit shows here too.
+        Loaded += (_, _) =>
+        {
+            Work.Changed -= OnWorkChanged;
+            Work.Changed += OnWorkChanged;
+            ShowWork();
+        };
+        Unloaded += (_, _) =>
+        {
+            Work.Changed -= OnWorkChanged;
+
+            // Good news was seen. A problem stays until the next piece of work.
+            if (Work.Doing is null && Done.Text.Length > 0)
+            {
+                Work.Say(null, Work.Problem);
+            }
+        };
     }
 
     public Button MainButton { get; }
+
+    private BackupWork Work => _parts.Work;
 
     // The button never changes, so nobody has to be told.
     public event EventHandler? MainButtonChanged
@@ -94,7 +116,7 @@ public partial class BackupPage : UserControl, IPageFooter
     {
         Say(null, null);
 
-        if (_busy || await FolderAsync() is not { } folder)
+        if (Work.Doing is not null || await FolderAsync() is not { } folder)
         {
             return;
         }
@@ -111,7 +133,7 @@ public partial class BackupPage : UserControl, IPageFooter
     {
         Say(null, null);
 
-        if (_busy)
+        if (Work.Doing is not null)
         {
             return;
         }
@@ -155,8 +177,8 @@ public partial class BackupPage : UserControl, IPageFooter
             }
             else if (bad.Value is { } row)
             {
-                Problem.Text = $"Row {IndianFormat.Count(row)} of the history was changed, or a row before it was removed. "
-                    + "Keep all your backups and ask for help.";
+                Work.Say(null, $"Row {IndianFormat.Count(row)} of the history was changed, or a row before it was removed. "
+                    + "Keep all your backups and ask for help.");
             }
             else
             {
@@ -170,14 +192,11 @@ public partial class BackupPage : UserControl, IPageFooter
     {
         var read = await new ShowBackupsAction(_parts.Data, _parts.Place, _parts.Clock).RunAsync(_parts.User);
 
+        _notRead = read.Error?.Message ?? string.Empty;
+        ShowWork();
+
         if (!read.IsSuccess)
         {
-            // A message about the work just done stays.
-            if (Problem.Text.Length == 0)
-            {
-                Problem.Text = read.Error!.Message;
-            }
-
             return;
         }
 
@@ -220,7 +239,7 @@ public partial class BackupPage : UserControl, IPageFooter
 
         if (_parts.AskFolder(_parts.Place.OwnBackupFolder) is not { } folder)
         {
-            Problem.Text = "No backup was made. Choose a folder for the backups first.";
+            Work.Say(null, "No backup was made. Choose a folder for the backups first.");
             return null;
         }
 
@@ -256,28 +275,23 @@ public partial class BackupPage : UserControl, IPageFooter
         }
     }
 
-    // One thing at a time. The keyboard returns to the button that was pressed (DEC-48).
+    // The keyboard returns to the button that was pressed (DEC-48).
     private async Task WorkAsync(string words, Button pressed, Func<Task> work)
     {
-        if (_busy)
+        if (Work.Doing is not null)
         {
             return;
         }
 
-        _busy = true;
-        Doing.Text = words;
-        Working.Visibility = Visibility.Visible;
-        MainButton.IsEnabled = Buttons.IsEnabled = false;
+        _mine = true;
 
         try
         {
-            await work();
+            await Work.RunAsync(words, work);
         }
         finally
         {
-            _busy = false;
-            Working.Visibility = Visibility.Collapsed;
-            MainButton.IsEnabled = Buttons.IsEnabled = true;
+            _mine = false;
 
             // Not if the user has gone to another page meanwhile.
             if (IsVisible)
@@ -288,10 +302,30 @@ public partial class BackupPage : UserControl, IPageFooter
         }
     }
 
-    private void Say(string? done, AppError? problem)
+    private void Say(string? done, AppError? problem) => Work.Say(done, problem?.Message);
+
+    private async void OnWorkChanged(object? sender, EventArgs e)
     {
-        Done.Text = done ?? string.Empty;
-        Problem.Text = problem?.Message ?? string.Empty;
+        var ended = _wasBusy && Work.Doing is null;
+        ShowWork();
+
+        // The page that began it reads the backups again by itself.
+        if (ended && !_mine)
+        {
+            await RefreshAsync();
+        }
+    }
+
+    private void ShowWork()
+    {
+        _wasBusy = Work.Doing is not null;
+        Doing.Text = Work.Doing ?? string.Empty;
+        Working.Visibility = _wasBusy ? Visibility.Visible : Visibility.Collapsed;
+        MainButton.IsEnabled = Buttons.IsEnabled = !_wasBusy;
+        Done.Text = Work.Done;
+
+        // A message about the work just done comes first.
+        Problem.Text = Work.Problem.Length > 0 ? Work.Problem : _notRead;
     }
 
     private static string Moment(DateTimeOffset? at, string none) =>
