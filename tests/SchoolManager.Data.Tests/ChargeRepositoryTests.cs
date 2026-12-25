@@ -231,6 +231,153 @@ public sealed class ChargeRepositoryTests : IDisposable
         Assert.Equal(new FeesMade(0, 0), await Create(null));
     }
 
+    // TEST-240, BUG-149. The first fee was due on a joining day still to come, and its new day has passed.
+    [Theory]
+    [InlineData(false, 0, "2026-10-15", "2026-10-20", "2026-10-08", 6000)]
+    [InlineData(true, 0, "2027-01-11", "2027-01-15", "2027-01-11", 12_000)]
+    [InlineData(false, 3, "2026-05-12", "2026-05-20", "2026-05-11", 9000)]
+    [InlineData(false, 0, "2027-03-12", "2027-03-20", "2027-03-05", 1000)]
+    public async Task A_joining_day_corrected_to_an_earlier_one_never_loses_a_fee(
+        bool fullYear, int terms, string today, string joined, string corrected, long owed)
+    {
+        if (fullYear)
+        {
+            FullYear();
+        }
+
+        await Save(terms == 0
+            ? Plan(1, "Tuition", 1000)
+            : Plan(1, "Tuition", 3000) with { Timing = new FeeTiming(FeeFrequency.Term, 10, terms) });
+        On(today);
+        var student = await Admit(joined);
+        Assert.Equal(owed, Total(student));
+
+        await Move(student, corrected);
+
+        // Nobody is suddenly late.
+        Assert.Equal((owed, today), (Total(student), Dues(student)[0]));
+        Assert.Equal(new FeesMade(0, 0), await Create(student));
+    }
+
+    // DEC-64. The new class's day has passed, and the old class's has not: the month is owed once.
+    [Fact]
+    public async Task A_class_change_between_two_due_days_keeps_the_month()
+    {
+        var twentieth = Plan(2, "Tuition", 1000) with { Timing = Tenth with { DueDay = 20 } };
+        await Save(Plan(1, "Tuition", 1500) with { Timing = twentieth.Timing }, twentieth);
+        var student = await Admit("2026-04-01", 12);
+        On("2026-10-15");
+        _pc.Execute("UPDATE fee_plan_due SET due_date = substr(due_date, 1, 8) || '10' WHERE fee_plan_id IN (SELECT id FROM fee_plan WHERE class_level_id = 1);");
+        _pc.Execute($"UPDATE enrolment SET class_section_id = 11 WHERE student_id = {student};");
+
+        Assert.Equal(new FeesMade(6, 6), await Create(student));
+        Assert.Equal((6 * 1000) + (6 * 1500), Total(student));
+        Assert.Equal("2026-10-15", Dues(student)[6]);
+    }
+
+    // TEST-240
+    [Fact]
+    public async Task A_correction_to_a_new_admission_makes_the_fees_for_new_students_too()
+    {
+        var once = new FeeTiming(FeeFrequency.Once, 10);
+        await Save(Plan(1, "Tuition", 1000), Plan(1, "Admission", 500) with { Timing = once, NewStudentsOnly = true });
+        On("2026-06-20");
+        var student = await Admit("2024-04-01");
+        Assert.Equal(12_000, Total(student));
+
+        await Move(student, "2026-06-05");
+        Assert.Equal(12_500, Total(student));
+        Assert.Equal(["2026-06-20"], Rows($"SELECT due_date FROM charge WHERE student_id = {student} AND gross_paise = 50000;"));
+        Assert.Equal(new FeesMade(0, 0), await Create(student));
+    }
+
+    // TEST-240
+    [Theory]
+    [InlineData("2026-10-11", "2026-10-11", 12)]
+    [InlineData("2026-12-20", "2026-12-20", 10)]
+    [InlineData("2026-12-05", "2026-12-10", 10)]
+    public async Task Undoing_an_opt_out_starts_with_the_month_running_today(string undone, string firstDue, int months)
+    {
+        await Save(Plan(1, "Computer", 200));
+        var student = await Admit("2026-04-01");
+        On("2026-10-08");
+        var optOut = new OptOutAction(_charges);
+        Assert.True((await optOut.RunAsync(Principal, student, Type("Computer"), "Mistake")).IsSuccess);
+        Assert.Equal(6, Dues(student).Count);
+
+        On(undone);
+        Assert.True((await optOut.UndoAsync(Principal, student, Type("Computer"))).IsSuccess);
+        Assert.Equal((months, firstDue), (Dues(student).Count, Dues(student)[6]));
+        Assert.Equal(new FeesMade(0, 0), await Create(student));
+    }
+
+    // TEST-240. Without any other fee, the earlier months still stay away.
+    [Fact]
+    public async Task Undoing_an_opt_out_from_the_first_day_makes_no_earlier_term()
+    {
+        var student = await Admit("2026-04-01");
+        var computer = Type("Computer");
+        var optOut = new OptOutAction(_charges);
+        Assert.True((await optOut.RunAsync(Principal, student, computer, "Mistake")).IsSuccess);
+        await Save(Plan(1, "Computer", 600) with { Timing = new FeeTiming(FeeFrequency.Term, 10, 3) });
+        On("2026-09-20");
+
+        Assert.True((await optOut.UndoAsync(Principal, student, computer)).IsSuccess);
+        Assert.Equal(["2026-09-20", "2026-12-10"], Dues(student));
+        Assert.Equal(new FeesMade(0, 0), await Create(student));
+    }
+
+    // BUG-151
+    [Fact]
+    public async Task A_fee_due_today_is_billed_and_money_on_a_cancelled_receipt_does_not_count()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        Pay(student, "2027-01-10", 100);
+        _pc.Execute("UPDATE receipt SET status = 'CANCELLED', status_reason = 'Wrong student', status_at = '2026-04-02T09:00:00Z', status_by = 1 WHERE receipt_no = 'R100';");
+        On("2026-10-10");
+
+        // November to March. October is due today.
+        await Rate(1800, 5);
+        Assert.Equal((7 * 1000) + (5 * 1180), Total(student));
+    }
+
+    // BUG-151
+    [Fact]
+    public async Task Saving_one_class_makes_no_fees_elsewhere_or_for_a_student_who_has_left()
+    {
+        var left = await Admit("2026-04-01");
+        var other = await Admit("2026-04-01", 12);
+        _pc.Execute($"UPDATE enrolment SET left_on = '2026-05-01' WHERE student_id = {left};");
+        On("2026-06-01");
+
+        // The other class has a new amount, but its student has no fees from it yet.
+        await Save(Plan(1, "Exam", 100));
+        _pc.Execute($"INSERT INTO fee_plan (academic_year_id, class_level_id, fee_head_id, frequency, applies_to, created_at, created_by) SELECT 1, 2, id, 'MONTHLY', 'ALL', {By} FROM fee_head WHERE name = 'Tuition';");
+        _pc.Execute("INSERT INTO fee_plan_due (fee_plan_id, period_label, due_date, amount_paise) SELECT p.id, d.period_label, d.due_date, 100000 FROM fee_plan p, fee_plan_due d WHERE p.class_level_id = 2 AND d.fee_plan_id <> p.id;");
+        var second = Plan(2, "Tuition", 1000);
+
+        Assert.Equal(new FeeSave(true, 0), (await TrySave(null, second, Plan(1, "Exam", 100), Plan(1, "Tuition", 900))).Value);
+        Assert.Equal((0, 0), (Total(left), Total(other)));
+        Assert.Equal(new FeesMade(0, 0), await Create(left));
+    }
+
+    // BUG-151
+    [Fact]
+    public async Task Every_change_of_a_students_fees_is_in_the_history()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        Assert.Equal(["ADD"], Written());
+        Assert.True((await TrySave(12, Plan(1, "Tuition", 1100))).Value.Saved);
+        Assert.Equal(["ADD", "EDIT"], Written());
+        _pc.Execute($"UPDATE enrolment SET left_on = '2026-12-15' WHERE student_id = {student};");
+        await Create(student);
+        Assert.Equal(["ADD", "EDIT", "CANCEL"], Written());
+
+        List<string> Written() => Rows("SELECT action FROM audit_log WHERE entity = 'charge' ORDER BY id;");
+    }
+
     [Fact]
     public async Task Admission_and_its_fees_are_saved_together_or_not_at_all()
     {

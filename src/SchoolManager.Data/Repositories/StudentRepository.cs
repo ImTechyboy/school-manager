@@ -308,7 +308,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
 
                 if (enrolled is not null && CurrentEnrolment(unit, change.StudentId) != enrolled)
                 {
-                    var fees = ChargeRepository.Fit(unit, clock, user, change.StudentId, Day(enrolled.JoinedOn));
+                    var fees = ChargeRepository.Fit(unit, clock, user, change.StudentId, (Day(enrolled.JoinedOn), enrolled.IsNew));
 
                     if (!fees.IsSuccess)
                     {

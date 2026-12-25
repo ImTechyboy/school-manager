@@ -142,13 +142,13 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             work.History.Add(user, new HistoryEntry(
                 "REMOVE", "fee_opt_out", enrolment, OldValues: new { studentId, feeTypeId }));
 
-            return FitAndCommit(unit, user, studentId);
+            return FitAndCommit(unit, user, studentId, feeTypeId);
         });
     }
 
-    private Result<bool> FitAndCommit(UnitOfWork unit, CurrentUser user, long studentId)
+    private Result<bool> FitAndCommit(UnitOfWork unit, CurrentUser user, long studentId, long? paysAgain = null)
     {
-        var made = Fit(unit, clock, user, studentId);
+        var made = Fit(unit, clock, user, studentId, null, null, paysAgain);
 
         if (!made.IsSuccess)
         {
@@ -162,21 +162,21 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
     /// <summary>Makes the missing fees, and cancels unbilled ones that no longer fit (RULE-24, DEC-61).</summary>
     /// <param name="studentId">Null for every student of the current school year.</param>
     /// <param name="before">
-    /// The joining day before it was corrected. Months that only an earlier day brings in are made even
-    /// if something is billed already, due today.
+    /// The joining day, and whether the student was new, before a correction. Fees that only the correction
+    /// brings in are made even if something is billed already, due today if their day has passed (DEC-64).
     /// </param>
     internal static Result<FeesMade> Fit(
-        UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, DateOnly? before = null) =>
-        Fit(unit, clock, user, studentId, null, before);
+        UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, (DateOnly JoinedOn, bool IsNew)? before = null) =>
+        Fit(unit, clock, user, studentId, null, before, null);
 
     /// <summary>Makes the missing fees of every student in these classes.</summary>
     internal static Result<FeesMade> Make(
         UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyCollection<long> classIds) =>
-        Fit(unit, clock, user, null, classIds, null);
+        Fit(unit, clock, user, null, classIds, null, null);
 
     private static Result<FeesMade> Fit(
         UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, IReadOnlyCollection<long>? classIds,
-        DateOnly? before)
+        (DateOnly JoinedOn, bool IsNew)? before, long? paysAgain)
     {
         if (Query<long>(unit, "SELECT id FROM academic_year WHERE is_current = 1;").ToList() is not [var year])
         {
@@ -208,6 +208,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             var plan = plans[(student.ClassId, student.StreamId)];
             var owed = StudentFees.For(plan, student.Year, fullYear, start);
             var live = charges[student.Enrolment].ToList();
+            var moved = new HashSet<(long, string)>();
 
             if (classIds is null)
             {
@@ -215,6 +216,8 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
                 Cancel(unit, clock, user, student, wrong);
                 cancelled += wrong.Count;
                 live.RemoveAll(charge => wrong.Exists(one => one.Charge == charge));
+                moved = wrong.Where(one => one.Reason == NoLongerFits)
+                    .Select(one => (one.Charge.FeeTypeId, one.Charge.Label)).ToHashSet();
             }
 
             // Someone who has left gets no new fees.
@@ -225,20 +228,29 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
             var has = live.Where(charge => charge.FromPlan).Select(charge => (charge.FeeTypeId, charge.Label)).ToHashSet();
             var hadFees = has.Count > 0;
-            var known = before is { } old && old > student.Year.JoinedOn
-                ? StudentFees.For(plan, student.Year with { JoinedOn = old }, fullYear, start)
+            var known = before is { } old
+                ? StudentFees.For(plan, student.Year with { JoinedOn = old.JoinedOn, IsNew = old.IsNew }, fullYear, start)
                     .Select(fee => fee.Planned.Id).ToHashSet()
                 : null;
 
             // The label tells the month or term, so one billed in another class is not charged again.
-            // With fees already, a new one starts after today (DEC-53).
+            // With fees already, a new one starts after today (DEC-53). A fee that was only cancelled to move
+            // it is always made again, due today if its new day has passed (BUG-149).
             var missing = owed
                 .Where(fee => !has.Contains((fee.Planned.FeeTypeId, fee.Planned.Label)))
-                .Where(fee => !hadFees || fee.DueOn > today || known?.Contains(fee.Planned.Id) == false)
-                .Select(fee => hadFees && fee.DueOn < today ? fee with { DueOn = today } : fee)
+                .Where(fee => fee.Planned.FeeTypeId == paysAgain
+                    // Paying a fee again starts with the month, term or year running today (DEC-64).
+                    ? fee.Planned.PeriodEnd >= today
+                    : !hadFees || fee.DueOn > today || known?.Contains(fee.Planned.Id) == false || IsMoved(fee))
+                .Select(fee => fee.DueOn < today
+                    && (hadFees || known is not null || IsMoved(fee) || fee.Planned.FeeTypeId == paysAgain)
+                    ? fee with { DueOn = today }
+                    : fee)
                 .ToList();
             Add(unit, clock, user, student, missing, gst);
             made += missing.Count;
+
+            bool IsMoved(StudentFee fee) => moved.Contains((fee.Planned.FeeTypeId, fee.Planned.Label));
         }
 
         return Result.Success(new FeesMade(made, cancelled));
