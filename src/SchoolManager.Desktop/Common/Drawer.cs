@@ -104,7 +104,8 @@ public sealed class Drawer : ContentControl, IUnsavedWork
                 _window.KeyDown += OnWindowKey;
             }
 
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            // After what the click or Enter that opened it still has to do, so the cursor is not taken back.
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 // The first box of the fields, not the Close button above them.
                 if (IsOpen && Content is UIElement fields)

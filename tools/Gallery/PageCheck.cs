@@ -176,7 +176,7 @@ internal static class PageCheck
 
         if (!name.IsKeyboardFocused)
         {
-            yield return "The drawer does not take the cursor to its first box";
+            yield return $"{theme}: the drawer does not take the cursor to its first box but to {Keyboard.FocusedElement}";
         }
 
         // The chosen row keeps the theme's colour for chosen things, also while the drawer has the cursor.
@@ -246,7 +246,7 @@ internal static class PageCheck
     // BUG-055: a button inside a row is reached with Tab, and Enter presses it and does not open the row.
     private static IEnumerable<string> RowButtons()
     {
-        var page = Page(Samples.Rows(3));
+        var page = Page(Samples.Rows(120)); // More than one page, so there is a button to Tab to.
         var table = (ListTable)page.Table!;
         var factory = new FrameworkElementFactory(typeof(Button));
         factory.SetValue(ContentControl.ContentProperty, "Collect");
