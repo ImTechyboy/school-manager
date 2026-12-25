@@ -26,6 +26,7 @@ using SchoolManager.Domain.Licence;
 using SchoolManager.Printing.Certificates;
 using SchoolManager.Printing.Common;
 using SchoolManager.Printing.Receipts;
+using SchoolManager.Printing.Reports;
 
 namespace SchoolManager.Desktop;
 
@@ -513,7 +514,8 @@ public partial class App : System.Windows.Application
         var page = new StudentsPage(
             new StudentParts(
                 students, students, students, new ChargeRepository(database, clock),
-                new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(), clock),
+                new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(),
+                students, new StudentTemplate(), clock),
             user);
         page.CollectAsked += (_, id) =>
         {

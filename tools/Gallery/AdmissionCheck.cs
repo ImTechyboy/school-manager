@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
@@ -172,6 +173,12 @@ internal static partial class StudentsCheck
             yield return $"A possible duplicate is not shown before saving: {string.Join(" / ", words)}";
         }
 
+        // BUG-161
+        if (!words.Contains("₹4,000") || words.Contains("Choose a class and section to see the year's fees."))
+        {
+            yield return "The fees are not shown beside the warning after a fast Save";
+        }
+
         foreach (var problem in GalleryCheck.Cut(page))
         {
             yield return $"admission duplicate: {problem}";
@@ -222,7 +229,20 @@ internal static partial class StudentsCheck
         FillAdmission(page, NewPhone, "Binu Shah", new DateTime(2016, 5, 1));
         ShellCheck.Click(page.MainButton!);
         Until(() => IsWarned(page) && view.IsReady);
+
+        // BUG-159: a refusal without a box of its own.
+        school.NoSetup = true;
         ShellCheck.Click(Named<Button>(page, "ContinueAnyway"));
+        Until(() => view.IsReady && SettingsCheck.Words(page).Contains("Finish setup first."));
+        Settle(window);
+
+        if (!SettingsCheck.Words(page).Contains("Finish setup first.") || !IsOn(window, page.MainButton!))
+        {
+            yield return "The keyboard is not on Save after a refusal that follows Continue anyway";
+        }
+
+        school.NoSetup = false;
+        ShellCheck.Click(page.MainButton!);
         Until(() => view.Form is null);
 
         if (view.Form is not null || school.Admitted?.Student.FullName != "Binu Shah")
@@ -465,13 +485,32 @@ internal static partial class StudentsCheck
         {
             var (window, page) = Open(themes, new School(), role);
 
-            if (page.MainButton is not null)
+            if (page.MainButton is not null || window.Shortcut(Key.N, ModifierKeys.Control))
             {
                 yield return $"{role} can start a new admission";
             }
 
             window.Close();
         }
+
+        // BUG-163: Ctrl+N starts one from the list, and does nothing on the form.
+        var (keys, list) = Open(themes, new School(), Role.AdmissionClerk);
+
+        if (!keys.Shortcut(Key.N, ModifierKeys.Control) || list.Admission is not { } started)
+        {
+            yield return "Ctrl+N does not start a new admission";
+        }
+        else
+        {
+            Until(() => started.IsReady);
+
+            if (keys.Shortcut(Key.N, ModifierKeys.Control) || list.Admission != started)
+            {
+                yield return "Ctrl+N starts another admission from the form";
+            }
+        }
+
+        keys.Close();
 
         // A school without students offers it in the middle of the page too.
         var (empty, students) = Open(themes, new School { IsEmpty = true }, Role.Admin, wait: "No students yet");
@@ -523,6 +562,8 @@ internal static partial class StudentsCheck
     {
         public Admission? Admitted { get; private set; }
 
+        public bool NoSetup { get; set; }
+
         public Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user) => Ready(() =>
         {
             var share = plan.SiblingIds.Count > 0 ? 90 : 100;
@@ -551,6 +592,11 @@ internal static partial class StudentsCheck
             if (!continueAnyway && found.Count > 0)
             {
                 return Result.Success(new AdmitOutcome(null, null, found));
+            }
+
+            if (NoSetup)
+            {
+                return Result.Failure<AdmitOutcome>(new AppError(AppErrorKind.Rule, "Finish setup first."));
             }
 
             Admitted = admission;

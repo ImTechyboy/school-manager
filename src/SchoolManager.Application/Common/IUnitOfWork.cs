@@ -55,4 +55,7 @@ public interface INumberSeries
     /// <param name="series">RECEIPT, REFUND and so on.</param>
     /// <param name="scope">The financial year for series that restart in April, otherwise ALL.</param>
     IssuedNumber Next(string series, string scope);
+
+    /// <summary>The next number is higher than this one. It never goes back.</summary>
+    void StartAfter(string series, string scope, long number);
 }

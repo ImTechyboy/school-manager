@@ -18,4 +18,10 @@ public interface IPageFooter
 
     /// <summary>Raised when any of these changes.</summary>
     event EventHandler? MainButtonChanged;
+
+    /// <summary>
+    /// The button that starts a new item, or null while the page has none. Ctrl+N presses it when it is
+    /// shown and on (DEC-74).
+    /// </summary>
+    Button? NewButton => null;
 }

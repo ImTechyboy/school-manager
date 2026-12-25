@@ -6,10 +6,11 @@ using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI11_Profile;
 using SchoolManager.Desktop.Screens.UI12_Admission;
+using SchoolManager.Desktop.Screens.UI13_Import;
 
 namespace SchoolManager.Desktop.Screens.UI10_Students;
 
-/// <summary>Where UI-10, UI-11 and UI-12 read and save.</summary>
+/// <summary>Where UI-10 to UI-13 read and save.</summary>
 public sealed record StudentParts(
     IStudentQueries Queries,
     IStudentStore Store,
@@ -18,9 +19,11 @@ public sealed record StudentParts(
     IDiscountStore Discounts,
     PrincipalApproval Approval,
     IPhotoShrinker Photos,
+    IImportStore Imports,
+    IStudentSheets Sheets,
     IClock Clock);
 
-/// <summary>The Students page: the list, and in its place the profile of one student or a new admission.</summary>
+/// <summary>The Students page: the list, and in its place the profile of one student, a new admission or an import.</summary>
 public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
 {
     private readonly StudentParts _parts;
@@ -38,6 +41,7 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         List.ProfileAsked += (_, id) => OpenProfile(id);
         List.AdmissionAsked += (_, _) => OpenAdmission();
         List.CollectAsked += OnCollectAsked;
+        List.ImportAsked += (_, _) => OpenImport();
         Content = List;
         PageRoom.Fill(this);
     }
@@ -51,12 +55,18 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
     /// <summary>Null while no admission is shown.</summary>
     public AdmissionView? Admission => Content as AdmissionView;
 
+    /// <summary>Null while no import is shown.</summary>
+    public ImportView? Import => Content as ImportView;
+
     public Button? MainButton => Content switch
     {
         ProfileView profile => profile.EditButton,
         AdmissionView admission => admission.MainButton,
+        ImportView import => import.MainButton,
         _ => List.AdmitButton,
     };
+
+    public Button? NewButton => Content == List ? List.AdmitButton : null;
 
     public event EventHandler? MainButtonChanged;
 
@@ -68,7 +78,8 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         RolePermissions.For(user.Role, CollectFeeAction.Permission) == Grant.Yes;
 
     // An admission can wait behind the profile of a possible duplicate.
-    public bool HasUnsavedWork => Profile?.HasUnsavedWork == true || _admission?.HasUnsavedWork == true;
+    public bool HasUnsavedWork => Profile?.HasUnsavedWork == true || _admission?.HasUnsavedWork == true
+        || Import?.HasUnsavedWork == true;
 
     private void Show(UserControl part)
     {
@@ -116,5 +127,17 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
             await List.ReturnAsync(admitted);
         };
         Show(admission);
+    }
+
+    private void OpenImport()
+    {
+        var import = new ImportView(_parts, _user);
+        import.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        import.BackAsked += async (_, _) =>
+        {
+            Show(List);
+            await List.ReturnAsync();
+        };
+        Show(import);
     }
 }

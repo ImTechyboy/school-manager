@@ -18,7 +18,7 @@ using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Gallery;
 
-/// <summary>The checks of TASK-040 and TASK-041: UI-10, UI-11 and UI-12, on made-up students.</summary>
+/// <summary>The checks of TASK-040 to TASK-042: UI-10 to UI-13, on made-up students.</summary>
 internal static partial class StudentsCheck
 {
     private static readonly DateOnly Today = new(2026, 12, 24);
@@ -43,6 +43,7 @@ internal static partial class StudentsCheck
         problems.AddRange(Documents(themes, folder));
         problems.AddRange(Admissions(themes, folder));
         problems.AddRange(CollectFees(themes, folder));
+        problems.AddRange(Imports(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -765,7 +766,7 @@ internal static partial class StudentsCheck
     private static CurrentUser User(Role role) => new(2, "Test user", role);
 
     private static StudentParts Parts(School school) => new(
-        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school);
+        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school, school, school);
 
     private static (ShellWindow Window, StudentsPage Page) Open(
         ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false, string wait = "Asha Rao")

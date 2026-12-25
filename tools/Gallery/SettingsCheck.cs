@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
@@ -292,6 +293,13 @@ internal static class SettingsCheck
             foreach (var problem in Look(window, users, folder, $"users-{role}-1080"))
             {
                 yield return problem;
+            }
+
+            // Ctrl+N opens the drawer for a new user, and does nothing while it is open.
+            if (!window.Shortcut(Key.N, ModifierKeys.Control) || users.AddButton.IsEnabled
+                || window.Shortcut(Key.N, ModifierKeys.Control))
+            {
+                yield return $"{role}: Ctrl+N does not add a user";
             }
 
             window.Close();
