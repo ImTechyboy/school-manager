@@ -6,6 +6,7 @@ using Xunit;
 namespace SchoolManager.Printing.Tests;
 
 /// <summary>TEST-202 and DEC-23: the 80mm picture sent to a stand-in printer.</summary>
+[Collection(WindowsPrinter.Name)]
 public sealed class StripTests
 {
     private static readonly StripPaper Receipt = new(80, 72.1, 3000, 203, 203);
@@ -110,7 +111,8 @@ public sealed class StripTests
 
             Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
             SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
-            Assert.True(new FileInfo(file).Length > 1000);
+            var size = File.Exists(file) ? new FileInfo(file).Length : 0;
+            Assert.True(size > 1000, $"Windows wrote {size} bytes.");
         }
         finally
         {

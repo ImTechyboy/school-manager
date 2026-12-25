@@ -405,7 +405,8 @@ public partial class App : System.Windows.Application
                 new SchoolManager.Data.Connection.UnitOfWorkFactory(database, clock),
                 new SchoolManager.Application.SchoolSettings.PcSettingsFile(here),
                 new TestPagePrinter(new PrinterService()),
-                new FeeSetupStore(database, clock)),
+                new FeeSetupStore(database, clock),
+                clock),
             user);
     }
 

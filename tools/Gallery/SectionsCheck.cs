@@ -531,7 +531,7 @@ internal static class SectionsCheck
 
         public INumberSeries Numbers => throw new NotSupportedException();
 
-        public IUsers Users => throw new NotSupportedException();
+        public IUsers Users { get; } = new UsersCheck.People();
 
         Result<SchoolPage> ISchoolStore.Read() => Result.Success(new SchoolPage(School, 1, null));
 

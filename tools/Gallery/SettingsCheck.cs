@@ -6,6 +6,7 @@ using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI42_Settings;
+using SchoolManager.Desktop.Screens.UI43_Users;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 
@@ -22,6 +23,8 @@ internal static class SettingsCheck
         problems.AddRange(Admin(themes));
         problems.AddRange(Failures(themes));
         problems.AddRange(SectionsCheck.Run(themes));
+        problems.AddRange(Users(themes, folder));
+        problems.AddRange(UsersCheck.Run(themes, folder));
         problems.AddRange(FeeSetupCheck.Run(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -248,7 +251,7 @@ internal static class SettingsCheck
         var (window, page) = Open(themes, new School(), 1366, 720, Role.Admin);
         var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
 
-        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing"]))
+        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing", "Users"]))
         {
             yield return "An admin does not see just the sections with settings marked A";
         }
@@ -265,6 +268,34 @@ internal static class SettingsCheck
         window.Close();
     }
 
+    // UI-43 under the tabs, at the smallest size, with its button in the footer.
+    private static IEnumerable<string> Users(ThemeService themes, string folder)
+    {
+        foreach (var role in new[] { Role.Principal, Role.Admin })
+        {
+            var (window, page) = Open(themes, new School(), 1080, 560, role);
+            var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
+            tabs.SelectedIndex = tabs.Items.Count - 1;
+            window.UpdateLayout();
+            var users = Shown<UsersSection>(page);
+            Until(() => users.AddButton.IsEnabled);
+            window.UpdateLayout();
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+            if (scroll.ScrollableHeight > 0.5 || !GalleryCheck.Elements(window).Contains(users.AddButton))
+            {
+                yield return $"{role}: Users is {scroll.ScrollableHeight:0} too high under the tabs, or Add user is not in the footer";
+            }
+
+            foreach (var problem in Look(window, users, folder, $"users-{role}-1080"))
+            {
+                yield return problem;
+            }
+
+            window.Close();
+        }
+    }
+
     // Opened on "Classes", or for an admin on the first section they have.
     internal static (ShellWindow Window, SettingsPage Page) Open(
         ThemeService themes, School school, int width, int height, Role role = Role.Principal, SectionsCheck.Office? office = null,
@@ -272,7 +303,9 @@ internal static class SettingsCheck
     {
         office ??= new SectionsCheck.Office();
         var page = new SettingsPage(
-            new SettingsParts(school, school, office, office, office, office, office, fees ?? new FeeSetupCheck.Plans()), new CurrentUser(1, "Test user", role));
+            new SettingsParts(
+                school, school, office, office, office, office, office, fees ?? new FeeSetupCheck.Plans(), new UsersCheck.People()),
+            new CurrentUser(1, "Test user", role));
 
         var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);
         window.Go(PageId.Settings);

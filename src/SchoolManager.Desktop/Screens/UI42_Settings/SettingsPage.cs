@@ -6,6 +6,7 @@ using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI20_FeeSetup;
+using SchoolManager.Desktop.Screens.UI43_Users;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
@@ -18,11 +19,13 @@ public sealed record SettingsParts(
     IUnitOfWorkFactory Work,
     IPcSettings Pc,
     IReceiptPrinter Printer,
-    IFeeSetupStore Fees);
+    IFeeSetupStore Fees,
+    IClock Clock);
 
 /// <summary>
 /// UI-42: the sections of TASK-020 and TASK-021, each with its own Save. The other sections belong to
-/// their own tickets. An admin sees only those holding settings marked A, and the accountant only Fees.
+/// their own tickets. An admin sees only those holding settings marked A, and Users (UI-43), which opens
+/// here too. The accountant sees only Fees.
 /// </summary>
 public sealed class SettingsPage : UserControl, IPageFooter
 {
@@ -55,6 +58,10 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, user));
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
+        Section(
+            "Users",
+            RolePermissions.For(user.Role, ReadUsersAction.Permission) != Grant.No,
+            () => new UsersSection(parts.Work, parts.Clock, user));
 
         // Each as wide as its own words: equal widths would cut "Calendar and holidays" on a small screen.
         _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
@@ -66,9 +73,13 @@ public sealed class SettingsPage : UserControl, IPageFooter
         _tabs.SelectedIndex = 0;
     }
 
-    public Button? MainButton => _body.Content is IPageFooter own
-        ? own.MainButton
-        : (_body.Content as ISettingsSection)?.SaveButton;
+    public Button? MainButton => _body.Content switch
+    {
+        IPageFooter own => own.MainButton,
+        ISettingsSection form => form.SaveButton,
+        UsersSection users => users.AddButton,
+        _ => null,
+    };
 
     public event EventHandler? MainButtonChanged;
 
