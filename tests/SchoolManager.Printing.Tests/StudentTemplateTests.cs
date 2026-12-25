@@ -172,6 +172,9 @@ public sealed class StudentTemplateTests : IDisposable
     [InlineData(5000, "0.00E+00", "5E+03")]
     [InlineData(123456789012, "0.00E+00", "123456789012")]
     [InlineData(123457000000, "0", "123457000000")]
+    [InlineData(123456789012345, "0", "123456789012345")]
+    [InlineData(1234567890123456, "0", "1.23456789012346E+15")]
+    [InlineData(12345678901234567, "0", "1.23456789012346E+16")]
     [InlineData(1234567890123456789, "0", "1.23456789012346E+18")]
     public void A_number_that_lost_its_last_digits_is_told_in_the_short_form(double number, string format, string told)
     {

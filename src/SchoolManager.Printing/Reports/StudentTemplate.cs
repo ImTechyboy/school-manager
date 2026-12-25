@@ -257,15 +257,15 @@ public sealed class StudentTemplate : IStudentSheets
 
     // 1.23457E+11 comes back from a CSV file as 123457000000. Its last digits are lost, so it is told in the
     // short form. A whole phone number that Excel only shows that way still has all its digits.
-    // Excel keeps 15 digits, so a longer number has lost some too. "R" gives that one in the short form.
+    // Excel keeps 15 digits, so a longer number has lost some too and is told in the same way.
     private static string Number(IXLCell cell, double number)
     {
         var format = cell.Style.NumberFormat;
         var isShort = format.NumberFormatId is 11 or 48 || format.Format.Contains("E+", StringComparison.OrdinalIgnoreCase);
 
-        return isShort && number != 0 && number % 1000 == 0
+        return Math.Abs(number) >= 1e15 || (isShort && number != 0 && number % 1000 == 0)
             ? number.ToString("0.##############E+00", CultureInfo.InvariantCulture)
-            : Math.Abs(number) < 1e15 && number == Math.Floor(number)
+            : number == Math.Floor(number)
                 ? number.ToString("0", CultureInfo.InvariantCulture)
                 : number.ToString("R", CultureInfo.InvariantCulture);
     }
