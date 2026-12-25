@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-52 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-55 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -574,6 +574,40 @@ Decided by the Senior Developer, 25 December 2026, after the QA Tester's last no
 - On every page, the boxes that belong to a button are switched off while that button's save runs, and the keyboard comes back afterwards (DEC-48). So nothing typed in that moment is lost.
 - **Add holiday** does not do this yet. TASK-022 fixes it, because it works on the Settings pages next. PR 28 does not change.
 - There are still 233 tests. The Gallery check for the Calendar page covers it.
+
+### DEC-53: Fee setup details for TASK-022
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's questions.
+
+- **Terms:** a term fee has 2, 3 or 4 equal terms, counted from the first month of the school year. Each is due in the first month of its term. A once-only fee is due in the first month of the school year.
+- **One choice for each fee type:** how often, the due day, and all students or new students only are the same for every class in that year. Only the amount differs by class.
+- **Streams:** a plan is for exactly one class and stream, and "no stream" counts as its own. There is no fallback. The grid shows a row for every class and stream that has a section this year, and for any other that already has amounts, so no missing amount is hidden.
+- **Once any student has a fee from a plan,** the school cannot change how often it is charged or who pays it, and cannot empty its amount. The amount and the due day can change:
+  - Only due dates after today change. Earlier ones stay as they were, so a student who joins late gets the amounts that applied in those months.
+  - A due date never moves to today or earlier. That month keeps its old date, so nobody is suddenly late.
+  - The plan and the unbilled fees change in one transaction (TASK-025).
+- **Amounts added during the year:** a student who already has fees gets the new fee only for due dates after today. A student with no fees yet gets everything in RULE-24. TASK-025 builds this.
+- **Hiding a fee type** is refused while it has amounts in an open school year. Copying from last year leaves hidden types out.
+- **Fixed types:** Previous dues, Late fine and Bounce charge cannot be moved, renamed or hidden. Transport can be moved in the order, because it takes part in the split, but it has no column in Class amounts. Its amount comes from the bus stop in Stage 3.
+- **Sibling discount:** two percentages, for the 2nd child, and for the 3rd child and later. The choice for when the older child leaves (`fees.sibling_leaves`) is on the same tab.
+- **Accountant:** opens Settings and sees only the Fees section, without being able to change it. No other role gains anything.
+- **New tab "Other rules" in UI-20:** three settings had no page after setup: the mid-year joiner choice, the accountant's limit and the bounce charge. TASK-022 builds the tab.
+- What a student pays for a term that began before they joined is DEC-54.
+- There are now 236 tests, with TEST-234 to TEST-236.
+
+### DEC-54: Joining in the middle of a term
+Chosen by the Product Owner, 25 December 2026.
+
+- With the setting "from the joining month", a student pays the **full fee for the term they join in**, and every later term. Terms that ended before they joined are not charged.
+- That term's fee is due on the joining day if its own due date has passed (DEC-32).
+- Example: terms start in April, August and December. A child who joins on 15 May pays the April term in full, due 15 May.
+- TASK-025 builds this, with TEST-237. There are now 237 tests.
+
+### DEC-55: Notes on the backup page (PR 29)
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's hand-over note.
+
+- **A failed USB copy** shows its message on the Backup page, and does not turn Home red. The red message on Home is only for a daily backup or **Back up now** that failed. A failed copy never counts as the last USB copy, so the USB reminder still comes on time.
+- The other six readings in that hand-over note are accepted too.
+- PR 29 does not change. There are still 237 tests.
 
 ## Fee rules requested in the Batch 2 review
 

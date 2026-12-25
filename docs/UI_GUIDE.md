@@ -394,7 +394,9 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Over the limit:** the principal's approval box opens.
 
 #### UI-20 Fee setup
-- **Who:** P edits, AC views. **Tabs:** Fee types (drag or use the arrows to set priority), Class amounts, Sibling discount, Late fine.
+- **Who:** P edits, AC views. **Tabs:** Fee types (drag or use the arrows to set priority), Class amounts, Sibling discount, Late fine, Other rules.
+- **Other rules (DEC-53):** mid-year joiners pay from the joining month or for the full year, the accountant's limit, and the bounce charge.
+- **Fee types (DEC-53):** Previous dues, Late fine and Bounce charge are fixed. Transport can be moved but has no column in Class amounts.
 - **Class amounts:** a grid of classes and fee types. **Copy from last year** and **Copy to other classes**.
 - **Before saving a change:** "This changes 1,240 unbilled fees. Billed fees stay the same."
 
@@ -527,7 +529,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Messages:** "This backup is damaged and cannot be used. Your current data has not changed."
 
 #### UI-42 Settings
-- **Who:** P. AD can change the items marked A in BUSINESS_RULES.md section 12.
+- **Who:** P. AD can change the items marked A in BUSINESS_RULES.md section 12. AC sees only the Fees section, and cannot change it (DEC-53).
 - **Sections:** School, Classes and subjects, Calendar and holidays, Fees (UI-20, UI-21), Security, Exams and grades, Staff attendance (UI-29), Printing, Backup, Licence.
 - Each section is one form with its own **Save**. Every change is written to the history.
 - **Classes and subjects:** each section and each subject has **Rename** and **Remove** (DEC-45). Remove asks first. If it is refused, the message says what still uses it.
