@@ -245,7 +245,8 @@ internal static class SectionsCheck
         SettingsCheck.Until(() => office.Holidays.Count == 1 && add.IsEnabled && !calendar.HasUnsavedWork);
         window.UpdateLayout();
 
-        if (on || FocusManager.GetFocusedElement(window) != add)
+        // The name box, ready for the next holiday.
+        if (on || FocusManager.GetFocusedElement(window) != holiday)
         {
             yield return "The holiday boxes were on while a holiday was added, or Add holiday lost the keyboard";
         }

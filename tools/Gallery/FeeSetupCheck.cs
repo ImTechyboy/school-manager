@@ -38,8 +38,10 @@ internal static class FeeSetupCheck
 
         foreach (var (theme, width, height) in new[] { (AppTheme.Light, 1366, 720), (AppTheme.Dark, 1080, 560) })
         {
-            themes.Apply(theme);
             var (window, page, view) = Open(themes, new Plans(), width, height);
+
+            // After opening: a new window puts its own user's theme on.
+            themes.Apply(theme);
 
             for (var tab = 0; tab < names.Length; tab++)
             {
