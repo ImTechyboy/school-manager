@@ -109,8 +109,11 @@ public sealed class StripTests
             var result = new PrinterService(system).PrintStrip(Long().Draw(), Pdf);
 
             Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
-            SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
-            Assert.True(new FileInfo(file).Length > 1000);
+
+            // The PDF is made after the call, and on a busy test PC that can take over 30 seconds.
+            long Size() => File.Exists(file) ? new FileInfo(file).Length : -1;
+            SpinWait.SpinUntil(() => Size() > 1000, TimeSpan.FromMinutes(2));
+            Assert.True(Size() > 1000, $"After 2 minutes the PDF has {Size()} bytes (-1 is no file).");
         }
         finally
         {
