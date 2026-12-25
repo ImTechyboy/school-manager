@@ -252,6 +252,15 @@ internal static class SettingsCheck
             yield return "An admin does not see just the sections with settings marked A";
         }
 
+        window.UpdateLayout();
+        Until(() => page.MainButton is { IsEnabled: true });
+        window.UpdateLayout();
+
+        if (!GalleryCheck.Elements(page).OfType<Button>().Any(button => button.Name == "AddHoliday"))
+        {
+            yield return "An admin cannot add a holiday (DEC-49)";
+        }
+
         window.Close();
     }
 

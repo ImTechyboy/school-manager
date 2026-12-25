@@ -3,14 +3,13 @@ using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
-using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
 /// <summary>
 /// "Calendar and holidays" on UI-42. Save is for the weekly days off. Holidays are added and removed
-/// one by one, and only the principal sees them.
+/// one by one. The principal and an admin may change both (DEC-49).
 /// </summary>
 public sealed class CalendarSection : SettingsSection
 {
@@ -29,7 +28,6 @@ public sealed class CalendarSection : SettingsSection
     private readonly ComboBox _who = new();
     private readonly Button _add = Second("Add holiday");
     private readonly StackPanel _list = new();
-    private readonly bool _holidays;
 
     public CalendarSection(IUnitOfWorkFactory work, IHolidayStore store, CurrentUser user)
     {
@@ -37,14 +35,8 @@ public sealed class CalendarSection : SettingsSection
         _work = work;
         _store = store;
         _user = user;
-        _holidays = RolePermissions.For(user.Role, SaveClassesAction.Permission) == Grant.Yes;
         Fields.Children.Add(Text("Weekly days off", "SectionTitle"));
         Fields.Children.Add(Row([.. _off]));
-
-        if (!_holidays)
-        {
-            return;
-        }
 
         _name.Name = "HolidayName";
         _from.Name = "From";
@@ -85,7 +77,7 @@ public sealed class CalendarSection : SettingsSection
             _off[i].IsChecked = read.Value.Contains(i + 1);
         }
 
-        return _holidays ? await ListAsync() : read;
+        return await ListAsync();
     }
 
     protected override async Task<Result?> WriteAsync()

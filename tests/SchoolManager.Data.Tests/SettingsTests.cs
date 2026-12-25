@@ -60,10 +60,16 @@ public sealed class SettingsTests : IDisposable
 
         Assert.Equal(principalOnes, school.IsSuccess);
         Assert.Equal(principalOnes, security.IsSuccess);
-        Assert.Equal(principalOnes, holiday.IsSuccess);
+        Assert.Equal(adminOnes, holiday.IsSuccess);
         Assert.Equal(principalOnes, (await new ReadSchoolAction(_school).RunAsync(user)).IsSuccess);
         Assert.Equal(principalOnes, (await new ReadSecurityAction(_work).RunAsync(user)).IsSuccess);
-        Assert.Equal(principalOnes, (await new ReadHolidaysAction(_holidays).RunAsync(user)).IsSuccess);
+        Assert.Equal(adminOnes, (await new ReadHolidaysAction(_holidays).RunAsync(user)).IsSuccess);
+        var there = _holidays.Read().Value;
+        Assert.Equal(adminOnes ? 1 : 0, there.Count);
+        var removed = await new RemoveHolidayAction(_holidays).RunAsync(
+            user, adminOnes ? there[0].Id : 1, adminOnes ? there[0].Version : 1);
+        Assert.Equal(adminOnes, removed.IsSuccess);
+        Assert.Equal(adminOnes ? 2 : 0, History("holiday"));
         Assert.Equal(adminOnes, weekly.IsSuccess);
         Assert.Equal(adminOnes, printing.IsSuccess);
         Assert.Equal(adminOnes, (await new ReadWeeklyOffAction(_work).RunAsync(user)).IsSuccess);

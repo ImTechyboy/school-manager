@@ -30,14 +30,14 @@ public interface IHolidayStore
     Result Remove(long id, long version, CurrentUser user);
 }
 
-/// <summary>Holidays are not marked A, so they are the principal's.</summary>
+/// <summary>Holidays count as marked A: the principal or an admin (DEC-49).</summary>
 public sealed class ReadHolidaysAction(IHolidayStore store) : IAction
 {
     public static Permission Permission => new(Area.Settings, Verb.View);
 
     public async Task<Result<IReadOnlyList<Holiday>>> RunAsync(CurrentUser user)
     {
-        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.Principal);
+        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.PrincipalOrAdmin);
 
         return allowed.IsSuccess
             ? await Task.Run(store.Read)
@@ -55,7 +55,7 @@ public sealed class AddHolidayAction(IHolidayStore store) : IAction
     public async Task<Result> RunAsync(CurrentUser user, NewHoliday holiday, bool marksConfirmed)
     {
         ArgumentNullException.ThrowIfNull(holiday);
-        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.Principal);
+        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.PrincipalOrAdmin);
 
         if (!allowed.IsSuccess)
         {
@@ -84,7 +84,7 @@ public sealed class RemoveHolidayAction(IHolidayStore store) : IAction
 
     public async Task<Result> RunAsync(CurrentUser user, long id, long version)
     {
-        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.Principal);
+        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.PrincipalOrAdmin);
 
         return allowed.IsSuccess ? await Task.Run(() => store.Remove(id, version, user)) : allowed;
     }
