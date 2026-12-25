@@ -139,12 +139,13 @@ public sealed class ListTable : DataGrid
             return;
         }
 
-        foreach (var column in Columns.OrderBy(c => c.DisplayIndex))
+        // Columns cannot be moved, so they are shown in the order they were added.
+        foreach (var column in Columns)
         {
             var isMoney = totals!.TryGetValue(column.SortMemberPath ?? string.Empty, out var amount);
             var cell = new TextBlock
             {
-                Text = isMoney ? IndianFormat.Rupees(amount) : column.DisplayIndex == 0 ? "Total" : string.Empty,
+                Text = isMoney ? IndianFormat.Rupees(amount) : column == Columns[0] ? "Total" : string.Empty,
                 Padding = new Thickness(8, 0, 8, 0),
             };
             cell.SetResourceReference(StyleProperty, isMoney ? "CellNumber" : "CellText");

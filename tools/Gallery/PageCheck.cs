@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Windows;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
@@ -119,9 +118,10 @@ internal static class PageCheck
 
         // The heading sorts the whole list: the highest fee of all 120 comes first.
         var heading = GalleryCheck.Elements(table).OfType<DataGridColumnHeader>().Single(h => Equals(h.Content, "Fee"));
-        var invoke = (IInvokeProvider)new DataGridColumnHeaderAutomationPeer(heading).GetPattern(PatternInterface.Invoke);
-        invoke.Invoke();
-        invoke.Invoke();
+        // A heading offers no automation "invoke", so the click itself is called.
+        var click = typeof(DataGridColumnHeader).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        click.Invoke(heading, null);
+        click.Invoke(heading, null);
         Pump(TimeSpan.FromMilliseconds(100));
 
         if (((SampleRow)rows.Rows[0]).Number != 120 || ((SampleRow)table.Items[0]!).Number != 120)
