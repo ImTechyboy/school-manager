@@ -39,11 +39,11 @@ public sealed class EndDiscountAction(IDiscountStore store) : IAction
     public static Permission Permission => new(Area.Discounts, Verb.Create);
 
     public Task<Result<DiscountEnd>> RunAsync(CurrentUser user, long discountId, string reason) =>
-        DiscountEnding.RunAsync(store, Permission, user, discountId, reason, cancel: false, save: true);
+        DiscountEnding.EndAsync(store, Permission, user, discountId, reason, cancel: false, save: true);
 
     /// <summary>What it would do, without saving. It needs no reason yet.</summary>
     public Task<Result<DiscountEnd>> PreviewAsync(CurrentUser user, long discountId) =>
-        DiscountEnding.RunAsync(store, Permission, user, discountId, string.Empty, cancel: false, save: false);
+        DiscountEnding.EndAsync(store, Permission, user, discountId, string.Empty, cancel: false, save: false);
 }
 
 /// <summary>
@@ -55,16 +55,16 @@ public sealed class CancelDiscountAction(IDiscountStore store) : IAction
     public static Permission Permission => new(Area.Discounts, Verb.Approve);
 
     public Task<Result<DiscountEnd>> RunAsync(CurrentUser user, long discountId, string reason) =>
-        DiscountEnding.RunAsync(store, Permission, user, discountId, reason, cancel: true, save: true);
+        DiscountEnding.EndAsync(store, Permission, user, discountId, reason, cancel: true, save: true);
 
     /// <summary>What it would do, without saving. It needs no reason yet.</summary>
     public Task<Result<DiscountEnd>> PreviewAsync(CurrentUser user, long discountId) =>
-        DiscountEnding.RunAsync(store, Permission, user, discountId, string.Empty, cancel: true, save: false);
+        DiscountEnding.EndAsync(store, Permission, user, discountId, string.Empty, cancel: true, save: false);
 }
 
 internal static class DiscountEnding
 {
-    public static Task<Result<DiscountEnd>> RunAsync(
+    public static Task<Result<DiscountEnd>> EndAsync(
         IDiscountStore store, Permission permission, CurrentUser user, long discountId, string reason, bool cancel, bool save)
     {
         var clean = TextCleaner.Clean(reason);
