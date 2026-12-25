@@ -15,7 +15,7 @@ namespace SchoolManager.Desktop.Screens.UI11_Profile;
 public abstract class StudentForm : UserControl
 {
     private readonly MessageBar _problem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
-    private readonly List<(FieldLabel Field, Func<string?>? Check)> _fields = [];
+    private readonly List<(FieldLabel Field, Func<string?>? Check, Func<string?>? OnSave)> _fields = [];
     private readonly StackPanel _page = new();
     private string? _asOpened;
 
@@ -76,12 +76,14 @@ public abstract class StudentForm : UserControl
     }
 
     /// <param name="check">Gives what is wrong with the box, when the user leaves it and on Save.</param>
+    /// <param name="onSave">What is wrong only once the whole form is filled.</param>
     protected FieldLabel Add(
-        string label, FrameworkElement box, Func<string?>? check = null, bool optional = false, Panel? into = null)
+        string label, FrameworkElement box, Func<string?>? check = null, bool optional = false, Panel? into = null,
+        Func<string?>? onSave = null)
     {
         ArgumentNullException.ThrowIfNull(box);
         var field = new FieldLabel { Label = label, Content = box, IsOptional = optional, Margin = new Thickness(0, 0, 0, 8) };
-        _fields.Add((field, check));
+        _fields.Add((field, check, onSave));
 
         if (check is not null)
         {
@@ -118,9 +120,9 @@ public abstract class StudentForm : UserControl
 
         _problem.Text = string.Empty;
 
-        foreach (var (field, check) in _fields)
+        foreach (var (field, check, onSave) in _fields)
         {
-            field.Error = check?.Invoke() ?? string.Empty;
+            field.Error = check?.Invoke() ?? onSave?.Invoke() ?? string.Empty;
         }
 
         return !FocusFirstError();

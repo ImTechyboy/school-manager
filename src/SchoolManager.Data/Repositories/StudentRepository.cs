@@ -4,6 +4,7 @@ using Dapper;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Connection;
+using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Data.Repositories;
@@ -38,148 +39,221 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
 
         return _work.Run(work =>
         {
+            var admitted = Admit((UnitOfWork)work, admission, continueAnyway, user);
+
+            if (admitted is { IsSuccess: true, Value.StudentId: not null })
+            {
+                work.Commit();
+            }
+
+            return admitted;
+        });
+    }
+
+    public Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(user);
+
+        // A student is really admitted, by the same code as when saving, and never committed. So what is
+        // shown before saving is exactly what is saved.
+        return _work.Run(work =>
+        {
             var unit = (UnitOfWork)work;
-            var now = Now();
-            var student = admission.Student;
-
-            if (SrnTaken(unit, student.SrnApaarId, null))
-            {
-                return Refuse<AdmitOutcome>(SameSrn);
-            }
-
-            if (!continueAnyway)
-            {
-                var found = Duplicates(unit, new DuplicateSearch(
-                    student.FullName, student.NameHindi, student.DateOfBirth,
-                    admission.Parents.Select(parent => parent.Phone).ToList(), student.SrnApaarId));
-
-                if (found.Count > 0)
-                {
-                    return Result.Success(new AdmitOutcome(null, null, found));
-                }
-            }
-
-            if (CurrentYear(unit) is not { } year)
-            {
-                return Refuse<AdmitOutcome>(NoYear);
-            }
-
-            var section = Query<(long Id, long ClassId, long? StreamId)>(
+            var without = Query<string>(
                     unit,
                     """
-                    SELECT s.id, s.class_level_id, s.stream_id FROM class_section s
-                    JOIN class_level l ON l.id = s.class_level_id
-                    WHERE s.id = @id AND s.academic_year_id = @year AND l.is_active = 1;
-                    """,
-                    new { id = admission.ClassSectionId, year = year.Id })
+                    SELECT l.name FROM class_level l WHERE l.is_active = 1 AND NOT EXISTS (
+                        SELECT 1 FROM class_section s JOIN academic_year y ON y.id = s.academic_year_id
+                        WHERE s.class_level_id = l.id AND y.is_current = 1)
+                    ORDER BY l.sort_order;
+                    """)
                 .ToList();
 
-            if (section.Count == 0)
+            if (plan.ClassSectionId is not { } section)
             {
-                return Refuse<AdmitOutcome>("Choose a class and section.");
+                return Result.Success(new AdmissionPreview(NextAdmissionNo(unit), [], false, without));
             }
 
-            var subjects = (admission.OptionalSubjectIds ?? []).Distinct().ToList();
+            var day = plan.AdmissionDate ?? clock.Today;
+            var admitted = Admit(
+                unit,
+                new Admission(
+                    new StudentDetails("New student", null, plan.DateOfBirth ?? day, Gender.Other, day, Address: ""),
+                    [new ParentDetails(ParentRelation.Guardian, "Parent", null, IsMain: true)], section, SiblingIds: plan.SiblingIds),
+                continueAnyway: true,
+                user);
 
-            if (!AreOptional(unit, subjects, year.Id, section[0].ClassId, section[0].StreamId))
+            if (!admitted.IsSuccess)
             {
-                return Refuse<AdmitOutcome>("Choose optional subjects of this class.");
+                return Result.Failure<AdmissionPreview>(admitted.Error!);
             }
 
-            if (student.AdmissionDate!.Value > year.End)
-            {
-                return Refuse<AdmitOutcome>(AfterYear);
-            }
-
-            var admissionNo = NextAdmissionNo(unit);
-            long? photoId = admission.Photo is { } photo ? Attach(unit, user, "PHOTO", "photo.jpg", photo, now) : null;
-            var phones = admission.Parents.Select(parent => parent.Phone);
-            var id = Insert(
+            var fees = Query<(string Type, string Period, string DueOn, long Net, long Sibling)>(
+                    unit,
+                    """
+                    SELECT h.name, c.period_label, c.due_date, c.net_paise, c.sibling_discount_paise
+                    FROM charge c JOIN fee_head h ON h.id = c.fee_head_id
+                    WHERE c.student_id = @id AND c.cancelled_at IS NULL ORDER BY c.due_date, h.priority, c.id;
+                    """,
+                    new { id = admitted.Value.StudentId })
+                .Select(row => new PlannedCharge(
+                    row.Type, row.Period, Day(row.DueOn), new Money(row.Net), new Money(row.Sibling)))
+                .ToList();
+            var hasPlan = Count(
                 unit,
                 """
-                INSERT INTO student (admission_no, full_name, name_hindi, search_text, date_of_birth, gender,
-                    category, blood_group, srn_apaar_id, address, previous_school, photo_id, admission_date,
-                    created_at, created_by)
-                VALUES (@admissionNo, @FullName, @NameHindi, @search, @birth, @gender, @Category, @BloodGroup,
-                    @SrnApaarId, @Address, @PreviousSchool, @photoId, @admitted, @now, @user)
-                RETURNING id;
+                SELECT count(*) FROM fee_plan p JOIN class_section s ON s.class_level_id = p.class_level_id
+                    AND s.stream_id IS p.stream_id AND s.academic_year_id = p.academic_year_id
+                WHERE s.id = @section;
                 """,
-                new
-                {
-                    admissionNo,
-                    student.FullName,
-                    student.NameHindi,
-                    search = SearchText(student.FullName, student.NameHindi, admissionNo, phones),
-                    birth = Date(student.DateOfBirth!.Value),
-                    gender = Code(student.Gender!.Value),
-                    student.Category,
-                    student.BloodGroup,
-                    student.SrnApaarId,
-                    student.Address,
-                    student.PreviousSchool,
-                    photoId,
-                    admitted = Date(student.AdmissionDate!.Value),
-                    now,
-                    user = user.Id,
-                });
-            var values = Values(student);
-            values["admissionNo"] = admissionNo;
-            values["photoId"] = photoId;
-            work.History.Add(user, new HistoryEntry("ADD", "student", id, NewValues: values));
+                new { section }) > 0;
 
-            foreach (var parent in admission.Parents)
-            {
-                AddParent(unit, user, id, parent, now);
-            }
-
-            // A student admitted in an earlier year joined this year's class on its first day.
-            var joined = student.AdmissionDate.Value < year.Start ? year.Start : student.AdmissionDate.Value;
-            var isNew = student.AdmissionDate.Value >= year.Start;
-            var enrolment = Insert(
-                unit,
-                """
-                INSERT INTO enrolment (student_id, academic_year_id, class_section_id, joined_on,
-                    is_new_admission, created_at, created_by)
-                VALUES (@id, @year, @section, @joined, @isNew, @now, @user) RETURNING id;
-                """,
-                new { id, year = year.Id, section = section[0].Id, joined = Date(joined), isNew, now, user = user.Id });
-            work.History.Add(user, new HistoryEntry(
-                "ADD", "enrolment", enrolment,
-                NewValues: new
-                {
-                    studentId = id,
-                    classSectionId = section[0].Id,
-                    joinedOn = Date(joined),
-                    newAdmission = isNew,
-                    optionalSubjects = subjects,
-                }));
-
-            foreach (var subject in subjects)
-            {
-                AddSubject(unit, user, enrolment, subject, now);
-            }
-
-            if (Link(unit, user, id, admission.SiblingIds, now, out _) is { } refused)
-            {
-                return Refuse<AdmitOutcome>(refused);
-            }
-
-            foreach (var document in admission.Documents ?? [])
-            {
-                AddDocument(unit, user, id, document, now);
-            }
-
-            // The student and the fees are saved together, or not at all (RULE-24).
-            var fees = ChargeRepository.Fit(unit, clock, user, id);
-
-            if (!fees.IsSuccess)
-            {
-                return Result.Failure<AdmitOutcome>(fees.Error!);
-            }
-
-            work.Commit();
-            return Result.Success(new AdmitOutcome(id, admissionNo, []));
+            return Result.Success(new AdmissionPreview(admitted.Value.AdmissionNo!, fees, hasPlan, without));
         });
+    }
+
+    private Result<AdmitOutcome> Admit(UnitOfWork unit, Admission admission, bool continueAnyway, CurrentUser user)
+    {
+        var now = Now();
+        var student = admission.Student;
+
+        if (SrnTaken(unit, student.SrnApaarId, null))
+        {
+            return Refuse<AdmitOutcome>(SameSrn);
+        }
+
+        if (!continueAnyway)
+        {
+            var found = Duplicates(unit, new DuplicateSearch(
+                student.FullName, student.NameHindi, student.DateOfBirth,
+                admission.Parents.Select(parent => parent.Phone).ToList(), student.SrnApaarId));
+
+            if (found.Count > 0)
+            {
+                return Result.Success(new AdmitOutcome(null, null, found));
+            }
+        }
+
+        if (CurrentYear(unit) is not { } year)
+        {
+            return Refuse<AdmitOutcome>(NoYear);
+        }
+
+        var section = Query<(long Id, long ClassId, long? StreamId)>(
+                unit,
+                """
+                SELECT s.id, s.class_level_id, s.stream_id FROM class_section s
+                JOIN class_level l ON l.id = s.class_level_id
+                WHERE s.id = @id AND s.academic_year_id = @year AND l.is_active = 1;
+                """,
+                new { id = admission.ClassSectionId, year = year.Id })
+            .ToList();
+
+        if (section.Count == 0)
+        {
+            return Refuse<AdmitOutcome>("Choose a class and section.");
+        }
+
+        var subjects = (admission.OptionalSubjectIds ?? []).Distinct().ToList();
+
+        if (!AreOptional(unit, subjects, year.Id, section[0].ClassId, section[0].StreamId))
+        {
+            return Refuse<AdmitOutcome>("Choose optional subjects of this class.");
+        }
+
+        if (student.AdmissionDate!.Value > year.End)
+        {
+            return Refuse<AdmitOutcome>(AfterYear);
+        }
+
+        var admissionNo = NextAdmissionNo(unit);
+        long? photoId = admission.Photo is { } photo ? Attach(unit, user, "PHOTO", "photo.jpg", photo, now) : null;
+        var phones = admission.Parents.Select(parent => parent.Phone);
+        var id = Insert(
+            unit,
+            """
+            INSERT INTO student (admission_no, full_name, name_hindi, search_text, date_of_birth, gender,
+                category, blood_group, srn_apaar_id, address, previous_school, photo_id, admission_date,
+                created_at, created_by)
+            VALUES (@admissionNo, @FullName, @NameHindi, @search, @birth, @gender, @Category, @BloodGroup,
+                @SrnApaarId, @Address, @PreviousSchool, @photoId, @admitted, @now, @user)
+            RETURNING id;
+            """,
+            new
+            {
+                admissionNo,
+                student.FullName,
+                student.NameHindi,
+                search = SearchText(student.FullName, student.NameHindi, admissionNo, phones),
+                birth = Date(student.DateOfBirth!.Value),
+                gender = Code(student.Gender!.Value),
+                student.Category,
+                student.BloodGroup,
+                student.SrnApaarId,
+                student.Address,
+                student.PreviousSchool,
+                photoId,
+                admitted = Date(student.AdmissionDate!.Value),
+                now,
+                user = user.Id,
+            });
+        var values = Values(student);
+        values["admissionNo"] = admissionNo;
+        values["photoId"] = photoId;
+        unit.History.Add(user, new HistoryEntry("ADD", "student", id, NewValues: values));
+
+        foreach (var parent in admission.Parents)
+        {
+            AddParent(unit, user, id, parent, now);
+        }
+
+        // A student admitted in an earlier year joined this year's class on its first day.
+        var joined = student.AdmissionDate.Value < year.Start ? year.Start : student.AdmissionDate.Value;
+        var isNew = student.AdmissionDate.Value >= year.Start;
+        var enrolment = Insert(
+            unit,
+            """
+            INSERT INTO enrolment (student_id, academic_year_id, class_section_id, joined_on,
+                is_new_admission, created_at, created_by)
+            VALUES (@id, @year, @section, @joined, @isNew, @now, @user) RETURNING id;
+            """,
+            new { id, year = year.Id, section = section[0].Id, joined = Date(joined), isNew, now, user = user.Id });
+        unit.History.Add(user, new HistoryEntry(
+            "ADD", "enrolment", enrolment,
+            NewValues: new
+            {
+                studentId = id,
+                classSectionId = section[0].Id,
+                joinedOn = Date(joined),
+                newAdmission = isNew,
+                optionalSubjects = subjects,
+            }));
+
+        foreach (var subject in subjects)
+        {
+            AddSubject(unit, user, enrolment, subject, now);
+        }
+
+        if (Link(unit, user, id, admission.SiblingIds, now, out _) is { } refused)
+        {
+            return Refuse<AdmitOutcome>(refused);
+        }
+
+        foreach (var document in admission.Documents ?? [])
+        {
+            AddDocument(unit, user, id, document, now);
+        }
+
+        // The student and the fees are saved together, or not at all (RULE-24).
+        var fees = ChargeRepository.Fit(unit, clock, user, id);
+
+        if (!fees.IsSuccess)
+        {
+            return Result.Failure<AdmitOutcome>(fees.Error!);
+        }
+
+        return Result.Success(new AdmitOutcome(id, admissionNo, []));
     }
 
     public Result Edit(StudentChange change, CurrentUser user)
@@ -745,8 +819,7 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
         UnitOfWork unit, CurrentUser user, long studentId, DocumentFile document, string now)
     {
         // Only the name of the file, not the folders it came from.
-        var fileName = document.FileName[(document.FileName.LastIndexOfAny(['/', '\\']) + 1)..];
-        var attachment = Attach(unit, user, "DOCUMENT", fileName, document.Content, now);
+        var attachment = Attach(unit, user, "DOCUMENT", document.FileName, document.Content, now);
         var id = Insert(
             unit,
             """
