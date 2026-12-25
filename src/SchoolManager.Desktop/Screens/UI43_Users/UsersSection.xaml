@@ -1,0 +1,50 @@
+<UserControl x:Class="SchoolManager.Desktop.Screens.UI43_Users.UsersSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+             Focusable="False">
+    <Grid>
+        <DockPanel>
+            <common:MessageBar x:Name="Done" DockPanel.Dock="Top" Kind="Success" Margin="0,0,0,8" />
+            <common:ListPage x:Name="List" EmptyText="No users yet" LoadingText="Loading users..." />
+        </DockPanel>
+
+        <common:Drawer x:Name="Side">
+            <common:Drawer.Buttons>
+                <Grid>
+                    <StackPanel x:Name="EditButtons" Orientation="Horizontal">
+                        <Button x:Name="SwitchOff" Style="{DynamicResource SecondButton}" Content="Switch off" Margin="0,0,8,0" />
+                        <Button x:Name="Reset" Style="{DynamicResource SecondButton}" Content="Reset password" Margin="0,0,8,0" />
+                        <Button x:Name="Save" Style="{DynamicResource MainButton}" Content="Save" />
+                    </StackPanel>
+                    <Button x:Name="Noted" Style="{DynamicResource MainButton}" Content="Done" Visibility="Collapsed" />
+                </Grid>
+            </common:Drawer.Buttons>
+            <Grid>
+                <StackPanel x:Name="Fields">
+                    <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,8" />
+                    <common:FieldLabel x:Name="NameField" Label="Name" Margin="0,0,0,8">
+                        <TextBox x:Name="PersonName" Style="{DynamicResource InputBox}" MaxLength="100" />
+                    </common:FieldLabel>
+                    <common:FieldLabel x:Name="UsernameField" Label="Username" Margin="0,0,0,8">
+                        <TextBox x:Name="Username" Style="{DynamicResource InputBox}" MaxLength="50" />
+                    </common:FieldLabel>
+                    <common:FieldLabel x:Name="RoleField" Label="Role" Margin="0,0,0,8">
+                        <ComboBox x:Name="RoleBox" Style="{DynamicResource DropDown}" />
+                    </common:FieldLabel>
+                    <common:FieldLabel x:Name="StaffField" Label="Linked staff member" IsOptional="True" Margin="0,0,0,8">
+                        <ComboBox x:Name="StaffBox" Style="{DynamicResource DropDown}" />
+                    </common:FieldLabel>
+                    <TextBlock x:Name="Note" Style="{DynamicResource Label}" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel x:Name="Given" Visibility="Collapsed">
+                    <TextBlock x:Name="GivenTo" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                    <TextBlock x:Name="NewPassword" Style="{DynamicResource BigNumber}" HorizontalAlignment="Center"
+                               Margin="0,0,0,12" />
+                    <TextBlock Style="{DynamicResource Body}" TextWrapping="Wrap"
+                               Text="Write it down now. It is not shown again. A new password and a PIN must be chosen at the next login." />
+                </StackPanel>
+            </Grid>
+        </common:Drawer>
+    </Grid>
+</UserControl>

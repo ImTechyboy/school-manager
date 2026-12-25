@@ -6,6 +6,7 @@ using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI42_Settings;
+using SchoolManager.Desktop.Screens.UI43_Users;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 
@@ -19,8 +20,9 @@ internal static class SettingsCheck
         var problems = new List<string>();
         problems.AddRange(Classes(themes, folder));
         problems.AddRange(Subjects(themes, folder));
-        problems.AddRange(Admin(themes));
+        problems.AddRange(Admin(themes, folder));
         problems.AddRange(Failures(themes));
+        problems.AddRange(UsersCheck.Run(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -241,13 +243,30 @@ internal static class SettingsCheck
         window.Close();
     }
 
-    private static IEnumerable<string> Admin(ThemeService themes)
+    private static IEnumerable<string> Admin(ThemeService themes, string folder)
     {
-        var (window, page) = Open(themes, new School(), 1366, 720, Role.Admin);
+        var (window, page) = Open(themes, new School(), 1080, 560, Role.Admin);
 
-        if (!Words(page).Contains("Only the principal can see classes and subjects."))
+        var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
+
+        if (!tabs.Items.Cast<string>().SequenceEqual(["Users"]))
         {
-            yield return "An admin was not told that classes and subjects are the principal's";
+            yield return "An admin does not see Users alone in Settings";
+        }
+
+        var users = Shown<UsersSection>(page);
+        Until(() => users.AddButton.IsEnabled);
+        window.UpdateLayout();
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+        if (scroll.ScrollableHeight > 0.5 || !GalleryCheck.Elements(window).Contains(users.AddButton))
+        {
+            yield return "Users does not fit under the tabs, or Add user is not in the window's footer";
+        }
+
+        foreach (var problem in Look(window, users, folder, "users-Light-1080"))
+        {
+            yield return problem;
         }
 
         window.Close();
@@ -256,7 +275,8 @@ internal static class SettingsCheck
     private static (ShellWindow Window, SettingsPage Page) Open(
         ThemeService themes, School school, int width, int height, Role role = Role.Principal)
     {
-        var page = new SettingsPage(school, school, new CurrentUser(1, "Test user", role));
+        var page = new SettingsPage(
+            school, school, new UsersCheck.People(), new UsersCheck.People(), new CurrentUser(1, "Test user", role));
         var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);
         window.Go(PageId.Settings);
         window.UpdateLayout();

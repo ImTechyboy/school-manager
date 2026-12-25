@@ -32,6 +32,7 @@ internal static class LoginCheck
 
         themes.Apply(AppTheme.Light);
         problems.AddRange(Flow());
+        problems.AddRange(ToldOfReset());
         problems.AddRange(WrongCode());
         problems.AddRange(PrintFails());
         problems.AddRange(AfterSleep(themes));
@@ -97,6 +98,46 @@ internal static class LoginCheck
         if (window.Session is null || window.IsVisible)
         {
             yield return "The right password does not log in";
+        }
+    }
+
+    // DEC-33: a principal whose password was reset is told before anything else.
+    private static IEnumerable<string> ToldOfReset()
+    {
+        var school = new FakeSchool { Resets = [new PasswordReset("Test admin", DateTimeOffset.UtcNow)] };
+        var window = EntryWindow.ForLogin(
+            new LoginService(school, school), new RecoveryCodeService(school, school), (_, _) => true);
+        Show(window);
+        var view = (LoginView)window.View!;
+        Box(view, "Username").Text = "principal";
+        Secret(view, "Password").Type(Right);
+        Wait(view.LogInAsync());
+        window.UpdateLayout();
+
+        if (window.Session is not null || window.View is not NoticeView told)
+        {
+            yield return "A principal is not told that their password was reset";
+            window.Close();
+            yield break;
+        }
+
+        if (!GalleryCheck.Elements(told).OfType<TextBlock>().Any(text =>
+            text.Text.StartsWith("Test admin reset your password on ", StringComparison.Ordinal)))
+        {
+            yield return "The message about the reset does not say who did it";
+        }
+
+        foreach (var problem in GalleryCheck.Cut((FrameworkElement)window.Content))
+        {
+            yield return $"told of a reset: {problem}";
+        }
+
+        ShellCheck.Click(told.GoOnButton);
+        ShellCheck.Pump();
+
+        if (window.Session is null)
+        {
+            yield return "Continue after the message does not go on";
         }
     }
 
@@ -335,7 +376,20 @@ internal static class LoginCheck
 
         public UserAccount? Get(long id) => id == _user.Id ? _user : null;
 
+        public IReadOnlyList<UserRow> List() => [];
+
+        public IReadOnlyList<StaffChoice> Staff() => [];
+
         public long Add(NewUser user, long by) => throw new NotSupportedException();
+
+        public void Change(long id, long version, UserDetails details, long by, DateTimeOffset at) =>
+            throw new NotSupportedException();
+
+        public void SwitchOff(long id, long version, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+        public IReadOnlyList<PasswordReset> Resets { get; init; } = [];
+
+        public IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword) => Resets;
 
         public void SetTries(long id, int failedPasswords, int failedPins, DateTimeOffset? waitUntil) =>
             _user = _user with { FailedPasswords = failedPasswords, FailedPins = failedPins, WaitUntil = waitUntil };

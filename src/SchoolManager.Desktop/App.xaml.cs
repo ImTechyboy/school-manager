@@ -287,7 +287,7 @@ public partial class App : System.Windows.Application
         }
 
         var store = new ClassStore(database, clock);
-        return new SettingsPage(store, store, user);
+        return new SettingsPage(store, store, new UnitOfWorkFactory(database, clock), clock, user);
     }
 
     private bool AnotherCopyRunning(SingleInstance instance)

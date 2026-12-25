@@ -1,10 +1,12 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Application.Security;
 
 /// <summary>Someone who has given their password.</summary>
 /// <param name="MustChooseSecrets">True at the first login: a new password and a PIN come first.</param>
-public sealed record Session(CurrentUser User, string Username, bool MustChooseSecrets);
+/// <param name="Notice">Shown before anything else: somebody else reset this principal's password (DEC-33).</param>
+public sealed record Session(CurrentUser User, string Username, bool MustChooseSecrets, string? Notice = null);
 
 /// <summary>
 /// Logging in, and the rules for wrong tries (RULE-07 and RULE-40). Keep one for as long as the app
@@ -43,13 +45,15 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
 
                 var account = checkedUser.Value;
                 var user = Current(account);
+                // Read before this login is in the history.
+                var notice = ResetNotice(unit, account);
                 // A password lets the PIN be used again.
                 unit.Users.SetTries(account.Id, 0, 0, null);
                 unit.Users.LoggedIn(account.Id, clock.UtcNow);
                 unit.History.Add(user, new HistoryEntry("LOGIN", "app_user", account.Id));
                 unit.Commit();
 
-                return Result.Success(new Session(user, account.Username, account.MustChangePassword));
+                return Result.Success(new Session(user, account.Username, account.MustChangePassword, notice));
             });
         }
     }
@@ -94,6 +98,9 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
 
     /// <summary>After how many minutes without use the screen locks.</summary>
     public int LockMinutes() => Look(unit => unit.Settings.Get(Settings.AutoLockMinutes), UsualLockMinutes);
+
+    /// <summary>The username may have been changed since the login. Null if it cannot be read.</summary>
+    public string? UsernameOf(long userId) => Look(unit => unit.Users.Get(userId)?.Username, null);
 
     private T Look<T>(Func<IUnitOfWork, T> read, T otherwise)
     {
@@ -183,6 +190,25 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
     public static TimeSpan WaitAfter(int wrongPasswords) => wrongPasswords < TriesAllowed
         ? TimeSpan.Zero
         : TimeSpan.FromMinutes(Math.Min(1 << Math.Min(wrongPasswords - TriesAllowed, 4), LongestWaitMinutes));
+
+    private static string? ResetNotice(IUnitOfWork unit, UserAccount account)
+    {
+        if (account.Role != Role.Principal)
+        {
+            return null;
+        }
+
+        var resets = unit.Users.ResetsToTell(account.Id, account.MustChangePassword).Select(reset =>
+        {
+            var at = reset.At.ToLocalTime().DateTime;
+            return $"{reset.By} reset your password on {IndianFormat.Date(DateOnly.FromDateTime(at))}, "
+                + $"{IndianFormat.Time(TimeOnly.FromDateTime(at))}.";
+        }).ToList();
+
+        return resets.Count == 0
+            ? null
+            : string.Join(Environment.NewLine, resets) + Environment.NewLine + "If you did not ask for this, speak to them.";
+    }
 
     // Saves the count of wrong tries itself. After a success the caller saves and commits.
     private Result<UserAccount> Check(IUnitOfWork unit, string? username, string? password)

@@ -35,7 +35,7 @@ public sealed class SessionLock(LoginService login)
     public Result UnlockWithPassword(string password)
     {
         var session = Session ?? throw new InvalidOperationException("Nobody is logged in.");
-        var again = login.LogIn(session.Username, password);
+        var again = login.LogIn(login.UsernameOf(session.User.Id) ?? session.Username, password);
 
         if (again.IsSuccess)
         {

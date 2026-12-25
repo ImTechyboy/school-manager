@@ -26,6 +26,66 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
 
     public UserAccount? Get(long id) => One($"{Columns} WHERE id = @id;", new { id });
 
+    public IReadOnlyList<UserRow> List()
+    {
+        unit.EnsureOpen();
+
+        return unit.Connection
+            .Query<(long Id, string Username, string Name, string Role, long? StaffId, string? Staff, long Active, long Version)>(
+                """
+                SELECT u.id, u.username, u.display_name, u.role, u.staff_id, s.full_name, u.is_active, u.row_version
+                FROM app_user u LEFT JOIN staff s ON s.id = u.staff_id
+                WHERE u.role <> 'SYSTEM' ORDER BY u.display_name COLLATE NOCASE, u.id;
+                """,
+                transaction: unit.Transaction)
+            .Select(row => new UserRow(
+                row.Id, row.Username, row.Name, RoleOf(row.Role), row.StaffId, row.Staff, row.Active == 1, row.Version))
+            .ToList();
+    }
+
+    public IReadOnlyList<StaffChoice> Staff()
+    {
+        unit.EnsureOpen();
+
+        return unit.Connection
+            .Query<(long Id, string Name, long? UserId)>(
+                """
+                SELECT s.id, s.full_name, u.id FROM staff s LEFT JOIN app_user u ON u.staff_id = s.id
+                WHERE s.left_on IS NULL ORDER BY s.full_name COLLATE NOCASE, s.id;
+                """,
+                transaction: unit.Transaction)
+            .Select(row => new StaffChoice(row.Id, row.Name, row.UserId))
+            .ToList();
+    }
+
+    public void Change(long id, long version, UserDetails details, long by, DateTimeOffset at) => Change(
+        "UPDATE app_user SET username = @Username, display_name = @DisplayName, role = @role, staff_id = @StaffId, "
+            + "updated_at = @at, updated_by = @by, row_version = row_version + 1 WHERE id = @id AND row_version = @version;",
+        new { id, version, details.Username, details.DisplayName, role = Text(details.Role), details.StaffId, by, at = Text(at) });
+
+    public void SwitchOff(long id, long version, long by, DateTimeOffset at) => Change(
+        "UPDATE app_user SET is_active = 0, updated_at = @at, updated_by = @by, row_version = row_version + 1 "
+            + "WHERE id = @id AND row_version = @version;",
+        new { id, version, by, at = Text(at) });
+
+    public IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword)
+    {
+        unit.EnsureOpen();
+
+        return unit.Connection
+            .Query<(string By, string At)>(
+                """
+                SELECT user_name, at FROM audit_log
+                WHERE entity = 'app_user' AND entity_id = @id AND action = 'PASSWORD_RESET' AND user_id <> @id
+                  AND id > ifnull((SELECT max(id) FROM audit_log WHERE user_id = @id AND action = @since), 0)
+                ORDER BY id;
+                """,
+                new { id, since = mustChangePassword ? "PASSWORD_CHANGED" : "LOGIN" },
+                unit.Transaction)
+            .Select(row => new PasswordReset(row.By, When(row.At)))
+            .ToList();
+    }
+
     public long Add(NewUser user, long by)
     {
         unit.EnsureOpen();
@@ -33,18 +93,19 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
         return unit.Connection.ExecuteScalar<long>(
             """
             INSERT INTO app_user
-                (username, display_name, role, password_hash, pin_hash, must_change_password, created_at, created_by)
-            VALUES (@Username, @DisplayName, @role, @PasswordHash, @PinHash, @MustChangePassword, @now, @by)
+                (username, display_name, role, password_hash, pin_hash, must_change_password, staff_id, created_at, created_by)
+            VALUES (@Username, @DisplayName, @role, @PasswordHash, @PinHash, @MustChangePassword, @StaffId, @now, @by)
             RETURNING id;
             """,
             new
             {
                 user.Username,
                 user.DisplayName,
-                role = Array.Find(Roles, pair => pair.Role == user.Role).Text,
+                role = Text(user.Role),
                 user.PasswordHash,
                 user.PinHash,
                 user.MustChangePassword,
+                user.StaffId,
                 now = Text(clock.UtcNow),
                 by,
             },
@@ -99,7 +160,7 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
                 row.id,
                 row.username,
                 row.display_name,
-                Array.Find(Roles, pair => pair.Text == row.role).Role,
+                RoleOf(row.role),
                 row.password_hash,
                 row.pin_hash,
                 row.must_change_password == 1,
@@ -107,7 +168,7 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
                 (int)row.failed_password_count,
                 row.wait_until is null
                     ? null
-                    : DateTimeOffset.Parse(row.wait_until, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
+                    : When(row.wait_until),
                 row.is_active == 1);
     }
 
@@ -116,6 +177,13 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
         unit.EnsureOpen();
         unit.Connection.Execute(sql, values, unit.Transaction);
     }
+
+    private static string Text(Role role) => Array.Find(Roles, pair => pair.Role == role).Text;
+
+    private static Role RoleOf(string text) => Array.Find(Roles, pair => pair.Text == text).Role;
+
+    private static DateTimeOffset When(string text) =>
+        DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
 
     private static string Text(DateTimeOffset at) =>
         at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);

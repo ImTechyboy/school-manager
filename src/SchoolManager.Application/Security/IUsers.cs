@@ -14,9 +14,25 @@ public sealed record UserAccount(
     DateTimeOffset? WaitUntil,
     bool IsActive);
 
-/// <summary>A user to add. There is no user list page here: TASK-018 builds it.</summary>
+/// <summary>A user to add.</summary>
 public sealed record NewUser(
-    string Username, string DisplayName, Role Role, string PasswordHash, string? PinHash, bool MustChangePassword);
+    string Username, string DisplayName, Role Role, string PasswordHash, string? PinHash, bool MustChangePassword,
+    long? StaffId = null);
+
+/// <summary>One line of the user list. It holds nothing secret.</summary>
+/// <param name="Version">For "Someone else changed this" (SCHEMA.md section 2).</param>
+public sealed record UserRow(
+    long Id, string Username, string DisplayName, Role Role, long? StaffId, string? StaffName, bool IsActive, long Version);
+
+/// <summary>What is typed for a user.</summary>
+public sealed record UserDetails(string Username, string DisplayName, Role Role, long? StaffId);
+
+/// <summary>A staff member a user can be linked to.</summary>
+/// <param name="UserId">The user already linked to them, if any.</param>
+public sealed record StaffChoice(long Id, string Name, long? UserId);
+
+/// <summary>A password that somebody else reset.</summary>
+public sealed record PasswordReset(string By, DateTimeOffset At);
 
 /// <summary>The users and the password reset codes, inside one transaction.</summary>
 public interface IUsers
@@ -26,7 +42,24 @@ public interface IUsers
 
     UserAccount? Get(long id);
 
+    /// <summary>Everyone who can or could log in, by name. "System" is not one of them.</summary>
+    IReadOnlyList<UserRow> List();
+
+    /// <summary>The staff members who have not left, by name.</summary>
+    IReadOnlyList<StaffChoice> Staff();
+
     long Add(NewUser user, long by);
+
+    /// <param name="version">The version that was read. Nothing is saved over a newer one.</param>
+    void Change(long id, long version, UserDetails details, long by, DateTimeOffset at);
+
+    void SwitchOff(long id, long version, long by, DateTimeOffset at);
+
+    /// <summary>
+    /// The resets of this user's password by somebody else that they have not been told about: those
+    /// since the last login. While a given password is still in use, those since they last chose their own.
+    /// </summary>
+    IReadOnlyList<PasswordReset> ResetsToTell(long id, bool mustChangePassword);
 
     void SetTries(long id, int failedPasswords, int failedPins, DateTimeOffset? waitUntil);
 

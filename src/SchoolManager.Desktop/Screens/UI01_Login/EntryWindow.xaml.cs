@@ -69,15 +69,15 @@ public partial class EntryWindow : Window
         var view = new LoginView(login);
         view.LoggedIn += (_, session) =>
         {
-            if (!session.MustChooseSecrets)
+            if (session.Notice is not { } notice)
             {
-                Finish(session);
+                GoOn(login, session);
                 return;
             }
 
-            var choose = new ChooseSecretsView(login, session);
-            choose.Done += (_, chosen) => Finish(chosen);
-            Card.Content = choose;
+            var told = new NoticeView(notice);
+            told.Read += (_, _) => GoOn(login, session);
+            Card.Content = told;
         };
         view.ForgotAsked += (_, username) =>
         {
@@ -93,6 +93,19 @@ public partial class EntryWindow : Window
             Card.Content = forgot;
         };
         Card.Content = view;
+    }
+
+    private void GoOn(LoginService login, Session session)
+    {
+        if (!session.MustChooseSecrets)
+        {
+            Finish(session);
+            return;
+        }
+
+        var choose = new ChooseSecretsView(login, session);
+        choose.Done += (_, chosen) => Finish(chosen);
+        Card.Content = choose;
     }
 
     private void Finish(Session session)
