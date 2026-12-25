@@ -4,6 +4,7 @@ Most menu pages still say "This page is not built yet." That is normal.
 
 START
 1. Unzip the whole folder first. Do not run it from inside the zip.
+   For step H, put the folder in C:\Users\Public, so both users can open it.
 2. Double-click "2 Open School Manager". It should say that School Manager
    is not set up on this PC yet. Press Close.
 3. Double-click "1 Make the test school". It shows made-up usernames and

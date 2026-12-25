@@ -31,7 +31,7 @@ jobs:
           Try-App "no-school"
           "--- first"; cmd /c "`"kit\1 Make the test school.cmd`" nopause"
           "--- second"; cmd /c "`"kit\1 Make the test school.cmd`" nopause"
-          Get-ChildItem kit -Name; Get-ChildItem C:\ProgramData\SchoolManager -Recurse -Name
+          icacls C:\ProgramData\SchoolManager\data\school.db; icacls C:\ProgramData\SchoolManager\keys\password.json; Get-ChildItem C:\ProgramData\SchoolManager -Recurse -Name
           Try-App "login"
       - if: always()
         uses: actions/upload-artifact@v4
