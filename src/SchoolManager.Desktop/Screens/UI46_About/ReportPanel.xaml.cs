@@ -45,6 +45,24 @@ public partial class ReportPanel : UserControl
         Ready.Visibility = Visibility.Visible;
     }
 
+    /// <summary>
+    /// Builds the report for the button that asked for it, which is off meanwhile. A keyboard that was
+    /// on that button goes to "Save report", or back to it if the report was refused (BUG-117).
+    /// </summary>
+    public async Task PrepareForAsync(Button asked)
+    {
+        ArgumentNullException.ThrowIfNull(asked);
+        var had = KeyboardPlace.IsOn(asked);
+        asked.IsEnabled = false;
+        await PrepareAsync();
+        asked.IsEnabled = true;
+
+        if (had)
+        {
+            KeyboardPlace.Return(asked, Ready.Visibility == Visibility.Visible ? Save : asked);
+        }
+    }
+
     public async Task SaveAsync()
     {
         if (_prepared is not { } prepared || ChoosePath(_report.SuggestedName) is not { } path)
@@ -52,9 +70,15 @@ public partial class ReportPanel : UserControl
             return;
         }
 
+        var had = KeyboardPlace.IsOn(Save);
         Save.IsEnabled = false;
         var saved = await Task.Run(() => _report.Save(prepared, path));
         Save.IsEnabled = true;
+
+        if (had)
+        {
+            KeyboardPlace.Return(Save, Save);
+        }
         Show(saved.IsSuccess ? MessageKind.Success : MessageKind.Problem, saved.IsSuccess ? Saved : saved.Error!.Message);
     }
 

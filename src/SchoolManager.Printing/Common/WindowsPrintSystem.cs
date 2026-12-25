@@ -20,6 +20,12 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     private const int PaperHeight = 111;
     private const int UnprintedLeft = 112;
     private const int UnprintedTop = 113;
+    private const int PrintableDotsAcross = 8;
+    private const int PrintableDotsDown = 10;
+
+    // GDI+: a dot of the picture stays a dot, with no grey between two.
+    private const int NearestNeighbour = 5;
+    private const int HalfPixelOffset = 4;
 
     private const int Pixels = 2;
 
@@ -27,6 +33,11 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     private const int SettingsFields = 72;
     private const int SettingsOrientation = 76;
     private const int OrientationGiven = 0x1;
+    private const int SettingsPaperSize = 78;
+    private const int SettingsPaperLength = 80;
+    private const int SettingsPaperWidth = 82;
+    private const int PaperGiven = 0x2 | 0x4 | 0x8;
+    private const short OwnPaper = 256;
     private const int ReadSettings = 0x2;
     private const int ApplySettings = 0x8;
 
@@ -89,11 +100,74 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         return (Millimetres(page.Get(PaperWidth), page.Get(DotsPerInchX)), Millimetres(page.Get(PaperHeight), page.Get(DotsPerInchY)));
     }
 
+    public StripPaper? Strip(string printer, double length)
+    {
+        if (IsOffline(printer))
+        {
+            return null;
+        }
+
+        using var asSet = new DeviceContext(printer, Portrait);
+        var paper = Measure(asSet);
+
+        if (AnyPaper)
+        {
+            return paper with { Width = 80, PrintableWidth = 72 };
+        }
+
+        if (!paper.Is80Millimetres)
+        {
+            return paper;
+        }
+
+        using var asLong = new DeviceContext(printer, Portrait, (paper.Width, length));
+        return Measure(asLong);
+    }
+
+    private static StripPaper Measure(DeviceContext page)
+    {
+        var across = page.Get(DotsPerInchX);
+        var down = page.Get(DotsPerInchY);
+
+        return new(
+            Millimetres(page.Get(PaperWidth), across), Millimetres(page.Get(PrintableDotsAcross), across),
+            Millimetres(page.Get(PrintableDotsDown), down), across, down);
+    }
+
+    public void PrintStrip(string printer, IReadOnlyList<StripPage> pages, double length)
+    {
+        double width;
+
+        using (var asSet = new DeviceContext(printer, Portrait))
+        {
+            width = Measure(asSet).Width;
+        }
+
+        // The length is only asked for: a driver that will not give it keeps its own, and the
+        // pages were cut to what it gives.
+        using var page = new DeviceContext(printer, Portrait, AnyPaper ? null : (width, length));
+        Job(page, pages.Count, i => Draw(page, pages[i].Png, 0, 0, pages[i].Width, pages[i].Height, sharp: true));
+    }
+
     private static bool IsA4(double width, double height) => Math.Abs(width - 210) <= 3 && Math.Abs(height - 297) <= 3;
 
     public void Print(string printer, byte[]?[] pages)
     {
         using var page = new DeviceContext(printer, Portrait);
+
+        // True size: the picture is of a whole A4 sheet, so it is drawn 210 x 297 mm from the paper's
+        // corner, which lies outside the printable area by the unprinted edge.
+        Job(page, pages.Length, i =>
+        {
+            var width = (int)Math.Round(210 * page.Get(DotsPerInchX) / 25.4);
+            var height = (int)Math.Round(297 * page.Get(DotsPerInchY) / 25.4);
+            Draw(page, pages[i]!, -page.Get(UnprintedLeft), -page.Get(UnprintedTop), width, height, sharp: false);
+            pages[i] = null;
+        });
+    }
+
+    private void Job(DeviceContext page, int pages, Action<int> draw)
+    {
         var input = new StartInput { Version = 1 };
         CheckDrawing(GdiplusStartup(out var drawing, ref input, IntPtr.Zero));
 
@@ -109,12 +183,11 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
             try
             {
-                for (var i = 0; i < pages.Length; i++)
+                for (var i = 0; i < pages; i++)
                 {
                     Check(StartPage(page.Handle) > 0);
-                    Draw(page, pages[i]!);
+                    draw(i);
                     Check(EndPage(page.Handle) > 0);
-                    pages[i] = null;
                 }
 
                 Check(EndDoc(page.Handle) > 0);
@@ -131,12 +204,8 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         }
     }
 
-    // True size: the picture is of a whole A4 sheet, so it is drawn 210 x 297 mm from the paper's
-    // corner, which lies outside the printable area by the unprinted edge.
-    private static void Draw(DeviceContext page, byte[] png)
+    private static void Draw(DeviceContext page, byte[] png, int left, int top, int width, int height, bool sharp)
     {
-        var width = (int)Math.Round(210 * page.Get(DotsPerInchX) / 25.4);
-        var height = (int)Math.Round(297 * page.Get(DotsPerInchY) / 25.4);
         var stream = SHCreateMemStream(png, png.Length);
         Check(stream != IntPtr.Zero);
         var picture = IntPtr.Zero;
@@ -147,7 +216,14 @@ internal sealed class WindowsPrintSystem : IPrintSystem
             CheckDrawing(GdipCreateBitmapFromStream(stream, out picture));
             CheckDrawing(GdipCreateFromHDC(page.Handle, out surface));
             CheckDrawing(GdipSetPageUnit(surface, Pixels));
-            CheckDrawing(GdipDrawImageRectI(surface, picture, -page.Get(UnprintedLeft), -page.Get(UnprintedTop), width, height));
+
+            if (sharp)
+            {
+                CheckDrawing(GdipSetInterpolationMode(surface, NearestNeighbour));
+                CheckDrawing(GdipSetPixelOffsetMode(surface, HalfPixelOffset));
+            }
+
+            CheckDrawing(GdipDrawImageRectI(surface, picture, left, top, width, height));
         }
         finally
         {
@@ -200,7 +276,7 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     // The user's own printer settings with only the orientation changed, for this job alone.
     // Zero means the driver gave none, and the printer's own settings are then used as they are.
-    private static IntPtr Settings(string printer, short orientation)
+    private static IntPtr Settings(string printer, short orientation, (double Width, double Length)? paper)
     {
         Check(OpenPrinter(printer, out var handle, IntPtr.Zero));
 
@@ -220,6 +296,15 @@ internal sealed class WindowsPrintSystem : IPrintSystem
                 Marshal.WriteInt32(settings, SettingsFields, Marshal.ReadInt32(settings, SettingsFields) | OrientationGiven);
                 Marshal.WriteInt16(settings, SettingsOrientation, orientation);
 
+                if (paper is { } own)
+                {
+                    // In tenths of a millimetre.
+                    Marshal.WriteInt32(settings, SettingsFields, Marshal.ReadInt32(settings, SettingsFields) | PaperGiven);
+                    Marshal.WriteInt16(settings, SettingsPaperSize, OwnPaper);
+                    Marshal.WriteInt16(settings, SettingsPaperWidth, Tenths(own.Width));
+                    Marshal.WriteInt16(settings, SettingsPaperLength, Tenths(own.Length));
+                }
+
                 // The driver checks the change and updates its own private part to match.
                 if (DocumentProperties(IntPtr.Zero, handle, printer, settings, settings, ApplySettings | ReadSettings) >= 0)
                 {
@@ -235,6 +320,8 @@ internal sealed class WindowsPrintSystem : IPrintSystem
             ClosePrinter(handle);
         }
     }
+
+    private static short Tenths(double millimetres) => (short)Math.Clamp(Math.Ceiling(millimetres * 10), 1, short.MaxValue);
 
     private static double Millimetres(int dots, int dotsPerInch) => dots * 25.4 / dotsPerInch;
 
@@ -256,9 +343,9 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     private sealed class DeviceContext : IDisposable
     {
-        public DeviceContext(string printer, short orientation)
+        public DeviceContext(string printer, short orientation, (double Width, double Length)? paper = null)
         {
-            var settings = Settings(printer, orientation);
+            var settings = Settings(printer, orientation, paper);
 
             try
             {
@@ -366,6 +453,12 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipSetPageUnit(IntPtr graphics, int unit);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipSetInterpolationMode(IntPtr graphics, int mode);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipSetPixelOffsetMode(IntPtr graphics, int mode);
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipDrawImageRectI(IntPtr graphics, IntPtr image, int x, int y, int width, int height);

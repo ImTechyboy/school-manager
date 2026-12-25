@@ -87,6 +87,32 @@ public sealed class BlackWhite
 
     public bool IsWhiteRow(int y) => !_dots.AsSpan(y * Width, Width).Contains((byte)0);
 
+    /// <summary>
+    /// The picture cut into pages of at most so many rows. A cut is made in a blank row, so no line of
+    /// text is halved, unless a whole page has no blank row.
+    /// </summary>
+    internal IEnumerable<(int First, int Rows)> Pieces(int rowsPerPage)
+    {
+        for (var first = 0; first < Height;)
+        {
+            var end = Math.Min(first + rowsPerPage, Height);
+            var cut = end;
+
+            while (cut < Height && cut > first + 1 && !IsWhiteRow(cut - 1))
+            {
+                cut--;
+            }
+
+            if (cut > first + 1 || end == first + 1)
+            {
+                end = cut;
+            }
+
+            yield return (first, end - first);
+            first = end;
+        }
+    }
+
     public byte[] ToPng(int dotsPerInch) => ToPng(dotsPerInch, 0, Height);
 
     /// <summary>A PNG of some of the rows, marked with its dots per inch so that it has a true size.</summary>

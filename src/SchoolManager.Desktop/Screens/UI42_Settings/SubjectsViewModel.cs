@@ -7,7 +7,9 @@ using SchoolManager.Domain.Students;
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
 /// <summary>One subject in the list, for the class and stream on show.</summary>
-public sealed class SubjectLine(string name, string label, bool studied, bool optional, bool isNew) : ObservableObject
+public sealed class SubjectLine(
+    string name, string label, bool studied, bool optional, bool isNew, long id = 0, long version = 0, string? hindiName = null)
+    : ObservableObject
 {
     private readonly (bool Studied, bool Optional) _was = (studied, optional);
     private bool _studied = studied;
@@ -18,6 +20,15 @@ public sealed class SubjectLine(string name, string label, bool studied, bool op
     public string Label { get; } = label;
 
     public bool IsNew { get; } = isNew;
+
+    /// <summary>Only a saved subject can be renamed or removed.</summary>
+    public bool IsSaved => !IsNew;
+
+    public long Id { get; } = id;
+
+    public long Version { get; } = version;
+
+    public string? HindiName { get; } = hindiName;
 
     public bool Studied
     {
@@ -49,6 +60,7 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
     private bool _loaded;
     private bool _saving;
     private int _asked;
+    private IReadOnlyDictionary<long, long>? _versions;
 
     public ObservableCollection<SubjectLine> Lines { get; } = [];
 
@@ -175,6 +187,7 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
             return;
         }
 
+        _versions = read.Value.ReadVersions;
         _added.Clear();
         Lines.Clear();
         var studied = read.Value.Studied.ToDictionary(s => s.Name, s => s.Optional);
@@ -183,7 +196,8 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
         {
             Lines.Add(new SubjectLine(
                 subject.Name, Label(subject.Name, subject.HindiName, subject.Activity),
-                studied.ContainsKey(subject.Name), studied.GetValueOrDefault(subject.Name), isNew: false));
+                studied.ContainsKey(subject.Name), studied.GetValueOrDefault(subject.Name), isNew: false,
+                subject.Id, subject.Version, subject.HindiName));
         }
     }
 
@@ -239,7 +253,10 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
                 _class?.Id,
                 _stream?.Id,
                 _added.ToList(),
-                Lines.Where(line => line.Studied).Select(line => new StudiedSubject(line.Name, line.Optional)).ToList());
+                Lines.Where(line => line.Studied).Select(line => new StudiedSubject(line.Name, line.Optional)).ToList())
+            {
+                ReadVersions = _versions,
+            };
             var saved = await new SaveSubjectsAction(store).RunAsync(user, changes);
 
             if (!saved.IsSuccess)
@@ -248,12 +265,55 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
                 return;
             }
 
+            // They are saved, whether or not they can be read again (BUG-113). The versions read before
+            // this save say nothing about it.
+            _added.Clear();
+            _versions = null;
             await ShowAsync(_class, _stream);
             Message = "Saved.";
         }
         finally
         {
             Saving(false);
+        }
+    }
+
+    public Task RenameAsync(SubjectLine subject, string name, string? hindiName)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        return CorrectAsync(
+            () => new RenameSubjectAction(store).RunAsync(user, subject.Id, subject.Version, name, hindiName), "Renamed.");
+    }
+
+    public Task RemoveAsync(SubjectLine subject)
+    {
+        ArgumentNullException.ThrowIfNull(subject);
+        return CorrectAsync(() => new RemoveSubjectAction(store).RunAsync(user, subject.Id, subject.Version), "Removed.");
+    }
+
+    // A rename or a removal is saved at once, and the list is read again. Ticks not yet saved would be
+    // lost by that, so they are saved first.
+    private async Task CorrectAsync(Func<Task<Result>> change, string done)
+    {
+        Message = string.Empty;
+
+        if (HasChanges)
+        {
+            Problem = "Press Save first, then rename or remove.";
+            return;
+        }
+
+        Problem = string.Empty;
+        var changed = await change();
+        await ShowAsync(_class, _stream);
+
+        if (changed.IsSuccess)
+        {
+            Message = done;
+        }
+        else
+        {
+            Problem = changed.Error!.Message;
         }
     }
 
