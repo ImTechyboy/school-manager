@@ -96,6 +96,41 @@ public sealed class KeyStore
         Write(RecoveryFile, WrappedKey.Wrap(key, recoveryKey.Characters).ToJson());
     }
 
+    /// <summary>Saves a new Recovery Key copy. If <paramref name="commit"/> fails, the old one comes back.</summary>
+    public void ReplaceRecoveryKey(DataKey key, RecoveryKey recoveryKey, Action commit)
+    {
+        string? old;
+
+        try
+        {
+            old = Read(RecoveryFile);
+        }
+        catch (KeyException error) when (error.Problem == KeyProblem.Missing)
+        {
+            old = null;
+        }
+
+        SaveForRecoveryKey(key, recoveryKey);
+
+        try
+        {
+            commit();
+        }
+        catch
+        {
+            if (old is not null)
+            {
+                Write(RecoveryFile, old);
+            }
+            else
+            {
+                File.Delete(Path.Combine(_folder, RecoveryFile));
+            }
+
+            throw;
+        }
+    }
+
     /// <summary>The normal start. The caller disposes of the key.</summary>
     public DataKey OpenForWindowsUser()
     {

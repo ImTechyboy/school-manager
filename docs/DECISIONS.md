@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-55 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-57 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -608,6 +608,25 @@ Decided by the Senior Developer, 25 December 2026, answering the Junior Develope
 - **A failed USB copy** shows its message on the Backup page, and does not turn Home red. The red message on Home is only for a daily backup or **Back up now** that failed. A failed copy never counts as the last USB copy, so the USB reminder still comes on time.
 - The other six readings in that hand-over note are accepted too.
 - PR 29 does not change. There are still 237 tests.
+
+### DEC-56: Users page and Switch on (PR 31)
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's questions.
+
+- **Users** is the last tab in Settings, for the Principal and Admin.
+- **Switch on** is added for a switched-off user, so a wrong press can be put right and a person who comes back keeps the same login and history.
+  - Whoever may switch a user off may switch them on: an admin only for the clerks' logins, and the principal for everyone.
+  - It makes a new password, shown once and changed at the next login. The old password stops working. It is written to the history.
+  - The question before **Switch off** no longer says that it cannot be undone.
+- The other choices in the hand-over note are accepted: nobody switches off their own login or changes their own role, the last active principal keeps that role, and an admin sees principals only to reset a password, and no other admins.
+- The Coder adds this to PR 31. There are now 238 tests, with TEST-238.
+
+### DEC-57: Notes from the first review of PR 29
+Decided by the Senior Developer, 25 December 2026.
+
+- **Restoring when the data is damaged:** the window opens in this PC's own backup folder and the user picks the file. This is what "offers to restore the latest good backup" in ARCHITECTURE.md section 6 means. The app cannot read the chosen backup folder then, because that setting is inside the damaged data.
+- **BUG-133 (P3)** is fixed in TASK-050. A running USB copy, and its last message, are kept outside the page, so leaving the page never hides a failure.
+- **BUG-135 (P3)** gets its missing test in TASK-050 too.
+- There are still 238 tests.
 
 ## Fee rules requested in the Batch 2 review
 

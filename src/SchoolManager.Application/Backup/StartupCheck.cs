@@ -38,7 +38,10 @@ public enum StartState
 /// <param name="Code">The SQLite error number behind a problem, for the log. It is never shown.</param>
 public sealed record StartReport(
     StartState State, string? Message, bool RestoreUndone, bool ClockLooksWrong, BackupStatus? Backups,
-    int? Code = null);
+    int? Code = null)
+{
+    public bool MayOfferRestore => State is StartState.DataMissing or StartState.DataDamaged;
+}
 
 /// <summary>
 /// The checks at every start, in the order of ARCHITECTURE.md section 6 (DEC-36): another copy,
@@ -109,6 +112,12 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
         return new StartReport(
             StartState.Ready, message, undone.Value, wrong, BackupSchedule.Status(facts.Value, now));
     }
+
+    /// <summary>
+    /// Looks at the data again: only missing or damaged data may be replaced before login (DEC-36).
+    /// </summary>
+    public bool MayRestoreBeforeLogin() => data.IsNewPc()
+        || data.QuickCheck() is QuickCheckFailure { Fault: DataFault.Missing or DataFault.Damaged };
 
     /// <summary>The weekly full check. Run it in the background once the data is ready.</summary>
     public Task<Result<bool>> RunWeeklyCheckAsync() => Task.Run(() => data.FullCheckIfDue(clock.UtcNow));

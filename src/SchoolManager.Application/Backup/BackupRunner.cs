@@ -9,6 +9,29 @@ namespace SchoolManager.Application.Backup;
 public sealed class BackupRunner(BackupSchedule schedule, IDailyData data, IClock clock) : IDisposable
 {
     private readonly SemaphoreSlim _one = new(1, 1);
+    private volatile bool _stopped;
+
+    /// <summary>
+    /// The data was replaced, or a restore could not be undone. From now on nothing is backed up or
+    /// read, until the app starts again (DEC-37).
+    /// </summary>
+    public void Stop() => _stopped = true;
+
+    /// <summary>Runs other backup work, such as "Back up now", while no daily backup is running.</summary>
+    public async Task<T> AloneAsync<T>(Func<Task<T>> work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        await _one.WaitAsync();
+
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            _one.Release();
+        }
+    }
 
     /// <summary>Makes the backup if one is due. The value is null if none was due.</summary>
     /// <param name="starting">
@@ -27,6 +50,11 @@ public sealed class BackupRunner(BackupSchedule schedule, IDailyData data, ICloc
 
         try
         {
+            if (_stopped)
+            {
+                return Result.Success<BackupInfo?>(null);
+            }
+
             if (starting is not null && await Task.Run(() => schedule.IsDueNow(moment)))
             {
                 starting();
@@ -41,7 +69,7 @@ public sealed class BackupRunner(BackupSchedule schedule, IDailyData data, ICloc
     }
 
     /// <summary>What the main window shows about backups. Null if the data could not be read.</summary>
-    public Task<BackupStatus?> StatusAsync() => Task.Run(() => data.Read() is { IsSuccess: true } read
+    public Task<BackupStatus?> StatusAsync() => Task.Run(() => !_stopped && data.Read() is { IsSuccess: true } read
         ? BackupSchedule.Status(read.Value, clock.UtcNow)
         : null);
 

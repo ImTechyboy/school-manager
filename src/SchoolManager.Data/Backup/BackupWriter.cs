@@ -139,7 +139,15 @@ public sealed class BackupWriter(
             BackupFile.Write(zip, clean, copies, about);
             File.Delete(clean);
 
-            Verify(zip, check, copies, about);
+            try
+            {
+                Verify(zip, check, copies, about);
+            }
+            catch (DatabaseException error) when (error.Problem is not DatabaseProblem.Damaged)
+            {
+                // The backup's disk, such as a USB stick pulled out. The school's data is not to blame.
+                throw new BackupException(BackupProblem.CouldNotSave);
+            }
 
             var path = FreeName(folder, kind, now.ToLocalTime());
             var length = new FileInfo(zip).Length;
