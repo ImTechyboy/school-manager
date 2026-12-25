@@ -1,15 +1,15 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 233 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 237 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
 
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
-| Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 103 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
+| Data | 106 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -213,6 +213,8 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-228 | TASK-021 | Data | Rename and remove sections and subjects that are unused, in use, used only in a closed year, linked to a teacher, or whose only student has left. Then add a hidden subject again, first as the other kind and then as the same kind | Only what DEC-45 allows happens, old results keep their subject, the other kind is refused with the message in DEC-51, the hidden subject comes back as the same kind, and each change has a history row |
 | TEST-059 | TASK-022 | Auto | Make monthly due dates on day 31 for a full year | Every month has one correct date, including February |
 | TEST-060 | TASK-022 | Data | Copy last year's amounts, then change one class | Only that class changes |
+| TEST-234 | TASK-022 | Data | With a fee already made from a plan, try to change how often it is charged, who pays it, and to empty it. Then raise the amount, and move the due day to one that has passed this month | The first three are refused. Only due dates after today change, and none moves to today or earlier |
+| TEST-235 | TASK-022 | Auto | Make 2, 3 and 4 terms and a once-only fee, for school years starting in April and in January | Terms are equal, start in the first month of the year, and are due in their first month. The once-only fee is due in the first month |
 | TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |
 | TEST-062 | TASK-023 | Data | Stop the app after each step and start again | It continues at the right step |
 | TEST-063 | TASK-023 | Windows | Look at step 5 | The Recovery Key warning and the Windows password reminder are shown |
@@ -225,6 +227,8 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-068 | TASK-025 | Data | Raise tuition in October | Billed months stay the same, and later months change |
 | TEST-208 | TASK-025 | Data | Fees start in December in an April school. Create fees for an old student with previous dues, and for one who joins on 15 January and pays the full year. Then share a payment with `PaymentSplitter` | The old student has previous dues of 30 November and fees from December only. The new one has all 12 months, with none due before 15 January. Previous dues are paid first, with no error |
 | TEST-069 | TASK-025 | Data | Leave on 15 December | Fees due after that date are cancelled, and earlier dues stay |
+| TEST-236 | TASK-025 | Data | In October, add a new monthly fee to a class where one student has fees and another has none yet | The first gets it only for due dates after today. The second gets everything in RULE-24 |
+| TEST-237 | TASK-025 | Data | With 3 terms from April and "from joining month", join on 15 May, then another student on 15 September | The first pays all 3 terms, the first one due 15 May. The second pays the August and December terms in full, the August one due 15 September, and no April term |
 | TEST-070 | TASK-026 | Auto | Fee 1,000 with 10% sibling and 20% manual | 720 |
 | TEST-071 | TASK-026 | Data | Give discounts up to the limit, then ₹1 more | The last one needs the principal |
 | TEST-072 | TASK-026 | Data | The older child leaves, with each setting | Kept to year end, or stopped from next month |

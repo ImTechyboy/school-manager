@@ -7,12 +7,12 @@ namespace SchoolManager.Application.SchoolSettings;
 
 /// <summary>One class, such as "Class 8".</summary>
 /// <param name="Used">False if the school has hidden it.</param>
-public sealed record ClassRow(long Id, string Name, bool Used);
+public sealed record ClassRow(long Id, string Name, bool Used, long Version = 1);
 
 public sealed record StreamRow(long Id, string Name);
 
 /// <summary>One section of a class in the current year, such as "A" of Class 11 Science.</summary>
-public sealed record SectionRow(long ClassId, long? StreamId, string Name);
+public sealed record SectionRow(long ClassId, long? StreamId, string Name, long Id = 0, long Version = 0);
 
 /// <summary>What UI-42 shows under "Classes".</summary>
 /// <param name="Year">The current school year, or null before it has been set up.</param>
@@ -25,7 +25,14 @@ public sealed record ClassSetup(
 
 /// <summary>One press of Save.</summary>
 /// <param name="Used">Every class that is ticked. The others are hidden, never deleted.</param>
-public sealed record ClassChanges(IReadOnlyCollection<long> Used, IReadOnlyList<SectionRow> NewSections);
+public sealed record ClassChanges(IReadOnlyCollection<long> Used, IReadOnlyList<SectionRow> NewSections)
+{
+    /// <summary>
+    /// The row version of each class as the page read it. If one has changed since, nothing is saved
+    /// (DEC-47).
+    /// </summary>
+    public IReadOnlyDictionary<long, long>? ReadVersions { get; init; }
+}
 
 public interface IClassStore
 {
@@ -33,6 +40,17 @@ public interface IClassStore
 
     /// <summary>Saves everything or nothing, with a history row for each change.</summary>
     Result SaveClasses(ClassChanges changes, CurrentUser user);
+
+    /// <summary>Corrects a section's name (DEC-45). The version is the one the page read.</summary>
+    Result RenameSection(long id, long version, string name, CurrentUser user);
+
+    /// <summary>Removes a section that nobody was ever in (DEC-45).</summary>
+    Result RemoveSection(long id, long version, CurrentUser user);
+}
+
+public static class ConcurrentChange
+{
+    public const string Message = "Someone else changed this. Reload and try again.";
 }
 
 /// <summary>
@@ -88,5 +106,38 @@ public sealed class SaveClassesAction(IClassStore store) : IAction
         }
 
         return await Task.Run(() => store.SaveClasses(changes with { NewSections = sections }, user));
+    }
+}
+
+public sealed class RenameSectionAction(IClassStore store) : IAction
+{
+    public static Permission Permission => new(Area.Settings, Verb.Edit);
+
+    public async Task<Result> RunAsync(CurrentUser user, long id, long version, string name)
+    {
+        var allowed = ClassSettingsAccess.Check(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        var clean = TextCleaner.Clean(name);
+
+        return clean.Length == 0
+            ? Result.Failure(new AppError(AppErrorKind.Input, "Enter the section's name."))
+            : await Task.Run(() => store.RenameSection(id, version, clean, user));
+    }
+}
+
+public sealed class RemoveSectionAction(IClassStore store) : IAction
+{
+    public static Permission Permission => new(Area.Settings, Verb.Edit);
+
+    public async Task<Result> RunAsync(CurrentUser user, long id, long version)
+    {
+        var allowed = ClassSettingsAccess.Check(user, Permission);
+
+        return allowed.IsSuccess ? await Task.Run(() => store.RemoveSection(id, version, user)) : allowed;
     }
 }

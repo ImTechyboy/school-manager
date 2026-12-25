@@ -8,9 +8,20 @@ using SchoolManager.Desktop.Screens.UI43_Users;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
+/// <summary>Where UI-42 reads and saves.</summary>
+public sealed record SettingsParts(
+    IClassStore Classes,
+    ISubjectStore Subjects,
+    ISchoolStore School,
+    IHolidayStore Holidays,
+    IUnitOfWorkFactory Work,
+    IPcSettings Pc,
+    IReceiptPrinter Printer,
+    IClock Clock);
+
 /// <summary>
-/// UI-42, so far with "Classes and subjects" (TASK-021 adds the other sections), and the way to
-/// UI-43, Users. Each form has its own Save.
+/// UI-42: the sections of TASK-020 and TASK-021, each with its own Save. The other sections belong to
+/// their own tickets. An admin sees only those holding settings marked A, and Users (UI-43), which opens here too.
 /// </summary>
 public sealed class SettingsPage : UserControl, IPageFooter
 {
@@ -19,12 +30,10 @@ public sealed class SettingsPage : UserControl, IPageFooter
     private readonly List<Func<FrameworkElement>> _sections = [];
     private int _shown = -1;
 
-    public SettingsPage(
-        IClassStore classes, ISubjectStore subjects, IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    public SettingsPage(SettingsParts parts, CurrentUser user)
     {
+        ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(user);
-
-        // An admin sees only the settings marked A, and classes and subjects are not.
         var all = RolePermissions.For(user.Role, SaveClassesAction.Permission) == Grant.Yes;
 
         void Section(string name, bool shown, Func<FrameworkElement> make)
@@ -36,13 +45,19 @@ public sealed class SettingsPage : UserControl, IPageFooter
             }
         }
 
-        Section("Classes", all, () => new ClassesSection(new ClassesViewModel(classes, user)));
-        Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(classes, subjects, user)));
+        Section("School", all, () => new SchoolSection(parts.School, user));
+        Section("Classes", all, () => new ClassesSection(new ClassesViewModel(parts.Classes, user)));
+        Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
+        Section("Calendar and holidays", true, () => new CalendarSection(parts.Work, parts.Holidays, user));
+        Section("Security", all, () => new SecuritySection(parts.Work, user));
+        Section("Printing", true, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
         Section(
             "Users",
             RolePermissions.For(user.Role, ReadUsersAction.Permission) != Grant.No,
-            () => new UsersSection(work, clock, user));
+            () => new UsersSection(parts.Work, parts.Clock, user));
 
+        // Each as wide as its own words: equal widths would cut "Calendar and holidays" on a small screen.
+        _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
         _tabs.SelectionChanged += (_, _) => Choose(_tabs.SelectedIndex);
         var page = new StackPanel();
         page.Children.Add(_tabs);
@@ -53,8 +68,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
 
     public Button? MainButton => _body.Content switch
     {
-        ClassesSection classes => classes.SaveButton,
-        SubjectsSection subjects => subjects.SaveButton,
+        ISettingsSection form => form.SaveButton,
         UsersSection users => users.AddButton,
         _ => null,
     };

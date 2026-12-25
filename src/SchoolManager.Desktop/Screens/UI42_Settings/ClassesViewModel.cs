@@ -6,11 +6,17 @@ using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
+/// <summary>A section under its class. One not saved yet has no id, and cannot be renamed or removed.</summary>
+public sealed record SectionItem(long Id, long Version, string Name, string Label)
+{
+    public bool IsSaved => Id != 0;
+}
+
 /// <summary>One class in the list.</summary>
 public sealed class ClassLine(long id, string name, bool used, Action changed) : ObservableObject
 {
     private bool _used = used;
-    private string _sections = string.Empty;
+    private IReadOnlyList<SectionItem> _sections = [];
 
     public long Id { get; } = id;
 
@@ -30,11 +36,19 @@ public sealed class ClassLine(long id, string name, bool used, Action changed) :
         }
     }
 
-    public string Sections
+    public IReadOnlyList<SectionItem> Sections
     {
         get => _sections;
-        set => SetProperty(ref _sections, value);
+        set
+        {
+            if (SetProperty(ref _sections, value))
+            {
+                OnPropertyChanged(nameof(NoSections));
+            }
+        }
     }
+
+    public bool NoSections => _sections.Count == 0;
 }
 
 /// <summary>"Classes" on UI-42: tick the classes the school has, and add their sections.</summary>
@@ -43,6 +57,7 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
     private readonly List<SectionRow> _added = [];
     private ClassSetup? _setup;
     private bool _saving;
+    private IReadOnlyDictionary<long, long>? _versions;
     private string _message = string.Empty;
     private string _problem = string.Empty;
     private string _note = string.Empty;
@@ -112,6 +127,7 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
         }
 
         _setup = read.Value;
+        _versions = _setup.Classes.ToDictionary(row => row.Id, row => row.Version);
         _added.Clear();
         Lines.Clear();
         Classes.Clear();
@@ -189,7 +205,10 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
 
         try
         {
-            var changes = new ClassChanges(Lines.Where(line => line.Used).Select(line => line.Id).ToList(), _added.ToList());
+            var changes = new ClassChanges(Lines.Where(line => line.Used).Select(line => line.Id).ToList(), _added.ToList())
+            {
+                ReadVersions = _versions,
+            };
             var saved = await new SaveClassesAction(store).RunAsync(user, changes);
 
             if (!saved.IsSuccess)
@@ -199,12 +218,55 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
                 return;
             }
 
+            // They are saved, whether or not the list can be read again (BUG-113). The versions read
+            // before this save say nothing about it.
+            _added.Clear();
+            _versions = null;
+            Changed();
             await LoadAsync();
             Message = "Saved.";
         }
         finally
         {
             Saving(false);
+        }
+    }
+
+    public Task RenameAsync(SectionItem section, string name)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        return CorrectAsync(() => new RenameSectionAction(store).RunAsync(user, section.Id, section.Version, name), "Renamed.");
+    }
+
+    public Task RemoveAsync(SectionItem section)
+    {
+        ArgumentNullException.ThrowIfNull(section);
+        return CorrectAsync(() => new RemoveSectionAction(store).RunAsync(user, section.Id, section.Version), "Removed.");
+    }
+
+    // A rename or a removal is saved at once, and the list is read again. Ticks not yet saved would be
+    // lost by that, so they are saved first.
+    private async Task CorrectAsync(Func<Task<Result>> change, string done)
+    {
+        Message = string.Empty;
+
+        if (HasChanges)
+        {
+            Problem = "Press Save first, then rename or remove.";
+            return;
+        }
+
+        Problem = string.Empty;
+        var changed = await change();
+        await LoadAsync();
+
+        if (changed.IsSuccess)
+        {
+            Message = done;
+        }
+        else
+        {
+            Problem = changed.Error!.Message;
         }
     }
 
@@ -233,21 +295,17 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
         }
     }
 
-    // Such as "Science: A, B (new)   Commerce: A".
-    private string SectionsOf(long classId)
+    // By stream, then in the order they were read, with those not saved after them.
+    private List<SectionItem> SectionsOf(long classId)
     {
-        var all = (_setup?.Sections ?? []).Where(s => s.ClassId == classId).Select(s => (s.StreamId, Name: s.Name))
-            .Concat(_added.Where(s => s.ClassId == classId).Select(s => (s.StreamId, Name: $"{s.Name} (not saved)")))
-            .GroupBy(s => s.StreamId)
-            .OrderBy(g => g.Key ?? 0)
-            .Select(g =>
-            {
-                var names = string.Join(", ", g.Select(s => s.Name));
-                var stream = _setup!.Streams.FirstOrDefault(s => s.Id == g.Key)?.Name;
-                return stream is null ? names : $"{stream}: {names}";
-            });
-        var text = string.Join("    ", all);
+        string Label(long? streamId, string name) =>
+            _setup!.Streams.FirstOrDefault(s => s.Id == streamId)?.Name is { } stream ? $"{stream} {name}" : name;
 
-        return text.Length == 0 ? "No sections" : $"Sections  {text}";
+        return (_setup?.Sections ?? []).Where(s => s.ClassId == classId)
+            .Concat(_added.Where(s => s.ClassId == classId))
+            .OrderBy(s => s.StreamId ?? 0)
+            .Select(s => new SectionItem(
+                s.Id, s.Version, s.Name, Label(s.StreamId, s.Name) + (s.Id == 0 ? " (not saved)" : string.Empty)))
+            .ToList();
     }
 }

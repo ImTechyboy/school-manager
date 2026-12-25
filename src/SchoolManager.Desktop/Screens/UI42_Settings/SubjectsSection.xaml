@@ -2,6 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="clr-namespace:SchoolManager.Desktop.Common">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Shown" />
+    </UserControl.Resources>
     <StackPanel>
         <common:MessageBar x:Name="Done" Kind="Success" Text="{Binding Message}" Margin="0,0,0,8" />
         <common:MessageBar x:Name="Refused" Kind="Problem" Text="{Binding Problem}" Margin="0,0,0,8" />
@@ -41,7 +44,11 @@
                                   IsChecked="{Binding Studied}"
                                   IsEnabled="{Binding DataContext.CanChoose, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                         <CheckBox Style="{DynamicResource Tick}" Content="Optional" IsChecked="{Binding Optional}"
-                                  IsEnabled="{Binding Studied}" />
+                                  IsEnabled="{Binding Studied}" Margin="0,0,16,0" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsSaved, Converter={StaticResource Shown}}">
+                            <Button Style="{DynamicResource QuietButton}" Content="Rename" Tag="Rename" />
+                            <Button Style="{DynamicResource QuietButton}" Content="Remove" Tag="Remove" />
+                        </StackPanel>
                     </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

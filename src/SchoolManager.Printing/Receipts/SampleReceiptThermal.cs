@@ -64,7 +64,7 @@ public sealed class SampleReceiptThermal : IDocument
     public IDocument OnA4()
     {
         var picture = Draw();
-        var pieces = Pieces(picture).Select(p => (Png: picture.ToPng(DotsPerInch, p.First, p.Rows), p.Rows)).ToArray();
+        var pieces = picture.Pieces(DotsOnA4).Select(p => (Png: picture.ToPng(DotsPerInch, p.First, p.Rows), p.Rows)).ToArray();
 
         return Document.Create(document =>
         {
@@ -93,25 +93,8 @@ public sealed class SampleReceiptThermal : IDocument
             page.Content().PaddingVertical(2, Unit.Millimetre).Column(Receipt);
         });
 
-    private BlackWhite Draw() => BlackWhite.From(
+    internal BlackWhite Draw() => BlackWhite.From(
         this.GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = DotsPerInch }).Single());
-
-    // Rows that fit on each A4 page. A cut is made in a blank row, so no line of text is halved.
-    private static IEnumerable<(int First, int Rows)> Pieces(BlackWhite picture)
-    {
-        for (var first = 0; first < picture.Height;)
-        {
-            var end = Math.Min(first + DotsOnA4, picture.Height);
-
-            while (end < picture.Height && end > first + 1 && !picture.IsWhiteRow(end - 1))
-            {
-                end--;
-            }
-
-            yield return (first, end - first);
-            first = end;
-        }
-    }
 
     private void Receipt(ColumnDescriptor receipt)
     {

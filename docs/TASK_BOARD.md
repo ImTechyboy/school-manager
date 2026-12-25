@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 233 tests, in 4 stages.
+**Size:** 79 tickets and 237 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 153 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 157 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -76,11 +76,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Done |
-| TASK-018 | Users | 1 | P1 | TASK-017 | To do |
+| TASK-018 | Users | 1 | P1 | TASK-017 | Doing |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
-| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing (part 1 of 2 merged) |
-| TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
+| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Done |
+| TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | Doing |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
@@ -105,7 +105,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
 | TASK-046 | History page | 1 | P1 | TASK-034 | To do |
-| TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | To do |
+| TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Doing |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | To do |
@@ -902,17 +902,21 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-021
 - **Objective:** Let the school set what each class pays and when.
-- **Spec References:** UI-20, REQ-25, RULE-02, RULE-24, TBL-25, TBL-26, TBL-27, TBL-29
+- **Spec References:** DEC-52, DEC-53, UI-20, UI-42, REQ-25, REQ-36, RULE-02, RULE-03, RULE-24, TBL-25, TBL-26, TBL-27, TBL-29
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/FeeSetupActions.cs
 - src/SchoolManager.Domain/Fees/FeeSchedule.cs
 - src/SchoolManager.Desktop/Screens/UI20_FeeSetup
+- src/SchoolManager.Desktop/Screens/UI42_Settings/ (CalendarSection, and showing the Fees section only)
+- src/SchoolManager.Desktop/Shell/Navigation.cs (the accountant opens Settings, through the Fee setup row)
+- tools/Gallery/
 
 **Detailed Implementation Instructions**
-1. Build the four tabs of UI-20, with the priority order, the class grid, copying, sibling discounts and the late fine.
+1. Build the five tabs of UI-20, with the priority order, the class grid, copying, sibling discounts, the late fine and the other rules. Follow DEC-53.
 2. `FeeSchedule` makes due dates for monthly, term and once-only fees. A due day of 31 becomes the last day of a short month.
-3. Before saving a change, count the unbilled fees it affects and show that number.
+3. Before saving a change, count the unbilled fees it affects and show that number. Refuse the changes that DEC-53 does not allow. TASK-025 later updates those fees in the same transaction.
+4. On the Calendar page, switch the holiday boxes off while **Add holiday** or **Save holiday** runs, with a Gallery check (DEC-52).
 
 **DO NOT Touch / Out of Scope**
 - Do not create or change students' fees here.
@@ -924,7 +928,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Reordering fee types changes only later receipts.
 - A school year that starts in a month other than April.
 
-**Required Tests / Verification for Tester Agent:** TEST-059, TEST-060
+**Required Tests / Verification for Tester Agent:** TEST-059, TEST-060, TEST-234, TEST-235
 
 ### TASK-023 — Setup wizard
 
@@ -1001,7 +1005,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-024
 - **Objective:** Turn the fee plan into what each student owes.
-- **Spec References:** DEC-32, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
+- **Spec References:** DEC-32, DEC-53, DEC-54, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CreateChargesAction.cs, UpdateUnbilledCharges.cs, PreviousDuesAction.cs, OptOutAction.cs
@@ -1009,7 +1013,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Follow RULE-24 for new students, mid-year joiners, new-only fees, opt-outs and students who leave.
-2. Update only unbilled fees when a plan changes.
+2. Update only unbilled fees when a plan changes, in the same transaction as the plan, and follow DEC-53 for new amounts and streams.
 3. Save previous dues as in RULE-26, and never create any other fee due before `fees.start_date`. If that setting is empty, refuse with "Finish setup first." and create nothing.
 4. For a late joiner, use the joining day when the plan's due date is earlier (RULE-24).
 5. Running it twice must not create anything twice.
@@ -1023,7 +1027,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Joining on the last day of a month, a plan with no amounts, and a class change during the year.
 
-**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069
+**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069, TEST-236, TEST-237
 
 ### TASK-026 — Discounts
 

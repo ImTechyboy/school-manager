@@ -287,7 +287,17 @@ public partial class App : System.Windows.Application
         }
 
         var store = new ClassStore(database, clock);
-        return new SettingsPage(store, store, new UnitOfWorkFactory(database, clock), clock, user);
+        var here = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
+
+        return new SettingsPage(
+            new SettingsParts(
+                store, store, new SchoolStore(database, clock), new HolidayStore(database, clock),
+                new SchoolManager.Data.Connection.UnitOfWorkFactory(database, clock),
+                new SchoolManager.Application.SchoolSettings.PcSettingsFile(here),
+                new TestPagePrinter(new PrinterService()),
+                clock),
+            user);
     }
 
     private bool AnotherCopyRunning(SingleInstance instance)

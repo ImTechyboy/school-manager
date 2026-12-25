@@ -349,8 +349,8 @@ public partial class UsersSection : UserControl, IUnsavedWork
     // Both buttons end the edit, so what was typed and not saved is asked about first.
     private bool MayDropChanges() => !Side.HasChanges || Side.AskToLeave(Window.GetWindow(this));
 
-    // The buttons stay on while the app works, so the keyboard keeps its place (DEC-48). A second press
-    // does nothing.
+    // The boxes are off while the app works (DEC-52), and the keyboard comes back afterwards (DEC-48).
+    // The buttons stay on, so that they keep the keyboard, but a second press does nothing.
     private async Task WorkAsync(Func<Task> work)
     {
         if (_busy)
@@ -359,7 +359,8 @@ public partial class UsersSection : UserControl, IUnsavedWork
         }
 
         _busy = true;
-        Fields.IsHitTestVisible = false;
+        var box = new Control[] { PersonName, Username, RoleBox, StaffBox }.FirstOrDefault(KeyboardPlace.IsOn);
+        Fields.IsEnabled = false;
 
         try
         {
@@ -375,7 +376,12 @@ public partial class UsersSection : UserControl, IUnsavedWork
         finally
         {
             _busy = false;
-            Fields.IsHitTestVisible = true;
+            Fields.IsEnabled = true;
+
+            if (Side.IsOpen && Fields.IsVisible && !FocusFirstError() && box is not null)
+            {
+                KeyboardPlace.Return(box, box);
+            }
         }
     }
 
@@ -412,8 +418,8 @@ public partial class UsersSection : UserControl, IUnsavedWork
         }
         else
         {
+            // The cursor goes there once the boxes are on again.
             field.Error = message;
-            FocusFirstError();
         }
 
         return true;

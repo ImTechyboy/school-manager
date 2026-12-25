@@ -18,4 +18,10 @@ public interface IPrinterService
     /// so screens call it away from their own thread.
     /// </summary>
     PrintResult Print(IDocument document, string printer);
+
+    /// <summary>
+    /// Prints a black and white receipt picture, 576 dots wide, 72 mm wide on 80mm paper
+    /// (ARCHITECTURE.md section 9). Refused unless the printer's driver is set to 80mm paper.
+    /// </summary>
+    PrintResult PrintStrip(BlackWhite picture, string printer);
 }
