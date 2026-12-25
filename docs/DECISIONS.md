@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-41 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-42 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -462,6 +462,17 @@ Decided by the Product Owner, 24 December 2026.
 - **A gap closed:** no ticket built the box where a new Windows user on the same PC enters the backup password. It is the same box.
 - **Who builds it:** TASK-016 part 2 adds a separate start result, `DataNotUnlocked`. TASK-017 builds the box. TASK-047 adds the restore. PR 20 does not wait for this.
 - There are now 224 tests.
+
+### DEC-42: Three checks on a real PC move to TASK-051, and test switches are removed
+25 December 2026. Asked by the Product Owner, and decided by the Senior Developer after the QA Tester's verdict on PR 21 (TASK-016 part 2).
+- **These wait until TASK-051:** TEST-192 (the window at 1366x768 with 125% scaling), TEST-216 (one running copy, also with a second Windows user) and TEST-221 (closing while a backup is due). TASK-016 can pass QA and be Done without them.
+- **Why:** they need a person at a real Windows PC. TEST-221 also needs a school's data, and the app cannot make that until the setup wizard (TASK-023) exists. The layout, the backup runner and the start-up order already have automatic checks.
+- **The Stage 1 gate cannot pass without them.** None may stay NOT TESTED.
+- **Try them early:** right after TASK-023, on any Windows PC. A fault in the lock or the closing backup is cheaper to fix then.
+- **`--role` and `--fail-page`:** TASK-017 removes both from the app. `--role Principal` would otherwise be a way around the login. A switch that picks a role, a user or a page may never be in the app again. Screen checks belong in `tools/Gallery`.
+- **This does not make PR 21 pass.** BUG-073 and BUG-075 must be fixed first. The seven small bugs (BUG-077, 079, 081, 083, 085, 087 and 089) are fixed in the same pull request, because they are in the same files.
+- **Accepted from PR 21:** Reports is shown to every role that may export something, "Last backup: none yet", and buttons that are switched off until their ticket is built.
+- There are now 225 tests.
 
 ## Fee rules requested in the Batch 2 review
 
