@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using SchoolManager.Application.Common;
 
@@ -12,6 +13,7 @@ public partial class RecoveryKeyBox : Window
     private const string NotPrinted = "The page could not be printed. Check the printer, then try again.";
 
     private readonly Func<string, Task<Result>> _save;
+    private bool _saving;
 
     /// <param name="print">True if the key was sent to a printer.</param>
     /// <param name="save">Takes what was typed back.</param>
@@ -49,7 +51,9 @@ public partial class RecoveryKeyBox : Window
     public async Task UseAsync()
     {
         Problem.Text = string.Empty;
-        Use.IsEnabled = Back.IsEnabled = false;
+        // DEC-52: nothing typed while it saves is lost. The box stays open, or its answer would not be seen.
+        _saving = true;
+        Typed.IsEnabled = Use.IsEnabled = Back.IsEnabled = false;
         Result saved;
 
         try
@@ -58,7 +62,8 @@ public partial class RecoveryKeyBox : Window
         }
         finally
         {
-            Use.IsEnabled = Back.IsEnabled = true;
+            _saving = false;
+            Typed.IsEnabled = Use.IsEnabled = Back.IsEnabled = true;
         }
 
         if (saved.IsSuccess)
@@ -71,6 +76,12 @@ public partial class RecoveryKeyBox : Window
         Problem.Text = saved.Error!.Message;
         Typed.Focus();
         Typed.SelectAll();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        e.Cancel |= _saving;
     }
 
     private void Show(bool proving)

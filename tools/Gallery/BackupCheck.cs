@@ -398,9 +398,13 @@ internal static class BackupCheck
     private static IEnumerable<string> NewKey()
     {
         var typed = new List<string>();
-        var box = new RecoveryKeyBox(Key, _ => throw new ArgumentException("no printer"), text =>
+        var held = false;
+        RecoveryKeyBox box = null!;
+        box = new RecoveryKeyBox(Key, _ => throw new ArgumentException("no printer"), text =>
         {
             typed.Add(text);
+            box.Close();
+            held = box.IsVisible && !Part<TextBox>(box, "Typed").IsEnabled;
             return Task.FromResult(typed.Count == 1
                 ? Result.Failure(new AppError(AppErrorKind.Input, NewRecoveryKeyAction.NotTheSame))
                 : Result.Success());
@@ -426,6 +430,13 @@ internal static class BackupCheck
         if (box.Saved || !box.IsVisible || Problem(box) != NewRecoveryKeyAction.NotTheSame)
         {
             yield return "Wrong characters of the Recovery Key are accepted";
+        }
+
+        // DEC-52 and DEC-48.
+        if (!held || !Part<TextBox>(box, "Typed").IsEnabled
+            || !ReferenceEquals(FocusManager.GetFocusedElement(box), Part<TextBox>(box, "Typed")))
+        {
+            yield return "While the new Recovery Key is saved its box can be typed in or closed, or the keyboard is lost after it";
         }
 
         Part<TextBox>(box, "Typed").Text = "VWXYZ";

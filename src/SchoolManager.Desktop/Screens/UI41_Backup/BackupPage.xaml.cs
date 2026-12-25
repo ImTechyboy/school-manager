@@ -282,7 +282,7 @@ public partial class BackupPage : UserControl, IPageFooter
             // Not if the user has gone to another page meanwhile.
             if (IsVisible)
             {
-                pressed.Focus();
+                KeyboardPlace.Return(pressed, pressed);
                 (Problem.Text.Length > 0 ? Problem : Done).BringIntoView();
             }
         }
