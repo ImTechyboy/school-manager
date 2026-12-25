@@ -209,6 +209,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         var fullYear = unit.Settings.Get(Settings.MidYearJoiner) == MidYearJoiner.FullYear;
         var charges = Charges(unit, scope);
         var ended = back is null ? [] : EndedByLeaving(unit, studentId!.Value);
+        var newestBefore = DiscountRepository.LastFee(unit);
         var made = 0;
         var cancelled = 0;
 
@@ -266,6 +267,12 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             bool IsMoved(StudentFee fee) => moved.Contains((fee.Planned.FeeTypeId, fee.Planned.Label));
         }
 
+        // One more or one fewer child changes the sibling discount of the whole family (RULE-02).
+        var which = studentId is not null ? DiscountRepository.Family
+            : classIds is null ? DiscountRepository.AnyDiscount
+            : $"c.id > @newestBefore AND {DiscountRepository.AnyDiscount}";
+        DiscountRepository.Follow(
+            unit, clock, user, which, new { student = studentId, newestBefore }, newestBefore);
         return Result.Success(new FeesMade(made, cancelled));
     }
 
@@ -309,14 +316,18 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
     }
 
     private static void CancelCharges(
-        UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyList<long> ids, string reason) => Execute(
-        unit,
-        """
-        UPDATE charge SET cancelled_at = @now, cancelled_by = @user, cancel_reason = @reason, updated_at = @now,
-            updated_by = @user, row_version = row_version + 1
-        WHERE id IN @ids;
-        """,
-        new { ids, reason, now = Now(clock), user = user.Id });
+        UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyList<long> ids, string reason)
+    {
+        Execute(
+            unit,
+            """
+            UPDATE charge SET cancelled_at = @now, cancelled_by = @user, cancel_reason = @reason, updated_at = @now,
+                updated_by = @user, row_version = row_version + 1
+            WHERE id IN @ids;
+            """,
+            new { ids, reason, now = Now(clock), user = user.Id });
+        DiscountRepository.Reverse(unit, clock, user, ids);
+    }
 
     private static void Add(
         UnitOfWork unit, IClock clock, CurrentUser user, Student student, List<StudentFee> fees,
@@ -363,26 +374,22 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
     }
 
     /// <summary>
-    /// The unbilled fees that a change affects. The same list is counted for the question and changed by
-    /// <see cref="Change"/>, so the number shown is the number changed (DEC-60).
+    /// The unbilled fees of these due dates of a plan. The same list is counted for the question and changed
+    /// by <see cref="Change"/>, so the number shown is the number changed (DEC-60).
     /// </summary>
-    internal static List<UnbilledFee> UnbilledOf(
-        UnitOfWork unit, IClock clock, IReadOnlyCollection<long> planDueIds, IReadOnlyCollection<long> feeTypeIds) =>
-        Query<(long Id, long? DueId, long TypeId, long Gross, long Discounts, string DueOn, string? JoinedOn)>(
+    internal static List<UnbilledFee> UnbilledOf(UnitOfWork unit, IClock clock, IReadOnlyCollection<long> planDueIds) =>
+        Query<(long Id, long DueId, string? JoinedOn)>(
                 unit,
                 $"""
-                SELECT c.id, c.fee_plan_due_id, c.fee_head_id, c.gross_paise, c.sibling_discount_paise + c.adjusted_paise,
-                    c.due_date, e.joined_on
+                SELECT c.id, c.fee_plan_due_id, e.joined_on
                 FROM charge c LEFT JOIN enrolment e ON e.id = c.enrolment_id
-                WHERE {Unbilled} AND (c.fee_plan_due_id IN @planDueIds OR c.fee_head_id IN @feeTypeIds);
+                WHERE {Unbilled} AND c.fee_plan_due_id IN @planDueIds;
                 """,
-                new { today = Text(clock.Today), planDueIds, feeTypeIds })
-            .Select(row => new UnbilledFee(
-                row.Id, row.DueId, row.TypeId, new Money(row.Gross), new Money(row.Discounts), Date(row.DueOn),
-                row.JoinedOn is { } joined ? Date(joined) : null))
+                new { today = Text(clock.Today), planDueIds })
+            .Select(row => new UnbilledFee(row.Id, row.DueId, row.JoinedOn is { } joined ? Date(joined) : null))
             .ToList();
 
-    /// <summary>Writes a new amount and due date, and works the GST out again at today's rate.</summary>
+    /// <summary>Writes a new amount and due date, and works the discounts and the GST out again (DEC-63).</summary>
     internal static void Change(
         UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyList<UnbilledFee> fees,
         IReadOnlyDictionary<long, (DateOnly DueOn, Money Amount)> planDues, string reason)
@@ -392,31 +399,32 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             return;
         }
 
-        var rates = GstRates(unit);
         var now = Now(clock);
+
+        // Without the old discounts for a moment, because they may be more than the new amount.
         Execute(
             unit,
             """
-            UPDATE charge SET gross_paise = @gross, gst_paise = @gst, due_date = @on, updated_at = @now,
-                updated_by = @user, row_version = row_version + 1
+            UPDATE charge SET gross_paise = @gross, sibling_discount_paise = 0, adjusted_paise = 0, gst_paise = 0,
+                due_date = @on, updated_at = @now, updated_by = @user, row_version = row_version + 1
             WHERE id = @Id;
             """,
             fees.Select(fee =>
             {
-                var (on, gross) = fee.PlanDueId is { } id && planDues.TryGetValue(id, out var due)
-                    ? (StudentFees.DueOn(due.DueOn, fee.JoinedOn ?? due.DueOn), due.Amount)
-                    : (fee.DueOn, fee.Gross);
+                var due = planDues[fee.PlanDueId];
                 return new
                 {
                     fee.Id,
-                    on = Text(on),
-                    gross = gross.Paise,
-                    gst = StudentFees.Gst(gross - fee.Discounts, rates[fee.FeeTypeId]).Paise,
+                    on = Text(StudentFees.DueOn(due.DueOn, fee.JoinedOn ?? due.DueOn)),
+                    gross = due.Amount.Paise,
                     now,
                     user = user.Id,
                 };
             }).ToList());
         unit.History.Add(user, new HistoryEntry("EDIT", "charge", Reason: reason, NewValues: new { fees = fees.Count }));
+        DiscountRepository.Follow(
+            unit, clock, user, "c.id IN (SELECT value FROM json_each(@ids))",
+            new { ids = $"[{string.Join(',', fees.Select(fee => fee.Id))}]" });
     }
 
     /// <summary>
@@ -436,10 +444,10 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             return Refuse<bool>("This student was not found.");
         }
 
-        var saved = Query<(long Id, long Gross, long Discounts, long Paid)>(
+        var saved = Query<(long Id, long Gross, long Paid)>(
                 unit,
                 $"""
-                SELECT c.id, c.gross_paise, c.sibling_discount_paise + c.adjusted_paise, {PaidTowards} FROM charge c
+                SELECT c.id, c.gross_paise, {PaidTowards} FROM charge c
                 WHERE c.student_id = @studentId AND c.source = 'PREVIOUS_DUES' AND c.cancelled_at IS NULL;
                 """,
                 new { studentId })
@@ -457,11 +465,6 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
                 return Refuse<bool>(PreviousDuesAction.AlreadyPaid);
             }
 
-            if (amount.Paise < old.Discounts)
-            {
-                return Refuse<bool>("The previous dues cannot be less than the discount already given on them.");
-            }
-
             var before = new { studentId, amountPaise = old.Gross };
 
             if (amount == Money.Zero)
@@ -474,12 +477,16 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             Execute(
                 unit,
                 """
-                UPDATE charge SET gross_paise = @Paise, updated_at = @now, updated_by = @user, row_version = row_version + 1
+                UPDATE charge SET gross_paise = @Paise, adjusted_paise = 0, updated_at = @now, updated_by = @user,
+                    row_version = row_version + 1
                 WHERE id = @Id;
                 """,
                 new { amount.Paise, now = Now(clock), user = user.Id, old.Id });
             unit.History.Add(user, new HistoryEntry(
                 "EDIT", "charge", old.Id, OldValues: before, NewValues: new { studentId, amountPaise = amount.Paise }));
+
+            // A discount already given is worked out again on the corrected amount, like that of a new fee.
+            DiscountRepository.Follow(unit, clock, user, "c.id = @Id", new { old.Id }, old.Id - 1);
             return Result.Success(true);
         }
 
@@ -625,9 +632,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
     private static string Now(IClock clock) =>
         clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
-    /// <param name="Discounts">Already taken off the gross amount.</param>
-    internal sealed record UnbilledFee(
-        long Id, long? PlanDueId, long FeeTypeId, Money Gross, Money Discounts, DateOnly DueOn, DateOnly? JoinedOn);
+    internal sealed record UnbilledFee(long Id, long PlanDueId, DateOnly? JoinedOn);
 
     private sealed record Student(long Enrolment, long Id, long ClassId, long? StreamId, StudentYear Year);
 

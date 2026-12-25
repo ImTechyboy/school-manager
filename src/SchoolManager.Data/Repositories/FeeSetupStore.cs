@@ -18,8 +18,6 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
     private const string NoYear = "The school year is not set up yet.";
     private const string Dates = "yyyy-MM-dd";
 
-    private const string Unbilled = $"SELECT count(*) FROM charge c WHERE {ChargeRepository.Unbilled}";
-
     private static readonly (FeeKind Kind, string Text)[] Kinds =
     [
         (FeeKind.Regular, "REGULAR"), (FeeKind.Transport, "TRANSPORT"), (FeeKind.PreviousDues, "PREVIOUS_DUES"),
@@ -81,23 +79,21 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
             }
 
             // A new name or place changes no fee. GST and the sibling discount do.
-            var taxed = Fees(given.Where(type => old[type.Id!.Value].GstBasisPoints != type.GstBasisPoints));
+            var changed = given
+                .Where(type => old[type.Id!.Value] is var was
+                    && (was.GstBasisPoints != type.GstBasisPoints || was.SiblingDiscount != type.SiblingDiscount))
+                .Select(type => type.Id!.Value)
+                .ToList();
 
-            // TASK-026 gives these their new discount. Until then they are only counted.
-            var discounted = Fees(given.Where(type => old[type.Id!.Value].SiblingDiscount != type.SiblingDiscount));
-            long affected = taxed.Concat(discounted).DistinctBy(fee => fee.Id).Count();
-
-            List<ChargeRepository.UnbilledFee> Fees(IEnumerable<FeeType> changed) =>
-                ChargeRepository.UnbilledOf(unit, clock, [], changed.Select(type => type.Id!.Value).ToList());
+            // Everything is done before asking, so the number shown is the number saved (DEC-60).
+            WriteTypes(unit, user, before, types);
+            var affected = DiscountRepository.Follow(unit, clock, user, "c.fee_head_id IN @changed", new { changed });
 
             if (affected > 0 && agreedTo != affected)
             {
                 return Result.Success(new FeeSave(false, affected));
             }
 
-            WriteTypes(unit, user, before, types);
-            ChargeRepository.Change(
-                unit, clock, user, taxed, new Dictionary<long, (DateOnly, Money)>(), "GST rate changed");
             work.Commit();
             return Result.Success(new FeeSave(true, affected));
         });
@@ -319,7 +315,7 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
             }
 
             var dates = edits.SelectMany(edit => edit.Dues ?? []).ToDictionary(due => due.Id, due => (due.On, due.Amount));
-            var unbilled = ChargeRepository.UnbilledOf(unit, clock, dates.Keys, []);
+            var unbilled = ChargeRepository.UnbilledOf(unit, clock, dates.Keys);
 
             foreach (var row in removed)
             {
@@ -569,28 +565,6 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
                 return Refuse(ConcurrentChange.Message);
             }
 
-            var second = old.SecondChild != discount.SecondChild;
-            var later = old.LaterChildren != discount.LaterChildren;
-
-            // The children of a family in the order of RULE-02: by birth date, then admission number.
-            var affected = !second && !later ? 0 : Count(
-                unit,
-                $"""
-                WITH child AS (
-                    SELECT e.id, row_number() OVER (PARTITION BY s.family_id ORDER BY s.date_of_birth, s.admission_no) AS place
-                    FROM enrolment e JOIN student s ON s.id = e.student_id
-                    WHERE e.academic_year_id = @Id AND e.left_on IS NULL AND s.status = 'ACTIVE' AND s.family_id IS NOT NULL)
-                {Unbilled}
-                  AND c.fee_head_id IN (SELECT id FROM fee_head WHERE sibling_discount_applies = 1)
-                  AND c.enrolment_id IN (SELECT id FROM child WHERE (@second AND place = 2) OR (@later AND place >= 3));
-                """,
-                new { today = Today(), year.Id, second, later });
-
-            if (affected > 0 && agreedTo != affected)
-            {
-                return Result.Success(new FeeSave(false, affected));
-            }
-
             foreach (var (place, was, now) in new[]
             {
                 (Second, old.SecondChild, discount.SecondChild), (Third, old.LaterChildren, discount.LaterChildren),
@@ -629,6 +603,14 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
                     "EDIT", "app_setting",
                     OldValues: new { setting = Settings.SiblingLeaves.Key, value = Settings.SiblingLeaves.Write(old.OlderChildLeaves) },
                     NewValues: new { setting = Settings.SiblingLeaves.Key, value = Settings.SiblingLeaves.Write(discount.OlderChildLeaves) }));
+            }
+
+            // Everything is done before asking, so the number shown is the number saved (DEC-60).
+            var affected = DiscountRepository.Follow(unit, clock, user, DiscountRepository.AnyDiscount);
+
+            if (affected > 0 && agreedTo != affected)
+            {
+                return Result.Success(new FeeSave(false, affected));
             }
 
             work.Commit();
@@ -699,8 +681,6 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
     private static DateOnly Date(string text) => DateOnly.ParseExact(text, Dates, CultureInfo.InvariantCulture);
 
     private static string Text(DateOnly date) => date.ToString(Dates, CultureInfo.InvariantCulture);
-
-    private string Today() => Text(clock.Today);
 
     private string Now() => clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 }
