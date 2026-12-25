@@ -63,6 +63,9 @@ public abstract class SettingsSection : UserControl, ISettingsSection
     /// <summary>The box that a refused save was about. It gets the cursor (UI_GUIDE.md section 6).</summary>
     protected Control? Wrong { get; set; }
 
+    /// <summary>False while what is on the screen cannot be saved. The form says why.</summary>
+    protected virtual bool MaySave => true;
+
     /// <summary>Puts the saved values on the screen.</summary>
     protected abstract Task<Result> ReadAsync();
 
@@ -83,13 +86,16 @@ public abstract class SettingsSection : UserControl, ISettingsSection
         }
 
         _kept = Snapshot();
-        SaveButton.IsEnabled = true;
+        SaveButton.IsEnabled = MaySave;
     }
+
+    /// <summary>For a form with a <see cref="MaySave"/> of its own, after each change.</summary>
+    protected void CheckSave() => SaveButton.IsEnabled = IsReady && !_saving && MaySave;
 
     public async Task SaveAsync()
     {
         // A second Ctrl+S while the first is being saved does nothing.
-        if (_saving || !IsReady)
+        if (_saving || !IsReady || !MaySave)
         {
             return;
         }
@@ -100,6 +106,7 @@ public abstract class SettingsSection : UserControl, ISettingsSection
             && FocusManager.GetFocusedElement(window) is FrameworkElement focused && Fields.IsAncestorOf(focused)
                 ? focused
                 : null;
+        var controls = Controls();
         SaveButton.IsEnabled = false;
         // The page is read again after saving, so anything typed meanwhile would be lost.
         Fields.IsEnabled = false;
@@ -122,7 +129,7 @@ public abstract class SettingsSection : UserControl, ISettingsSection
         finally
         {
             _saving = false;
-            SaveButton.IsEnabled = true;
+            CheckSave();
             Fields.IsEnabled = true;
 
             if (Wrong is { } wrong)
@@ -136,7 +143,39 @@ public abstract class SettingsSection : UserControl, ISettingsSection
             }
             else if (box is not null)
             {
-                KeyboardPlace.Return(box, box);
+                KeyboardPlace.Return(box, Now(box, controls));
+            }
+        }
+    }
+
+    // Reading the page again can put new boxes on it. Then the one in the same place gets the keyboard
+    // (DEC-52), or Save if the page has changed shape.
+    private FrameworkElement Now(FrameworkElement was, List<Control> before)
+    {
+        var now = Controls();
+        var place = before.FindIndex(control => control == was);
+
+        return Fields.IsAncestorOf(was) ? was
+            : place >= 0 && now.Count == before.Count ? now[place]
+            : SaveButton;
+    }
+
+    private List<Control> Controls()
+    {
+        var found = new List<Control>();
+        Collect(Fields);
+        return found;
+
+        void Collect(DependencyObject part)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(part).OfType<DependencyObject>())
+            {
+                if (child is Control control)
+                {
+                    found.Add(control);
+                }
+
+                Collect(child);
             }
         }
     }
