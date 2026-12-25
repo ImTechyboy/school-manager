@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text;
 using System.Xml;
 using ClosedXML.Excel;
 using SchoolManager.Application.Common;
@@ -347,10 +348,15 @@ public sealed class StudentTemplate : IStudentSheets
             }
 
             // Text is never a formula, also if it starts with =, +, - or @ (RULE-20).
-            cell.SetValue(new string(value.Text.Where(XmlConvert.IsXmlChar).ToArray()));
+            cell.SetValue(Writable(value.Text));
             cell.Style.IncludeQuotePrefix = value.Text[0] is '=' or '+' or '-' or '@';
         }
     }
+
+    // Without the signs that a file cannot hold. A letter of two parts, such as an emoji, is kept: what is
+    // wrong with a name must still be there when the file comes back.
+    private static string Writable(string text) => string.Concat(text.EnumerateRunes()
+        .Where(rune => rune != Rune.ReplacementChar && (!rune.IsBmp || XmlConvert.IsXmlChar((char)rune.Value))));
 
     private static void AddLists(
         XLWorkbook book, IXLWorksheet sheet, List<StudentColumnInfo> columns, SheetChoices choices, int last)

@@ -43,6 +43,8 @@ internal static partial class StudentsCheck
         problems.AddRange(Documents(themes, folder));
         problems.AddRange(Admissions(themes, folder));
         problems.AddRange(Imports(themes, folder));
+        problems.AddRange(Siblings(themes, folder));
+        problems.AddRange(FromSetup(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -765,7 +767,7 @@ internal static partial class StudentsCheck
     private static CurrentUser User(Role role) => new(2, "Test user", role);
 
     private static StudentParts Parts(School school) => new(
-        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school, school, school);
+        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school, school, school, school);
 
     private static (ShellWindow Window, StudentsPage Page) Open(
         ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false, string wait = "Asha Rao")
@@ -930,7 +932,7 @@ internal static partial class StudentsCheck
 
         public Result<StudentProfile> Profile(long studentId, ProfileScope scope) => Ready(() => Students[(int)studentId - 1] with
         {
-            Siblings = scope.Siblings ? [new StudentSummary(2, "2026/2", "Binu Rao", new DateOnly(2014, 2, 1), "Class 3 A")] : null,
+            Siblings = scope.Siblings ? Family.ToList() : null,
             Photo = scope.Files ? Photo : null,
             Documents = scope.Files ? _documents.ToList() : null,
             Money = scope.Money ? Money() : null,

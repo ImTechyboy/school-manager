@@ -404,9 +404,9 @@ public sealed class StudentRepositoryTests : IDisposable
 
         Assert.Equal(before + 1, _store.Read(b).Value.RowVersion);
         Assert.Contains("familyId", Text(
-            $"SELECT new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
+            $"SELECT new_json FROM audit_log WHERE action = 'LINK' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
         Assert.DoesNotContain("null", Text(
-            $"SELECT new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
+            $"SELECT new_json FROM audit_log WHERE action = 'LINK' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
     }
 
     // DEC-50

@@ -8,8 +8,10 @@ using SchoolManager.Domain.Students;
 namespace SchoolManager.Application.Students;
 
 /// <summary>A student already in the app, with what a row is compared with.</summary>
+/// <param name="IsActive">False for one who has left. Such a student is never offered as a brother or sister.</param>
 public sealed record KnownStudent(
-    string AdmissionNo, string Name, string? NameHindi, DateOnly DateOfBirth, string? SrnApaarId, IReadOnlyList<string> Phones);
+    string AdmissionNo, string Name, string? NameHindi, DateOnly DateOfBirth, string? SrnApaarId, IReadOnlyList<string> Phones,
+    long Id = 0, long? FamilyId = null, bool IsActive = true);
 
 /// <summary>What the rows are checked against, read at one moment.</summary>
 /// <param name="NextNumber">The number the app would give now.</param>
@@ -33,6 +35,11 @@ public sealed partial class ImportCheck
 {
     public const string AfterYear = "The admission date is after the end of this school year.";
     private const int LongestAllDigits = 15;
+
+    private static readonly StudentColumn[] Names =
+    [
+        StudentColumn.FullName, StudentColumn.NameHindi, StudentColumn.FatherName, StudentColumn.MotherName, StudentColumn.GuardianName,
+    ];
 
     private static readonly string[] DateForms =
         ["d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "yyyy-M-d", "d MMM yyyy", "d-MMM-yyyy", "d MMMM yyyy"];
@@ -68,12 +75,11 @@ public sealed partial class ImportCheck
     public IReadOnlyList<ProblemRow> Left(bool withPossible) =>
         withPossible ? Problems : Problems.Concat(Possible.Select(one => one.Problem)).OrderBy(one => one.Row.Number).ToList();
 
-    /// <summary>The number of the next new student after this import (DEC-74).</summary>
+    /// <summary>The number of the next new student after this import (DEC-74, DEC-76).</summary>
     public string NextNumber(bool withPossible)
     {
-        var chosen = Chosen(withPossible);
-        var next = Math.Max(_facts.NextNumber, HighestNumber(chosen) + 1);
-        var used = chosen.Select(one => one.AdmissionNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var next = Math.Max(_facts.NextNumber, HighestNumber(File) + 1);
+        var used = Chosen(withPossible).Select(one => one.AdmissionNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string number;
 
         do
@@ -85,10 +91,19 @@ public sealed partial class ImportCheck
         return number;
     }
 
-    /// <summary>The highest admission number that has only digits, or 0.</summary>
-    public static long HighestNumber(IEnumerable<ImportStudent> students) => students
-        .Select(one => one.AdmissionNo.All(char.IsAsciiDigit) ? long.Parse(one.AdmissionNo, CultureInfo.InvariantCulture) : 0)
-        .DefaultIfEmpty(0).Max();
+    /// <summary>
+    /// The highest admission number of the file that has only digits, or 0. The rows with problems count too,
+    /// so that nobody gets the number of a row that is corrected later (DEC-76).
+    /// </summary>
+    public static long HighestNumber(StudentFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return file.Rows.Select(row => row.Cells.GetValueOrDefault(StudentColumn.AdmissionNo))
+            .Where(cell => cell.Kind == CellKind.Text).Select(cell => TextCleaner.Clean(cell.Text))
+            .Where(number => number.Length is > 0 and <= LongestAllDigits && number.All(char.IsAsciiDigit))
+            .Select(number => long.Parse(number, CultureInfo.InvariantCulture))
+            .DefaultIfEmpty(0).Max();
+    }
 
     public static ImportCheck Run(StudentFile file, ImportFacts facts, DateOnly today)
     {
@@ -173,6 +188,14 @@ public sealed partial class ImportCheck
         if (Shortened().IsMatch(id))
         {
             line.Wrong(StudentColumn.SrnApaarId, $"SRN or APAAR ID: Excel changed the number to {id}. Type all its digits again.");
+        }
+
+        foreach (var column in Names)
+        {
+            if (!NameLetters.CanPrint(line.Text(column)))
+            {
+                line.Wrong(column, $"{StudentColumns.Info(column).Heading}: {StudentMessages.WrongLetters}");
+            }
         }
 
         line.AdmissionNo = number;

@@ -163,6 +163,13 @@ public sealed class StudentListView : UserControl
     public async Task ReturnAsync(long? shown = null)
     {
         _shown = shown ?? _shown;
+
+        // The page opened on another part, as after setup. The list is read when it is on the screen.
+        if (_sections is null)
+        {
+            return;
+        }
+
         var page = _rows.Page;
         await SearchAsync(page);
 

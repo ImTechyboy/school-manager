@@ -4,7 +4,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Desktop.Screens.UI11_Profile;
 
@@ -151,6 +153,9 @@ public abstract class StudentForm : UserControl
     }
 
     protected static string? Missing(string? text, string message) => string.IsNullOrWhiteSpace(text) ? message : null;
+
+    /// <summary>DEC-77: receipts cannot be printed with other letters.</summary>
+    protected static string? WrongLetters(string? name) => NameLetters.CanPrint(name) ? null : StudentMessages.WrongLetters;
 
     protected static DateOnly? DayOf(DatePicker date) =>
         date?.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
