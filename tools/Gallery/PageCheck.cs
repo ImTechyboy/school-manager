@@ -306,10 +306,6 @@ internal static class PageCheck
         }
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"pages-{theme}-heading.png"));
-        window.UpdateLayout();
-        yield return "TOTALS " + string.Join(", ", GalleryCheck.Elements(table).OfType<TextBlock>()
-            .Where(t => t.FontWeight == FontWeights.SemiBold && t.Parent is StackPanel)
-            .Select(t => $"'{t.Text}' w={t.Width:0} actual={t.ActualWidth:0}")) + " columns " + string.Join("/", table.Columns.Select(c => c.ActualWidth.ToString("0")));
         Key_(Key.Left);
         Key_(Key.Left);
 
@@ -321,12 +317,12 @@ internal static class PageCheck
         Key_(Key.Right);
         Key_(Key.Tab);
 
-        if (Keyboard.FocusedElement is not DataGridCell)
+        if (Cursor(window) is not DataGridCell)
         {
             yield return $"{theme}: Tab from a heading went to {Focused()}, not to the rows";
         }
 
-        ((UIElement)Keyboard.FocusedElement!).MoveFocus(previous);
+        ((UIElement)Cursor(window)!).MoveFocus(previous);
 
         if (Heading() is null)
         {
@@ -336,14 +332,14 @@ internal static class PageCheck
         Key_(Key.Tab);
         Key_(Key.Tab);
 
-        if (!after.IsKeyboardFocused)
+        if (Cursor(window) != after)
         {
             yield return $"{theme}: Tab from the rows went to {Focused()}, not past the table";
         }
 
         after.MoveFocus(previous);
 
-        if (Keyboard.FocusedElement is not DataGridCell)
+        if (Cursor(window) is not DataGridCell)
         {
             yield return $"{theme}: Shift+Tab into the table went to {Focused()}, not to the rows";
         }
@@ -358,11 +354,9 @@ internal static class PageCheck
 
         window.Close();
 
-        string? Heading() => (Keyboard.FocusedElement as DataGridColumnHeader)?.Content as string;
-        static string Focused() => Keyboard.FocusedElement is DataGridColumnHeader h
-            ? $"heading '{h.Content}' column {h.Column?.Header ?? "none"} hit {h.IsHitTestVisible} sort {h.CanUserSort} name '{h.Name}'"
-            : Keyboard.FocusedElement?.ToString() ?? "nothing";
-        static void Key_(Key key) => Press((UIElement)Keyboard.FocusedElement!, key, preview: true);
+        string? Heading() => (Cursor(window) as DataGridColumnHeader)?.Content as string;
+        string Focused() => Cursor(window)?.ToString() ?? "nothing";
+        void Key_(Key key) => Press((UIElement)Cursor(window)!, key, preview: true);
     }
 
     // BUG-055: a button inside a row is reached with Tab, and Enter presses it and does not open the row.
@@ -466,43 +460,22 @@ internal static class PageCheck
         reason.Focus();
         Press(reason, Key.Enter, preview: true);
 
-        if (!approve.IsKeyboardFocused)
+        if (Cursor(approval) != approve)
         {
-            yield return $"Enter in Reason moved to {Keyboard.FocusedElement}, not to Approve";
+            yield return $"Enter in Reason moved to {Cursor(approval)}, not to Approve";
         }
 
-        var log = new List<string>();
-        var clock = Stopwatch.StartNew();
-        void Note(string what) => log.Add($"{clock.ElapsedMilliseconds}:{what}");
-        approval.Activated += (_, _) => Note("activated");
-        approval.Deactivated += (_, _) => Note("deactivated");
-        confirm.Activated += (_, _) => Note("confirm activated");
-        approval.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
-            Note($"focus {(e.OldFocus as FrameworkElement)?.Name} -> {(e.NewFocus as FrameworkElement)?.Name}")), true);
-        approval.AddHandler(Keyboard.LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
-            Note($"lost {(e.OldFocus as FrameworkElement)?.Name} -> {e.NewFocus?.GetType().Name ?? "null"}")), true);
-
-        for (var again = 0; again < 40; again++)
-        {
-            reason.Focus();
-            Press(reason, Key.Enter, preview: true);
         foreach (var (username, password, box) in new[] { ("", "secret-123", "Username"), ("principal", "", "Password") })
         {
             Type(approval, username);
             ((PasswordBox)approval.FindName("Password")).Password = password;
             reason.Text = string.Empty;
-            Note($"case {box}, active {approval.IsActive}, focus {(Keyboard.FocusedElement as FrameworkElement)?.Name}");
             Wait(approval.TryApproveAsync());
-            Note("done");
 
-            if (!((UIElement)approval.FindName(box)).IsKeyboardFocused)
+            if (Cursor(approval) != approval.FindName(box))
             {
-                var was = $"{Keyboard.FocusedElement}, active {approval.IsActive}, confirm active {confirm.IsActive}";
-                var took = ((UIElement)approval.FindName(box)).Focus();
-                yield return $"With {box} empty the cursor went to {was}; a second Focus gave {took} and {Keyboard.FocusedElement}. LOG {again} {string.Join(" | ", log.TakeLast(30))}";
+                yield return $"With {box} empty the cursor went to {Cursor(approval)}";
             }
-        }
-
         }
 
         // BUG-061: a password check that fails does not leave Approve off.
@@ -651,6 +624,10 @@ internal static class PageCheck
         Pump(TimeSpan.FromMilliseconds(50));
         return window;
     }
+
+    // Where a window has its cursor. Keyboard.FocusedElement is empty for a moment when the test
+    // machine takes the front away from the window, and Windows then gives the cursor back here.
+    private static IInputElement? Cursor(Window window) => FocusManager.GetFocusedElement(window);
 
     private static HashSet<string> Words(FrameworkElement root) =>
         GalleryCheck.Elements(root).OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text).ToHashSet();

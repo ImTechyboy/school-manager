@@ -26,10 +26,6 @@ public sealed class GalleryTests
 
             var report = Path.Combine(folder, "report.txt");
             Assert.True(File.Exists(report), $"The Gallery stopped with {app.ExitCode} and wrote no report.");
-            var pictures = string.Concat(Directory.GetFiles(folder, "pages-*-heading.png")
-                .Concat(Directory.GetFiles(folder, "pages-Light-drawer.png"))
-                .Select(f => "PIC " + Path.GetFileName(f) + " " + Convert.ToBase64String(File.ReadAllBytes(f)) + "\n"));
-            Assert.Fail(File.ReadAllText(report) + "\n" + pictures);
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             // 8 of the small controls, and 10 of the page patterns and pop-ups in each theme.
             Assert.Equal(28, Directory.GetFiles(folder, "*.png").Length);
