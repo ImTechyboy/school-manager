@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 245 tests, in 4 stages.
+**Size:** 79 tickets and 246 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 165 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 166 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -81,14 +81,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Done |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | Done |
-| TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
+| TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | Doing |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | Done |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | Done |
-| TASK-027 | Late fines | 1 | P0 | TASK-025 | Doing |
+| TASK-027 | Late fines | 1 | P0 | TASK-025 | Done |
 | TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
 | TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Done |
-| TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | To do |
+| TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | Doing |
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | To do |
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | To do |
 | TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | To do |
@@ -935,7 +935,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-017, TASK-019, TASK-012
 - **Objective:** Get a new school ready to collect fees in under 10 minutes.
-- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32, DEC-33, DEC-35, DEC-63, RULE-16
+- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32, DEC-33, DEC-35, DEC-63, DEC-73, RULE-16
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI03_Setup/ (one view for each step)
@@ -947,17 +947,18 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - tests/SchoolManager.Domain.Tests/LicenceTests.cs
 
 **Detailed Implementation Instructions**
-1. **Do not start until the Product Owner has sent the public key and the test licence key (DEC-35).** Put the public key in `LicenceKey.AppPublicKey`. Never ask for the private key, and never make a pair yourself.
-2. Add the QA Tester's test for BUG-054 from the comment on PR 16 to `LicenceTests.cs`. Add logging in, restoring a backup and entering a key to `LicenceUse`, all allowed without a key (DEC-37).
-3. Build the 10 steps of UI-03 with their defaults. Reuse the settings views.
-4. Step 1 goes on only with a valid key. Build the Licence section of UI-42 with the same view, so a key can be entered later.
-5. Without a valid key, the shared permission check refuses every action that saves school data, except those RULE-16 allows. Leave room for Practice mode, which is never limited (TASK-048). Do it in one place, not in each action.
-6. Save after each step and continue there after a restart.
-7. Step 3 saves `fees.start_date`, as in RULE-26 (DEC-32).
-8. Only setup uses `OpenOrCreate`; every other start uses `Open`. If `password.json` is on the PC, never start a new school over a missing or empty `school.db`. Show the message from ARCHITECTURE.md section 6 (DEC-33).
-9. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
-10. Show codes only once. Keep them out of the history and logs.
-11. Fix BUG-147 in `UserRepository.ResetsToTell`, with the test in the last QA verdict on PR 31 (DEC-63).
+1. **Two pull requests (DEC-73).** Part 1 is everything except the two steps marked "Part 2". Pass the public key in, and use only a pair made inside a test. Leave `LicenceKey.AppPublicKey` empty.
+2. **Part 2. Do not start until the Product Owner has sent the public key and the test licence key (DEC-35).** Put the public key in `LicenceKey.AppPublicKey`, and run TEST-212 and TEST-213. Never ask for the private key, and never make a pair for the app.
+3. Add the QA Tester's test for BUG-054 from the comment on PR 16 to `LicenceTests.cs`. Add logging in, restoring a backup and entering a key to `LicenceUse`, all allowed without a key (DEC-37).
+4. Build the 10 steps of UI-03 with their defaults. Reuse the settings views.
+5. Step 1 goes on only with a valid key. Build the Licence section of UI-42 with the same view, so a key can be entered later.
+6. **Part 2.** Without a valid key, the shared permission check refuses every action that saves school data, except those RULE-16 allows. Leave room for Practice mode, which is never limited (TASK-048). Do it in one place, not in each action.
+7. Save after each step and continue there after a restart.
+8. Step 3 saves `fees.start_date`, as in RULE-26 (DEC-32).
+9. Only setup uses `OpenOrCreate`; every other start uses `Open`. If `password.json` is on the PC, never start a new school over a missing or empty `school.db`. Show the message from ARCHITECTURE.md section 6 (DEC-33).
+10. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
+11. Show codes only once. Keep them out of the history and logs.
+12. Fix BUG-147 in `UserRepository.ResetsToTell`, with the test in the last QA verdict on PR 31 (DEC-63).
 
 **DO NOT Touch / Out of Scope**
 - No new settings beyond UI-03. The Import and Add a student buttons are switched on by their own tickets.
@@ -1159,7 +1160,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-028, TASK-026, TASK-027
 - **Objective:** Save one payment completely, or not at all.
-- **Spec References:** DEC-39, DEC-66, DEC-69, DEC-70, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
+- **Spec References:** DEC-39, DEC-66, DEC-69, DEC-70, DEC-72, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs, ConfirmClockAction.cs
@@ -1186,7 +1187,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Two PCs or windows paying for the same student, fees changed after the screen opened, a power cut at any step, receipt number 10000.
 
-**Required Tests / Verification for Tester Agent:** TEST-222, TEST-241, TEST-244, TEST-082, TEST-083, TEST-084, TEST-085
+**Required Tests / Verification for Tester Agent:** TEST-222, TEST-241, TEST-246, TEST-244, TEST-082, TEST-083, TEST-084, TEST-085
 
 ### TASK-031 — Real receipts on A4 and 80mm
 
@@ -1358,7 +1359,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-032
 - **Objective:** Show who owes money, and help the school remind them.
-- **Spec References:** UI-15, RULE-29, RULE-15, REQ-40, REQ-75
+- **Spec References:** DEC-73, UI-15, RULE-29, RULE-15, REQ-40, REQ-75
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/UnpaidFeesQuery.cs
@@ -1367,7 +1368,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Printing/Reports/ExcelExport.cs
 
 **Detailed Implementation Instructions**
-1. Load the list in the background, using `v_student_dues`, with today's late fines added.
+1. Load the list in the background, using `v_student_dues`, with today's late fines added by `WorkOut`. The view shows a saved fine as it was saved (DEC-73).
 2. Print 3 reminder slips on a page, and save the phone list as Excel.
 3. Build `ExcelExport` once for all lists, with the safe text rule in RULE-20.
 

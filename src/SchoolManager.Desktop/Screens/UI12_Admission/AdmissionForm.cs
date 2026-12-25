@@ -407,7 +407,14 @@ public sealed class AdmissionForm : StudentForm
 
         public RadioButton Main { get; } = Named(
             $"{relation}Main",
-            new RadioButton { Content = "Main contact", GroupName = "MainContact", VerticalAlignment = VerticalAlignment.Center }.With("Dot"));
+            new RadioButton
+            {
+                Content = "Main contact",
+                GroupName = "MainContact",
+                // Beside the boxes, below the height of their labels.
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 24, 0, 0),
+            }.With("Dot"));
 
         public bool IsUnused =>
             string.IsNullOrWhiteSpace(Name.Text) && string.IsNullOrWhiteSpace(Phone.Text) && string.IsNullOrWhiteSpace(Occupation.Text);

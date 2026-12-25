@@ -4,6 +4,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Fees;
 
 namespace SchoolManager.Desktop.Screens.UI20_FeeSetup;
 

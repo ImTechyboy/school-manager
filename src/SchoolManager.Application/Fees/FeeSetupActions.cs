@@ -52,9 +52,6 @@ public sealed record FeeAmountChanges(IReadOnlyList<FeePlan> Plans, IReadOnlyLis
 public sealed record SiblingDiscount(
     int SecondChild, int LaterChildren, SiblingLeaves OlderChildLeaves, IReadOnlyDictionary<int, long> Versions);
 
-/// <param name="Maximum">Zero means no maximum.</param>
-public sealed record LateFineSettings(FineType Type, Money Amount, int GraceDays, Money Maximum);
-
 /// <summary>"Other rules" on UI-20 (DEC-53).</summary>
 /// <param name="AccountantLimit">For each student in each school year (RULE-03).</param>
 /// <param name="BounceCharge">Zero means none (RULE-04).</param>

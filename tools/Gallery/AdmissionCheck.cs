@@ -333,7 +333,10 @@ internal static partial class StudentsCheck
     {
         var school = new School();
         var (window, page, view) = OpenAdmission(themes, school, Role.AdmissionClerk);
-        var (classes, streams, sections) = (Named<ComboBox>(page, "ClassBox"), Named<ComboBox>(page, "StreamBox"), Named<ComboBox>(page, "SectionBox"));
+        var (classes, sections) = (Named<ComboBox>(page, "ClassBox"), Named<ComboBox>(page, "SectionBox"));
+
+        // Not drawn before a class with streams is chosen.
+        var streams = (ComboBox)LogicalTreeHelper.FindLogicalNode(view, "StreamBox");
         var words = SettingsCheck.Words(page);
 
         if (string.Join(", ", classes.Items.Cast<object>()) != "Class 1, Class 2, Class 11" || sections.IsEnabled || streams.IsVisible
