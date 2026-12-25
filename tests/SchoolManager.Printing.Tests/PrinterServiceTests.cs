@@ -5,6 +5,7 @@ using Xunit;
 
 namespace SchoolManager.Printing.Tests;
 
+[Collection(WindowsPrinter.Name)]
 public sealed class PrinterServiceTests
 {
     [Fact]
