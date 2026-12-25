@@ -530,6 +530,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Who:** P. AD can change the items marked A in BUSINESS_RULES.md section 12.
 - **Sections:** School, Classes and subjects, Calendar and holidays, Fees (UI-20, UI-21), Security, Exams and grades, Staff attendance (UI-29), Printing, Backup, Licence.
 - Each section is one form with its own **Save**. Every change is written to the history.
+- **Classes and subjects:** each section and each subject has **Rename** and **Remove** (DEC-45). Remove asks first. If it is refused, the message says what still uses it.
 
 #### UI-43 Users
 - **Who:** P and AD. **Pattern:** List and drawer. Fields: name, username, role, linked staff member.

@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 227 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 228 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 98 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 99 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 45 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -207,6 +207,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-057 | TASK-021 | Auto | Change every setting as every role, with good and bad values | Only allowed changes are saved |
 | TEST-058 | TASK-021 | Data | Add a holiday that covers marked days | The app asks first and keeps the marks |
 | TEST-202 | TASK-021 | Print | Send a short and a very long 80mm picture to a stand-in 80mm printer, then to one set to A4, then print an A4 page | The picture goes out 72 mm wide with no dot lost and no grey, the A4 printer is refused with a plain message, and the A4 page is unchanged |
+| TEST-228 | TASK-021 | Data | Rename and remove sections and subjects that are unused, in use, used only in a closed year, linked to a teacher, or whose only student has left. Then add a hidden subject again | Only what DEC-45 allows happens, old results keep their subject, the hidden subject comes back, and each change has a history row |
 | TEST-059 | TASK-022 | Auto | Make monthly due dates on day 31 for a full year | Every month has one correct date, including February |
 | TEST-060 | TASK-022 | Data | Copy last year's amounts, then change one class | Only that class changes |
 | TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |

@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 227 tests, in 4 stages.
+**Size:** 79 tickets and 228 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 147 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 148 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -855,21 +855,23 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-020, TASK-005, TASK-006
 - **Objective:** Build the settings frame and the general sections.
-- **Spec References:** DEC-23, UI-42, REQ-05, REQ-38, REQ-46, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+- **Spec References:** DEC-23, DEC-45, UI-42, REQ-04, REQ-05, REQ-38, REQ-46, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI42_Settings/
-- src/SchoolManager.Application/Settings/SchoolActions.cs, HolidayActions.cs, PcSettings.cs
+- src/SchoolManager.Application/Settings/SchoolActions.cs, HolidayActions.cs, PcSettings.cs, ClassActions.cs, SubjectActions.cs
+- src/SchoolManager.Data/Repositories/ClassStore.cs
 - src/SchoolManager.Printing/Common/IPrinterService.cs, PrinterService.cs, WindowsPrintSystem.cs
 - tests/SchoolManager.Printing.Tests/
 
 **Detailed Implementation Instructions**
 1. Build the School, Calendar and holidays, Security and Printing sections.
-2. Make logos small enough for TBL-07 when they are added.
-3. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
-4. Keep the printer and layout in `pc.json`, not in the database.
-5. Write every change to the history with the old and new value.
-6. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
+2. Add **Rename** and **Remove** for sections and subjects to the pages from TASK-020, by the rules in DEC-45.
+3. Make logos small enough for TBL-07 when they are added.
+4. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
+5. Keep the printer and layout in `pc.json`, not in the database.
+6. Write every change to the history with the old and new value.
+7. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
 
 **DO NOT Touch / Out of Scope**
 - Fee settings have their own ticket. The real receipts are in TASK-031.
@@ -883,7 +885,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - The chosen printer has the wrong paper for the chosen layout. Nothing is printed, and a plain message says which paper to choose.
 - A logo that is too large, or not a picture, is refused with a plain message.
 
-**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058, TEST-202
+**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058, TEST-202, TEST-228
 
 ### TASK-022 — Fee types and class amounts
 
