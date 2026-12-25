@@ -76,7 +76,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Done |
-| TASK-018 | Users | 1 | P1 | TASK-017 | To do |
+| TASK-018 | Users | 1 | P1 | TASK-017 | Doing |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Done |
