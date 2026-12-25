@@ -9,15 +9,19 @@ namespace SchoolManager.Data.Reports;
 public sealed class ReportDataReader(DbConnectionFactory database) : IReportData
 {
     // The SYSTEM user is left out: its name is a word that error names are full of.
-    private const string Private = """
+    private const string Names = """
         SELECT full_name FROM student UNION SELECT name_hindi FROM student
-        UNION SELECT address FROM student UNION SELECT srn_apaar_id FROM student
         UNION SELECT full_name FROM guardian UNION SELECT name_hindi FROM guardian
-        UNION SELECT email FROM guardian
         UNION SELECT full_name FROM staff UNION SELECT name_hindi FROM staff
-        UNION SELECT address FROM staff UNION SELECT bank_account FROM staff UNION SELECT pan FROM staff
         UNION SELECT driver_name FROM vehicle
-        UNION SELECT display_name FROM app_user WHERE role <> 'SYSTEM'
+        UNION SELECT display_name FROM app_user WHERE role <> 'SYSTEM';
+        """;
+
+    private const string Private = """
+        SELECT address FROM student UNION SELECT srn_apaar_id FROM student
+        UNION SELECT email FROM guardian
+        UNION SELECT address FROM staff UNION SELECT bank_account FROM staff UNION SELECT bank_ifsc FROM staff
+        UNION SELECT pan FROM staff UNION SELECT uan FROM staff UNION SELECT esi_no FROM staff
         UNION SELECT password_hash FROM app_user UNION SELECT pin_hash FROM app_user
         UNION SELECT code_hash FROM recovery_code
         UNION SELECT licence_key FROM school_profile;
@@ -44,7 +48,7 @@ public sealed class ReportDataReader(DbConnectionFactory database) : IReportData
             "SELECT name, licence_key FROM school_profile;");
 
         return Result.Success(new ReportData(
-            tables, backups, Values(Private), Values(Phones), school.Name, school.Key));
+            tables, backups, Values(Names), Values(Private), Values(Phones), school.Name, school.Key));
 
         string[] Values(string sql) =>
             connection.Query<string?>(sql).Where(v => !string.IsNullOrWhiteSpace(v)).Select(v => v!).ToArray();
