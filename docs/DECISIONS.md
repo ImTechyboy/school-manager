@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-56 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-57 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -619,6 +619,14 @@ Decided by the Senior Developer, 25 December 2026, answering the Junior Develope
   - The question before **Switch off** no longer says that it cannot be undone.
 - The other choices in the hand-over note are accepted: nobody switches off their own login or changes their own role, the last active principal keeps that role, and an admin sees principals only to reset a password, and no other admins.
 - The Coder adds this to PR 31. There are now 238 tests, with TEST-238.
+
+### DEC-57: Notes from the first review of PR 29
+Decided by the Senior Developer, 25 December 2026.
+
+- **Restoring when the data is damaged:** the window opens in this PC's own backup folder and the user picks the file. This is what "offers to restore the latest good backup" in ARCHITECTURE.md section 6 means. The app cannot read the chosen backup folder then, because that setting is inside the damaged data.
+- **BUG-133 (P3)** is fixed in TASK-050. A running USB copy, and its last message, are kept outside the page, so leaving the page never hides a failure.
+- **BUG-135 (P3)** gets its missing test in TASK-050 too.
+- There are still 238 tests.
 
 ## Fee rules requested in the Batch 2 review
 

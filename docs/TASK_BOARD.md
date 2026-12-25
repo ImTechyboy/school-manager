@@ -1707,17 +1707,21 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-023, TASK-047
 - **Objective:** Give schools one setup file that never harms their data.
-- **Spec References:** DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
+- **Spec References:** DEC-57, DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
 
 **Files to Create / Modify**
 - installer/SchoolManager.iss
 - build/build-installer.ps1
+- src/SchoolManager.Desktop/Screens/UI41_Backup
+- tools/Gallery/BackupCheck.cs
+- tests/SchoolManager.Data.Tests/
 
 **Detailed Implementation Instructions**
 1. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `SchoolManager` itself and on `data`, `keys`, `backups` and `logs`, inherited by new files. This covers `pc.json` too (DEC-51). On an update, set the permissions again.
 2. On update, close the app, replace the program files, and let the first start back up and upgrade.
 3. On uninstall, keep the data unless the box is ticked and DELETE is typed.
 4. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).
+5. Fix BUG-133 on the Backup page and add the missing test for BUG-135, both as in the first QA verdict on PR 29 (DEC-57).
 
 **DO NOT Touch / Out of Scope**
 - No automatic internet updates.
