@@ -250,6 +250,18 @@ public sealed class ProblemReportTests : IDisposable
         Assert.False(File.Exists(folder + ".part"));
     }
 
+    // DEC-46: only names are not looked for in tables.txt. An address still is (BUG-115).
+    [Fact]
+    public void Other_private_details_are_looked_for_in_the_table_counts_too()
+    {
+        using (var connection = _database.Factory.OpenOrCreate())
+        {
+            connection.Execute("UPDATE student SET address = 'guardian' WHERE id = 1;");
+        }
+
+        Assert.Equal(ProblemReport.HoldsPrivateDetails, Report().Prepare().Error?.Message);
+    }
+
     [Fact]
     public void The_licence_line_is_right_with_and_without_a_valid_key()
     {

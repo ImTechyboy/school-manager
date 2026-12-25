@@ -25,9 +25,7 @@ public partial class ProblemView : UserControl
         {
             var panel = new ReportPanel(report);
             ReportPlace.Content = panel;
-            Report.IsEnabled = false;
-            await panel.PrepareAsync();
-            Report.IsEnabled = true;
+            await panel.PrepareForAsync(Report);
         };
     }
 }

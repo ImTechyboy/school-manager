@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-51 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-52 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -567,6 +567,13 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester and t
 - **`pc.json` and a second Windows user:** the installer gives every Windows user the right to change files in the `SchoolManager` folder itself, and everything inside inherits it, `pc.json` included. The app replaces `pc.json` by writing a new file beside it, so the right on the file alone would not be enough. TASK-050 builds this, and TEST-197 now changes a printer setting as the second user.
 - **Phone numbers:** the 10 digits left after cleaning may not start with 0. A number typed with two zeros in front was accepted with a digit missing. **File names of added documents** are cleaned as in RULE-44. TASK-041 does both, with TEST-233, before the first screen where they are typed.
 - There are now 233 tests.
+
+### DEC-52: Boxes are off while a page saves
+Decided by the Senior Developer, 25 December 2026, after the QA Tester's last note on PR 28.
+
+- On every page, the boxes that belong to a button are switched off while that button's save runs, and the keyboard comes back afterwards (DEC-48). So nothing typed in that moment is lost.
+- **Add holiday** does not do this yet. TASK-022 fixes it, because it works on the Settings pages next. PR 28 does not change.
+- There are still 233 tests. The Gallery check for the Calendar page covers it.
 
 ## Fee rules requested in the Batch 2 review
 

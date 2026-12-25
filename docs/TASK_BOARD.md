@@ -76,10 +76,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Done |
-| TASK-018 | Users | 1 | P1 | TASK-017 | To do |
+| TASK-018 | Users | 1 | P1 | TASK-017 | Doing |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
-| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing (part 1 of 2 merged) |
+| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Done |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
@@ -105,7 +105,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
 | TASK-046 | History page | 1 | P1 | TASK-034 | To do |
-| TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | To do |
+| TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Doing |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | To do |
@@ -902,17 +902,20 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-021
 - **Objective:** Let the school set what each class pays and when.
-- **Spec References:** UI-20, REQ-25, RULE-02, RULE-24, TBL-25, TBL-26, TBL-27, TBL-29
+- **Spec References:** DEC-52, UI-20, REQ-25, RULE-02, RULE-24, TBL-25, TBL-26, TBL-27, TBL-29
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/FeeSetupActions.cs
 - src/SchoolManager.Domain/Fees/FeeSchedule.cs
 - src/SchoolManager.Desktop/Screens/UI20_FeeSetup
+- src/SchoolManager.Desktop/Screens/UI42_Settings/ (CalendarSection only)
+- tools/Gallery/
 
 **Detailed Implementation Instructions**
 1. Build the four tabs of UI-20, with the priority order, the class grid, copying, sibling discounts and the late fine.
 2. `FeeSchedule` makes due dates for monthly, term and once-only fees. A due day of 31 becomes the last day of a short month.
 3. Before saving a change, count the unbilled fees it affects and show that number.
+4. On the Calendar page, switch the holiday boxes off while **Add holiday** or **Save holiday** runs, with a Gallery check (DEC-52).
 
 **DO NOT Touch / Out of Scope**
 - Do not create or change students' fees here.

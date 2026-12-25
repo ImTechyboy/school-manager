@@ -11,6 +11,8 @@ public sealed class PrinterService : IPrinterService
     public const string PrinterOff = "The printer is off or not connected. Switch it on and try again.";
     public const string NotA4 = "The printer is not set to A4 paper. Choose A4 in the printer's settings and try again.";
     public const string Landscape = "This printer is set to landscape. Please set it to portrait and try again.";
+    public const string NotReceiptPaper =
+        "The printer is not set to 80mm paper. Choose 80mm paper in the printer's settings, or choose A4 here, and try again.";
     public const string Cancelled = "Printing was cancelled. Nothing was printed.";
     public const string Failed = "The page could not be printed. Check the printer and try again.";
 
@@ -87,6 +89,66 @@ public sealed class PrinterService : IPrinterService
         return new(false, Failed, attempts);
     }
 
+    public PrintResult PrintStrip(BlackWhite picture, string printer)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        var attempts = new List<PrintAttempt>();
+
+        if (!Printers().Contains(printer, StringComparer.OrdinalIgnoreCase))
+        {
+            return new(false, NoPrinter, attempts);
+        }
+
+        try
+        {
+            var length = picture.Height * 25.4 / Receipts.SampleReceiptThermal.DotsPerInch;
+
+            if (_system.Strip(printer, length) is not { } paper)
+            {
+                return new(false, PrinterOff, attempts);
+            }
+
+            if (!paper.Is80Millimetres)
+            {
+                return new(false, NotReceiptPaper, attempts);
+            }
+
+            _system.PrintStrip(printer, StripPages(picture, paper), length);
+            attempts.Add(new(paper.DotsPerInchX, true, "Sent to the printer."));
+            return new(true, "Sent to the printer.", attempts);
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == CancelledByUser)
+        {
+            attempts.Add(new(Receipts.SampleReceiptThermal.DotsPerInch, false, error.Message));
+            return new(false, Cancelled, attempts);
+        }
+        catch (Exception error) when (IsPrinterProblem(error))
+        {
+            attempts.Add(new(Receipts.SampleReceiptThermal.DotsPerInch, false, error.Message));
+            return new(false, Failed, attempts);
+        }
+    }
+
+    // 72 mm wide. A printer of 203 dots an inch gets each dot of the picture as one of its own.
+    private static List<StripPage> StripPages(BlackWhite picture, StripPaper paper)
+    {
+        const int Own = Receipts.SampleReceiptThermal.DotsPerInch;
+        const double Millimetres = 72;
+
+        var width = Math.Abs(paper.DotsPerInchX - Own) <= 1
+            ? picture.Width
+            : (int)Math.Round(Millimetres * paper.DotsPerInchX / 25.4);
+        var tall = Math.Abs(paper.DotsPerInchY - Own) <= 1
+            ? 1
+            : Millimetres / picture.Width * paper.DotsPerInchY / 25.4;
+        var rows = (int)(paper.PrintableHeight * paper.DotsPerInchY / 25.4 / tall);
+
+        return picture.Pieces(Math.Max(1, rows))
+            .Select(piece => new StripPage(
+                picture.ToPng(Own, piece.First, piece.Rows), width, (int)Math.Round(piece.Rows * tall)))
+            .ToList();
+    }
+
     // What a printer, its driver or a lack of memory can cause. A mistake in our own code is not hidden.
     private static bool IsPrinterProblem(Exception error) =>
         error is Win32Exception or System.Runtime.InteropServices.ExternalException
@@ -101,6 +163,18 @@ internal enum PrinterState
     Landscape,
 }
 
+/// <summary>A receipt printer's paper, in millimetres, and its dots.</summary>
+internal readonly record struct StripPaper(
+    double Width, double PrintableWidth, double PrintableHeight, int DotsPerInchX, int DotsPerInchY)
+{
+    // "About 80 mm wide with at least 72 mm that can be printed". Some drivers call the paper by
+    // its printed width, so 72 mm is taken too. A4 and A5 are far wider.
+    public bool Is80Millimetres => Width is >= 71.5 and <= 85 && PrintableWidth >= 71.9;
+}
+
+/// <summary>One page of a receipt: a picture, and the size in printer dots to draw it at.</summary>
+internal sealed record StripPage(byte[] Png, int Width, int Height);
+
 /// <summary>The part that talks to Windows, kept apart so the rules above can be tested anywhere.</summary>
 internal interface IPrintSystem
 {
@@ -110,4 +184,10 @@ internal interface IPrintSystem
 
     /// <summary>Prints PNG pictures of A4 pages, releasing each one after its page.</summary>
     void Print(string printer, byte[]?[] pages);
+
+    /// <summary>The paper for a receipt this many millimetres long. Null when the printer is off.</summary>
+    StripPaper? Strip(string printer, double length);
+
+    /// <summary>Prints each page from the left edge of what the printer can print, with no smoothing.</summary>
+    void PrintStrip(string printer, IReadOnlyList<StripPage> pages, double length);
 }

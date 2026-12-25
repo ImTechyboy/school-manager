@@ -21,6 +21,7 @@ internal static class SettingsCheck
         problems.AddRange(Subjects(themes, folder));
         problems.AddRange(Admin(themes));
         problems.AddRange(Failures(themes));
+        problems.AddRange(SectionsCheck.Run(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -34,7 +35,7 @@ internal static class SettingsCheck
         Until(() => list.Items.Count == 15);
         window.UpdateLayout();
 
-        if (list.Items.Count != 15 || !Words(section).Contains("Sections  Science: A    Commerce: A"))
+        if (list.Items.Count != 15 || !Words(section).Contains("Science A") || !Words(section).Contains("Commerce A"))
         {
             yield return "The classes and their sections are not shown";
         }
@@ -50,7 +51,7 @@ internal static class SettingsCheck
         ShellCheck.Click((Button)section.FindName("Add"));
         window.UpdateLayout();
 
-        if (!section.HasUnsavedWork || !Words(section).Contains("Sections  Science: A, B (not saved)    Commerce: A"))
+        if (!section.HasUnsavedWork || !Words(section).Contains("Science B (not saved)"))
         {
             yield return "Add section did not put the section on the list";
         }
@@ -65,10 +66,10 @@ internal static class SettingsCheck
         page.AskToLeave = window.AskToLeave;
         window.Go(PageId.Home);
         var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
-        tabs.SelectedIndex = 1;
+        tabs.SelectedIndex = 2;
         ShellCheck.Pump();
 
-        if (asked != 2 || window.Current != PageId.Settings || tabs.SelectedIndex != 0 || Shown<ClassesSection>(page) != section)
+        if (asked != 2 || window.Current != PageId.Settings || tabs.SelectedIndex != 1 || Shown<ClassesSection>(page) != section)
         {
             yield return "Unsaved classes were left without staying after the question";
         }
@@ -110,7 +111,7 @@ internal static class SettingsCheck
         {
             var school = new School();
             var (window, page) = Open(themes, school, width, height);
-            GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = 1;
+            GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = 2;
             window.UpdateLayout();
             var section = Shown<SubjectsSection>(page);
             var list = (ItemsControl)section.FindName("List");
@@ -180,7 +181,7 @@ internal static class SettingsCheck
         // BUG-095: the next class could not be read.
         school = new School();
         (window, page) = Open(themes, school, 1366, 720);
-        GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = 1;
+        GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = 2;
         window.UpdateLayout();
         var section = Shown<SubjectsSection>(page);
         Until(() => section.SaveButton.IsEnabled);
@@ -244,22 +245,43 @@ internal static class SettingsCheck
     private static IEnumerable<string> Admin(ThemeService themes)
     {
         var (window, page) = Open(themes, new School(), 1366, 720, Role.Admin);
+        var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
 
-        if (!Words(page).Contains("Only the principal can see classes and subjects."))
+        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing"]))
         {
-            yield return "An admin was not told that classes and subjects are the principal's";
+            yield return "An admin does not see just the sections with settings marked A";
+        }
+
+        window.UpdateLayout();
+        Until(() => page.MainButton is { IsEnabled: true });
+        window.UpdateLayout();
+
+        if (!GalleryCheck.Elements(page).OfType<Button>().Any(button => button.Name == "AddHoliday"))
+        {
+            yield return "An admin cannot add a holiday (DEC-49)";
         }
 
         window.Close();
     }
 
-    private static (ShellWindow Window, SettingsPage Page) Open(
-        ThemeService themes, School school, int width, int height, Role role = Role.Principal)
+    // Opened on "Classes", or for an admin on the first section they have.
+    internal static (ShellWindow Window, SettingsPage Page) Open(
+        ThemeService themes, School school, int width, int height, Role role = Role.Principal, SectionsCheck.Office? office = null)
     {
-        var page = new SettingsPage(school, school, new CurrentUser(1, "Test user", role));
+        office ??= new SectionsCheck.Office();
+        var page = new SettingsPage(
+            new SettingsParts(school, school, office, office, office, office, office), new CurrentUser(1, "Test user", role));
+
         var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);
         window.Go(PageId.Settings);
         window.UpdateLayout();
+
+        if (role == Role.Principal)
+        {
+            GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = 1;
+            window.UpdateLayout();
+        }
+
         ShellCheck.Pump();
         return (window, page);
     }
@@ -270,13 +292,13 @@ internal static class SettingsCheck
         return GalleryCheck.Cut(section).Select(problem => $"{name}: {problem}");
     }
 
-    private static T Shown<T>(FrameworkElement page) => GalleryCheck.Elements(page).OfType<T>().Single();
+    internal static T Shown<T>(FrameworkElement page) => GalleryCheck.Elements(page).OfType<T>().Single();
 
-    private static List<string> Words(FrameworkElement root) =>
+    internal static List<string> Words(FrameworkElement root) =>
         GalleryCheck.Elements(root).OfType<TextBlock>().Select(text => text.Text).ToList();
 
     // The screens read and save in the background, so the check waits for them.
-    private static void Until(Func<bool> done)
+    internal static void Until(Func<bool> done)
     {
         var until = DateTime.UtcNow.AddSeconds(10);
 
@@ -289,12 +311,19 @@ internal static class SettingsCheck
         ShellCheck.Pump();
     }
 
-    private sealed class School : IClassStore, ISubjectStore
+    internal sealed class School : IClassStore, ISubjectStore
     {
         /// <summary>The next read of each kind says the data is busy.</summary>
         public bool FailClasses { get; set; }
 
         public bool FailSubjects { get; set; }
+
+        /// <summary>How long each read of the subjects takes.</summary>
+        public int SubjectsDelay { get; set; }
+
+        public (long Id, string Name)? Renamed { get; private set; }
+
+        public long? RemovedSubject { get; private set; }
 
         public ClassChanges? SavedClasses { get; private set; }
 
@@ -314,7 +343,7 @@ internal static class SettingsCheck
                 "2026-27",
                 names.Select((name, i) => new ClassRow(i + 1, name, true)).ToList(),
                 [new StreamRow(1, "Science"), new StreamRow(2, "Commerce")],
-                [new SectionRow(14, 1, "A"), new SectionRow(14, 2, "A")]));
+                [new SectionRow(14, 1, "A", 11, 1), new SectionRow(14, 2, "A", 12, 1)]));
         }
 
         public Result SaveClasses(ClassChanges changes, CurrentUser user)
@@ -325,6 +354,8 @@ internal static class SettingsCheck
 
         public Result<SubjectSetup> ReadSubjects(long? classId, long? streamId)
         {
+            Thread.Sleep(SubjectsDelay);
+
             if (FailSubjects)
             {
                 FailSubjects = false;
@@ -334,6 +365,27 @@ internal static class SettingsCheck
             return Result.Success(new SubjectSetup(
                 [new SubjectRow(1, "Physics", "भौतिकी", false), new SubjectRow(2, "Accounts", null, false)],
                 [new StudiedSubject("Physics", false)]));
+        }
+
+        public Result RenameSection(long id, long version, string name, CurrentUser user)
+        {
+            Renamed = (id, name);
+            return Result.Success();
+        }
+
+        public Result RemoveSection(long id, long version, CurrentUser user) =>
+            Result.Failure(new AppError(AppErrorKind.Rule, "Section A of Class 11 cannot be removed: a student is or was in it."));
+
+        public Result RenameSubject(long id, long version, string name, string? hindiName, CurrentUser user)
+        {
+            Renamed = (id, name);
+            return Result.Success();
+        }
+
+        public Result RemoveSubject(long id, long version, CurrentUser user)
+        {
+            RemovedSubject = id;
+            return Result.Success();
         }
 
         private static AppError Busy => new(AppErrorKind.Outside, "The data is busy. Please try again.");

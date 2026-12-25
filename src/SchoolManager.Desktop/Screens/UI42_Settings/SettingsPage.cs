@@ -7,37 +7,51 @@ using SchoolManager.Desktop.Common;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
+/// <summary>Where UI-42 reads and saves.</summary>
+public sealed record SettingsParts(
+    IClassStore Classes,
+    ISubjectStore Subjects,
+    ISchoolStore School,
+    IHolidayStore Holidays,
+    IUnitOfWorkFactory Work,
+    IPcSettings Pc,
+    IReceiptPrinter Printer);
+
 /// <summary>
-/// UI-42, so far with "Classes and subjects" only (TASK-021 adds the other sections). Its two forms
-/// each have their own Save.
+/// UI-42: the sections of TASK-020 and TASK-021, each with its own Save. The other sections belong to
+/// their own tickets. An admin sees only those holding settings marked A.
 /// </summary>
 public sealed class SettingsPage : UserControl, IPageFooter
 {
     private readonly SegmentedChoice _tabs = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ContentControl _body = new() { IsTabStop = false, Margin = new Thickness(0, 12, 0, 0) };
-    private readonly IClassStore _classes;
-    private readonly ISubjectStore _subjects;
-    private readonly CurrentUser _user;
+    private readonly List<Func<FrameworkElement>> _sections = [];
     private int _shown = -1;
 
-    public SettingsPage(IClassStore classes, ISubjectStore subjects, CurrentUser user)
+    public SettingsPage(SettingsParts parts, CurrentUser user)
     {
+        ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(user);
-        _classes = classes;
-        _subjects = subjects;
-        _user = user;
+        var all = RolePermissions.For(user.Role, SaveClassesAction.Permission) == Grant.Yes;
 
-        // An admin sees only the settings marked A, and classes and subjects are not.
-        if (RolePermissions.For(user.Role, SaveClassesAction.Permission) != Grant.Yes)
+        void Section(string name, bool shown, Func<FrameworkElement> make)
         {
-            var none = new TextBlock { Text = "Only the principal can see classes and subjects." };
-            none.SetResourceReference(StyleProperty, "Body");
-            Content = none;
-            return;
+            if (shown)
+            {
+                _tabs.Items.Add(name);
+                _sections.Add(make);
+            }
         }
 
-        _tabs.Items.Add("Classes");
-        _tabs.Items.Add("Subjects");
+        Section("School", all, () => new SchoolSection(parts.School, user));
+        Section("Classes", all, () => new ClassesSection(new ClassesViewModel(parts.Classes, user)));
+        Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
+        Section("Calendar and holidays", true, () => new CalendarSection(parts.Work, parts.Holidays, user));
+        Section("Security", all, () => new SecuritySection(parts.Work, user));
+        Section("Printing", true, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
+
+        // Each as wide as its own words: equal widths would cut "Calendar and holidays" on a small screen.
+        _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
         _tabs.SelectionChanged += (_, _) => Choose(_tabs.SelectedIndex);
         var page = new StackPanel();
         page.Children.Add(_tabs);
@@ -46,12 +60,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
         _tabs.SelectedIndex = 0;
     }
 
-    public Button? MainButton => _body.Content switch
-    {
-        ClassesSection classes => classes.SaveButton,
-        SubjectsSection subjects => subjects.SaveButton,
-        _ => null,
-    };
+    public Button? MainButton => (_body.Content as ISettingsSection)?.SaveButton;
 
     public event EventHandler? MainButtonChanged;
 
@@ -73,9 +82,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
         }
 
         _shown = tab;
-        _body.Content = tab == 0
-            ? new ClassesSection(new ClassesViewModel(_classes, _user))
-            : new SubjectsSection(new SubjectsViewModel(_classes, _subjects, _user));
+        _body.Content = _sections[tab]();
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 }
