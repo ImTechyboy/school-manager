@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dapper;
+using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
@@ -20,7 +21,13 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         INewSchool, IUnfinishedSetup, ISafetyStore, IDisposable
 {
     private const string AlreadyASchool = "This PC already has a school. Close School Manager and open it again.";
+    private const string NotUpdated =
+        "Your data could not be updated for this version. Nothing in it was changed. Please get help before you go on.";
+
     private const string FolderRefused = "Backups cannot be saved in this folder. Choose another one.";
+
+    /// <summary>The upgrade scripts this app knows. Tests add one.</summary>
+    public IReadOnlyList<Migration> Migrations { get; init; } = MigrationRunner.Embedded();
 
     private DataKey? _key;
     private DbConnectionFactory? _database;
@@ -328,6 +335,29 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         return _daily.QuickCheck();
     }
 
+    // The first start after an update comes here with older data. The backup goes into this PC's own folder,
+    // because the school's chosen one may be on a drive that is not there now.
+    public Result Upgrade()
+    {
+        try
+        {
+            var writer = new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock);
+            using var connection = Opened(_database).Open();
+            new MigrationRunner(Migrations, appVersion).Upgrade(connection, writer.BeforeUpdate(files.BackupFolder));
+            return Result.Success();
+        }
+        catch (Exception error) when (BackupWriter.Explain(error) is { } plain)
+        {
+            return Result.Failure(plain);
+        }
+        catch (Exception error) when (error is SqliteException or InvalidOperationException)
+        {
+            // A fault in a script, or its last checks failed. The runner has undone all of it.
+            return Result.Failure(new AppError(
+                AppErrorKind.Outside, NotUpdated, (error as SqliteException)?.SqliteErrorCode));
+        }
+    }
+
     /// <summary>The open data, for the screens. Null until the quick check has read the key.</summary>
     public DbConnectionFactory? Database => _database;
 
@@ -428,7 +458,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
 
     public void Dispose() => _key?.Dispose();
 
-    private BackupReader Reader(DataKey? currentKey) => new(files, protector, currentKey, appVersion, clock);
+    private BackupReader Reader(DataKey? currentKey) => new(files, protector, currentKey, appVersion, clock) { Migrations = Migrations };
 
     private static QuickCheckFailure Failed(string message, DataFault fault) =>
         new(new AppError(AppErrorKind.Outside, message), fault);
