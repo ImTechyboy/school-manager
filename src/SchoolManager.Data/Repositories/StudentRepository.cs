@@ -378,6 +378,12 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
                     change.RowVersion,
                 });
 
+            // The order of the children, and so their discount, may be another one now (RULE-02).
+            if (linked || saved.Student.DateOfBirth != student.DateOfBirth)
+            {
+                DiscountRepository.Follow(unit, clock, user, DiscountRepository.Family, new { student = change.StudentId });
+            }
+
             work.Commit();
             return Result.Success(true);
         });
