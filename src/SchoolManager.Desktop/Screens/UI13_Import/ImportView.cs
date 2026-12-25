@@ -41,8 +41,12 @@ public sealed class ImportView : UserControl, IUnsavedWork
     private readonly ContentControl _body = new() { Focusable = false };
     private readonly CancellationTokenSource _left = new();
 
+    // The phones of the groups that are ticked as brothers and sisters.
+    private readonly HashSet<string> _linked = [];
+
     private ImportCheck? _check;
     private bool _withPossible;
+    private bool _showsGroups;
     private bool _busy;
     private int? _done;
 
@@ -121,6 +125,8 @@ public sealed class ImportView : UserControl, IUnsavedWork
         _check = null;
         _done = null;
         _withPossible = false;
+        _showsGroups = false;
+        _linked.Clear();
         _title.Text = "Import students";
         ShowImport();
 
@@ -156,24 +162,25 @@ public sealed class ImportView : UserControl, IUnsavedWork
         ShowImport();
         var left = check.Left(_withPossible);
         var chosen = check.Chosen(_withPossible);
+        var groups = new ImportGroups(check, _withPossible, _linked);
         var facts = new StackPanel();
         var counts = FormParts.Text(Counts(check), "SectionTitle", 4);
         counts.Name = "Counts";
         facts.Children.Add(counts);
-        facts.Children.Add(FormParts.Text($"File: {check.File.Name}", "Label", 4));
 
-        if (chosen.Count > 0)
-        {
-            // Staff notice here a number that was typed wrong, such as 99999999 (DEC-74).
-            facts.Children.Add(FormParts.Text($"New students will get numbers from {check.NextNumber(_withPossible)}.", below: 4));
-        }
+        // Staff notice here a number that was typed wrong, such as 99999999 (DEC-74).
+        var next = chosen.Count > 0 ? $"  ·  New students will get numbers from {check.NextNumber(_withPossible)}." : string.Empty;
+        facts.Children.Add(FormParts.Text($"File: {check.File.Name}{next}", below: 4));
+
+        // Hidden while the groups are shown, because a small screen has no room for both.
+        var about = new StackPanel();
 
         if (check.File.NotUsed.Count > 0)
         {
             var unused = FormParts.Text(
                 $"These columns are not imported, because the app does not know them: {string.Join(", ", check.File.NotUsed)}.", below: 4);
             unused.SetResourceReference(TextBlock.ForegroundProperty, "Warning");
-            facts.Children.Add(unused);
+            about.Children.Add(unused);
         }
 
         if (check.Possible.Count > 0)
@@ -191,16 +198,17 @@ public sealed class ImportView : UserControl, IUnsavedWork
                 UpdateLayout();
                 Find("WithPossible")?.Focus();
             };
-            facts.Children.Add(also);
+            about.Children.Add(also);
         }
 
         var another = FormParts.Button("Choose another file", "SecondButton", async () => await CheckAsync("AnotherFile"));
         another.Name = "AnotherFile";
 
-        if (left.Count == 0)
+        if (left.Count == 0 && groups.Count == 0)
         {
             another.HorizontalAlignment = HorizontalAlignment.Left;
             another.Margin = new Thickness(0, 8, 0, 0);
+            facts.Children.Add(about);
             facts.Children.Add(another);
             var card = FormParts.Card("Every row can be imported", facts);
             card.VerticalAlignment = VerticalAlignment.Top;
@@ -208,23 +216,66 @@ public sealed class ImportView : UserControl, IUnsavedWork
             return;
         }
 
-        var save = SaveProblems(check);
-        save.Margin = new Thickness(8, 0, 0, 0);
         facts.Margin = new Thickness(0, 0, 0, 4);
-        var rows = new PagedRows<ProblemLine>(left.Select(one => new ProblemLine(one)))
+        var page = new ListPage { Name = "Rows", Filters = facts };
+        var problems = ProblemRows(left);
+        var problemTable = Table(problems);
+
+        var hasTabs = groups.Count > 0 && left.Count > 0;
+
+        if (hasTabs)
+        {
+            facts.Children.Add(Tabs(left.Count, groups.Count, showsGroups =>
+            {
+                _showsGroups = showsGroups;
+                Fill();
+            }));
+        }
+
+        facts.Children.Add(about);
+        facts.Children.Add(groups.Head);
+
+        page.Actions = left.Count == 0 ? another : FormParts.Row(another, Beside(SaveProblems(check)));
+        Fill();
+        Put(page);
+
+        // The table changes in place, so the keyboard stays where it is.
+        void Fill()
+        {
+            var showsGroups = groups.Count > 0 && (_showsGroups || left.Count == 0);
+            about.Visibility = hasTabs && showsGroups ? Visibility.Collapsed : Visibility.Visible;
+            groups.Head.Visibility = showsGroups ? Visibility.Visible : Visibility.Collapsed;
+            page.Table = showsGroups ? groups.Table : problemTable;
+            page.Source = showsGroups ? groups.Rows : problems;
+        }
+    }
+
+    private SegmentedChoice Tabs(int problems, int groups, Action<bool> show)
+    {
+        var tabs = new SegmentedChoice
+        {
+            Name = "ImportTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 8),
+        };
+        tabs.Items.Add($"Rows to fix ({IndianFormat.Count(problems)})");
+        tabs.Items.Add($"Brothers and sisters ({IndianFormat.Count(groups)})");
+        tabs.SelectedIndex = _showsGroups ? 1 : 0;
+        AutomationProperties.SetName(tabs, "What to show");
+        tabs.SelectionChanged += (_, _) => show(tabs.SelectedIndex == 1);
+        return tabs;
+    }
+
+    private static Button Beside(Button button)
+    {
+        button.Margin = new Thickness(8, 0, 0, 0);
+        return button;
+    }
+
+    private static PagedRows<ProblemLine> ProblemRows(IReadOnlyList<ProblemRow> left) =>
+        new PagedRows<ProblemLine>(left.Select(one => new ProblemLine(one)))
             .SortBy(nameof(ProblemLine.Row), line => line.Problem.Row.Number)
             .SortBy(nameof(ProblemLine.AdmissionNo), line => StudentWords.Order(line.AdmissionNo))
             .SortBy(nameof(ProblemLine.Name), line => line.Name)
             .SortBy(nameof(ProblemLine.Reason), line => line.Reason);
-        Put(new ListPage
-        {
-            Name = "Problems",
-            Filters = facts,
-            Table = Table(rows),
-            Source = rows,
-            Actions = FormParts.Row(another, save),
-        });
-    }
 
     private string Counts(ImportCheck check)
     {
@@ -235,20 +286,31 @@ public sealed class ImportView : UserControl, IUnsavedWork
             : $"{words}, {IndianFormat.Count(check.Possible.Count)} may be duplicates";
     }
 
-    // The reasons are never cut, so a row is as high as its words.
-    private static ListTable Table(PagedRows<ProblemLine> rows)
+    /// <summary>A row that is as high as its words, because they are never cut.</summary>
+    internal static Style WholeRow()
     {
         var high = new Style(typeof(DataGridRow), (Style)System.Windows.Application.Current.FindResource("ListRow"));
         high.Setters.Add(new Setter(HeightProperty, double.NaN));
         high.Setters.Add(new Setter(MinHeightProperty, 42.0));
+        return high;
+    }
+
+    internal static Style WholeText()
+    {
         var whole = new Style(typeof(TextBlock));
         whole.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
         whole.Setters.Add(new Setter(VerticalAlignmentProperty, VerticalAlignment.Center));
         whole.Setters.Add(new Setter(MarginProperty, new Thickness(0, 8, 0, 8)));
-        var reason = FormParts.Column("What to fix", nameof(ProblemLine.Reason), 5);
-        reason.ElementStyle = whole;
+        return whole;
+    }
 
-        var table = new ListTable { RowStyle = high };
+    private static ListTable Table(PagedRows<ProblemLine> rows)
+    {
+        var reason = FormParts.Column("What to fix", nameof(ProblemLine.Reason), 5);
+        reason.ElementStyle = WholeText();
+
+        var table = new ListTable { RowStyle = WholeRow() };
+        VirtualizingPanel.SetScrollUnit(table, ScrollUnit.Pixel);
         table.Columns.Add(FormParts.Column("Row", nameof(ProblemLine.Row), 70, isShare: false, isNumber: true));
         table.Columns.Add(FormParts.Column("Admission no.", nameof(ProblemLine.AdmissionNo), 140, isShare: false));
         table.Columns.Add(FormParts.Column("Name", nameof(ProblemLine.Name), 2));
@@ -264,8 +326,14 @@ public sealed class ImportView : UserControl, IUnsavedWork
         var left = check.Left(_withPossible);
         var words = new StackPanel();
         words.Children.Add(FormParts.Text("Their fees and previous dues are added.", below: 4));
-        words.Children.Add(FormParts.Text(
-            "Brothers and sisters are not linked by an import, so no sibling discount is given.", below: 12));
+        var families = check.Plan(_withPossible, _linked)?.Families.Count ?? 0;
+        var linked = families switch
+        {
+            0 => "No brothers and sisters are linked.",
+            1 => "1 group of brothers and sisters is linked.",
+            _ => $"{IndianFormat.Count(families)} groups of brothers and sisters are linked.",
+        };
+        words.Children.Add(FormParts.Text($"{linked} You can link more on the Details tab of a student.", below: 12));
         FormParts.Facts(
             words,
             ("Next admission number", check.NextNumber(_withPossible)),
@@ -358,6 +426,8 @@ public sealed class ImportView : UserControl, IUnsavedWork
         }
 
         _withPossible = false;
+        _showsGroups = false;
+        _linked.Clear();
         ShowCheck(check.Value);
         UpdateLayout();
 
@@ -393,7 +463,7 @@ public sealed class ImportView : UserControl, IUnsavedWork
         {
             saved = await WaitAsync(
                 "Saving the students...",
-                new ImportStudentsAction(_parts.Imports, _parts.Clock).RunAsync(_user, check, _withPossible, progress, _left.Token));
+                new ImportStudentsAction(_parts.Imports, _parts.Clock).RunAsync(_user, check, _withPossible, _linked, progress, _left.Token));
         }
         catch (OperationCanceledException)
         {

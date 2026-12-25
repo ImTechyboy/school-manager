@@ -131,8 +131,8 @@ public sealed class EditForm : StudentForm
         _address = Named("Address", FormParts.Box(student.Address, 300));
         _school = Named("PreviousSchool", FormParts.Box(student.PreviousSchool));
 
-        Add("Full name", _name, () => Missing(_name.Text, StudentMessages.NoName));
-        Add("Name in Hindi", _nameHindi, optional: true);
+        Add("Full name", _name, () => Missing(_name.Text, StudentMessages.NoName) ?? WrongLetters(_name.Text));
+        Add("Name in Hindi", _nameHindi, () => WrongLetters(_nameHindi.Text), optional: true);
         _bornField = Add("Date of birth", _born, () => DayOf(_born) is not { } day ? StudentMessages.NoBirthDate
             : day > parts.Clock.Today ? StudentMessages.FutureBirthDate
             : null);
@@ -244,7 +244,7 @@ public sealed class EditForm : StudentForm
         // A new parent left empty is not saved.
         bool Unused() => parent.Id is null && string.IsNullOrWhiteSpace(boxes.Name.Text) && string.IsNullOrWhiteSpace(boxes.Phone.Text);
 
-        Add("Name", boxes.Name, () => Unused() ? null : Missing(boxes.Name.Text, StudentMessages.NoParentName), into: card);
+        Add("Name", boxes.Name, () => Unused() ? null : Missing(boxes.Name.Text, StudentMessages.NoParentName) ?? WrongLetters(boxes.Name.Text), into: card);
         Add(
             "Phone",
             boxes.Phone,

@@ -362,7 +362,9 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
         _body.Content = _tabs.SelectedItem switch
         {
-            "Details" => new DetailsTab(student),
+            "Details" => May(LinkSiblingAction.Permission)
+                ? new DetailsTab(student, button => Open(button, new LinkForm(_parts, _user, student, Asks)), RemoveSiblingAsync)
+                : new DetailsTab(student, null, null),
             "Fees" => new FeesTab(
                 student, _parts.Clock.Today, May(OptOutAction.Permission) && student.Status == StudentStatus.Active,
                 button => Open(button, new OptOutForm(_parts, _user, student)), UndoOptOutAsync,
@@ -562,20 +564,31 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         (_tabs.ItemContainerGenerator.ContainerFromItem(_tabs.SelectedItem) as UIElement)?.Focus();
     }
 
-    private async Task UndoOptOutAsync(StudentOptOut optOut)
+    private bool Asks(string heading, string message, string act, string keep) =>
+        Ask?.Invoke(heading, message, act, keep) ?? ConfirmBox.Ask(Window.GetWindow(this), heading, message, act, keep);
+
+    private Task RemoveSiblingAsync(StudentSummary sibling) => ConfirmAsync(
+        $"Remove {sibling.Name}?",
+        $"{sibling.Name} is then no longer a brother or sister of {_profile?.Student.FullName}, or of the others in this list. "
+            + "The sibling discount changes in fees that are not billed yet.",
+        "Remove",
+        "Keep",
+        () => new RemoveSiblingAction(_parts.Siblings).RunAsync(_user, _studentId, sibling.Id),
+        $"{sibling.Name} was removed from the brothers and sisters.");
+
+    private Task UndoOptOutAsync(StudentOptOut optOut) => ConfirmAsync(
+        $"Charge {optOut.FeeType} again?",
+        "The student owes this fee again, from the month or term that is running now.",
+        "Undo opt-out",
+        "Keep opt-out",
+        () => new OptOutAction(_parts.Charges).UndoAsync(_user, _studentId, optOut.FeeTypeId),
+        $"The student pays {optOut.FeeType} again.");
+
+    // A change that needs no form, only a yes.
+    private async Task ConfirmAsync(
+        string heading, string message, string act, string keep, Func<Task<Result>> change, string doneText)
     {
-        if (_busy || !CloseDrawers())
-        {
-            return;
-        }
-
-        var ask = Ask ?? ((heading, message, act, keep) => ConfirmBox.Ask(Window.GetWindow(this), heading, message, act, keep));
-
-        if (!ask(
-            $"Charge {optOut.FeeType} again?",
-            "The student owes this fee again, from the month or term that is running now.",
-            "Undo opt-out",
-            "Keep opt-out"))
+        if (_busy || !CloseDrawers() || _stale || !Asks(heading, message, act, keep))
         {
             return;
         }
@@ -586,16 +599,16 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
         try
         {
-            var undone = await new OptOutAction(_parts.Charges).UndoAsync(_user, _studentId, optOut.FeeTypeId);
+            var changed = await change();
             await LoadAsync();
 
-            if (undone.IsSuccess)
+            if (changed.IsSuccess)
             {
-                _done.Text = $"The student pays {optOut.FeeType} again.";
+                _done.Text = doneText;
             }
             else
             {
-                _problem.Text = undone.Error!.Message;
+                _problem.Text = changed.Error!.Message;
             }
         }
         finally

@@ -35,6 +35,7 @@ public partial class App : System.Windows.Application
     private AppLog? _log;
     private PcData? _data;
     private BackupRunner? _backups;
+    private StudentsPart? _studentsAsked;
     private ShellWindow? _window;
     private ScreenLock? _lock;
     private LoginService? _login;
@@ -164,7 +165,14 @@ public partial class App : System.Windows.Application
             }
         }
 
-        if (SignIn(services, report.Backups, session) is not { } window || _backups is null)
+        if (SignIn(services, report.Backups, session) is not { } window)
+        {
+            return;
+        }
+
+        OpenStudents(window);
+
+        if (_backups is null)
         {
             return;
         }
@@ -209,7 +217,19 @@ public partial class App : System.Windows.Application
     {
         MainWindow = setup;
         setup.ShowDialog();
+        _studentsAsked = setup.StudentsAsked;
         return setup.Finished ? setup.Session : null;
+    }
+
+    // What was chosen in the last step of setup.
+    private void OpenStudents(ShellWindow window)
+    {
+        if (_studentsAsked is not null)
+        {
+            window.Go(PageId.Students);
+        }
+
+        _studentsAsked = null;
     }
 
     // The data that step 1 has just made is opened as at any start.
@@ -256,6 +276,8 @@ public partial class App : System.Windows.Application
             if (shell is not null && shell == _window)
             {
                 shell.Go(PageId.Home);
+                _studentsAsked = steps.StudentsAsked;
+                OpenStudents(shell);
             }
         });
     }
@@ -515,12 +537,19 @@ public partial class App : System.Windows.Application
     {
         var students = new StudentRepository(database, clock);
 
-        return new StudentsPage(
+        var page = new StudentsPage(
             new StudentParts(
                 students, students, students, new ChargeRepository(database, clock),
                 new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(),
-                students, new StudentTemplate(), clock),
+                students, new StudentTemplate(), students, clock),
             user);
+
+        if (_studentsAsked is { } part)
+        {
+            page.Open(part);
+        }
+
+        return page;
     }
 
     private static SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
