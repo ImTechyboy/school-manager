@@ -194,7 +194,8 @@ public partial class QuickSearch : UserControl
 
     private static Border Line(StudentRow row) => ResultLine.Make(
         string.IsNullOrEmpty(row.NameHindi) ? row.Name : $"{row.Name}  {row.NameHindi}",
-        [row.Status == StudentStatus.Active ? null : StudentWords.Of(row.Status), row.AdmissionNo, row.ClassName, row.Phone],
+        [row.Status == StudentStatus.Active ? null : StudentWords.Of(row.Status), row.AdmissionNo, row.Phone, row.ClassName],
+        // A long class name is cut at the end, so it comes last.
         share: 4);
 
     private static Border Line(ReceiptRow row) => ResultLine.Make(
