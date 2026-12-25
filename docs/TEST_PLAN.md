@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 247 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 249 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 115 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 117 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 47 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -284,6 +284,8 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-233 | TASK-041 | Data | Type a phone as `00` and 9 digits, and add a document whose file name has extra spaces and an invisible character | The phone is refused, and the file name is saved clean |
 | TEST-112 | TASK-041 | Windows | Admit with only the required fields | Saved with the right fees |
 | TEST-113 | TASK-041 | Windows | Admit a possible duplicate | The warning shows, and Continue anyway works |
+| TEST-248 | TASK-042 | Data | Import three children with the same phone, with their group ticked. Import two others with the same phone and do not tick them | The oldest of the three pays the full fee, and the first fees of the other two have the discount for the 2nd and the 3rd child. The two others have none |
+| TEST-249 | TASK-042 | Data | Link two saved students from the profile, one of whom already has a sister. Then remove one of them. Try both as an accountant and as a receptionist | All three are one group. Only unbilled fees change, both times. Each change is in the history. The accountant and the receptionist are refused |
 | TEST-114 | TASK-042 | Data | Import 200 rows with 12 known mistakes | 188 ready, and the 12 have the right reasons |
 | TEST-115 | TASK-042 | Data | Stop the app during the import | Nothing is imported |
 | TEST-116 | TASK-042 | Data | Import the same file twice | Every row is reported as already present |
