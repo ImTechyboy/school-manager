@@ -6,7 +6,7 @@ namespace SchoolManager.Application.SchoolSettings;
 
 /// <summary>One subject of the school.</summary>
 /// <param name="Activity">True for one that is graded outside the main subjects.</param>
-public sealed record SubjectRow(long Id, string Name, string? HindiName, bool Activity);
+public sealed record SubjectRow(long Id, string Name, string? HindiName, bool Activity, long Version = 0);
 
 public sealed record NewSubject(string Name, string? HindiName, bool Activity);
 
@@ -14,7 +14,11 @@ public sealed record NewSubject(string Name, string? HindiName, bool Activity);
 public sealed record StudiedSubject(string Name, bool Optional);
 
 /// <summary>What UI-42 shows under "Subjects" for one class and stream in the current year.</summary>
-public sealed record SubjectSetup(IReadOnlyList<SubjectRow> Subjects, IReadOnlyList<StudiedSubject> Studied);
+public sealed record SubjectSetup(IReadOnlyList<SubjectRow> Subjects, IReadOnlyList<StudiedSubject> Studied)
+{
+    /// <summary>For each subject studied: the row version of that line, by subject id (DEC-47).</summary>
+    public IReadOnlyDictionary<long, long> ReadVersions { get; init; } = new Dictionary<long, long>();
+}
 
 /// <summary>One press of Save.</summary>
 /// <param name="ClassId">Null to add subjects to the school's list only.</param>
@@ -23,7 +27,14 @@ public sealed record SubjectChanges(
     long? ClassId,
     long? StreamId,
     IReadOnlyList<NewSubject> NewSubjects,
-    IReadOnlyList<StudiedSubject> Studied);
+    IReadOnlyList<StudiedSubject> Studied)
+{
+    /// <summary>
+    /// <see cref="SubjectSetup.ReadVersions"/> as the page read them. If a line has been changed,
+    /// added or removed since, nothing is saved (DEC-47).
+    /// </summary>
+    public IReadOnlyDictionary<long, long>? ReadVersions { get; init; }
+}
 
 public interface ISubjectStore
 {
@@ -31,6 +42,11 @@ public interface ISubjectStore
 
     /// <summary>Saves everything or nothing, with a history row for each change.</summary>
     Result SaveSubjects(SubjectChanges changes, CurrentUser user);
+
+    Result RenameSubject(long id, long version, string name, string? hindiName, CurrentUser user);
+
+    /// <summary>Deletes a subject never used, hides one used only in closed years (DEC-45).</summary>
+    Result RemoveSubject(long id, long version, CurrentUser user);
 }
 
 public sealed class ReadSubjectsAction(ISubjectStore store) : IAction
@@ -78,5 +94,39 @@ public sealed class SaveSubjectsAction(ISubjectStore store) : IAction
         }
 
         return await Task.Run(() => store.SaveSubjects(changes with { NewSubjects = added, Studied = studied }, user));
+    }
+}
+
+public sealed class RenameSubjectAction(ISubjectStore store) : IAction
+{
+    public static Permission Permission => new(Area.Settings, Verb.Edit);
+
+    public async Task<Result> RunAsync(CurrentUser user, long id, long version, string name, string? hindiName)
+    {
+        var allowed = ClassSettingsAccess.Check(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        var clean = TextCleaner.Clean(name);
+        var hindi = TextCleaner.Clean(hindiName) is { Length: > 0 } typed ? typed : null;
+
+        return clean.Length == 0
+            ? Result.Failure(new AppError(AppErrorKind.Input, "Enter the subject's name."))
+            : await Task.Run(() => store.RenameSubject(id, version, clean, hindi, user));
+    }
+}
+
+public sealed class RemoveSubjectAction(ISubjectStore store) : IAction
+{
+    public static Permission Permission => new(Area.Settings, Verb.Edit);
+
+    public async Task<Result> RunAsync(CurrentUser user, long id, long version)
+    {
+        var allowed = ClassSettingsAccess.Check(user, Permission);
+
+        return allowed.IsSuccess ? await Task.Run(() => store.RemoveSubject(id, version, user)) : allowed;
     }
 }

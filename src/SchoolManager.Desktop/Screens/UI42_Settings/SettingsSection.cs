@@ -1,0 +1,187 @@
+using System.Windows;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Desktop.Common;
+
+namespace SchoolManager.Desktop.Screens.UI42_Settings;
+
+/// <summary>A form of UI-42 with its own Save, which the window shows in its footer.</summary>
+public interface ISettingsSection : IUnsavedWork
+{
+    Button SaveButton { get; }
+}
+
+/// <summary>
+/// What the forms other than classes and subjects share: the two messages, Save, and knowing whether
+/// anything typed is not saved yet.
+/// </summary>
+public abstract class SettingsSection : UserControl, ISettingsSection
+{
+    public const string Saved = "Saved.";
+
+    private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly MessageBar _refused = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private string? _kept;
+    private bool _saving;
+
+    protected SettingsSection()
+    {
+        var page = new StackPanel();
+        page.Children.Add(_done);
+        page.Children.Add(_refused);
+        page.Children.Add(Fields);
+        Content = page;
+
+        SaveButton = new Button { Content = "Save", IsEnabled = false };
+        SaveButton.SetResourceReference(StyleProperty, "MainButton");
+        SaveButton.Click += async (_, _) => await SaveAsync();
+
+        // Once only: loading again would drop what has not been saved.
+        async void Load(object sender, RoutedEventArgs e)
+        {
+            Loaded -= Load;
+            await LoadAsync();
+        }
+
+        Loaded += Load;
+    }
+
+    public Button SaveButton { get; }
+
+    public bool HasUnsavedWork => _kept is not null && Snapshot() != _kept;
+
+    /// <summary>True once the saved values are on the screen.</summary>
+    public bool IsReady => _kept is not null;
+
+    public string Problem => _refused.Text;
+
+    public string Message => _done.Text;
+
+    protected StackPanel Fields { get; } = new();
+
+    /// <summary>Puts the saved values on the screen.</summary>
+    protected abstract Task<Result> ReadAsync();
+
+    /// <summary>Saves what is on the screen. Null when the user gave up at a question.</summary>
+    protected abstract Task<Result?> WriteAsync();
+
+    /// <summary>Everything that Save would save, as text, to compare.</summary>
+    protected abstract string Snapshot();
+
+    protected async Task LoadAsync()
+    {
+        var read = await ReadAsync();
+
+        if (!read.IsSuccess)
+        {
+            Refuse(read.Error!.Message);
+            return;
+        }
+
+        _kept = Snapshot();
+        SaveButton.IsEnabled = true;
+    }
+
+    public async Task SaveAsync()
+    {
+        // A second Ctrl+S while the first is being saved does nothing.
+        if (_saving || !IsReady)
+        {
+            return;
+        }
+
+        _saving = true;
+        var had = KeyboardPlace.IsOn(SaveButton);
+        SaveButton.IsEnabled = false;
+        Clear();
+
+        try
+        {
+            var saved = await WriteAsync();
+
+            if (saved is { IsSuccess: true })
+            {
+                await LoadAsync();
+                Say(Saved);
+            }
+            else if (saved is not null)
+            {
+                Refuse(saved.Error!.Message);
+            }
+        }
+        finally
+        {
+            _saving = false;
+            SaveButton.IsEnabled = true;
+
+            if (had)
+            {
+                KeyboardPlace.Return(SaveButton, SaveButton);
+            }
+        }
+    }
+
+    protected void Clear()
+    {
+        _done.Text = string.Empty;
+        _refused.Text = string.Empty;
+    }
+
+    protected void Say(string message)
+    {
+        _done.Text = message;
+        _done.BringIntoView();
+    }
+
+    protected void Refuse(string problem)
+    {
+        _refused.Text = problem;
+        _refused.BringIntoView();
+    }
+
+    protected bool Ask(string heading, string message, string act, string keep) =>
+        ConfirmBox.Ask(Window.GetWindow(this), heading, message, act, keep);
+
+    protected static TextBox Box(int longest)
+    {
+        var box = new TextBox { MaxLength = longest };
+        box.SetResourceReference(StyleProperty, "InputBox");
+        return box;
+    }
+
+    protected static FieldLabel Field(string label, FrameworkElement input, double width = 300, bool optional = false) =>
+        new() { Label = label, Content = input, Width = width, IsOptional = optional, Margin = new Thickness(0, 0, 12, 8) };
+
+    protected static CheckBox Tick(string text)
+    {
+        var tick = new CheckBox { Content = text, Margin = new Thickness(0, 0, 16, 8) };
+        tick.SetResourceReference(StyleProperty, "Tick");
+        return tick;
+    }
+
+    protected static TextBlock Text(string text, string style = "Label")
+    {
+        var block = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        block.SetResourceReference(StyleProperty, style);
+        return block;
+    }
+
+    protected static Button Second(string text)
+    {
+        var button = new Button { Content = text, Margin = new Thickness(0, 0, 12, 8) };
+        button.SetResourceReference(StyleProperty, "SecondButton");
+        return button;
+    }
+
+    protected static WrapPanel Row(params UIElement[] parts)
+    {
+        var row = new WrapPanel();
+
+        foreach (var part in parts)
+        {
+            row.Children.Add(part);
+        }
+
+        return row;
+    }
+}

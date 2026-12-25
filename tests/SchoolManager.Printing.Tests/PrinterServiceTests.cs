@@ -169,6 +169,12 @@ public sealed class PrinterServiceTests
 
         public PrinterState State(string printer) => Ready;
 
+        public StripPaper? Strip(string printer, double length) => null;
+
+        public void PrintStrip(string printer, IReadOnlyList<StripPage> pages, double length)
+        {
+        }
+
         public void Print(string printer, byte[]?[] pages)
         {
             if (Failures > 0)

@@ -21,21 +21,21 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
         var unit = (UnitOfWork)work;
         var year = CurrentYear(unit);
 
-        var classes = Query<(long Id, string Name, long Active)>(
-                unit, "SELECT id, name, is_active FROM class_level ORDER BY sort_order;")
-            .Select(row => new ClassRow(row.Id, row.Name, row.Active == 1))
+        var classes = Query<(long Id, string Name, long Active, long Version)>(
+                unit, "SELECT id, name, is_active, row_version FROM class_level ORDER BY sort_order;")
+            .Select(row => new ClassRow(row.Id, row.Name, row.Active == 1, row.Version))
             .ToList();
         var streams = Query<(long Id, string Name)>(unit, "SELECT id, name FROM stream WHERE is_active = 1 ORDER BY id;")
             .Select(row => new StreamRow(row.Id, row.Name))
             .ToList();
-        var sections = Query<(long ClassId, long? StreamId, string Name)>(
+        var sections = Query<(long ClassId, long? StreamId, string Name, long Id, long Version)>(
                 unit,
                 """
-                SELECT class_level_id, stream_id, name FROM class_section
+                SELECT class_level_id, stream_id, name, id, row_version FROM class_section
                 WHERE academic_year_id = @year ORDER BY ifnull(stream_id, 0), name;
                 """,
                 new { year = year?.Id })
-            .Select(row => new SectionRow(row.ClassId, row.StreamId, row.Name))
+            .Select(row => new SectionRow(row.ClassId, row.StreamId, row.Name, row.Id, row.Version))
             .ToList();
 
         return Result.Success(new ClassSetup(year?.Label, classes, streams, sections));
@@ -51,8 +51,15 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
             var unit = (UnitOfWork)work;
             var now = Now();
             var used = changes.Used.ToHashSet();
-            var classes = Query<(long Id, string Name, long Active)>(
-                unit, "SELECT id, name, is_active FROM class_level ORDER BY sort_order;").ToList();
+            var classes = Query<(long Id, string Name, long Active, long Version)>(
+                unit, "SELECT id, name, is_active, row_version FROM class_level ORDER BY sort_order;").ToList();
+
+            // Before anything is written: the page's list must be as new as the data (DEC-47).
+            if (changes.ReadVersions is { } read
+                && classes.Any(level => !read.TryGetValue(level.Id, out var version) || version != level.Version))
+            {
+                return Refuse(ConcurrentChange.Message);
+            }
 
             foreach (var level in classes)
             {
@@ -140,25 +147,136 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
         });
     }
 
+    public Result RenameSection(long id, long version, string name, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Section(unit, id, version) is not { } section)
+            {
+                return Refuse(ConcurrentChange.Message);
+            }
+
+            if (section.Name == name)
+            {
+                return Result.Success(true);
+            }
+
+            var others = Query<string>(
+                unit,
+                """
+                SELECT name FROM class_section
+                WHERE academic_year_id = @Year AND class_level_id = @ClassId AND stream_id IS @StreamId AND id <> @id;
+                """,
+                new { section.Year, section.ClassId, section.StreamId, id });
+
+            if (others.Contains(name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                return Refuse($"There is already a section {name} in {section.Level}.");
+            }
+
+            Execute(
+                unit,
+                """
+                UPDATE class_section
+                SET name = @name, updated_at = @now, updated_by = @user, row_version = row_version + 1
+                WHERE id = @id;
+                """,
+                new { name, now = Now(), user = user.Id, id });
+            work.History.Add(user, new HistoryEntry(
+                "EDIT", "class_section", id, OldValues: new { name = section.Name }, NewValues: new { name }));
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    public Result RemoveSection(long id, long version, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Section(unit, id, version) is not { } section)
+            {
+                return Refuse(ConcurrentChange.Message);
+            }
+
+            var what = $"Section {section.Name} of {section.Level} cannot be removed";
+
+            // A student who has left still counts (DEC-45).
+            if (Count(unit, "SELECT count(*) FROM enrolment WHERE class_section_id = @id;", new { id }) > 0)
+            {
+                return Refuse($"{what}: a student is or was in it.");
+            }
+
+            if (Count(unit, "SELECT count(*) FROM attendance_register WHERE class_section_id = @id;", new { id }) > 0)
+            {
+                return Refuse($"{what}: attendance has been marked for it.");
+            }
+
+            if (Count(
+                unit,
+                """
+                SELECT (SELECT count(*) FROM section_teacher WHERE class_section_id = @id)
+                     + (SELECT count(*) FROM class_section WHERE id = @id AND class_teacher_id IS NOT NULL);
+                """,
+                new { id }) > 0)
+            {
+                return Refuse($"{what}: a teacher is linked to it. Take the teacher off it first.");
+            }
+
+            Execute(unit, "DELETE FROM class_section WHERE id = @id;", new { id });
+            work.History.Add(user, new HistoryEntry(
+                "REMOVE", "class_section", id,
+                OldValues: new { classId = section.ClassId, streamId = section.StreamId, name = section.Name }));
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    // The section as it is now, or null if it is not the one the page read.
+    private static SectionRecord? Section(UnitOfWork unit, long id, long version) =>
+        Query<(long Year, long ClassId, long? StreamId, string Name, string Level, long Version)>(
+                unit,
+                """
+                SELECT s.academic_year_id, s.class_level_id, s.stream_id, s.name, c.name, s.row_version
+                FROM class_section s JOIN class_level c ON c.id = s.class_level_id WHERE s.id = @id;
+                """,
+                new { id })
+            .Where(row => row.Version == version)
+            .Select(row => new SectionRecord(row.Year, row.ClassId, row.StreamId, row.Name, row.Level))
+            .FirstOrDefault();
+
+    private sealed record SectionRecord(long Year, long ClassId, long? StreamId, string Name, string Level);
+
     public Result<SubjectSetup> ReadSubjects(long? classId, long? streamId) => _work.Run(work =>
     {
         var unit = (UnitOfWork)work;
-        var subjects = Query<(long Id, string Name, string? Hindi, string Kind)>(
-                unit, "SELECT id, name, name_hindi, kind FROM subject WHERE is_active = 1 ORDER BY kind DESC, id;")
-            .Select(row => new SubjectRow(row.Id, row.Name, row.Hindi, row.Kind == "ACTIVITY"))
+        var subjects = Query<(long Id, string Name, string? Hindi, string Kind, long Version)>(
+                unit,
+                "SELECT id, name, name_hindi, kind, row_version FROM subject WHERE is_active = 1 ORDER BY kind DESC, id;")
+            .Select(row => new SubjectRow(row.Id, row.Name, row.Hindi, row.Kind == "ACTIVITY", row.Version))
             .ToList();
-        var studied = Query<(string Name, long Optional)>(
+        var studied = Query<(string Name, long Optional, long SubjectId, long Version)>(
                 unit,
                 """
-                SELECT s.name, c.is_optional FROM class_subject c JOIN subject s ON s.id = c.subject_id
+                SELECT s.name, c.is_optional, c.subject_id, c.row_version
+                FROM class_subject c JOIN subject s ON s.id = c.subject_id
                 WHERE c.academic_year_id = @year AND c.class_level_id = @classId AND c.stream_id IS @streamId
                 ORDER BY c.sort_order, c.id;
                 """,
                 new { year = CurrentYear(unit)?.Id, classId, streamId })
-            .Select(row => new StudiedSubject(row.Name, row.Optional == 1))
             .ToList();
 
-        return Result.Success(new SubjectSetup(subjects, studied));
+        return Result.Success(new SubjectSetup(subjects, studied.Select(row => new StudiedSubject(row.Name, row.Optional == 1)).ToList())
+        {
+            ReadVersions = studied.ToDictionary(row => row.SubjectId, row => row.Version),
+        });
     });
 
     public Result SaveSubjects(SubjectChanges changes, CurrentUser user)
@@ -175,9 +293,15 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
 
             foreach (var subject in changes.NewSubjects)
             {
-                if (ids.ContainsKey(subject.Name))
+                if (ids.TryGetValue(subject.Name, out var there))
                 {
-                    return Refuse($"There is already a subject called {subject.Name}.");
+                    // A hidden subject added again comes back, with what it had before (DEC-45).
+                    if (!Return(unit, user, there, subject, now))
+                    {
+                        return Refuse($"There is already a subject called {subject.Name}.");
+                    }
+
+                    continue;
                 }
 
                 var id = Insert(
@@ -220,15 +344,168 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
         });
     }
 
+    // False if the subject is not a hidden one.
+    private static bool Return(UnitOfWork unit, CurrentUser user, long id, NewSubject added, string now)
+    {
+        var old = Query<(string Name, string? Hindi, long Active)>(
+            unit, "SELECT name, name_hindi, is_active FROM subject WHERE id = @id;", new { id }).Single();
+
+        if (old.Active == 1)
+        {
+            return false;
+        }
+
+        var hindi = added.HindiName ?? old.Hindi;
+        Execute(
+            unit,
+            """
+            UPDATE subject SET is_active = 1, name_hindi = @hindi, updated_at = @now, updated_by = @user,
+                row_version = row_version + 1
+            WHERE id = @id;
+            """,
+            new { hindi, now, user = user.Id, id });
+        unit.History.Add(user, new HistoryEntry(
+            "EDIT", "subject", id,
+            OldValues: new { hidden = true, nameHindi = old.Hindi },
+            NewValues: new { hidden = false, nameHindi = hindi }));
+        return true;
+    }
+
+    public Result RenameSubject(long id, long version, string name, string? hindiName, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Subject(unit, id, version) is not { } old)
+            {
+                return Refuse(ConcurrentChange.Message);
+            }
+
+            if (old.Name == name && old.Hindi == hindiName)
+            {
+                return Result.Success(true);
+            }
+
+            // Hidden ones count too: the name would be taken when one of them came back.
+            var others = Query<string>(unit, "SELECT name FROM subject WHERE id <> @id;", new { id });
+
+            if (others.Contains(name, StringComparer.CurrentCultureIgnoreCase))
+            {
+                return Refuse($"There is already a subject called {name}.");
+            }
+
+            Execute(
+                unit,
+                """
+                UPDATE subject SET name = @name, name_hindi = @hindiName, updated_at = @now, updated_by = @user,
+                    row_version = row_version + 1
+                WHERE id = @id;
+                """,
+                new { name, hindiName, now = Now(), user = user.Id, id });
+            work.History.Add(user, new HistoryEntry(
+                "EDIT", "subject", id,
+                OldValues: new { name = old.Name, nameHindi = old.Hindi },
+                NewValues: new { name, nameHindi = hindiName }));
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    public Result RemoveSubject(long id, long version, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Subject(unit, id, version) is not { } old)
+            {
+                return Refuse(ConcurrentChange.Message);
+            }
+
+            var classes = Count(
+                unit,
+                """
+                SELECT count(*) FROM class_subject c JOIN academic_year y ON y.id = c.academic_year_id
+                WHERE c.subject_id = @id AND y.is_closed = 0;
+                """,
+                new { id });
+            var teachers = Count(
+                unit,
+                """
+                SELECT count(*) FROM section_teacher t
+                JOIN class_section s ON s.id = t.class_section_id
+                JOIN academic_year y ON y.id = s.academic_year_id
+                WHERE t.subject_id = @id AND y.is_closed = 0;
+                """,
+                new { id });
+
+            if (classes > 0)
+            {
+                return Refuse($"{old.Name} cannot be removed: a class studies it. Untick it for those classes first.");
+            }
+
+            if (teachers > 0)
+            {
+                return Refuse($"{old.Name} cannot be removed: a teacher has it. Take it off the teacher first.");
+            }
+
+            // What is left belongs to closed years.
+            var used = Count(
+                unit,
+                """
+                SELECT (SELECT count(*) FROM class_subject WHERE subject_id = @id)
+                     + (SELECT count(*) FROM section_teacher WHERE subject_id = @id);
+                """,
+                new { id }) > 0;
+
+            if (used)
+            {
+                Execute(
+                    unit,
+                    """
+                    UPDATE subject SET is_active = 0, updated_at = @now, updated_by = @user, row_version = row_version + 1
+                    WHERE id = @id;
+                    """,
+                    new { now = Now(), user = user.Id, id });
+                work.History.Add(user, new HistoryEntry(
+                    "EDIT", "subject", id,
+                    OldValues: new { name = old.Name, hidden = false }, NewValues: new { name = old.Name, hidden = true }));
+            }
+            else
+            {
+                Execute(unit, "DELETE FROM subject WHERE id = @id;", new { id });
+                work.History.Add(user, new HistoryEntry(
+                    "REMOVE", "subject", id, OldValues: new { name = old.Name, nameHindi = old.Hindi }));
+            }
+
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    private static SubjectRecord? Subject(UnitOfWork unit, long id, long version) =>
+        Query<(string Name, string? Hindi, long Version)>(
+                unit, "SELECT name, name_hindi, row_version FROM subject WHERE id = @id AND is_active = 1;", new { id })
+            .Where(row => row.Version == version)
+            .Select(row => new SubjectRecord(row.Name, row.Hindi))
+            .FirstOrDefault();
+
+    private sealed record SubjectRecord(string Name, string? Hindi);
+
     // Returns why it cannot be saved, or null.
     private static string? SaveStudied(
         UnitOfWork unit, CurrentUser user, long year, long classId, SubjectChanges changes,
         Dictionary<string, long> ids, string now)
     {
-        var before = Query<(long Id, long SubjectId, long Optional, long Order, string Name)>(
+        var before = Query<(long Id, long SubjectId, long Optional, long Order, string Name, long Version)>(
                 unit,
                 """
-                SELECT c.id, c.subject_id, c.is_optional, c.sort_order, s.name
+                SELECT c.id, c.subject_id, c.is_optional, c.sort_order, s.name, c.row_version
                 FROM class_subject c JOIN subject s ON s.id = c.subject_id
                 WHERE c.academic_year_id = @year AND c.class_level_id = @classId AND c.stream_id IS @StreamId;
                 """,
@@ -236,9 +513,20 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
             .ToDictionary(row => row.SubjectId);
         var order = 0;
 
+        if (changes.ReadVersions is { } read
+            && (read.Count != before.Count
+                || before.Values.Any(row => !read.TryGetValue(row.SubjectId, out var version) || version != row.Version)))
+        {
+            return ConcurrentChange.Message;
+        }
+
         foreach (var chosen in changes.Studied)
         {
-            var subject = ids[chosen.Name];
+            if (!ids.TryGetValue(chosen.Name, out var subject))
+            {
+                return ConcurrentChange.Message;
+            }
+
             order++;
 
             if (!before.Remove(subject, out var row))
