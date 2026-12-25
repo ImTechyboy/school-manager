@@ -808,6 +808,7 @@ Decided by the Senior Developer, 25 December 2026, answering the Coder and the Q
   - A student who has left is also suggested as a brother or sister. Staff decide.
   - A class without fees gives a warning, and the student can still be admitted. The fees are made when the class's amounts are saved.
   - Documents are added in the profile, not on this page.
+- **Admission numbers after an import:** the app goes on after the highest imported number that has only digits. Otherwise it would start at 0001, and could give a new student the number of an old one who is not in the file (RULE-17). The check page says it before the import: "New students will get numbers from 5001." TASK-042 builds and tests it.
 - **Real PC:** no automatic check goes from the screen to the real data in one run. TEST-247 in TASK-051 does one admission by hand. There are now 247 tests.
 
 ## Fee rules requested in the Batch 2 review

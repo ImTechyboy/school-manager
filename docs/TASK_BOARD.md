@@ -1513,6 +1513,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. Include admission number, parents, phones and previous dues. Say in the template that previous dues means everything unpaid before the "Fees start from" month (RULE-26, DEC-32).
 4. Add the **Import** button to the Students page (DEC-71).
 5. First, in its own commit, fix BUG-159, BUG-161, BUG-163 and BUG-165 from the QA verdict on PR 37, each with its test. Ctrl+N works from one shared place (DEC-74).
+6. After the import, new admission numbers go on after the highest imported number that has only digits. The check page shows the next number (DEC-74). Add a test.
 
 **DO NOT Touch / Out of Scope**
 - Do not guess wrong values. Report them.
