@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 228 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 230 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 99 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 101 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 45 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -196,6 +196,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-227 | TASK-017 | Data | Run `TestSchool` on an empty folder, then again, then beside a lone key file | The first makes a school whose users can log in. The other two refuse and change nothing |
 | TEST-225 | TASK-017 | Windows | Start the app with `--role Principal`, then with `--fail-page Students` | Both times only the login shows, as on any start |
 | TEST-224 | TASK-017 | Data | Open the box with a missing key copy, with the key copy of another school, with byte 3,000 of `school.db` changed, and with both shared key copies damaged. Try a wrong and a right answer in each | A wrong answer never leads to a restore while a shared copy can be read. The first two open the data and save a new copy. The last two report that a restore may be offered, and `school.db` is unchanged |
+| TEST-229 | TASK-017 | Data | Reset a principal's password, and use the new one in the approval box. Then log in, choose an own password, and approve again | The first is refused with the message in DEC-46 and does not count as a wrong try. The second works |
 | TEST-218 | TASK-017 | Data | Enter 5 wrong passwords for a principal, some in the approval box and some at login | The same wait starts in both places. An approval with the right password during the wait is refused |
 | TEST-050 | TASK-017 | Data | Use a reset code twice | The second try is refused |
 | TEST-051 | TASK-017 | Windows | Leave the app for the lock time while a form is open | It locks, and the form is still there after unlocking |
@@ -207,6 +208,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-057 | TASK-021 | Auto | Change every setting as every role, with good and bad values | Only allowed changes are saved |
 | TEST-058 | TASK-021 | Data | Add a holiday that covers marked days | The app asks first and keeps the marks |
 | TEST-202 | TASK-021 | Print | Send a short and a very long 80mm picture to a stand-in 80mm printer, then to one set to A4, then print an A4 page | The picture goes out 72 mm wide with no dot lost and no grey, the A4 printer is refused with a plain message, and the A4 page is unchanged |
+| TEST-230 | TASK-021 | Data | Make a report from clean logs with a printer called `Brother_HL_L2321D_series_USB_Printer`, a student address of only `12`, and a user called `Staff`. Then put one private detail of each kind in a log, and phone numbers written with dots, slashes, spaced dashes and Hindi digits | The first gives a report, with "name left out" for that printer. Each of the others stops the report |
 | TEST-228 | TASK-021 | Data | Rename and remove sections and subjects that are unused, in use, used only in a closed year, linked to a teacher, or whose only student has left. Then add a hidden subject again | Only what DEC-45 allows happens, old results keep their subject, the hidden subject comes back, and each change has a history row |
 | TEST-059 | TASK-022 | Auto | Make monthly due dates on day 31 for a full year | Every month has one correct date, including February |
 | TEST-060 | TASK-022 | Data | Copy last year's amounts, then change one class | Only that class changes |
