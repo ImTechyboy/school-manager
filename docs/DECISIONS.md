@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-79 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-80 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -880,6 +880,15 @@ Decided by the Senior Developer, 25 December 2026, answering the Coder of TASK-0
 - Leaving Collect fee with something typed asks first, as when leaving any page with unsaved work.
 - Alt+F and every **Collect fee** button go straight to the first tab.
 - TASK-034 builds the tabs. TASK-037 and TASK-035 add theirs. There are still 254 tests.
+
+### DEC-80: Notes from the merges of PR 43, 45 and 46
+Decided by the Senior Developer, 25 December 2026.
+
+- TASK-032 is Done. PR 43 passed QA and was merged. PR 45 (TASK-050 part 1) and PR 46 (TASK-042) are merged too. TASK-033 is Doing.
+- **BUG-183 (P3),** a missing test for the copy before an upgrade, goes in TASK-050 part 2.
+- **An upgrade that fails and is tried again** makes a new full backup each time. TASK-050 part 2 keeps the backup that was already made, if the data has not changed since.
+- **PR 43 was merged while its last check was running,** and without PR 46 in it. QA tested both together on Linux, and all tests passed. The Senior Developer starts the Windows check on `main` by hand after such a merge.
+- There are still 254 tests.
 
 ## Fee rules requested in the Batch 2 review
 

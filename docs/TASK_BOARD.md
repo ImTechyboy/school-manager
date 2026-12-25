@@ -90,8 +90,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Done |
 | TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | Done |
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | Done |
-| TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | Doing |
-| TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | To do |
+| TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | Done |
+| TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | Doing |
 | TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | Doing |
 | TASK-035 | Cheques | 1 | P0 | TASK-034 | To do |
 | TASK-036 | Refunds | 1 | P1 | TASK-035 | To do |
@@ -1744,7 +1744,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-023, TASK-047
 - **Objective:** Give schools one setup file that never harms their data.
-- **Spec References:** DEC-76, DEC-77, DEC-57, DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
+- **Spec References:** DEC-76, DEC-77, DEC-80, DEC-57, DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
 
 **Files to Create / Modify**
 - installer/SchoolManager.iss
@@ -1760,6 +1760,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. On uninstall, keep the data unless the box is ticked and DELETE is typed.
 5. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).
 6. Fix BUG-133 on the Backup page and add the missing test for BUG-135, both as in the first QA verdict on PR 29 (DEC-57). Add the test for BUG-137 from the last verdict there (DEC-58).
+7. **Part 2 also:** add the test of BUG-183 from the QA verdict on PR 45, and make no second backup when a failed upgrade is tried again on unchanged data (DEC-80).
 
 **DO NOT Touch / Out of Scope**
 - No automatic internet updates.
