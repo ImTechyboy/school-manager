@@ -348,20 +348,33 @@ public partial class ShellWindow : Window
         }
     }
 
-    private void OnAnyKey(object sender, KeyEventArgs e)
+    private void OnAnyKey(object sender, KeyEventArgs e) => e.Handled |= Shortcut(e.Key, Keyboard.Modifiers);
+
+    /// <summary>The keys that work anywhere in the window (UI_GUIDE.md section 8).</summary>
+    /// <returns>True if the key did something.</returns>
+    public bool Shortcut(Key key, ModifierKeys modifiers)
     {
-        if (e.Key == Key.Escape && IsMenuOpen)
+        if (key == Key.Escape && IsMenuOpen)
         {
-            e.Handled = true;
             CloseMenu();
         }
-        else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control && !IsMenuOpen
+        else if (key == Key.L && modifiers == ModifierKeys.Control)
+        {
+            CloseMenu();
+            LockAsked?.Invoke(this, EventArgs.Empty);
+        }
+        else if (key == Key.S && modifiers == ModifierKeys.Control && !IsMenuOpen
             && Footer.Content is Button { IsEnabled: true } main)
         {
-            // Ctrl+S is the main button, when it is on (UI_GUIDE.md section 8).
-            e.Handled = true;
+            // Ctrl+S is the main button, when it is on.
             main.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         }
+        else
+        {
+            return false;
+        }
+
+        return true;
     }
 
     private void SwitchTheme()

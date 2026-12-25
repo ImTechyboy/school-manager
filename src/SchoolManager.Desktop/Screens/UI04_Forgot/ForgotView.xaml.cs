@@ -77,7 +77,8 @@ public partial class ForgotView : UserControl
         {
             MayLeave |= _print(NewCode.Text);
         }
-        catch (Exception error) when (error is System.Printing.PrintSystemException or InvalidOperationException)
+        // Every kind of error, or the new code could be lost with the window (BUG-127). The app logs it.
+        catch (Exception)
         {
             Problem.Text = NotPrinted;
         }

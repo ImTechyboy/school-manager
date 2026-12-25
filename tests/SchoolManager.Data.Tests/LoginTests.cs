@@ -232,6 +232,35 @@ public sealed class LoginTests : IDisposable
         Assert.True(again.IsSuccess);
     }
 
+    // What the login and lock screens read: the school's name, the last person's theme and the lock time.
+    [Fact]
+    public void The_login_screen_shows_the_school_the_last_theme_and_the_set_lock_time()
+    {
+        Assert.Equal("Test School (made up)", _school.Login.SchoolName());
+        _school.Execute("UPDATE app_user SET theme = 'DARK' WHERE username = 'principal';");
+        Assert.False(_school.Login.StartsDark());
+
+        Assert.True(_school.Login.LogIn("principal", _school.Password("principal")).IsSuccess);
+        Assert.True(_school.Login.StartsDark());
+        _school.Pass(5);
+        Assert.True(_school.Login.LogIn("accountant", _school.Password("accountant")).IsSuccess);
+        Assert.False(_school.Login.StartsDark());
+
+        Assert.Equal(10, _school.Login.LockMinutes());
+        _school.Execute("UPDATE app_setting SET value = '3' WHERE key = 'security.auto_lock_minutes';");
+        Assert.Equal(3, _school.Login.LockMinutes());
+    }
+
+    // DEC-47: both messages about a key that cannot be read give the advice about permission.
+    [Fact]
+    public void An_unreadable_key_says_whom_to_ask()
+    {
+        const string Advice = "If this keeps happening, ask your computer person to check that you are allowed to open it.";
+
+        Assert.EndsWith(Advice, new KeyException(KeyProblem.CouldNotRead).Message, StringComparison.Ordinal);
+        Assert.EndsWith(Advice, UnlockData.KeyNotRead, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task The_approval_box_refuses_a_switched_off_principal()
     {

@@ -51,10 +51,7 @@ public sealed class ScreenLock : IDisposable
     /// <summary>Locks if nobody has used the app for the school's lock time.</summary>
     public void Check()
     {
-        var idle = TimeSpan.FromMilliseconds(_now() - _lastUse);
-
-        // The setting is at least a minute, so it is not read before that.
-        if (Window is null && idle >= TimeSpan.FromMinutes(1) && SessionLock.IsDue(idle, _minutes()))
+        if (IsDue())
         {
             Lock();
         }
@@ -147,15 +144,39 @@ public sealed class ScreenLock : IDisposable
         switch (e.StagingItem.Input)
         {
             case KeyEventArgs or MouseButtonEventArgs or MouseWheelEventArgs or TouchEventArgs:
-                _lastUse = _now();
+                Used(e);
                 break;
 
             // Windows also reports a move when only the screen under a still pointer changed.
             case MouseEventArgs when GetCursorPos(out var at) && (at.X != _pointer.X || at.Y != _pointer.Y):
                 _pointer = new Point(at.X, at.Y);
-                _lastUse = _now();
+                Used(e);
                 break;
         }
+    }
+
+    // After sleep, input arrives before the timer runs, so the time is checked before it counts as use
+    // (BUG-119). Input that finds the time over is dropped, and the screen locks.
+    private void Used(PreProcessInputEventArgs e)
+    {
+        if (IsDue())
+        {
+            e.Cancel();
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.Send, Lock);
+        }
+        else
+        {
+            _lastUse = _now();
+        }
+    }
+
+    private bool IsDue()
+    {
+        var idle = TimeSpan.FromMilliseconds(_now() - _lastUse);
+
+        // The setting is at least a minute, so it is not read before that.
+        return Window is null && !_shell.IsClosingDown && idle >= TimeSpan.FromMinutes(1)
+            && SessionLock.IsDue(idle, _minutes());
     }
 
     private delegate bool WindowFound(IntPtr window, IntPtr data);

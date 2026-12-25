@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Shell;
 
 namespace SchoolManager.Desktop.Screens.UI02_Lock;
 
@@ -15,6 +16,7 @@ public partial class LockWindow : Window
     {
         _session = session;
         InitializeComponent();
+        ScreenFit.Attach(this);
         UserName.Text = session.Session!.User.Name;
         SomeoneElse.Click += (_, _) => SomeoneElseAsked?.Invoke(this, EventArgs.Empty);
         Loaded += (_, _) => Box.TakeCursor();

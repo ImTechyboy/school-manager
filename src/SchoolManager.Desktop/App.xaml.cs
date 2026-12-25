@@ -31,6 +31,7 @@ public partial class App : System.Windows.Application
     private ScreenLock? _lock;
     private LoginService? _login;
     private bool _switching;
+    private bool _someoneLoggedIn;
     private (string Message, int? Code)? _warning;
     private bool _showingProblem;
 
@@ -157,15 +158,17 @@ public partial class App : System.Windows.Application
     {
         var login = _login!;
         parts.Themes.Apply(login.StartsDark() ? AppTheme.Dark : AppTheme.Light);
-        var entry = EntryWindow.ForLogin(login, parts.Codes, ResetSheet.Print);
+        var entry = EntryWindow.ForLogin(login, parts.Codes, PrintCode);
         MainWindow = entry;
         entry.ShowDialog();
 
         if (entry.Session is not { } session)
         {
-            Shutdown();
+            EndFromLogin();
             return null;
         }
+
+        _someoneLoggedIn = true;
 
         var user = session.User;
         var window = new ShellWindow(new ShellServices(user, parts.Themes, _data!, _backups, error => _log?.Problem(error))
@@ -198,6 +201,67 @@ public partial class App : System.Windows.Application
             window.Warn(warning.Message, warning.Code);
         }
 
+        return window;
+    }
+
+    private bool PrintCode(string school, string code)
+    {
+        try
+        {
+            return ResetSheet.Print(school, code);
+        }
+        catch (Exception error)
+        {
+            _log?.Unexpected(error);
+            throw;
+        }
+    }
+
+    // Closing from the login screen. If somebody worked since the start, a backup that is due is
+    // made first, as when the main window closes (DEC-39, BUG-125).
+    private async void EndFromLogin()
+    {
+        if (_someoneLoggedIn && _backups is { } backups)
+        {
+            var wait = BackupWaitWindow();
+
+            try
+            {
+                var made = await backups.BackUpIfDueAsync(BackupMoment.Closing, wait.Show);
+
+                if (!made.IsSuccess)
+                {
+                    _log?.Problem(new BackupNotMade(made.Error!));
+                }
+            }
+            catch (Exception error)
+            {
+                _log?.Unexpected(error);
+            }
+
+            wait.Close();
+        }
+
+        Shutdown();
+    }
+
+    private static Window BackupWaitWindow()
+    {
+        var text = new System.Windows.Controls.TextBlock
+        {
+            Text = "Making today's backup. Please wait.",
+            Margin = new Thickness(32),
+        };
+        text.SetResourceReference(FrameworkElement.StyleProperty, "SectionTitle");
+        var window = new Window
+        {
+            Title = "School Manager",
+            Content = text,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+        };
+        window.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Surface");
         return window;
     }
 

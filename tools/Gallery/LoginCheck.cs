@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
@@ -32,6 +33,8 @@ internal static class LoginCheck
         themes.Apply(AppTheme.Light);
         problems.AddRange(Flow());
         problems.AddRange(WrongCode());
+        problems.AddRange(PrintFails());
+        problems.AddRange(AfterSleep(themes));
         problems.AddRange(Lock(themes, folder));
         return problems;
     }
@@ -119,6 +122,65 @@ internal static class LoginCheck
         }
 
         window.Close();
+    }
+
+    // BUG-127: whatever goes wrong while printing, the new code stays on the screen.
+    private static IEnumerable<string> PrintFails()
+    {
+        var school = new FakeSchool();
+        var codes = new RecoveryCodeService(school, school);
+        var view = new ForgotView(codes, "principal", _ => throw new ArgumentException("no printer"));
+        ((TextBlock)view.FindName("NewCode")).Text = "AAAA-BBBB";
+        ((Button)view.FindName("Print")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        if (!Message(view).StartsWith("The page could not be printed.", StringComparison.Ordinal)
+            || ((TextBlock)view.FindName("NewCode")).Text != "AAAA-BBBB")
+        {
+            yield return "A print error does not keep the new code on the screen";
+        }
+    }
+
+    // BUG-119: after sleep the first key locks the screen. BUG-121: Ctrl+L locks too.
+    private static IEnumerable<string> AfterSleep(ThemeService themes)
+    {
+        var school = new FakeSchool();
+        var session = new SessionLock(new LoginService(school, school));
+        session.Start(new Session(new CurrentUser(2, "Test principal", Role.Principal), "principal", false));
+        var shell = ShellCheck.Open(themes, Role.Principal, 1093, 566);
+        var now = 0L;
+
+        using (var screen = new ScreenLock(shell, session, () => 10, () => now))
+        {
+            now = 120 * 60_000;
+            InputManager.Current.ProcessInput(new KeyEventArgs(
+                Keyboard.PrimaryDevice, PresentationSource.FromVisual(shell)!, 0, Key.A)
+            {
+                RoutedEvent = Keyboard.PreviewKeyDownEvent,
+            });
+            ShellCheck.Pump();
+
+            if (screen.Window is null)
+            {
+                yield return "A key pressed after sleep does not lock the screen";
+            }
+
+            screen.Open();
+            shell.Shortcut(Key.L, ModifierKeys.Control);
+            ShellCheck.Pump();
+
+            if (screen.Window is null)
+            {
+                yield return "Ctrl+L does not lock";
+            }
+        }
+
+        // BUG-123: the login and lock windows fit a small screen at 125%.
+        if (ScreenFit.SizeFor(new Size(1093, 566), new Size(1080, 640)) != new Size(1080, 566))
+        {
+            yield return "A small window is larger than a small screen";
+        }
+
+        shell.Close();
     }
 
     private static IEnumerable<string> Lock(ThemeService themes, string folder)

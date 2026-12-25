@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 
@@ -12,6 +13,7 @@ public partial class EntryWindow : Window
     private EntryWindow()
     {
         InitializeComponent();
+        ScreenFit.Attach(this);
     }
 
     /// <summary>Who logged in, or null while nobody has.</summary>
