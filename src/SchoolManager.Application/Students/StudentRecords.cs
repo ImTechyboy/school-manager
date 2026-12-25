@@ -169,6 +169,7 @@ internal static class StudentRules
             : tidy.DateOfBirth > today ? "Date of birth cannot be in the future."
             : tidy.Gender is null ? "Choose the gender."
             : tidy.AdmissionDate is null ? "Enter the admission date."
+            : tidy.AdmissionDate < tidy.DateOfBirth ? "The admission date cannot be before the date of birth."
             : null;
 
         return missing is null ? Result.Success(tidy) : Refuse<StudentDetails>(missing);

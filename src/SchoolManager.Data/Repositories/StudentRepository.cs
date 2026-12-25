@@ -16,6 +16,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
 {
     private const string NoYear = "The school year is not set up yet.";
     private const string SameSrn = "Another student already has this SRN or APAAR ID.";
+    private const string AfterYear = "The admission date is after the end of this school year.";
 
     // The class shown is the latest one the student was in.
     private const string Summary = """
@@ -83,6 +84,11 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
             if (!AreOptional(unit, subjects, year.Id, section[0].ClassId, section[0].StreamId))
             {
                 return Refuse<AdmitOutcome>("Choose optional subjects of this class.");
+            }
+
+            if (student.AdmissionDate!.Value > year.End)
+            {
+                return Refuse<AdmitOutcome>(AfterYear);
             }
 
             var admissionNo = NextAdmissionNo(unit);
@@ -153,7 +159,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
                 AddSubject(unit, user, enrolment, subject, now);
             }
 
-            if (Link(unit, user, id, admission.SiblingIds, now) is { } refused)
+            if (Link(unit, user, id, admission.SiblingIds, now, out _) is { } refused)
             {
                 return Refuse<AdmitOutcome>(refused);
             }
@@ -285,7 +291,10 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
             // A corrected admission date moves the joining day with it, while this is the only year.
             if (saved.Student.AdmissionDate != change.Student.AdmissionDate)
             {
-                MoveJoining(unit, user, change.StudentId, change.Student.AdmissionDate!.Value, now);
+                if (MoveJoining(unit, user, change.StudentId, change.Student.AdmissionDate!.Value, now) is { } wrong)
+                {
+                    return Refuse<bool>(wrong);
+                }
             }
 
             if (change.OptionalSubjectIds is { } wanted)
@@ -298,14 +307,12 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
                 changed |= subjectsChanged;
             }
 
-            var familyBefore = FamilyOf(unit, change.StudentId);
-
-            if (Link(unit, user, change.StudentId, change.SiblingIds, now) is { } refused)
+            if (Link(unit, user, change.StudentId, change.SiblingIds, now, out var linked) is { } refused)
             {
                 return Refuse<bool>(refused);
             }
 
-            changed |= FamilyOf(unit, change.StudentId) != familyBefore;
+            changed |= linked;
 
             foreach (var document in change.NewDocuments ?? [])
             {
@@ -551,21 +558,33 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
             """,
             new { enrolment, subject, now, user = user.Id });
 
-    private void MoveJoining(UnitOfWork unit, CurrentUser user, long studentId, DateOnly admitted, string now)
+    // Returns why the new date cannot be, or null.
+    private static string? MoveJoining(
+        UnitOfWork unit, CurrentUser user, long studentId, DateOnly admitted, string now)
     {
+        if (CurrentYear(unit) is { } current && admitted > current.End)
+        {
+            return AfterYear;
+        }
+
         if (CurrentEnrolment(unit, studentId) is not { } enrolment
             || Count(unit, "SELECT count(*) FROM enrolment WHERE student_id = @studentId;", new { studentId }) != 1)
         {
-            return;
+            return null;
         }
 
         var year = CurrentYear(unit)!.Value;
         var joined = Date(admitted < year.Start ? year.Start : admitted);
         var isNew = admitted >= year.Start;
 
+        if (enrolment.LeftOn is { } left && string.CompareOrdinal(joined, left) > 0)
+        {
+            return "The admission date is after the day the student left.";
+        }
+
         if (joined == enrolment.JoinedOn && isNew == enrolment.IsNew)
         {
-            return;
+            return null;
         }
 
         Execute(
@@ -580,6 +599,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
             "EDIT", "enrolment", enrolment.Id,
             OldValues: new { joinedOn = enrolment.JoinedOn, newAdmission = enrolment.IsNew },
             NewValues: new { joinedOn = joined, newAdmission = isNew }));
+        return null;
     }
 
     private static void AddParent(
@@ -613,9 +633,13 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
     }
 
     // Puts the student and the confirmed brothers and sisters into one family. Returns why it cannot, or null.
+    // "linked" says whether anyone was added, who may not be the student.
     private static string? Link(
-        UnitOfWork unit, CurrentUser user, long studentId, IReadOnlyList<long>? siblingIds, string now)
+        UnitOfWork unit, CurrentUser user, long studentId, IReadOnlyList<long>? siblingIds, string now,
+        out bool linked)
     {
+        linked = false;
+
         if (siblingIds is not { Count: > 0 })
         {
             return null;
@@ -652,6 +676,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
                       WHERE id = @Id;
                       """,
                 new { family, now, user = user.Id, member.Id });
+            linked = true;
             unit.History.Add(user, new HistoryEntry(
                 "EDIT", "student", member.Id,
                 OldValues: new { familyId = (long?)null }, NewValues: new { familyId = family }));
@@ -673,9 +698,6 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
         unit.History.Add(user, new HistoryEntry("ADD", "family", family, NewValues: new { label }));
         return family;
     }
-
-    private static long? FamilyOf(UnitOfWork unit, long studentId) =>
-        Query<long?>(unit, "SELECT family_id FROM student WHERE id = @studentId;", new { studentId }).Single();
 
     private static long Attach(
         UnitOfWork unit, CurrentUser user, string kind, string fileName, byte[] content, string now)
@@ -781,16 +803,19 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
                 new[] { name, hindi, admissionNo }.Concat(phones.Distinct()).Where(part => !string.IsNullOrEmpty(part)))
             .ToLowerInvariant();
 
-    private static (long Id, DateOnly Start)? CurrentYear(UnitOfWork unit) =>
-        Query<(long Id, string Start)>(unit, "SELECT id, start_date FROM academic_year WHERE is_current = 1;")
-            .Select(row => ((long, DateOnly)?)(row.Id, Day(row.Start)))
+    private static (long Id, DateOnly Start, DateOnly End)? CurrentYear(UnitOfWork unit) =>
+        Query<(long Id, string Start, string End)>(
+                unit, "SELECT id, start_date, end_date FROM academic_year WHERE is_current = 1;")
+            .Select(row => ((long, DateOnly, DateOnly)?)(row.Id, Day(row.Start), Day(row.End)))
             .FirstOrDefault();
 
     private static Enrolment? CurrentEnrolment(UnitOfWork unit, long studentId) =>
-        Query<(long Id, long YearId, long SectionId, long ClassId, long? StreamId, string JoinedOn, long IsNew)>(
+        Query<(long Id, long YearId, long SectionId, long ClassId, long? StreamId, string JoinedOn, long IsNew,
+                string? LeftOn)>(
                 unit,
                 """
-                SELECT e.id, e.academic_year_id, c.id, c.class_level_id, c.stream_id, e.joined_on, e.is_new_admission
+                SELECT e.id, e.academic_year_id, c.id, c.class_level_id, c.stream_id, e.joined_on, e.is_new_admission,
+                    e.left_on
                 FROM enrolment e
                 JOIN class_section c ON c.id = e.class_section_id
                 JOIN academic_year y ON y.id = e.academic_year_id
@@ -798,7 +823,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
                 """,
                 new { studentId })
             .Select(row => new Enrolment(
-                row.Id, row.YearId, row.SectionId, row.ClassId, row.StreamId, row.JoinedOn, row.IsNew == 1))
+                row.Id, row.YearId, row.SectionId, row.ClassId, row.StreamId, row.JoinedOn, row.IsNew == 1, row.LeftOn))
             .SingleOrDefault();
 
     private static Result<T> Refuse<T>(string message) => Result.Failure<T>(new AppError(AppErrorKind.Rule, message));
@@ -834,7 +859,7 @@ public sealed class StudentRepository(DbConnectionFactory connections, IClock cl
         string AdmissionNo, long RowVersion, long? PhotoId, StudentDetails Student, IReadOnlyList<ParentDetails> Parents);
 
     private sealed record Enrolment(
-        long Id, long YearId, long SectionId, long ClassId, long? StreamId, string JoinedOn, bool IsNew);
+        long Id, long YearId, long SectionId, long ClassId, long? StreamId, string JoinedOn, bool IsNew, string? LeftOn);
 
     private sealed class StudentRow
     {

@@ -292,6 +292,120 @@ public sealed class StudentRepositoryTests : IDisposable
         Assert.Equal(allowed, result.IsSuccess);
     }
 
+    // BUG-086
+    [Fact]
+    public async Task A_student_already_in_a_family_can_get_one_more_brother_or_sister()
+    {
+        var a = await Saved("Anu", "9000000001");
+        var b = await Saved("Binu", "9000000001");
+        var c = await Saved("Cinu", "9000000001");
+
+        Assert.True((await Change(a, one => one with { SiblingIds = [b] })).IsSuccess);
+        Assert.True((await Change(a, one => one with { SiblingIds = [b, c] })).IsSuccess);
+
+        Assert.Equal(2, _store.Read(a).Value.Siblings.Count);
+    }
+
+    // BUG-088
+    [Theory]
+    [InlineData("0987654321")]
+    [InlineData("+91 0987654321")]
+    [InlineData("0000000000")]
+    public void A_leading_0_is_never_one_of_the_10_digits(string typed) =>
+        Assert.False(SchoolManager.Domain.Students.PhoneNumber.TryDigits(typed, out _));
+
+    // BUG-090
+    [Theory]
+    [InlineData("2062-08-10")]
+    [InlineData("2027-04-01")]
+    [InlineData("2010-01-01")]
+    public async Task An_impossible_admission_date_is_refused(string typed)
+    {
+        var day = DateOnly.ParseExact(typed, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var id = await Saved("Anu", "9000000001");
+        var next = New("Binu", phone: "9000000002");
+
+        Assert.False((await Action().RunAsync(Principal, next with { Student = next.Student with { AdmissionDate = day } })).IsSuccess);
+        Assert.False((await Change(id, one => one with { Student = one.Student with { AdmissionDate = day } })).IsSuccess);
+    }
+
+    // BUG-092
+    [Fact]
+    public async Task The_joining_day_never_moves_past_the_leaving_day()
+    {
+        var id = await Saved("Anu", "9000000001");
+        _pc.Execute($"UPDATE student SET status = 'LEFT', left_on = '2026-09-01' WHERE id = {id};");
+        _pc.Execute($"UPDATE enrolment SET left_on = '2026-09-01' WHERE student_id = {id};");
+
+        Assert.False((await Change(id, one => one with { Student = one.Student with { AdmissionDate = new DateOnly(2026, 10, 1) } })).IsSuccess);
+    }
+    // Helpers for the tests from QA
+    private async Task<long> Saved(string name, string phone) =>
+        (await Admit(New(name, phone: phone), continueAnyway: true)).StudentId!.Value;
+
+    private async Task<Result> Change(long id, Func<StudentChange, StudentChange> change)
+    {
+        var saved = _store.Read(id).Value;
+        return await Editor().RunAsync(Principal, change(new StudentChange(id, saved.RowVersion, saved.Student, saved.Parents)));
+    }
+
+    // BUG-094
+    [Theory]
+    [InlineData(Role.Principal, true)]
+    [InlineData(Role.Admin, true)]
+    [InlineData(Role.AdmissionClerk, true)]
+    [InlineData(Role.Accountant, false)]
+    [InlineData(Role.Receptionist, false)]
+    [InlineData(Role.Teacher, false)]
+    public async Task Only_the_roles_of_the_table_can_edit(Role role, bool allowed)
+    {
+        var id = await Saved("Anu", "9000000001");
+        var saved = _store.Read(id).Value;
+        var change = new StudentChange(id, saved.RowVersion, saved.Student with { Address = "New" }, saved.Parents);
+
+        Assert.Equal(allowed, (await Editor().RunAsync(new CurrentUser(1, "System", role), change)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task An_edited_phone_is_cleaned_and_a_wrong_one_is_refused()
+    {
+        var id = await Saved("Anu", "9000000001");
+
+        Assert.False((await Change(id, one => one with { Parents = [one.Parents[0] with { Phone = "123" }] })).IsSuccess);
+        Assert.True((await Change(id, one => one with { Parents = [one.Parents[0] with { Phone = "+91 90000 00007" }] })).IsSuccess);
+        Assert.Equal("9000000007", _store.Read(id).Value.Parents[0].Phone);
+    }
+
+    [Theory]
+    [InlineData("9000000002", "\u0930\u093E\u092E \u0932\u093E\u0932")]
+    [InlineData("9000000001", "\u0930\u093E\u092E \u0938\u093F\u0902\u0939")]
+    public async Task The_Hindi_name_alone_can_show_a_possible_duplicate(string phone, string hindi)
+    {
+        var first = New("Ram Lal", phone: "9000000001");
+        await Admit(first with { Student = first.Student with { NameHindi = "\u0930\u093E\u092E \u0932\u093E\u0932" } });
+        var second = New("Another Spelling", phone: phone);
+
+        var warned = await Admit(second with { Student = second.Student with { NameHindi = hindi } });
+
+        Assert.Single(warned.Duplicates);
+    }
+
+    [Fact]
+    public async Task A_linked_brother_or_sister_gets_a_history_row_and_a_new_version()
+    {
+        var a = await Saved("Anu", "9000000001");
+        var b = await Saved("Binu", "9000000001");
+        var before = _store.Read(b).Value.RowVersion;
+
+        await Change(a, one => one with { SiblingIds = [b] });
+
+        Assert.Equal(before + 1, _store.Read(b).Value.RowVersion);
+        Assert.Contains("familyId", Text(
+            $"SELECT new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
+        Assert.DoesNotContain("null", Text(
+            $"SELECT new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'student' AND entity_id = {b};"), StringComparison.Ordinal);
+    }
+
     private static Admission NewFor(long section, string name, string phone, string? srn) => new(
         new StudentDetails(name, null, Born, Gender.Female, new DateOnly(2026, 8, 10), SrnApaarId: srn),
         [new ParentDetails(ParentRelation.Father, "Mohan", phone)],

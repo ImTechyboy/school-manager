@@ -12,7 +12,8 @@ public static class PhoneNumber
             rest = rest[3..];
         }
 
-        if (rest.Length == 11 && rest[0] == '0')
+        // A 0 in front is never one of the 10 digits, so a number with one digit forgotten is refused.
+        if (rest.StartsWith('0'))
         {
             rest = rest[1..];
         }
