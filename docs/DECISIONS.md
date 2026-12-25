@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-54 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-55 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -601,6 +601,13 @@ Chosen by the Product Owner, 25 December 2026.
 - That term's fee is due on the joining day if its own due date has passed (DEC-32).
 - Example: terms start in April, August and December. A child who joins on 15 May pays the April term in full, due 15 May.
 - TASK-025 builds this, with TEST-237. There are now 237 tests.
+
+### DEC-55: Notes on the backup page (PR 29)
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's hand-over note.
+
+- **A failed USB copy** shows its message on the Backup page, and does not turn Home red. The red message on Home is only for a daily backup or **Back up now** that failed. A failed copy never counts as the last USB copy, so the USB reminder still comes on time.
+- The other six readings in that hand-over note are accepted too.
+- PR 29 does not change. There are still 237 tests.
 
 ## Fee rules requested in the Batch 2 review
 
