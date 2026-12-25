@@ -22,6 +22,11 @@ public sealed partial class StudentRepository : IStudentQueries
 
     private const string GroupName = "l.name || ifnull(' ' || t.name, '')";
 
+    private const string ListOrder = """
+        l.sort_order IS NULL, l.sort_order, ifnull(c.stream_id, 0), c.name, c.id, e.roll_no IS NULL, e.roll_no,
+            s.full_name COLLATE NOCASE, s.id
+        """;
+
     // The sections where the user is the class teacher or teaches a subject.
     private const string OwnSections = """
         SELECT o.id FROM class_section o JOIN app_user u ON u.id = @teacherId JOIN academic_year w ON w.id = o.academic_year_id
@@ -63,8 +68,7 @@ public sealed partial class StudentRepository : IStudentQueries
                     WHERE {Seen} AND (@classId IS NULL OR l.id = @classId) AND (@sectionId IS NULL OR c.id = @sectionId)
                         AND (@status IS NULL OR s.status = @status)
                         {string.Concat(words.Select((_, i) => $" AND instr(s.search_text, @word{i}) > 0"))}
-                    ORDER BY l.sort_order IS NULL, l.sort_order, ifnull(c.stream_id, 0), c.name, c.id, e.roll_no IS NULL, e.roll_no,
-                        s.full_name COLLATE NOCASE, s.id;
+                    ORDER BY {ListOrder};
                     """,
                     values)
                 .ToList();
@@ -208,7 +212,7 @@ public sealed partial class StudentRepository : IStudentQueries
                 row.Id, row.Title, row.FileName, row.Mime.StartsWith("image/", StringComparison.Ordinal), Moment(row.At)))
             .ToList();
 
-    private static StudentMoney MoneyOf(UnitOfWork unit, long studentId)
+    private StudentMoney MoneyOf(UnitOfWork unit, long studentId)
     {
         var fees = Query<FeeRow>(
                 unit,
@@ -228,6 +232,7 @@ public sealed partial class StudentRepository : IStudentQueries
                 row.Id, row.Type, row.Period, Day(row.DueOn), new Money(row.Net), new Money(row.Discount), new Money(row.Paid),
                 row.Reason, row.Ends == 1, DayOrNull(row.PlannedOn)))
             .ToList();
+        AddFines(unit, studentId, fees);
         var receipts = Query<ReceiptRow>(
                 unit,
                 """
@@ -281,6 +286,40 @@ public sealed partial class StudentRepository : IStudentQueries
 
         return new StudentMoney(fees, receipts, discounts, optOuts, choices);
     }
+
+    // A late fine grows each day and is saved only with a receipt (RULE-25). So the saved ones get their amount
+    // of today, and the others a line of their own.
+    private void AddFines(UnitOfWork unit, long studentId, List<StudentFeeLine> fees)
+    {
+        var saved = Query<(long Id, string DueOn)>(
+                unit,
+                """
+                SELECT id, due_date FROM charge
+                WHERE student_id = @studentId AND source = 'LATE_FINE' AND cancelled_at IS NULL;
+                """,
+                new { studentId })
+            .ToDictionary(row => Day(row.DueOn), row => row.Id);
+
+        foreach (var fine in LateFineRepository.WorkOut(unit, studentId, clock.Today))
+        {
+            if (saved.TryGetValue(fine.DueOn, out var id))
+            {
+                var at = fees.FindIndex(fee => fee.Id == id);
+                fees[at] = fees[at] with { Net = fine.Owed + fees[at].Paid };
+            }
+            else
+            {
+                fees.Insert(
+                    fees.FindLastIndex(fee => fee.DueOn <= fine.DueOn) + 1,
+                    new StudentFeeLine(
+                        0, LateFineName(unit), $"Due {IndianFormat.Date(fine.DueOn)}", fine.DueOn, fine.Amount, Money.Zero,
+                        Money.Zero, null, EndsWithLeaving: false));
+            }
+        }
+    }
+
+    private static string LateFineName(UnitOfWork unit) =>
+        Query<string>(unit, "SELECT name FROM fee_head WHERE kind = 'LATE_FINE';").Single();
 
     // Fee rows tell what a student owes, so they are read only for those who may see fees.
     private static List<StudentHistoryLine> HistoryOf(UnitOfWork unit, long studentId, bool withMoney)

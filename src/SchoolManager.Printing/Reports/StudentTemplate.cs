@@ -1,8 +1,6 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
-using System.Text;
-using System.Xml;
 using ClosedXML.Excel;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Students;
@@ -25,7 +23,7 @@ public sealed class StudentTemplate : IStudentSheets
         "This file has macros, so it was not opened. In Excel, save it as an Excel Workbook (.xlsx), then choose that one.";
     public const string IsEmpty = "This file has no students in it. Fill in the sheet, save it, then choose it again.";
     public const string IsLocked = "This file cannot be opened. Close it in Excel, then try again.";
-    public const string CannotSave = "The file could not be saved. If it is open in Excel, close it there, then try again.";
+    public const string CannotSave = ExcelExport.CannotSave;
 
     private const long LargestFile = 20 * 1024 * 1024;
     private const long LargestUnpacked = 300 * 1024 * 1024;
@@ -33,7 +31,7 @@ public sealed class StudentTemplate : IStudentSheets
     private const string SheetName = "Students";
     private const string ListName = "Lists";
     private const string TimeForm = "c";
-    private const string TextFormat = "@";
+    private const string TextFormat = ExcelExport.TextFormat;
 
     public Result Write(string path, SheetChoices choices, IReadOnlyList<ProblemRow> rows)
     {
@@ -86,18 +84,7 @@ public sealed class StudentTemplate : IStudentSheets
 
         AddNotes(book, choices.FeesStart);
 
-        try
-        {
-            // Made in memory first, so that a file already there is not spoilt if something goes wrong.
-            using var made = new MemoryStream();
-            book.SaveAs(made);
-            File.WriteAllBytes(path, made.ToArray());
-            return Result.Success();
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return Result.Failure(new AppError(AppErrorKind.Outside, CannotSave));
-        }
+        return ExcelExport.Save(book, path);
     }
 
     public Result<StudentFile> Read(string path)
@@ -347,16 +334,9 @@ public sealed class StudentTemplate : IStudentSheets
                 continue;
             }
 
-            // Text is never a formula, also if it starts with =, +, - or @ (RULE-20).
-            cell.SetValue(Writable(value.Text));
-            cell.Style.IncludeQuotePrefix = value.Text[0] is '=' or '+' or '-' or '@';
+            ExcelExport.Put(cell, value.Text);
         }
     }
-
-    // Without the signs that a file cannot hold. A letter of two parts, such as an emoji, is kept: what is
-    // wrong with a name must still be there when the file comes back.
-    private static string Writable(string text) => string.Concat(text.EnumerateRunes()
-        .Where(rune => rune != Rune.ReplacementChar && (!rune.IsBmp || XmlConvert.IsXmlChar((char)rune.Value))));
 
     private static void AddLists(
         XLWorkbook book, IXLWorksheet sheet, List<StudentColumnInfo> columns, SheetChoices choices, int last)

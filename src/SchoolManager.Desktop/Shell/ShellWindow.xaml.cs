@@ -152,6 +152,7 @@ public partial class ShellWindow : Window
         Wait.Visibility = Visibility.Collapsed;
         var failed = Current;
         ShowFooter(null);
+        TitlePart.Content = null;
         Page.Content = new ProblemView(number, () => Show(failed), () => Show(PageId.Home), _services.Report);
     }
 
@@ -271,6 +272,7 @@ public partial class ShellWindow : Window
         Page.Content = Current == PageId.About && _services.Report is { } report
             ? new AboutView(report)
             : _services.Pages?.Invoke(Current) ?? NotBuilt();
+        TitlePart.Content = (Page.Content as IPageTitle)?.TitlePart;
         ShowFooter(Page.Content as IPageFooter);
         PageScroll.ScrollToTop();
     }

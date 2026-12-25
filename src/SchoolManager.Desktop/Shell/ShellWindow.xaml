@@ -30,7 +30,10 @@
                 <RowDefinition Height="60" />
             </Grid.RowDefinitions>
             <Border Padding="16,0">
-                <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" />
+                    <ContentControl x:Name="TitlePart" IsTabStop="False" VerticalAlignment="Center" Margin="22,0,0,0" />
+                </StackPanel>
             </Border>
             <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <DockPanel Margin="16,0,16,16">
