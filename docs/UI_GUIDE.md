@@ -178,6 +178,8 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 | **Work page** | Full page, sections in cards, fixed footer | Collect Fee, New Admission, Marks, Payroll, Setup |
 | **Report** | Choices on the left (260 wide), white preview on the right, then Print, PDF and Excel | All reports, report cards, certificates |
 
+**Words in lists and boxes (DEC-37):** "Previous", "Next", "1 to 50 of 120", "Total", "Close", "Approve", "Cancel", "Enter a reason." and "Only the principal can approve this."
+
 **Every List page** also has:
 - **Empty:** one friendly line and a button, such as "No students yet" with **Add student** and **Import from Excel**.
 - **No match:** "Nothing matches these filters" with **Clear filters**.
@@ -236,7 +238,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 | Step | Fields and defaults |
 |---|---|
-| 1. Licence | Licence key and school name. Or **Try Practice mode** |
+| 1. Licence | Licence key and school name. Or **Try Practice mode**. Or **Restore a backup**, for a school moving to a new PC (DEC-36) |
 | 2. School | Address, phone, board, registration number, GSTIN (optional), logo (optional) |
 | 3. Years | School year start month (April), current year (worked out from today), "Fees start from" (this month). Under it: "Enter anything unpaid from before this month as previous dues." |
 | 4. Principal | Name, username, password, PIN |
@@ -517,6 +519,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Who:** P and AD. **Shows:** last backup, next backup, last USB copy, and the list of backups.
 - **Buttons:** **Back up now**, **Copy to USB**, **Restore** (P), **Check history**, **New Recovery Key** (P).
 - **Restore:** pick a file, enter the backup password or Recovery Key, see the school name and date inside it, then type RESTORE. The current data is saved first.
+- **Before login:** the same restore steps open from step 1 of setup, or from the damaged-data message. They are never offered while the data is healthy (DEC-36).
 - **Messages:** "This backup is damaged and cannot be used. Your current data has not changed."
 
 #### UI-42 Settings
