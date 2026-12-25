@@ -33,6 +33,8 @@ public sealed class ThemeService : IDisposable
         "Controls/MessageBar.xaml",
         "Controls/FieldLabel.xaml",
         "Icons.xaml",
+        "Controls/DataGrid.xaml",
+        "Controls/Pages.xaml",
     ];
 
     private readonly ResourceDictionary _resources;

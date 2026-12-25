@@ -1,0 +1,22 @@
+<Window x:Class="SchoolManager.Desktop.Common.ConfirmBox"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Please confirm" SizeToContent="WidthAndHeight" WindowStyle="None" AllowsTransparency="True"
+        Background="Transparent" ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
+        WindowStartupLocation="CenterOwner">
+    <!-- For things that are hard to undo. The button says what it does, never "Yes" or "OK". -->
+    <Border Margin="16" Padding="24" Width="400" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.25" />
+        </Border.Effect>
+        <StackPanel>
+            <TextBlock x:Name="Heading" Style="{DynamicResource SectionTitle}" TextWrapping="Wrap" />
+            <TextBlock x:Name="Message" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,8,0,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                <Button x:Name="Keep" Style="{DynamicResource SecondButton}" IsCancel="True" />
+                <Button x:Name="Act" Style="{DynamicResource DangerButton}" Margin="12,0,0,0" Click="OnAct" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>
