@@ -467,6 +467,10 @@ internal static class PageCheck
             yield return $"Enter in Reason moved to {Keyboard.FocusedElement}, not to Approve";
         }
 
+        for (var again = 0; again < 40; again++)
+        {
+            reason.Focus();
+            Press(reason, Key.Enter, preview: true);
         foreach (var (username, password, box) in new[] { ("", "secret-123", "Username"), ("principal", "", "Password") })
         {
             Type(approval, username);
@@ -480,6 +484,8 @@ internal static class PageCheck
                 var took = ((UIElement)approval.FindName(box)).Focus();
                 yield return $"With {box} empty the cursor went to {was}; a second Focus gave {took} and {Keyboard.FocusedElement}";
             }
+        }
+
         }
 
         // BUG-061: a password check that fails does not leave Approve off.
