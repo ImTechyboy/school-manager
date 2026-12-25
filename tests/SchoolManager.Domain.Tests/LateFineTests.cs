@@ -58,8 +58,18 @@ public sealed class LateFineTests
 
         // The receipts can come in any order.
         var full = Fee(Due, new FeePayment(Day("2026-12-24"), Rupees(600)), new FeePayment(Day("2026-12-20"), Rupees(400)));
-        var fixedOn = One(Day("2027-01-03"), null, Daily, first, full);
+        var saved = new SavedFine(Due, Rupees(90), Day("2026-12-24"), Money.Zero, Money.Zero);
+        var fixedOn = One(Day("2027-01-03"), saved, Daily, first, full);
         Assert.Equal((Rupees(90), Day("2026-12-24")), (fixedOn.Owed, fixedOn.AsOf));
+    }
+
+    [Fact]
+    public void Paid_fees_without_a_saved_fine_had_none_and_never_get_one()
+    {
+        var late = Fee(Due, new FeePayment(Day("2026-12-24"), Rupees(1000)));
+
+        Assert.Empty(LateFine.For([late], [], Daily, Day("2027-02-28")));
+        Assert.Equal(Rupees(200), One(Day("2027-02-28"), null, Daily, late, Fee(Due)).Owed);
     }
 
     [Fact]

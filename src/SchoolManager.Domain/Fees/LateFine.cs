@@ -85,7 +85,9 @@ public static class LateFine
         var allPaidOn = paidOn.Count > 0 && !paidOn.Contains(null) ? paidOn.Max() : null;
         var asOf = allPaidOn ?? today;
 
-        var amount = fees.Count == 0
+        // A receipt saves every fine above zero. So if the fees are paid and nothing is saved, there was no
+        // fine on that day, and new settings must not make one (BUG-112).
+        var amount = fees.Count == 0 || (allPaidOn is not null && saved is null)
             ? Money.Zero
             // Once the fees are paid, the saved fine stays as it is, even if the settings change.
             : allPaidOn is not null && saved?.AsOf == asOf

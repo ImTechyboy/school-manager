@@ -40,7 +40,7 @@ public sealed class LateFineRepository(DbConnectionFactory connections, IClock c
             }
 
             var charge = Save(unit, clock, user, studentId, fine);
-            var approvedBy = AccountantLimit.Check(unit, user, approval, studentId, amount);
+            var approvedBy = AccountantLimit.Check(unit, user, approval, studentId, amount, charge);
 
             if (!approvedBy.IsSuccess)
             {

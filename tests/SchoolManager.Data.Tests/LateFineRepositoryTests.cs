@@ -59,6 +59,23 @@ public sealed class LateFineRepositoryTests : IDisposable
         Assert.Equal((Rupees(90), Date("2026-12-24")), Fine());
     }
 
+    // BUG-112
+    [Theory]
+    [InlineData("NONE", 0, 0, "2026-12-24")]
+    [InlineData("DAILY", 10, 10, "2026-12-18")]
+    public void Fees_already_paid_get_no_fine_from_new_settings(string type, long rupees, int grace, string paidOn)
+    {
+        Rules(type, rupees, grace, 200);
+        On(paidOn);
+        Assert.Empty(Fines());
+        Pay(701, 1000);
+        Pay(702, 500);
+
+        On("2027-02-01");
+        Rules("DAILY", 10, 5, 200);
+        Assert.Empty(Fines());
+    }
+
     [Fact]
     public void Working_a_fine_out_saves_nothing_and_saving_it_again_changes_nothing()
     {
@@ -107,6 +124,7 @@ public sealed class LateFineRepositoryTests : IDisposable
     public void A_refund_brings_the_fine_back_only_if_the_fee_is_due_again(string effect, long rupees)
     {
         On("2026-12-24");
+        SaveFine();
         Pay(701, 1000);
         Pay(702, 500);
         On("2027-01-03");
@@ -188,7 +206,7 @@ public sealed class LateFineRepositoryTests : IDisposable
 
         // 30 is used, so 21 more is above 50. Nothing of a refused removal is saved, not even the fine.
         On("2026-12-25");
-        Assert.Equal(AppErrorKind.Permission, (await Remove(Accountant, 21)).Error!.Kind);
+        Assert.Equal(LimitUse.NeedsPrincipal, (await Remove(Accountant, 21)).Error!.Message);
         Assert.Equal(9000, Number("SELECT gross_paise FROM charge WHERE source = 'LATE_FINE';"));
 
         var approval = new Approval(new CurrentUser(72, "Head", Role.Principal), "Agreed");
@@ -198,7 +216,22 @@ public sealed class LateFineRepositoryTests : IDisposable
 
         // What the principal approved does not use up the accountant's own limit.
         Ok(await Remove(Accountant, 20));
-        Assert.Equal(AppErrorKind.Permission, (await Remove(Accountant, 1)).Error!.Kind);
+        Assert.Equal(LimitUse.NeedsPrincipal, (await Remove(Accountant, 1)).Error!.Message);
+    }
+
+    // BUG-114
+    [Fact]
+    public async Task The_limit_also_holds_for_a_fine_of_last_year()
+    {
+        _pc.Execute("UPDATE app_setting SET value = '5000' WHERE key = 'fees.accountant_limit_paise';");
+        _pc.Execute("UPDATE academic_year SET is_current = 0;");
+        _pc.Execute($"INSERT INTO academic_year (id, label, start_date, end_date, is_current, created_at, created_by) VALUES (2, '2027-28', '2027-04-01', '2028-03-31', 1, {By});");
+        On("2027-04-10");
+
+        Ok(await Remove(Accountant, 30));
+        Assert.Equal(LimitUse.NeedsPrincipal, (await Remove(Accountant, 21)).Error!.Message);
+        Ok(await Remove(Accountant, 20));
+        Assert.Equal(LimitUse.NeedsPrincipal, (await Remove(Accountant, 1)).Error!.Message);
     }
 
     private Task<Result> Remove(CurrentUser user, long rupees, string reason = "Ill", Approval? approval = null) =>
@@ -206,10 +239,15 @@ public sealed class LateFineRepositoryTests : IDisposable
 
     private static void Ok(Result result) => Assert.True(result.IsSuccess, result.Error?.Message);
 
-    private (Money Owed, DateOnly AsOf) Fine()
+    private IReadOnlyList<FineDue> Fines()
     {
         using var unit = new UnitOfWork(_pc.Database, _clock);
-        var fine = Assert.Single(LateFineRepository.WorkOut(unit, Student, _clock.Today));
+        return LateFineRepository.WorkOut(unit, Student, _clock.Today);
+    }
+
+    private (Money Owed, DateOnly AsOf) Fine()
+    {
+        var fine = Assert.Single(Fines());
         Assert.Equal(Due, fine.DueOn);
         return (fine.Owed, fine.AsOf);
     }
