@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 224 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 225 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -11,7 +11,7 @@
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
 | Data | 96 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 44 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 45 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -189,12 +189,10 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
 | TEST-223 | TASK-016 | Data | Start with the data file missing, then damaged, then held by another program, then on a read-only folder | The first two each have their own result. The last two give the other one, with the right message |
 | TEST-220 | TASK-016 | Windows | Without a mouse, Tab to a table's headings, sort by a middle one, and sort it again. Then change page with unsaved work in a drawer | The list sorts both ways and the arrow shows. The app asks before leaving, and staying keeps the typed text |
-| TEST-221 | TASK-016 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged or renamed | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
-| TEST-216 | TASK-016 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
-| TEST-192 | TASK-016 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
 | TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560, press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
 | TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
 | TEST-049 | TASK-017 | Auto | Enter 5 wrong PINs, then 5 wrong passwords | The PIN stops working, then the wait starts and doubles |
+| TEST-225 | TASK-017 | Windows | Start the app with `--role Principal`, then with `--fail-page Students` | Both times only the login shows, as on any start |
 | TEST-224 | TASK-017 | Data | Open the box with a missing key copy, with the key copy of another school, with byte 3,000 of `school.db` changed, and with both shared key copies damaged. Try a wrong and a right answer in each | A wrong answer never leads to a restore while a shared copy can be read. The first two open the data and save a new copy. The last two report that a restore may be offered, and `school.db` is unchanged |
 | TEST-218 | TASK-017 | Data | Enter 5 wrong passwords for a principal, some in the approval box and some at login | The same wait starts in both places. An approval with the right password during the wait is refused |
 | TEST-050 | TASK-017 | Data | Use a reset code twice | The second try is refused |
@@ -291,6 +289,9 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-214 | TASK-051 | Manual | The Product Owner makes a licence key for their own school with their private key, and enters it in the installed app. Then they change one letter of the school name | The key unlocks the app. The app warns before the name is changed |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
+| TEST-192 | TASK-051 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
+| TEST-216 | TASK-051 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
+| TEST-221 | TASK-051 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged or renamed | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
 | TEST-020 | TASK-051 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-023 | TASK-051 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then press "Check after restart" before "Keep saving" after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
 | TEST-025 | TASK-051 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |
@@ -388,6 +389,9 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] I made a licence key for my school, and it unlocked the app.
 - [ ] My private key file is on two USB sticks in two different places, and nowhere online.
 - [ ] I set up a new school in under 10 minutes.
+- [ ] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar (TEST-192).
+- [ ] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216).
+- [ ] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221).
 - [ ] I printed the two codes and put them somewhere safe.
 - [ ] I admitted a student and saw the right fees.
 - [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched.

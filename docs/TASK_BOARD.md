@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 224 tests, in 4 stages.
+**Size:** 79 tickets and 225 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 144 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 145 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -678,7 +678,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-015, TASK-013
 - **Objective:** Build the frame around every screen.
-- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, DEC-38, DEC-39, DEC-40, DEC-41, UI-47, UI_GUIDE.md section 2, REQ-74
+- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, DEC-38, DEC-39, DEC-40, DEC-41, DEC-42, UI-47, UI_GUIDE.md section 2, REQ-74
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
@@ -708,9 +708,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 14. Set up Serilog as in ARCHITECTURE.md section 4.
 15. Call `BackupSchedule.RunIfDue` in the background after the start, every few minutes while open, and before closing, one call at a time. When closing, follow DEC-39. Run the weekly check in the background after the start.
 16. Before changing page, ask "Leave without saving?" if a drawer or form has unsaved work (DEC-38).
+17. Fix BUG-073, 075, 077, 079, 081, 083, 085, 087 and 089 from the QA Tester's comment on PR 21, with the tests given there (DEC-42).
 
 **DO NOT Touch / Out of Scope**
-- No login yet. Use a test user.
+- No login yet. Use a test user. TEST-192, 216 and 221 are done in TASK-051 (DEC-42).
 
 **Acceptance Criteria**
 - [ ] At 1366 x 720 every menu item is visible without scrolling.
@@ -720,41 +721,44 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Dragging the window, snapping it, and moving it between screens with different scaling.
 
-**Required Tests / Verification for Tester Agent:** TEST-047, TEST-223, TEST-220, TEST-221, TEST-216, TEST-192, TEST-200, TEST-048
+**Required Tests / Verification for Tester Agent:** TEST-047, TEST-223, TEST-220, TEST-200, TEST-048
 
 ### TASK-017 — Login, PIN lock and password reset
 
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-016
 - **Objective:** Let staff log in safely and lock the screen.
-- **Spec References:** DEC-37, DEC-41, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
+- **Spec References:** DEC-37, DEC-41, DEC-42, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/LoginService.cs, PasswordHasher.cs, SessionLock.cs, RecoveryCodeService.cs
 - src/SchoolManager.Desktop/Screens/UI01_Login, UI02_Lock, UI04_Forgot
+- src/SchoolManager.Desktop/App.xaml.cs
 - src/SchoolManager.Application/Security/UnlockData.cs
 - src/SchoolManager.Data/Keys/ (only what `UnlockData` needs)
 
 **Detailed Implementation Instructions**
 1. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
-2. Before login, build the "Unlock this PC" box of UI-01. It opens when the Windows key copy is missing or damaged, or the start result is `DataNotUnlocked`. Follow the four cases of DEC-41. TASK-047 adds the restore button, so give it a clear result for cases 3 and 4.
-3. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
-4. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37). A test proves that a switched-off principal is refused there (DEC-38).
-5. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
-6. The reset code works once. Then a new one is made and printed.
-7. First login asks for a new password and a PIN.
+2. Remove the test user and the switches `--role` and `--fail-page` from `App.xaml.cs`. The role comes only from the person who logged in. Checks that need another role or a failing page belong in `tools/Gallery` (DEC-42).
+3. Before login, build the "Unlock this PC" box of UI-01. It opens when the Windows key copy is missing or damaged, or the start result is `DataNotUnlocked`. Follow the four cases of DEC-41. TASK-047 adds the restore button, so give it a clear result for cases 3 and 4.
+4. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
+5. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37). A test proves that a switched-off principal is refused there (DEC-38).
+6. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
+7. The reset code works once. Then a new one is made and printed.
+8. First login asks for a new password and a PIN.
 
 **DO NOT Touch / Out of Scope**
 - No user list page.
 
 **Acceptance Criteria**
 - [ ] Restarting always asks for the full password.
+- [ ] Nothing typed after the program's name when it starts can skip the login or choose a role.
 - [ ] No password, PIN or code appears in the history, logs or problem report.
 
 **Edge Cases to Handle**
 - The last active principal, a switched-off user, Caps Lock on (show a hint), and a clock change during a wait.
 
-**Required Tests / Verification for Tester Agent:** TEST-049, TEST-224, TEST-218, TEST-050, TEST-051
+**Required Tests / Verification for Tester Agent:** TEST-049, TEST-225, TEST-224, TEST-218, TEST-050, TEST-051
 
 ### TASK-018 — Users
 
@@ -1699,7 +1703,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
-- **Spec References:** DEC-04, DEC-25, DEC-27, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 
 **Files to Create / Modify**
 - docs/stage1-report.md
@@ -1715,13 +1719,15 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Acceptance Criteria**
 - [ ] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27).
+- [ ] TEST-192, 216 and 221, moved here from TASK-016, have passed on a real Windows PC. None of them may stay NOT TESTED (DEC-42).
 - [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
 - [ ] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal.
 
 **Edge Cases to Handle**
 - Test with two scaling settings, both themes, and both Windows versions.
+- Maximise the window on a second screen that is larger than the main one.
 
-**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
+**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-192, TEST-216, TEST-221, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
 
 ## Stage 2: Attendance, exams and certificates
 
