@@ -34,7 +34,7 @@
 ### RULE-24: Creating fees
 - When a student is enrolled, the app creates one `charge` for each due date in the class's fee plan for the year.
 - Skip heads the student has opted out of (TBL-28). Skip NEW_ONLY heads unless this is a new admission.
-- **Joining mid-year (Q-26, RULE-12):** the default is fees from the joining month onward, including that whole month. A ONCE fee is charged in full. A school can choose the full year instead.
+- **Joining mid-year (Q-26, RULE-12):** the default is fees from the joining month onward, including that whole month. A ONCE fee is charged in full. The term the student joins in is also charged in full, but not the terms that ended before (DEC-54). A school can choose the full year instead.
 - **Due date for a late joiner (DEC-32):** if a fee's due date in the plan is before the day the student joined, the fee is due on the joining day. So nobody is late, or fined, on their first day. Several months of one head can then share a due date. They are filled oldest month first.
 - **Fees start date (DEC-32):** after the rule above, a fee due before `fees.start_date` is not created. Previous dues already cover that time.
 - **Transport:** created from the student's stop, one for each month from the start date. The fee is the stop's monthly fee.

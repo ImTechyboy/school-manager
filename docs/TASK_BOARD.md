@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 236 tests, in 4 stages.
+**Size:** 79 tickets and 237 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 156 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 157 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -1005,7 +1005,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-024
 - **Objective:** Turn the fee plan into what each student owes.
-- **Spec References:** DEC-32, DEC-53, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
+- **Spec References:** DEC-32, DEC-53, DEC-54, RULE-24, RULE-26, REQ-36, REQ-37, TBL-28, TBL-30
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CreateChargesAction.cs, UpdateUnbilledCharges.cs, PreviousDuesAction.cs, OptOutAction.cs
@@ -1013,7 +1013,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Follow RULE-24 for new students, mid-year joiners, new-only fees, opt-outs and students who leave.
-2. Update only unbilled fees when a plan changes, in the same transaction as the plan, and follow DEC-53 for new amounts and streams. Do not start before the Product Owner has chosen what a student pays for a term that began before they joined.
+2. Update only unbilled fees when a plan changes, in the same transaction as the plan, and follow DEC-53 for new amounts and streams.
 3. Save previous dues as in RULE-26, and never create any other fee due before `fees.start_date`. If that setting is empty, refuse with "Finish setup first." and create nothing.
 4. For a late joiner, use the joining day when the plan's due date is earlier (RULE-24).
 5. Running it twice must not create anything twice.
@@ -1027,7 +1027,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Joining on the last day of a month, a plan with no amounts, and a class change during the year.
 
-**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069, TEST-236
+**Required Tests / Verification for Tester Agent:** TEST-067, TEST-068, TEST-208, TEST-069, TEST-236, TEST-237
 
 ### TASK-026 — Discounts
 
