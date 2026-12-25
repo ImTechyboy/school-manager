@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-53 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-55 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -591,8 +591,23 @@ Decided by the Senior Developer, 25 December 2026, answering the Junior Develope
 - **Sibling discount:** two percentages, for the 2nd child, and for the 3rd child and later. The choice for when the older child leaves (`fees.sibling_leaves`) is on the same tab.
 - **Accountant:** opens Settings and sees only the Fees section, without being able to change it. No other role gains anything.
 - **New tab "Other rules" in UI-20:** three settings had no page after setup: the mid-year joiner choice, the accountant's limit and the bounce charge. TASK-022 builds the tab.
-- Still to be chosen by the Product Owner before TASK-025: what a student pays for a term that began before they joined.
+- What a student pays for a term that began before they joined is DEC-54.
 - There are now 236 tests, with TEST-234 to TEST-236.
+
+### DEC-54: Joining in the middle of a term
+Chosen by the Product Owner, 25 December 2026.
+
+- With the setting "from the joining month", a student pays the **full fee for the term they join in**, and every later term. Terms that ended before they joined are not charged.
+- That term's fee is due on the joining day if its own due date has passed (DEC-32).
+- Example: terms start in April, August and December. A child who joins on 15 May pays the April term in full, due 15 May.
+- TASK-025 builds this, with TEST-237. There are now 237 tests.
+
+### DEC-55: Notes on the backup page (PR 29)
+Decided by the Senior Developer, 25 December 2026, answering the Junior Developer's hand-over note.
+
+- **A failed USB copy** shows its message on the Backup page, and does not turn Home red. The red message on Home is only for a daily backup or **Back up now** that failed. A failed copy never counts as the last USB copy, so the USB reminder still comes on time.
+- The other six readings in that hand-over note are accepted too.
+- PR 29 does not change. There are still 237 tests.
 
 ## Fee rules requested in the Batch 2 review
 
