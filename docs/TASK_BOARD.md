@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 208 tests, in 4 stages.
+**Size:** 79 tickets and 211 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 128 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 131 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -69,7 +69,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Done (DEC-27) |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Done |
-| TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | In review |
+| TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | Done |
 | TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
@@ -535,7 +535,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-003, TASK-011
 - **Objective:** Make locked backups that are proved good, and restore them without risking current data.
-- **Spec References:** DEC-17, DEC-18, DEC-31, DEC-33, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6, SCHEMA.md section 12
+- **Spec References:** DEC-17, DEC-18, DEC-31, DEC-33, DEC-34, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6, SCHEMA.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Data/Backup/BackupWriter.cs, BackupReader.cs, BackupFile.cs
@@ -545,6 +545,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - tests/SchoolManager.Data.Tests/Samples/Keys/v1/, KeyCompatibilityTests.cs
 - tests/SchoolManager.Application.Tests/RolePermissionsTests.cs
 - src/SchoolManager.Application/Security/RolePermissions.cs (comments only)
+- src/SchoolManager.Application/Common/ISettings.cs
+- src/SchoolManager.Data/Repositories/AuditRepository.cs
+- tests/SchoolManager.Data.Tests/SavingQaTests.cs
 
 **Detailed Implementation Instructions**
 1. Write the `.smbackup` file exactly as described in ARCHITECTURE.md section 6, using `VACUUM INTO`.
@@ -557,6 +560,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 8. Make the real PRE_UPDATE backup for `MigrationRunner`, and switch links off only while upgrading, as in SCHEMA.md section 12, step 7 (DEC-31).
 9. Add the QA Tester's two tests for BUG-049 from the comment on PR 14 to `MigrationTests.cs`.
 10. In `RolePermissionsTests.cs`, remove `AddedForPrincipal` and the loop that uses it. In `RolePermissions.cs`, remove the two comments that say the table differs. The table now matches the code (DEC-33).
+11. Do these before the first backup action (DEC-34). Use the QA Tester's wider rule in `ActionsWithoutPermission` (BUG-050). In `IsSecret`, remove every name with the word key, code or passcode, except the four safe names in RULE-42 (BUG-051).
+12. Add the QA Tester's `SavingQaTests.cs` from the comment on PR 15 (BUG-051, BUG-052). Refuse paise in the four `fees.` amounts of `ISettings.cs`, and test `Settings` against the table in BUSINESS_RULES.md section 12.
 
 **DO NOT Touch / Out of Scope**
 - No screens and no timer. No real `0002` script.
@@ -569,7 +574,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - USB removed halfway, disk full, read-only USB, wrong password, damaged file, a file from a newer version, a file from another school (warn with its name).
 
-**Required Tests / Verification for Tester Agent:** TEST-037, TEST-038, TEST-039, TEST-040, TEST-207, TEST-199
+**Required Tests / Verification for Tester Agent:** TEST-037, TEST-038, TEST-039, TEST-040, TEST-207, TEST-199, TEST-209, TEST-210, TEST-211
 
 ### TASK-013 — Backup timing and start-up checks
 
@@ -1529,7 +1534,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Build UI-44 with plain names for actions, and old and new values side by side.
-2. Add the full history check, which runs in the background.
+2. Add the full history check, which runs in the background. Read with an ordinary read transaction, not `UnitOfWork`, so that others can save while it runs (DEC-34).
 
 **DO NOT Touch / Out of Scope**
 - No editing or deleting.

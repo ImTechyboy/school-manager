@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-33
+**Last updated:** 25 December 2026, with DEC-34
 
 ## Confirmed answers: Batch 1
 
@@ -375,6 +375,16 @@ Decided by the Product Owner, 24 December 2026.
 - **A limit to know about:** the history check cannot see rows removed from the very end. Removing them needs the key to the locked data, so this is accepted.
 - PR 15 needs no code change. The two lines in the test that add these permissions are no longer needed, and TASK-012 removes them.
 - There are still 208 tests.
+
+### DEC-34: QA follow-ups from TASK-011
+25 December 2026. Decided by the Senior Developer, answering the QA Tester's verdict on PR 15.
+- **Fee settings refuse paise.** Fees are always whole rupees (RULE-13), so a bounce charge of ₹100.50 could be saved as a setting but never charged. This covers the fine amount, the highest fine, the accountant's limit and the bounce charge.
+- **BUG-050:** the test for forgotten permissions uses the QA Tester's wider rule. One action stays one class, even when a file holds several.
+- **BUG-051:** names with the word key, code or passcode are removed from the history, except four safe names. A name we forgot is then hidden, not saved forever.
+- **BUG-052:** the missing tests are added.
+- All four are done first in TASK-012, with TEST-209 to TEST-211. That ticket writes the first real actions.
+- **The full history check** must not stop others from saving while it runs. It only reads, so it does not use `BEGIN IMMEDIATE`. TASK-046 does this.
+- There are now 211 tests.
 
 ## Fee rules requested in the Batch 2 review
 

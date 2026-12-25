@@ -312,7 +312,7 @@ Setup prints one sheet with two codes. **[NEW]**
 ### RULE-42: History
 - Logins, permission changes, settings, money, marks, attendance corrections, certificates, backups and overrides are all recorded.
 - Each row includes the fingerprint (hash) of the row before it. A check in Backup shows if any row was changed, or removed from the middle. It cannot show rows removed from the very end (DEC-33).
-- Passwords, PINs, codes and keys are never written to the history or to logs.
+- Passwords, PINs, codes and keys are never written to the history or to logs. Any value whose name has the word key, code or passcode is removed. Only `key` alone (a setting's name), `udise_code`, `adapter_code` and `sort_key` are kept (DEC-34).
 
 ### RULE-19: Installing, updating and removing
 - Every update makes and checks a backup first.
@@ -377,7 +377,7 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `print.receipt_layout` | A4 | Any | A4 or THERMAL. Saved for each PC, not in the database |
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
 
-**Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. Weekly off days are 1 to 7, at least one, with no repeats.
+**Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
 
 ## 13. Defaults
 

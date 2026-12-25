@@ -1,15 +1,15 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 208 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 211 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
 
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
-| Auto | 57 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 89 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Auto | 59 | Checks one calculation or rule by itself | Anywhere, on every build |
+| Data | 90 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 39 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 6 | Needs a person, a printer or a machine | By hand |
@@ -175,6 +175,9 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-040 | TASK-012 | Data | Restore with the password, and with the Recovery Key | Both work |
 | TEST-207 | TASK-012 | Data | With a made-up second script, rebuild `fee_head` and `charge` in a filled database. Then do it again with a broken link, and with an error halfway | The first keeps every row, index, view, trigger and link. The other two change nothing. Links are on again after all three |
 | TEST-199 | TASK-012 | Data | Open the fixed sample key copies in `Samples/Keys/v1/` with their made-up password and Recovery Key, and read the Windows copy with the test protector | All three give the expected made-up key, on every build |
+| TEST-209 | TASK-012 | Auto | Give the permission test a class `UserActions`, a static class `UserActions`, and a class `CollectFee` with a `RunAsync` method, all with no permission | All three are found |
+| TEST-210 | TASK-012 | Auto | Compare every setting and who may change it with BUSINESS_RULES.md section 12. Then try 0 backups to keep, and 10050 paise in each of the four `fees.` amounts | All match, and each wrong value is refused |
+| TEST-211 | TASK-012 | Data | Save history values named `WrappedKey`, `KeyHex`, `NewCode`, `OneTimeCode` and `passcode`, and the four safe names in RULE-42 | Only the four safe names are kept |
 | TEST-041 | TASK-013 | Auto | Move a test clock through 40 days | The right 14 daily and monthly files remain |
 | TEST-042 | TASK-013 | Auto | Start with a clock earlier than the last receipt | The warning appears and fee collection waits |
 | TEST-043 | TASK-014 | Windows | Compare Gallery pictures in Light and Dark with the approved ones in `docs/approved/task-014/` | They match |

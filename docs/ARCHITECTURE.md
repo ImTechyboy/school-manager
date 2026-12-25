@@ -139,7 +139,7 @@ SchoolManager/
 ## 4. How code is written
 
 - **MVVM** (a pattern that keeps each screen's look apart from its logic): the View has no logic, and the ViewModel never touches the database.
-- **One action, one class.** For example, `CollectFeeAction` has a request, a result and one `RunAsync` method. It checks permission first, then the rules, then saves.
+- **One action, one class.** For example, `CollectFeeAction` has a request, a result and one `RunAsync` method. It checks permission first, then the rules, then saves. A file such as `UserActions.cs` may hold several of these classes, but there is no one class called `UserActions` (DEC-34).
 - **Results, not exceptions,** for things that can be expected, such as a wrong amount. `Result<T>` holds a value or an `AppError` with a plain message.
 - **Money is its own type.** `Money` wraps a `long` of paise. It has no conversion to or from `double`.
 - **Time comes from `IClock`,** so tests can choose the date.
