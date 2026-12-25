@@ -3,12 +3,13 @@ using Dapper;
 using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
 using SchoolManager.Data.Connection;
 
 namespace SchoolManager.Data.Backup;
 
 /// <summary>What the start-up checks and the backup timing need from the school's data.</summary>
-public sealed class DailyData(DbConnectionFactory database, BackupReader reader, IClock clock) : IDailyData
+public sealed class DailyData(DbConnectionFactory database, BackupReader reader, IClock clock) : IDailyData, IClockStore
 {
     private const string FullCheck = "FULL_CHECK";
 
@@ -71,18 +72,61 @@ public sealed class DailyData(DbConnectionFactory database, BackupReader reader,
             unit.Settings.Get(Settings.BackupKeepDaily),
             unit.Settings.Get(Settings.BackupKeepMonthly),
             unit.Settings.Get(Settings.UsbReminderDays),
-            Time("""
-                SELECT max(at) FROM (
-                    SELECT max(at) AS at FROM audit_log
-                    UNION ALL SELECT max(created_at) FROM receipt
-                    UNION ALL SELECT max(at) FROM backup_log);
-                """),
+            LastRecordAt(unit, everyReceipt: true),
             Time($"{Worked} <> 'RESTORE' ORDER BY id DESC LIMIT 1;"),
             Time($"{Worked} <> 'RESTORE' ORDER BY id LIMIT 1;"),
             Time($"{Worked} = 'USB' ORDER BY id DESC LIMIT 1;"),
             Time($"SELECT at FROM backup_log WHERE succeeded = 1 AND {Daily} ORDER BY id DESC LIMIT 1;"),
             Parse(attempt.At),
             attempt.At is not null && attempt.Succeeded == 0));
+    });
+
+    /// <summary>
+    /// When the newest history row, receipt or backup was saved (RULE-23). After the principal confirmed the
+    /// date, records saved before that do not count. The row of the confirmation itself does.
+    /// </summary>
+    /// <param name="everyReceipt">
+    /// False looks only at the last receipt. Receipts have no index by time, so reading them all takes seconds in
+    /// an old school, and every payment asks this. Each receipt has a history row of the same time, so the answer
+    /// is the same.
+    /// </param>
+    internal static DateTimeOffset? LastRecordAt(UnitOfWork unit, bool everyReceipt = false) => Parse(unit.Connection.ExecuteScalar<string?>(
+        $"""
+        WITH confirmed AS (
+            SELECT id, json_extract(new_json, '$.lastReceiptId') AS receipt, json_extract(new_json, '$.lastBackupId') AS backup
+            FROM audit_log WHERE entity = 'clock' ORDER BY id DESC LIMIT 1)
+        SELECT max(at) FROM (
+            SELECT (SELECT at FROM audit_log WHERE user_id = u.id AND id >= ifnull((SELECT id FROM confirmed), 0)
+                ORDER BY at DESC LIMIT 1) AS at FROM app_user u
+            UNION ALL SELECT max(created_at) FROM receipt WHERE id > ifnull((SELECT receipt FROM confirmed), 0)
+                {(everyReceipt ? "" : "AND id = (SELECT max(id) FROM receipt)")}
+            UNION ALL SELECT max(at) FROM backup_log WHERE id > ifnull((SELECT backup FROM confirmed), 0));
+        """,
+        transaction: unit.Transaction));
+
+    public Result<bool> ConfirmClock(CurrentUser user) => DatabaseGuard.Run(() =>
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        using var unit = new UnitOfWork(database, clock);
+        var last = LastRecordAt(unit, everyReceipt: true);
+
+        if (!StartupCheck.IsClockWrong(last, clock.UtcNow))
+        {
+            return Result.Success(false);
+        }
+
+        long Newest(string table) => unit.Connection.ExecuteScalar<long>(
+            $"SELECT ifnull(max(id), 0) FROM {table};", transaction: unit.Transaction);
+
+        // Times cannot tell which records came before the confirmation, so their numbers do.
+        unit.History.Add(user, new HistoryEntry("CONFIRM", "clock", NewValues: new
+        {
+            lastRecordAt = last,
+            lastReceiptId = Newest("receipt"),
+            lastBackupId = Newest("backup_log"),
+        }));
+        unit.Commit();
+        return Result.Success(true);
     });
 
     // The history keeps when the last full check passed. It only reads the data, so nobody waits.
