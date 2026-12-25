@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 223 tests, in 4 stages.
+**Size:** 79 tickets and 224 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 143 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 144 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -74,7 +74,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | Done |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
-| TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
+| TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Doing |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
@@ -678,7 +678,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-015, TASK-013
 - **Objective:** Build the frame around every screen.
-- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, DEC-38, DEC-39, DEC-40, UI-47, UI_GUIDE.md section 2, REQ-74
+- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, DEC-38, DEC-39, DEC-40, DEC-41, UI-47, UI_GUIDE.md section 2, REQ-74
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
@@ -696,17 +696,18 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Part 1: fix BUG-059, BUG-061, BUG-063 and BUG-065 with their tests, as in the QA Tester's first comment on PR 17. Add sorting by keyboard, as in UI_GUIDE.md section 8 (DEC-38).
 3. Part 1: add `DailyDataQaTests.cs` from the QA Tester's comment on PR 19 (BUG-069).
 4. Part 1: give `StartState` separate results for missing data, damaged data and any other data problem, with the test from BUG-071.
-5. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
-6. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window is 1080 x 560 (DEC-20).
-7. Below 1200 units wide, the menu button opens the sidebar over the page, as in UI_GUIDE.md section 2 (DEC-21, BUG-022).
-8. Take the free area from the screen the window opens on, not the main screen (BUG-023). Do not copy this part from the Stage 0 sample.
-9. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
-10. Allow one running copy on the whole PC, also across Windows users. A second start by the same Windows user brings the first to the front. For another Windows user, show the message from ARCHITECTURE.md section 6 and close (DEC-36).
-11. On start, take that lock first, then run `StartupCheck` from TASK-013, and show its messages before any page.
-12. Catch every unexpected error, log it with a short number, and show UI-47.
-13. Set up Serilog as in ARCHITECTURE.md section 4.
-14. Call `BackupSchedule.RunIfDue` in the background after the start, every few minutes while open, and before closing, one call at a time. When closing, follow DEC-39. Run the weekly check in the background after the start.
-15. Before changing page, ask "Leave without saving?" if a drawer or form has unsaved work (DEC-38).
+5. Add `DataNotUnlocked` to `StartState`, for data that cannot be unlocked, with a test that changes one byte at position 3,000 of `school.db` (BUG-070, DEC-41). Until TASK-017 builds its box, show only the message.
+6. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
+7. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window is 1080 x 560 (DEC-20).
+8. Below 1200 units wide, the menu button opens the sidebar over the page, as in UI_GUIDE.md section 2 (DEC-21, BUG-022).
+9. Take the free area from the screen the window opens on, not the main screen (BUG-023). Do not copy this part from the Stage 0 sample.
+10. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
+11. Allow one running copy on the whole PC, also across Windows users. A second start by the same Windows user brings the first to the front. For another Windows user, show the message from ARCHITECTURE.md section 6 and close (DEC-36).
+12. On start, take that lock first, then run `StartupCheck` from TASK-013, and show its messages before any page.
+13. Catch every unexpected error, log it with a short number, and show UI-47.
+14. Set up Serilog as in ARCHITECTURE.md section 4.
+15. Call `BackupSchedule.RunIfDue` in the background after the start, every few minutes while open, and before closing, one call at a time. When closing, follow DEC-39. Run the weekly check in the background after the start.
+16. Before changing page, ask "Leave without saving?" if a drawer or form has unsaved work (DEC-38).
 
 **DO NOT Touch / Out of Scope**
 - No login yet. Use a test user.
@@ -726,19 +727,22 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-016
 - **Objective:** Let staff log in safely and lock the screen.
-- **Spec References:** DEC-37, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
+- **Spec References:** DEC-37, DEC-41, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/LoginService.cs, PasswordHasher.cs, SessionLock.cs, RecoveryCodeService.cs
 - src/SchoolManager.Desktop/Screens/UI01_Login, UI02_Lock, UI04_Forgot
+- src/SchoolManager.Application/Security/UnlockData.cs
+- src/SchoolManager.Data/Keys/ (only what `UnlockData` needs)
 
 **Detailed Implementation Instructions**
 1. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
-2. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
-3. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37). A test proves that a switched-off principal is refused there (DEC-38).
-4. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
-5. The reset code works once. Then a new one is made and printed.
-6. First login asks for a new password and a PIN.
+2. Before login, build the "Unlock this PC" box of UI-01. It opens when the Windows key copy is missing or damaged, or the start result is `DataNotUnlocked`. Follow the four cases of DEC-41. TASK-047 adds the restore button, so give it a clear result for cases 3 and 4.
+3. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
+4. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37). A test proves that a switched-off principal is refused there (DEC-38).
+5. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
+6. The reset code works once. Then a new one is made and printed.
+7. First login asks for a new password and a PIN.
 
 **DO NOT Touch / Out of Scope**
 - No user list page.
@@ -750,7 +754,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - The last active principal, a switched-off user, Caps Lock on (show a hint), and a clock change during a wait.
 
-**Required Tests / Verification for Tester Agent:** TEST-049, TEST-218, TEST-050, TEST-051
+**Required Tests / Verification for Tester Agent:** TEST-049, TEST-224, TEST-218, TEST-050, TEST-051
 
 ### TASK-018 — Users
 
@@ -1583,7 +1587,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-013, TASK-017
 - **Objective:** Let the principal or admin back up, copy to USB and restore.
-- **Spec References:** UI-41, REQ-64, REQ-65, REQ-66, RULE-21, RULE-41, DEC-11, DEC-36, DEC-37
+- **Spec References:** UI-41, REQ-64, REQ-65, REQ-66, RULE-21, RULE-41, DEC-11, DEC-36, DEC-37, DEC-40, DEC-41
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI41_Backup, UI03_Setup (step 1 only)
@@ -1593,7 +1597,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build UI-41 with progress, plain messages and the Windows password reminder.
 2. List USB drives by name, and check the free space first.
 3. Restore and New Recovery Key are for the Principal only.
-4. Offer the same restore steps before login, on step 1 of setup and on the damaged-data message. Allow it only if there is no data or the data is damaged, and check that again just before restoring (DEC-36). Use the `StartState` results from TASK-016, never the words of a message (DEC-40).
+4. Offer the same restore steps before login, on step 1 of setup and on the damaged-data message. Allow it only if there is no data, the data is damaged, or the "Unlock this PC" box says so (DEC-41), and check that again just before restoring (DEC-36). Use the `StartState` results from TASK-016, never the words of a message (DEC-40).
 5. If a restore fails and cannot be undone, show its message with one button, **Close School Manager**, and save nothing more. After an ordinary failed restore, open the file again before another try. "Back up now" asks for a backup folder if none is set (DEC-37).
 
 **DO NOT Touch / Out of Scope**

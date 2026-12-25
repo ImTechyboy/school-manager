@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-40 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-41 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -449,6 +449,19 @@ Decided by the Product Owner, 24 December 2026.
 - **BUG-071:** the start report gets separate results for missing data, damaged data and any other data problem. A restore before login is offered only for the first two (DEC-36). Busy data or a read-only disk never offers it. TASK-016 builds this, and TASK-047 uses it.
 - **TASK-016 is done in two pull requests,** because it now holds six small bugs as well as the main window. Part 1 is the six bugs and sorting by keyboard. Part 2 is the window itself, and starts after part 1 is merged. The QA Tester checks each part, and the ticket is Done after part 2.
 - There are now 223 tests.
+
+### DEC-41: When the data cannot be unlocked at the start
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 20 (BUG-070).
+- **The problem:** damage to the first page of `school.db` looks exactly like a wrong key. Both say "This data could not be unlocked." The app must not offer a restore at once, because the data may be healthy and only this PC's saved key wrong. An older backup would then replace good, newer data.
+- **The decision:** yes, this can lead to a restore, but only after asking for the backup password or Recovery Key.
+  1. If the answer is wrong, the app says so and asks again. No restore is offered.
+  2. If it is right and the data opens, the data was healthy. The app saves a new key copy for this Windows user and goes on to login.
+  3. If it is right and the data still does not open, the data is damaged. The damaged message is shown, with **Restore a backup**.
+  4. If both `password.json` and `recovery.json` are missing or damaged, the answer cannot be checked. The restore is then offered too. It needs the password or Recovery Key of the backup itself.
+- In every case the old file is kept.
+- **A gap closed:** no ticket built the box where a new Windows user on the same PC enters the backup password. It is the same box.
+- **Who builds it:** TASK-016 part 2 adds a separate start result, `DataNotUnlocked`. TASK-017 builds the box. TASK-047 adds the restore. PR 20 does not wait for this.
+- There are now 224 tests.
 
 ## Fee rules requested in the Batch 2 review
 
