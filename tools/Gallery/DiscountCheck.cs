@@ -276,6 +276,11 @@ internal static class DiscountCheck
             ],
             Limit));
 
+        public Result<IReadOnlyList<GivenDiscount>> List(long studentId) => throw new NotSupportedException();
+
+        public Result<DiscountEnd> End(long discountId, bool cancel, string reason, CurrentUser user, bool save) =>
+            throw new NotSupportedException();
+
         public Result<DiscountResult> Give(NewDiscount discount, CurrentUser user, Approval? approval, bool save)
         {
             if (Problem is not null)

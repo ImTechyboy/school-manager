@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 241 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 243 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 110 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 112 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -235,6 +235,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-070 | TASK-026 | Auto | Fee 1,000 with 10% sibling and 20% manual | 720 |
 | TEST-071 | TASK-026 | Data | Give discounts up to the limit, then ₹1 more | The last one needs the principal |
 | TEST-072 | TASK-026 | Data | The older child leaves, with each setting | Kept to year end, or stopped from next month |
+| TEST-242 | TASK-026 | Data | Give a discount over a fully paid month, a billed unpaid month and later months. End it as an accountant. Do the same for another student and cancel it, as an accountant and then as the principal | Ending changes only the unbilled months. The accountant cannot cancel. The principal's cancel also changes the unpaid month, but not the paid one. The limit is free again for what was taken off |
 | TEST-073 | TASK-027 | Auto | Due 10 Dec, 5 days of grace, ₹10 a day, maximum ₹200, on 15, 16, 24 Dec and 28 Feb | 0, 10, 90, 200 |
 | TEST-074 | TASK-027 | Data | Pay the regular fees but not the fine, then wait 10 days | The fine does not grow |
 | TEST-075 | TASK-028 | Auto | Run the four worked examples in Modes A, B and C | The exact numbers in RULE-22 |
@@ -277,6 +278,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-109 | TASK-039 | Data | Add cash entries to a closed day | Refused until the principal reopens it |
 | TEST-110 | TASK-040 | Auto | Ask for a profile as each role | Fee details are missing for roles without access |
 | TEST-111 | TASK-040 | Data | Two people save the same student | The second sees "Someone else changed this" |
+| TEST-243 | TASK-040 | Data | On 15 September correct an admission date to 1 June. Mark the student as left on 5 September, then take them back on 6 September. For another student, change the class after September was billed, and do the same. A third one really leaves on 5 September after the same correction | The first two owe exactly the same fees and amounts as before. The third still owes June to August, and nothing later |
 | TEST-233 | TASK-041 | Data | Type a phone as `00` and 9 digits, and add a document whose file name has extra spaces and an invisible character | The phone is refused, and the file name is saved clean |
 | TEST-112 | TASK-041 | Windows | Admit with only the required fields | Saved with the right fees |
 | TEST-113 | TASK-041 | Windows | Admit a possible duplicate | The warning shows, and Continue anyway works |

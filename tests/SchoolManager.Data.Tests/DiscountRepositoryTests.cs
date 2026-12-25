@@ -133,6 +133,22 @@ public sealed class DiscountRepositoryTests : FeeTests
         Assert.Equal(Money.FromRupees(500), (await Form(student)).Limit.Used);
     }
 
+    // BUG-153
+    [Theory]
+    [InlineData("RECEPTION")]
+    [InlineData("ADMIN")]
+    public async Task What_an_accountant_gave_still_counts_after_a_change_of_role(string role)
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        Limit(500);
+        Assert.True((await Give(_accountant, student, null, 500, "2026-04-01", "2026-04-30")).Saved);
+        _pc.Execute($"UPDATE app_user SET role = '{role}', is_active = 0 WHERE id = {_accountant.Id};");
+
+        Assert.Equal(Money.FromRupees(500), (await Form(student)).Limit.Used);
+        Assert.True((await Give(_second, student, null, 1, "2026-05-01", "2026-05-31")).NeedsPrincipal);
+    }
+
     [Fact]
     public async Task Removed_fines_count_towards_the_limit_and_reversed_rows_do_not()
     {
@@ -145,6 +161,13 @@ public sealed class DiscountRepositoryTests : FeeTests
 
         _pc.Execute("UPDATE charge_adjustment SET reversed_at = created_at, reversed_by = 1 WHERE charge_id <> 9000;");
         Assert.Equal(Money.FromRupees(90), (await Form(student)).Limit.Used);
+
+        // A fee without a school year of its own counts in the year in which it was given.
+        _pc.Execute("UPDATE charge SET enrolment_id = NULL WHERE id = 9000;");
+        Assert.Equal(Money.FromRupees(90), (await Form(student)).Limit.Used);
+        _pc.Execute("UPDATE charge_adjustment SET created_at = '2024-06-01T09:00:00Z' WHERE charge_id = 9000;");
+        _pc.Execute($"INSERT INTO academic_year (id, label, start_date, end_date, is_current, created_at, created_by) VALUES (90, '2024-25', '2024-04-01', '2025-03-31', 0, {By});");
+        Assert.Equal(Money.Zero, (await Form(student)).Limit.Used);
     }
 
     // TEST-072. The oldest leaves on 5 December, when December is not due yet.
@@ -209,6 +232,7 @@ public sealed class DiscountRepositoryTests : FeeTests
             Principal,
             new StudentChange(older, saved.RowVersion, saved.Student with { DateOfBirth = Date("2015-01-01") }, saved.Parents))).IsSuccess);
         Assert.Equal((12_000, (7 * 1000) + (5 * 900)), (Total(first), Total(older)));
+        Assert.Equal(2, Number("SELECT count(*) FROM audit_log WHERE entity = 'charge' AND reason = 'Discounts worked out again';"));
     }
 
     [Fact]
@@ -346,6 +370,155 @@ public sealed class DiscountRepositoryTests : FeeTests
         Assert.Equal(PrincipalApproval.NotPrincipal, (await action.RunAsync(_accountant, good, new Approval(_second, "x"))).Error?.Message);
     }
 
+    // TEST-242 (DEC-67): April is paid, May is billed and unpaid, and June to March are still to come.
+    [Fact]
+    public async Task Ending_keeps_billed_fees_and_cancelling_also_opens_the_unpaid_ones()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        Limit(1200);
+        var end = new EndDiscountAction(_discounts);
+        var cancel = new CancelDiscountAction(_discounts);
+        async Task<(long Student, long Discount)> Discounted()
+        {
+            On("2026-04-01");
+            var student = await Admit("2026-04-01");
+            Assert.True((await Give(_accountant, student, 1000, null, "2026-04-01", "2027-03-31")).Saved);
+            Pay(student, "2026-04-10", 900);
+            On("2026-05-20");
+            return (student, (await List(student)).Single().Id);
+        }
+
+        var (ended, first) = await Discounted();
+        var preview = (await end.PreviewAsync(_accountant, first)).Value;
+        Assert.Equal((false, 10, Money.FromRupees(9900), Money.FromRupees(10_900)),
+            (preview.Saved, preview.Fees.Count, preview.OwesBefore, preview.OwesAfter));
+        Assert.Equal((10_800, true), (Total(ended), (await List(ended)).Single().CanEnd));
+        Assert.Equal(AddDiscountAction.NoReason, (await end.RunAsync(_accountant, first, " ")).Error?.Message);
+
+        Assert.True((await end.RunAsync(_accountant, first, "Job found")).Value.Saved);
+        Assert.Equal((900, 900, 1000), (Due(ended, "2026-04-10"), Due(ended, "2026-05-10"), Due(ended, "2026-06-10")));
+        Assert.Equal(Money.FromRupees(200), (await Form(ended)).Limit.Used);
+        var line = (await List(ended)).Single();
+        Assert.Equal((true, true, Money.FromRupees(200), "Scholarship"), (line.IsEnded, line.CanCancel, line.TakenOff, line.Reason));
+        Assert.Equal("This discount has already ended.", (await end.RunAsync(_accountant, first, "x")).Error?.Message);
+
+        // It stays ended when the fees are looked at again.
+        Assert.Equal(new FeesMade(0, 0), await Create(null));
+        Assert.Equal(11_800, Total(ended));
+
+        var (mistake, second) = await Discounted();
+        Assert.False((await cancel.PreviewAsync(_accountant, second)).IsSuccess);
+        Assert.Equal(AppErrorKind.Permission, (await cancel.RunAsync(_accountant, second, "Wrong child")).Error?.Kind);
+        Assert.Equal(10_800, Total(mistake));
+
+        var done = (await cancel.RunAsync(Principal, second, "Wrong child")).Value;
+        Assert.Equal((11, Money.FromRupees(11_000)), (done.Fees.Count, done.OwesAfter));
+        Assert.Equal((900, 1000, 1000), (Due(mistake, "2026-04-10"), Due(mistake, "2026-05-10"), Due(mistake, "2026-06-10")));
+        Assert.Equal(Money.FromRupees(100), (await Form(mistake)).Limit.Used);
+        Assert.Equal((true, false), ((await List(mistake)).Single().IsEnded, (await List(mistake)).Single().CanCancel));
+        Assert.Equal(
+            "Every fee with this discount is already paid, so it cannot be cancelled.",
+            (await cancel.RunAsync(Principal, second, "Again")).Error?.Message);
+        Assert.Equal("This discount was not found.", (await cancel.RunAsync(Principal, 999, "x")).Error?.Message);
+        Assert.Equal(1, Number($"SELECT count(*) FROM audit_log WHERE entity = 'concession' AND entity_id = {second} AND reason = 'Wrong child';"));
+
+        // An ended discount that is still on a billed fee can be cancelled afterwards.
+        Assert.True((await cancel.RunAsync(Principal, first, "Never agreed")).Value.Saved);
+        Assert.Equal(1000, Due(ended, "2026-05-10"));
+    }
+
+    // DEC-68: ₹300 of ₹1,000 is paid in April, and May is paid off at the lower price.
+    [Fact]
+    public async Task A_mistake_on_a_part_paid_fee_is_put_right_but_a_fee_paid_off_since_stays_closed()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        Pay(student, "2026-04-10", 300);
+        On("2026-04-15");
+        await Give(Principal, student, 10_000, null, "2026-04-01", "2026-04-30");
+        await Give(Principal, student, 1000, null, "2026-05-01", "2026-05-31");
+        On("2026-04-16");
+        Pay(student, "2026-05-10", 900);
+        Assert.Equal((300, 900), (Due(student, "2026-04-10"), Due(student, "2026-05-10")));
+        var given = await List(student);
+        Assert.Equal([false, true], given.Select(one => one.CanCancel));
+
+        var cancel = new CancelDiscountAction(_discounts);
+        Assert.Equal(
+            "Every fee with this discount is already paid, so it cannot be cancelled.",
+            (await cancel.RunAsync(Principal, given[0].Id, "Mistake")).Error?.Message);
+        var done = (await cancel.RunAsync(Principal, given[1].Id, "Mistake")).Value;
+
+        Assert.Equal(Money.FromRupees(700), done.OwesAfter - done.OwesBefore);
+        Assert.Equal((1000, 900), (Due(student, "2026-04-10"), Due(student, "2026-05-10")));
+    }
+
+    [Fact]
+    public async Task Cancelling_takes_away_only_that_discount_and_works_the_gst_out()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        await Rate(1800, 0);
+        await Siblings(1000, 0);
+        var (_, student, _) = await Children();
+        await Give(Principal, student, 10_000, null, "2026-04-01", "2026-04-30");
+        var mistake = (await List(student)).Single().Id;
+        await Give(Principal, student, null, 100, "2026-05-01", "2026-05-31");
+        await Give(Principal, student, 5000, null, "2026-05-01", "2026-05-31");
+        var hundred = (await List(student)).Single(one => one.Amount is not null).Id;
+        On("2026-05-20");
+        Assert.Equal((0, 472), (Due(student, "2026-04-10"), Due(student, "2026-05-10")));
+
+        // A 100% discount left nothing to pay, but nobody paid, so it can be cancelled: 900 and 18% GST.
+        var cancel = new CancelDiscountAction(_discounts);
+        Assert.True((await cancel.RunAsync(Principal, mistake, "Mistake")).Value.Saved);
+        Assert.Equal(1062, Due(student, "2026-04-10"));
+
+        // The other discount of May keeps its ₹400: 900 - 400 = 500 and GST.
+        Assert.True((await cancel.RunAsync(Principal, hundred, "Mistake")).Value.Saved);
+        Assert.Equal(590, Due(student, "2026-05-10"));
+    }
+
+    // BUG-155
+    [Fact]
+    public async Task Previous_dues_get_no_sibling_discount_and_keep_a_manual_one_in_a_later_year()
+    {
+        _pc.Execute("UPDATE fee_head SET sibling_discount_applies = 1 WHERE kind = 'PREVIOUS_DUES';");
+        await Siblings(1000, 1000);
+        var (_, student, _) = await Children();
+        await Dues(student, 5000);
+        await Dues(student, 4000);
+        Assert.Equal(4000, Total(student));
+        var type = (await Form(student)).Types.Single();
+        var month = type.Fees.Single().Month;
+        Assert.True((await new AddDiscountAction(_discounts).RunAsync(
+            Principal, new NewDiscount(student, type.Id, 1000, null, month, month, "Old case"))).Value.Saved);
+
+        _pc.Execute("UPDATE academic_year SET is_current = 0;");
+        _pc.Execute($"INSERT INTO academic_year (id, label, start_date, end_date, is_current, created_at, created_by) VALUES (90, '2027-28', '2027-04-01', '2028-03-31', 1, {By});");
+        On("2027-04-15");
+        await Dues(student, 3000);
+        Assert.Equal(2700, Total(student));
+    }
+
+    [Fact]
+    public async Task An_ended_discount_stays_on_corrected_previous_dues()
+    {
+        var student = await Admit("2026-04-01");
+        await Dues(student, 5000);
+        var type = (await Form(student)).Types.Single();
+        var month = type.Fees.Single().Month;
+        Assert.True((await new AddDiscountAction(_discounts).RunAsync(
+            Principal, new NewDiscount(student, type.Id, 1000, null, month, month, "Old case"))).Value.Saved);
+        var discount = (await List(student)).Single().Id;
+
+        Assert.Empty((await new EndDiscountAction(_discounts).RunAsync(_accountant, discount, "Over")).Value.Fees);
+        await Dues(student, 3000);
+        Assert.Equal(2700, Total(student));
+        Assert.True((await new CancelDiscountAction(_discounts).RunAsync(Principal, discount, "Wrong")).Value.Saved);
+        await Dues(student, 4000);
+        Assert.Equal(4000, Total(student));
+    }
+
     [Theory]
     [InlineData(Role.Principal, true)]
     [InlineData(Role.Accountant, true)]
@@ -363,6 +536,11 @@ public sealed class DiscountRepositoryTests : FeeTests
 
         Assert.Equal(allowed, given.IsSuccess);
         Assert.Equal(allowed, (await new ReadDiscountFormAction(_discounts).RunAsync(user, student)).IsSuccess);
+        var list = await new ReadDiscountsAction(_discounts).RunAsync(user, student);
+        Assert.Equal(allowed, list.IsSuccess);
+        var id = allowed ? list.Value.Single().Id : 1;
+        Assert.Equal(role == Role.Principal, (await new CancelDiscountAction(_discounts).PreviewAsync(user, id)).IsSuccess);
+        Assert.Equal(allowed, (await new EndDiscountAction(_discounts).RunAsync(user, id, "Over")).IsSuccess);
     }
 
     // The oldest, the 2nd and the 3rd child, all in Class 1 from April.
@@ -395,6 +573,9 @@ public sealed class DiscountRepositoryTests : FeeTests
 
     private async Task<DiscountForm> Form(long student) =>
         (await new ReadDiscountFormAction(_discounts).RunAsync(Principal, student)).Value;
+
+    private async Task<IReadOnlyList<GivenDiscount>> List(long student) =>
+        (await new ReadDiscountsAction(_discounts).RunAsync(_accountant, student)).Value;
 
     private Task<Result<DiscountResult>> TryGive(
         CurrentUser user, long student, int? percent, long? rupees, string from, string to, string type = "Tuition", Approval? approval = null) =>

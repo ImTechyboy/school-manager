@@ -126,7 +126,7 @@ public abstract class FeeTests : IDisposable
             $$"""
             INSERT INTO receipt (id, receipt_no, financial_year_id, academic_year_id, student_id, receipt_date, total_paise,
                 balance_after_paise, mode, split_mode, status, print_snapshot_json, request_id, created_at, created_by)
-            VALUES ({{id}}, 'R{{id}}', 1, 1, {{student}}, '2026-04-02', {{rupees * 100}}, 0, 'CASH', 'A', 'VALID', '{}', 'r-{{id}}', {{By}});
+            VALUES ({{id}}, 'R{{id}}', 1, 1, {{student}}, '2026-04-02', {{rupees * 100}}, 0, 'CASH', 'A', 'VALID', '{}', 'r-{{id}}', '{{_clock.UtcNow.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}}', 1);
             """);
         _pc.Execute(
             $"""

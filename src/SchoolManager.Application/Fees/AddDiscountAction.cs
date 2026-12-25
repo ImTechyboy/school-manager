@@ -46,6 +46,13 @@ public interface IDiscountStore
 
     /// <param name="save">False only works it out.</param>
     Result<DiscountResult> Give(NewDiscount discount, CurrentUser user, Approval? approval, bool save);
+
+    /// <summary>Every manual discount of the student, the newest first.</summary>
+    Result<IReadOnlyList<GivenDiscount>> List(long studentId);
+
+    /// <param name="cancel">Also takes it off billed fees that were not paid off since.</param>
+    /// <param name="save">False only works it out.</param>
+    Result<DiscountEnd> End(long discountId, bool cancel, string reason, CurrentUser user, bool save);
 }
 
 /// <summary>The student's open fees and the limit, for the drawer of UI-19.</summary>

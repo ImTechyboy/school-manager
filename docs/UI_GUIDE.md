@@ -302,7 +302,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Who:** all roles, limited by role. **Pattern:** full page with tabs.
 - **Tabs:** Details, Fees (P, AC), Attendance, Results, Documents, Certificates, History (P, AD).
 - **Fees tab:** every due with its status, all receipts, discounts, and **Collect fee**, **Add discount**, **Opt out of a fee** and **Undo opt-out** (both P only, DEC-61).
-- **Edits** open in the drawer. **Buttons:** **Edit**, **Change section**, **Mark as left** (asks for a date and reason, and shows unpaid fees).
+- **Edits** open in the drawer. **Buttons:** **Edit**, **Change section**, **Mark as left** (asks for a date and reason, and shows unpaid fees), and **Take back** for a student who left this school year (P, AD, DEC-68).
 
 #### UI-12 New admission
 - **Who:** P, AD, AM. **Pattern:** Work page, four cards on one scrolling page.
@@ -392,6 +392,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Who:** P and AC. **Pattern:** Drawer from the student's Fees tab.
 - **Fields:** fee type, percentage or rupees, from month, to month, reason. It shows the new amount and "₹1,500 of ₹2,000 limit used".
 - **Over the limit:** the principal's approval box opens.
+- **On the Fees tab,** each discount has **End discount** (P, AC) and **Cancel discount** (P). Both ask for a reason and show what the student will owe (DEC-67).
 
 #### UI-20 Fee setup
 - **Who:** P edits, AC views. **Tabs:** Fee types (drag or use the arrows to set priority), Class amounts, Sibling discount, Late fine, Other rules.
