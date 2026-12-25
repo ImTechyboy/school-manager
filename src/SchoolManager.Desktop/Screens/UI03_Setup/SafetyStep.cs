@@ -180,6 +180,8 @@ public sealed class SafetyStep : SettingsSection
         if (_codes is { IsOnPaper: true } && _proving.Visibility != Visibility.Visible)
         {
             Prove(true);
+            // It can take the keyboard only once it is on the screen.
+            UpdateLayout();
             Wrong = _typed;
             return null;
         }

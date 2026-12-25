@@ -20,6 +20,7 @@ public sealed class FinishSetupCard : UserControl
         var card = FormParts.Card("Setup is not finished", inside);
         card.MaxWidth = 640;
         card.HorizontalAlignment = HorizontalAlignment.Left;
+        card.VerticalAlignment = VerticalAlignment.Top;
         card.Margin = new Thickness(0, 8, 0, 0);
         Content = card;
     }

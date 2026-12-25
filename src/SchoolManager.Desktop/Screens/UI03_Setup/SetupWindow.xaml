@@ -6,28 +6,28 @@
         WindowStartupLocation="CenterScreen" Background="{DynamicResource Background}" UseLayoutRounding="True">
     <Grid x:Name="Root" Background="{DynamicResource Background}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="176" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <Border Grid.RowSpan="2" Padding="24" BorderThickness="0,0,1,0"
+        <Border Grid.RowSpan="2" Padding="20,24" BorderThickness="0,0,1,0"
                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
             <StackPanel>
                 <TextBlock Style="{DynamicResource SectionTitle}" Text="Set up" Margin="0,0,0,16" />
                 <StackPanel x:Name="StepList" />
             </StackPanel>
         </Border>
-        <ScrollViewer x:Name="Scroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="24">
+        <ScrollViewer x:Name="Scroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="20,24">
             <StackPanel>
                 <TextBlock x:Name="Heading" Style="{DynamicResource PageTitle}" Margin="0,0,0,12" />
                 <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,12" />
                 <StackPanel x:Name="Body" />
             </StackPanel>
         </ScrollViewer>
-        <Border Grid.Row="1" Grid.Column="1" Padding="24,12" BorderThickness="0,1,0,0"
+        <Border Grid.Row="1" Grid.Column="1" Padding="20,12" BorderThickness="0,1,0,0"
                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
             <Grid>
                 <Grid.ColumnDefinitions>
