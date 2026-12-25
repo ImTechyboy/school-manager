@@ -112,20 +112,10 @@ public partial class UsersSection : UserControl, IUnsavedWork
     // While the drawer is open Ctrl+S is its Save. Otherwise the window presses the footer's button.
     private async void OnWindowKey(object sender, KeyEventArgs e)
     {
-        if (Keyboard.Modifiers != ModifierKeys.Control)
-        {
-            return;
-        }
-
-        if (e.Key == Key.S && Side.IsOpen && Save.IsVisible && Save.IsEnabled)
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S && Side.IsOpen && Save.IsVisible && Save.IsEnabled)
         {
             e.Handled = true;
             await SaveAsync();
-        }
-        else if (e.Key == Key.N && AddButton.IsEnabled)
-        {
-            e.Handled = true;
-            Open(null);
         }
     }
 

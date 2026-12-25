@@ -80,6 +80,35 @@ public sealed class AdmissionPreviewTests : FeeTests
     }
 
     [Fact]
+    public async Task The_typed_birth_date_decides_the_place_among_brothers_and_sisters()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        var form = _setup.ReadSiblingDiscount().Value;
+        Assert.True((await new SaveSiblingDiscountAction(_setup).RunAsync(
+            Principal, form with { SecondChild = 1000, LaterChildren = 2000 })).IsSuccess);
+        var sister = await Admit("2026-04-01", born: "2014-05-01");
+
+        var oldest = await Preview(new AdmissionPlan(11, Date("2026-04-01"), Date("2012-05-01"), [sister]));
+        var younger = await Preview(new AdmissionPlan(11, Date("2026-04-01"), Date("2016-05-01"), [sister]));
+
+        Assert.NotEmpty(oldest.Fees);
+        Assert.All(oldest.Fees, fee => Assert.Equal(Money.Zero, fee.SiblingDiscount));
+        Assert.All(younger.Fees, fee => Assert.Equal(Money.FromRupees(100), fee.SiblingDiscount));
+    }
+
+    [Fact]
+    public async Task A_class_without_fees_is_told_for_each_stream_by_itself()
+    {
+        _pc.Execute($"INSERT INTO stream (id, name, created_at, created_by) VALUES (91, 'Science Q', {By}), (92, 'Commerce Q', {By});");
+        _pc.Execute($"INSERT INTO class_section (id, academic_year_id, class_level_id, stream_id, name, created_at, created_by) VALUES (13, 1, 3, 91, 'Q', {By}), (14, 1, 3, 92, 'Q', {By});");
+        var science = Plan(3, "Tuition", 1000);
+        await Save(science with { Key = science.Key with { StreamId = 91 } });
+
+        Assert.True((await Preview(new AdmissionPlan(13, Date("2026-04-01"), null, []))).HasFeePlan);
+        Assert.False((await Preview(new AdmissionPlan(14, Date("2026-04-01"), null, []))).HasFeePlan);
+    }
+
+    [Fact]
     public async Task A_refusal_when_saving_is_told_before_saving()
     {
         var shown = await new PreviewAdmissionAction(_students).RunAsync(

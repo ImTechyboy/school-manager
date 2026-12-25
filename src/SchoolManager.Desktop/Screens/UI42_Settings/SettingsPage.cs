@@ -82,6 +82,13 @@ public sealed class SettingsPage : UserControl, IPageFooter
         _ => null,
     };
 
+    public Button? NewButton => _body.Content switch
+    {
+        IPageFooter own => own.NewButton,
+        UsersSection users => users.AddButton,
+        _ => null,
+    };
+
     public event EventHandler? MainButtonChanged;
 
     /// <summary>Asks before one form is left with changes not saved. False if the user stays.</summary>

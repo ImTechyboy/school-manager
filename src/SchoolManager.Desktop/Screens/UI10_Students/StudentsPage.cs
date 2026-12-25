@@ -57,6 +57,8 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         _ => List.AdmitButton,
     };
 
+    public Button? NewButton => Content == List ? List.AdmitButton : null;
+
     public event EventHandler? MainButtonChanged;
 
     // An admission can wait behind the profile of a possible duplicate.
