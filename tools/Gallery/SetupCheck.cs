@@ -51,6 +51,11 @@ internal static class SetupCheck
             problems.AddRange(Skipped(themes, pc, folder));
         }
 
+        using (var pc = new Pc())
+        {
+            problems.AddRange(Again(pc, folder));
+        }
+
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -190,6 +195,22 @@ internal static class SetupCheck
         if (!words.Contains(SafetyStep.BothLost) || !words.Contains(SafetyStep.WindowsPassword))
         {
             problems.Add("Step 5 does not show the Recovery Key warning and the Windows password reminder");
+        }
+
+        // BUG-169: shown a second time, it says that a sheet printed before is of no use.
+        if (words.Contains(SafetyStep.OldSheet))
+        {
+            problems.Add("Step 5 speaks of an old sheet the first time it is shown");
+        }
+
+        ShellCheck.Click(ShellCheck.Part<Button>(setup, "Back"));
+        Rest(setup);
+        Next(setup, SetupStep.Safety, problems);
+        step = setup.Forms.OfType<SafetyStep>().Single();
+
+        if (!SettingsCheck.Words(step).Contains(SafetyStep.OldSheet))
+        {
+            problems.Add("After Back, step 5 does not say that a sheet printed before is of no use");
         }
 
         var key = FeeSetupCheck.Named<TextBlock>(step, "RecoveryKey");
@@ -382,6 +403,65 @@ internal static class SetupCheck
         return problems;
     }
 
+    // TEST-250 (DEC-76): the login of an unfinished setup, when the password was forgotten.
+    private static List<string> Again(Pc pc, string folder)
+    {
+        var problems = new List<string>();
+        var parts = pc.UntilSafety();
+        var codes = new RecoveryCodeService(parts.Settings.Work, parts.Settings.Clock);
+        var plain = EntryWindow.ForLogin(parts.Login, codes, (_, _) => true);
+        LoginCheck.Show(plain);
+
+        if (((LoginView)plain.View!).OffersStartAgain)
+        {
+            problems.Add("Start setup again is offered where it may not be");
+        }
+
+        plain.Close();
+        var window = EntryWindow.ForLogin(parts.Login, codes, (_, _) => true, new StartSetupAgainAction(pc.Data).RunAsync);
+        LoginCheck.Show(window);
+        var view = (LoginView)window.View!;
+        window.UpdateLayout();
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "setup-start-again.png"));
+        problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"Start setup again: {problem}"));
+        var button = GalleryCheck.Elements(view).OfType<Button>().Single(part => part.Name == "StartAgain");
+
+        // "Keep them" changes nothing.
+        window.AskToStartAgain = () => false;
+        ShellCheck.Click(button);
+        ShellCheck.Pump();
+
+        if (!window.IsVisible || window.StartedAgain || pc.Data.IsNewPc())
+        {
+            problems.Add("Start setup again does not wait for the answer");
+        }
+
+        // A key copy that came meanwhile: refused, and the login stays.
+        var copy = Path.Combine(pc.Root, "keys", "password.json");
+        File.WriteAllText(copy, "{}");
+        window.AskToStartAgain = () => true;
+        button.Focus();
+        ShellCheck.Click(button);
+        SettingsCheck.Until(() => view.Trouble.Length > 0);
+
+        if (view.Trouble != StartSetupAgainAction.TooLate || !window.IsVisible || pc.Data.IsNewPc()
+            || System.Windows.Input.FocusManager.GetFocusedElement(window) != button)
+        {
+            problems.Add($"Start setup again is not refused after a key copy was saved: {view.Trouble}");
+        }
+
+        File.Delete(copy);
+        ShellCheck.Click(button);
+        SettingsCheck.Until(() => !window.IsVisible);
+
+        if (window.IsVisible || !window.StartedAgain || window.Session is not null || !pc.Data.IsNewPc())
+        {
+            problems.Add($"Start setup again does not remove the unfinished school: {view.Trouble}");
+        }
+
+        return problems;
+    }
+
     private static void Next(SetupWindow setup, SetupStep step, List<string> problems)
     {
         ShellCheck.Click(ShellCheck.Part<Button>(setup, "Next"));
@@ -490,8 +570,8 @@ internal static class SetupCheck
                 });
         }
 
-        /// <summary>Steps 1 to 5 without the screens.</summary>
-        public CurrentUser UntilClasses()
+        /// <summary>Steps 1 to 4 without the screens.</summary>
+        public SetupParts UntilSafety()
         {
             Must(new StartSchoolAction(Data, PublicKey).RunAsync(SchoolName, LicenceKey.Create(SchoolName, Signer)));
             var parts = Open()!;
@@ -500,6 +580,14 @@ internal static class SetupCheck
             Must(new SaveYearsAction(parts.Setup, clock).RunAsync(
                 Setup.FirstUser, new SchoolYears(4, new DateOnly(clock.Today.Year, clock.Today.Month, 1))));
             Must(new AddFirstPrincipalAction(work).RunAsync(Setup.FirstUser, "Test principal", "principal", Password, "2468"));
+            return parts;
+        }
+
+        /// <summary>Steps 1 to 5.</summary>
+        public CurrentUser UntilClasses()
+        {
+            var parts = UntilSafety();
+            var clock = parts.Settings.Clock;
             var user = parts.Login.LogIn("principal", Password).Value.User;
             var safety = new SaveSafetyAction(parts.Safety, parts.Keys, parts.Sheet, clock);
             var codes = safety.Make(user).Value;

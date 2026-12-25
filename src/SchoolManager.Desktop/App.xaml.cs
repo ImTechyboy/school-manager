@@ -149,7 +149,7 @@ public partial class App : System.Windows.Application
         if (session is null
             && new SetupStore(_data.Database!, clock).ReadProgress() is { IsSuccess: true, Value: { Next: not null } unfinished })
         {
-            if (unfinished.HasPrincipal && (session = LogIn(services)) is null)
+            if (unfinished.HasPrincipal && (session = LogInToSetup(services)) is null)
             {
                 Shutdown();
                 return;
@@ -390,12 +390,20 @@ public partial class App : System.Windows.Application
         return window;
     }
 
-    private Session? LogIn(Parts parts)
+    // A password forgotten before there is a reset code: the principal may begin at step 1 (DEC-76).
+    private Session? LogInToSetup(Parts parts)
+    {
+        var may = _data!.MayStartAgain();
+        return LogIn(parts, may is { IsSuccess: true, Value: true } ? new StartSetupAgainAction(_data).RunAsync : null);
+    }
+
+    private Session? LogIn(Parts parts, Func<Task<Result>>? startAgain = null)
     {
         parts.Themes.Apply(_login!.StartsDark() ? AppTheme.Dark : AppTheme.Light);
-        var entry = EntryWindow.ForLogin(_login, parts.Codes, PrintCode);
+        var entry = EntryWindow.ForLogin(_login, parts.Codes, PrintCode, startAgain);
         MainWindow = entry;
         entry.ShowDialog();
+        _startAgain |= entry.StartedAgain;
         return entry.Session;
     }
 
@@ -563,7 +571,7 @@ public partial class App : System.Windows.Application
             }
             catch (Exception error) when (error is Win32Exception or IOException)
             {
-                // The restore is complete. The user opens the app by hand.
+                // The restore, or the removal of an unfinished school, is complete. The user opens the app by hand.
                 _log?.Unexpected(error);
             }
         }

@@ -31,11 +31,11 @@ public partial class SetupWindow : Window
     private readonly IReadOnlyList<SetupStep> _steps;
     private readonly HashSet<SetupStep> _saved = [];
     private readonly HashSet<SetupStep> _skipped = [];
-    private readonly bool _wentOnAtSafety;
     private SetupParts? _parts;
     private CurrentUser _user;
     private int _step;
     private int _page;
+    private bool _sheetMayExist;
     private bool _busy;
     private bool _closeNow;
 
@@ -58,7 +58,7 @@ public partial class SetupWindow : Window
             _saved.UnionWith(Enum.GetValues<SetupStep>()
                 .Where(step => (progress.Next is null || step < progress.Next) && !_skipped.Contains(step)));
             _step = Math.Max(0, steps.ToList().IndexOf(progress.Next ?? steps[0]));
-            _wentOnAtSafety = progress.Next == SetupStep.Safety;
+            _sheetMayExist = progress.Next == SetupStep.Safety;
         }
 
         Next.Click += async (_, _) => await NextAsync();
@@ -385,11 +385,17 @@ public partial class SetupWindow : Window
         };
     }
 
-    private SafetyStep SafetyPage() => new(
-        new SafetyParts(
-            _parts!.Safety, _parts.Keys, _parts.Sheet, _parts.Settings.Clock, _parts.Login.SchoolName(), _parts.BackupFolder,
-            _saved.Contains(SetupStep.Safety), _wentOnAtSafety),
-        _user);
+    // Each time it is shown it has new codes, so a sheet of the last time is of no use (BUG-169).
+    private SafetyStep SafetyPage()
+    {
+        var page = new SafetyStep(
+            new SafetyParts(
+                _parts!.Safety, _parts.Keys, _parts.Sheet, _parts.Settings.Clock, _parts.Login.SchoolName(),
+                _parts.BackupFolder, _saved.Contains(SetupStep.Safety), _sheetMayExist),
+            _user);
+        _sheetMayExist = true;
+        return page;
+    }
 
     private IEnumerable<FrameworkElement> LicencePage()
     {
