@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-49 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-50 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -545,6 +545,18 @@ Decided by the Senior Developer, 25 December 2026, answering the Coder on TASK-0
 - **No "someone else changed this" check** for single settings, or for the one save right after a list could not be read again. Accepted for the first version, because only one copy of the app can run. It must be looked at again before the app is shared over a network.
 - Leaving holidays out of the attendance percentage belongs to the attendance tickets.
 - There are still 231 tests.
+
+### DEC-50: Notes from PR 26 and PR 27
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester and the Coders on TASK-024 and TASK-017 part 2.
+
+- **Main contact:** must have a phone number, when a student is admitted and after every edit. Otherwise saving is refused with "The main contact needs a phone number." Fee reminders and the unpaid list use this phone.
+- **TEST-064 is corrected.** It did not agree with RULE-36, which warns about a shared phone only when the first name is also the same. Twins with different first names are not duplicates. The app suggests them as brother and sister instead.
+- **Typed phone numbers:** dashes, dots and brackets are removed too, and 91 in front of 10 digits is removed even without the plus. Staff often paste numbers like this. The result must still be exactly 10 digits. RULE-36 now says so.
+- The three points above change PR 26. The Coder's other readings there are accepted, with the limits from BUG-090 and BUG-092.
+- **Locking while a Windows file or print box is open** is accepted. The app cannot see typing in those boxes. Nothing is lost, and the login or PIN brings the work back.
+- **The login on a real PC:** TASK-017 can be Done without it. The 8 steps are TEST-232, in TASK-051, and may not stay NOT TESTED there. They should be tried soon after PR 27 is merged, with a made-up school from `tools/TestSchool`. The Senior Developer prepares a test copy for the Product Owner.
+- The other choices in PR 27 are accepted: one password box with **Show**, only the school name on the login card for now, and the new words.
+- There are now 232 tests.
 
 ## Fee rules requested in the Batch 2 review
 

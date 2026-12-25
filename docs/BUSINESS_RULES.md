@@ -250,11 +250,11 @@ For each staff member and day, in this order:
 ## 7. Students and certificates
 
 ### RULE-17 and RULE-36: Student records
-- Required: name, date of birth, gender, admission date, class, and one parent's name and phone.
+- Required: name, date of birth, gender, admission date, class, and one parent's name and phone. The main contact must have a phone (DEC-50).
 - **Possible duplicate:** same name and date of birth, or same parent phone and first name, or same SRN/APAAR ID. Warn and let staff continue. The exception is the SRN/APAAR ID, which the database refuses twice.
 - Names are compared after removing extra spaces and ignoring capital letters.
 - Admission numbers come from the app and are never reused. When importing, the school's own numbers are kept.
-- Phone numbers are 10 digits after removing spaces, +91 and a leading 0.
+- Phone numbers are 10 digits after removing spaces, dashes, dots, brackets, +91 (or 91 in front of 10 digits) and a leading 0 (DEC-50).
 - Aadhaar numbers are not stored. **[NEW]**
 - Students are never deleted. One entered by mistake is marked LEFT with the reason "Entered by mistake".
 - **Import:** every row is checked first. The app shows the good rows and the problem rows with plain reasons. Nothing is saved until staff press Import, and then all good rows are saved together.

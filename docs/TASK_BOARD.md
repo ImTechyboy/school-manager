@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 231 tests, in 4 stages.
+**Size:** 79 tickets and 232 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 151 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 152 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -971,7 +971,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-020
 - **Objective:** Save students, parents, families and yearly enrolments safely.
-- **Spec References:** REQ-19, REQ-23, REQ-24, RULE-17, RULE-36, RULE-44, TBL-07, TBL-19, TBL-20, TBL-21, TBL-22, TBL-23, TBL-24
+- **Spec References:** DEC-50, REQ-19, REQ-23, REQ-24, RULE-17, RULE-36, RULE-44, TBL-07, TBL-19, TBL-20, TBL-21, TBL-22, TBL-23, TBL-24
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Students/NameMatcher.cs, PhoneNumber.cs
@@ -979,7 +979,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Data/Repositories/StudentRepository.cs
 
 **Detailed Implementation Instructions**
-1. Follow RULE-36 for required fields, matching and phone cleaning.
+1. Follow RULE-36 for required fields, matching and phone cleaning. The main contact must have a phone (DEC-50).
 2. Fill `search_text` with the English name, Hindi name, admission number and phones, in small letters.
 3. Make photos at most 400 x 500 and 100 KB. Refuse documents over 2 MB.
 4. Suggest brothers and sisters by parent's phone. Staff must confirm the link.
@@ -1729,7 +1729,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
-- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, DEC-50, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 
 **Files to Create / Modify**
 - docs/stage1-report.md
@@ -1746,6 +1746,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27).
 - [ ] TEST-192, 216 and 221, moved here from TASK-016, have passed on a real Windows PC. None of them may stay NOT TESTED (DEC-42).
+- [ ] TEST-232, the login on a real Windows PC, has passed (DEC-50).
 - [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
 - [ ] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal.
 
@@ -1753,7 +1754,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Test with two scaling settings, both themes, and both Windows versions.
 - Maximise the window on a second screen that is larger than the main one.
 
-**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-192, TEST-216, TEST-221, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
+**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-192, TEST-216, TEST-221, TEST-232, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
 
 ## Stage 2: Attendance, exams and certificates
 
