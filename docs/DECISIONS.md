@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-36 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-37 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -413,7 +413,17 @@ Decided by the Product Owner, 24 December 2026.
 - If a restore was undone, the user is told. If it cannot be undone, the data is not opened and no file is deleted.
 - **Restoring before login:** a new PC, or one with damaged data, has nobody who can log in. "Restore a backup" is then offered on step 1 of setup, or on the damaged-data message. The backup password or Recovery Key is the permission. It is never offered before login while the data is healthy. TASK-047 builds this.
 - **Accepted from PR 18:** the new messages, the file names, the fingerprint in `backup_log`, keeping damaged files in `data\damaged-<time>`, and asking other Windows users for the password once after a restore with a different key.
-- PR 18 needs no code change. There are now 217 tests.
+- PR 18 needs no code change for this. There are now 217 tests.
+
+### DEC-37: Follow-ups from PR 16, PR 17 and PR 18
+25 December 2026. Decided by the Senior Developer, answering the QA Tester and the Coders.
+- **BUG-054 (TASK-019):** the missing test for the version inside a licence key goes in TASK-023. That ticket also adds logging in, restoring and entering a key to `LicenceUse`, as DEC-35 allows them without a key.
+- **A restore that fails and cannot be undone (TASK-012):** the app shows the message from ARCHITECTURE.md section 6, then closes. Nothing more may be saved, because the next start puts the older files back. TASK-012 gives a clear sign for this, separate from an ordinary failed restore. TASK-047 shows the message and closes the app.
+- **BUG-056, 058, 060, 062 and 064** are all fixed in TASK-012 before it is merged, as the QA Tester describes on PR 18.
+- **Backup page (TASK-047):** after a failed restore, it opens the file again before another try. "Back up now" first checks that a backup folder is set.
+- **Principal's approval box (TASK-015):** only a principal can approve. TASK-017 supplies the real password check, and wrong tries there count with the login's wrong tries (RULE-40).
+- **Lists (TASK-015):** the small new words are accepted. In this version, sorting needs the mouse, and Windows can shut down without asking about unsaved work.
+- There are now 219 tests.
 
 ## Fee rules requested in the Batch 2 review
 

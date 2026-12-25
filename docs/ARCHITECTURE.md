@@ -227,7 +227,7 @@ Use these exact words. The log holds the SQLite error number, never the key or a
 | A backup is damaged | "This backup is damaged and cannot be used. Your current data has not changed." |
 | A restore fails | "The backup could not be restored. Your current data has not changed." |
 | At the start, a cut-off restore was undone | "The last restore did not finish, so your earlier data was put back. You can try the restore again." |
-| At the start, a cut-off restore cannot be undone | "The last restore did not finish, and your earlier data could not be put back yet. Do not delete any files. Restart the PC and open School Manager again. If this keeps happening, ask for help." |
+| A cut-off or failed restore cannot be undone, at the start or while the app is open. The app then closes, and saves nothing more (DEC-37) | "The last restore did not finish, and your earlier data could not be put back yet. Do not delete any files. Restart the PC and open School Manager again. If this keeps happening, ask for help." |
 | Another Windows user has the app open | "School Manager is already open for another Windows user on this PC. Close it there first." |
 
 **Messages about the protected key** (never show or log a file path):
@@ -259,7 +259,7 @@ A backup is one `.smbackup` file. It is a zip with:
 - Before each backup, check for free space of twice the database size.
 - If a backup fails, a red message stays on Home until one succeeds.
 
-**Restoring:** choose the file, unlock it, check it, save the current data first, swap the files, upgrade the database if it is older, then restart the app. If any step fails, the current data stays in use.
+**Restoring:** choose the file, unlock it, check it, save the current data first, swap the files, upgrade the database if it is older, then restart the app. If any step fails, the current data stays in use. If it cannot be put back at once, the app closes and the next start puts it back (DEC-37).
 
 ## 7. Security
 

@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 217 tests, in 4 stages.
+**Size:** 79 tickets and 219 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 137 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 139 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -70,10 +70,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Done |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | Done |
-| TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | In review |
+| TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | Doing |
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
-| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Doing |
+| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | In review |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
@@ -535,7 +535,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-003, TASK-011
 - **Objective:** Make locked backups that are proved good, and restore them without risking current data.
-- **Spec References:** DEC-17, DEC-18, DEC-31, DEC-33, DEC-34, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6, SCHEMA.md section 12
+- **Spec References:** DEC-17, DEC-18, DEC-31, DEC-33, DEC-34, DEC-37, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6, SCHEMA.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Data/Backup/BackupWriter.cs, BackupReader.cs, BackupFile.cs
@@ -553,15 +553,16 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Write the `.smbackup` file exactly as described in ARCHITECTURE.md section 6, using `VACUUM INTO`.
 2. Write to a temporary name, reopen it, run `integrity_check`, compare the SHA-256, then rename it.
 3. Restore in this order: unlock, check, save the current data first, swap the files, upgrade if older. Undo the swap if any step fails.
-4. Record every attempt in TBL-09, including failures.
-5. Make every temporary and restored file inside its final folder, so it keeps the folder's permissions (DEC-17).
-6. In `keys.json`, keep each protected copy as the exact text of its file. Never read it and write it again, because even one changed character is refused.
-7. Save fixed sample key copies in the tests (BUG-017): `password.json`, `recovery.json` and a Windows copy made with the test protector, all with a made-up key and codes. Later code must open these same files. Never remake them to get a green test. A new format needs a new version number, and version 1 must still open.
-8. Make the real PRE_UPDATE backup for `MigrationRunner`, and switch links off only while upgrading, as in SCHEMA.md section 12, step 7 (DEC-31).
-9. Add the QA Tester's two tests for BUG-049 from the comment on PR 14 to `MigrationTests.cs`.
-10. In `RolePermissionsTests.cs`, remove `AddedForPrincipal` and the loop that uses it. In `RolePermissions.cs`, remove the two comments that say the table differs. The table now matches the code (DEC-33).
-11. Do these before the first backup action (DEC-34). Use the QA Tester's wider rule in `ActionsWithoutPermission` (BUG-050). In `IsSecret`, remove every name with the word key, code or passcode, except the four safe names in RULE-42 (BUG-051).
-12. Add the QA Tester's `SavingQaTests.cs` from the comment on PR 15 (BUG-051, BUG-052). Refuse paise in the four `fees.` amounts of `ISettings.cs`, and test `Settings` against the table in BUSINESS_RULES.md section 12.
+4. If the undo fails too, try it a few more times. Then return the "could not be put back yet" message from ARCHITECTURE.md section 6, with a sign the caller can tell apart from an ordinary failure (DEC-37).
+5. Record every attempt in TBL-09, including failures.
+6. Make every temporary and restored file inside its final folder, so it keeps the folder's permissions (DEC-17).
+7. In `keys.json`, keep each protected copy as the exact text of its file. Never read it and write it again, because even one changed character is refused.
+8. Save fixed sample key copies in the tests (BUG-017): `password.json`, `recovery.json` and a Windows copy made with the test protector, all with a made-up key and codes. Later code must open these same files. Never remake them to get a green test. A new format needs a new version number, and version 1 must still open.
+9. Make the real PRE_UPDATE backup for `MigrationRunner`, and switch links off only while upgrading, as in SCHEMA.md section 12, step 7 (DEC-31).
+10. Add the QA Tester's two tests for BUG-049 from the comment on PR 14 to `MigrationTests.cs`.
+11. In `RolePermissionsTests.cs`, remove `AddedForPrincipal` and the loop that uses it. In `RolePermissions.cs`, remove the two comments that say the table differs. The table now matches the code (DEC-33).
+12. Do these before the first backup action (DEC-34). Use the QA Tester's wider rule in `ActionsWithoutPermission` (BUG-050). In `IsSecret`, remove every name with the word key, code or passcode, except the four safe names in RULE-42 (BUG-051).
+13. Add the QA Tester's `SavingQaTests.cs` from the comment on PR 15 (BUG-051, BUG-052). Refuse paise in the four `fees.` amounts of `ISettings.cs`, and test `Settings` against the table in BUSINESS_RULES.md section 12.
 
 **DO NOT Touch / Out of Scope**
 - No screens and no timer. No real `0002` script.
@@ -711,7 +712,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-016
 - **Objective:** Let staff log in safely and lock the screen.
-- **Spec References:** UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
+- **Spec References:** DEC-37, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/LoginService.cs, PasswordHasher.cs, SessionLock.cs, RecoveryCodeService.cs
@@ -720,9 +721,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
 2. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
-3. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
-4. The reset code works once. Then a new one is made and printed.
-5. First login asks for a new password and a PIN.
+3. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37).
+4. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
+5. The reset code works once. Then a new one is made and printed.
+6. First login asks for a new password and a PIN.
 
 **DO NOT Touch / Out of Scope**
 - No user list page.
@@ -734,7 +736,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - The last active principal, a switched-off user, Caps Lock on (show a hint), and a clock change during a wait.
 
-**Required Tests / Verification for Tester Agent:** TEST-049, TEST-050, TEST-051
+**Required Tests / Verification for Tester Agent:** TEST-049, TEST-218, TEST-050, TEST-051
 
 ### TASK-018 — Users
 
@@ -893,21 +895,22 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Desktop/Screens/UI03_Setup/ (one view for each step)
 - src/SchoolManager.Application/Settings/SetupActions.cs
 - src/SchoolManager.Printing/Certificates/RecoverySheet.cs
-- src/SchoolManager.Domain/Licence/LicenceKey.cs (the public key only)
+- src/SchoolManager.Domain/Licence/LicenceKey.cs (the public key and `LicenceUse` only)
 - src/SchoolManager.Application/Security/RolePermissions.cs
 - src/SchoolManager.Desktop/Screens/UI42_Settings/LicenceSection
 - tests/SchoolManager.Domain.Tests/LicenceTests.cs
 
 **Detailed Implementation Instructions**
 1. **Do not start until the Product Owner has sent the public key and the test licence key (DEC-35).** Put the public key in `LicenceKey.AppPublicKey`. Never ask for the private key, and never make a pair yourself.
-2. Build the 10 steps of UI-03 with their defaults. Reuse the settings views.
-3. Step 1 goes on only with a valid key. Build the Licence section of UI-42 with the same view, so a key can be entered later.
-4. Without a valid key, the shared permission check refuses every action that saves school data, except those RULE-16 allows. Leave room for Practice mode, which is never limited (TASK-048). Do it in one place, not in each action.
-5. Save after each step and continue there after a restart.
-6. Step 3 saves `fees.start_date`, as in RULE-26 (DEC-32).
-7. Only setup uses `OpenOrCreate`; every other start uses `Open`. If `password.json` is on the PC, never start a new school over a missing or empty `school.db`. Show the message from ARCHITECTURE.md section 6 (DEC-33).
-8. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
-9. Show codes only once. Keep them out of the history and logs.
+2. Add the QA Tester's test for BUG-054 from the comment on PR 16 to `LicenceTests.cs`. Add logging in, restoring a backup and entering a key to `LicenceUse`, all allowed without a key (DEC-37).
+3. Build the 10 steps of UI-03 with their defaults. Reuse the settings views.
+4. Step 1 goes on only with a valid key. Build the Licence section of UI-42 with the same view, so a key can be entered later.
+5. Without a valid key, the shared permission check refuses every action that saves school data, except those RULE-16 allows. Leave room for Practice mode, which is never limited (TASK-048). Do it in one place, not in each action.
+6. Save after each step and continue there after a restart.
+7. Step 3 saves `fees.start_date`, as in RULE-26 (DEC-32).
+8. Only setup uses `OpenOrCreate`; every other start uses `Open`. If `password.json` is on the PC, never start a new school over a missing or empty `school.db`. Show the message from ARCHITECTURE.md section 6 (DEC-33).
+9. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
+10. Show codes only once. Keep them out of the history and logs.
 
 **DO NOT Touch / Out of Scope**
 - No new settings beyond UI-03. The Import and Add a student buttons are switched on by their own tickets.
@@ -1564,7 +1567,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-013, TASK-017
 - **Objective:** Let the principal or admin back up, copy to USB and restore.
-- **Spec References:** UI-41, REQ-64, REQ-65, REQ-66, RULE-21, RULE-41, DEC-11, DEC-36
+- **Spec References:** UI-41, REQ-64, REQ-65, REQ-66, RULE-21, RULE-41, DEC-11, DEC-36, DEC-37
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI41_Backup, UI03_Setup (step 1 only)
@@ -1575,6 +1578,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. List USB drives by name, and check the free space first.
 3. Restore and New Recovery Key are for the Principal only.
 4. Offer the same restore steps before login, on step 1 of setup and on the damaged-data message. Allow it only if there is no data or the data is damaged, and check that again just before restoring (DEC-36).
+5. If a restore fails and cannot be undone, show its message with one button, **Close School Manager**, and save nothing more. After an ordinary failed restore, open the file again before another try. "Back up now" asks for a backup folder if none is set (DEC-37).
 
 **DO NOT Touch / Out of Scope**
 - No cloud backup.
@@ -1586,7 +1590,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - USB removed during the copy, no USB, and a backup from another school.
 
-**Required Tests / Verification for Tester Agent:** TEST-125, TEST-217, TEST-126
+**Required Tests / Verification for Tester Agent:** TEST-125, TEST-219, TEST-217, TEST-126
 
 ### TASK-048 — Practice mode
 

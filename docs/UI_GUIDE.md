@@ -178,6 +178,8 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 | **Work page** | Full page, sections in cards, fixed footer | Collect Fee, New Admission, Marks, Payroll, Setup |
 | **Report** | Choices on the left (260 wide), white preview on the right, then Print, PDF and Excel | All reports, report cards, certificates |
 
+**Words in lists and boxes (DEC-37):** "Previous", "Next", "1 to 50 of 120", "Total", "Close", "Approve", "Cancel", "Enter a reason." and "Only the principal can approve this."
+
 **Every List page** also has:
 - **Empty:** one friendly line and a button, such as "No students yet" with **Add student** and **Import from Excel**.
 - **No match:** "Nothing matches these filters" with **Clear filters**.
