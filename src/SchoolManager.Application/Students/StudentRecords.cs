@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Students;
@@ -110,8 +111,26 @@ public sealed record DuplicateSearch(
 /// <param name="Duplicates">Shown with "Open" and "Continue anyway". Empty once saved.</param>
 public sealed record AdmitOutcome(long? StudentId, string? AdmissionNo, IReadOnlyList<Duplicate> Duplicates);
 
+/// <summary>What decides the fees of a student who is not saved yet. Everything may still be empty.</summary>
+/// <param name="ClassSectionId">Null until a section is chosen. Then only the admission number is known.</param>
+public sealed record AdmissionPlan(
+    long? ClassSectionId, DateOnly? AdmissionDate, DateOnly? DateOfBirth, IReadOnlyList<long> SiblingIds);
+
+/// <summary>One fee as it would be made.</summary>
+/// <param name="Amount">What is to be paid: with GST, and after the sibling discount.</param>
+public sealed record PlannedCharge(string FeeType, string Period, DateOnly DueOn, Money Amount, Money SiblingDiscount);
+
+/// <param name="AdmissionNo">The number the student gets if nobody else is admitted first.</param>
+/// <param name="HasFeePlan">False if no fee amounts are set for the class.</param>
+/// <param name="ClassesWithoutSection">Classes in use that nobody can be admitted to yet.</param>
+public sealed record AdmissionPreview(
+    string AdmissionNo, IReadOnlyList<PlannedCharge> Fees, bool HasFeePlan, IReadOnlyList<string> ClassesWithoutSection);
+
 public interface IStudentStore
 {
+    /// <summary>The number and the fees that <see cref="Admit"/> would give, made by the same code. Saves nothing.</summary>
+    Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user);
+
     /// <summary>
     /// Saves everything or nothing, with the history. Unless told to continue, it saves nothing when a
     /// student may be there already. An SRN or APAAR ID is never accepted twice.
@@ -274,7 +293,9 @@ internal static class StudentRules
                 return Refuse<IReadOnlyList<DocumentFile>>(wrong);
             }
 
-            tidy.Add(document with { Title = title });
+            // The name alone, without the folder it was in.
+            var name = document.FileName[(document.FileName.LastIndexOfAny(['/', '\\']) + 1)..];
+            tidy.Add(document with { Title = title, FileName = TextCleaner.Clean(name) });
         }
 
         return Result.Success<IReadOnlyList<DocumentFile>>(tidy);

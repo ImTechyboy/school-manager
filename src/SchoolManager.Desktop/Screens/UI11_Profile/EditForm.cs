@@ -35,11 +35,61 @@ internal static class ChosenFile
     }
 }
 
+/// <summary>The photo of a student, with the button that chooses another.</summary>
+internal sealed class PhotoChoice : StackPanel
+{
+    private const long Largest = 30 * 1024 * 1024;
+
+    private readonly Border _picture = new() { Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock _words = FormParts.Text(string.Empty, "Label", 8);
+    private readonly Func<string, string?> _ask;
+
+    public PhotoChoice(byte[]? saved, Func<string, string?> ask)
+    {
+        _ask = ask;
+        _picture.Child = StudentWords.Photo(saved, 96);
+        var choose = FormParts.Button("Choose photo", "SecondButton", Choose);
+        choose.Name = "ChoosePhoto";
+        choose.HorizontalAlignment = HorizontalAlignment.Left;
+        Children.Add(_picture);
+        Children.Add(_words);
+        Children.Add(choose);
+    }
+
+    public event EventHandler? Chosen;
+
+    /// <summary>The new photo. Null while none was chosen.</summary>
+    public byte[]? Photo { get; private set; }
+
+    private void Choose()
+    {
+        if (_ask("Pictures|*.jpg;*.jpeg;*.png") is not { } path)
+        {
+            return;
+        }
+
+        var photo = ChosenFile.Read(path, Largest, "This photo is too large. Choose one below 30 MB.", out var problem);
+
+        if (photo is not null && Pictures.From(photo, 200) is null)
+        {
+            (photo, problem) = (null, "This file is not a photo the app can read.");
+        }
+
+        _words.Text = problem;
+
+        if (photo is not null)
+        {
+            Photo = photo;
+            _picture.Child = StudentWords.Photo(photo, 96);
+            _words.Text = "This photo is saved when you press Save.";
+            Chosen?.Invoke(this, EventArgs.Empty);
+        }
+    }
+}
+
 /// <summary>The details, the photo, the parents and the optional subjects of a student.</summary>
 public sealed class EditForm : StudentForm
 {
-    private const long LargestPhoto = 30 * 1024 * 1024;
-
     private readonly StudentParts _parts;
     private readonly CurrentUser _user;
     private readonly StudentProfile _saved;
@@ -56,12 +106,10 @@ public sealed class EditForm : StudentForm
     private readonly FieldLabel _bornField;
     private readonly FieldLabel _admittedField;
     private readonly FieldLabel _srnField;
-    private readonly Border _picture = new() { Margin = new Thickness(0, 0, 0, 8) };
-    private readonly TextBlock _photoProblem = FormParts.Text(string.Empty, "Label", 8);
+    private readonly PhotoChoice _photo;
     private readonly List<ParentBoxes> _parents = [];
     private readonly StackPanel _parentList = new();
     private readonly List<CheckBox> _subjects = [];
-    private byte[]? _photo;
 
     public EditForm(StudentParts parts, CurrentUser user, StudentProfile saved, IReadOnlyList<SectionChoice> sections)
         : base("Edit student", "Save")
@@ -99,14 +147,9 @@ public sealed class EditForm : StudentForm
         Add("Previous school", _school, optional: true);
 
         Fields.Children.Add(FormParts.Text("Photo", "SectionTitle", 8));
-        _picture.Child = StudentWords.Photo(saved.Photo, 96);
-        Fields.Children.Add(_picture);
-        Fields.Children.Add(_photoProblem);
-        var choose = FormParts.Button("Choose photo", "SecondButton", ChoosePhoto);
-        choose.Name = "ChoosePhoto";
-        choose.HorizontalAlignment = HorizontalAlignment.Left;
-        choose.Margin = new Thickness(0, 0, 0, 16);
-        Fields.Children.Add(choose);
+        _photo = new PhotoChoice(saved.Photo, kinds => ChooseFile!(kinds)) { Margin = new Thickness(0, 0, 0, 16) };
+        _photo.Chosen += (_, _) => Typed();
+        Fields.Children.Add(_photo);
 
         Fields.Children.Add(FormParts.Text("Parents", "SectionTitle", 8));
         Fields.Children.Add(_parentList);
@@ -170,14 +213,14 @@ public sealed class EditForm : StudentForm
             },
             _parents.Select(boxes => boxes.Read()).ToList(),
             _subjects.Count == 0 ? null : _subjects.Where(tick => tick.IsChecked == true).Select(tick => (long)tick.Tag).ToList(),
-            Photo: _photo));
+            Photo: _photo.Photo));
 
     protected override string Snapshot() => string.Join(
         '\u001f',
         new object?[]
             {
                 _name.Text, _nameHindi.Text, _born.SelectedDate, _gender.SelectedItem, _admitted.SelectedDate, _category.Text,
-                _blood.Text, _srn.Text, _address.Text, _school.Text, _photo?.Length,
+                _blood.Text, _srn.Text, _address.Text, _school.Text, _photo.Photo?.Length,
             }
             .Concat(_parents.Select(boxes => boxes.Read()))
             .Concat(_subjects.Select(tick => (object?)tick.IsChecked)));
@@ -189,31 +232,6 @@ public sealed class EditForm : StudentForm
         _ when message.Contains("SRN", StringComparison.Ordinal) => _srnField,
         _ => null,
     };
-
-    private void ChoosePhoto()
-    {
-        if (ChooseFile("Pictures|*.jpg;*.jpeg;*.png") is not { } path)
-        {
-            return;
-        }
-
-        var photo = ChosenFile.Read(path, LargestPhoto, "This photo is too large. Choose one below 30 MB.", out var problem);
-
-        if (photo is not null && Pictures.From(photo, 200) is null)
-        {
-            (photo, problem) = (null, "This file is not a photo the app can read.");
-        }
-
-        _photoProblem.Text = problem;
-
-        if (photo is not null)
-        {
-            _photo = photo;
-            _picture.Child = StudentWords.Photo(photo, 96);
-            _photoProblem.Text = "This photo is saved when you press Save.";
-            Typed();
-        }
-    }
 
     private ParentBoxes AddParent(ParentDetails parent)
     {

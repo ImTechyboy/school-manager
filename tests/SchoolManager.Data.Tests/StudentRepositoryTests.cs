@@ -436,6 +436,45 @@ public sealed class StudentRepositoryTests : IDisposable
         Assert.Equal("9000000001", _store.Read(id).Value.Parents[0].Phone);
     }
 
+    // TEST-233
+    [Fact]
+    public async Task A_phone_with_two_zeros_in_front_is_refused_and_file_names_are_saved_clean()
+    {
+        var before = Number("SELECT count(*) FROM student;");
+        var refused = await Action().RunAsync(Principal, New("Asha", phone: "00987654321"));
+        Assert.Equal(StudentMessages.WrongPhone, refused.Error?.Message);
+        Assert.Equal(before, Number("SELECT count(*) FROM student;"));
+
+        const string typed = "  birth \u200B  certificate.pdf ";
+        var saved = await Admit(New("Asha") with { Documents = [new DocumentFile("Birth", @"C:\papers\" + typed, Pdf)] });
+        var record = _store.Read(saved.StudentId!.Value).Value;
+        var edited = await Editor().RunAsync(
+            Principal,
+            new StudentChange(
+                record.Id, record.RowVersion, record.Student, record.Parents, NewDocuments: [new DocumentFile("Again", typed, Pdf)]));
+
+        Assert.True(edited.IsSuccess, edited.Error?.Message);
+        Assert.Equal(
+            ["birth certificate.pdf", "birth certificate.pdf"],
+            Rows("SELECT file_name FROM attachment WHERE kind = 'DOCUMENT' ORDER BY id;"));
+    }
+
+    // DEC-71
+    [Theory]
+    [InlineData(Role.Principal, true)]
+    [InlineData(Role.Admin, true)]
+    [InlineData(Role.AdmissionClerk, true)]
+    [InlineData(Role.Accountant, false)]
+    [InlineData(Role.Receptionist, false)]
+    [InlineData(Role.Teacher, false)]
+    public async Task Whoever_may_admit_sees_the_fees_of_the_class_before_saving(Role role, bool allowed)
+    {
+        var shown = await new PreviewAdmissionAction(_store).RunAsync(
+            new CurrentUser(1, "System", role), new AdmissionPlan(null, null, null, []));
+
+        Assert.Equal(allowed, shown.IsSuccess);
+    }
+
     private static Admission NewFor(long section, string name, string phone, string? srn) => new(
         new StudentDetails(name, null, Born, Gender.Female, new DateOnly(2026, 8, 10), SrnApaarId: srn),
         [new ParentDetails(ParentRelation.Father, "Mohan", phone)],

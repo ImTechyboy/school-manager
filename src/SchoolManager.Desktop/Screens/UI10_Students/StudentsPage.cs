@@ -5,10 +5,11 @@ using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI11_Profile;
+using SchoolManager.Desktop.Screens.UI12_Admission;
 
 namespace SchoolManager.Desktop.Screens.UI10_Students;
 
-/// <summary>Where UI-10 and UI-11 read and save.</summary>
+/// <summary>Where UI-10, UI-11 and UI-12 read and save.</summary>
 public sealed record StudentParts(
     IStudentQueries Queries,
     IStudentStore Store,
@@ -19,11 +20,12 @@ public sealed record StudentParts(
     IPhotoShrinker Photos,
     IClock Clock);
 
-/// <summary>The Students page: the list, and in its place the profile of one student.</summary>
+/// <summary>The Students page: the list, and in its place the profile of one student or a new admission.</summary>
 public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
 {
     private readonly StudentParts _parts;
     private readonly CurrentUser _user;
+    private AdmissionView? _admission;
 
     public StudentsPage(StudentParts parts, CurrentUser user)
     {
@@ -34,32 +36,73 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         Focusable = false;
         List = new StudentListView(parts, user);
         List.ProfileAsked += (_, id) => OpenProfile(id);
+        List.AdmissionAsked += (_, _) => OpenAdmission();
         Content = List;
         PageRoom.Fill(this);
     }
 
-    /// <summary>Kept while a profile is open, so that its filters, its page and its row are still there.</summary>
+    /// <summary>Kept while another part is open, so that its filters, its page and its row are still there.</summary>
     public StudentListView List { get; }
 
-    /// <summary>Null while the list is shown.</summary>
+    /// <summary>Null while no profile is shown.</summary>
     public ProfileView? Profile => Content as ProfileView;
 
-    public Button? MainButton => Profile?.EditButton;
+    /// <summary>Null while no admission is shown.</summary>
+    public AdmissionView? Admission => Content as AdmissionView;
+
+    public Button? MainButton => Content switch
+    {
+        ProfileView profile => profile.EditButton,
+        AdmissionView admission => admission.MainButton,
+        _ => List.AdmitButton,
+    };
 
     public event EventHandler? MainButtonChanged;
 
-    public bool HasUnsavedWork => Profile?.HasUnsavedWork == true;
+    // An admission can wait behind the profile of a possible duplicate.
+    public bool HasUnsavedWork => Profile?.HasUnsavedWork == true || _admission?.HasUnsavedWork == true;
+
+    private void Show(UserControl part)
+    {
+        Content = part;
+        MainButtonChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private void OpenProfile(long studentId)
     {
-        var profile = new ProfileView(_parts, _user, studentId);
+        var profile = _admission is null
+            ? new ProfileView(_parts, _user, studentId)
+            : new ProfileView(_parts, _user, studentId, "Back to new admission");
         profile.BackAsked += async (_, _) =>
         {
-            Content = List;
-            MainButtonChanged?.Invoke(this, EventArgs.Empty);
-            await List.ReturnAsync();
+            if (_admission is { } waiting)
+            {
+                Show(waiting);
+                return;
+            }
+
+            Show(List);
+            await List.ReturnAsync(studentId);
         };
-        Content = profile;
-        MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        Show(profile);
+    }
+
+    private void OpenAdmission()
+    {
+        var admission = _admission = new AdmissionView(_parts, _user);
+        admission.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        admission.DuplicateAsked += (_, id) => OpenProfile(id);
+        admission.ProfileAsked += (_, id) =>
+        {
+            _admission = null;
+            OpenProfile(id);
+        };
+        admission.BackAsked += async (_, admitted) =>
+        {
+            _admission = null;
+            Show(List);
+            await List.ReturnAsync(admitted);
+        };
+        Show(admission);
     }
 }
