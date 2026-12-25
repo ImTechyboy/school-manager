@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 217 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 219 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,9 +9,9 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 92 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 93 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 41 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 42 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -192,6 +192,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560, press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
 | TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
 | TEST-049 | TASK-017 | Auto | Enter 5 wrong PINs, then 5 wrong passwords | The PIN stops working, then the wait starts and doubles |
+| TEST-218 | TASK-017 | Data | Enter 5 wrong passwords for a principal, some in the approval box and some at login | The same wait starts in both places. An approval with the right password during the wait is refused |
 | TEST-050 | TASK-017 | Data | Use a reset code twice | The second try is refused |
 | TEST-051 | TASK-017 | Windows | Leave the app for the lock time while a form is open | It locks, and the form is still there after unlocking |
 | TEST-052 | TASK-018 | Auto | Do each user action as every role | Matches ARCHITECTURE.md section 8 |
@@ -273,6 +274,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-123 | TASK-046 | Auto | Run every saving action once | Each adds one history row with the right user |
 | TEST-124 | TASK-046 | Data | Remove a history row directly in the file | The check reports it |
 | TEST-125 | TASK-047 | Windows | Copy to USB and pull it out halfway | A plain message, and no broken file is listed |
+| TEST-219 | TASK-047 | Windows | Make a restore fail, and keep the old files from being put back. Then allow it and start the app again | The right message shows, and the app closes with nothing more saved. After the start, the earlier data is whole |
 | TEST-217 | TASK-047 | Windows | Before login, restore on a PC with no data, then on one with a damaged `school.db`. Then look for it on a PC with healthy data | Both work with the Recovery Key, and the damaged file is kept. With healthy data it is not offered |
 | TEST-126 | TASK-047 | Windows | Restore a backup from the Windows 11 PC on the Windows 10 machine | It opens with the Recovery Key |
 | TEST-127 | TASK-048 | Data | Work in practice, then compare the real file | The real file has not changed |
