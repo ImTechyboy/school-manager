@@ -169,6 +169,14 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, (DateOnly JoinedOn, bool IsNew)? before = null) =>
         Fit(unit, clock, user, studentId, null, before, null);
 
+    /// <summary>
+    /// After a student who left is back. The fees that leaving cancelled are made again, from the period of
+    /// that day, due today if their day has passed.
+    /// </summary>
+    internal static Result<FeesMade> FitAfterReturn(
+        UnitOfWork unit, IClock clock, CurrentUser user, long studentId, DateOnly back) =>
+        Fit(unit, clock, user, studentId, null, null, null, back);
+
     /// <summary>Makes the missing fees of every student in these classes.</summary>
     internal static Result<FeesMade> Make(
         UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyCollection<long> classIds) =>
@@ -176,7 +184,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
     private static Result<FeesMade> Fit(
         UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, IReadOnlyCollection<long>? classIds,
-        (DateOnly JoinedOn, bool IsNew)? before, long? paysAgain)
+        (DateOnly JoinedOn, bool IsNew)? before, long? paysAgain, DateOnly? back = null)
     {
         if (Query<long>(unit, "SELECT id FROM academic_year WHERE is_current = 1;").ToList() is not [var year])
         {
@@ -200,6 +208,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         var gst = GstRates(unit);
         var fullYear = unit.Settings.Get(Settings.MidYearJoiner) == MidYearJoiner.FullYear;
         var charges = Charges(unit, scope);
+        var ended = back is null ? [] : EndedByLeaving(unit, studentId!.Value);
         var made = 0;
         var cancelled = 0;
 
@@ -238,12 +247,16 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             // it is always made again, due today if its new day has passed (BUG-149).
             var missing = owed
                 .Where(fee => !has.Contains((fee.Planned.FeeTypeId, fee.Planned.Label)))
-                .Where(fee => fee.Planned.FeeTypeId == paysAgain
+                .Where(fee => back is { } day
+                    // Coming back brings back only what leaving took away, and what is still to come.
+                    ? fee.DueOn > today
+                        || (fee.Planned.PeriodEnd >= day && ended.Contains((fee.Planned.FeeTypeId, fee.Planned.Label)))
+                    : fee.Planned.FeeTypeId == paysAgain
                     // Paying a fee again starts with the month, term or year running today (DEC-64).
                     ? fee.Planned.PeriodEnd >= today
                     : !hadFees || fee.DueOn > today || known?.Contains(fee.Planned.Id) == false || IsMoved(fee))
                 .Select(fee => fee.DueOn < today
-                    && (hadFees || known is not null || IsMoved(fee) || fee.Planned.FeeTypeId == paysAgain)
+                    && (hadFees || back is not null || known is not null || IsMoved(fee) || fee.Planned.FeeTypeId == paysAgain)
                     ? fee with { DueOn = today }
                     : fee)
                 .ToList();
@@ -546,6 +559,19 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
                 row => row.Enrolment,
                 row => new Charge(
                     row.Id, row.TypeId, row.DueId, row.Label, Date(row.DueOn), row.Source == "PLAN", row.Paid == 1));
+
+    // By fee type and period, in this school year.
+    private static HashSet<(long, string)> EndedByLeaving(UnitOfWork unit, long studentId) =>
+        Query<(long TypeId, string Label)>(
+                unit,
+                """
+                SELECT c.fee_head_id, c.period_label FROM charge c
+                JOIN enrolment e ON e.id = c.enrolment_id JOIN academic_year y ON y.id = e.academic_year_id
+                WHERE c.student_id = @studentId AND y.is_current = 1 AND c.cancel_reason = @LeftSchool;
+                """,
+                new { studentId, LeftSchool })
+            .Select(row => (row.TypeId, row.Label))
+            .ToHashSet();
 
     // By class and stream, the oldest due date first and then in the school's order of fee types.
     private static ILookup<(long ClassId, long? StreamId), PlannedFee> Plans(UnitOfWork unit, long year) =>

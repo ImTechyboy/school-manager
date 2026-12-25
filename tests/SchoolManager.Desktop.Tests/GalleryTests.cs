@@ -29,8 +29,8 @@ public sealed class GalleryTests
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, 11 of the
             // main window, 5 of classes and subjects, 8 of users, 9 of login and lock, 14 of backups, 6 of
-            // the fee setup and 3 of auto-fill.
-            Assert.Equal(84, Directory.GetFiles(folder, "*.png").Length);
+            // the fee setup, 3 of auto-fill and 16 of students.
+            Assert.Equal(100, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
