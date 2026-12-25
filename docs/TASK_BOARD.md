@@ -76,7 +76,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Done |
-| TASK-018 | Users | 1 | P1 | TASK-017 | Doing |
+| TASK-018 | Users | 1 | P1 | TASK-017 | Done |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Done |
@@ -935,7 +935,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-017, TASK-019, TASK-012
 - **Objective:** Get a new school ready to collect fees in under 10 minutes.
-- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32, DEC-33, DEC-35, RULE-16
+- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32, DEC-33, DEC-35, DEC-63, RULE-16
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI03_Setup/ (one view for each step)
@@ -957,6 +957,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 8. Only setup uses `OpenOrCreate`; every other start uses `Open`. If `password.json` is on the PC, never start a new school over a missing or empty `school.db`. Show the message from ARCHITECTURE.md section 6 (DEC-33).
 9. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
 10. Show codes only once. Keep them out of the history and logs.
+11. Fix BUG-147 in `UserRepository.ResetsToTell`, with the test in the last QA verdict on PR 31 (DEC-63).
 
 **DO NOT Touch / Out of Scope**
 - No new settings beyond UI-03. The Import and Add a student buttons are switched on by their own tickets.
@@ -1039,7 +1040,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025
 - **Objective:** Work out sibling and manual discounts, and hold accountants to their limit.
-- **Spec References:** DEC-60, UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
+- **Spec References:** DEC-60, DEC-63, UI-19, RULE-02, RULE-03, REQ-29, REQ-30, REQ-31, TBL-29, TBL-31, TBL-32
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Fees/Discounts.cs
@@ -1053,6 +1054,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. Check the yearly limit inside the same transaction as the save. Over the limit, use `ApprovalBox`.
 4. Follow the school's choice when an older child leaves.
 5. When the sibling percentages change, count and change the unbilled fees with the same code, in one transaction (DEC-60). Include younger children who keep the discount after the oldest has left.
+6. When an unbilled fee changes, work out its discounts again on the new amount. A rupee discount is never more than what is left (DEC-63).
 
 **DO NOT Touch / Out of Scope**
 - Never change a billed fee through the sibling rule.
@@ -1126,7 +1128,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-028, TASK-021
 - **Objective:** Let the principal choose how payments are split.
-- **Spec References:** UI-21, RULE-22, REQ-76, TBL-25
+- **Spec References:** DEC-63, UI-21, RULE-22, REQ-76, TBL-25
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI21_AutoFill
@@ -1137,6 +1139,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build UI-21 with the "Try it" line, using the real `PaymentSplitter`.
 2. Keep Save off until the percentages total 100.
 3. Add the QA Tester's test for ties (BUG-048) from the comment on PR 13 to `PaymentSplitterTests.cs`. The code itself is correct.
+4. Fix BUG-110 on the Fee types and Class amounts tabs of `UI20_FeeSetup`, in the same way as BUG-108 (DEC-63).
 
 **DO NOT Touch / Out of Scope**
 - No change to old receipts.

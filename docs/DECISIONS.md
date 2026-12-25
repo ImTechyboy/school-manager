@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-62 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-63 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -675,6 +675,17 @@ Decided by the Senior Developer, 25 December 2026, as the QA Tester recommended.
 - When another principal switches a principal on again, the history gets a password reset line as well as the switch on line. So that principal is told at the next login, as after any other reset (DEC-33).
 - The Coder does this in PR 31, together with the fixes for BUG-139, 141, 143 and 145. TEST-238 also covers it.
 - **The Print to PDF test** in Windows CI failed several times on this branch, for a reason not yet known. If it fails again, it gets its own bug number and a place on the task board. It may never be skipped.
+- There are still 239 tests.
+
+### DEC-63: Notes from the reviews of PR 31 and PR 32
+Decided by the Senior Developer, 25 December 2026.
+
+- TASK-018 is Done. PR 31 passed QA and was merged.
+- **BUG-147 (P3)** goes in TASK-023, with the fix and the test in the last QA verdict on PR 31.
+- **BUG-110 (P2):** Fee types and Class amounts lose the keyboard after Ctrl+S. It is fixed in PR 32, because Auto-fill had the same fault (BUG-108). The same check covers all three tabs.
+- **Auto-fill page:** all seven readings in the hand-over note of PR 32 are accepted. An empty box shares Others, and 0 is a real percentage.
+- **A new fee amount and discounts (TASK-026):** when an unbilled fee changes, its discounts are worked out again on the new amount, in the order of RULE-02. A rupee discount stays the same, but is never more than what is left.
+- **The Print to PDF tests** now take turns with the other printer tests. The cause of the earlier failures is not proven. If one fails again, the Coder keeps the log and tells the Senior Developer (DEC-62).
 - There are still 239 tests.
 
 ## Fee rules requested in the Batch 2 review
