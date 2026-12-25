@@ -167,6 +167,78 @@ public sealed class ClassStoreTests : IDisposable
         Assert.All(_store.ReadClasses().Value.Classes, c => Assert.True(c.Used));
     }
 
+    // BUG-097 (RULE-44).
+    [Theory]
+    [InlineData("Social  Science", "Social Science")]
+    [InlineData("Hindi\u200B", "Hindi")]
+    [InlineData("\u0958\u0932\u092E", "\u0915\u093C\u0932\u092E")]
+    public async Task Typed_names_are_cleaned(string typed, string clean)
+    {
+        var saved = await new SaveSubjectsAction(_store).RunAsync(
+            Principal, new SubjectChanges(null, null, [new NewSubject(typed, typed, false)], []));
+
+        Assert.True(saved.IsSuccess);
+        var subject = Assert.Single(_store.ReadSubjects(null, null).Value.Subjects);
+        Assert.Equal((clean, clean), (subject.Name, subject.HindiName));
+    }
+
+    // BUG-107.
+    [Fact]
+    public async Task Only_students_of_now_keep_a_class_and_only_this_year_is_shown()
+    {
+        var (eleven, science, _) = ElevenAndStreams();
+        var all = _store.ReadClasses().Value.Classes.Select(c => c.Id).ToList();
+        var classes = new SaveClassesAction(_store);
+        Assert.True((await classes.RunAsync(Principal, new ClassChanges(all, [new SectionRow(eleven, science, "Z")]))).IsSuccess);
+        Assert.True((await new SaveSubjectsAction(_store).RunAsync(Principal, new SubjectChanges(
+            eleven, science, [new NewSubject("Physics", null, false)], [new StudiedSubject("Physics", false)]))).IsSuccess);
+
+        // The one student of Nursery leaves, so it can be hidden.
+        _pc.Execute("UPDATE enrolment SET left_on = joined_on;");
+        Assert.True((await classes.RunAsync(Principal, new ClassChanges(all.Skip(1).ToList(), []))).IsSuccess);
+
+        // Next year starts with sections and subjects of its own.
+        _pc.Execute("UPDATE academic_year SET is_current = 0;");
+        _pc.Execute("INSERT INTO academic_year (label, start_date, end_date, is_current, created_at, created_by) "
+            + "VALUES ('2040-41', '2040-04-01', '2041-03-31', 1, '2026-12-25T09:00:00Z', 1);");
+        Assert.Empty(_store.ReadClasses().Value.Sections);
+        Assert.Empty(_store.ReadSubjects(eleven, science).Value.Studied);
+    }
+
+    [Fact]
+    public async Task Students_of_a_closed_year_do_not_keep_a_class()
+    {
+        _pc.Execute("UPDATE academic_year SET is_closed = 1;");
+        var all = _store.ReadClasses().Value.Classes.Select(c => c.Id).ToList();
+
+        Assert.True((await new SaveClassesAction(_store).RunAsync(Principal, new ClassChanges(all.Skip(1).ToList(), []))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_subject_with_an_exam_stays_and_an_unused_one_is_recorded_as_removed()
+    {
+        var one = _store.ReadClasses().Value.Classes[0].Id;
+        var save = new SaveSubjectsAction(_store);
+        Assert.True((await save.RunAsync(Principal, new SubjectChanges(
+            one, null,
+            [new NewSubject("Maths", null, false), new NewSubject("Music", "संगीत", true)],
+            [new StudiedSubject("Maths", false), new StudiedSubject("Music", false)]))).IsSuccess);
+        const string By = "'2026-12-25T09:00:00Z', 1";
+        _pc.Execute($"INSERT INTO exam (id, academic_year_id, name, sort_order, created_at, created_by) VALUES (1, 1, 'Term 1', 1, {By});");
+        _pc.Execute($"INSERT INTO exam_class (id, exam_id, class_level_id, share_percent, grade_scale_id, created_at, created_by) VALUES (1, 1, {one}, 100, 1, {By});");
+        _pc.Execute("INSERT INTO exam_subject (exam_class_id, class_subject_id, max_marks_x100, pass_marks_x100, created_at, created_by) "
+            + $"SELECT 1, c.id, 10000, 3300, {By} FROM class_subject c JOIN subject s ON s.id = c.subject_id WHERE s.name = 'Maths';");
+
+        var refused = await save.RunAsync(Principal, new SubjectChanges(one, null, [], []));
+        var removed = await save.RunAsync(Principal, new SubjectChanges(one, null, [], [new StudiedSubject("Maths", false)]));
+
+        Assert.Equal("Maths cannot be removed from this class: it already has students or marks.", refused.Error!.Message);
+        Assert.True(removed.IsSuccess, removed.Error?.Message);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'class_subject' AND action = 'REMOVE';"));
+        // BUG-109: the history has the Hindi name too.
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'subject' AND new_json LIKE '%संगीत%';"));
+    }
+
     private (long Eleven, long Science, long Commerce) ElevenAndStreams()
     {
         var setup = _store.ReadClasses().Value;

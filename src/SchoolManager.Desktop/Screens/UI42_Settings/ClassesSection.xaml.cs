@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using SchoolManager.Desktop.Common;
 
@@ -15,7 +16,7 @@ public partial class ClassesSection : UserControl, IUnsavedWork
         InitializeComponent();
         DataContext = _model = model;
         Add.Click += (_, _) => _model.AddSection();
-        Save.Click += async (_, _) => await SaveAsync();
+        SaveButton = MakeSaveButton();
         SectionName.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
@@ -25,16 +26,6 @@ public partial class ClassesSection : UserControl, IUnsavedWork
             }
         };
 
-        // Ctrl+S is the main button (UI_GUIDE.md section 8).
-        PreviewKeyDown += async (_, e) =>
-        {
-            if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
-            {
-                e.Handled = true;
-                await SaveAsync();
-            }
-        };
-        
         // Once only: loading again would drop what has not been saved.
         async void Load(object sender, RoutedEventArgs e)
         {
@@ -45,20 +36,31 @@ public partial class ClassesSection : UserControl, IUnsavedWork
         Loaded += Load;
     }
 
+    public Button SaveButton { get; }
+
     public bool HasUnsavedWork => _model.HasChanges;
 
     private async Task SaveAsync()
     {
-        // A second press while the first is being saved does nothing.
-        Save.IsEnabled = false;
+        await _model.SaveAsync();
 
-        try
+        // The page may be scrolled down, so the answer is brought into sight.
+        if (_model.Problem.Length > 0)
         {
-            await _model.SaveAsync();
+            Refused.BringIntoView();
         }
-        finally
+        else if (_model.Message.Length > 0)
         {
-            Save.IsEnabled = true;
+            Done.BringIntoView();
         }
+    }
+
+    private Button MakeSaveButton()
+    {
+        var save = new Button { Content = "Save" };
+        save.SetResourceReference(StyleProperty, "MainButton");
+        save.SetBinding(IsEnabledProperty, new Binding(nameof(_model.CanSave)) { Source = _model });
+        save.Click += async (_, _) => await SaveAsync();
+        return save;
     }
 }

@@ -22,21 +22,30 @@
         <shell:TopBar x:Name="Bar" Grid.ColumnSpan="2" />
         <shell:Sidebar x:Name="Rail" Grid.Row="1" />
 
-        <DockPanel Grid.Row="1" Grid.Column="1">
-            <Border DockPanel.Dock="Top" Height="52" Padding="16,0">
+        <!-- The footer comes last, so that Tab reaches its button after the page. -->
+        <Grid Grid.Row="1" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="52" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="60" />
+            </Grid.RowDefinitions>
+            <Border Padding="16,0">
                 <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" />
             </Border>
-            <Border DockPanel.Dock="Bottom" Height="60" Padding="16,0" Background="{DynamicResource Surface}"
-                    BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-                <TextBlock x:Name="StatusLine" Style="{DynamicResource Label}" />
-            </Border>
-            <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <DockPanel Margin="16,0,16,16">
                     <common:MessageBar x:Name="Notice" DockPanel.Dock="Top" Kind="Problem" />
                     <ContentControl x:Name="Page" IsTabStop="False" />
                 </DockPanel>
             </ScrollViewer>
-        </DockPanel>
+            <Border Grid.Row="2" Padding="16,0" Background="{DynamicResource Surface}"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                <DockPanel>
+                    <ContentControl x:Name="Footer" DockPanel.Dock="Right" IsTabStop="False" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusLine" Style="{DynamicResource Label}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+        </Grid>
 
         <!-- In a narrow window the menu lies over the page (DEC-21). A click beside it closes it. -->
         <Grid x:Name="Over" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed">

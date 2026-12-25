@@ -196,7 +196,8 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
                     });
                 ids.Add(subject.Name, id);
                 work.History.Add(user, new HistoryEntry(
-                    "ADD", "subject", id, NewValues: new { name = subject.Name, activity = subject.Activity }));
+                    "ADD", "subject", id,
+                    NewValues: new { name = subject.Name, nameHindi = subject.HindiName, activity = subject.Activity }));
             }
 
             if (changes.ClassId is { } classId)

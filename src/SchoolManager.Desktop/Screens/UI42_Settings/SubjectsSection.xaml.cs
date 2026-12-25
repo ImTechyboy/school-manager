@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using SchoolManager.Desktop.Common;
 
@@ -16,20 +17,11 @@ public partial class SubjectsSection : UserControl, IUnsavedWork
         InitializeComponent();
         DataContext = _model = model;
         Add.Click += (_, _) => _model.AddSubject();
-        Save.Click += async (_, _) => await SaveAsync();
+        SaveButton = MakeSaveButton();
         Level.SelectionChanged += async (_, _) => await ChoiceChangedAsync();
         Stream.SelectionChanged += async (_, _) => await ChoiceChangedAsync();
         NewName.KeyDown += OnEnter;
         NewHindiName.KeyDown += OnEnter;
-        PreviewKeyDown += async (_, e) =>
-        {
-            if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
-            {
-                e.Handled = true;
-                await SaveAsync();
-            }
-        };
-        
         // Once only: loading again would drop what has not been saved.
         async void Load(object sender, RoutedEventArgs e)
         {
@@ -39,6 +31,8 @@ public partial class SubjectsSection : UserControl, IUnsavedWork
 
         Loaded += Load;
     }
+
+    public Button SaveButton { get; }
 
     public bool HasUnsavedWork => _model.HasChanges;
 
@@ -57,7 +51,7 @@ public partial class SubjectsSection : UserControl, IUnsavedWork
             return;
         }
 
-        if (_model.HasChanges && !(AskToLeave ?? AskWithBox)())
+        if (_model.HasTicks && !(AskToLeave ?? AskWithBox)())
         {
             _puttingBack = true;
             Level.SelectedItem = _model.Class;
@@ -67,6 +61,15 @@ public partial class SubjectsSection : UserControl, IUnsavedWork
         }
 
         await _model.ShowAsync(level, stream);
+
+        // If it could not be read, the boxes go back to the class whose ticks are on show.
+        if (_model.Problem.Length > 0)
+        {
+            _puttingBack = true;
+            Level.SelectedItem = _model.Class;
+            Stream.SelectedItem = _model.Stream;
+            _puttingBack = false;
+        }
     }
 
     private bool AskWithBox() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this));
@@ -83,15 +86,25 @@ public partial class SubjectsSection : UserControl, IUnsavedWork
 
     private async Task SaveAsync()
     {
-        Save.IsEnabled = false;
+        await _model.SaveAsync();
 
-        try
+        // The page may be scrolled down, so the answer is brought into sight.
+        if (_model.Problem.Length > 0)
         {
-            await _model.SaveAsync();
+            Refused.BringIntoView();
         }
-        finally
+        else if (_model.Message.Length > 0)
         {
-            Save.IsEnabled = true;
+            Done.BringIntoView();
         }
+    }
+
+    private Button MakeSaveButton()
+    {
+        var save = new Button { Content = "Save" };
+        save.SetResourceReference(StyleProperty, "MainButton");
+        save.SetBinding(IsEnabledProperty, new Binding(nameof(_model.CanSave)) { Source = _model });
+        save.Click += async (_, _) => await SaveAsync();
+        return save;
     }
 }

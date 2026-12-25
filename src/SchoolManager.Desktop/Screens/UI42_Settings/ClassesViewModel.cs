@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
@@ -41,6 +42,7 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
 {
     private readonly List<SectionRow> _added = [];
     private ClassSetup? _setup;
+    private bool _saving;
     private string _message = string.Empty;
     private string _problem = string.Empty;
     private string _note = string.Empty;
@@ -93,7 +95,11 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
 
     public bool CanAddSections => _setup?.Year is not null;
 
-    public bool HasChanges => _added.Count > 0 || Lines.Any(line => line.Used != line.WasUsed);
+    /// <summary>Not before the list is there: saving an empty list would hide every class (BUG-093).</summary>
+    public bool CanSave => _setup is not null && !_saving;
+
+    public bool HasChanges =>
+        _added.Count > 0 || TextCleaner.Clean(SectionName).Length > 0 || Lines.Any(line => line.Used != line.WasUsed);
 
     public async Task LoadAsync()
     {
@@ -128,43 +134,84 @@ public sealed class ClassesViewModel(IClassStore store, CurrentUser user) : Obse
             ? "The school year is not set up yet. Sections can be added after that."
             : $"Sections are for the school year {_setup.Year}.";
         OnPropertyChanged(nameof(CanAddSections));
+        OnPropertyChanged(nameof(CanSave));
         Changed();
     }
 
-    /// <summary>Puts a section on the list. It is saved with Save.</summary>
-    public void AddSection()
+    /// <summary>Puts a section on the list. It is saved with Save. False if it cannot go there.</summary>
+    public bool AddSection()
     {
         Message = string.Empty;
-        var name = SectionName.Trim();
+        var name = TextCleaner.Clean(SectionName);
 
-        if (Class?.Id is not { } classId || name.Length == 0)
+        if (Class is not { Id: { } classId } level || name.Length == 0)
         {
             Problem = "Choose a class and enter the section's name.";
-            return;
+            return false;
+        }
+
+        // Refused here, because a section on the list cannot be taken off again (BUG-101).
+        var repeated = (_setup?.Sections ?? []).Concat(_added).Any(s =>
+            s.ClassId == classId && s.StreamId == Stream?.Id && string.Equals(s.Name, name, StringComparison.CurrentCultureIgnoreCase));
+
+        if (repeated)
+        {
+            var stream = Stream?.Id is null ? string.Empty : $" {Stream.Name}";
+            Problem = $"There is already a section {name} in {level.Name}{stream}.";
+            return false;
         }
 
         Problem = string.Empty;
         _added.Add(new SectionRow(classId, Stream?.Id, name));
         SectionName = string.Empty;
         Changed();
+        return true;
     }
 
     public async Task SaveAsync()
     {
-        Message = string.Empty;
-        Problem = string.Empty;
-        var changes = new ClassChanges(Lines.Where(line => line.Used).Select(line => line.Id).ToList(), _added.ToList());
-        var saved = await new SaveClassesAction(store).RunAsync(user, changes);
-
-        if (!saved.IsSuccess)
+        // A second Ctrl+S while the first is being saved does nothing (BUG-103).
+        if (!CanSave)
         {
-            // What was typed stays, so it can be put right.
-            Problem = saved.Error!.Message;
             return;
         }
 
-        await LoadAsync();
-        Message = "Saved.";
+        Message = string.Empty;
+        Problem = string.Empty;
+
+        // A name still in the box is meant to be saved too (BUG-099).
+        if (TextCleaner.Clean(SectionName).Length > 0 && !AddSection())
+        {
+            return;
+        }
+
+        Saving(true);
+
+        try
+        {
+            var changes = new ClassChanges(Lines.Where(line => line.Used).Select(line => line.Id).ToList(), _added.ToList());
+            var saved = await new SaveClassesAction(store).RunAsync(user, changes);
+
+            if (!saved.IsSuccess)
+            {
+                // What was typed stays, so it can be put right.
+                Problem = saved.Error!.Message;
+                return;
+            }
+
+            await LoadAsync();
+            Message = "Saved.";
+        }
+        finally
+        {
+            Saving(false);
+        }
+    }
+
+    private void Saving(bool saving)
+    {
+        _saving = saving;
+        OnPropertyChanged(nameof(CanSave));
     }
 
     private void Changed()

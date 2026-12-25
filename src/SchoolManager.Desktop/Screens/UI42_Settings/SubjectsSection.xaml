@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:common="clr-namespace:SchoolManager.Desktop.Common">
     <StackPanel>
-        <common:MessageBar Kind="Success" Text="{Binding Message}" Margin="0,0,0,8" />
-        <common:MessageBar Kind="Problem" Text="{Binding Problem}" Margin="0,0,0,8" />
+        <common:MessageBar x:Name="Done" Kind="Success" Text="{Binding Message}" Margin="0,0,0,8" />
+        <common:MessageBar x:Name="Refused" Kind="Problem" Text="{Binding Problem}" Margin="0,0,0,8" />
         <TextBlock Style="{DynamicResource Label}" Text="{Binding Note}" TextWrapping="Wrap" Margin="0,0,0,8" />
 
         <WrapPanel Margin="0,0,0,8">
@@ -16,8 +16,6 @@
                 <ComboBox x:Name="Stream" Style="{DynamicResource DropDown}" ItemsSource="{Binding Streams}"
                           SelectedItem="{Binding Stream, Mode=OneWay}" IsEnabled="{Binding CanChoose}" />
             </common:FieldLabel>
-            <Button x:Name="Save" Style="{DynamicResource MainButton}" Content="Save" Margin="0,0,0,8"
-                    VerticalAlignment="Bottom" />
         </WrapPanel>
 
         <WrapPanel Margin="0,0,0,8">

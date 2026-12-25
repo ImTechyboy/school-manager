@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
 
@@ -45,6 +46,9 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
     private bool _newActivity;
     private Choice? _class;
     private Choice? _stream;
+    private bool _loaded;
+    private bool _saving;
+    private int _asked;
 
     public ObservableCollection<SubjectLine> Lines { get; } = [];
 
@@ -94,7 +98,14 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
 
     public bool CanChoose => _class is not null;
 
-    public bool HasChanges => _added.Count > 0 || Lines.Any(line => line.Changed);
+    /// <summary>Ticks and added subjects, which choosing another class would drop.</summary>
+    public bool HasTicks => _added.Count > 0 || Lines.Any(line => line.Changed);
+
+    public bool HasChanges =>
+        HasTicks || TextCleaner.Clean(NewName).Length > 0 || TextCleaner.Clean(NewHindiName).Length > 0;
+
+    /// <summary>Only once the ticks on show are the ones saved for this class (BUG-093).</summary>
+    public bool CanSave => _loaded && !_saving;
 
     public async Task LoadAsync()
     {
@@ -134,12 +145,29 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
     /// <summary>Shows another class or stream. Changes not saved are dropped, so ask first.</summary>
     public async Task ShowAsync(Choice? level, Choice? stream)
     {
+        var asked = ++_asked;
         var read = await new ReadSubjectsAction(store).RunAsync(user, level?.Id, stream?.Id);
-        _class = level;
-        _stream = stream;
+
+        // A later choice has been made in the meantime.
+        if (asked != _asked)
+        {
+            return;
+        }
+
+        // The class is remembered only with its own ticks: saving another's under its name
+        // would remove its subjects (BUG-095).
+        if (read.IsSuccess)
+        {
+            _class = level;
+            _stream = stream;
+            _loaded = true;
+            Problem = string.Empty;
+        }
+
         OnPropertyChanged(nameof(Class));
         OnPropertyChanged(nameof(Stream));
         OnPropertyChanged(nameof(CanChoose));
+        OnPropertyChanged(nameof(CanSave));
 
         if (!read.IsSuccess)
         {
@@ -160,51 +188,79 @@ public sealed class SubjectsViewModel(IClassStore classes, ISubjectStore store, 
     }
 
     /// <summary>Puts a new subject on the list, ticked. It is saved with Save.</summary>
-    public void AddSubject()
+    public bool AddSubject()
     {
         Message = string.Empty;
-        var name = NewName.Trim();
+        var name = TextCleaner.Clean(NewName);
 
         if (name.Length == 0)
         {
             Problem = "Enter the subject's name.";
-            return;
+            return false;
         }
 
         if (Lines.Any(line => string.Equals(line.Name, name, StringComparison.CurrentCultureIgnoreCase)))
         {
             Problem = $"There is already a subject called {name}.";
-            return;
+            return false;
         }
 
         Problem = string.Empty;
-        var hindi = string.IsNullOrWhiteSpace(NewHindiName) ? null : NewHindiName.Trim();
+        var hindi = TextCleaner.Clean(NewHindiName) is { Length: > 0 } typed ? typed : null;
         _added.Add(new NewSubject(name, hindi, NewActivity));
         Lines.Add(new SubjectLine(name, Label(name, hindi, NewActivity), CanChoose, optional: false, isNew: true));
         NewName = string.Empty;
         NewHindiName = string.Empty;
         NewActivity = false;
+        return true;
     }
 
     public async Task SaveAsync()
     {
-        Message = string.Empty;
-        Problem = string.Empty;
-        var changes = new SubjectChanges(
-            _class?.Id,
-            _stream?.Id,
-            _added.ToList(),
-            Lines.Where(line => line.Studied).Select(line => new StudiedSubject(line.Name, line.Optional)).ToList());
-        var saved = await new SaveSubjectsAction(store).RunAsync(user, changes);
-
-        if (!saved.IsSuccess)
+        if (!CanSave)
         {
-            Problem = saved.Error!.Message;
             return;
         }
 
-        await ShowAsync(_class, _stream);
-        Message = "Saved.";
+        Message = string.Empty;
+        Problem = string.Empty;
+
+        // A subject still in the boxes is meant to be saved too (BUG-099).
+        if ((TextCleaner.Clean(NewName).Length > 0 || TextCleaner.Clean(NewHindiName).Length > 0) && !AddSubject())
+        {
+            return;
+        }
+
+        Saving(true);
+
+        try
+        {
+            var changes = new SubjectChanges(
+                _class?.Id,
+                _stream?.Id,
+                _added.ToList(),
+                Lines.Where(line => line.Studied).Select(line => new StudiedSubject(line.Name, line.Optional)).ToList());
+            var saved = await new SaveSubjectsAction(store).RunAsync(user, changes);
+
+            if (!saved.IsSuccess)
+            {
+                Problem = saved.Error!.Message;
+                return;
+            }
+
+            await ShowAsync(_class, _stream);
+            Message = "Saved.";
+        }
+        finally
+        {
+            Saving(false);
+        }
+    }
+
+    private void Saving(bool saving)
+    {
+        _saving = saving;
+        OnPropertyChanged(nameof(CanSave));
     }
 
     private static string Label(string name, string? hindi, bool activity) =>

@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.SchoolSettings;
 
@@ -63,16 +64,19 @@ public sealed class SaveSubjectsAction(ISubjectStore store) : IAction
         var added = changes.NewSubjects
             .Select(subject => subject with
             {
-                Name = subject.Name.Trim(),
-                HindiName = string.IsNullOrWhiteSpace(subject.HindiName) ? null : subject.HindiName.Trim(),
+                Name = TextCleaner.Clean(subject.Name),
+                HindiName = TextCleaner.Clean(subject.HindiName) is { Length: > 0 } hindi ? hindi : null,
             })
             .ToList();
+
+        // Subjects are matched by name, so the chosen names are cleaned the same way.
+        var studied = changes.Studied.Select(subject => subject with { Name = TextCleaner.Clean(subject.Name) }).ToList();
 
         if (added.Any(subject => subject.Name.Length == 0))
         {
             return Result.Failure(new AppError(AppErrorKind.Input, "Enter the subject's name."));
         }
 
-        return await Task.Run(() => store.SaveSubjects(changes with { NewSubjects = added }, user));
+        return await Task.Run(() => store.SaveSubjects(changes with { NewSubjects = added, Studied = studied }, user));
     }
 }

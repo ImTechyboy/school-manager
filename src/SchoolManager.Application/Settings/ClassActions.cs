@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Students;
 
 // Not "Application.Settings": that name would hide the Settings class in Application.Common.
 namespace SchoolManager.Application.SchoolSettings;
@@ -78,7 +79,8 @@ public sealed class SaveClassesAction(IClassStore store) : IAction
             return allowed;
         }
 
-        var sections = changes.NewSections.Select(section => section with { Name = section.Name.Trim() }).ToList();
+        // Spaces, invisible characters and Hindi forms, as RULE-44 asks.
+        var sections = changes.NewSections.Select(section => section with { Name = TextCleaner.Clean(section.Name) }).ToList();
 
         if (sections.Any(section => section.Name.Length == 0))
         {

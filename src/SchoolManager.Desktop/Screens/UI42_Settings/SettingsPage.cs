@@ -11,7 +11,7 @@ namespace SchoolManager.Desktop.Screens.UI42_Settings;
 /// UI-42, so far with "Classes and subjects" only (TASK-021 adds the other sections). Its two forms
 /// each have their own Save.
 /// </summary>
-public sealed class SettingsPage : UserControl
+public sealed class SettingsPage : UserControl, IPageFooter
 {
     private readonly SegmentedChoice _tabs = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ContentControl _body = new() { IsTabStop = false, Margin = new Thickness(0, 12, 0, 0) };
@@ -46,6 +46,15 @@ public sealed class SettingsPage : UserControl
         _tabs.SelectedIndex = 0;
     }
 
+    public Button? MainButton => _body.Content switch
+    {
+        ClassesSection classes => classes.SaveButton,
+        SubjectsSection subjects => subjects.SaveButton,
+        _ => null,
+    };
+
+    public event EventHandler? MainButtonChanged;
+
     /// <summary>Asks before one form is left with changes not saved. False if the user stays.</summary>
     public Func<bool>? AskToLeave { get; set; }
 
@@ -67,5 +76,6 @@ public sealed class SettingsPage : UserControl
         _body.Content = tab == 0
             ? new ClassesSection(new ClassesViewModel(_classes, _user))
             : new SubjectsSection(new SubjectsViewModel(_classes, _subjects, _user));
+        MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 }
