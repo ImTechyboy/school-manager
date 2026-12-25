@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Makes licence keys for the Product Owner. Never shipped to schools. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SchoolManager.Domain\SchoolManager.Domain.csproj" />
+  </ItemGroup>
+</Project>
