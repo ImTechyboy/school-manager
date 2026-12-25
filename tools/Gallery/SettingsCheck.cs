@@ -214,6 +214,8 @@ internal static class SettingsCheck
         var name = (TextBox)classes.FindName("SectionName");
         name.Text = "a";
         ShellCheck.Click((Button)classes.FindName("Add"));
+        // The red bar is drawn at the next layout.
+        window.UpdateLayout();
 
         if (!Words(classes).Contains("There is already a section a in Class 11 Science."))
         {
