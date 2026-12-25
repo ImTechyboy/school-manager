@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 240 tests, in 4 stages.
+**Size:** 79 tickets and 241 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 160 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 161 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -1074,7 +1074,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025
 - **Objective:** Work out late fines the same way everywhere.
-- **Spec References:** RULE-25, RULE-03, REQ-28, TBL-30, TBL-32
+- **Spec References:** DEC-66, RULE-25, RULE-03, REQ-28, TBL-30, TBL-32
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Fees/LateFine.cs
@@ -1158,7 +1158,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-028, TASK-026, TASK-027
 - **Objective:** Save one payment completely, or not at all.
-- **Spec References:** DEC-39, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
+- **Spec References:** DEC-39, DEC-66, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs, ConfirmClockAction.cs
@@ -1166,7 +1166,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Data/Backup/DailyData.cs (the clock check only)
 
 **Detailed Implementation Instructions**
-1. Follow the 7 steps of RULE-27 in order, in one transaction.
+1. Follow the 7 steps of RULE-27 in order, in one transaction. In step 3, save the late fine of every due date the receipt touches with `LateFineRepository.Save`, also when the receipt does not pay it (DEC-66).
 2. `PreviewPaymentAction` gives the screen its split. `CollectFeeAction` works it out again before saving.
 3. Refuse a repeated `request_id` and return the first receipt.
 4. Save the exact lines and the print snapshot.
@@ -1183,7 +1183,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Two PCs or windows paying for the same student, fees changed after the screen opened, a power cut at any step, receipt number 10000.
 
-**Required Tests / Verification for Tester Agent:** TEST-222, TEST-082, TEST-083, TEST-084, TEST-085
+**Required Tests / Verification for Tester Agent:** TEST-222, TEST-241, TEST-082, TEST-083, TEST-084, TEST-085
 
 ### TASK-031 — Real receipts on A4 and 80mm
 

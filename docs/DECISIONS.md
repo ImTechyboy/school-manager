@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-65 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-66 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -704,6 +704,16 @@ Decided by the Senior Developer, 25 December 2026, answering the QA Tester's que
 - The app stays as it is. If a fee type is added during a month, an undone opt-out or an earlier joining day may also charge that student for that month, by DEC-64 and DEC-61.
 - It is rare, the fee is shown on the student's page, and the principal can take it off with a discount. A special rule would make the fee code harder to check.
 - TASK-025 and TASK-029 are Done. PR 33 and PR 32 passed QA and were merged. There are still 240 tests.
+
+### DEC-66: Late fine details from the first review of PR 34
+Decided by the Senior Developer, 25 December 2026.
+
+- **Fees already paid never get a fine from new settings (BUG-112).** If the fees of a due date are paid and no fine was saved, the fine was zero and stays zero.
+- **A receipt saves the late fine of every due date it touches,** before its own lines, also when it does not pay that fine. TASK-030 does this, as step 3 of RULE-27. Without it, a paid date would lose its fine.
+- **The accountant's limit (BUG-114)** counts a discount or a removed fine in the school year of the fee it belongs to, whenever it is given. A fee with no school year of its own, such as previous dues, counts in the school year in which the discount is given.
+- **After a whole fine is removed,** a daily fine goes on growing from the next day while the fees are unpaid (RULE-25).
+- **If a discount takes off the last unpaid part,** the fine stops at the day of the last payment.
+- There are now 241 tests, with TEST-241.
 
 ## Fee rules requested in the Batch 2 review
 
