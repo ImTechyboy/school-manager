@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-68 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-69 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -741,6 +741,13 @@ Decided by the Senior Developer, 25 December 2026, after the first reviews of bo
 - **A fee that is part paid and late** shows "Overdue". The amount paid is beside it.
 - The other readings in the hand-over note of PR 36 are accepted.
 - There are now 243 tests, with TEST-243.
+
+### DEC-69: Notes from the last review of PR 35
+Decided by the Senior Developer, 25 December 2026.
+
+- TASK-026 is Done. PR 35 passed QA and was merged.
+- **BUG-157 (P3),** two missing tests for **Cancel discount**, goes in TASK-030, because that ticket makes and saves real receipts.
+- There are still 243 tests.
 
 ## Fee rules requested in the Batch 2 review
 

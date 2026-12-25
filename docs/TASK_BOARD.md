@@ -84,7 +84,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | Done |
-| TASK-026 | Discounts | 1 | P0 | TASK-025 | Doing |
+| TASK-026 | Discounts | 1 | P0 | TASK-025 | Done |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | Doing |
 | TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
 | TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Done |
@@ -1159,7 +1159,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-028, TASK-026, TASK-027
 - **Objective:** Save one payment completely, or not at all.
-- **Spec References:** DEC-39, DEC-66, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
+- **Spec References:** DEC-39, DEC-66, DEC-69, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs, ConfirmClockAction.cs
@@ -1173,6 +1173,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. Save the exact lines and the print snapshot.
 5. Keep the override's approver and reason, and add a history row.
 6. Refuse to save while the clock is earlier than the last record, as in RULE-23. `ConfirmClockAction` is for the principal only and uses the permission to change settings marked P. The start check and this check share one rule (DEC-39).
+7. Add the two tests of BUG-157 from the last QA verdict on PR 35 (DEC-69).
 
 **DO NOT Touch / Out of Scope**
 - No printing and no screen.
