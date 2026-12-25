@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-45 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-46 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -504,6 +504,22 @@ Decided by the Senior Developer, 25 December 2026, after the Coder's question on
 - Every rename, removal, hiding and return writes a history row with the old and new value.
 - TASK-021 builds this, with TEST-228. TASK-020 (PR 23) does not wait for it and does not change.
 - The Coder's readings in PR 23 are accepted: a stream can be chosen for any class; schools cannot add streams in the first version; each class and stream has its own list of subjects; "has students" means a student who has not left, in a year that is not closed; an admin sees one line instead of the classes and subjects.
+
+### DEC-46: Notes from the reviews of TASK-017, TASK-020 and TASK-049
+Decided by the Senior Developer, 25 December 2026, from the QA verdicts on PR 22, PR 23 and PR 24.
+
+- **BUG-078, BUG-080, BUG-082 and BUG-084 (problem report)** are fixed in TASK-021, with the fixes and the test in the QA verdict on PR 22. TASK-021 now has two pull requests:
+  - Part 1 is only these four fixes. It does not need TASK-020, so it can start at once.
+  - Part 2 is the rest of the ticket, after TASK-020 is merged.
+- **BUG-078, more exactly:**
+  - Private values of only 1 to 4 digits are not looked for.
+  - A printer whose name fails the scan is written as "name left out".
+  - `tables.txt` and `backups.txt` hold only the app's own words, numbers and dates, so names are not looked for there. Everything else is still looked for.
+  - A one-word name that is also a word in a log still stops the report. Refusing a clean report is safer than letting a name out.
+- **The scan also looks for** a staff member's UAN, ESI number and bank IFSC. Tests also prove that a failed save leaves no half file, and that the licence line is right with and without a valid key.
+- **BUG-105 (main button in the footer)** is built in TASK-020. A page gives its main button to the window through `IPageFooter`. The window shows it in the footer and presses it on Ctrl+S. Every later page uses the same way, and never makes its own footer.
+- **Approving with a password someone else gave:** the approval box refuses a principal who must still choose their own password. The message is "Log in and choose your own password first, then approve." It does not count as a wrong try. So an admin who reset a principal's password cannot approve money with it in the box. This goes in TASK-017 part 2, so PR 24 does not change for it.
+- There are now 230 tests, with TEST-229 (TASK-017) and TEST-230 (TASK-021).
 
 ## Fee rules requested in the Batch 2 review
 

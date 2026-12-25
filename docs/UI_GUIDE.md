@@ -45,7 +45,7 @@
 
 - The top bar is also the window's title bar, so no height is wasted.
 - **[i]** is the info button. It opens UI-46 for every role. Its hover text is "About and problem report" (DEC-44).
-- The footer with the main button never scrolls away.
+- The footer with the main button never scrolls away. Each page gives its main button to the window, which shows it here and presses it on Ctrl+S (DEC-46).
 - If the last backup is more than 2 days old, the top bar text turns to the warning colour with an icon.
 
 ## 3. Colours
