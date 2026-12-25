@@ -120,7 +120,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _save = FormParts.Button("Save and print", "MainButton", async () => await SaveAsync());
         _save.Name = "SaveAndPrint";
         _split = LockedSplit();
-        _printAgain = FormParts.Button("Print again", "SecondButton", async () => await PrintAsync());
+        _printAgain = FormParts.Button("Print again", "SecondButton", async () => await PrintAsync(_printAgain!));
         _printAgain.Name = "PrintAgain";
         _next = FormParts.Button("Next student", "MainButton", NextStudent);
         _next.Name = "NextStudent";
@@ -152,6 +152,8 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         };
         _amount.InputErrorChanged += (_, _) => ShowMessage();
         _reference.TextChanged += (_, _) => Changed();
+        _newDate.SelectedDateChanged += (_, _) => ForgetNotice();
+        _dateReason.TextChanged += (_, _) => ForgetNotice();
         _paidBy.SelectionChanged += (_, _) =>
         {
             ShowReference();
@@ -620,6 +622,12 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _newDate.Focus();
     }
 
+    private void ForgetNotice()
+    {
+        _notice = string.Empty;
+        ShowMessage();
+    }
+
     private void CloseDate(FrameworkElement? next)
     {
         if (next is null)
@@ -630,8 +638,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         }
 
         _datePanel.Visibility = Visibility.Collapsed;
-        _notice = string.Empty;
-        ShowMessage();
+        ForgetNotice();
         next?.Focus();
     }
 
@@ -783,7 +790,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         if (saved is not null)
         {
             Finish(saved, payer);
-            await PrintAsync();
+            await PrintAsync(was ?? _save);
         }
         else if (_datePanel.IsVisible)
         {
@@ -847,7 +854,8 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     }
 
     // The receipt is saved by now, whatever happens here (RULE-27).
-    private async Task PrintAsync()
+    /// <param name="was">What had the keyboard before.</param>
+    private async Task PrintAsync(FrameworkElement was)
     {
         if (_printing || _saved is not { } saved)
         {
@@ -877,7 +885,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _printAgain.IsEnabled = _next.IsEnabled = true;
         _printState.Kind = problem is null ? MessageKind.Success : MessageKind.Problem;
         _printState.Text = problem is null ? Printed : $"{NotPrinted} {problem}".TrimEnd();
-        KeyboardPlace.Return(_save, problem is null ? _next : _printAgain);
+        KeyboardPlace.Return(was, problem is null ? _next : _printAgain);
     }
 
     private void NextStudent()

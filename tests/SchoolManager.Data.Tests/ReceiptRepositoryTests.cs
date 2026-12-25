@@ -63,6 +63,16 @@ public sealed class ReceiptRepositoryTests : FeeTests
         Assert.Contains("सनराइज", print.Write(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_fee_type_with_zero_is_not_on_the_page_or_the_receipt()
+    {
+        var student = await Student(("Tuition", 1000), ("Exam", 0));
+        On("2026-04-10");
+
+        Assert.All((await TryPreview(Pay(student, 1000))).Value.Lines, line => Assert.Equal("Tuition", line.Fee));
+        Assert.All((await Collect(student, 1000)).Print.Lines, line => Assert.Equal("Tuition", line.Fee));
+    }
+
     // BUG-120
     [Theory]
     [InlineData(1, 1, 1)]

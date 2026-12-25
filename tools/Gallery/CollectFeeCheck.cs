@@ -802,6 +802,7 @@ internal static partial class StudentsCheck
         };
         var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Fees ? view : null);
         window.Go(PageId.Fees);
+        Settle(window);
         Until(() => view.IsReady && (student is null || Named<TextBox>(view, "StudentBox").Text.Length > 0));
         Settle(window);
         return (window, view);
