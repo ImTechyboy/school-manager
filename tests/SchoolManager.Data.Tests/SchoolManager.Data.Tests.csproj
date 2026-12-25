@@ -7,6 +7,10 @@
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\src\SchoolManager.Data\SchoolManager.Data.csproj" />
   </ItemGroup>
+  <!-- TEST-199: saved once, never made again (DEC-18). -->
+  <ItemGroup>
+    <None Include="Samples\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <!-- The Stage 0 checks that need no screen are tested here, so that they run on Linux too. -->
   <ItemGroup>
     <ProjectReference Include="..\..\tools\Stage0\CrashWriter\CrashWriter.csproj" />

@@ -229,11 +229,148 @@ public sealed class MigrationTests : IDisposable
         Assert.Equal(1, Count(connection, "SELECT count(*) FROM sqlite_master;"));
     }
 
+    // TEST-207: the two linked tables are rebuilt as SCHEMA.md section 12, step 8 says (DEC-31).
+    [Fact]
+    public void Linked_tables_can_be_rebuilt_without_losing_anything()
+    {
+        using var connection = Create();
+        TriggerTests.Fill(connection);
+        var parts = Schema(connection);
+        var rows = Rows(connection);
+
+        Runner(Second(Rebuild(connection))).Upgrade(connection, _ => { });
+
+        Assert.Equal(2, Count(connection, "SELECT max(version) FROM schema_version;"));
+        Assert.Equal(parts, Schema(connection));
+        Assert.Equal(rows, Rows(connection));
+        Assert.Empty(connection.Query("PRAGMA foreign_key_check;"));
+        Assert.Equal(1, Count(connection, "PRAGMA foreign_keys;"));
+        // The links are really checked again.
+        Assert.Throws<SqliteException>(() => connection.Execute("DELETE FROM fee_head WHERE id = 2;"));
+    }
+
+    // TEST-207
+    [Theory]
+    [InlineData("UPDATE charge SET fee_head_id = 999 WHERE id = 1;")]
+    [InlineData("INSERT INTO missing VALUES (1);")]
+    public void A_rebuild_that_goes_wrong_changes_nothing(string mistake)
+    {
+        using var connection = Create();
+        TriggerTests.Fill(connection);
+        var parts = Schema(connection);
+        var rows = Rows(connection);
+
+        Assert.ThrowsAny<Exception>(() => Runner(Second(Rebuild(connection) + mistake)).Upgrade(connection, _ => { }));
+
+        Assert.Equal(1, Count(connection, "SELECT max(version) FROM schema_version;"));
+        Assert.Equal(parts, Schema(connection));
+        Assert.Equal(rows, Rows(connection));
+        Assert.Equal(1, Count(connection, "PRAGMA foreign_keys;"));
+    }
+
+    // Views and triggers go first. Then each table is made under a new name, filled, and renamed.
+    private static string Rebuild(SqliteConnection connection)
+    {
+        var others = connection.Query<(string Type, string Name, string Sql)>(
+            "SELECT type, name, sql FROM sqlite_master WHERE type IN ('view', 'trigger') ORDER BY type DESC, rowid;").ToArray();
+        var script = new System.Text.StringBuilder();
+
+        foreach (var (type, name, _) in others)
+        {
+            script.AppendLine($"DROP {type} {name};");
+        }
+
+        foreach (var table in new[] { "fee_head", "charge" })
+        {
+            var create = connection.ExecuteScalar<string>("SELECT sql FROM sqlite_master WHERE name = @table;", new { table })!;
+            // Calculated columns cannot be copied.
+            var columns = string.Join(", ", connection.Query<string>(
+                "SELECT name FROM pragma_table_xinfo(@table) WHERE hidden = 0;", new { table }));
+
+            script.AppendLine(create.Replace($"CREATE TABLE {table}", $"CREATE TABLE {table}_new", StringComparison.Ordinal) + ";");
+            script.AppendLine($"INSERT INTO {table}_new ({columns}) SELECT {columns} FROM {table};");
+            script.AppendLine($"DROP TABLE {table};");
+            script.AppendLine($"ALTER TABLE {table}_new RENAME TO {table};");
+
+            foreach (var index in connection.Query<string>(
+                "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = @table AND sql IS NOT NULL;", new { table }))
+            {
+                script.AppendLine(index + ";");
+            }
+        }
+
+        // Views before triggers, as some triggers read a view.
+        foreach (var (_, _, sql) in others)
+        {
+            script.AppendLine(sql + ";");
+        }
+
+        return script.ToString();
+    }
+
+    // Every table, index, view and trigger, and every link. A rename puts quotes round the table's name.
+    private static string[] Schema(SqliteConnection connection) =>
+    [
+        .. Names(connection, "SELECT type || ' ' || name || ' ' || replace(ifnull(sql, ''), '\"', '') FROM sqlite_master ORDER BY type, name;"),
+        .. Names(connection, "SELECT m.name || ' ' || l.\"from\" || ' ' || l.\"table\" || ' ' || l.on_delete FROM sqlite_master m, pragma_foreign_key_list(m.name) l WHERE m.type = 'table' ORDER BY 1;"),
+    ];
+
+    private static string[] Rows(SqliteConnection connection) =>
+        new[] { "fee_head", "charge", "charge_adjustment", "receipt_line" }
+            .SelectMany(table => connection.Query($"SELECT * FROM {table} ORDER BY id;")
+                .Cast<IDictionary<string, object>>()
+                .Select(row => table + ":" + string.Join(",", row.Values)))
+            .ToArray();
+
     [Theory]
     [InlineData(2)]
     [InlineData(0)]
     public void Scripts_must_be_numbered_in_order(int version) =>
         Assert.Throws<ArgumentException>(() => new MigrationRunner([new Migration(version, "x.sql", "")], AppVersion));
+
+    // BUG-049: the starting values of SCHEMA.md section 11 (DEC-30) that no test reads yet.
+    [Fact]
+    public void A_new_database_has_the_approved_starting_values()
+    {
+        using var connection = Create();
+
+        Assert.Equal(
+            [
+                "Previous dues PREVIOUS_DUES 0", "Tuition REGULAR 1", "Transport TRANSPORT 1", "Exam REGULAR 1",
+                "Computer REGULAR 1", "Late fine LATE_FINE 0", "Bounce charge BOUNCE_CHARGE 0",
+            ],
+            Names(connection, "SELECT name || ' ' || kind || ' ' || sibling_discount_applies FROM fee_head ORDER BY priority;"));
+        Assert.Equal(
+            [
+                "Basic EARNING FIXED 1 1", "HRA EARNING FIXED 1 0", "Other allowance EARNING FIXED 1 0",
+                "PF DEDUCTION PERCENT_OF_BASIC 0 0", "ESI DEDUCTION PERCENT_OF_BASIC 0 0",
+                "Professional tax DEDUCTION FIXED 0 0",
+            ],
+            Names(connection, "SELECT name || ' ' || kind || ' ' || calculation || ' ' || reduces_with_absence || ' ' || is_basic FROM salary_component ORDER BY sort_order;"));
+        Assert.Equal(
+            ["08:00 14:00 not saved", "08:00 14:00 not saved", "08:00 14:00 not saved"],
+            Names(connection, "SELECT start_time || ' ' || end_time || ' ' || ifnull(updated_at, 'not saved') FROM shift_group;"));
+        Assert.Equal("Standard", connection.ExecuteScalar<string>("SELECT name FROM grade_scale;"));
+    }
+
+    [Fact]
+    public void The_fingerprint_is_the_same_for_windows_and_linux_line_endings()
+    {
+        string Fingerprint(string sql)
+        {
+            using var database = new TestDatabase();
+            using var connection = database.Factory.OpenOrCreate();
+            Runner(Second(sql)).Upgrade(connection, _ => { });
+            return connection.ExecuteScalar<string>("SELECT script_sha256 FROM schema_version WHERE version = 2;")!;
+        }
+
+        const string Unix = "CREATE TABLE extra (\n  id INTEGER PRIMARY KEY\n) STRICT;\n";
+
+        Assert.Equal(
+            Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Unix))),
+            Fingerprint(Unix));
+        Assert.Equal(Fingerprint(Unix), Fingerprint(Unix.Replace("\n", "\r\n", StringComparison.Ordinal)));
+    }
 
     private SqliteConnection Create()
     {

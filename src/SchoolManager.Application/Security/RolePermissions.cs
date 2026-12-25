@@ -85,7 +85,6 @@ public static class RolePermissions
         Row(Area.MachinesAndShifts, "V E", "V E", No, No, No, No);
         Row(Area.ExamSetup, "V E", "V E", No, No, No, No);
         Row(Area.Marks, "V C E O", "V C E O", No, No, No, "V:OwnSubjects C:OwnSubjects E:OwnSubjects");
-        // The table gives the Principal only A here. V is added: the Principal can do all an Admin can.
         Row(Area.FinalResults, "V A", "V", No, No, No, No);
         Row(Area.Certificates, "V C X O", "V C O", No, "V C O", No, No);
         Row(Area.TransferCertificateWithDues, "A", No, No, No, No, No);
@@ -98,7 +97,6 @@ public static class RolePermissions
         Row(Area.Backup, "C O", "C O", No, No, No, No);
         Row(Area.RestoreAndRecoveryKey, "C", No, No, No, No, No);
         Row(Area.History, "V O", "V", No, No, No, No);
-        // The table gives only the Admin this. It is added for the Principal for the same reason as above.
         Row(Area.PrincipalPasswordReset, "E", "E", No, No, No, No);
 
         return grants;

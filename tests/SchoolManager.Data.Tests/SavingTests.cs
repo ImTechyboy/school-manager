@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Collections.Concurrent;
 using Dapper;
 using Microsoft.Data.Sqlite;
@@ -141,6 +142,79 @@ public sealed class SavingTests : IDisposable
 
         Assert.Equal(bad, Read(unit => unit.History.FirstBadRow()));
     }
+
+    // TEST-211 (BUG-051): every name with the word key, code or passcode goes, except four (RULE-42).
+    [Fact]
+    public void Only_the_four_safe_names_of_keys_and_codes_are_kept()
+    {
+        var values = new[]
+        {
+            "WrappedKey", "KeyHex", "NewCode", "OneTimeCode", "passcode",
+            "key", "udise_code", "adapter_code", "sort_key",
+        }.ToDictionary(name => name, _ => (object)"x");
+
+        _units.Run(unit =>
+        {
+            unit.History.Add(User, new HistoryEntry("EDIT", "app_user", 2, NewValues: values));
+            unit.Commit();
+            return Result.Success(true);
+        });
+
+        using var connection = _database.Factory.Open();
+        Assert.Equal(
+            "{\"key\":\"x\",\"udise_code\":\"x\",\"adapter_code\":\"x\",\"sort_key\":\"x\"}",
+            connection.ExecuteScalar<string>("SELECT new_json FROM audit_log;"));
+    }
+
+    // TEST-210 (BUG-052): the settings, and who may change each, as BUSINESS_RULES.md section 12 lists them.
+    [Fact]
+    public void Every_setting_and_its_owner_match_the_approved_table()
+    {
+        var folder = new DirectoryInfo(AppContext.BaseDirectory);
+
+        while (!File.Exists(Path.Combine(folder!.FullName, "SchoolManager.sln")))
+        {
+            folder = folder.Parent;
+        }
+
+        var approved = File.ReadLines(Path.Combine(folder.FullName, "docs", "BUSINESS_RULES.md"))
+            .SkipWhile(line => !line.StartsWith("## 12.", StringComparison.Ordinal))
+            .SkipWhile(line => !line.StartsWith("| Key |", StringComparison.Ordinal))
+            .Skip(2)
+            .TakeWhile(line => line.StartsWith('|'))
+            .Select(line => line.Split('|').Select(cell => cell.Trim().Trim('`')).ToArray())
+            // "Any" is the receipt layout, which is kept for each PC and not here.
+            .Where(cells => cells[3] != "Any")
+            .Select(cells => $"{cells[1]} {cells[3]}");
+        var built = typeof(Settings).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(field => field.GetValue(null)!)
+            .Select(setting => (
+                Key: (string)setting.GetType().GetProperty("Key")!.GetValue(setting)!,
+                Owner: (SettingOwner)setting.GetType().GetProperty("Owner")!.GetValue(setting)!))
+            .Select(setting => $"{setting.Key} {(setting.Owner == SettingOwner.Principal ? "P" : "A")}");
+
+        Assert.Equal(approved.Order(StringComparer.Ordinal), built.Order(StringComparer.Ordinal));
+    }
+
+    // TEST-210
+    [Fact]
+    public void No_backups_to_keep_and_paise_in_a_fee_amount_are_refused() =>
+        _units.Run(unit =>
+        {
+            Assert.False(unit.Settings.Set(Settings.BackupKeepDaily, 0, User).IsSuccess);
+            Assert.False(unit.Settings.Set(Settings.BackupKeepMonthly, 0, User).IsSuccess);
+
+            foreach (var amount in new[]
+            {
+                Settings.FineAmountPaise, Settings.FineMaxPaise, Settings.AccountantLimitPaise, Settings.BounceChargePaise,
+            })
+            {
+                Assert.False(unit.Settings.Set(amount, 10050, User).IsSuccess);
+                Assert.True(unit.Settings.Set(amount, 10000, User).IsSuccess);
+            }
+
+            return Result.Success(true);
+        });
 
     [Fact]
     public void Secrets_never_reach_the_history()

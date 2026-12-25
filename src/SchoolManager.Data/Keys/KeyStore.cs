@@ -39,8 +39,8 @@ public sealed class KeyException(KeyProblem problem) : Exception(MessageFor(prob
 /// </summary>
 public sealed class KeyStore
 {
-    private const string PasswordFile = "password.json";
-    private const string RecoveryFile = "recovery.json";
+    internal const string PasswordFile = "password.json";
+    internal const string RecoveryFile = "recovery.json";
 
     private readonly string _folder;
     private readonly IKeyProtector _protector;
@@ -141,10 +141,30 @@ public sealed class KeyStore
             ?? throw new KeyException(KeyProblem.WrongRecoveryKey);
     }
 
+    // For a backup: the two copies as the exact text of their files (DEC-18). A damaged copy is
+    // refused, so that no backup is made that could never be unlocked.
+    internal Backup.KeyCopies ReadProtectedCopies()
+    {
+        string Exact(string name)
+        {
+            var text = Read(name);
+            return WrappedKey.FromJson(text) is null ? throw new KeyException(KeyProblem.Damaged) : text;
+        }
+
+        return new Backup.KeyCopies(Exact(PasswordFile), Exact(RecoveryFile));
+    }
+
+    // For a restore: the text goes back exactly as it was kept, never read and written again.
+    internal void WriteProtectedCopies(Backup.KeyCopies copies)
+    {
+        Write(PasswordFile, copies.Password);
+        Write(RecoveryFile, copies.Recovery);
+    }
+
     private WrappedKey ReadWrapped(string name) =>
         WrappedKey.FromJson(Read(name)) ?? throw new KeyException(KeyProblem.Damaged);
 
-    private string WindowsFile()
+    internal string WindowsFile()
     {
         var user = _protector.UserId;
 

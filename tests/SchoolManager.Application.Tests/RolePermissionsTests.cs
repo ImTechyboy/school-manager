@@ -63,10 +63,6 @@ public sealed class RolePermissionsTests
         ["V E items marked A"] = "V:ItemsMarkedA E:ItemsMarkedA",
     };
 
-    // Given to the Principal although the table's cell does not, so that the Principal can do all an Admin can.
-    private static readonly Permission[] AddedForPrincipal =
-        [new(Area.FinalResults, Verb.View), new(Area.PrincipalPasswordReset, Verb.Edit)];
-
     private static readonly Area[] MoneyAreas =
     [
         Area.FeesOwedAndReceipts, Area.FeeCollection, Area.ReceiptSplit, Area.ReceiptCancel, Area.ChequeStatus,
@@ -106,11 +102,6 @@ public sealed class RolePermissionsTests
                     expected[(Columns[column], new Permission(Area.ChequeBounceAfterCleared, Verb.Edit))] = Grant.Yes;
                 }
             }
-        }
-
-        foreach (var permission in AddedForPrincipal)
-        {
-            expected[(Role.Principal, permission)] = Grant.Yes;
         }
 
         foreach (var role in Enum.GetValues<Role>())
@@ -158,15 +149,24 @@ public sealed class RolePermissionsTests
     [Fact]
     public void An_action_without_a_permission_is_found() =>
         Assert.Equal(
-            [nameof(ForgottenAction)],
+            [typeof(ForgottenAction)],
             ActionsWithoutPermission([typeof(ForgottenAction), typeof(CollectForTest)]));
 
-    // A class named ...Action is an action (ARCHITECTURE.md section 4), so it must implement IAction.
-    private static string[] ActionsWithoutPermission(IEnumerable<Type> types) =>
-        types.Where(type => type is { IsClass: true, IsAbstract: false }
-                && type.Name.EndsWith("Action", StringComparison.Ordinal)
+    // TEST-209: the ways an action could be written without stating its permission (BUG-050).
+    [Fact]
+    public void A_forgotten_action_is_found_however_it_is_written() =>
+        Assert.Equal(
+            [typeof(OneClass.UserActions), typeof(StaticClass.UserActions), typeof(CollectFee)],
+            ActionsWithoutPermission([typeof(OneClass.UserActions), typeof(StaticClass.UserActions), typeof(CollectFee)]));
+
+    // A class named ...Action or ...Actions, or with a RunAsync method, is an action
+    // (ARCHITECTURE.md section 4), so it must implement IAction. A static class counts too.
+    private static Type[] ActionsWithoutPermission(IEnumerable<Type> types) =>
+        types.Where(type => type is { IsClass: true } and ({ IsAbstract: false } or { IsSealed: true })
+                && (type.Name.EndsWith("Action", StringComparison.Ordinal)
+                    || type.Name.EndsWith("Actions", StringComparison.Ordinal)
+                    || type.GetMethods().Any(method => method.Name == "RunAsync"))
                 && !type.IsAssignableTo(typeof(IAction)))
-            .Select(type => type.Name)
             .ToArray();
 
     private static string[][] DocumentTable()
@@ -188,6 +188,21 @@ public sealed class RolePermissionsTests
     }
 
     private sealed class ForgottenAction;
+
+    private static class OneClass
+    {
+        public sealed class UserActions;
+    }
+
+    private static class StaticClass
+    {
+        public static class UserActions;
+    }
+
+    private sealed class CollectFee
+    {
+        public Task RunAsync() => Task.CompletedTask;
+    }
 
     private sealed class CollectForTest : IAction
     {
