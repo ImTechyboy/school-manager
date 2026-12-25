@@ -157,9 +157,9 @@ public sealed class BackupReader(
 
     /// <summary>
     /// Puts the old files back if a restore was cut off, for example by a power cut. Call it at
-    /// every start, before the data is opened.
+    /// every start, before the data is opened. True if there was a cut-off restore to undo.
     /// </summary>
-    public void UndoUnfinishedRestore() => UndoUnfinishedRestore(keepWorkingCopy: null);
+    public bool UndoUnfinishedRestore() => UndoUnfinishedRestore(keepWorkingCopy: null);
 
     // A virus scanner that holds a file usually lets go quickly, so it is tried a few times.
     private bool TryToUndo(string workingCopy)
@@ -185,9 +185,11 @@ public sealed class BackupReader(
         return false;
     }
 
-    private void UndoUnfinishedRestore(string? keepWorkingCopy)
+    private bool UndoUnfinishedRestore(string? keepWorkingCopy)
     {
-        if (File.Exists(NotePath))
+        var cutOff = File.Exists(NotePath);
+
+        if (cutOff)
         {
             var entries = ReadNote();
             var database = Path.GetFileName(_database);
@@ -229,6 +231,8 @@ public sealed class BackupReader(
                 }
             }
         }
+
+        return cutOff;
     }
 
     // False if the current data or its keys are too damaged to back up. Its files are then kept.

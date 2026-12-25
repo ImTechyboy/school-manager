@@ -1,0 +1,208 @@
+using Dapper;
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Common;
+using SchoolManager.Data.Backup;
+using SchoolManager.Data.Connection;
+using Xunit;
+
+namespace SchoolManager.Data.Tests;
+
+/// <summary>TEST-042, TEST-215, and the start-up checks on real data.</summary>
+public sealed class StartupTests : IDisposable
+{
+    private readonly TestPc _pc = new("Sunrise School");
+
+    public void Dispose() => _pc.Dispose();
+
+    [Fact]
+    public void A_healthy_start_is_ready()
+    {
+        var report = Start(_pc.Root);
+
+        Assert.Equal((StartState.Ready, null, false, false), (report.State, report.Message, report.RestoreUndone, report.ClockLooksWrong));
+        // Setup has not chosen a backup folder in this data.
+        Assert.False(report.Backups!.SetUp);
+    }
+
+    // TEST-215: from the start of the swap, a cut-off restore is put back and told once.
+    [Theory]
+    [MemberData(nameof(SwapSteps))]
+    public void A_cut_off_restore_is_put_back_at_the_next_start(RestoreStep step)
+    {
+        var after = CutOffAt(step);
+
+        try
+        {
+            var first = Start(after);
+            var second = Start(after);
+
+            Assert.Equal((StartState.Ready, StartupCheck.Undone, true), (first.State, first.Message, first.RestoreUndone));
+            Assert.Equal((StartState.Ready, false), (second.State, second.RestoreUndone));
+            Assert.NotEqual(StartupCheck.Undone, second.Message);
+            using var connection = Database(after).Open();
+            Assert.Equal("Sunrise School", connection.ExecuteScalar<string>("SELECT name FROM school_profile;"));
+        }
+        finally
+        {
+            Directory.Delete(after, recursive: true);
+        }
+    }
+
+    // TEST-215: a file that cannot be moved. Here a folder stands where a key file must go back.
+    [Theory]
+    [InlineData(RestoreStep.CurrentFilesMovedAside)]
+    [InlineData(RestoreStep.KeysInPlace)]
+    [InlineData(RestoreStep.Recorded)]
+    public void If_the_old_data_cannot_be_put_back_it_is_not_opened(RestoreStep step)
+    {
+        var after = CutOffAt(step);
+
+        try
+        {
+            var password = Path.Combine(after, "keys", "password.json");
+            File.Delete(password);
+            Directory.CreateDirectory(password);
+
+            var report = Start(after);
+
+            Assert.Equal(StartState.RestoreNotPutBack, report.State);
+            Assert.StartsWith("The last restore did not finish, and your earlier data could not be put back yet.", report.Message, StringComparison.Ordinal);
+            Assert.Null(report.Backups);
+            Assert.True(File.Exists(password + ".before-restore"));
+            Assert.True(File.Exists(Path.Combine(after, "data", "restore.json")));
+        }
+        finally
+        {
+            Directory.Delete(after, recursive: true);
+        }
+    }
+
+    // TEST-215
+    [Theory]
+    [MemberData(nameof(SwapSteps))]
+    public void With_another_copy_running_no_file_changes(RestoreStep step)
+    {
+        var after = CutOffAt(step);
+
+        try
+        {
+            var before = Files(after);
+
+            var report = Start(after, anotherCopy: true);
+
+            Assert.Equal((StartState.AnotherCopyRunning, StartupCheck.AnotherCopy), (report.State, report.Message));
+            Assert.Equal(before, Files(after));
+        }
+        finally
+        {
+            Directory.Delete(after, recursive: true);
+        }
+    }
+
+    public static TheoryData<RestoreStep> SwapSteps() =>
+        new(Enum.GetValues<RestoreStep>().Where(step => step >= RestoreStep.SwapStarted));
+
+    // TEST-042
+    [Fact]
+    public void A_clock_earlier_than_the_last_receipt_is_warned_about()
+    {
+        _pc.Execute("DROP TRIGGER tr_receipt_fixed; UPDATE receipt SET created_at = '2099-01-01T00:00:00Z' WHERE id = 1;");
+
+        var report = Start(_pc.Root);
+
+        Assert.Equal((StartState.Ready, StartupCheck.ClockWrong, true), (report.State, report.Message, report.ClockLooksWrong));
+    }
+
+    [Fact]
+    public void A_damaged_database_is_not_opened_for_editing()
+    {
+        var bytes = File.ReadAllBytes(_pc.DatabasePath);
+        Array.Fill(bytes, (byte)7, 4096, bytes.Length - 4096);
+        File.WriteAllBytes(_pc.DatabasePath, bytes);
+
+        var report = Start(_pc.Root);
+
+        Assert.Equal(StartState.DataProblem, report.State);
+        Assert.Equal("The data file looks damaged. Please restore a backup. The damaged file will be kept.", report.Message);
+    }
+
+    [Fact]
+    public async Task The_full_check_runs_once_a_week()
+    {
+        var clock = new SystemClock();
+        var data = Data(_pc.Root);
+        var check = new StartupCheck(data, clock);
+
+        Assert.True((await check.RunWeeklyCheckAsync()).Value);
+        Assert.False((await check.RunWeeklyCheckAsync()).Value);
+        Assert.False(data.FullCheckIfDue(clock.UtcNow.AddDays(6)).Value);
+        Assert.True(data.FullCheckIfDue(clock.UtcNow.AddDays(8)).Value);
+        // The clock was moved back.
+        Assert.True(data.FullCheckIfDue(clock.UtcNow.AddDays(-2)).Value);
+    }
+
+    // The acceptance criterion: closed for 3 days, one backup at the next start.
+    [Fact]
+    public void Three_days_closed_makes_one_backup_at_the_next_start()
+    {
+        _pc.Execute($"UPDATE app_setting SET value = '{_pc.BackupFolder}' WHERE key = 'backup.folder';");
+        _pc.Execute("INSERT INTO backup_log (kind, file_path, succeeded, at, user_id) VALUES "
+            + $"('DAILY', 'x', 1, '{DateTime.UtcNow.AddDays(-3):yyyy-MM-ddTHH:mm:ssZ}', 1);");
+        var schedule = new BackupSchedule(
+            new BackupStore(_pc.Database, _pc.Writer(), _pc.Reader()), Data(_pc.Root), new SystemClock());
+        Assert.True(Start(_pc.Root).Backups!.Old);
+
+        Assert.NotNull(schedule.RunIfDue(BackupMoment.Start).Value);
+        Assert.Null(schedule.RunIfDue(BackupMoment.Start).Value);
+
+        Assert.Single(Directory.GetFiles(_pc.BackupFolder, "*-DAILY.smbackup"));
+        var status = Start(_pc.Root).Backups!;
+        Assert.Equal((true, false, false), (status.SetUp, status.Old, status.Failed));
+    }
+
+    // The PC's folders as they are at one step of restoring another school's backup.
+    private string CutOffAt(RestoreStep step)
+    {
+        using var other = new TestPc("Hill School");
+        var made = other.BackUp().Value;
+        var after = Directory.CreateTempSubdirectory("start-test-").FullName;
+        var reader = _pc.Reader(afterStep: at =>
+        {
+            if (at == step)
+            {
+                BackupTests.Copy(_pc.Root, after);
+            }
+        });
+        using var opened = reader.Open(made.Path, TestPc.Password, CurrentUser.System).Value;
+        Assert.True(reader.Restore(opened, CurrentUser.System).IsSuccess);
+        return after;
+    }
+
+    private DbConnectionFactory Database(string root) => new(Path.Combine(root, "data", "school.db"), _pc.Key);
+
+    private DailyData Data(string root)
+    {
+        var files = new SchoolFiles(
+            Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups"));
+        var reader = new BackupReader(files, _pc.Protector, _pc.Key, "1.0.0", new SystemClock());
+
+        return new DailyData(Database(root), reader, new SystemClock());
+    }
+
+    private StartReport Start(string root, bool anotherCopy = false) =>
+        new StartupCheck(Data(root), new Tomorrow()).Run(() => anotherCopy);
+
+    // The filled test data is dated 9 in the morning, which may be later than now.
+    private sealed class Tomorrow : IClock
+    {
+        public DateTimeOffset UtcNow => DateTimeOffset.UtcNow.AddDays(1);
+
+        public DateOnly Today => DateOnly.FromDateTime(UtcNow.ToLocalTime().DateTime);
+    }
+
+    private static string[] Files(string root) =>
+        Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal)
+            .Select(path => path + " " + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))))
+            .ToArray();
+}

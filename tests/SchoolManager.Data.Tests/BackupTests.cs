@@ -599,7 +599,7 @@ public sealed class BackupTests : IDisposable
     private static string[] KeyTexts(TestPc pc) =>
         Directory.GetFiles(pc.KeysFolder).Order().Select(path => Path.GetFileName(path) + File.ReadAllText(path)).ToArray();
 
-    private static void Copy(string from, string to)
+    internal static void Copy(string from, string to)
     {
         foreach (var folder in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
         {

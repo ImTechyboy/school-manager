@@ -38,3 +38,43 @@ public interface IBackups
     /// <summary>Saves the current data first. If any step fails, the current data stays in use.</summary>
     Result Restore(IOpenedBackup backup, CurrentUser user);
 }
+
+/// <summary>What the data says about its backups and its last saves. All times are UTC.</summary>
+/// <param name="Folder">The backup folder on this PC. Empty until setup is finished (DEC-30).</param>
+/// <param name="LastRecordAt">The newest saved record of any kind, to check the PC's clock.</param>
+/// <param name="LastBackupAt">The last backup that worked, of any kind.</param>
+/// <param name="FirstBackupAt">The first backup that worked.</param>
+/// <param name="LastUsbAt">The last copy to USB that worked.</param>
+/// <param name="LastDailyAt">The last daily or "Back up now" backup that worked.</param>
+/// <param name="LastAttemptAt">The last daily or "Back up now" try.</param>
+public sealed record BackupFacts(
+    string Folder,
+    TimeOnly DailyTime,
+    int KeepDaily,
+    int KeepMonthly,
+    int UsbReminderDays,
+    DateTimeOffset? LastRecordAt,
+    DateTimeOffset? LastBackupAt,
+    DateTimeOffset? FirstBackupAt,
+    DateTimeOffset? LastUsbAt,
+    DateTimeOffset? LastDailyAt,
+    DateTimeOffset? LastAttemptAt,
+    bool LastAttemptFailed);
+
+/// <summary>What the start-up checks and the backup timing need from the data.</summary>
+public interface IDailyData
+{
+    /// <summary>
+    /// Puts the old files back if a restore was cut off. True if it did. A failure means the data
+    /// must not be opened.
+    /// </summary>
+    Result<bool> UndoUnfinishedRestore();
+
+    /// <summary>Opens the data and runs the quick check.</summary>
+    Result QuickCheck();
+
+    Result<BackupFacts> Read();
+
+    /// <summary>Runs the full check if the last one is a week old. True if it ran.</summary>
+    Result<bool> FullCheckIfDue(DateTimeOffset now);
+}

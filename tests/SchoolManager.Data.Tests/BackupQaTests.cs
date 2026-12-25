@@ -189,6 +189,37 @@ public sealed class BackupQaTests : IDisposable
         Assert.Equal(1, _pc.Read<long>("SELECT user_id FROM backup_log ORDER BY id DESC LIMIT 1;"));
     }
 
+    // BUG-066: a broken link between tables is found when the backup is made.
+    [Fact]
+    public void A_backup_with_a_broken_link_is_not_kept()
+    {
+        _pc.Execute("PRAGMA foreign_keys = OFF; UPDATE school_profile SET created_by = 999;");
+
+        Assert.False(_pc.BackUp().IsSuccess);
+        Assert.Empty(Directory.GetFiles(_pc.BackupFolder));
+    }
+
+    // BUG-066: the restored data's side files go before the old database comes back. The other way
+    // round, a stopped undo could leave the wrong side file beside the old database.
+    [Fact]
+    public void The_undo_removes_the_side_files_before_it_puts_the_database_back()
+    {
+        var made = _pc.BackUp().Value;
+        var reader = _pc.Reader(afterStep: step =>
+        {
+            if (step == RestoreStep.Recorded)
+            {
+                // A folder with this name cannot be removed as a file.
+                Directory.CreateDirectory(_pc.DatabasePath + "-wal");
+                throw new IOException("Stopped here.");
+            }
+        });
+        using var opened = reader.Open(made.Path, TestPc.Password, User).Value;
+
+        Assert.True(reader.Restore(opened, User).Error?.MustClose);
+        Assert.True(File.Exists(_pc.DatabasePath + ".before-restore"));
+    }
+
     private static (int Start, int Length) Place(byte[] zip, string name)
     {
         // The last use of the name is in the list at the end of the zip. Its header is 46 bytes before.
