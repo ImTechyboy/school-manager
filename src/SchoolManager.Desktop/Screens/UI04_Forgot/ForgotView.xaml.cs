@@ -43,6 +43,17 @@ public partial class ForgotView : UserControl
         if (!result.IsSuccess)
         {
             Problem.Text = result.Error!.Message;
+
+            // The button was off while the app worked, so the keyboard needs a place again (DEC-48).
+            if (result.Error.Message == LoginService.ShortPassword)
+            {
+                Password.TakeCursor();
+            }
+            else
+            {
+                Code.Focus();
+            }
+
             return;
         }
 

@@ -31,6 +31,7 @@ internal static class LoginCheck
 
         themes.Apply(AppTheme.Light);
         problems.AddRange(Flow());
+        problems.AddRange(WrongCode());
         problems.AddRange(Lock(themes, folder));
         return problems;
     }
@@ -94,6 +95,30 @@ internal static class LoginCheck
         {
             yield return "The right password does not log in";
         }
+    }
+
+    // DEC-48: after a refused code the keyboard is in the code box again.
+    private static IEnumerable<string> WrongCode()
+    {
+        var school = new FakeSchool();
+        var window = EntryWindow.ForLogin(
+            new LoginService(school, school), new RecoveryCodeService(school, school), (_, _) => true);
+        Show(window);
+        var view = new ForgotView(new RecoveryCodeService(school, school), "principal", _ => true);
+        ((ContentControl)window.FindName("Card")).Content = view;
+        window.UpdateLayout();
+        ShellCheck.Pump();
+        Box(view, "Code").Text = "not a code";
+        Secret(view, "Password").Type("a new password");
+        Wait(view.ChangeAsync());
+
+        if (Message(view) != RecoveryCodeService.WrongCode
+            || !ReferenceEquals(System.Windows.Input.FocusManager.GetFocusedElement(window), Box(view, "Code")))
+        {
+            yield return $"A wrong reset code says \"{Message(view)}\", or leaves the keyboard nowhere";
+        }
+
+        window.Close();
     }
 
     private static IEnumerable<string> Lock(ThemeService themes, string folder)
