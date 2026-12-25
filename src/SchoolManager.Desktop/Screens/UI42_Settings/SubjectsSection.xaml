@@ -1,0 +1,50 @@
+<UserControl x:Class="SchoolManager.Desktop.Screens.UI42_Settings.SubjectsSection"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common">
+    <StackPanel>
+        <common:MessageBar x:Name="Done" Kind="Success" Text="{Binding Message}" Margin="0,0,0,8" />
+        <common:MessageBar x:Name="Refused" Kind="Problem" Text="{Binding Problem}" Margin="0,0,0,8" />
+        <TextBlock Style="{DynamicResource Label}" Text="{Binding Note}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+        <WrapPanel Margin="0,0,0,8">
+            <common:FieldLabel Label="Class" Width="160" Margin="0,0,12,8">
+                <ComboBox x:Name="Level" Style="{DynamicResource DropDown}" ItemsSource="{Binding Classes}"
+                          SelectedItem="{Binding Class, Mode=OneWay}" IsEnabled="{Binding CanChoose}" />
+            </common:FieldLabel>
+            <common:FieldLabel Label="Stream" Width="160" Margin="0,0,12,8">
+                <ComboBox x:Name="Stream" Style="{DynamicResource DropDown}" ItemsSource="{Binding Streams}"
+                          SelectedItem="{Binding Stream, Mode=OneWay}" IsEnabled="{Binding CanChoose}" />
+            </common:FieldLabel>
+        </WrapPanel>
+
+        <WrapPanel Margin="0,0,0,8">
+            <common:FieldLabel Label="New subject" Width="200" Margin="0,0,12,8">
+                <TextBox x:Name="NewName" Style="{DynamicResource InputBox}" MaxLength="50"
+                         Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" />
+            </common:FieldLabel>
+            <common:FieldLabel Label="Name in Hindi" IsOptional="True" Width="200" Margin="0,0,12,8">
+                <TextBox x:Name="NewHindiName" Style="{DynamicResource InputBox}" MaxLength="50"
+                         Text="{Binding NewHindiName, UpdateSourceTrigger=PropertyChanged}" />
+            </common:FieldLabel>
+            <CheckBox x:Name="Activity" Style="{DynamicResource Tick}" Content="Activity" Margin="0,0,12,8"
+                      VerticalAlignment="Bottom" IsChecked="{Binding NewActivity}" />
+            <Button x:Name="Add" Style="{DynamicResource SecondButton}" Content="Add subject" Margin="0,0,0,8"
+                    VerticalAlignment="Bottom" />
+        </WrapPanel>
+
+        <ItemsControl x:Name="List" ItemsSource="{Binding Lines}" IsTabStop="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                        <CheckBox Style="{DynamicResource Tick}" Content="{Binding Label}" Width="360"
+                                  IsChecked="{Binding Studied}"
+                                  IsEnabled="{Binding DataContext.CanChoose, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                        <CheckBox Style="{DynamicResource Tick}" Content="Optional" IsChecked="{Binding Optional}"
+                                  IsEnabled="{Binding Studied}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>
