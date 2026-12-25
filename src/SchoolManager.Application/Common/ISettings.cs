@@ -34,13 +34,6 @@ public interface ISettings
     Result Set<T>(Setting<T> setting, T value, CurrentUser user);
 }
 
-public enum FineType
-{
-    None,
-    Fixed,
-    Daily,
-}
-
 public enum MidYearJoiner
 {
     FromJoiningMonth,
@@ -67,7 +60,7 @@ public static class Settings
     public static readonly Setting<int> SplitOthersPercent = Number("fees.split_others_percent", P, 0, 100);
 
     public static readonly Setting<FineType> FineType = Choice("fees.fine_type", P,
-        ("NONE", Common.FineType.None), ("FIXED", Common.FineType.Fixed), ("DAILY", Common.FineType.Daily));
+        ("NONE", Domain.Fees.FineType.None), ("FIXED", Domain.Fees.FineType.Fixed), ("DAILY", Domain.Fees.FineType.Daily));
 
     public static readonly Setting<long> FineAmountPaise = WholeRupees("fees.fine_amount_paise", P);
 
