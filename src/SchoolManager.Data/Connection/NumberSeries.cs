@@ -29,4 +29,18 @@ internal sealed class NumberSeries(UnitOfWork unit) : INumberSeries
 
         return new IssuedNumber(next, (int)digits);
     }
+
+    public void StartAfter(string series, string scope, long number)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(series);
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+        unit.EnsureOpen();
+        unit.Connection.Execute(
+            """
+            INSERT INTO number_series (series, scope, next_number) VALUES (@series, @scope, @number + 1)
+            ON CONFLICT (series, scope) DO UPDATE SET next_number = max(next_number, excluded.next_number);
+            """,
+            new { series, scope, number },
+            unit.Transaction);
+    }
 }

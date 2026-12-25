@@ -227,9 +227,16 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         UnitOfWork unit, IClock clock, CurrentUser user, IReadOnlyCollection<long> classIds) =>
         Fit(unit, clock, user, null, classIds, null, null);
 
+    /// <summary>
+    /// Makes the first fees of every student who joined a class after this enrolment. For an import, where
+    /// one student at a time would take too long.
+    /// </summary>
+    internal static Result<FeesMade> MakeForNew(UnitOfWork unit, IClock clock, CurrentUser user, long lastEnrolment) =>
+        Fit(unit, clock, user, null, null, null, null, after: lastEnrolment);
+
     private static Result<FeesMade> Fit(
         UnitOfWork unit, IClock clock, CurrentUser user, long? studentId, IReadOnlyCollection<long>? classIds,
-        (DateOnly JoinedOn, bool IsNew)? before, long? paysAgain, DateOnly? back = null)
+        (DateOnly JoinedOn, bool IsNew)? before, long? paysAgain, DateOnly? back = null, long after = 0)
     {
         if (Query<long>(unit, "SELECT id FROM academic_year WHERE is_current = 1;").ToList() is not [var year])
         {
@@ -237,7 +244,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         }
 
         var today = clock.Today;
-        var scope = new { year, studentId, all = classIds is null, classIds = classIds ?? [] };
+        var scope = new { year, studentId, all = classIds is null, classIds = classIds ?? [], after };
         var students = Students(unit, scope);
         var here = students.Where(student => !(student.Year.LeftOn <= today)).ToList();
 
@@ -314,7 +321,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
         // One more or one fewer child changes the sibling discount of the whole family (RULE-02).
         var which = studentId is not null ? DiscountRepository.Family
-            : classIds is null ? DiscountRepository.AnyDiscount
+            : classIds is null && after == 0 ? DiscountRepository.AnyDiscount
             : $"c.id > @newestBefore AND {DiscountRepository.AnyDiscount}";
         DiscountRepository.Follow(
             unit, clock, user, which, new { student = studentId, newestBefore }, newestBefore);
@@ -582,7 +589,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
                 SELECT e.id, e.student_id, s.class_level_id, s.stream_id, e.joined_on, e.left_on, e.is_new_admission
                 FROM enrolment e JOIN class_section s ON s.id = e.class_section_id
                 WHERE e.academic_year_id = @year AND (@studentId IS NULL OR e.student_id = @studentId)
-                  AND (@all OR s.class_level_id IN @classIds)
+                  AND (@all OR s.class_level_id IN @classIds) AND e.id > @after
                 ORDER BY e.id;
                 """,
                 scope)
@@ -606,7 +613,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
                 JOIN charge c ON c.student_id = e.student_id AND c.enrolment_id = e.id
                 LEFT JOIN fee_plan_due d ON d.id = c.fee_plan_due_id
                 WHERE e.academic_year_id = @year AND (@studentId IS NULL OR e.student_id = @studentId)
-                  AND (@all OR s.class_level_id IN @classIds)
+                  AND (@all OR s.class_level_id IN @classIds) AND e.id > @after
                   AND c.source IN ('PLAN', 'TRANSPORT') AND c.cancelled_at IS NULL;
                 """,
                 scope)

@@ -20,6 +20,7 @@ using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Printing.Common;
+using SchoolManager.Printing.Reports;
 
 namespace SchoolManager.Desktop;
 
@@ -411,7 +412,8 @@ public partial class App : System.Windows.Application
         return new StudentsPage(
             new StudentParts(
                 students, students, students, new ChargeRepository(database, clock),
-                new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(), clock),
+                new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(),
+                students, new StudentTemplate(), clock),
             user);
     }
 
