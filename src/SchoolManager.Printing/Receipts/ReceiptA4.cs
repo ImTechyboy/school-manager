@@ -203,17 +203,23 @@ public sealed class ReceiptA4 : IDocument
     {
         foreach (var (period, lines) in _receipt.Periods())
         {
-            // A month's name never stays alone at the end of a page, and no line is cut in half.
-            column.Item().ShowEntire().Column(first =>
+            // A month that goes on on the next page is named there again (DEC-77). Its name never stays
+            // alone at the end of a page, and no line is cut in half.
+            column.Item().Decoration(month =>
             {
-                first.Item().Text(period).Bold();
-                Pair(first, lines[0].Fee, lines[0].Amount);
+                month.Before().Column(name =>
+                {
+                    name.Item().ShowOnce().Text(period).Bold();
+                    name.Item().SkipOnce().Text($"{period} (continued)").Bold();
+                });
+                month.Content().Column(fees =>
+                {
+                    foreach (var (fee, amount) in lines)
+                    {
+                        fees.Item().ShowEntire().Column(line => Pair(line, fee, amount));
+                    }
+                });
             });
-
-            foreach (var (fee, amount) in lines.Skip(1))
-            {
-                column.Item().ShowEntire().Column(line => Pair(line, fee, amount));
-            }
         }
 
         column.Item().ShowEntire().Column(End);

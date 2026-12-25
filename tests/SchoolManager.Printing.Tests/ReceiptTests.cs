@@ -279,6 +279,34 @@ public sealed class ReceiptTests
         }
     }
 
+    // DEC-77
+    [Fact]
+    public void A_month_that_goes_on_on_the_next_page_is_named_there_again()
+    {
+        var continued = 0;
+
+        for (var first = 30; first <= 65; first++)
+        {
+            var lines = Many(first).Lines.ToList();
+            lines.AddRange(Enumerable.Range(1, 5).Select(at => Line($"Late{at}.", null, "January", 100)));
+            var pages = PdfText.Pages(new ReceiptA4(new(Total(Plain with { Lines = lines }))).GeneratePdf());
+
+            // The second copy starts again with the first fee.
+            foreach (var page in pages)
+            {
+                Assert.Equal(page.Contains("Fee 001", StringComparison.Ordinal), Has("December") && !Has("December (continued)"));
+                Assert.Equal(!page.Contains("Fee 001", StringComparison.Ordinal) && Has("Fee 0"), Has("December (continued)"));
+                Assert.Equal(Has("Late1."), Has("January") && !Has("January (continued)"));
+                Assert.Equal(!Has("Late1.") && Has("Late"), Has("January (continued)"));
+                continued += Has("January (continued)") ? 1 : 0;
+
+                bool Has(string text) => page.Contains(text, StringComparison.Ordinal);
+            }
+        }
+
+        Assert.True(continued > 0);
+    }
+
     // BUG-173
     [Theory]
     [InlineData(4, 3000)]
