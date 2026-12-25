@@ -460,7 +460,8 @@ public sealed class DiscountRepositoryTests : FeeTests
         await Siblings(1000, 1000);
         var (_, student, _) = await Children();
         await Dues(student, 5000);
-        Assert.Equal(5000, Total(student));
+        await Dues(student, 4000);
+        Assert.Equal(4000, Total(student));
         var type = (await Form(student)).Types.Single();
         var month = type.Fees.Single().Month;
         Assert.True((await new AddDiscountAction(_discounts).RunAsync(
