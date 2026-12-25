@@ -40,6 +40,10 @@ internal static class AccountantLimit
     }
 
     /// <summary>What accountants gave this student in one school year, and the limit.</summary>
+    /// <remarks>
+    /// Only a principal and accountants can approve. So everyone who is not a principal now counts, also an
+    /// accountant whose role was changed later (BUG-153).
+    /// </remarks>
     /// <param name="charge">A fee of that year. Null, or previous dues, which have no year of their own, means the current year.</param>
     public static LimitUse Read(UnitOfWork unit, long studentId, long? charge = null) => new(
         new Money(unit.Connection.ExecuteScalar<long>(
@@ -51,7 +55,7 @@ internal static class AccountantLimit
             LEFT JOIN concession g ON g.id = a.concession_id
             LEFT JOIN enrolment e ON e.id = CASE c.source
                 WHEN 'PREVIOUS_DUES' THEN g.enrolment_id ELSE coalesce(c.enrolment_id, g.enrolment_id) END
-            WHERE c.student_id = @studentId AND a.reversed_at IS NULL AND u.role = 'ACCOUNTANT'
+            WHERE c.student_id = @studentId AND a.reversed_at IS NULL AND u.role NOT IN ('PRINCIPAL', 'SYSTEM')
               AND coalesce(
                 e.academic_year_id,
                 (SELECT id FROM academic_year WHERE date(a.created_at, 'localtime') BETWEEN start_date AND end_date),

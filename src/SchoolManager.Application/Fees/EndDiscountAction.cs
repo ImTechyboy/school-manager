@@ -10,7 +10,7 @@ namespace SchoolManager.Application.Fees;
 /// <param name="Amount">For each fee. Null for a percentage.</param>
 /// <param name="TakenOff">What it takes off all its fees now, before GST.</param>
 /// <param name="IsEnded">It no longer reaches new or unbilled fees.</param>
-/// <param name="CanCancel">False once every fee it is on is fully paid.</param>
+/// <param name="CanCancel">False once every fee it is on was paid off after it was given.</param>
 public sealed record GivenDiscount(
     long Id, string FeeType, bool IsPreviousDues, int? BasisPoints, Money? Amount, DateOnly From, DateOnly To, string Reason,
     string GivenBy, DateOnly GivenOn, Money TakenOff, bool IsEnded, bool CanCancel)
@@ -48,7 +48,7 @@ public sealed class EndDiscountAction(IDiscountStore store) : IAction
 
 /// <summary>
 /// Cancel discount (DEC-67), for one given by mistake, by a principal only: it is also taken off billed
-/// fees that are not fully paid. A fully paid fee is never opened again.
+/// fees. A fee that was paid off after the discount was given stays closed (DEC-68).
 /// </summary>
 public sealed class CancelDiscountAction(IDiscountStore store) : IAction
 {

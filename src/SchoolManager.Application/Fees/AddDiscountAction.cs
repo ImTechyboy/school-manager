@@ -50,7 +50,7 @@ public interface IDiscountStore
     /// <summary>Every manual discount of the student, the newest first.</summary>
     Result<IReadOnlyList<GivenDiscount>> List(long studentId);
 
-    /// <param name="cancel">Also takes it off billed fees that are not fully paid.</param>
+    /// <param name="cancel">Also takes it off billed fees that were not paid off since.</param>
     /// <param name="save">False only works it out.</param>
     Result<DiscountEnd> End(long discountId, bool cancel, string reason, CurrentUser user, bool save);
 }
