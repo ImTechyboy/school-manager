@@ -1889,6 +1889,8 @@ Amounts, rates and percentages for PF, ESI and tax start at 0. The school fills 
 4. All new files run in one transaction with a `schema_version` row for each. Then `PRAGMA foreign_key_check` and `PRAGMA integrity_check` run.
 5. If anything fails, everything is undone and the app stays on the old version.
 6. Every upgrade has a test that starts from a filled database of the previous version.
+7. **Links are switched off only while upgrading (DEC-31).** The runner sends `PRAGMA foreign_keys = OFF` just before the transaction, because SQLite ignores it inside one. It switches them on again afterwards, always, even after a failure, and reads the setting back. If they are not on, it closes the connection and reports an error. The check in step 4 finds any broken link before anything is saved.
+8. **To change a table in a way that `ALTER TABLE` cannot,** a script first removes all views and triggers, because some of them use the table and would stop the change. It makes the new table under a temporary name, copies the rows, removes the old table, and renames the new one. It names every column, because calculated columns cannot be copied. Then it makes the table's indexes, and all views and triggers, again. TEST-030 counts must still match. It never renames the old table first, because that would move the links of other tables to the wrong one.
 
 ## 13. What has been tested
 

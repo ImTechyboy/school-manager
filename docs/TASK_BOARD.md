@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 206 tests, in 4 stages.
+**Size:** 79 tickets and 207 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 126 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 127 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -532,10 +532,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-003, TASK-011
 - **Objective:** Make locked backups that are proved good, and restore them without risking current data.
-- **Spec References:** DEC-17, DEC-18, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6
+- **Spec References:** DEC-17, DEC-18, DEC-31, REQ-65, REQ-66, RULE-21, TBL-09, ARCHITECTURE.md section 6, SCHEMA.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Data/Backup/BackupWriter.cs, BackupReader.cs, BackupFile.cs
+- src/SchoolManager.Data/Connection/MigrationRunner.cs
+- tests/SchoolManager.Data.Tests/MigrationTests.cs
 - src/SchoolManager.Application/Backup/
 - tests/SchoolManager.Data.Tests/Samples/Keys/v1/, KeyCompatibilityTests.cs
 
@@ -547,9 +549,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 5. Make every temporary and restored file inside its final folder, so it keeps the folder's permissions (DEC-17).
 6. In `keys.json`, keep each protected copy as the exact text of its file. Never read it and write it again, because even one changed character is refused.
 7. Save fixed sample key copies in the tests (BUG-017): `password.json`, `recovery.json` and a Windows copy made with the test protector, all with a made-up key and codes. Later code must open these same files. Never remake them to get a green test. A new format needs a new version number, and version 1 must still open.
+8. Make the real PRE_UPDATE backup for `MigrationRunner`, and switch links off only while upgrading, as in SCHEMA.md section 12, step 7 (DEC-31).
+9. Add the QA Tester's two tests for BUG-049 from the comment on PR 14 to `MigrationTests.cs`.
 
 **DO NOT Touch / Out of Scope**
-- No screens and no timer.
+- No screens and no timer. No real `0002` script.
 
 **Acceptance Criteria**
 - [ ] A backup restored on another PC with only the Recovery Key matches the original, table by table.
@@ -559,7 +563,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - USB removed halfway, disk full, read-only USB, wrong password, damaged file, a file from a newer version, a file from another school (warn with its name).
 
-**Required Tests / Verification for Tester Agent:** TEST-037, TEST-038, TEST-039, TEST-040, TEST-199
+**Required Tests / Verification for Tester Agent:** TEST-037, TEST-038, TEST-039, TEST-040, TEST-207, TEST-199
 
 ### TASK-013 — Backup timing and start-up checks
 

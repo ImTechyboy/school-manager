@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-30
+**Last updated:** 25 December 2026, with DEC-31
 
 ## Confirmed answers: Batch 1
 
@@ -343,6 +343,15 @@ Decided by the Product Owner, 24 December 2026.
 - **Shift times of 08:00 to 14:00 are only a stand-in.** If nobody noticed them, drivers and office staff could be marked Late wrongly, and later lose pay. So in TASK-056 a shift is not used until the school has saved its times once.
 - **An empty backup folder means "not set up".** TASK-013 must not treat it as a place to write files.
 - **ESI as a percentage of Basic** is a starting point, not legal advice. The Senior Developer checks the base with the Product Owner before TASK-073. Rates start at 0, so nothing is taken from anyone's pay until the school types one in.
+
+### DEC-31: Changing linked tables in a later upgrade
+25 December 2026. Decided by the Senior Developer, answering the QA Tester's question on TASK-010.
+- **The problem:** some later upgrades must rebuild a table that other tables link to. SQLite refuses to remove such a table while links are being checked, even for a moment. Every upgrade of that kind would fail safely, but would never succeed.
+- **The decision:** link checking is switched off only while an upgrade runs, and always switched on again. Before anything is saved, a full check looks for broken links, and any broken link undoes the whole upgrade. The exact steps are in SCHEMA.md section 12.
+- The Senior Developer tried it on the approved database script. With checking on, rebuilding `fee_head` and `student` failed. With checking off, and views and triggers removed first and made again, seven tables were rebuilt with every link, index and trigger kept.
+- **TASK-012 makes this change,** with TEST-207, because it already builds the backup that is made before an upgrade. No school has the app yet, so nothing is at risk today.
+- **BUG-049 (P3),** missing tests for the starting values, is also fixed in TASK-012.
+- There are now 207 tests.
 
 ## Fee rules requested in the Batch 2 review
 
