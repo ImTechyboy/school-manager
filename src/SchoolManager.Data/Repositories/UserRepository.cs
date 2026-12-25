@@ -59,6 +59,13 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
     public void LoggedIn(long id, DateTimeOffset at) =>
         Change("UPDATE app_user SET last_login_at = @at WHERE id = @id;", new { id, at = Text(at) });
 
+    public string? SchoolName() => unit.Connection.ExecuteScalar<string?>(
+        "SELECT name FROM school_profile WHERE id = 1;", transaction: unit.Transaction);
+
+    public bool LastLoginWasDark() => unit.Connection.ExecuteScalar<string?>(
+        "SELECT theme FROM app_user WHERE last_login_at IS NOT NULL ORDER BY last_login_at DESC LIMIT 1;",
+        transaction: unit.Transaction) == "DARK";
+
     public void SetSecrets(
         long id, string passwordHash, string? pinHash, bool mustChangePassword, long by, DateTimeOffset at) => Change(
         "UPDATE app_user SET password_hash = @passwordHash, pin_hash = @pinHash, "

@@ -16,20 +16,25 @@ public static class ScreenFit
     public static void Attach(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
+        var largest = new Size(window.Width, window.Height);
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         window.SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(window).Handle;
             HwndSource.FromHwnd(handle).AddHook(MaximiseInside);
-            Open(window, handle);
+            Open(window, handle, largest);
         };
     }
 
     /// <summary>The size to open at, in WPF units, for a free area of this size.</summary>
-    public static Size SizeFor(Size free) => new(Math.Min(1366, free.Width), Math.Min(720, free.Height));
+    public static Size SizeFor(Size free) => SizeFor(free, new Size(1366, 720));
+
+    /// <summary>The same, for a window that never needs to be larger than <paramref name="largest"/>.</summary>
+    public static Size SizeFor(Size free, Size largest) =>
+        new(Math.Min(largest.Width, free.Width), Math.Min(largest.Height, free.Height));
 
     // On the screen with the mouse, which is where the user started the app.
-    private static void Open(Window window, IntPtr handle)
+    private static void Open(Window window, IntPtr handle, Size largest)
     {
         var screen = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
 
@@ -42,7 +47,7 @@ public static class ScreenFit
         SetWindowPos(handle, IntPtr.Zero, screen.Work.Left, screen.Work.Top, 0, 0, 0x0001 | 0x0004 | 0x0010);
         var scale = GetDpiForWindow(handle) / 96.0;
         var free = new Size((screen.Work.Right - screen.Work.Left) / scale, (screen.Work.Bottom - screen.Work.Top) / scale);
-        var size = SizeFor(free);
+        var size = SizeFor(free, largest);
 
         // On a screen too small even for the smallest window, the screen wins.
         window.MinWidth = Math.Min(window.MinWidth, free.Width);
