@@ -2,6 +2,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
@@ -117,6 +119,39 @@ internal static class SectionsCheck
         }
 
         File.Delete(bad);
+
+        // A large picture is made small before it is saved.
+        var large = Path.GetTempFileName();
+        var drawn = BitmapSource.Create(2000, 1000, 96, 96, PixelFormats.Gray8, null, new byte[2000 * 1000], 2000);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(drawn));
+
+        using (var file = File.Create(large))
+        {
+            encoder.Save(file);
+        }
+
+        school.ChooseFile = () => large;
+        ShellCheck.Click(Named<Button>(school, "ChooseLogo"));
+        Wait(school.SaveAsync());
+        File.Delete(large);
+
+        if (office.Logo is not { } kept || Size(kept.Content) != (600, 300))
+        {
+            yield return "A large logo was not made small and saved";
+        }
+
+        // The box that asks for a new name.
+        var box = new RenameBox("Rename Physics", "Physics", "भौतिकी", askHindi: true);
+        box.Show();
+        box.UpdateLayout();
+
+        foreach (var problem in GalleryCheck.Cut((FrameworkElement)box.Content))
+        {
+            yield return $"Rename box: {problem}";
+        }
+
+        box.Close();
 
         // Security: a bad number is refused and stays typed.
         var security = Choose<SecuritySection>(window, page, tabs, 4);
@@ -362,6 +397,13 @@ internal static class SectionsCheck
     private static List<Button> Buttons(FrameworkElement root, string text) =>
         GalleryCheck.Elements(root).OfType<Button>().Where(b => b.IsVisible && b.Content as string == text).ToList();
 
+    private static (int Width, int Height) Size(byte[] picture)
+    {
+        using var bytes = new MemoryStream(picture);
+        var frame = BitmapDecoder.Create(bytes, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames[0];
+        return (frame.PixelWidth, frame.PixelHeight);
+    }
+
     private static void Wait(Task task)
     {
         SettingsCheck.Until(() => task.IsCompleted);
@@ -398,6 +440,8 @@ internal static class SectionsCheck
 
         public List<Holiday> Holidays { get; } = [];
 
+        public LogoImage? Logo { get; private set; }
+
         public PcSettings Here { get; set; } = new(null, ReceiptLayout.A4);
 
         public (ReceiptLayout, string)? Tested { get; private set; }
@@ -420,6 +464,7 @@ internal static class SectionsCheck
         public Result Save(SchoolProfile profile, long version, LogoChange? logo, CurrentUser user)
         {
             School = profile;
+            Logo = logo?.New ?? Logo;
             return Result.Success();
         }
 
