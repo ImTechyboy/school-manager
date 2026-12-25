@@ -355,7 +355,9 @@ internal static class PageCheck
         window.Close();
 
         string? Heading() => (Keyboard.FocusedElement as DataGridColumnHeader)?.Content as string;
-        static string Focused() => Keyboard.FocusedElement?.ToString() ?? "nothing";
+        static string Focused() => Keyboard.FocusedElement is DataGridColumnHeader h
+            ? $"heading '{h.Content}' column {h.Column?.Header ?? "none"} hit {h.IsHitTestVisible} sort {h.CanUserSort} name '{h.Name}'"
+            : Keyboard.FocusedElement?.ToString() ?? "nothing";
         static void Key_(Key key) => Press((UIElement)Keyboard.FocusedElement!, key, preview: true);
     }
 
@@ -474,7 +476,9 @@ internal static class PageCheck
 
             if (!((UIElement)approval.FindName(box)).IsKeyboardFocused)
             {
-                yield return $"With {box} empty the cursor went to {Keyboard.FocusedElement}";
+                var was = $"{Keyboard.FocusedElement}, active {approval.IsActive}, confirm active {confirm.IsActive}";
+                var took = ((UIElement)approval.FindName(box)).Focus();
+                yield return $"With {box} empty the cursor went to {was}; a second Focus gave {took} and {Keyboard.FocusedElement}";
             }
         }
 
