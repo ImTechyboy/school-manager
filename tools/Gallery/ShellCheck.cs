@@ -24,7 +24,8 @@ internal static class ShellCheck
 {
     private static readonly string[] Always = ["Lock / Out"];
 
-    // TEST-047: the menu of each role, from the table in ARCHITECTURE.md section 8.
+    // TEST-047: the menu of each role, from the table in ARCHITECTURE.md section 8. The
+    // accountant opens Settings for the fee setup (DEC-53).
     private static readonly (Role Role, string[] Lines)[] Menus =
     [
         (Role.Principal,
@@ -34,7 +35,8 @@ internal static class ShellCheck
             ["Home", "Students", "Attendance", "Exams", "Transport", "Reports",
                 "Staff & Payroll", "Certificates", "Backup", "Settings"]),
         (Role.Accountant,
-            ["Home", "Students", "Fees", "Attendance", "Transport", "Daily book", "Reports", "Staff & Payroll"]),
+            ["Home", "Students", "Fees", "Attendance", "Transport", "Daily book", "Reports", "Staff & Payroll",
+                "Settings"]),
         (Role.AdmissionClerk, ["Home", "Students", "Reports", "Certificates"]),
         (Role.Receptionist, ["Home", "Students", "Attendance", "Transport"]),
         (Role.Teacher, ["Home", "Students", "Attendance", "Exams"]),
@@ -501,7 +503,7 @@ internal static class ShellCheck
         on.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseDownEvent });
     }
 
-    private static void Press(UIElement on, Key key) =>
+    internal static void Press(UIElement on, Key key) =>
         on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on), 0, key)
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent,

@@ -60,6 +60,9 @@ public abstract class SettingsSection : UserControl, ISettingsSection
 
     protected StackPanel Fields { get; } = new();
 
+    /// <summary>The box that a refused save was about. It gets the cursor (UI_GUIDE.md section 6).</summary>
+    protected Control? Wrong { get; set; }
+
     /// <summary>Puts the saved values on the screen.</summary>
     protected abstract Task<Result> ReadAsync();
 
@@ -122,7 +125,12 @@ public abstract class SettingsSection : UserControl, ISettingsSection
             SaveButton.IsEnabled = true;
             Fields.IsEnabled = true;
 
-            if (had)
+            if (Wrong is { } wrong)
+            {
+                Wrong = null;
+                wrong.Focus();
+            }
+            else if (had)
             {
                 KeyboardPlace.Return(SaveButton, SaveButton);
             }

@@ -63,7 +63,8 @@ public static class Navigation
         PageId.Staff => May(role, Verb.View, Area.StaffDetails, Area.Salaries),
         PageId.Certificates => May(role, Verb.View, Area.Certificates),
         PageId.Backup => May(role, Verb.Create, Area.Backup),
-        PageId.Settings => May(role, Verb.View, Area.Settings),
+        // The accountant opens it only to look at the fee setup (DEC-53).
+        PageId.Settings => May(role, Verb.View, Area.Settings, Area.FeeSetup),
         _ => false,
     };
 
