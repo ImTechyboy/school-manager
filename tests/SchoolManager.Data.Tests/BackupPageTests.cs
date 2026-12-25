@@ -410,6 +410,74 @@ public sealed class BackupPageTests : IDisposable
         Assert.Null(data.Read().Value.LastUsbAt);
     }
 
+    // BUG-135: the disk fails while the finished backup is read back. A folder in place of one of the
+    // files that opening it needs stops it there. The school's own data is not to blame.
+    [Fact]
+    public void A_disk_that_fails_while_the_backup_is_read_back_gives_the_same_message()
+    {
+        var usb = Path.Combine(_newPc, "usb");
+        var clock = new Blocked(_school.Clock, usb);
+        using var data = new PcData(Files(_school.Root), _school.Protector, "1.0.0", clock);
+        Assert.True(data.QuickCheck().IsSuccess);
+
+        var made = data.Make(BackupKind.Usb, usb, _principal);
+
+        Assert.True(clock.Done);
+        Assert.Equal(
+            "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.",
+            made.Error?.Message);
+        Assert.Empty(BackupFiles.List([usb]).Files);
+    }
+
+    // BUG-137
+    [Fact]
+    public void A_backup_folder_that_may_not_be_read_does_not_hide_the_others()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root")
+        {
+            Assert.Skip("The folder is closed as Linux does it, and that does not stop root.");
+            return;
+        }
+
+        var file = BackUp();
+        var closed = Directory.CreateDirectory(Path.Combine(_newPc, "closed")).FullName;
+        File.SetUnixFileMode(closed, UnixFileMode.None);
+
+        try
+        {
+            var list = BackupFiles.List([closed, Path.GetDirectoryName(file)!]);
+
+            Assert.False(list.AllRead);
+            Assert.Equal(file, Assert.Single(list.Files).Path);
+        }
+        finally
+        {
+            File.SetUnixFileMode(closed, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    // The clock is read after the data was copied, when the name of the working files is known.
+    private sealed class Blocked(IClock clock, string folder) : IClock
+    {
+        public bool Done { get; private set; }
+
+        public DateTimeOffset UtcNow
+        {
+            get
+            {
+                if (!Done && Directory.Exists(folder) && Directory.EnumerateFiles(folder, ".backup-*.db").FirstOrDefault() is { } copy)
+                {
+                    Directory.CreateDirectory(Path.ChangeExtension(copy, ".check-wal"));
+                    Done = true;
+                }
+
+                return clock.UtcNow;
+            }
+        }
+
+        public DateOnly Today => clock.Today;
+    }
+
     // The clock is read just after the data was copied, before the file gets its name.
     private sealed class Pulled(IClock clock, string folder) : IClock
     {

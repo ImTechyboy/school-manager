@@ -31,6 +31,7 @@ namespace SchoolManager.Desktop;
 /// <summary>Where the parts are joined, and the order of the start (DEC-36).</summary>
 public partial class App : System.Windows.Application
 {
+    private readonly BackupWork _backupWork = new();
     private SingleInstance? _instance;
     private AppLog? _log;
     private PcData? _data;
@@ -509,7 +510,7 @@ public partial class App : System.Windows.Application
         _data is not { Database: { } database } data || _backups is not { } runner
             ? null
             : new BackupPage(new BackupParts(
-                user, data, data, data, new UnitOfWorkFactory(database, parts.Clock), data, runner, parts.Clock)
+                user, data, data, data, new UnitOfWorkFactory(database, parts.Clock), data, runner, _backupWork, parts.Clock)
             {
                 Restore = file => RestoreFromPage(user, file),
                 PrintKey = key => Printed(() => ResetSheet.PrintRecoveryKey(_login!.SchoolName(), key)),

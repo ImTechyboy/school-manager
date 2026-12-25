@@ -93,6 +93,12 @@ public interface IDailyData
     /// <summary>Opens the data and runs the quick check.</summary>
     Result QuickCheck();
 
+    /// <summary>
+    /// Brings data of an older version up to date, after a backup of it (SCHEMA.md section 12). A failure
+    /// means that the data is as it was, and this version must not use it.
+    /// </summary>
+    Result Upgrade() => Result.Success();
+
     Result<BackupFacts> Read();
 
     /// <summary>Runs the full check if the last one is a week old. True if it ran.</summary>

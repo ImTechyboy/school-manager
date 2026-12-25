@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dapper;
+using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
@@ -20,7 +21,16 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         INewSchool, IUnfinishedSetup, ISafetyStore, IDisposable
 {
     private const string AlreadyASchool = "This PC already has a school. Close School Manager and open it again.";
+    private const string NotUpdated =
+        "Your data could not be updated for this version. Nothing in it was changed. Please get help before you go on.";
+
     private const string FolderRefused = "Backups cannot be saved in this folder. Choose another one.";
+
+    /// <summary>The upgrade scripts this app knows. Tests add one.</summary>
+    public IReadOnlyList<Migration> Migrations { get; init; } = MigrationRunner.Embedded();
+
+    /// <summary>Called with the copy made before an upgrade (DEC-77). Tests look at it.</summary>
+    public Action<string>? DataCopied { get; init; }
 
     private DataKey? _key;
     private DbConnectionFactory? _database;
@@ -328,6 +338,98 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         return _daily.QuickCheck();
     }
 
+    private string BeforeUpdate => files.DatabasePath + ".before-update";
+
+    // The first start after an update comes here with older data. The backup goes into this PC's own folder,
+    // because the school's chosen one may be on a drive that is not there now.
+    public Result Upgrade()
+    {
+        var copied = false;
+
+        try
+        {
+            using (var connection = Opened(_database).Open())
+            {
+                new MigrationRunner(Migrations, appVersion).Upgrade(connection, source =>
+                {
+                    // Before step 5 of setup there is no backup password, so no backup can be made (DEC-77).
+                    if (MayStartAgain() is { IsSuccess: true, Value: true })
+                    {
+                        CopyData(source);
+                        copied = true;
+                        return;
+                    }
+
+                    new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock)
+                        .BeforeUpdate(files.BackupFolder)(source);
+                });
+            }
+
+            RemoveCopy();
+            return Result.Success();
+        }
+        catch (Exception error) when (BackupWriter.Explain(error) is { } plain)
+        {
+            return NotUpgraded(plain, copied);
+        }
+        catch (Exception error) when (error is SqliteException or InvalidOperationException)
+        {
+            // A fault in a script, or its last checks failed. The runner has undone all of it.
+            return NotUpgraded(
+                new AppError(AppErrorKind.Outside, NotUpdated, (error as SqliteException)?.SqliteErrorCode), copied);
+        }
+    }
+
+    // The copy stays locked with the same key. First everything saved goes into the one file that is copied.
+    private void CopyData(SqliteConnection source)
+    {
+        if (source.QuerySingle<(long Busy, long, long)>("PRAGMA wal_checkpoint(TRUNCATE);").Busy != 0)
+        {
+            throw new DatabaseException(DatabaseProblem.Busy);
+        }
+
+        using (var from = new FileStream(files.DatabasePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        using (var to = new FileStream(BeforeUpdate, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            from.CopyTo(to);
+            to.Flush(flushToDisk: true);
+        }
+
+        DataCopied?.Invoke(BeforeUpdate);
+    }
+
+    private Result NotUpgraded(AppError why, bool copied)
+    {
+        if (copied)
+        {
+            try
+            {
+                File.Delete(files.DatabasePath + "-wal");
+                File.Delete(files.DatabasePath + "-shm");
+                File.Move(BeforeUpdate, files.DatabasePath, overwrite: true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // The data itself was already put back by the database, as the upgrade is all or nothing.
+            }
+        }
+
+        return Result.Failure(why);
+    }
+
+    // Also one that a power cut left behind.
+    private void RemoveCopy()
+    {
+        try
+        {
+            File.Delete(BeforeUpdate);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // It is locked with the data key, and the next start tries again.
+        }
+    }
+
     /// <summary>The open data, for the screens. Null until the quick check has read the key.</summary>
     public DbConnectionFactory? Database => _database;
 
@@ -428,7 +530,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
 
     public void Dispose() => _key?.Dispose();
 
-    private BackupReader Reader(DataKey? currentKey) => new(files, protector, currentKey, appVersion, clock);
+    private BackupReader Reader(DataKey? currentKey) => new(files, protector, currentKey, appVersion, clock) { Migrations = Migrations };
 
     private static QuickCheckFailure Failed(string message, DataFault fault) =>
         new(new AppError(AppErrorKind.Outside, message), fault);
