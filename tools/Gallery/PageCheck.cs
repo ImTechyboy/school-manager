@@ -471,6 +471,17 @@ internal static class PageCheck
             yield return $"Enter in Reason moved to {Keyboard.FocusedElement}, not to Approve";
         }
 
+        var log = new List<string>();
+        var clock = Stopwatch.StartNew();
+        void Note(string what) => log.Add($"{clock.ElapsedMilliseconds}:{what}");
+        approval.Activated += (_, _) => Note("activated");
+        approval.Deactivated += (_, _) => Note("deactivated");
+        confirm.Activated += (_, _) => Note("confirm activated");
+        approval.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
+            Note($"focus {(e.OldFocus as FrameworkElement)?.Name} -> {(e.NewFocus as FrameworkElement)?.Name}")), true);
+        approval.AddHandler(Keyboard.LostKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
+            Note($"lost {(e.OldFocus as FrameworkElement)?.Name} -> {e.NewFocus?.GetType().Name ?? "null"}")), true);
+
         for (var again = 0; again < 40; again++)
         {
             reason.Focus();
@@ -480,13 +491,15 @@ internal static class PageCheck
             Type(approval, username);
             ((PasswordBox)approval.FindName("Password")).Password = password;
             reason.Text = string.Empty;
+            Note($"case {box}, active {approval.IsActive}, focus {(Keyboard.FocusedElement as FrameworkElement)?.Name}");
             Wait(approval.TryApproveAsync());
+            Note("done");
 
             if (!((UIElement)approval.FindName(box)).IsKeyboardFocused)
             {
                 var was = $"{Keyboard.FocusedElement}, active {approval.IsActive}, confirm active {confirm.IsActive}";
                 var took = ((UIElement)approval.FindName(box)).Focus();
-                yield return $"With {box} empty the cursor went to {was}; a second Focus gave {took} and {Keyboard.FocusedElement}";
+                yield return $"With {box} empty the cursor went to {was}; a second Focus gave {took} and {Keyboard.FocusedElement}. LOG {again} {string.Join(" | ", log.TakeLast(30))}";
             }
         }
 
