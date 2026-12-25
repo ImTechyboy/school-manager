@@ -175,9 +175,13 @@ public sealed class HistoryView : UserControl
     {
         var users = await _read.UsersAsync(_user);
 
-        foreach (var one in users.IsSuccess ? users.Value : [])
+        if (users.IsSuccess)
         {
-            _who.Items.Add(new Pick<long?>(one.Id, one.Name));
+            _filling = true;
+            _who.ItemsSource = new List<Pick<long?>>(
+                [new(null, "Everyone"), .. users.Value.Select(one => new Pick<long?>(one.Id, one.Name))]);
+            _who.SelectedIndex = 0;
+            _filling = false;
         }
     }
 
