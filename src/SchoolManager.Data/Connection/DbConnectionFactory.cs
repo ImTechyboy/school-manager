@@ -12,18 +12,36 @@ public enum DatabaseProblem
     NotADatabase,
     CouldNotUnlock,
     Busy,
+    Damaged,
+    CouldNotOpen,
+    ReadWriteFailed,
+    DiskFull,
 }
 
 /// <summary>
 /// A database problem the user can be told about. It carries only the plain message, never the
 /// library's own error or a command, so the key cannot travel with it.
 /// </summary>
-public sealed class DatabaseException(DatabaseProblem problem) : Exception(MessageFor(problem))
+public sealed class DatabaseException(DatabaseProblem problem, bool ownFile = false, int? sqliteErrorCode = null)
+    : Exception(MessageFor(problem, ownFile))
 {
+    private const string Damaged =
+        "The data file looks damaged. Please restore a backup. The damaged file will be kept.";
+
     public DatabaseProblem Problem { get; } = problem;
 
-    private static string MessageFor(DatabaseProblem problem) => problem switch
+    /// <summary>For the log only.</summary>
+    public int? SqliteErrorCode { get; } = sqliteErrorCode;
+
+    private static string MessageFor(DatabaseProblem problem, bool ownFile) => problem switch
     {
+        // The school's own file is not "some other file": it has been damaged (DEC-16).
+        DatabaseProblem.NotADatabase when ownFile => Damaged,
+        DatabaseProblem.Damaged => Damaged,
+        DatabaseProblem.CouldNotOpen => "The data file could not be opened. Close other programs that may be using it, "
+            + "then try again. If this keeps happening, ask your computer person to check that you are allowed to open it.",
+        DatabaseProblem.ReadWriteFailed => "The data could not be read or saved. Check that the disk is connected, then try again.",
+        DatabaseProblem.DiskFull => "The disk is full, so this change was not saved. Free some space, then try again.",
         DatabaseProblem.FileMissing => "The data file was not found.",
         DatabaseProblem.FolderMissing => "The data folder was not found.",
         DatabaseProblem.FolderReadOnly => "The data folder is read-only. Allow changes to it and try again.",
@@ -45,16 +63,21 @@ public sealed class DbConnectionFactory
 
     private readonly string _path;
     private readonly DataKey _key;
+    private readonly bool _pickedByUser;
 
     static DbConnectionFactory() => SQLitePCL.Batteries_V2.Init();
 
-    public DbConnectionFactory(string databasePath, DataKey key)
+    /// <param name="pickedByUser">
+    /// True for a file the user chose, such as one to restore. False for the school's own data file.
+    /// </param>
+    public DbConnectionFactory(string databasePath, DataKey key, bool pickedByUser = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
         ArgumentNullException.ThrowIfNull(key);
 
         _path = Path.GetFullPath(databasePath);
         _key = key;
+        _pickedByUser = pickedByUser;
     }
 
     /// <summary>Opens a database that already exists.</summary>
@@ -71,19 +94,31 @@ public sealed class DbConnectionFactory
     {
         ArgumentNullException.ThrowIfNull(error);
 
-        // SQLITE_BUSY, SQLITE_LOCKED, SQLITE_READONLY, SQLITE_CORRUPT.
-        return error.SqliteErrorCode switch
+        // SQLITE_BUSY, SQLITE_LOCKED, SQLITE_READONLY, SQLITE_IOERR, SQLITE_CORRUPT, SQLITE_FULL,
+        // SQLITE_CANTOPEN and SQLITE_NOTADB. A wrong key is told apart when the file is opened, so
+        // NOTADB from a later command means a damaged page.
+        DatabaseProblem? problem = error.SqliteErrorCode switch
         {
-            5 or 6 => new DatabaseException(DatabaseProblem.Busy),
-            8 => new DatabaseException(DatabaseProblem.FolderReadOnly),
-            11 => new DatabaseException(DatabaseProblem.NotADatabase),
+            5 or 6 => DatabaseProblem.Busy,
+            8 => DatabaseProblem.FolderReadOnly,
+            10 => DatabaseProblem.ReadWriteFailed,
+            11 or 26 => DatabaseProblem.Damaged,
+            13 => DatabaseProblem.DiskFull,
+            14 => DatabaseProblem.CouldNotOpen,
             _ => null,
         };
+
+        return problem is { } known ? new DatabaseException(known, sqliteErrorCode: error.SqliteErrorCode) : null;
     }
 
     private SqliteConnection Connect(bool mayCreate)
     {
         CheckPlace(mayCreate);
+
+        // Only files that are not there now can be removed if creating the database fails (BUG-011).
+        string[] newFiles = mayCreate && !File.Exists(_path)
+            ? new[] { _path, _path + "-wal", _path + "-shm" }.Where(file => !File.Exists(file)).ToArray()
+            : [];
 
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -105,11 +140,12 @@ public sealed class DbConnectionFactory
         catch (SqliteException error)
         {
             connection.Dispose();
+            Remove(newFiles);
 
             // SQLITE_NOTADB means a wrong key, or a file that is something else.
             if (error.SqliteErrorCode == 26)
             {
-                throw new DatabaseException(WhyUnreadable());
+                throw WhyUnreadable();
             }
 
             if (Describe(error) is { } plain)
@@ -122,7 +158,23 @@ public sealed class DbConnectionFactory
         catch
         {
             connection.Dispose();
+            Remove(newFiles);
             throw;
+        }
+    }
+
+    private static void Remove(string[] files)
+    {
+        foreach (var file in files.Where(File.Exists))
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // The message for the original problem matters more than a file left behind.
+            }
         }
     }
 
@@ -142,10 +194,12 @@ public sealed class DbConnectionFactory
             throw new DatabaseException(DatabaseProblem.FileMissing);
         }
 
-        // SQLite would treat an empty file as a new database.
-        if (file is { Exists: true, Length: 0 } && !mayCreate)
+        // 1 to 15 bytes is an impossible size, and the library stops with an error it cannot name
+        // (BUG-036). It is refused here, before anything is sent to it or written. An empty file
+        // would be treated as a new database, which only creating may do.
+        if (file.Exists && (file.Length is > 0 and < 16 || (file.Length == 0 && !mayCreate)))
         {
-            throw new DatabaseException(DatabaseProblem.NotADatabase);
+            throw Unreadable();
         }
 
         // Saving needs new files beside the database, so the folder must accept them.
@@ -224,21 +278,31 @@ public sealed class DbConnectionFactory
 
     // A plain SQLite file is refused as "could not be unlocked" (TEST-005). Anything else whose
     // size is not a whole number of pages cannot be a locked database at all.
-    private DatabaseProblem WhyUnreadable()
+    private DatabaseException WhyUnreadable()
     {
-        using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        Span<byte> start = stackalloc byte[16];
-        var read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
-
-        if (start[..read].SequenceEqual("SQLite format 3\0"u8))
+        try
         {
-            return DatabaseProblem.CouldNotUnlock;
-        }
+            using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            Span<byte> start = stackalloc byte[16];
+            var read = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
 
-        return stream.Length == 0 || stream.Length % PageSize != 0
-            ? DatabaseProblem.NotADatabase
-            : DatabaseProblem.CouldNotUnlock;
+            if (start[..read].SequenceEqual("SQLite format 3\0"u8))
+            {
+                return new DatabaseException(DatabaseProblem.CouldNotUnlock);
+            }
+
+            return stream.Length == 0 || stream.Length % PageSize != 0
+                ? Unreadable()
+                : new DatabaseException(DatabaseProblem.CouldNotUnlock);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return new DatabaseException(DatabaseProblem.CouldNotOpen);
+        }
     }
+
+    // A file that cannot be a database at all: "damaged" if it is the school's own.
+    private DatabaseException Unreadable() => new(DatabaseProblem.NotADatabase, ownFile: !_pickedByUser);
 
     private static void Execute(SqliteConnection connection, string sql)
     {
