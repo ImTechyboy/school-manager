@@ -91,7 +91,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | Done |
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | Done |
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | Done |
-| TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | Doing |
+| TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | Done |
 | TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | Done |
 | TASK-035 | Cheques | 1 | P0 | TASK-034 | Doing |
 | TASK-036 | Refunds | 1 | P1 | TASK-035 | To do |
@@ -104,7 +104,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Doing |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
-| TASK-046 | History page | 1 | P1 | TASK-034 | To do |
+| TASK-046 | History page | 1 | P1 | TASK-034 | Doing |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
