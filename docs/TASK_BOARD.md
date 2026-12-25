@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 255 tests, in 4 stages.
+**Size:** 79 tickets and 256 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 175 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 176 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -95,13 +95,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | Done |
 | TASK-035 | Cheques | 1 | P0 | TASK-034 | Doing |
 | TASK-036 | Refunds | 1 | P1 | TASK-035 | To do |
-| TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Doing |
+| TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Done |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
 | TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
-| TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | To do |
+| TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Doing |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
 | TASK-046 | History page | 1 | P1 | TASK-034 | To do |
@@ -1546,7 +1546,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-034, TASK-040
 - **Objective:** Find any student, receipt or screen from anywhere.
-- **Spec References:** UI-09, REQ-73, RULE-44, UI_GUIDE.md section 8
+- **Spec References:** DEC-82, UI-09, UI-15, REQ-73, RULE-44, UI_GUIDE.md section 8
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/QuickSearch.xaml
@@ -1557,6 +1557,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build UI-09 with groups, keyboard use and Ctrl+Enter for Collect Fee.
 2. Set up every shortcut in UI_GUIDE.md section 8.
 3. Wait 150 ms after typing, and drop old searches.
+4. Fix BUG-130 from the QA verdict on PR 48, and add the leaving date of students who left to the Excel phone list (DEC-82). Add a test for each.
 
 **DO NOT Touch / Out of Scope**
 - No search inside documents.
@@ -1630,7 +1631,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-034
 - **Objective:** Let the principal see who changed what.
-- **Spec References:** UI-44, RULE-42, REQ-18, TBL-08
+- **Spec References:** DEC-82, UI-44, RULE-42, REQ-18, TBL-08
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI44_History
@@ -1639,6 +1640,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-44 with plain names for actions, and old and new values side by side.
 2. Add the full history check, which runs in the background. Read with an ordinary read transaction, not `UnitOfWork`, so that others can save while it runs (DEC-34).
+3. Leave the values of money, salaries and settings marked P out of what an admin gets, in the query itself (DEC-82).
+4. Fix BUG-189 from the QA verdict on PR 49.
 
 **DO NOT Touch / Out of Scope**
 - No editing or deleting.
@@ -1649,7 +1652,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - 500,000 rows, and a changed row in the middle.
 
-**Required Tests / Verification for Tester Agent:** TEST-123, TEST-124
+**Required Tests / Verification for Tester Agent:** TEST-256, TEST-123, TEST-124
 
 ### TASK-047 — Backup page
 
