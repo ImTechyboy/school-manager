@@ -29,7 +29,7 @@ public sealed class GalleryTests
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, and 9 of the
             // main window.
-            Assert.Equal(37, Directory.GetFiles(folder, "*.png").Length);
+            Assert.Equal(42, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {

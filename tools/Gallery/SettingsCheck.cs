@@ -1,0 +1,241 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI42_Settings;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>The checks of TASK-020: "Classes and subjects" on UI-42, on made-up data.</summary>
+internal static class SettingsCheck
+{
+    public static IEnumerable<string> Run(ThemeService themes, string folder)
+    {
+        var problems = new List<string>();
+        problems.AddRange(Classes(themes, folder));
+        problems.AddRange(Subjects(themes, folder));
+        problems.AddRange(Admin(themes));
+        themes.Apply(AppTheme.Light);
+        return problems;
+    }
+
+    private static IEnumerable<string> Classes(ThemeService themes, string folder)
+    {
+        var school = new School();
+        var (window, page) = Open(themes, school, 1366, 720);
+        var section = Shown<ClassesSection>(page);
+        var list = (ItemsControl)section.FindName("List");
+        Until(() => list.Items.Count == 15);
+        window.UpdateLayout();
+
+        if (list.Items.Count != 15 || !Words(section).Contains("Sections  Science: A    Commerce: A"))
+        {
+            yield return "The classes and their sections are not shown";
+        }
+
+        foreach (var problem in Look(window, section, folder, "classes-Light-1366"))
+        {
+            yield return problem;
+        }
+
+        ((ComboBox)section.FindName("Level")).SelectedIndex = 13;
+        ((ComboBox)section.FindName("Stream")).SelectedIndex = 1;
+        ((TextBox)section.FindName("SectionName")).Text = "B";
+        ShellCheck.Click((Button)section.FindName("Add"));
+        window.UpdateLayout();
+
+        if (!section.HasUnsavedWork || !Words(section).Contains("Sections  Science: A, B (not saved)    Commerce: A"))
+        {
+            yield return "Add section did not put the section on the list";
+        }
+
+        // Neither another page nor the other form is shown without asking.
+        var asked = 0;
+        window.AskToLeave = () =>
+        {
+            asked++;
+            return false;
+        };
+        page.AskToLeave = window.AskToLeave;
+        window.Go(PageId.Home);
+        var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
+        tabs.SelectedIndex = 1;
+        ShellCheck.Pump();
+
+        if (asked != 2 || window.Current != PageId.Settings || tabs.SelectedIndex != 0 || Shown<ClassesSection>(page) != section)
+        {
+            yield return "Unsaved classes were left without staying after the question";
+        }
+
+        ShellCheck.Click((Button)section.FindName("Save"));
+        Until(() => school.SavedClasses is not null && !section.HasUnsavedWork);
+
+        if (school.SavedClasses is not { Used.Count: 15, NewSections: [{ ClassId: 14, StreamId: 1, Name: "B" }] })
+        {
+            yield return "Save did not send the ticked classes and the new section";
+        }
+
+        themes.Apply(AppTheme.Dark);
+        window.UpdateLayout();
+
+        foreach (var problem in Look(window, section, folder, "classes-Dark-1366"))
+        {
+            yield return problem;
+        }
+
+        window.Close();
+        themes.Apply(AppTheme.Light);
+        (window, page) = Open(themes, new School(), 1080, 560);
+        section = Shown<ClassesSection>(page);
+        Until(() => ((ItemsControl)section.FindName("List")).Items.Count == 15);
+        window.UpdateLayout();
+
+        foreach (var problem in Look(window, section, folder, "classes-Light-1080"))
+        {
+            yield return problem;
+        }
+
+        window.Close();
+    }
+
+    private static IEnumerable<string> Subjects(ThemeService themes, string folder)
+    {
+        foreach (var (width, height) in new[] { (1366, 720), (1080, 560) })
+        {
+            var school = new School();
+            var (window, page) = Open(themes, school, width, height);
+            GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single().SelectedIndex = 1;
+            window.UpdateLayout();
+            var section = Shown<SubjectsSection>(page);
+            var list = (ItemsControl)section.FindName("List");
+            Until(() => list.Items.Count == 2);
+            ((TextBox)section.FindName("NewName")).Text = "Yoga";
+            ((CheckBox)section.FindName("Activity")).IsChecked = true;
+            ShellCheck.Click((Button)section.FindName("Add"));
+            window.UpdateLayout();
+
+            if (list.Items.Count != 3 || !section.HasUnsavedWork || !Words(section).Contains("Yoga  · Activity"))
+            {
+                yield return $"{width}: Add subject did not put the subject on the list";
+            }
+
+            foreach (var problem in Look(window, section, folder, $"subjects-Light-{width}"))
+            {
+                yield return problem;
+            }
+
+            var asked = 0;
+            section.AskToLeave = () =>
+            {
+                asked++;
+                return false;
+            };
+            var level = (ComboBox)section.FindName("Level");
+            level.SelectedIndex = 1;
+            ShellCheck.Pump();
+
+            if (asked != 1 || level.SelectedIndex != 0 || list.Items.Count != 3)
+            {
+                yield return $"{width}: changing class with unsaved subjects did not ask and stay";
+            }
+
+            ShellCheck.Click((Button)section.FindName("Save"));
+            Until(() => school.SavedSubjects is not null && !section.HasUnsavedWork);
+
+            if (school.SavedSubjects is not { ClassId: 1, NewSubjects: [{ Name: "Yoga", Activity: true }] }
+                || !school.SavedSubjects.Studied.Select(s => s.Name).SequenceEqual(["Physics", "Yoga"]))
+            {
+                yield return $"{width}: Save did not send the new subject and the ticks";
+            }
+
+            window.Close();
+        }
+    }
+
+    private static IEnumerable<string> Admin(ThemeService themes)
+    {
+        var (window, page) = Open(themes, new School(), 1366, 720, Role.Admin);
+
+        if (!Words(page).Contains("Only the principal can see classes and subjects."))
+        {
+            yield return "An admin was not told that classes and subjects are the principal's";
+        }
+
+        window.Close();
+    }
+
+    private static (ShellWindow Window, SettingsPage Page) Open(
+        ThemeService themes, School school, int width, int height, Role role = Role.Principal)
+    {
+        var page = new SettingsPage(school, school, new CurrentUser(1, "Test user", role));
+        var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);
+        window.Go(PageId.Settings);
+        window.UpdateLayout();
+        ShellCheck.Pump();
+        return (window, page);
+    }
+
+    private static IEnumerable<string> Look(Window window, FrameworkElement section, string folder, string name)
+    {
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"settings-{name}.png"));
+        return GalleryCheck.Cut(section).Select(problem => $"{name}: {problem}");
+    }
+
+    private static T Shown<T>(FrameworkElement page) => GalleryCheck.Elements(page).OfType<T>().Single();
+
+    private static List<string> Words(FrameworkElement root) =>
+        GalleryCheck.Elements(root).OfType<TextBlock>().Select(text => text.Text).ToList();
+
+    // The screens read and save in the background, so the check waits for them.
+    private static void Until(Func<bool> done)
+    {
+        var until = DateTime.UtcNow.AddSeconds(10);
+
+        while (!done() && DateTime.UtcNow < until)
+        {
+            ShellCheck.Pump();
+            Thread.Sleep(10);
+        }
+
+        ShellCheck.Pump();
+    }
+
+    private sealed class School : IClassStore, ISubjectStore
+    {
+        public ClassChanges? SavedClasses { get; private set; }
+
+        public SubjectChanges? SavedSubjects { get; private set; }
+
+        public Result<ClassSetup> ReadClasses()
+        {
+            string[] names = ["Nursery", "LKG", "UKG", .. Enumerable.Range(1, 12).Select(n => $"Class {n}")];
+
+            return Result.Success(new ClassSetup(
+                "2026-27",
+                names.Select((name, i) => new ClassRow(i + 1, name, true)).ToList(),
+                [new StreamRow(1, "Science"), new StreamRow(2, "Commerce")],
+                [new SectionRow(14, 1, "A"), new SectionRow(14, 2, "A")]));
+        }
+
+        public Result SaveClasses(ClassChanges changes, CurrentUser user)
+        {
+            SavedClasses = changes;
+            return Result.Success();
+        }
+
+        public Result<SubjectSetup> ReadSubjects(long? classId, long? streamId) => Result.Success(new SubjectSetup(
+            [new SubjectRow(1, "Physics", "भौतिकी", false), new SubjectRow(2, "Accounts", null, false)],
+            [new StudiedSubject("Physics", false)]));
+
+        public Result SaveSubjects(SubjectChanges changes, CurrentUser user)
+        {
+            SavedSubjects = changes;
+            return Result.Success();
+        }
+    }
+}
