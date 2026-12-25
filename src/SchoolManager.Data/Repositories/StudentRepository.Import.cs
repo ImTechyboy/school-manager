@@ -1,0 +1,127 @@
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.Security;
+using SchoolManager.Application.Students;
+using SchoolManager.Data.Connection;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Data.Repositories;
+
+/// <summary>UI-13: many students from one file, all together or none.</summary>
+public sealed partial class StudentRepository : IImportStore
+{
+    private const int TellEvery = 50;
+
+    public Result<ImportFacts> ReadFacts() => _work.Run(work => Facts((UnitOfWork)work));
+
+    public Result<SheetChoices> ReadChoices() => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+        return Result.Success(new SheetChoices(
+            Sections(unit, null).Where(section => section.InUse).GroupBy(section => section.GroupName)
+                .Select(group => (group.Key, (IReadOnlyList<string>)group.Select(section => section.Name).ToList())).ToList(),
+            unit.Settings.Get(Settings.FeesStartDate)));
+    });
+
+    public Result<int> Import(
+        StudentFile file, Func<ImportFacts, Result<IReadOnlyList<ImportStudent>>> choose, CurrentUser user, IProgress<int>? saved,
+        CancellationToken stop)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(choose);
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var facts = Facts(unit);
+
+            if (!facts.IsSuccess)
+            {
+                return Result.Failure<int>(facts.Error!);
+            }
+
+            var chosen = choose(facts.Value);
+
+            if (!chosen.IsSuccess)
+            {
+                return Result.Failure<int>(chosen.Error!);
+            }
+
+            var students = chosen.Value;
+            var year = CurrentYear(unit)!.Value;
+            var now = Now();
+            var lastEnrolment = Query<long>(unit, "SELECT coalesce(max(id), 0) FROM enrolment;").Single();
+            var done = 0;
+
+            foreach (var student in students)
+            {
+                var (id, _) = AddStudent(
+                    unit, user, student.Admission, student.AdmissionNo, year, student.Admission.ClassSectionId!.Value, [], now);
+                var dues = student.PreviousDues == Money.Zero
+                    ? Result.Success(true)
+                    : ChargeRepository.WritePreviousDues(unit, clock, user, id, student.PreviousDues);
+
+                if (!dues.IsSuccess)
+                {
+                    return Result.Failure<int>(dues.Error!);
+                }
+
+                if (++done % TellEvery == 0)
+                {
+                    saved?.Report(done);
+                    stop.ThrowIfCancellationRequested();
+                }
+            }
+
+            var fees = ChargeRepository.MakeForNew(unit, clock, user, lastEnrolment);
+
+            if (!fees.IsSuccess)
+            {
+                return Result.Failure<int>(fees.Error!);
+            }
+
+            // A number of the school's own is never given to another student (DEC-74).
+            unit.Numbers.StartAfter("ADMISSION", "ALL", ImportCheck.HighestNumber(students));
+            var batch = Insert(
+                unit,
+                """
+                INSERT INTO import_batch (kind, file_name, file_sha256, rows_total, rows_added, rows_skipped, created_at, created_by)
+                VALUES ('STUDENTS', @Name, @Sha256, @total, @added, @total - @added, @now, @user) RETURNING id;
+                """,
+                new { file.Name, file.Sha256, total = file.Rows.Count, added = students.Count, now, user = user.Id });
+            unit.History.Add(user, new HistoryEntry(
+                "ADD", "import_batch", batch,
+                NewValues: new { kind = "STUDENTS", fileName = file.Name, rows = file.Rows.Count, added = students.Count }));
+            stop.ThrowIfCancellationRequested();
+            unit.Commit();
+            return Result.Success(students.Count);
+        });
+    }
+
+    private static Result<ImportFacts> Facts(UnitOfWork unit)
+    {
+        if (CurrentYear(unit) is not { } year)
+        {
+            return Refuse<ImportFacts>(NoYear);
+        }
+
+        if (unit.Settings.Get(Settings.FeesStartDate) is null)
+        {
+            return Refuse<ImportFacts>(CreateChargesAction.FinishSetup);
+        }
+
+        var phones = Query<(long Id, string Phone)>(
+                unit, "SELECT student_id, phone_digits FROM guardian WHERE phone_digits IS NOT NULL;")
+            .ToLookup(row => row.Id, row => row.Phone);
+        var students = Query<(long Id, string AdmissionNo, string Name, string? Hindi, string Birth, string? Srn)>(
+                unit, "SELECT id, admission_no, full_name, name_hindi, date_of_birth, srn_apaar_id FROM student ORDER BY id;")
+            .Select(row => new KnownStudent(
+                row.AdmissionNo, row.Name, row.Hindi, Day(row.Birth), row.Srn, phones[row.Id].Distinct().ToList()))
+            .ToList();
+        var next = Query<(long Next, long Digits)>(
+                unit, "SELECT next_number, min_digits FROM number_series WHERE series = 'ADMISSION' AND scope = 'ALL';")
+            .DefaultIfEmpty((1, 4)).Single();
+        return Result.Success(new ImportFacts(Sections(unit, null), year.End, students, next.Next, (int)next.Digits));
+    }
+}

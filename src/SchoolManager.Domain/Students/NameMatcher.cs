@@ -7,11 +7,17 @@ namespace SchoolManager.Domain.Students;
 public static class NameMatcher
 {
     /// <summary>False if either name is empty.</summary>
-    public static bool SameName(string? first, string? second) => Same(TextCleaner.Clean(first), TextCleaner.Clean(second));
+    public static bool SameName(string? first, string? second) => Same(NameKey(first), NameKey(second));
 
     /// <summary>The first word of each. A one-word name is its own first name.</summary>
     public static bool SameFirstName(string? first, string? second) =>
-        Same(FirstWord(TextCleaner.Clean(first)), FirstWord(TextCleaner.Clean(second)));
+        Same(FirstNameKey(first), FirstNameKey(second));
+
+    /// <summary>Equal for two names that are the same. For finding one name among thousands.</summary>
+    public static string NameKey(string? name) => TextCleaner.Clean(name).ToUpperInvariant();
+
+    /// <summary>The same for first names.</summary>
+    public static string FirstNameKey(string? name) => FirstWord(NameKey(name));
 
     private static string FirstWord(string clean)
     {
@@ -20,5 +26,5 @@ public static class NameMatcher
     }
 
     private static bool Same(string first, string second) =>
-        first.Length > 0 && string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
+        first.Length > 0 && first == second;
 }

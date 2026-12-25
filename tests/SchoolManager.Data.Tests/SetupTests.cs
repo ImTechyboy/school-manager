@@ -309,6 +309,22 @@ public sealed class SetupTests : IDisposable
         Assert.Equal(0, Read<int>("SELECT count(*) FROM academic_year;"));
     }
 
+    // BUG-126: another Windows user's setup stopped in step 1, just after its key was saved.
+    [Fact]
+    public async Task Starting_again_also_removes_the_key_of_another_Windows_user()
+    {
+        await StartedSchool();
+        _data.Dispose();
+        File.Move(DatabasePath, HalfMade);
+        File.Move(Assert.Single(Directory.GetFiles(KeysFolder)), Path.Combine(KeysFolder, "windows-ANOTHER.json"));
+        Assert.Equal(StartState.Ready, Restart());
+        await SchoolWithPrincipal();
+
+        Assert.True((await new StartSetupAgainAction(_data).RunAsync()).IsSuccess);
+        Assert.Equal(StartState.Ready, Restart());
+        Assert.True(_data.IsNewPc());
+    }
+
     // The power goes while the old data is removed: the PC is new at every moment.
     [Fact]
     public async Task Starting_again_is_safe_from_a_power_cut()

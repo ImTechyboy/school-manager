@@ -18,7 +18,7 @@ jobs:
   build-and-test:
     name: Build and test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -48,3 +48,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./.github/scripts/test-second-user.ps1
+      # Skipped on branches that do not have the script yet (DEC-77).
+      - name: Test the setup program (TASK-050)
+        if: runner.os == 'Windows' && hashFiles('.github/scripts/test-installer.ps1') != ''
+        shell: pwsh
+        run: ./.github/scripts/test-installer.ps1

@@ -569,7 +569,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Order:** logo, school name (and Hindi name), address, phone, registration number and GSTIN if entered. Then receipt number, date, academic year (and financial year if different), student, class, admission number and parent.
 - **Lines:** each month, then each head and amount, any GST, Round-off if used, **Total received**, amount in words, paid by, reference, **Balance still due**, collected by, signature.
 - Up to 12 lines fit in each half. With more, each copy gets its own page.
-- **Go by the real height, not only the line count.** If long names wrap and a copy no longer fits in half a page, each copy gets its own page. If one copy needs more than one page, repeat the heading, add "Page 1 of 2", and keep the total, amount in words, balance and signature together.
+- **Go by the real height, not only the line count.** If long names wrap and a copy no longer fits in half a page, each copy gets its own page. If one copy needs more than one page, repeat the heading, add "Page 1 of 2", and keep the total, amount in words, balance and signature together. When the fees of a month go on, repeat its name, such as "December (continued)" (DEC-77).
 - Cheques say "Subject to cheque clearance". Cancelled receipts print CANCELLED across the page, and bounced ones BOUNCED (DEC-76).
 
 #### 80mm thermal receipt

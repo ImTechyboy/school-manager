@@ -135,7 +135,14 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         try
         {
             EmptyHalfMade();
-            File.Delete(Path.Combine(files.KeysFolder, new KeyStore(files.KeysFolder, protector).WindowsFile()));
+
+            // Also the key of another Windows user: its data is gone, and it would look like a school
+            // that lost its data (BUG-126).
+            foreach (var copy in Directory.GetFiles(files.KeysFolder, "windows-*.json"))
+            {
+                File.Delete(copy);
+            }
+
             File.Delete(HalfMade);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

@@ -6,6 +6,8 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\src\SchoolManager.Data\SchoolManager.Data.csproj" />
+    <!-- The Excel sheet of the import tests is a real one. -->
+    <ProjectReference Include="..\..\src\SchoolManager.Printing\SchoolManager.Printing.csproj" />
   </ItemGroup>
   <!-- TEST-199: saved once, never made again (DEC-18). -->
   <ItemGroup>

@@ -17,7 +17,7 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
 {
     private const string NoYear = "The school year is not set up yet.";
     private const string SameSrn = "Another student already has this SRN or APAAR ID.";
-    private const string AfterYear = "The admission date is after the end of this school year.";
+    private const string AfterYear = ImportCheck.AfterYear;
 
     // The class shown is the latest one the student was in.
     private const string Summary = """
@@ -168,6 +168,40 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
         }
 
         var admissionNo = NextAdmissionNo(unit);
+        var (id, enrolment) = AddStudent(unit, user, admission, admissionNo, year, section[0].Id, subjects, now);
+
+        foreach (var subject in subjects)
+        {
+            AddSubject(unit, user, enrolment, subject, now);
+        }
+
+        if (Link(unit, user, id, admission.SiblingIds, now, out _) is { } refused)
+        {
+            return Refuse<AdmitOutcome>(refused);
+        }
+
+        foreach (var document in admission.Documents ?? [])
+        {
+            AddDocument(unit, user, id, document, now);
+        }
+
+        // The student and the fees are saved together, or not at all (RULE-24).
+        var fees = ChargeRepository.Fit(unit, clock, user, id);
+
+        if (!fees.IsSuccess)
+        {
+            return Result.Failure<AdmitOutcome>(fees.Error!);
+        }
+
+        return Result.Success(new AdmitOutcome(id, admissionNo, []));
+    }
+
+    // The student, the photo, the parents and this year's class, with the history. Not yet the fees.
+    private static (long Id, long Enrolment) AddStudent(
+        UnitOfWork unit, CurrentUser user, Admission admission, string admissionNo,
+        (long Id, DateOnly Start, DateOnly End) year, long section, IReadOnlyList<long> subjects, string now)
+    {
+        var student = admission.Student;
         long? photoId = admission.Photo is { } photo ? Attach(unit, user, "PHOTO", "photo.jpg", photo, now) : null;
         var phones = admission.Parents.Select(parent => parent.Phone);
         var id = Insert(
@@ -209,7 +243,7 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
         }
 
         // A student admitted in an earlier year joined this year's class on its first day.
-        var joined = student.AdmissionDate.Value < year.Start ? year.Start : student.AdmissionDate.Value;
+        var joined = student.AdmissionDate!.Value < year.Start ? year.Start : student.AdmissionDate.Value;
         var isNew = student.AdmissionDate.Value >= year.Start;
         var enrolment = Insert(
             unit,
@@ -218,42 +252,18 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                 is_new_admission, created_at, created_by)
             VALUES (@id, @year, @section, @joined, @isNew, @now, @user) RETURNING id;
             """,
-            new { id, year = year.Id, section = section[0].Id, joined = Date(joined), isNew, now, user = user.Id });
+            new { id, year = year.Id, section, joined = Date(joined), isNew, now, user = user.Id });
         unit.History.Add(user, new HistoryEntry(
             "ADD", "enrolment", enrolment,
             NewValues: new
             {
                 studentId = id,
-                classSectionId = section[0].Id,
+                classSectionId = section,
                 joinedOn = Date(joined),
                 newAdmission = isNew,
                 optionalSubjects = subjects,
             }));
-
-        foreach (var subject in subjects)
-        {
-            AddSubject(unit, user, enrolment, subject, now);
-        }
-
-        if (Link(unit, user, id, admission.SiblingIds, now, out _) is { } refused)
-        {
-            return Refuse<AdmitOutcome>(refused);
-        }
-
-        foreach (var document in admission.Documents ?? [])
-        {
-            AddDocument(unit, user, id, document, now);
-        }
-
-        // The student and the fees are saved together, or not at all (RULE-24).
-        var fees = ChargeRepository.Fit(unit, clock, user, id);
-
-        if (!fees.IsSuccess)
-        {
-            return Result.Failure<AdmitOutcome>(fees.Error!);
-        }
-
-        return Result.Success(new AdmitOutcome(id, admissionNo, []));
+        return (id, enrolment);
     }
 
     public Result Edit(StudentChange change, CurrentUser user)

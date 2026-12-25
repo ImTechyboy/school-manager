@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 251 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 253 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 119 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 121 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 47 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -288,6 +288,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-113 | TASK-041 | Windows | Admit a possible duplicate | The warning shows, and Continue anyway works |
 | TEST-248 | TASK-042 | Data | Import three children with the same phone, with their group ticked. Import two others with the same phone and do not tick them | The oldest of the three pays the full fee, and the first fees of the other two have the discount for the 2nd and the 3rd child. The two others have none |
 | TEST-249 | TASK-042 | Data | Link two saved students from the profile, one of whom already has a sister. Then remove one of them. Try both as an accountant and as a receptionist | All three are one group. Only unbilled fees change, both times. Each change is in the history. The accountant and the receptionist are refused |
+| TEST-252 | TASK-042 | Data | Save and import names in English with an accent, in Hindi, in Punjabi, in Urdu and with an emoji | The first two are saved. The others are refused with the message of DEC-77 |
 | TEST-114 | TASK-042 | Data | Import 200 rows with 12 known mistakes | 188 ready, and the 12 have the right reasons |
 | TEST-115 | TASK-042 | Data | Stop the app during the import | Nothing is imported |
 | TEST-116 | TASK-042 | Data | Import the same file twice | Every row is reported as already present |
@@ -309,6 +310,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-129 | TASK-049 | Data | Fill the sample school, force errors, make a report, and search it for every sample name and phone | None are found |
 | TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there, and a backup was made first |
 | TEST-131 | TASK-050 | Windows | Uninstall with the default answers, then install again | All data is still there |
+| TEST-253 | TASK-050 | Data | Start a newer app on older data in a finished school, in a school that stopped after step 4 of setup, and in a finished school whose backup fails. Make the upgrade itself fail once in the first two | The first is backed up and upgraded, and the second is copied and upgraded. The third is not changed. After a failed upgrade, the old data is back and whole |
 | TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee, make a backup and change a printer setting that the first user saved. Sign back in as the first user | Both users can start, save, back up, change printer settings and write logs, and the second user is asked for the password only once |
 | TEST-214 | TASK-051 | Manual | The Product Owner makes a licence key for their own school with their private key, and enters it in the installed app. Then they change one letter of the school name | The key unlocks the app. The app warns before the name is changed |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
