@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-59 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-60 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -641,6 +641,15 @@ Decided by the Senior Developer, 25 December 2026, answering the Junior Develope
 
 - Once students have a fee from a plan, a change that can reach no later due date is refused with a message, instead of saving nothing.
 - **Copy from last year** fills the boxes it has amounts for, and leaves the other boxes as they are. Nothing is kept until **Save**.
+- PR 30 does not change. There are still 238 tests.
+
+### DEC-60: Notes from the reviews of PR 30
+Decided by the Senior Developer, 25 December 2026.
+
+- **BUG-102's fix is right:** if one class cannot take the new due day on any later date, the whole save is refused, the new amount included. The user can then save the amount alone.
+- **BUG-104 (P3)** goes in TASK-025. When day 31 cannot be used only because the month left is shorter, the message ends with "Enter 30 instead." (or the last day of that month). It is still refused, because a fee type must have one due day for every class.
+- **The number shown must be the number changed.** The count of unbilled fees before a save, and the save itself, choose the fees with the same code. TASK-025 does this for class amounts, and TASK-026 for the sibling discount.
+  - If the oldest child has left and the school keeps the discount until the year ends, the younger children still count (RULE-02).
 - PR 30 does not change. There are still 238 tests.
 
 ## Fee rules requested in the Batch 2 review
