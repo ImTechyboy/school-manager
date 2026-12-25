@@ -25,12 +25,23 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
             (SELECT family_id FROM student WHERE family_id IS NOT NULL GROUP BY family_id HAVING count(*) > 1)))
         """;
 
+    // The fees that have the discount @discount, or any manual discount, of the student @student.
+    private const string WithDiscount =
+        """
+        SELECT a.charge_id FROM charge_adjustment a JOIN charge o ON o.id = a.charge_id
+        WHERE o.student_id = @student AND a.reversed_at IS NULL AND a.concession_id IS NOT NULL
+          AND (@discount IS NULL OR a.concession_id = @discount)
+        """;
+
     /// <summary>The fees of the student @student and of the brothers and sisters.</summary>
     internal const string Family =
         "c.student_id IN (SELECT id FROM student WHERE id = @student OR family_id = (SELECT family_id FROM student WHERE id = @student))";
 
     private const string NoStudent = "This student is not in a class this year.";
     private const string NothingLeft = "There is nothing left to take off in these months.";
+    private const string NotFound = "This discount was not found.";
+    private const string AlreadyEnded = "This discount has already ended.";
+    private const string AllPaid = "Every fee with this discount is already paid, so it cannot be cancelled.";
     private const string Dates = "yyyy-MM-dd";
 
     private readonly UnitOfWorkFactory _work = new(connections, clock);
@@ -124,10 +135,7 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
             var limit = AccountantLimit.Read(unit, discount.StudentId, fee);
             var result = new DiscountResult(
                 false, !approver.IsSuccess,
-                changes.OrderBy(change => change.Fee.Month)
-                    .Select(change => new DiscountLine(
-                        change.Fee.Label, change.Fee.DueOn, change.Fee.ToPay, change.After.ToPay - change.Fee.Credited))
-                    .ToList(),
+                Lines(changes),
                 given, limit);
 
             if (!save || !approver.IsSuccess)
@@ -160,6 +168,105 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
         });
     }
 
+    public Result<IReadOnlyList<GivenDiscount>> List(long studentId) => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+        var fees = Fees(unit, clock, $"c.id IN ({WithDiscount})", new { student = studentId, discount = (long?)null }, long.MaxValue);
+
+        return Result.Success<IReadOnlyList<GivenDiscount>>(unit.Connection.Query<GivenRow>(
+                """
+                SELECT g.id AS Id, h.name AS Type, h.kind = 'PREVIOUS_DUES' AS IsPreviousDues, g.percent_bp AS Percent,
+                    g.amount_paise AS Paise, g.from_date AS FromDate, g.to_date AS ToDate, g.reason AS Reason,
+                    u.display_name AS GivenBy, date(g.created_at, 'localtime') AS GivenOn, g.ended_at IS NOT NULL AS IsEnded
+                FROM concession g JOIN enrolment e ON e.id = g.enrolment_id JOIN fee_head h ON h.id = g.fee_head_id
+                JOIN app_user u ON u.id = g.created_by
+                WHERE e.student_id = @studentId ORDER BY g.id DESC;
+                """,
+                new { studentId },
+                unit.Transaction)
+            .Select(row =>
+            {
+                var on = fees.Where(fee => fee.Saved.Any(one => one.Concession == row.Id)).ToList();
+                return new GivenDiscount(
+                    row.Id, row.Type, row.IsPreviousDues == 1, (int?)row.Percent,
+                    row.Paise is { } paise ? new Money(paise) : null, Date(row.FromDate), Date(row.ToDate), row.Reason, row.GivenBy,
+                    Date(row.GivenOn),
+                    on.SelectMany(fee => fee.Saved).Where(one => one.Concession == row.Id)
+                        .Aggregate(Money.Zero, (sum, one) => sum + one.Amount),
+                    row.IsEnded == 1, on.Any(fee => !fee.IsPaid));
+            })
+            .ToList());
+    });
+
+    public Result<DiscountEnd> End(long discountId, bool cancel, string reason, CurrentUser user, bool save)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            unit.EnsureOpen();
+
+            if (unit.Connection.Query<(long Student, string? EndedAt)>(
+                "SELECT e.student_id, g.ended_at FROM concession g JOIN enrolment e ON e.id = g.enrolment_id WHERE g.id = @discountId;",
+                new { discountId },
+                unit.Transaction).ToList() is not [var (student, endedAt)])
+            {
+                return Refuse<DiscountEnd>(NotFound);
+            }
+
+            if (!cancel && endedAt is not null)
+            {
+                return Refuse<DiscountEnd>(AlreadyEnded);
+            }
+
+            var now = Now(clock);
+            unit.Connection.Execute(
+                """
+                UPDATE concession SET ended_at = coalesce(ended_at, @now), updated_at = @now, updated_by = @user,
+                    row_version = row_version + 1
+                WHERE id = @discountId;
+                """,
+                new { discountId, now, user = user.Id },
+                unit.Transaction);
+            var fees = Fees(unit, clock, $"c.id IN ({WithDiscount})", new { student, discount = (long?)discountId }, long.MaxValue)
+                .Where(fee => !fee.Billed || (cancel && !fee.IsPaid))
+                .ToList();
+
+            if (cancel && fees.Count == 0)
+            {
+                return Refuse<DiscountEnd>(AllPaid);
+            }
+
+            var changes = WorkOut(unit, fees, cancelled: discountId);
+            var before = new Money(unit.Connection.ExecuteScalar<long>(
+                "SELECT coalesce(sum(net_paise - paid_paise), 0) FROM v_charge_balance WHERE student_id = @student;",
+                new { student },
+                unit.Transaction));
+            var result = new DiscountEnd(
+                save, Lines(changes), before,
+                changes.Aggregate(before, (sum, change) => sum + (change.After.ToPay - change.Fee.Credited - change.Fee.ToPay)));
+
+            if (save)
+            {
+                Write(unit, clock, user, changes, null);
+                work.History.Add(user, new HistoryEntry(
+                    cancel ? "CANCEL" : "EDIT", "concession", discountId, reason,
+                    NewValues: new
+                    {
+                        studentId = student,
+                        ended = true,
+                        fees = changes.Count,
+                        owesBeforePaise = result.OwesBefore.Paise,
+                        owesAfterPaise = result.OwesAfter.Paise,
+                    }));
+                work.Commit();
+            }
+
+            return Result.Success(result);
+        });
+    }
+
     /// <summary>
     /// Works the discounts and the GST of these fees out again, and saves what changed. Only unbilled fees
     /// change (RULE-02), and those just made.
@@ -171,7 +278,7 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
         UnitOfWork unit, IClock clock, CurrentUser user, string which, object? values = null, long madeAfter = long.MaxValue)
     {
         var changes = WorkOut(
-            unit, Fees(unit, clock, $"{which} AND ({ChargeRepository.Unbilled} OR c.id > @madeAfter)", values, madeAfter), null);
+            unit, Fees(unit, clock, $"{which} AND ({ChargeRepository.Unbilled} OR c.id > @madeAfter)", values, madeAfter));
         Write(unit, clock, user, changes, null);
 
         if (changes.Count > 0)
@@ -205,8 +312,15 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
     internal static long LastFee(UnitOfWork unit) => unit.Connection.ExecuteScalar<long>(
         "SELECT coalesce(max(id), 0) FROM charge;", transaction: unit.Transaction);
 
+    private static List<DiscountLine> Lines(List<Change> changes) => changes
+        .OrderBy(change => change.Fee.Month)
+        .Select(change => new DiscountLine(
+            change.Fee.Label, change.Fee.DueOn, change.Fee.ToPay, change.After.ToPay - change.Fee.Credited))
+        .ToList();
+
     /// <param name="added">The discount being given now. It may also lower a billed fee.</param>
-    private static List<Change> WorkOut(UnitOfWork unit, List<Fee> fees, long? added)
+    /// <param name="cancelled">The discount being taken away now, from billed fees too.</param>
+    private static List<Change> WorkOut(UnitOfWork unit, List<Fee> fees, long? added = null, long? cancelled = null)
     {
         if (fees.Count == 0)
         {
@@ -220,11 +334,14 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
         {
             var standing = rules.Concessions[(fee.StudentId, fee.TypeId)]
                 .Where(one => fee.Month >= one.From && fee.Month <= one.To)
+                // Previous dues are always billed, so a corrected amount keeps a discount that has ended (DEC-67).
+                .Where(one => !one.IsEnded || (fee.IsPreviousDues && fee.Saved.Any(old => old.Concession == one.Discount.Id)))
                 .ToList();
 
             // What a billed fee already has stays as it is, to the rupee.
             var manual = fee.Billed
-                ? fee.Saved.Select(one => new ManualDiscount(one.Concession, null, one.Amount))
+                ? fee.Saved.Where(one => one.Concession != cancelled)
+                    .Select(one => new ManualDiscount(one.Concession, null, one.Amount))
                     .Concat(standing.Where(one => one.Discount.Id == added).Select(one => one.Discount))
                     .ToList()
                 : standing.Select(one => one.Discount).ToList();
@@ -332,6 +449,7 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
                     c.gross_paise AS Gross, c.sibling_discount_paise AS Sibling, c.adjusted_paise AS Adjusted,
                     c.gst_paise AS Gst, c.credited_paise AS Credited, c.net_paise AS Net, b.paid_paise AS Paid,
                     h.gst_rate_bp AS GstRate, c.source <> 'PREVIOUS_DUES' AND h.sibling_discount_applies AS HasSiblingDiscount,
+                    c.source = 'PREVIOUS_DUES' AS IsPreviousDues,
                     NOT ({ChargeRepository.Unbilled} OR c.id > @madeAfter) AS Billed
                 FROM charge c JOIN fee_head h ON h.id = c.fee_head_id JOIN v_charge_balance b ON b.charge_id = c.id
                 LEFT JOIN fee_plan_due d ON d.id = c.fee_plan_due_id
@@ -344,24 +462,26 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
                 row.Id, row.StudentId, row.Enrolment, row.TypeId, row.Label, Date(row.DueOn), Date(row.Month),
                 new Money(row.Gross), new Money(row.Sibling), new Money(row.Adjusted), new Money(row.Gst),
                 new Money(row.Credited), new Money(row.Net), new Money(row.Paid), (int)row.GstRate,
-                row.HasSiblingDiscount == 1, row.Billed == 1, saved[row.Id].ToList()))
+                row.HasSiblingDiscount == 1, row.IsPreviousDues == 1, row.Billed == 1, saved[row.Id].ToList()))
             .ToList();
     }
 
     private static RuleSet Rules(UnitOfWork unit)
     {
-        var concessions = unit.Connection.Query<(long Id, long StudentId, long TypeId, long? Percent, long? Paise, string From, string To)>(
+        var concessions = unit.Connection.Query<(long Id, long StudentId, long TypeId, long? Percent, long? Paise, string From, string To, long Ended)>(
                 """
-                SELECT g.id, e.student_id, g.fee_head_id, g.percent_bp, g.amount_paise, g.from_date, g.to_date
+                SELECT g.id, e.student_id, g.fee_head_id, g.percent_bp, g.amount_paise, g.from_date, g.to_date,
+                    g.ended_at IS NOT NULL
                 FROM concession g JOIN enrolment e ON e.id = g.enrolment_id JOIN academic_year y ON y.id = e.academic_year_id
-                WHERE y.is_current = 1 AND g.ended_at IS NULL ORDER BY g.id;
+                JOIN fee_head h ON h.id = g.fee_head_id
+                WHERE y.is_current = 1 OR h.kind = 'PREVIOUS_DUES' ORDER BY g.id;
                 """,
                 transaction: unit.Transaction)
             .ToLookup(
                 row => (row.StudentId, row.TypeId),
                 row => new Standing(
                     new ManualDiscount(row.Id, (int?)row.Percent, row.Paise is { } paise ? new Money(paise) : null),
-                    Date(row.From), Date(row.To)));
+                    Date(row.From), Date(row.To), row.Ended == 1));
         var percents = unit.Connection.Query<(long Place, long Percent)>(
                 """
                 SELECT r.child_position, r.percent_bp FROM sibling_discount_rule r JOIN academic_year y ON y.id = r.academic_year_id
@@ -408,16 +528,19 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
     /// <summary>What one manual discount takes off one fee.</summary>
     private sealed record Saved(long Concession, Money Amount);
 
-    private sealed record Standing(ManualDiscount Discount, DateOnly From, DateOnly To);
+    private sealed record Standing(ManualDiscount Discount, DateOnly From, DateOnly To, bool IsEnded);
 
     private sealed record Change(Fee Fee, DiscountedFee After, List<Saved> Manual);
 
     private sealed record Fee(
         long Id, long StudentId, long? Enrolment, long TypeId, string Label, DateOnly DueOn, DateOnly Month,
         Money Gross, Money Sibling, Money Adjusted, Money Gst, Money Credited, Money ToPay, Money Paid, int GstRate,
-        bool HasSiblingDiscount, bool Billed, List<Saved> Saved)
+        bool HasSiblingDiscount, bool IsPreviousDues, bool Billed, List<Saved> Saved)
     {
         public Money Left => ToPay - Paid;
+
+        // A fee that is zero because of its discounts has nothing left either, but nobody paid it.
+        public bool IsPaid => Left == Money.Zero && Paid + Credited > Money.Zero;
     }
 
     private sealed record RuleSet(
@@ -452,6 +575,22 @@ public sealed class DiscountRepository(DbConnectionFactory connections, IClock c
         public long Paid { get; set; }
         public long GstRate { get; set; }
         public long HasSiblingDiscount { get; set; }
+        public long IsPreviousDues { get; set; }
         public long Billed { get; set; }
+    }
+
+    private sealed class GivenRow
+    {
+        public long Id { get; set; }
+        public string Type { get; set; } = "";
+        public long IsPreviousDues { get; set; }
+        public long? Percent { get; set; }
+        public long? Paise { get; set; }
+        public string FromDate { get; set; } = "";
+        public string ToDate { get; set; } = "";
+        public string Reason { get; set; } = "";
+        public string GivenBy { get; set; } = "";
+        public string GivenOn { get; set; } = "";
+        public long IsEnded { get; set; }
     }
 }
