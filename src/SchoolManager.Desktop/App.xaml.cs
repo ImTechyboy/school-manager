@@ -406,6 +406,7 @@ public partial class App : System.Windows.Application
                 new SchoolManager.Application.SchoolSettings.PcSettingsFile(here),
                 new TestPagePrinter(new PrinterService()),
                 new FeeSetupStore(database, clock),
+                new FeePercents(clock),
                 clock),
             user);
     }
