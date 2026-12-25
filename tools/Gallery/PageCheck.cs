@@ -30,6 +30,7 @@ internal static class PageCheck
             themes.Apply(theme);
             problems.AddRange(ListStates(folder, theme));
             problems.AddRange(DrawerAndTable(folder, theme));
+            problems.AddRange(HeadingKeys(folder, theme));
             problems.AddRange(Report(folder, theme));
             problems.AddRange(PopUps(folder, theme));
         }
@@ -240,7 +241,122 @@ internal static class PageCheck
             yield return $"Tab from the table went to {Keyboard.FocusedElement?.GetType().Name}";
         }
 
+        // BUG-063: a drawer taken off the screen no longer takes Esc.
+        drawer.IsOpen = true;
+        drawer.HasChanges = true;
+        Pump(TimeSpan.FromMilliseconds(100));
+        root.Children.Remove(drawer);
+        Pump(TimeSpan.FromMilliseconds(100));
+        var before = asked;
+        Press(window, Key.Escape);
+
+        if (asked != before)
+        {
+            yield return "A drawer that is off the screen still takes Esc";
+        }
+
         window.Close();
+    }
+
+    // TEST-220: the headings are one Tab stop before the rows, and sort from the keyboard (DEC-38).
+    private static IEnumerable<string> HeadingKeys(string folder, AppTheme theme)
+    {
+        var rows = Samples.Rows(120);
+        var table = Table(rows);
+        table.Height = 300;
+        var before = Button("Before", "SecondButton");
+        var after = Button("After", "SecondButton");
+        var root = new StackPanel();
+        root.Children.Add(before);
+        root.Children.Add(table);
+        root.Children.Add(after);
+        var window = Host(root);
+        var next = new TraversalRequest(FocusNavigationDirection.Next);
+        var previous = new TraversalRequest(FocusNavigationDirection.Previous);
+
+        before.Focus();
+        before.MoveFocus(next);
+
+        if (Heading() != "Name")
+        {
+            yield return $"{theme}: Tab into the table went to {Focused()}, not to the first heading";
+            window.Close();
+            yield break;
+        }
+
+        Key_(Key.Right);
+
+        if (Heading() != "Class")
+        {
+            yield return $"{theme}: Right from the first heading went to {Focused()}";
+        }
+
+        Key_(Key.Enter);
+
+        if (table.Columns[1].SortDirection != ListSortDirection.Ascending || !((SampleRow)table.Items[0]!).Class.StartsWith("1 ", StringComparison.Ordinal))
+        {
+            yield return $"{theme}: Enter on a heading did not sort upwards";
+        }
+
+        Key_(Key.Space);
+
+        if (table.Columns[1].SortDirection != ListSortDirection.Descending || Heading() != "Class")
+        {
+            yield return $"{theme}: Space on a heading did not sort the other way and keep the cursor";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"pages-{theme}-heading.png"));
+        Key_(Key.Left);
+        Key_(Key.Left);
+
+        if (Heading() != "Name")
+        {
+            yield return $"{theme}: Left stops at {Focused()}";
+        }
+
+        Key_(Key.Right);
+        Key_(Key.Tab);
+
+        if (Keyboard.FocusedElement is not DataGridCell)
+        {
+            yield return $"{theme}: Tab from a heading went to {Focused()}, not to the rows";
+        }
+
+        ((UIElement)Keyboard.FocusedElement!).MoveFocus(previous);
+
+        if (Heading() is null)
+        {
+            yield return $"{theme}: Shift+Tab from the rows went to {Focused()}, not to the headings";
+        }
+
+        Key_(Key.Tab);
+        Key_(Key.Tab);
+
+        if (!after.IsKeyboardFocused)
+        {
+            yield return $"{theme}: Tab from the rows went to {Focused()}, not past the table";
+        }
+
+        after.MoveFocus(previous);
+
+        if (Keyboard.FocusedElement is not DataGridCell)
+        {
+            yield return $"{theme}: Shift+Tab into the table went to {Focused()}, not to the rows";
+        }
+
+        before.Focus();
+        before.MoveFocus(next);
+
+        if (Heading() is null)
+        {
+            yield return $"{theme}: the second Tab into the table went to {Focused()}, not to the headings";
+        }
+
+        window.Close();
+
+        string? Heading() => (Keyboard.FocusedElement as DataGridColumnHeader)?.Content as string;
+        static string Focused() => Keyboard.FocusedElement?.ToString() ?? "nothing";
+        static void Key_(Key key) => Press((UIElement)Keyboard.FocusedElement!, key, preview: true);
     }
 
     // BUG-055: a button inside a row is reached with Tab, and Enter presses it and does not open the row.
@@ -338,6 +454,49 @@ internal static class PageCheck
             box.UpdateLayout();
         }
 
+        // BUG-059: Enter in Reason leads to Approve, and the first empty box gets the cursor.
+        var reason = (TextBox)approval.FindName("Reason");
+        var approve = (Button)approval.FindName("Approve");
+        reason.Focus();
+        Press(reason, Key.Enter, preview: true);
+
+        if (!approve.IsKeyboardFocused)
+        {
+            yield return $"Enter in Reason moved to {Keyboard.FocusedElement}, not to Approve";
+        }
+
+        foreach (var (username, password, box) in new[] { ("", "secret-123", "Username"), ("principal", "", "Password") })
+        {
+            Type(approval, username);
+            ((PasswordBox)approval.FindName("Password")).Password = password;
+            reason.Text = string.Empty;
+            Wait(approval.TryApproveAsync());
+
+            if (!((UIElement)approval.FindName(box)).IsKeyboardFocused)
+            {
+                yield return $"With {box} empty the cursor went to {Keyboard.FocusedElement}";
+            }
+        }
+
+        // BUG-061: a password check that fails does not leave Approve off.
+        var broken = new ApprovalBox(new PrincipalApproval(new BrokenPasswords()))
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+        };
+        broken.Show();
+        Type(broken, "principal");
+        var failing = broken.TryApproveAsync();
+        Wait(failing);
+
+        if (!failing.IsFaulted || failing.Exception is null || !((Button)broken.FindName("Approve")).IsEnabled)
+        {
+            yield return "A failed password check left Approve off, or hid the error";
+        }
+
+        broken.Close();
+
         foreach (var (user, accepted) in new[] { ("clerk", false), ("admin", false), ("principal", true) })
         {
             Type(approval, user);
@@ -415,13 +574,15 @@ internal static class PageCheck
         window.Close();
     }
 
-    private static ListPage Page(PagedRows<SampleRow> rows)
+    private static ListPage Page(PagedRows<SampleRow> rows) => new() { Table = Table(rows), Source = rows };
+
+    private static ListTable Table(PagedRows<SampleRow> rows)
     {
         var table = new ListTable { Source = rows };
         table.Columns.Add(Column("Name", nameof(SampleRow.Name), "CellText", "ColumnHeading", 2));
         table.Columns.Add(Column("Class", nameof(SampleRow.Class), "CellText", "ColumnHeading", 1));
         table.Columns.Add(Column("Fee", nameof(SampleRow.FeeText), "CellNumber", "NumberHeading", 1, "Fee"));
-        return new ListPage { Table = table, Source = rows };
+        return table;
     }
 
     private static DataGridTextColumn Column(
@@ -500,6 +661,12 @@ internal static class PageCheck
         {
             Pump(TimeSpan.FromMilliseconds(20));
         }
+    }
+
+    private sealed class BrokenPasswords : IPasswordCheck
+    {
+        public Task<Result<CurrentUser>> CheckAsync(string username, string password, CancellationToken cancel) =>
+            throw new InvalidOperationException("The check broke.");
     }
 
     private sealed class Passwords : IPasswordCheck

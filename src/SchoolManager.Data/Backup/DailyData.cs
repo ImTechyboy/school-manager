@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dapper;
+using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Data.Connection;
@@ -29,14 +30,25 @@ public sealed class DailyData(DbConnectionFactory database, BackupReader reader,
         }
     }
 
-    public Result QuickCheck() => DatabaseGuard.Run(() =>
+    public Result QuickCheck()
     {
-        using var connection = database.Open();
+        try
+        {
+            using var connection = database.Open();
 
-        return connection.Query<string>("PRAGMA quick_check;").ToArray() is ["ok"]
-            ? Result.Success(true)
-            : throw new DatabaseException(DatabaseProblem.Damaged);
-    });
+            return connection.Query<string>("PRAGMA quick_check;").ToArray() is ["ok"]
+                ? Result.Success()
+                : throw new DatabaseException(DatabaseProblem.Damaged);
+        }
+        catch (DatabaseException error)
+        {
+            return Failed(error);
+        }
+        catch (SqliteException error) when (DbConnectionFactory.Describe(error) is { } plain)
+        {
+            return Failed(plain);
+        }
+    }
 
     public Result<BackupFacts> Read() => DatabaseGuard.Run(() =>
     {
@@ -92,6 +104,16 @@ public sealed class DailyData(DbConnectionFactory database, BackupReader reader,
         unit.Commit();
         return Result.Success(true);
     });
+
+    // "Not a database" here is the school's own file, so it is damaged (DEC-16).
+    private static QuickCheckFailure Failed(DatabaseException error) => new(
+        new AppError(AppErrorKind.Outside, error.Message, error.SqliteErrorCode),
+        error.Problem switch
+        {
+            DatabaseProblem.FileMissing or DatabaseProblem.FolderMissing => DataFault.Missing,
+            DatabaseProblem.Damaged or DatabaseProblem.NotADatabase => DataFault.Damaged,
+            _ => DataFault.Other,
+        });
 
     private static DateTimeOffset? Parse(string? at) =>
         at is null ? null : DateTimeOffset.Parse(at, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);

@@ -34,7 +34,20 @@ public sealed class Drawer : ContentControl, IUnsavedWork
     private Window? _window;
     private IInputElement? _cameFrom;
 
-    public Drawer() => Visibility = Visibility.Collapsed;
+    public Drawer()
+    {
+        Visibility = Visibility.Collapsed;
+
+        // A drawer that left the screen no longer takes Esc (BUG-063).
+        Unloaded += (_, _) => StopListening();
+        Loaded += (_, _) =>
+        {
+            if (IsOpen)
+            {
+                Listen();
+            }
+        };
+    }
 
     public event EventHandler? Closed;
 
@@ -96,13 +109,7 @@ public sealed class Drawer : ContentControl, IUnsavedWork
             Visibility = Visibility.Visible;
             _cameFrom = Keyboard.FocusedElement;
 
-            // On the window, so Esc works while the cursor is in the list. An open drop-down takes Esc first.
-            _window = Window.GetWindow(this);
-
-            if (_window is not null)
-            {
-                _window.KeyDown += OnWindowKey;
-            }
+            Listen();
 
             // After what the click or Enter that opened it still has to do, so the cursor is not taken back.
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
@@ -119,15 +126,32 @@ public sealed class Drawer : ContentControl, IUnsavedWork
         Visibility = Visibility.Collapsed;
         SetCurrentValue(HasChangesProperty, false);
 
+        StopListening();
+
+        _cameFrom?.Focus();
+        _cameFrom = null;
+        Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // On the window, so Esc works while the cursor is in the list. An open drop-down takes Esc first.
+    private void Listen()
+    {
+        StopListening();
+        _window = Window.GetWindow(this);
+
+        if (_window is not null)
+        {
+            _window.KeyDown += OnWindowKey;
+        }
+    }
+
+    private void StopListening()
+    {
         if (_window is not null)
         {
             _window.KeyDown -= OnWindowKey;
             _window = null;
         }
-
-        _cameFrom?.Focus();
-        _cameFrom = null;
-        Closed?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnWindowKey(object sender, KeyEventArgs e)

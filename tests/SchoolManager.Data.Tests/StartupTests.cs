@@ -122,8 +122,49 @@ public sealed class StartupTests : IDisposable
 
         var report = Start(_pc.Root);
 
-        Assert.Equal(StartState.DataProblem, report.State);
+        Assert.Equal(StartState.DataDamaged, report.State);
         Assert.Equal("The data file looks damaged. Please restore a backup. The damaged file will be kept.", report.Message);
+    }
+
+    // TEST-223, BUG-071: only missing or damaged data may lead to a restore before login (DEC-36).
+    [Fact]
+    public void Missing_damaged_busy_and_read_only_data_are_told_apart()
+    {
+        var whole = File.ReadAllBytes(_pc.DatabasePath);
+
+        File.Delete(_pc.DatabasePath);
+        Assert.Equal(StartState.DataMissing, Start(_pc.Root).State);
+
+        var broken = whole.ToArray();
+        Array.Fill(broken, (byte)7, 4096, broken.Length - 4096);
+        File.WriteAllBytes(_pc.DatabasePath, broken);
+        Assert.Equal(StartState.DataDamaged, Start(_pc.Root).State);
+
+        File.WriteAllBytes(_pc.DatabasePath, whole);
+        StartReport busy;
+
+        using (var other = _pc.Database.Open())
+        {
+            other.Execute("BEGIN IMMEDIATE;");
+            busy = Start(_pc.Root);
+        }
+
+        Assert.Equal(StartState.DataProblem, busy.State);
+        Assert.Equal(new DatabaseException(DatabaseProblem.Busy).Message, busy.Message);
+
+        var file = new FileInfo(_pc.DatabasePath) { IsReadOnly = true };
+
+        try
+        {
+            var readOnly = Start(_pc.Root);
+
+            Assert.Equal(StartState.DataProblem, readOnly.State);
+            Assert.Equal(new DatabaseException(DatabaseProblem.FolderReadOnly).Message, readOnly.Message);
+        }
+        finally
+        {
+            file.IsReadOnly = false;
+        }
     }
 
     [Fact]

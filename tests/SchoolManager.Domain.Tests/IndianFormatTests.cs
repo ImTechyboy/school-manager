@@ -89,4 +89,15 @@ public sealed class IndianFormatTests
             CultureInfo.CurrentCulture = before;
         }
     }
+
+    // BUG-065
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(120, "120")]
+    [InlineData(5000, "5,000")]
+    [InlineData(120000, "1,20,000")]
+    [InlineData(12345678, "1,23,45,678")]
+    [InlineData(-120000, "-1,20,000")]
+    public void Counts_are_grouped_the_Indian_way(long count, string text) =>
+        Assert.Equal(text, IndianFormat.Count(count));
 }

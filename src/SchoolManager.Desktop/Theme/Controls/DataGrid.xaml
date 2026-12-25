@@ -25,19 +25,29 @@
         <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
         <Setter Property="Height" Value="36" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <!-- A sortable heading takes the cursor, so the keyboard can sort (DEC-38). -->
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="DataGridColumnHeader">
-                    <Border Background="{TemplateBinding Background}" Padding="8,0">
-                        <DockPanel>
-                            <!-- The arrow says which way the list is sorted. -->
-                            <Path x:Name="Arrow" DockPanel.Dock="Right" Width="18" Height="18" Visibility="Collapsed"
-                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8" VerticalAlignment="Center" />
-                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                              VerticalAlignment="Center" />
-                        </DockPanel>
-                    </Border>
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" Padding="8,0">
+                            <DockPanel>
+                                <!-- The arrow says which way the list is sorted. -->
+                                <Path x:Name="Arrow" DockPanel.Dock="Right" Width="18" Height="18" Visibility="Collapsed"
+                                      Stroke="{TemplateBinding Foreground}" StrokeThickness="1.8" VerticalAlignment="Center" />
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <Border x:Name="Outline" BorderBrush="{DynamicResource Primary}" BorderThickness="2"
+                                IsHitTestVisible="False" Visibility="Collapsed" />
+                    </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Outline" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="SortDirection" Value="Ascending">
                             <Setter TargetName="Arrow" Property="Data" Value="{StaticResource IconChevronUp}" />
                             <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
@@ -50,6 +60,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="CanUserSort" Value="False">
+                <Setter Property="Focusable" Value="False" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- For a money or number column: HeaderStyle="{DynamicResource NumberHeading}". -->
@@ -131,7 +146,8 @@
         <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
         <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
-        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+        <!-- Two Tab stops: the headings, then the rows. -->
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
         <Setter Property="ColumnHeaderStyle" Value="{StaticResource ColumnHeading}" />
         <Setter Property="RowStyle" Value="{StaticResource ListRow}" />
         <Setter Property="CellStyle" Value="{StaticResource ListCell}" />
@@ -168,9 +184,11 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="*" />
                                             </Grid.RowDefinitions>
-                                            <DataGridColumnHeadersPresenter x:Name="PART_ColumnHeadersPresenter" />
+                                            <DataGridColumnHeadersPresenter x:Name="PART_ColumnHeadersPresenter"
+                                                                            KeyboardNavigation.TabNavigation="Once" />
                                             <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Row="1"
-                                                                    CanContentScroll="{TemplateBinding CanContentScroll}" />
+                                                                    CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                                    KeyboardNavigation.TabNavigation="Once" />
                                             <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Row="1" Grid.Column="1"
                                                        Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
                                                        Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"

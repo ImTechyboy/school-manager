@@ -61,6 +61,20 @@ public sealed record BackupFacts(
     DateTimeOffset? LastAttemptAt,
     bool LastAttemptFailed);
 
+/// <summary>Why the data could not be checked. Only the first two may offer a restore before login.</summary>
+public enum DataFault
+{
+    Other,
+    Missing,
+    Damaged,
+}
+
+/// <summary>A failed quick check, saying what kind of problem it was (DEC-40).</summary>
+public sealed class QuickCheckFailure(AppError error, DataFault fault) : Result(error)
+{
+    public DataFault Fault { get; } = fault;
+}
+
 /// <summary>What the start-up checks and the backup timing need from the data.</summary>
 public interface IDailyData
 {
