@@ -29,8 +29,6 @@ public sealed class GalleryTests
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
             // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, and 11 of the
             // main window.
-            Assert.Fail(string.Join("\n", new[] { "shell-about", "shell-report", "shell-problem" }.Select(
-                n => $"PNG {n} {Convert.ToBase64String(File.ReadAllBytes(Path.Combine(folder, n + ".png")))} END")));
             Assert.Equal(39, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
