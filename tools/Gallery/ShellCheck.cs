@@ -365,8 +365,21 @@ internal static class ShellCheck
             {
                 yield return $"The {role} cannot open the About page";
             }
-            else if (role == Role.Teacher)
+            else
             {
+                var about = GalleryCheck.Elements(window).OfType<AboutView>().Single();
+                var licence = (TextBlock)about.FindName("Licence");
+                PumpUntil(() => licence.Text.Length > 0);
+
+                if (licence.Text != "Licence: no valid key")
+                {
+                    yield return $"The About page shows \"{licence.Text}\" for the licence";
+                }
+            }
+
+            if (role == Role.Teacher && window.Current == PageId.About)
+            {
+                window.UpdateLayout();
                 GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "shell-about.png"));
             }
 
