@@ -343,7 +343,7 @@ public sealed class SettingsTests : IDisposable
         // Hidden, and still in the old year's records.
         Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM class_subject c JOIN subject s ON s.id = c.subject_id WHERE s.name = 'Old' AND s.is_active = 0;"));
 
-        Assert.True((await save.RunAsync(Principal, new SubjectChanges(null, null, [new NewSubject("old", null, true)], []))).IsSuccess);
+        Assert.True((await save.RunAsync(Principal, new SubjectChanges(null, null, [new NewSubject("old", null, false)], []))).IsSuccess);
         var back = _classes.ReadSubjects(null, null).Value.Subjects.Single(s => s.Id == subjects["Old"].Id);
         Assert.Equal(("Old", "पुराना", false), (back.Name, back.HindiName, back.Activity));
 
@@ -481,6 +481,25 @@ public sealed class SettingsTests : IDisposable
 
         Assert.True(_school.Save(page.Profile, page.Version, logo, Principal).IsSuccess);
         Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'school_profile' AND old_json LIKE '%\"logoId\":null%' AND new_json LIKE '%\"logoId\":' || (SELECT logo_id FROM school_profile) || '%';"));
+    }
+
+    [Theory]
+    [InlineData("MAIN", "a main subject")]
+    [InlineData("ACTIVITY", "an activity")]
+    public void A_hidden_subject_added_again_as_the_other_kind_is_refused_and_nothing_is_saved(string kind, string words)
+    {
+        var activity = kind == "ACTIVITY";
+        _pc.Execute($"INSERT INTO subject (name, kind, is_active, created_at, created_by) VALUES ('Dance', '{kind}', 0, {By});");
+
+        var refused = _classes.SaveSubjects(
+            new SubjectChanges(null, null, [new NewSubject("Zed", null, false), new NewSubject("dance", null, !activity)], []), Principal);
+
+        Assert.Equal($"Dance was used before as {words}. Add it as {words}, or use another name.", refused.Error!.Message);
+        Assert.Equal(0, _pc.Read<long>("SELECT count(*) FROM subject WHERE name = 'Zed' OR (name = 'Dance' AND is_active = 1);"));
+        Assert.Equal(0, History("subject"));
+
+        Assert.True(_classes.SaveSubjects(new SubjectChanges(null, null, [new NewSubject("Dance", null, activity)], []), Principal).IsSuccess);
+        Assert.Equal(1, _pc.Read<long>($"SELECT count(*) FROM subject WHERE name = 'Dance' AND kind = '{kind}' AND is_active = 1;"));
     }
 
     private string Setting(string key) => _pc.Read<string>($"SELECT value FROM app_setting WHERE key = '{key}';");

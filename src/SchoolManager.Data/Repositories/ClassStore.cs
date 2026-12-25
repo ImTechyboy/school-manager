@@ -296,9 +296,9 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
                 if (ids.TryGetValue(subject.Name, out var there))
                 {
                     // A hidden subject added again comes back, with what it had before (DEC-45).
-                    if (!Return(unit, user, there, subject, now))
+                    if (Return(unit, user, there, subject, now) is { } problem)
                     {
-                        return Refuse($"There is already a subject called {subject.Name}.");
+                        return Refuse(problem);
                     }
 
                     continue;
@@ -344,15 +344,24 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
         });
     }
 
-    // False if the subject is not a hidden one.
-    private static bool Return(UnitOfWork unit, CurrentUser user, long id, NewSubject added, string now)
+    // Brings a hidden subject back. Returns why not, or null when it is back.
+    private static string? Return(UnitOfWork unit, CurrentUser user, long id, NewSubject added, string now)
     {
-        var old = Query<(string Name, string? Hindi, long Active)>(
-            unit, "SELECT name, name_hindi, is_active FROM subject WHERE id = @id;", new { id }).Single();
+        var old = Query<(string Name, string? Hindi, string Kind, long Active)>(
+            unit, "SELECT name, name_hindi, kind, is_active FROM subject WHERE id = @id;", new { id }).Single();
 
         if (old.Active == 1)
         {
-            return false;
+            return $"There is already a subject called {added.Name}.";
+        }
+
+        // Another kind would change old results: only main subjects count in the average (DEC-51).
+        var activity = old.Kind == "ACTIVITY";
+
+        if (added.Activity != activity)
+        {
+            var kind = activity ? "an activity" : "a main subject";
+            return $"{old.Name} was used before as {kind}. Add it as {kind}, or use another name.";
         }
 
         var hindi = added.HindiName ?? old.Hindi;
@@ -368,7 +377,7 @@ public sealed class ClassStore(DbConnectionFactory connections, IClock clock) : 
             "EDIT", "subject", id,
             OldValues: new { hidden = true, nameHindi = old.Hindi },
             NewValues: new { hidden = false, nameHindi = hindi }));
-        return true;
+        return null;
     }
 
     public Result RenameSubject(long id, long version, string name, string? hindiName, CurrentUser user)
