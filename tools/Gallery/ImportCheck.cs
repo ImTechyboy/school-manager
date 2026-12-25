@@ -103,7 +103,7 @@ internal static partial class StudentsCheck
 
         if (!words.Contains("212 ready, 6 need fixing, 3 may be duplicates") 
             || !words.Contains("File: mixed.xlsx  ·  New students will get numbers from 5213.")
-            || !words.Contains("Rows to fix (9)") || !words.Contains("Brothers and sisters (3)")
+            || !words.Contains("Rows to fix (9)") || !words.Contains("Brothers and sisters (4)")
             || !words.Contains("Enter the student's name.") || Bar(page).Length > 0
             || !words.Any(word => word.EndsWith("does not know them: Caste.", StringComparison.Ordinal)))
         {
@@ -185,15 +185,34 @@ internal static partial class StudentsCheck
         Settle(window);
         var lines = Names<GroupLine>(page);
 
-        if (lines.Count != 3 || lines.Exists(line => line.IsLinked) || Named<CheckBox>(page, "TickAll").IsChecked != false
+        if (!lines.Select(line => line.Group.Count).SequenceEqual([2, 6, 7, 12]) || lines.Exists(line => line.IsLinked)
+            || Named<CheckBox>(page, "TickAll").IsChecked != false
             || !lines[1].Students.Contains("Asha Rao, already in the school, no. 2026/1", StringComparison.Ordinal)
             || lines[1].Students.Contains("Old Student", StringComparison.Ordinal)
-            || !lines[2].Students.EndsWith("and 5 more", StringComparison.Ordinal))
+            || !lines[3].Students.EndsWith("and 5 more", StringComparison.Ordinal))
         {
             yield return $"The groups with the same phone are not shown right: {string.Join(" / ", lines.Select(line => line.Students))}";
         }
 
-        // One by its box, one by Enter on its row.
+        // TEST-254: Tick all leaves out the large groups, and says so.
+        const string LeftOut = "Groups of more than 6 students are not ticked. Check their phone number first.";
+        var saysAtFirst = SettingsCheck.Words(page).Contains(LeftOut);
+        TickAll(true);
+
+        if (saysAtFirst || !lines.Select(line => line.IsLinked).SequenceEqual([true, true, false, false])
+            || Named<CheckBox>(page, "TickAll").IsChecked != true || !SettingsCheck.Words(page).Contains(LeftOut))
+        {
+            yield return "Tick all does not tick the groups of 6 or fewer only, or does not say so";
+        }
+
+        TickAll(false);
+
+        if (lines.Exists(line => line.IsLinked) || SettingsCheck.Words(page).Contains(LeftOut))
+        {
+            yield return "Tick all cannot be taken back";
+        }
+
+        // One by its box, one by Enter on its row, and a large one by hand.
         var table = Below(page).OfType<ListTable>().Single();
         Below(table).OfType<CheckBox>().First().IsChecked = true;
         table.SelectedItem = lines[1];
@@ -203,26 +222,22 @@ internal static partial class StudentsCheck
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent,
         });
+        lines[2].IsLinked = true;
         Settle(window);
 
-        if (!lines[0].IsLinked || !lines[1].IsLinked || lines[2].IsLinked || Named<CheckBox>(page, "TickAll").IsChecked != false)
+        if (!lines.Select(line => line.IsLinked).SequenceEqual([true, true, true, false]))
         {
             yield return "A group cannot be ticked by its box or by its row";
         }
 
-        TickAll(true);
-
-        if (!lines.TrueForAll(line => line.IsLinked))
-        {
-            yield return "Tick all does not tick every group";
-        }
-
-        lines[2].IsLinked = false;
+        lines[1].IsLinked = false;
 
         if (Named<CheckBox>(page, "TickAll").IsChecked != false)
         {
-            yield return "Tick all stays ticked when one group is not";
+            yield return "Tick all stays ticked when a group is not";
         }
+
+        lines[1].IsLinked = true;
 
         // The ticks are kept while the rows to fix are looked at, and when the possible duplicates are added.
         Named<SegmentedChoice>(page, "ImportTabs").SelectedIndex = 0;
@@ -235,9 +250,10 @@ internal static partial class StudentsCheck
         Until(() => view.Done is not null);
         Settle(window);
 
-        if (school.Linked is not [{ Rows.Count: 2, StudentIds.Count: 0 }, { Rows.Count: 1, StudentIds: [1, 2, 3] }]
+        if (school.Linked is not [{ Rows.Count: 2, StudentIds.Count: 0 }, { Rows.Count: 3, StudentIds: [1, 2, 3] },
+                { Rows.Count: 7, StudentIds.Count: 0 }]
             || !SettingsCheck.Words(page).Contains(
-                "2 groups of brothers and sisters are linked. You can link more on the Details tab of a student."))
+                "3 groups of brothers and sisters are linked. You can link more on the Details tab of a student."))
         {
             yield return $"The ticked groups are not linked, or it is not said: {string.Join(" / ", SettingsCheck.Words(page))}";
         }
@@ -491,7 +507,7 @@ internal static partial class StudentsCheck
                 return Result.Success(new StudentFile(path, "", rows.Select(Whole).ToList(), []));
             }
 
-            // Three groups with the same phone: two in the file, one with three who are in the school, and a hostel.
+            // Groups with the same phone, of 2, 6, 7 and 12. The 6 are three rows and three who are in the school.
             string[] names = ["Anil", "Bela", "Chetan", "Divya", "Esha", "Farhan", "Gita", "Hari", "Indu", "Jai", "Kamal", "Leela"];
 
             void SamePhone(int first, int count, string phone, string surname)
@@ -510,7 +526,8 @@ internal static partial class StudentsCheck
                 return Result.Success(new StudentFile(path, "", rows.Skip(10).Take(2).Select(Whole).ToList(), []));
             }
 
-            SamePhone(50, 1, "9876543210", "Rao");
+            SamePhone(50, 3, "9876543210", "Rao");
+            SamePhone(110, 7, "9833333333", "Sen");
             SamePhone(130, 12, "9822222222", "Bose");
             rows[1].Cells[StudentColumn.FullName] = new("");
             rows[8].Cells[StudentColumn.FatherPhone] = new("9.8E+09");

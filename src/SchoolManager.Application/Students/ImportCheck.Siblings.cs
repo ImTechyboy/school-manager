@@ -9,7 +9,12 @@ namespace SchoolManager.Application.Students;
 /// <param name="InSchool">With the brothers and sisters they are already linked to.</param>
 public sealed record PhoneGroup(string Phone, IReadOnlyList<ImportStudent> InFile, IReadOnlyList<KnownStudent> InSchool)
 {
+    /// <summary>A larger group may have one made-up phone for everybody, so Tick all leaves it out (DEC-78).</summary>
+    public const int MostForTickAll = 6;
+
     public int Count => InFile.Count + InSchool.Count;
+
+    public bool IsLarge => Count > MostForTickAll;
 
     internal string Key => $"{string.Join(' ', InFile.Select(one => one.Row))}|{string.Join(' ', InSchool.Select(one => one.Id))}";
 }

@@ -48,12 +48,20 @@ public sealed class GroupLine(PhoneGroup group, string students, bool isLinked) 
 /// </summary>
 public sealed class ImportGroups
 {
+    private const string Explain =
+        "Same parent phone. Tick the groups that are brothers and sisters, so that they get the sibling discount.";
+
+    private static readonly string LeftOut =
+        $"Groups of more than {PhoneGroup.MostForTickAll} students are not ticked. Check their phone number first.";
+
     // More names than this would fill the page with one group.
     private const int MostNames = 8;
 
     private readonly HashSet<string> _linked;
     private readonly List<GroupLine> _lines;
     private readonly CheckBox _all = FormParts.Tick("Tick all");
+    private readonly TextBlock _words = FormParts.Text(Explain, below: 8);
+    private bool _asked;
 
     /// <param name="linked">The phones of the ticked groups. Changed here when a box is ticked.</param>
     public ImportGroups(ImportCheck check, bool withPossible, HashSet<string> linked)
@@ -79,24 +87,31 @@ public sealed class ImportGroups
                     _linked.Remove(line.Phone);
                 }
 
-                _all.IsChecked = _linked.Count == _lines.Count;
+                ShowAll();
             };
         }
 
         _all.Name = "TickAll";
-        _all.IsChecked = _lines.Count > 0 && _linked.Count == _lines.Count;
         _all.Click += (_, _) =>
         {
-            var tick = _all.IsChecked == true;
-            _lines.ForEach(line => line.IsLinked = tick);
+            _asked = _all.IsChecked == true;
+
+            foreach (var line in _lines.Where(line => !_asked || !line.Group.IsLarge))
+            {
+                line.IsLinked = _asked;
+            }
+
+            ShowAll();
         };
+        _words.Name = "GroupWords";
+        AutomationProperties.SetLiveSetting(_words, AutomationLiveSetting.Polite);
+        ShowAll();
         Rows = new PagedRows<GroupLine>(_lines);
         var head = new DockPanel();
         DockPanel.SetDock(_all, Dock.Right);
         _all.Margin = new Thickness(16, 0, 0, 8);
         head.Children.Add(_all);
-        head.Children.Add(FormParts.Text(
-            "Same parent phone. Tick the groups that are brothers and sisters, so that they get the sibling discount.", below: 8));
+        head.Children.Add(_words);
         Head = head;
         Table = MakeTable();
     }
@@ -108,6 +123,16 @@ public sealed class ImportGroups
     public UIElement Head { get; }
 
     public ListTable Table { get; }
+
+    // "Tick all" is ticked when nothing is left that it would tick.
+    private void ShowAll()
+    {
+        var onlyLarge = _lines.TrueForAll(line => line.Group.IsLarge);
+        _all.IsChecked = _lines.TrueForAll(line => line.IsLinked || (line.Group.IsLarge && !onlyLarge));
+        var leftOut = (_asked || _all.IsChecked == true) && _lines.Exists(line => !line.IsLinked);
+        _words.Text = leftOut ? LeftOut : Explain;
+        _words.SetResourceReference(TextBlock.ForegroundProperty, leftOut ? "Warning" : "Text");
+    }
 
     private static string Names(PhoneGroup group, Dictionary<int, SheetRow> rows)
     {
