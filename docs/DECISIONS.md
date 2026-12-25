@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-75 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-76 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -824,6 +824,32 @@ Decided by the Senior Developer, 25 December 2026, answering the Coders on PR 39
 - **Setup, step 10 (UI-03):** part 2 also switches on **Import students** and **Add a student**. **Try Practice mode** is switched on by TASK-048.
 - **Accepted:** the Coders' other readings in the reports of PR 39 (choices 1 to 8) and PR 40 (points 1 to 8).
 - There are now 249 tests, with TEST-248 and TEST-249.
+
+### DEC-76: Notes from the reviews of PR 38, 39, 40 and 41
+Decided by the Senior Developer, 25 December 2026, answering the QA Testers and the Coders.
+
+**Setup (TASK-023)**
+- Part 1 is merged (PR 39). BUG-167, BUG-169 and BUG-171 go in one small pull request now, because they do not need the public key.
+- **A password forgotten between steps 4 and 5:** the login that setup shows gets **Start setup again**. It works only while step 5 is not finished, `password.json` and `recovery.json` do not exist, and there are no students, fees or receipts. The app asks first: "This removes the school's details and the login you made. Nothing else has been saved. Start setup again?" Then it removes the unfinished data and goes back to step 1. After step 5 it is never offered, because the printed reset code works then. It is in the same small pull request.
+
+**Installer (TASK-050), in two pull requests**
+- **Part 1, now:** everything except making the real setup file: the Inno Setup script, the folders and permissions, update and uninstall, the build script with its check of the public key, and BUG-133, BUG-135 and BUG-137. The checks may compile the script straight into a temporary folder. That file is never kept or given to anyone. The build script itself still stops while the public key is empty, with no switch around it.
+- **Part 2,** after TASK-023 part 2: the real setup file, and TEST-130, TEST-131 and TEST-197 on real PCs.
+
+**Saving a payment (TASK-030)**
+- TASK-030 is Done. PR 38 passed QA and was merged. The 8 choices in its report are accepted.
+- **TASK-032:** fixes BUG-120 (a receipt date before the year 2000 is refused in plain words). Future months can be ticked only in order. The page takes a new request id as soon as anything on it changes, the reference included. Only a repeat of the very same press keeps the id.
+- **TASK-036** tests the GST of a payment made after a part refund (TEST-251).
+
+**Real receipts (TASK-031)**
+- The Senior Developer looked at the receipt pictures of PR 41 and approves them for the tests. The Product Owner can still ask for changes. The choices in its report are accepted, except number 2.
+- **A reprint keeps the language of the first print,** because a reprint always matches (RULE-27). The snapshot saves whether Hindi names were on. TASK-032 adds this, before any real receipt exists.
+- **A reprint of a bounced receipt** says BOUNCED where a cancelled one says CANCELLED. TASK-035 adds it.
+
+**Import (TASK-042)**
+- **The next admission number (DEC-74)** counts every number in the file that has only digits, also in the rows with problems. Otherwise a new student could get the number of a row that is corrected later. Part 2 does this, so that PR 40 is not held up.
+- A very large file that is refused slowly can wait.
+- There are now 251 tests, with TEST-250 and TEST-251.
 
 ## Fee rules requested in the Batch 2 review
 

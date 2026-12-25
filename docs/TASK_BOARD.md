@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 249 tests, in 4 stages.
+**Size:** 79 tickets and 251 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 169 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 171 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -88,8 +88,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | Done |
 | TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Done |
 | TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | Done |
-| TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | Doing |
-| TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | To do |
+| TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | Done |
+| TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | Doing |
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | To do |
 | TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | To do |
 | TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | To do |
@@ -108,7 +108,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
-| TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | To do |
+| TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049 | To do |
 | TASK-052 | Staff records | 2 | P0 | TASK-051 | To do |
 | TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | To do |
@@ -935,7 +935,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-022, TASK-017, TASK-019, TASK-012
 - **Objective:** Get a new school ready to collect fees in under 10 minutes.
-- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32, DEC-33, DEC-35, DEC-63, DEC-73, RULE-16
+- **Spec References:** UI-03, REQ-11, RULE-12, RULE-26, RULE-41, DEC-09, DEC-11, DEC-32, DEC-33, DEC-35, DEC-63, DEC-73, DEC-76, RULE-16
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI03_Setup/ (one view for each step)
@@ -959,6 +959,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 10. Step 5 makes the two codes, prints the sheet, and checks 6 characters of the Recovery Key. It also shows the Windows password reminder from UI-03.
 11. Show codes only once. Keep them out of the history and logs.
 12. Fix BUG-147 in `UserRepository.ResetsToTell`, with the test in the last QA verdict on PR 31 (DEC-63).
+13. **After part 1, in a small pull request of its own (DEC-76):** fix BUG-167, BUG-169 and BUG-171 from the QA verdict on PR 39, and add **Start setup again** for a password forgotten between steps 4 and 5.
 
 **DO NOT Touch / Out of Scope**
 - No new settings beyond UI-03. The Import and Add a student buttons are switched on by their own tickets.
@@ -970,7 +971,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Power cut at each step, no printer (offer Save as PDF with a warning to move it off this PC), and closing the window.
 
-**Required Tests / Verification for Tester Agent:** TEST-061, TEST-062, TEST-063, TEST-212, TEST-213
+**Required Tests / Verification for Tester Agent:** TEST-061, TEST-062, TEST-063, TEST-250, TEST-212, TEST-213
 
 ### TASK-024 — Student records and duplicate checks
 
@@ -1223,10 +1224,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-031, TASK-029, TASK-015
 - **Objective:** Build the screen that clerks use most.
-- **Spec References:** DEC-39, DEC-70, DEC-71, UI-10, UI-11, UI-12, UI-14, RULE-01, RULE-22, RULE-23, REQ-08, REQ-72, REQ-76
+- **Spec References:** DEC-39, DEC-70, DEC-71, DEC-76, UI-10, UI-11, UI-12, UI-14, RULE-01, RULE-22, RULE-23, REQ-08, REQ-72, REQ-76
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI14_CollectFee/
+- src/SchoolManager.Application/Fees/ReceiptSnapshot.cs
+- src/SchoolManager.Data/Repositories/ReceiptRepository.cs
 
 **Detailed Implementation Instructions**
 1. Follow the UI-14 wireframe, sizes, messages and tab order exactly.
@@ -1234,6 +1237,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. Update the split and the white receipt preview as the amount is typed, without freezing.
 4. After saving, print, show the receipt number, and offer **Print again** and **Next student**.
 5. Add **Collect fee** to the student drawer, the Fees tab and the page after an admission, for the principal and the accountant (DEC-71).
+6. Fix BUG-120 from the QA verdict on PR 38. Let future months be ticked only in order. Take a new request id as soon as anything on the page changes, the reference included (DEC-76).
+7. Save in the receipt's snapshot whether Hindi names were on, and print every reprint the same way (DEC-76). Add a test.
 
 **DO NOT Touch / Out of Scope**
 - The override comes in the next ticket. Show its locked button.
@@ -1306,7 +1311,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-034
 - **Objective:** Track cheques until they clear or bounce.
-- **Spec References:** UI-17, RULE-04, REQ-33, REQ-42, TBL-35
+- **Spec References:** DEC-76, UI-17, RULE-04, REQ-33, REQ-42, TBL-35
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/ChequeActions.cs
@@ -1315,6 +1320,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Allow only the changes listed in RULE-04.
 2. On a bounce, use the saved lines, reopen the same dues, and add the bounce charge if one is set.
+3. A reprint of a bounced receipt says BOUNCED where a cancelled one says CANCELLED (DEC-76).
 
 **DO NOT Touch / Out of Scope**
 - Never run the split again for a bounced receipt.
@@ -1332,7 +1338,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-035
 - **Objective:** Give money back with approval and a numbered voucher.
-- **Spec References:** UI-18, RULE-06, REQ-35, TBL-36, TBL-37
+- **Spec References:** DEC-76, UI-18, RULE-06, REQ-35, TBL-36, TBL-37
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/RefundAction.cs
@@ -1352,7 +1358,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Two part refunds of one line, a pending cheque, and a cancelled receipt.
 
-**Required Tests / Verification for Tester Agent:** TEST-101, TEST-102, TEST-103
+**Required Tests / Verification for Tester Agent:** TEST-251, TEST-101, TEST-102, TEST-103
 
 ### TASK-037 — Unpaid fees and reminders
 
@@ -1500,7 +1506,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-041
 - **Objective:** Bring in an existing school's students with clear checks.
-- **Spec References:** DEC-71, DEC-74, DEC-75, DEC-61, UI-03, UI-11, UI-13, RULE-02, TBL-19, REQ-21, RULE-26, RULE-36, TBL-10
+- **Spec References:** DEC-71, DEC-74, DEC-75, DEC-76, DEC-61, UI-03, UI-11, UI-13, RULE-02, TBL-19, REQ-21, RULE-26, RULE-36, TBL-10
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Students/ImportStudentsAction.cs, ImportCheck.cs
@@ -1514,7 +1520,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. Add the **Import** button to the Students page (DEC-71).
 5. First, in its own commit, fix BUG-159, BUG-161, BUG-163 and BUG-165 from the QA verdict on PR 37, each with its test. Ctrl+N works from one shared place (DEC-74).
 6. After the import, new admission numbers go on after the highest imported number that has only digits. The check page shows the next number (DEC-74). Add a test.
-7. **Part 2, a second pull request after PR 39 and PR 40 are merged (DEC-75).** Link brothers and sisters in the import and in the profile, and switch on **Import students** and **Add a student** in step 10 of the setup wizard.
+7. **Part 2, a second pull request after PR 39 and PR 40 are merged (DEC-75).** Link brothers and sisters in the import and in the profile, and switch on **Import students** and **Add a student** in step 10 of the setup wizard. The next admission number also counts the rows with problems (DEC-76).
 
 **DO NOT Touch / Out of Scope**
 - Do not guess wrong values. Report them.
@@ -1732,7 +1738,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-023, TASK-047
 - **Objective:** Give schools one setup file that never harms their data.
-- **Spec References:** DEC-57, DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
+- **Spec References:** DEC-76, DEC-57, DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
 
 **Files to Create / Modify**
 - installer/SchoolManager.iss
@@ -1742,11 +1748,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - tests/SchoolManager.Data.Tests/
 
 **Detailed Implementation Instructions**
-1. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `SchoolManager` itself and on `data`, `keys`, `backups` and `logs`, inherited by new files. This covers `pc.json` too (DEC-51). On an update, set the permissions again.
-2. On update, close the app, replace the program files, and let the first start back up and upgrade.
-3. On uninstall, keep the data unless the box is ticked and DELETE is typed.
-4. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).
-5. Fix BUG-133 on the Backup page and add the missing test for BUG-135, both as in the first QA verdict on PR 29 (DEC-57). Add the test for BUG-137 from the last verdict there (DEC-58).
+1. **Two pull requests (DEC-76).** Part 1 is everything that does not need the real public key. Checks may compile the script into a temporary folder, and that file is never kept. Part 2, after TASK-023 part 2, is the real setup file and its tests on real PCs.
+2. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `SchoolManager` itself and on `data`, `keys`, `backups` and `logs`, inherited by new files. This covers `pc.json` too (DEC-51). On an update, set the permissions again.
+3. On update, close the app, replace the program files, and let the first start back up and upgrade.
+4. On uninstall, keep the data unless the box is ticked and DELETE is typed.
+5. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).
+6. Fix BUG-133 on the Backup page and add the missing test for BUG-135, both as in the first QA verdict on PR 29 (DEC-57). Add the test for BUG-137 from the last verdict there (DEC-58).
 
 **DO NOT Touch / Out of Scope**
 - No automatic internet updates.
