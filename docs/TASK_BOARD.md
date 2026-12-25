@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 237 tests, in 4 stages.
+**Size:** 79 tickets and 238 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 157 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 158 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -775,14 +775,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-017
 - **Objective:** Let the principal or an admin manage logins.
-- **Spec References:** DEC-33, UI-43, RULE-40, REQ-13, REQ-17, TBL-11
+- **Spec References:** DEC-33, DEC-56, UI-43, RULE-40, REQ-13, REQ-17, TBL-11
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/UserActions.cs
 - src/SchoolManager.Desktop/Screens/UI43_Users
 
 **Detailed Implementation Instructions**
-1. Add, edit, reset password and switch off, as in UI-43. The new password is shown once.
+1. Add, edit, reset password, switch off and switch on, as in UI-43 and DEC-56. The new password is shown once.
 2. An admin cannot add, change or switch off a Principal or Admin, except to reset the principal's password under RULE-08.
 3. A principal can reset another principal's password, but the action refuses their own and points to the Password reset code. Each reset of a principal's password is in the history, and that principal is told at the next login (DEC-33).
 
@@ -796,7 +796,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Same username in different letter case, switching off yourself, and switching off the last principal.
 
-**Required Tests / Verification for Tester Agent:** TEST-052, TEST-053
+**Required Tests / Verification for Tester Agent:** TEST-052, TEST-053, TEST-238
 
 ### TASK-019 — Licence key
 
