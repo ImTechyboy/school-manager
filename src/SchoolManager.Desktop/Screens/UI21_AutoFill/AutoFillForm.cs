@@ -36,6 +36,7 @@ public sealed class AutoFillForm : FeeForm
         _percents = percents;
         _others.Name = "Others";
         _othersField = Field("Others, %", _others, 160);
+        _boxes.Children.Add(_othersField);
         _total.Name = "Total";
         _owes.Name = "Owes";
         _gets.Name = "Gets";
@@ -83,10 +84,25 @@ public sealed class AutoFillForm : FeeForm
         {
             var saved = read.Value;
             var most = Total(Owed(saved.Types.Count));
-            _boxes.Children.Clear();
-            _types = saved.Types.Select(type => (type, PercentBox(type))).ToList();
+
+            if (saved.Types.Select(type => (type.Id, type.Name)).SequenceEqual(_types.Select(one => (one.Type.Id, one.Type.Name))))
+            {
+                // The same boxes stay, so that the keyboard can come back to one of them (DEC-52).
+                _types = saved.Types.Zip(_types, (type, one) => (type, one.Box)).ToList();
+
+                foreach (var (type, box) in _types)
+                {
+                    box.Text = Written(type.Percent);
+                }
+            }
+            else
+            {
+                _boxes.Children.Clear();
+                _types = saved.Types.Select(type => (type, PercentBox(type))).ToList();
+                _boxes.Children.Add(_othersField);
+            }
+
             _others.Text = Written(saved.OthersPercent);
-            _boxes.Children.Add(_othersField);
             _modes[(int)saved.Mode].IsChecked = true;
             _owes.Text = saved.Types.Count == 0
                 ? "Add the school's fee types first."
@@ -99,7 +115,7 @@ public sealed class AutoFillForm : FeeForm
         return read;
     }
 
-    protected override async Task<Result?> WriteAsync() => Read() is { } typed
+    protected override async Task<Result?> WriteAsync() => Settings() is { } typed
         ? await new SaveAutoFillAction(_work, _percents).RunAsync(User, typed)
         : Result.Failure(new AppError(AppErrorKind.Input, AutoFill.WrongPercent));
 
@@ -112,7 +128,7 @@ public sealed class AutoFillForm : FeeForm
 
     private static Money Total(IEnumerable<Money> amounts) => amounts.Aggregate(Money.Zero, (sum, one) => sum + one);
 
-    private static string Written(int percent) => percent.ToString(CultureInfo.InvariantCulture);
+    private static string Written(int? percent) => percent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
     private RadioButton Mode(string name, string words)
     {
@@ -127,7 +143,7 @@ public sealed class AutoFillForm : FeeForm
     private TextBox PercentBox(AutoFillType type)
     {
         var box = Box(3);
-        box.Text = type.Percent is { } percent ? Written(percent) : string.Empty;
+        box.Text = Written(type.Percent);
         box.TextChanged += (_, _) => Changed();
         _boxes.Children.Add(Field($"{type.Name}, %", box, 160));
         return box;
@@ -190,9 +206,10 @@ public sealed class AutoFillForm : FeeForm
             : Listed(AutoFillExample.Split(settings, amount));
     }
 
-    // In Modes A and B a wrong percentage changes nothing.
-    private AutoFill? Settings() => Read()
-        ?? (Mode() == SplitMode.SchoolPercentages ? null : new AutoFill(Mode(), 0, _types.Select(one => one.Type).ToList()));
+    // In Modes A and B what is typed in the boxes changes nothing, so a wrong percentage does no harm.
+    private AutoFill? Settings() => Mode() == SplitMode.SchoolPercentages
+        ? Read()
+        : new AutoFill(Mode(), 0, _types.Select(one => one.Type).ToList());
 
     private string Listed(IReadOnlyList<Money> amounts) =>
         string.Join("  |  ", _types.Zip(amounts, (one, amount) => $"{one.Type.Name} {IndianFormat.Rupees(amount)}"));

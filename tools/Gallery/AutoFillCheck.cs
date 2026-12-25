@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
@@ -165,6 +166,47 @@ internal static class AutoFillCheck
         if (office.Values["fees.split_mode"] != "A" || percents.Saved is not null || Boxes(form)[0].Text != "50")
         {
             yield return "Mode A saved the percentages, or did not put the saved ones back";
+        }
+
+        // BUG-108: after a save, the keyboard is on a percentage box that is on the screen.
+        Choose(form, "ModeC");
+        window.UpdateLayout();
+        Boxes(form)[0].Focus();
+        Boxes(form)[0].Text = "45";
+        Named<TextBox>(form, "Others").Text = "15";
+        Wait(form.SaveAsync());
+
+        if (FocusManager.GetFocusedElement(window) is not TextBox place || !Boxes(form).Contains(place))
+        {
+            yield return "Saving from a percentage box lost the keyboard";
+        }
+
+        // BUG-106: a percentage above 100 does not matter in Modes A and B, on the screen or in the save.
+        foreach (var (name, mode, typo, split) in new[]
+        {
+            ("Tuition", "ModeA", "500", "Tuition ₹2,500  |  Transport ₹1,200  |  Exam ₹300  |  Computer ₹0"),
+            ("Others", "ModeB", "150", "Tuition ₹2,128  |  Transport ₹1,021  |  Exam ₹511  |  Computer ₹340"),
+            ("Tuition", "ModeB", "1.5", "Tuition ₹2,128  |  Transport ₹1,021  |  Exam ₹511  |  Computer ₹340"),
+        })
+        {
+            Choose(form, "ModeC");
+            var box = name == "Others" ? Named<TextBox>(form, "Others") : Boxes(form)[0];
+            var right = box.Text;
+            amount.Text = "4000";
+            box.Text = typo;
+            Choose(form, mode);
+
+            if (gets.Text != split || !form.SaveButton.IsEnabled)
+            {
+                yield return $"{mode} after {typo}% in {name}: {gets.Text}";
+            }
+
+            Wait(form.SaveAsync());
+
+            if (office.Values["fees.split_mode"] != mode[^1..] || form.Message != SettingsSection.Saved || box.Text != right)
+            {
+                yield return $"{mode} was not saved after {typo}% in {name}: {form.Message}";
+            }
         }
 
         window.Close();
