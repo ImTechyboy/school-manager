@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 238 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 239 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 107 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 108 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -202,7 +202,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-051 | TASK-017 | Windows | Leave the app for the lock time while a form is open | It locks, and the form is still there after unlocking |
 | TEST-052 | TASK-018 | Auto | Do each user action as every role | Matches ARCHITECTURE.md section 8 |
 | TEST-053 | TASK-018 | Data | Switch off the last active principal | Refused with a plain message |
-| TEST-238 | TASK-018 | Data | Switch a clerk off and on again as an admin, then try to switch on a principal as an admin | The clerk has a new password that must be changed, the old one fails, and the history shows both steps. The principal is refused |
+| TEST-238 | TASK-018 | Data | Switch a clerk off and on again as an admin, then try to switch on a principal as an admin, and do it as another principal | The clerk has a new password that must be changed, the old one fails, and the history shows both steps. The principal is refused. When one principal switches another one on, that principal is told at the next login |
 | TEST-054 | TASK-019 | Auto | Check a good key, a changed key and another school's key | Only the good one is accepted |
 | TEST-055 | TASK-019 | Auto | Change the school name after unlocking | The app warns before saving |
 | TEST-056 | TASK-020 | Data | Set up Nursery to Class 12 with streams | Saved, and shown in the right order |
@@ -230,6 +230,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-069 | TASK-025 | Data | Leave on 15 December | Fees due after that date are cancelled, and earlier dues stay |
 | TEST-236 | TASK-025 | Data | In October, add a new monthly fee to a class where one student has fees and another has none yet | The first gets it only for due dates after today. The second gets everything in RULE-24 |
 | TEST-237 | TASK-025 | Data | With 3 terms from April and "from joining month", join on 15 May, then another student on 15 September | The first pays all 3 terms, the first one due 15 May. The second pays the August and December terms in full, the August one due 15 September, and no April term |
+| TEST-239 | TASK-025 | Data | A student who joined in October has a billed fee. Correct the admission date to September, then to November. Then change the class of another student who has a billed fee | September is made, due on the day of the correction, and nothing billed is removed by the later date. The new class gets only fees due after today, and no month is charged twice |
 | TEST-070 | TASK-026 | Auto | Fee 1,000 with 10% sibling and 20% manual | 720 |
 | TEST-071 | TASK-026 | Data | Give discounts up to the limit, then ₹1 more | The last one needs the principal |
 | TEST-072 | TASK-026 | Data | The older child leaves, with each setting | Kept to year end, or stopped from next month |
