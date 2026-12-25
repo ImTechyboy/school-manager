@@ -254,7 +254,7 @@ A backup is one `.smbackup` file. It is a zip with:
 - Passwords and PINs: PBKDF2-SHA256, 600,000 rounds, a random 16-byte salt for each, compared in constant time.
 - A PIN is short, so it only unlocks an already logged-in session, and only 5 tries are allowed.
 - The Password reset code is stored only as a hash and works once.
-- Licence keys are signed with an ECDSA P-256 private key that stays with the Product Owner. The app holds only the public key.
+- Licence keys are signed with an ECDSA P-256 private key that stays with the Product Owner. The app holds only the public key. DEC-35 says when and how the pair is made.
 - Every database value is a parameter.
 - Imported files are treated as unsafe: size limits, no macros run, and no formulas kept.
 - The history (TBL-08) links each row to the one before it with a hash. A change or removal shows up in the check. This detects tampering, but a person with the data key and enough skill could rebuild the chain, so backups are the second proof.

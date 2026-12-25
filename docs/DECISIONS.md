@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-34
+**Last updated:** 25 December 2026, with DEC-35
 
 ## Confirmed answers: Batch 1
 
@@ -385,6 +385,25 @@ Decided by the Product Owner, 24 December 2026.
 - All four are done first in TASK-012, with TEST-209 to TEST-211. That ticket writes the first real actions.
 - **The full history check** must not stop others from saving while it runs. It only reads, so it does not use `BEGIN IMMEDIATE`. TASK-046 does this.
 - There are now 211 tests.
+
+### DEC-35: Making the Product Owner's signing key
+25 December 2026. Decided by the Senior Developer, answering the Coder's notes on PR 16 (TASK-019). The Product Owner can still change it before the key is made.
+- **Words:** the signing key is two matching keys. The **private key** makes licence keys, and only the Product Owner has it. The **public key** only checks them, so it is safe to put in the app.
+- **When:** after PR 16 is merged and before TASK-023 (Setup wizard) starts. Step 1 of the wizard cannot be tested without it. Nothing before TASK-023 needs it.
+- **How:**
+  1. The Senior Developer builds LicenceMaker from `main` as a Windows program, and gives it to the Product Owner with short steps.
+  2. The Product Owner runs `new-keys` on their own Windows PC. The private key is saved outside the project, and not in a folder that copies itself to the internet. OneDrive and Google Drive folders do that.
+  3. They copy the private key file to two USB sticks and keep them in two different places.
+  4. They run `make` with the name "School Manager Test School".
+  5. They send back only the public key and that one test licence key.
+- **Never send the private key** to anyone, any chat, GitHub or Claude. If it is ever sent by mistake before the first sale, make a new pair.
+- **The test licence key may be in the project.** It works only for that made-up name, which is printed on every receipt. It is the one exception to keeping keys out of GitHub. Real schools' licence keys never go there.
+- **If the private key is lost:** schools already using the app are not affected. A new pair is made, and an update must accept both public keys. The old public key is never removed.
+- **If it is stolen:** the thief can make free licence keys, but cannot open any school's data.
+- **No password on the private key file** in this version. A forgotten password would be the same as losing the key.
+- **Two gaps closed:** no ticket made the app obey a missing licence, and none built the Licence section in Settings. TASK-023 now does both. TASK-021 shows the warning before the school name is changed.
+- The installer is not built while the public key is empty, and it never contains LicenceMaker.
+- PR 16 needs no code change. There are now 214 tests.
 
 ## Fee rules requested in the Batch 2 review
 

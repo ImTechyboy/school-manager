@@ -1,18 +1,18 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 211 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 214 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
 
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
-| Auto | 59 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 90 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
+| Data | 91 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 39 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
-| Manual | 6 | Needs a person, a printer or a machine | By hand |
+| Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
 - GitHub runs these on Windows and Linux for every pull request (DEC-15). Both must be green before a PASS.
@@ -205,6 +205,8 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |
 | TEST-062 | TASK-023 | Data | Stop the app after each step and start again | It continues at the right step |
 | TEST-063 | TASK-023 | Windows | Look at step 5 | The Recovery Key warning and the Windows password reminder are shown |
+| TEST-212 | TASK-023 | Auto | Check the Product Owner's test licence key with the app's real public key, for "School Manager Test School" and for another name | Only the right name is accepted |
+| TEST-213 | TASK-023 | Data | With no licence key, do every action built so far as the Principal | Only the ones RULE-16 allows work. The others give the exact message and save nothing |
 | TEST-064 | TASK-024 | Data | Admit twins with the same phone and birth date | A warning is returned, and saving is still allowed |
 | TEST-065 | TASK-024 | Data | Use the same SRN/APAAR ID twice | Refused with a plain message |
 | TEST-066 | TASK-024 | Auto | Compare Hindi names typed in two Unicode forms | They match |
@@ -276,6 +278,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there, and a backup was made first |
 | TEST-131 | TASK-050 | Windows | Uninstall with the default answers, then install again | All data is still there |
 | TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee and make a backup. Sign back in as the first user | Both users can start, save, back up and write logs, and the second user is asked for the password only once |
+| TEST-214 | TASK-051 | Manual | The Product Owner makes a licence key for their own school with their private key, and enters it in the installed app. Then they change one letter of the school name | The key unlocks the app. The app warns before the name is changed |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
 | TEST-020 | TASK-051 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
@@ -372,6 +375,8 @@ Still open. Finish these before the Stage 1 check (TASK-051):
 The virtual machine may be very slow. That is normal, and its speed does not count.
 
 ### Stage 1 (TASK-051)
+- [ ] I made a licence key for my school, and it unlocked the app.
+- [ ] My private key file is on two USB sticks in two different places, and nowhere online.
 - [ ] I set up a new school in under 10 minutes.
 - [ ] I printed the two codes and put them somewhere safe.
 - [ ] I admitted a student and saw the right fees.
