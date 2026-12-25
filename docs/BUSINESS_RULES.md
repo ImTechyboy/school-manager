@@ -26,7 +26,7 @@
 - Amount in words uses Crore, Lakh, Thousand and Hundred, never Million: "Rupees Two Lakh Sixteen Thousand Four Hundred Only". With paise: "Rupees Ten and Fifty Paise Only". One paisa is written "One Paisa", not "One Paise" (DEC-28).
 - A school year is shown as 2026-27. If the school's year starts in January, it is shown as one year, such as 2027 (DEC-28). A financial year is always shown as 2026-27.
 - Dates are shown as 24 Dec 2026 and times as 1:05 PM.
-- "Today" is the PC's local date. If the PC's clock is earlier than the last saved record, warn: "This PC's date looks wrong. Please check it before continuing." Fee collection waits until the date is fixed or the principal confirms it. **[NEW]**
+- "Today" is the PC's local date. If the PC's clock is earlier than the last saved record, warn: "This PC's date looks wrong. Please check it before continuing." Fee collection waits until the date is fixed or the principal confirms it. After that, only records saved later than the confirmation are compared (DEC-39). **[NEW]**
 - 29 February is valid only in leap years. A student born on that day keeps that birth date.
 
 ## 2. Fees owed

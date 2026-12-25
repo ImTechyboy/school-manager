@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-38 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-39 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -433,6 +433,15 @@ Decided by the Product Owner, 24 December 2026.
 - **Changing page** with unsaved work in a drawer asks first, in TASK-016.
 - **Approval box:** TASK-017 also proves that a switched-off principal is refused.
 - There are now 220 tests.
+
+### DEC-39: Merging safely, daily backups and a wrong clock
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 17 and the Coder on PR 19 (TASK-013).
+- **Merging two pull requests:** each can be green alone and still break `main` together (BUG-067). A QA PASS counts only for the version of `main` it was tested with. If another pull request was merged after that, the Coder takes the new `main` into the branch and waits for green checks before the merge. Changes only in `docs/` do not count, except ARCHITECTURE.md and BUSINESS_RULES.md, because tests read them.
+- **Daily backups:** the choices in PR 19 are accepted. Only daily backups are removed. The app keeps the newest one from each of the last 14 days that have one, and from each of the last 12 such months. The other kinds stay until the school deletes them.
+- **While the app is open:** backups run in the background, one at a time. When the app closes and a backup is due, it says "Making today's backup. Please wait." If that backup fails, the app still closes, and the next start shows the red message. TASK-016 builds this.
+- **Wrong clock (RULE-23):** the action that saves a payment checks the clock again, not only the start of the app. If the principal confirms that the date is right, a history row is saved, and only records saved after that row are compared from then on. Otherwise, one day with a wrong future date would stop fee collection for years.
+- Confirming counts as changing a setting marked P, so only the principal can do it. TASK-030 builds the check and the confirmation, and TASK-032 shows them.
+- PR 19 needs no code change for these. There are now 222 tests.
 
 ## Fee rules requested in the Batch 2 review
 

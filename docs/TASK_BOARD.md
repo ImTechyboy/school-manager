@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 220 tests, in 4 stages.
+**Size:** 79 tickets and 222 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 140 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 142 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -71,9 +71,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Done |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | Done |
 | TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | Done |
-| TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
+| TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | In review |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
-| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | In review |
+| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
@@ -678,7 +678,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-015, TASK-013
 - **Objective:** Build the frame around every screen.
-- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, DEC-38, UI-47, UI_GUIDE.md section 2, REQ-74
+- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, DEC-38, DEC-39, UI-47, UI_GUIDE.md section 2, REQ-74
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
@@ -699,7 +699,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 8. Catch every unexpected error, log it with a short number, and show UI-47.
 9. Set up Serilog as in ARCHITECTURE.md section 4.
 10. First fix BUG-059, BUG-061, BUG-063 and BUG-065 with their tests, as in the QA Tester's first comment on PR 17. Add sorting by keyboard, as in UI_GUIDE.md section 8 (DEC-38).
-11. Before changing page, ask "Leave without saving?" if a drawer or form has unsaved work (DEC-38).
+11. Call `BackupSchedule.RunIfDue` in the background after the start, every few minutes while open, and before closing, one call at a time. When closing, follow DEC-39. Run the weekly check in the background after the start.
+12. Before changing page, ask "Leave without saving?" if a drawer or form has unsaved work (DEC-38).
 
 **DO NOT Touch / Out of Scope**
 - No login yet. Use a test user.
@@ -712,7 +713,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Dragging the window, snapping it, and moving it between screens with different scaling.
 
-**Required Tests / Verification for Tester Agent:** TEST-047, TEST-220, TEST-216, TEST-192, TEST-200, TEST-048
+**Required Tests / Verification for Tester Agent:** TEST-047, TEST-220, TEST-221, TEST-216, TEST-192, TEST-200, TEST-048
 
 ### TASK-017 — Login, PIN lock and password reset
 
@@ -1108,11 +1109,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-028, TASK-026, TASK-027
 - **Objective:** Save one payment completely, or not at all.
-- **Spec References:** RULE-01, RULE-05, RULE-22, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
+- **Spec References:** DEC-39, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
 
 **Files to Create / Modify**
-- src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs
+- src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs, ConfirmClockAction.cs
 - src/SchoolManager.Data/Repositories/ReceiptRepository.cs
+- src/SchoolManager.Data/Backup/DailyData.cs (the clock check only)
 
 **Detailed Implementation Instructions**
 1. Follow the 7 steps of RULE-27 in order, in one transaction.
@@ -1120,6 +1122,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. Refuse a repeated `request_id` and return the first receipt.
 4. Save the exact lines and the print snapshot.
 5. Keep the override's approver and reason, and add a history row.
+6. Refuse to save while the clock is earlier than the last record, as in RULE-23. `ConfirmClockAction` is for the principal only and uses the permission to change settings marked P. The start check and this check share one rule (DEC-39).
 
 **DO NOT Touch / Out of Scope**
 - No printing and no screen.
@@ -1131,7 +1134,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Two PCs or windows paying for the same student, fees changed after the screen opened, a power cut at any step, receipt number 10000.
 
-**Required Tests / Verification for Tester Agent:** TEST-082, TEST-083, TEST-084, TEST-085
+**Required Tests / Verification for Tester Agent:** TEST-222, TEST-082, TEST-083, TEST-084, TEST-085
 
 ### TASK-031 — Real receipts on A4 and 80mm
 
@@ -1167,7 +1170,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-031, TASK-029, TASK-015
 - **Objective:** Build the screen that clerks use most.
-- **Spec References:** UI-14, RULE-01, RULE-22, REQ-08, REQ-72, REQ-76
+- **Spec References:** DEC-39, UI-14, RULE-01, RULE-22, RULE-23, REQ-08, REQ-72, REQ-76
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI14_CollectFee/
