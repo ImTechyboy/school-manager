@@ -64,6 +64,10 @@
             <Trigger Property="CanUserSort" Value="False">
                 <Setter Property="Focusable" Value="False" />
             </Trigger>
+            <!-- The blank heading Windows adds to fill the width is not one to stop on. -->
+            <Trigger Property="IsHitTestVisible" Value="False">
+                <Setter Property="Focusable" Value="False" />
+            </Trigger>
         </Style.Triggers>
     </Style>
 
