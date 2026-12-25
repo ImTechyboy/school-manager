@@ -35,6 +35,32 @@ public sealed class FeeSetupStoreTests : IDisposable
     public void Dispose() => _pc.Dispose();
 
     // TEST-060
+    // BUG-102. Today is 8 December: the last term is due on the 10th, and the 3rd has passed.
+    [Fact]
+    public async Task A_due_day_that_one_class_cannot_take_never_blocks_the_page()
+    {
+        var tuition = Type("Tuition");
+        var exam = Type("Exam");
+        var tenth = new FeeTiming(FeeFrequency.Term, 10, 3);
+        var third = tenth with { DueDay = 3 };
+        FeePlan Term(long classId, long type, long rupees, FeeTiming timing) => Plan(classId, type, rupees) with { Timing = timing };
+        await Save(Term(1, tuition, 6000, tenth), Term(2, tuition, 6000, tenth), Term(1, exam, 100, tenth));
+        Charge($"p.class_level_id = 1 AND p.fee_head_id = {tuition}");
+
+        var change = new[] { Term(1, tuition, 6500, third), Term(2, tuition, 6500, third), Term(1, exam, 100, tenth) };
+        var refused = await TrySave(change);
+
+        Assert.Contains("cannot be changed to 3 now", refused.Error?.Message, StringComparison.Ordinal);
+
+        // One due day for each fee type, and nothing of the refused change was kept.
+        var plans = _store.ReadAmounts().Value.Plans;
+        Assert.All(plans, plan => Assert.Equal(tenth, plan.Timing));
+        Assert.DoesNotContain(plans, plan => plan.Amount == Money.FromRupees(6500));
+
+        // And another fee type can still be changed.
+        await Save([.. plans.Select(p => p.Key.FeeTypeId == exam ? p with { Amount = Money.FromRupees(200) } : p)]);
+    }
+
     [Fact]
     public async Task Copying_last_year_and_changing_one_class_changes_only_that_class()
     {
