@@ -118,7 +118,7 @@ public sealed class StudentTemplateTests : IDisposable
             [StudentColumn.Section] = new("01/12/2026", CellKind.Date),
             [StudentColumn.FatherPhone] = new("+91 98765 43210"),
             [StudentColumn.MotherPhone] = new("9.8E+09"),
-            [StudentColumn.Address] = new("-12, @home\u0001"),
+            [StudentColumn.Address] = new("-12, @home 😀\u0001"),
         };
         var path = File_("problems.xlsx");
 
@@ -133,7 +133,7 @@ public sealed class StudentTemplateTests : IDisposable
         }
 
         var row = Assert.Single(_sheets.Read(path).Value.Rows);
-        cells[StudentColumn.Address] = new("-12, @home");
+        cells[StudentColumn.Address] = new("-12, @home 😀");
         Assert.Equal(cells.OrderBy(cell => cell.Key), row.Cells.OrderBy(cell => cell.Key));
     }
 

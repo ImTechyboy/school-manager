@@ -755,7 +755,7 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             return null;
         }
 
-        var ids = siblingIds.Append(studentId).Distinct().ToList();
+        var ids = siblingIds.Prepend(studentId).Distinct().ToList();
         var members = Query<(long Id, long? FamilyId)>(
             unit, "SELECT id, family_id FROM student WHERE id IN @ids ORDER BY id;", new { ids }).ToList();
 
@@ -771,27 +771,7 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             return "These students are already in different families, so they cannot be linked.";
         }
 
-        var family = families.Count == 1 ? families[0] : NewFamily(unit, user, studentId, now);
-
-        foreach (var member in members.Where(one => one.FamilyId is null))
-        {
-            // The student being saved gets one new version for the whole save, not one more for this.
-            Execute(
-                unit,
-                member.Id == studentId
-                    ? "UPDATE student SET family_id = @family WHERE id = @Id;"
-                    : """
-                      UPDATE student SET family_id = @family, updated_at = @now, updated_by = @user,
-                          row_version = row_version + 1
-                      WHERE id = @Id;
-                      """,
-                new { family, now, user = user.Id, member.Id });
-            linked = true;
-            unit.History.Add(user, new HistoryEntry(
-                "EDIT", "student", member.Id,
-                OldValues: new { familyId = (long?)null }, NewValues: new { familyId = family }));
-        }
-
+        linked = Join(unit, user, ids, now, studentId);
         return null;
     }
 
