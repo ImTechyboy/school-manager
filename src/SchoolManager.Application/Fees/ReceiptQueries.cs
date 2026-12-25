@@ -1,3 +1,4 @@
+using System.Globalization;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
@@ -25,9 +26,25 @@ public sealed record ReceiptFilter(
 /// <param name="Student">The student's name now.</param>
 /// <param name="Class">As printed on the receipt. Empty if the student was in none.</param>
 /// <param name="Refunded">Paid back later.</param>
+/// <param name="ClassOrder">Sorts Nursery before Class 1, and Class 2 before Class 10.</param>
 public sealed record ReceiptRow(
     long Id, string Number, DateOnly Date, string Student, string Class, Money Total, PaymentMode PaidBy,
-    ReceiptStatus Status, string CollectedBy, Money Refunded);
+    ReceiptStatus Status, string CollectedBy, Money Refunded, int ClassOrder = int.MaxValue);
+
+/// <summary>Receipt numbers, such as 2026-27/0001. They have more than four digits after 9999 (RULE-05).</summary>
+public static class ReceiptNumber
+{
+    /// <summary>Sorts by the financial year, and then by the number: 9999 comes before 10000.</summary>
+    public static (string Year, long Number) Order(string number)
+    {
+        ArgumentNullException.ThrowIfNull(number);
+        var at = number.LastIndexOf('/');
+
+        return (
+            number[..Math.Max(at, 0)],
+            long.TryParse(number[(at + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : 0);
+    }
+}
 
 /// <param name="Any">False only when the school has no receipt at all, whatever the filters.</param>
 public sealed record ReceiptList(IReadOnlyList<ReceiptRow> Rows, bool Any);
@@ -39,8 +56,12 @@ public sealed record ReceiptEvent(DateTimeOffset At, string What, string By, str
 /// <param name="Saved">The exact lines, as they were printed.</param>
 /// <param name="History">The oldest first.</param>
 /// <param name="CancelRefusal">Why this user cannot cancel it now, or null if they can.</param>
+/// <param name="AfterLeaving">
+/// The part for fees after the student left. It is cancelled with the receipt, not unpaid again (DEC-81).
+/// </param>
 public sealed record ReceiptDetails(
-    ReceiptRow Row, ReceiptSnapshot Saved, IReadOnlyList<ReceiptEvent> History, string? CancelRefusal);
+    ReceiptRow Row, ReceiptSnapshot Saved, IReadOnlyList<ReceiptEvent> History, string? CancelRefusal,
+    Money AfterLeaving = default);
 
 /// <summary>Finding and cancelling saved receipts.</summary>
 public interface IReceiptRecords

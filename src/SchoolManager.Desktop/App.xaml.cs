@@ -20,6 +20,7 @@ using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
+using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
@@ -586,6 +587,7 @@ public partial class App : System.Windows.Application
                 receipts.CollectAsked += (_, _) => page.Open(CollectTab);
                 return receipts;
             }),
+            new FeesTab("Cheques", () => new ChequesView(new ReceiptRepository(database, clock), user)),
         ]);
         return page;
     }

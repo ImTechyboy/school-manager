@@ -15,11 +15,13 @@ namespace SchoolManager.Printing.Receipts;
 /// <param name="Logo">The picture that <see cref="SchoolSnapshot.LogoId"/> names, or null.</param>
 /// <param name="Duplicate">True for every print after the first.</param>
 /// <param name="Practice">True in Practice mode (RULE-43).</param>
+/// <param name="Bounced">Its cheque bounced (DEC-76).</param>
 public sealed record ReceiptModel(
     ReceiptSnapshot Saved, byte[]? Logo = null, bool Duplicate = false, bool Cancelled = false,
-    bool Practice = false)
+    bool Practice = false, bool Bounced = false)
 {
-    internal const string CancelledWord = "CANCELLED";
+    /// <summary>The word across a receipt that no longer counts, or null.</summary>
+    internal string? Stamp => Cancelled ? "CANCELLED" : Bounced ? "BOUNCED" : null;
 
     // More lines than this never share a page, even if they would fit.
     internal const int MostLinesInHalfAPage = 12;

@@ -17,7 +17,10 @@ public sealed partial class ReceiptRepository : IReceiptRecords
             json_extract(r.print_snapshot_json, '$.Student.Class') AS Class, r.total_paise AS Total, r.mode AS Mode,
             r.status AS Status, r.cheque_status AS Cheque, u.display_name AS CollectedBy,
             (SELECT ifnull(sum(f.total_paise), 0) FROM refund f WHERE f.receipt_id = r.id) AS Refunded,
-            r.created_at AS MadeAt
+            r.created_at AS MadeAt, r.student_id AS StudentId,
+            (SELECT l.sort_order FROM class_level l
+             WHERE instr(json_extract(r.print_snapshot_json, '$.Student.Class') || ' ', l.name || ' ') = 1
+             ORDER BY length(l.name) DESC LIMIT 1) AS ClassOrder
         FROM receipt r JOIN student s ON s.id = r.student_id JOIN app_user u ON u.id = r.created_by
         """;
 
@@ -28,18 +31,11 @@ public sealed partial class ReceiptRepository : IReceiptRecords
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
-            var words = TextCleaner.Clean(filter.Text).ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var values = new Dictionary<string, object?>
-            {
-                ["from"] = filter.From is { } from ? Text(from) : null,
-                ["to"] = filter.To is { } to ? Text(to) : null,
-                ["mode"] = filter.PaidBy is { } mode ? Mode(mode) : null,
-            };
-
-            for (var i = 0; i < words.Length; i++)
-            {
-                values[$"word{i}"] = words[i];
-            }
+            var words = Words(filter.Text);
+            var values = WordValues(words);
+            values["from"] = filter.From is { } from ? Text(from) : null;
+            values["to"] = filter.To is { } to ? Text(to) : null;
+            values["mode"] = filter.PaidBy is { } mode ? Mode(mode) : null;
 
             var status = filter.Status switch
             {
@@ -59,7 +55,7 @@ public sealed partial class ReceiptRepository : IReceiptRecords
                     {Columns}
                     WHERE (@from IS NULL OR r.receipt_date >= @from) AND (@to IS NULL OR r.receipt_date <= @to)
                         AND (@mode IS NULL OR r.mode = @mode) {status}
-                        {string.Concat(words.Select((_, i) => $" AND instr({Searched}, @word{i}) > 0"))}
+                        {Matching(Searched, words)}
                     ORDER BY r.receipt_date DESC, r.id DESC;
                     """,
                     values)
@@ -88,7 +84,8 @@ public sealed partial class ReceiptRepository : IReceiptRecords
                 unit, "SELECT print_snapshot_json FROM receipt WHERE id = @receiptId;", new { receiptId }).Single();
 
             return Result.Success(new ReceiptDetails(
-                Row(record), ReceiptSnapshot.Read(print), Events(unit, receiptId), Refusal(unit, record, user)));
+                Row(record), ReceiptSnapshot.Read(print), Events(unit, receiptId), Refusal(unit, record, user),
+                AfterLeaving(unit, receiptId)));
         });
     }
 
@@ -131,12 +128,18 @@ public sealed partial class ReceiptRepository : IReceiptRecords
                 reason,
                 new { status = record.Status },
                 new { status = "CANCELLED", receiptNo = record.Number, totalPaise = record.Total }));
+            ChargeRepository.EndAfterLeaving(unit, clock, user, record.StudentId, receiptId);
             var cancelled = Row(Record(unit, receiptId)!);
             work.Commit();
 
             return Result.Success(cancelled);
         });
     }
+
+    private static Money AfterLeaving(UnitOfWork unit, long receiptId) => new(Query<long>(
+        unit,
+        "SELECT ifnull(sum(amount_paise), 0) FROM receipt_line WHERE receipt_id = @receiptId AND charge_id IN @ending;",
+        new { receiptId, ending = ChargeRepository.AfterLeaving(unit, receiptId) }).Single());
 
     private string? Refusal(UnitOfWork unit, RecordRow record, CurrentUser user)
     {
@@ -193,7 +196,7 @@ public sealed partial class ReceiptRepository : IReceiptRecords
 
     private static ReceiptRow Row(RecordRow row) => new(
         row.Id, row.Number, Date(row.Date), row.Student, row.Class ?? string.Empty, new Money(row.Total), ModeOf(row.Mode),
-        StatusOf(row), row.CollectedBy, new Money(row.Refunded));
+        StatusOf(row), row.CollectedBy, new Money(row.Refunded), (int)(row.ClassOrder ?? int.MaxValue));
 
     private static ReceiptStatus StatusOf(RecordRow row) => row switch
     {
@@ -232,6 +235,10 @@ public sealed partial class ReceiptRepository : IReceiptRecords
         public long Refunded { get; init; }
 
         public string MadeAt { get; init; } = "";
+
+        public long StudentId { get; init; }
+
+        public long? ClassOrder { get; init; }
     }
 
     private sealed class EventRow

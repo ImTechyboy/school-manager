@@ -46,9 +46,9 @@ public sealed class ReceiptThermal : IDocument
 
     private void Receipt(ColumnDescriptor column)
     {
-        if (_receipt.Cancelled)
+        if (_receipt.Stamp is { } stamp)
         {
-            column.Item().Border(2).BorderColor(PrintTheme.Ink).Text(text => Centred(text, ReceiptModel.CancelledWord).FontSize(26).Bold());
+            column.Item().Border(2).BorderColor(PrintTheme.Ink).Text(text => Centred(text, stamp).FontSize(26).Bold());
         }
 
         foreach (var mark in _receipt.Marks)

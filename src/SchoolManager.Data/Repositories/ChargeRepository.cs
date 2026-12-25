@@ -355,6 +355,75 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         return wrong;
     }
 
+    /// <summary>
+    /// The fees of a receipt that nobody would owe without it: the student left before they were due, and no
+    /// other receipt has paid towards them (DEC-81). These are the fees that leaving cancels when unpaid.
+    /// </summary>
+    internal static List<long> AfterLeaving(UnitOfWork unit, long receiptId) =>
+        Query<(long Id, string DueOn, string? PlannedOn, string LeftOn)>(
+                unit,
+                """
+                SELECT DISTINCT c.id, c.due_date, d.due_date, e.left_on
+                FROM receipt_line p JOIN charge c ON c.id = p.charge_id
+                JOIN enrolment e ON e.id = c.enrolment_id JOIN student s ON s.id = c.student_id
+                LEFT JOIN fee_plan_due d ON d.id = c.fee_plan_due_id
+                WHERE p.receipt_id = @receiptId AND s.status = 'LEFT' AND e.left_on IS NOT NULL
+                  AND c.source IN ('PLAN', 'TRANSPORT') AND c.cancelled_at IS NULL
+                  AND NOT EXISTS (SELECT 1 FROM receipt_line l JOIN receipt r ON r.id = l.receipt_id
+                                  WHERE l.charge_id = c.id AND r.id <> @receiptId AND r.status = 'VALID')
+                ORDER BY c.id;
+                """,
+                new { receiptId })
+            .Where(row => StudentFees.EndsWithLeaving(
+                Date(row.DueOn), row.PlannedOn is { } planned ? Date(planned) : null, Date(row.LeftOn)))
+            .Select(row => row.Id)
+            .ToList();
+
+    /// <summary>
+    /// Applies the leaving rule again after a receipt was cancelled or its cheque bounced (DEC-81). Call it
+    /// when the receipt no longer counts. Taking the student back finds these fees with the others.
+    /// </summary>
+    internal static void EndAfterLeaving(UnitOfWork unit, IClock clock, CurrentUser user, long studentId, long receiptId)
+    {
+        if (AfterLeaving(unit, receiptId) is not { Count: > 0 } ids)
+        {
+            return;
+        }
+
+        CancelCharges(unit, clock, user, ids, LeftSchool);
+        unit.History.Add(user, new HistoryEntry(
+            "CANCEL", "charge", Reason: LeftSchool, OldValues: new { studentId, receiptId, chargeIds = ids }));
+    }
+
+    /// <summary>The school's charge for a cheque that bounced, due today. It never earns a fine (RULE-04).</summary>
+    internal static void AddBounceCharge(
+        UnitOfWork unit, IClock clock, CurrentUser user, long studentId, long receiptId, string receiptNumber, Money amount)
+    {
+        unit.EnsureOpen();
+        var id = unit.Connection.ExecuteScalar<long>(
+            """
+            INSERT INTO charge (student_id, enrolment_id, fee_head_id, source, period_label, due_date, gross_paise,
+                bounced_receipt_id, created_at, created_by)
+            VALUES (@studentId, @enrolment, (SELECT id FROM fee_head WHERE kind = 'BOUNCE_CHARGE'), 'BOUNCE', @label, @on,
+                @Paise, @receiptId, @now, @user)
+            RETURNING id;
+            """,
+            new
+            {
+                studentId,
+                enrolment = Enrolment(unit, studentId),
+                label = $"Receipt {receiptNumber}",
+                on = Text(clock.Today),
+                amount.Paise,
+                receiptId,
+                now = Now(clock),
+                user = user.Id,
+            },
+            unit.Transaction);
+        unit.History.Add(user, new HistoryEntry(
+            "ADD", "charge", id, NewValues: new { studentId, source = "BOUNCE", receiptId, amountPaise = amount.Paise }));
+    }
+
     private static void Cancel(
         UnitOfWork unit, IClock clock, CurrentUser user, Student student, List<(Charge Charge, string Reason)> wrong)
     {
