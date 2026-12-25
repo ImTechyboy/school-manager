@@ -19,6 +19,9 @@ internal static class DiscountCheck
     private const int Rupees = 1;
     private const int PreviousDues = 1;
 
+    // The bars above and below a page. The Fees tab fits itself to the rest, as UI-43 does.
+    private const double RoomAround = 180;
+
     private static readonly CurrentUser Accountant = new(4, "Ravi Accountant", Role.Accountant);
     private static readonly Approval Agreed = new(new CurrentUser(2, "Asha Principal", Role.Principal), "Agreed");
 
@@ -66,6 +69,15 @@ internal static class DiscountCheck
             foreach (var problem in GalleryCheck.Cut(drawer))
             {
                 yield return $"Discount {theme} {width}: {problem}";
+            }
+
+            // The fields scroll inside the drawer, so Save stays in view.
+            var save = Part<Button>(drawer, "Save");
+            var bottom = save.TranslatePoint(new Point(0, save.ActualHeight), (UIElement)window.Content).Y;
+
+            if (!save.IsVisible || bottom > height - 60)
+            {
+                yield return $"Discount {width}: Save is not in view but at {bottom:0}";
             }
 
             Close(window, drawer);
@@ -200,7 +212,8 @@ internal static class DiscountCheck
     {
         var drawer = new DiscountDrawer(fees, new PrincipalApproval(new Nobody()), Accountant, fees);
         var window = ShellCheck.Open(
-            themes, Role.Accountant, width, height, pages: at => at == PageId.Settings ? new Grid { Children = { drawer } } : null);
+            themes, Role.Accountant, width, height,
+            pages: at => at == PageId.Settings ? new Grid { Height = height - RoomAround, Children = { drawer } } : null);
         window.Go(PageId.Settings);
         window.UpdateLayout();
         ShellCheck.Pump();
