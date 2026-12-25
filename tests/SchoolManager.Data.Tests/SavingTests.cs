@@ -187,11 +187,7 @@ public sealed class SavingTests : IDisposable
             // "Any" is the receipt layout, which is kept for each PC and not here.
             .Where(cells => cells[3] != "Any")
             .Select(cells => $"{cells[1]} {cells[3]}");
-        var built = typeof(Settings).GetFields(BindingFlags.Public | BindingFlags.Static)
-            .Select(field => field.GetValue(null)!)
-            .Select(setting => (
-                Key: (string)setting.GetType().GetProperty("Key")!.GetValue(setting)!,
-                Owner: (SettingOwner)setting.GetType().GetProperty("Owner")!.GetValue(setting)!))
+        var built = Settings.All
             .Select(setting => $"{setting.Key} {(setting.Owner == SettingOwner.Principal ? "P" : "A")}");
 
         Assert.Equal(approved.Order(StringComparer.Ordinal), built.Order(StringComparer.Ordinal));
