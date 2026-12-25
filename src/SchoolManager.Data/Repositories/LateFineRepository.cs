@@ -69,6 +69,7 @@ public sealed class LateFineRepository(DbConnectionFactory connections, IClock c
                     dueDate = Text(dueOn),
                     amountPaise = amount.Paise,
                     approvedBy = approvedBy.Value,
+                    approvalReason = approval?.Reason,
                 }));
             unit.Commit();
             return Result.Success(true);

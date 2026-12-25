@@ -188,16 +188,17 @@ public sealed class LateFineRepositoryTests : IDisposable
 
         // 30 is used, so 21 more is above 50. Nothing of a refused removal is saved, not even the fine.
         On("2026-12-25");
-        Assert.Equal("STUB", (await Remove(Accountant, 21)).Error!.Message);
+        Assert.Equal(AppErrorKind.Permission, (await Remove(Accountant, 21)).Error!.Kind);
         Assert.Equal(9000, Number("SELECT gross_paise FROM charge WHERE source = 'LATE_FINE';"));
 
         var approval = new Approval(new CurrentUser(72, "Head", Role.Principal), "Agreed");
         Ok(await Remove(Accountant, 21, approval: approval));
         Assert.Equal(1, Number("SELECT count(*) FROM charge_adjustment WHERE amount_paise = 2100 AND approved_by = 72 AND created_by = 71;"));
+        Assert.Equal(1, Number("SELECT count(*) FROM audit_log WHERE entity = 'charge_adjustment' AND user_id = 71 AND new_json LIKE '%Agreed%';"));
 
         // What the principal approved does not use up the accountant's own limit.
         Ok(await Remove(Accountant, 20));
-        Assert.Equal("STUB", (await Remove(Accountant, 1)).Error!.Message);
+        Assert.Equal(AppErrorKind.Permission, (await Remove(Accountant, 1)).Error!.Kind);
     }
 
     private Task<Result> Remove(CurrentUser user, long rupees, string reason = "Ill", Approval? approval = null) =>
