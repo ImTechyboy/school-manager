@@ -12,10 +12,10 @@ namespace SchoolManager.Desktop.Screens.UI03_Setup;
 
 /// <summary>What step 5 needs.</summary>
 /// <param name="IsDone">The step was finished earlier. Its codes are not shown again.</param>
-/// <param name="WentOn">Setup was closed on this step, so an earlier sheet may be on paper.</param>
+/// <param name="SheetMayExist">The step was shown before, so an earlier sheet may be on paper.</param>
 public sealed record SafetyParts(
     ISafetyStore Store, IRecoveryKeys Keys, IRecoverySheet Sheet, IClock Clock, string School, string BackupFolder,
-    bool IsDone, bool WentOn);
+    bool IsDone, bool SheetMayExist);
 
 /// <summary>
 /// Step 5: the backup password and folder, and the two codes of RULE-41. The codes are shown once
@@ -33,6 +33,8 @@ public sealed class SafetyStep : SettingsSection
     public const string MovePdf =
         "The PDF is saved. It can open the school's data, so move it off this PC: copy it to a USB drive, print it, "
         + "and delete it here.";
+
+    public const string OldSheet = "If a sheet was printed before, throw it away. Only this new one will work.";
 
     private const string DifferentPasswords = "The two backup passwords are not the same. Type them again.";
 
@@ -110,9 +112,9 @@ public sealed class SafetyStep : SettingsSection
         Fields.Children.Add(_proving);
         Fields.Children.Add(Text(WindowsPassword, "Body"));
 
-        if (parts.WentOn)
+        if (parts.SheetMayExist)
         {
-            _showing.Children.Add(Text("If a sheet was printed before, throw it away. Only this new one will work."));
+            _showing.Children.Add(Text(OldSheet));
         }
 
         _showing.Children.Add(Text("Print both on one sheet, then press Next. They are not shown again after this step."));

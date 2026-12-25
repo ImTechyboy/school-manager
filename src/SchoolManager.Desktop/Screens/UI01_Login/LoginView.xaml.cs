@@ -14,6 +14,7 @@ public partial class LoginView : UserControl
         _login = login;
         InitializeComponent();
         Loaded += (_, _) => Username.Focus();
+        StartAgain.Click += (_, _) => StartAgainAsked?.Invoke(this, EventArgs.Empty);
         Forgot.Click += (_, _) => ForgotAsked?.Invoke(this, Username.Text);
     }
 
@@ -21,6 +22,22 @@ public partial class LoginView : UserControl
 
     /// <summary>With the username typed so far.</summary>
     public event EventHandler<string>? ForgotAsked;
+
+    public event EventHandler? StartAgainAsked;
+
+    /// <summary>Only for a setup that was left before the end of step 5 (DEC-76).</summary>
+    public bool OffersStartAgain
+    {
+        get => StartAgain.Visibility == Visibility.Visible;
+        set => StartAgain.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>What went wrong, or empty.</summary>
+    public string Trouble
+    {
+        get => Problem.Text;
+        set => Problem.Text = value;
+    }
 
     public async Task LogInAsync()
     {

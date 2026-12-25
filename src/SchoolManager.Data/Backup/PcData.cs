@@ -8,6 +8,7 @@ using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
 using SchoolManager.Data.Reports;
+using SchoolManager.Data.Repositories;
 
 namespace SchoolManager.Data.Backup;
 
@@ -17,7 +18,7 @@ namespace SchoolManager.Data.Backup;
 /// </summary>
 public sealed class PcData(SchoolFiles files, IKeyProtector protector, string appVersion, IClock clock)
     : IDailyData, IBackups, IBackupPlace, IRecoveryKeys, IUserChoices, IReportData,
-        INewSchool, ISafetyStore, IClockStore, IDisposable
+        INewSchool, IUnfinishedSetup, ISafetyStore, IClockStore, IDisposable
 {
     private const string AlreadyASchool = "This PC already has a school. Close School Manager and open it again.";
     private const string FolderRefused = "Backups cannot be saved in this folder. Choose another one.";
@@ -54,7 +55,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
             try
             {
                 Directory.CreateDirectory(DataFolder);
-                RemoveHalfMade();
+                EmptyHalfMade();
                 using var key = DataKey.Create();
                 Fill(new DbConnectionFactory(HalfMade, key), schoolName, licenceKey);
                 new KeyStore(files.KeysFolder, protector).SaveForWindowsUser(key);
@@ -74,12 +75,83 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         });
     }
 
-    private void RemoveHalfMade()
+    // The half-made file is emptied and never missing: without it, a key left by a power cut would look
+    // like a school that lost its data (BUG-167).
+    private void EmptyHalfMade()
     {
-        foreach (var end in new[] { string.Empty, "-wal", "-shm" })
+        File.WriteAllBytes(HalfMade, []);
+
+        foreach (var file in new[] { HalfMade, files.DatabasePath })
         {
-            File.Delete(HalfMade + end);
+            File.Delete(file + "-wal");
+            File.Delete(file + "-shm");
         }
+    }
+
+    public Result<bool> MayStartAgain() => HoldsNone(files.KeysFolder, KeyStore.PasswordFile)
+        && HoldsNone(files.KeysFolder, KeyStore.RecoveryFile)
+            ? DatabaseGuard.Run(() =>
+            {
+                var database = Opened(_database);
+                var progress = new SetupStore(database, clock).ReadProgress();
+
+                if (!progress.IsSuccess)
+                {
+                    return Result.Failure<bool>(progress.Error!);
+                }
+
+                using var connection = database.Open();
+                var used = connection.ExecuteScalar<long>(
+                    """
+                    SELECT EXISTS (SELECT 1 FROM student) OR EXISTS (SELECT 1 FROM fee_plan)
+                        OR EXISTS (SELECT 1 FROM charge) OR EXISTS (SELECT 1 FROM receipt);
+                    """);
+                return Result.Success(progress.Value.Next <= SetupStep.Safety && used == 0);
+            })
+            : Result.Success(false);
+
+    public Result StartAgain()
+    {
+        var allowed = MayStartAgain();
+
+        if (!allowed.IsSuccess || !allowed.Value)
+        {
+            return Result.Failure(allowed.Error ?? new AppError(AppErrorKind.Rule, StartSetupAgainAction.TooLate));
+        }
+
+        try
+        {
+            // From this one step on, the PC is new: this is how a power cut in step 1 leaves it.
+            File.Move(files.DatabasePath, HalfMade, overwrite: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Result.Failure(new AppError(
+                AppErrorKind.Outside, new DatabaseException(DatabaseProblem.ReadWriteFailed).Message));
+        }
+
+        _key?.Dispose();
+        (_key, _database, _daily, _store) = (null, null, null, null);
+
+        try
+        {
+            EmptyHalfMade();
+
+            // Also the key of another Windows user: its data is gone, and it would look like a school
+            // that lost its data (BUG-126).
+            foreach (var copy in Directory.GetFiles(files.KeysFolder, "windows-*.json"))
+            {
+                File.Delete(copy);
+            }
+
+            File.Delete(HalfMade);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // What is left is locked, and step 1 clears it.
+        }
+
+        return Result.Success();
     }
 
     private void Fill(DbConnectionFactory database, string schoolName, string licenceKey)

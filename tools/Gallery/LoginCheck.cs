@@ -296,7 +296,7 @@ internal static class LoginCheck
         shell.Close();
     }
 
-    private static void Show(Window window)
+    internal static void Show(Window window)
     {
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         window.Left = -20000;
