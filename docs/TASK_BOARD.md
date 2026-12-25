@@ -1436,7 +1436,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-025, TASK-015
 - **Objective:** Let staff find a student and see everything they are allowed to see.
-- **Spec References:** UI-10, UI-11, REQ-19, REQ-23, RULE-24, RULE-36
+- **Spec References:** DEC-61, DEC-64, UI-10, UI-11, REQ-19, REQ-23, RULE-24, RULE-36
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI10_Students, UI11_Profile
@@ -1444,7 +1444,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Build the list, the drawer, and the Details, Fees, Documents and History tabs. Later tickets fill the other tabs.
-2. Add Edit, Change section, Mark as left and Opt out of a fee.
+2. Add Edit, Change section, Mark as left and Opt out of a fee. Only the principal can opt a student out or undo it, and undoing follows DEC-64. A change of class follows DEC-61 and DEC-64.
 3. Mark as left shows unpaid fees first, and cancels later fees by RULE-24.
 
 **DO NOT Touch / Out of Scope**
