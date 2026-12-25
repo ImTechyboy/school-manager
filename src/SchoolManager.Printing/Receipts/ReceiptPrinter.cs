@@ -10,7 +10,7 @@ public sealed class ReceiptPrinter(IPrinterService printing) : IReceiptPaper
     public TestPrint Print(ReceiptPrint receipt, ReceiptLayout layout, string printer)
     {
         ArgumentNullException.ThrowIfNull(receipt);
-        var model = new ReceiptModel(receipt.Saved, receipt.Logo, receipt.Duplicate);
+        var model = new ReceiptModel(receipt.Saved, receipt.Logo, receipt.Duplicate, receipt.Cancelled);
         var result = layout == ReceiptLayout.Thermal
             ? printing.PrintStrip(new ReceiptThermal(model).Draw(), printer)
             : printing.Print(new ReceiptA4(model), printer);
