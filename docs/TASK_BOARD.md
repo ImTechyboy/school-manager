@@ -75,14 +75,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
-| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Doing |
+| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Doing (part 1 of 2 merged) |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
-| TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Doing |
+| TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
-| TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | To do |
+| TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Doing |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
@@ -857,7 +857,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-020, TASK-005, TASK-006
 - **Objective:** Build the settings frame and the general sections.
-- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, DEC-48, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI42_Settings/
@@ -875,12 +875,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Part 1: fix BUG-078, BUG-080, BUG-082 and BUG-084 in the problem report, as in DEC-46 and the QA verdict on PR 22, with its test. Also scan for UAN, ESI number and IFSC, and add the two missing tests named in DEC-46.
 3. Build the School, Calendar and holidays, Security and Printing sections.
 4. Add **Rename** and **Remove** for sections and subjects to the pages from TASK-020, by the rules in DEC-45.
-5. On the same pages, fix BUG-111 and BUG-113 with the tests in the last QA verdict on PR 23, and add the `row_version` check to `ClassStore` (DEC-47).
-6. Make logos small enough for TBL-07 when they are added.
-7. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
-8. Keep the printer and layout in `pc.json`, not in the database.
-9. Write every change to the history with the old and new value.
-10. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
+5. Part 2: fix BUG-115 and BUG-117 in the problem report, with the test and the fix in the QA verdict on PR 25 (DEC-48).
+6. On the Classes and Subjects pages, fix BUG-111 and BUG-113 with the tests in the last QA verdict on PR 23, and add the `row_version` check to `ClassStore` (DEC-47).
+7. Make logos small enough for TBL-07 when they are added.
+8. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
+9. Keep the printer and layout in `pc.json`, not in the database.
+10. Write every change to the history with the old and new value.
+11. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
 
 **DO NOT Touch / Out of Scope**
 - Fee settings have their own ticket. The real receipts are in TASK-031.
