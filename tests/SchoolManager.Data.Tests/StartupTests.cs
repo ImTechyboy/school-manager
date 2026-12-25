@@ -287,6 +287,78 @@ public sealed class StartupTests : IDisposable
         Assert.Equal(StartState.DataMissing, new StartupCheck(data, new Tomorrow()).Run(() => false).State);
     }
 
+    // ARCHITECTURE.md section 11: an update replaces the program, and the first start does the rest.
+    [Fact]
+    public void The_first_start_after_an_update_backs_up_and_then_upgrades()
+    {
+        StartState state;
+
+        using (var data = Updated("CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;"))
+        {
+            state = new StartupCheck(data, new SystemClock()).Run(() => false).State;
+            new StartupCheck(data, new SystemClock()).Run(() => false);
+        }
+
+        Assert.Equal((StartState.Ready, 2), (state, Version()));
+        var made = Assert.Single(Directory.GetFiles(_pc.BackupFolder, "*-PRE_UPDATE.smbackup"));
+        using var opened = _pc.Reader().Open(made, TestPc.Password, CurrentUser.System).Value;
+        Assert.Equal("Sunrise School", opened.Contents.SchoolName);
+
+        // An older app over this newer data changes nothing.
+        using var older = Pc(_pc.Root);
+        var report = new StartupCheck(older, new SystemClock()).Run(() => false);
+        Assert.Equal(
+            (StartState.DataProblem, "This data was saved by a newer version. Please update the app.", false),
+            (report.State, report.Message, report.MayOfferRestore));
+        Assert.Equal(2, Version());
+    }
+
+    [Theory]
+    [InlineData("CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT; INSERT INTO missing VALUES (1);")]
+    [InlineData("CREATE TABLE extra (id INTEGER PRIMARY KEY, school INTEGER REFERENCES school_profile (id)) STRICT; INSERT INTO extra VALUES (1, 99);")]
+    public void An_upgrade_that_fails_leaves_the_data_as_it_was(string sql)
+    {
+        using var data = Updated(sql);
+
+        var report = new StartupCheck(data, new SystemClock()).Run(() => false);
+
+        Assert.Equal((StartState.DataProblem, false), (report.State, report.MayOfferRestore));
+        Assert.StartsWith("Your data could not be updated for this version. Nothing in it was changed.", report.Message, StringComparison.Ordinal);
+        Assert.Equal(1, Version());
+        Assert.Equal(StartState.Ready, Start(_pc.Root).State);
+    }
+
+    [Fact]
+    public void Without_its_backup_the_data_is_not_upgraded()
+    {
+        // A file stands where the backup folder must be.
+        if (Directory.Exists(_pc.BackupFolder))
+        {
+            Directory.Delete(_pc.BackupFolder, recursive: true);
+        }
+
+        File.WriteAllText(_pc.BackupFolder, "");
+        using var data = Updated("CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;");
+
+        var report = new StartupCheck(data, new SystemClock()).Run(() => false);
+
+        Assert.Equal(StartState.DataProblem, report.State);
+        Assert.NotNull(report.Message);
+        Assert.Equal(1, Version());
+    }
+
+    private PcData Updated(string sql) => new(
+        new SchoolFiles(_pc.DatabasePath, _pc.KeysFolder, _pc.BackupFolder), _pc.Protector, "2.0.0", new SystemClock())
+    {
+        Migrations = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", sql)],
+    };
+
+    private int Version()
+    {
+        using var connection = _pc.Database.Open();
+        return connection.ExecuteScalar<int>("SELECT max(version) FROM schema_version;");
+    }
+
     private PcData Pc(string root) => new(
         new SchoolFiles(Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups")),
         _pc.Protector,

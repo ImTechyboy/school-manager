@@ -42,6 +42,7 @@ internal static class BackupCheck
         themes.Apply(AppTheme.Light);
         problems.AddRange(Roles(themes, disk));
         problems.AddRange(Work(themes, disk));
+        problems.AddRange(LeavingThePage(themes, disk));
         problems.AddRange(Drives());
         problems.AddRange(Restoring(disk));
         problems.AddRange(NewKey());
@@ -251,6 +252,78 @@ internal static class BackupCheck
         }
 
         window.Close();
+    }
+
+    // BUG-133: another page is opened while a USB copy runs.
+    private static IEnumerable<string> LeavingThePage(ThemeService themes, string disk)
+    {
+        var school = new School(disk) { Fails = true };
+        var (window, page) = Open(themes, school, Role.Principal);
+        var drive = new UsbDrive(disk, "OFFICE (E:)", 1L << 30);
+
+        using (school.Hold = new ManualResetEventSlim())
+        {
+            var copy = page.CopyToAsync(drive);
+            var back = Again();
+
+            if (ReferenceEquals(back, page) || !Part<StackPanel>(back, "Working").IsVisible || back.MainButton.IsEnabled
+                || Part<Button>(back, "Usb").IsEnabled
+                || !Words(back).Contains("Copying to USB. Please wait, and do not take the USB drive out."))
+            {
+                yield return "Coming back during a USB copy does not show that it runs";
+            }
+
+            window.Go(PageId.Home);
+            ShellCheck.Pump();
+            school.Hold.Set();
+            Wait(copy);
+        }
+
+        // Twice, because it was not put right by looking at it.
+        for (var visit = 1; visit <= 2; visit++)
+        {
+            var back = Again();
+
+            if (Problem(back) != School.Failure || Part<StackPanel>(back, "Working").IsVisible || !back.MainButton.IsEnabled)
+            {
+                yield return $"A USB copy that failed on another page is not shown on visit {visit}: \"{Problem(back)}\"";
+            }
+        }
+
+        // This one ends while the new page is on the screen.
+        school.Fails = false;
+
+        using (school.Hold = new ManualResetEventSlim())
+        {
+            var copy = Again().CopyToAsync(drive);
+            var back = Again();
+            school.Shown = null;
+            school.Hold.Set();
+            Wait(copy);
+            Until(() => school.Shown is not null);
+
+            if (Problem(back).Length > 0 || !Done(back).Contains("OFFICE (E:)", StringComparison.Ordinal) || !back.MainButton.IsEnabled)
+            {
+                yield return $"A USB copy that ends after coming back says \"{Done(back)}{Problem(back)}\"";
+            }
+        }
+
+        if (Done(Again()).Length > 0)
+        {
+            yield return "A finished copy is still told on the next visit";
+        }
+
+        window.Close();
+
+        BackupPage Again()
+        {
+            window.Go(PageId.Home);
+            ShellCheck.Pump();
+            window.Go(PageId.Backup);
+            window.UpdateLayout();
+            ShellCheck.Pump();
+            return GalleryCheck.Elements((FrameworkElement)window.Content).OfType<BackupPage>().Single();
+        }
     }
 
     private static IEnumerable<string> Drives()
@@ -489,9 +562,9 @@ internal static class BackupCheck
     private static (ShellWindow Window, BackupPage Page) Open(
         ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false)
     {
-        var page = new BackupPage(new BackupParts(
+        var parts = new BackupParts(
             new CurrentUser(2, "Test user", role), school, school, school, school, school,
-            new BackupRunner(new BackupSchedule(school, school, school), school, school), school)
+            new BackupRunner(new BackupSchedule(school, school, school), school, school), new BackupWork(), school)
         {
             Restore = file => school.RestoreAsked = file,
             PrintKey = _ => true,
@@ -503,15 +576,16 @@ internal static class BackupCheck
                 school.Asked++;
                 return school.OtherFolder;
             },
-        });
+        };
+        BackupPage? page = null;
         var window = ShellCheck.Open(
-            themes, role, width, height, dark, pages: at => at == PageId.Backup ? page : null);
+            themes, role, width, height, dark, pages: at => at == PageId.Backup ? page = new BackupPage(parts) : null);
         window.Go(PageId.Backup);
         window.UpdateLayout();
         Until(() => school.Shown is not null);
         window.UpdateLayout();
         ShellCheck.Pump();
-        return (window, page);
+        return (window, page!);
     }
 
     private static RestoreWindow Window(Steps steps, string? file, Action? hold = null, Action? letGo = null) => new(
@@ -662,6 +736,9 @@ internal static class BackupCheck
 
         public bool Fails { get; set; }
 
+        /// <summary>A backup waits for it, as on a slow USB drive.</summary>
+        public ManualResetEventSlim? Hold { get; set; }
+
         public long? BadRow { get; set; }
 
         public string? RestoreAsked { get; set; }
@@ -695,6 +772,7 @@ internal static class BackupCheck
 
         public Result<BackupInfo> Make(BackupKind kind, string folder, CurrentUser user)
         {
+            Hold?.Wait(TimeSpan.FromSeconds(10));
             Made.Add((kind, folder));
             _failed = Fails;
             return Fails

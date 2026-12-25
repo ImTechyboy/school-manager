@@ -325,6 +325,65 @@ public sealed class SetupTests : IDisposable
         Assert.True(_data.IsNewPc());
     }
 
+    // TEST-253 (DEC-77): without step 5 there is no backup password, so the locked file itself is copied.
+    [Fact]
+    public async Task An_update_before_step_5_is_done_copies_the_data_and_upgrades_it()
+    {
+        await SchoolWithPrincipal();
+        var left = DatabasePath + ".before-update";
+
+        // The upgrade fails: the data is exactly the copy again.
+        var (state, copy) = Update("CREATE TABLE extra (id INTEGER) STRICT; INSERT INTO missing VALUES (1);");
+        Assert.Equal(StartState.DataProblem, state);
+        Assert.Equal(copy, File.ReadAllBytes(DatabasePath));
+        Assert.False(File.Exists(left));
+        Assert.Equal(StartState.Ready, Restart());
+        Assert.Equal((1, true), (Read<int>(Version), Progress.HasPrincipal));
+
+        // A power cut during the copying left half a file.
+        File.WriteAllText(left, "half");
+        (state, copy) = Update("CREATE TABLE extra (id INTEGER) STRICT;");
+        Assert.Equal((StartState.Ready, 2, true), (state, Read<int>(Version), Progress.HasPrincipal));
+        Assert.False(File.Exists(left));
+        Assert.False(Directory.Exists(Backups) && Directory.EnumerateFiles(Backups).Any());
+
+        // The copy was the whole old data, locked with the same key.
+        File.WriteAllBytes(left, copy);
+        using var key = new KeyStore(KeysFolder, _protector).OpenForWindowsUser();
+        using var connection = new DbConnectionFactory(left, key).Open();
+        Assert.Equal(1, connection.ExecuteScalar<int>(Version));
+        Assert.Equal("ok", connection.ExecuteScalar<string>("PRAGMA integrity_check;"));
+        Assert.Equal(1, connection.ExecuteScalar<int>("SELECT count(*) FROM app_user WHERE username = 'principal';"));
+    }
+
+    // Once there may be something to lose, no backup means no upgrade (RULE-19).
+    [Fact]
+    public async Task An_update_with_data_to_lose_and_no_backup_password_changes_nothing()
+    {
+        await SchoolWithPrincipal();
+        await File.WriteAllTextAsync(Path.Combine(KeysFolder, "recovery.json"), "{}", TestContext.Current.CancellationToken);
+
+        var (state, copy) = Update("CREATE TABLE extra (id INTEGER) STRICT;");
+
+        Assert.Equal((StartState.DataProblem, 1), (state, Read<int>(Version)));
+        Assert.Empty(copy);
+    }
+
+    private const string Version = "SELECT max(version) FROM schema_version;";
+
+    private (StartState State, byte[] Copy) Update(string sql)
+    {
+        byte[] copy = [];
+        _data.Dispose();
+        _data = new PcData(new SchoolFiles(DatabasePath, KeysFolder, Backups), _protector, "2.0.0", _clock)
+        {
+            Migrations = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", sql)],
+            DataCopied = file => copy = File.ReadAllBytes(file),
+        };
+
+        return (new StartupCheck(_data, _clock).Run(() => false).State, copy);
+    }
+
     // The power goes while the old data is removed: the PC is new at every moment.
     [Fact]
     public async Task Starting_again_is_safe_from_a_power_cut()

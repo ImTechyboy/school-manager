@@ -38,7 +38,7 @@ public sealed class DailyDataQaTests : IDisposable
 
         Start(steps);
 
-        Assert.Equal(["undo", "check", "read"], steps.Done);
+        Assert.Equal(["undo", "check", "upgrade", "read"], steps.Done);
     }
 
     [Fact]
@@ -96,6 +96,8 @@ public sealed class DailyDataQaTests : IDisposable
         public Result<bool> UndoUnfinishedRestore() => Note("undo", data.UndoUnfinishedRestore());
 
         public Result QuickCheck() => Note("check", data.QuickCheck());
+
+        public Result Upgrade() => Note("upgrade", data.Upgrade());
 
         public Result<BackupFacts> Read() => Note("read", data.Read());
 

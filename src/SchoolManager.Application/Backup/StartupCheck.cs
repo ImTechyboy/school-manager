@@ -45,7 +45,7 @@ public sealed record StartReport(
 
 /// <summary>
 /// The checks at every start, in the order of ARCHITECTURE.md section 6 (DEC-36): another copy,
-/// an unfinished restore, then the data and its quick check.
+/// an unfinished restore, then the data, its quick check and its upgrade after an update.
 /// </summary>
 public sealed class StartupCheck(IDailyData data, IClock clock)
 {
@@ -82,6 +82,13 @@ public sealed class StartupCheck(IDailyData data, IClock clock)
         }
 
         var check = data.QuickCheck();
+
+        // Only sound data is upgraded, and nothing reads it before that.
+        if (check.IsSuccess)
+        {
+            check = data.Upgrade();
+        }
+
         var facts = check.IsSuccess ? data.Read() : null;
 
         if (facts is not { IsSuccess: true })
