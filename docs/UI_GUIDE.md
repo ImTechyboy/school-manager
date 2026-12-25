@@ -302,7 +302,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Who:** all roles, limited by role. **Pattern:** full page with tabs.
 - **Tabs:** Details, Fees (P, AC), Attendance, Results, Documents, Certificates, History (P, AD).
 - **Fees tab:** every due with its status, all receipts, discounts, and **Collect fee**, **Add discount**, **Opt out of a fee** and **Undo opt-out** (both P only, DEC-61).
-- **Edits** open in the drawer. **Buttons:** **Edit**, **Change section**, **Mark as left** (asks for a date and reason, and shows unpaid fees).
+- **Edits** open in the drawer. **Buttons:** **Edit**, **Change section**, **Mark as left** (asks for a date and reason, and shows unpaid fees), and **Take back** for a student who left this school year (P, AD, DEC-68).
 
 #### UI-12 New admission
 - **Who:** P, AD, AM. **Pattern:** Work page, four cards on one scrolling page.
