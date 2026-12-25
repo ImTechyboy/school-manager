@@ -1,0 +1,207 @@
+using System.Globalization;
+using SchoolManager.Domain.Fees;
+
+namespace SchoolManager.Application.Common;
+
+/// <summary>Who may change a setting (BUSINESS_RULES.md section 12).</summary>
+public enum SettingOwner
+{
+    Principal,
+    PrincipalOrAdmin,
+}
+
+/// <summary>Reads a stored value. False if it is outside the allowed range.</summary>
+public delegate bool SettingReader<T>(string text, out T value);
+
+/// <summary>One setting: its key, who changes it, and how its text is read and written.</summary>
+public sealed class Setting<T>(string key, SettingOwner owner, SettingReader<T> read, Func<T, string> write)
+{
+    public string Key { get; } = key;
+
+    public SettingOwner Owner { get; } = owner;
+
+    public bool TryRead(string text, out T value) => read(text, out value);
+
+    public string Write(T value) => write(value);
+}
+
+/// <summary>Typed values from <c>app_setting</c>, each with its allowed range.</summary>
+public interface ISettings
+{
+    T Get<T>(Setting<T> setting);
+
+    /// <summary>Saves a value, or says why it is not allowed. The caller checks the permission.</summary>
+    Result Set<T>(Setting<T> setting, T value, CurrentUser user);
+}
+
+public enum FineType
+{
+    None,
+    Fixed,
+    Daily,
+}
+
+public enum MidYearJoiner
+{
+    FromJoiningMonth,
+    FullYear,
+}
+
+public enum SiblingLeaves
+{
+    KeepToYearEnd,
+    StopNextMonth,
+}
+
+/// <summary>Every setting kept in the database. <c>print.receipt_layout</c> is kept for each PC instead.</summary>
+public static class Settings
+{
+    private const SettingOwner P = SettingOwner.Principal;
+    private const SettingOwner A = SettingOwner.PrincipalOrAdmin;
+
+    public static readonly Setting<SplitMode> SplitMode = Choice("fees.split_mode", P,
+        ("A", Domain.Fees.SplitMode.PriorityOrder),
+        ("B", Domain.Fees.SplitMode.Proportional),
+        ("C", Domain.Fees.SplitMode.SchoolPercentages));
+
+    public static readonly Setting<int> SplitOthersPercent = Number("fees.split_others_percent", P, 0, 100);
+
+    public static readonly Setting<FineType> FineType = Choice("fees.fine_type", P,
+        ("NONE", Common.FineType.None), ("FIXED", Common.FineType.Fixed), ("DAILY", Common.FineType.Daily));
+
+    public static readonly Setting<long> FineAmountPaise = Paise("fees.fine_amount_paise", P);
+
+    public static readonly Setting<int> FineGraceDays = Number("fees.fine_grace_days", P, 0, int.MaxValue);
+
+    public static readonly Setting<long> FineMaxPaise = Paise("fees.fine_max_paise", P);
+
+    public static readonly Setting<long> AccountantLimitPaise = Paise("fees.accountant_limit_paise", P);
+
+    public static readonly Setting<long> BounceChargePaise = Paise("fees.bounce_charge_paise", P);
+
+    public static readonly Setting<MidYearJoiner> MidYearJoiner = Choice("fees.mid_year_joiner", P,
+        ("FROM_JOINING_MONTH", Common.MidYearJoiner.FromJoiningMonth), ("FULL_YEAR", Common.MidYearJoiner.FullYear));
+
+    public static readonly Setting<SiblingLeaves> SiblingLeaves = Choice("fees.sibling_leaves", P,
+        ("KEEP_TO_YEAR_END", Common.SiblingLeaves.KeepToYearEnd), ("STOP_NEXT_MONTH", Common.SiblingLeaves.StopNextMonth));
+
+    /// <summary>Null until setup saves it. Only the first day of a month is allowed (DEC-32).</summary>
+    public static readonly Setting<DateOnly?> FeesStartDate = new(
+        "fees.start_date",
+        P,
+        (string text, out DateOnly? value) =>
+        {
+            value = null;
+
+            if (text.Length == 0)
+            {
+                return true;
+            }
+
+            if (!DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+                || date.Day != 1)
+            {
+                return false;
+            }
+
+            value = date;
+            return true;
+        },
+        value => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
+
+    public static readonly Setting<int> AutoLockMinutes = Number("security.auto_lock_minutes", P, 1, 60);
+
+    public static readonly Setting<bool> TeacherLogins = OnOff("security.teacher_logins", P);
+
+    public static readonly Setting<int> AttendanceEditDays = Number("security.attendance_edit_days", P, 0, int.MaxValue);
+
+    public static readonly Setting<TimeOnly> BackupDailyTime = new(
+        "backup.daily_time",
+        A,
+        (string text, out TimeOnly value) =>
+            TimeOnly.TryParseExact(text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out value),
+        value => value.ToString("HH:mm", CultureInfo.InvariantCulture));
+
+    /// <summary>Empty means backups are not set up (DEC-30).</summary>
+    public static readonly Setting<string> BackupFolder = new(
+        "backup.folder",
+        A,
+        (string text, out string value) =>
+        {
+            value = text;
+            return true;
+        },
+        value => value);
+
+    public static readonly Setting<int> BackupKeepDaily = Number("backup.keep_daily", A, 1, int.MaxValue);
+
+    public static readonly Setting<int> BackupKeepMonthly = Number("backup.keep_monthly", A, 1, int.MaxValue);
+
+    public static readonly Setting<int> UsbReminderDays = Number("backup.usb_reminder_days", A, 1, int.MaxValue);
+
+    /// <summary>Days from 1 (Monday) to 7 (Sunday), stored with commas between them.</summary>
+    public static readonly Setting<IReadOnlyList<int>> WeeklyOffDays = new(
+        "calendar.weekly_off_days",
+        A,
+        (string text, out IReadOnlyList<int> value) =>
+        {
+            var parts = text.Split(',');
+            var days = new List<int>(parts.Length);
+
+            foreach (var part in parts)
+            {
+                if (part is not [>= '1' and <= '7'] || days.Contains(part[0] - '0'))
+                {
+                    value = [];
+                    return false;
+                }
+
+                days.Add(part[0] - '0');
+            }
+
+            value = days;
+            return true;
+        },
+        value => string.Join(',', value));
+
+    public static readonly Setting<int> ExamPassPercent = Number("exam.pass_percent", P, 0, 100);
+
+    public static readonly Setting<bool> ReceiptHindi = OnOff("print.receipt_hindi", A);
+
+    private static Setting<int> Number(string key, SettingOwner owner, int minimum, int maximum) => new(
+        key,
+        owner,
+        (string text, out int value) =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value)
+            && value >= minimum && value <= maximum,
+        value => value.ToString(CultureInfo.InvariantCulture));
+
+    // NumberStyles.None allows digits only, so an amount below zero is refused.
+    private static Setting<long> Paise(string key, SettingOwner owner) => new(
+        key,
+        owner,
+        (string text, out long value) => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value),
+        value => value.ToString(CultureInfo.InvariantCulture));
+
+    private static Setting<T> Choice<T>(string key, SettingOwner owner, params (string Text, T Value)[] choices)
+        where T : struct, Enum => new(
+            key,
+            owner,
+            (string text, out T value) =>
+            {
+                var found = Array.FindIndex(choices, choice => choice.Text == text);
+                value = found < 0 ? default : choices[found].Value;
+                return found >= 0;
+            },
+            value => Array.Find(choices, choice => EqualityComparer<T>.Default.Equals(choice.Value, value)).Text ?? "");
+
+    private static Setting<bool> OnOff(string key, SettingOwner owner) => new(
+        key,
+        owner,
+        (string text, out bool value) =>
+        {
+            value = text == "ON";
+            return value || text == "OFF";
+        },
+        value => value ? "ON" : "OFF");
+}

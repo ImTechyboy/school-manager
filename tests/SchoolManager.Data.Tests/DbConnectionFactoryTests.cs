@@ -160,11 +160,12 @@ public sealed class DbConnectionFactoryTests : IDisposable
     [InlineData(0)]
     [InlineData(100)]
     [InlineData(5000)]
-    public void A_file_that_is_not_a_database_has_its_own_message(int length)
+    public void A_picked_file_that_is_not_a_database_has_its_own_message(int length)
     {
         File.WriteAllBytes(DatabasePath, Encoding.ASCII.GetBytes(new string('x', length)));
 
-        var error = Assert.Throws<DatabaseException>(() => Factory.Open());
+        var error = Assert.Throws<DatabaseException>(
+            () => new DbConnectionFactory(DatabasePath, _key, pickedByUser: true).Open());
 
         Assert.Equal("This file is not a School Manager database.", error.Message);
         Assert.Equal(length, new FileInfo(DatabasePath).Length);

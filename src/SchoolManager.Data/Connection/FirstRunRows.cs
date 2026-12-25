@@ -14,7 +14,7 @@ internal static class FirstRunRows
     private const string ShiftEnd = "14:00";
 
     // BUSINESS_RULES.md section 12. print.receipt_layout is left out: it is kept for each PC, not here.
-    // backup.folder is empty until the Setup Wizard sets it.
+    // backup.folder and fees.start_date are empty until the Setup Wizard sets them.
     private static readonly (string Key, string Value)[] Settings =
     [
         ("fees.split_mode", "A"),
@@ -27,6 +27,7 @@ internal static class FirstRunRows
         ("fees.bounce_charge_paise", "0"),
         ("fees.mid_year_joiner", "FROM_JOINING_MONTH"),
         ("fees.sibling_leaves", "KEEP_TO_YEAR_END"),
+        ("fees.start_date", ""),
         ("security.auto_lock_minutes", "10"),
         ("security.teacher_logins", "OFF"),
         ("security.attendance_edit_days", "7"),
