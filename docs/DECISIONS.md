@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-28
+**Last updated:** 25 December 2026, with DEC-29
 
 ## Confirmed answers: Batch 1
 
@@ -328,6 +328,14 @@ Decided by the Product Owner, 24 December 2026.
 - **Invisible characters** in pasted names are removed, so that two names that look the same also match. The joiners that Hindi needs stay (RULE-44).
 - **BUG-037 (P3)**, text with a broken character, and the invisible characters go in TASK-011, with TEST-206. **BUG-038 (P3)**, a missing test, goes in TASK-014. Both come well before the Stage 1 gate.
 - There are now 206 tests.
+
+### DEC-29: Look of the controls approved, and one display format on every PC
+25 December 2026.
+- **The Product Owner approved the look** of the buttons, boxes and messages in Light and Dark (Issue 12). The two approved pictures for TEST-043 are in `docs/approved/task-014/`. A later change to how these controls look needs a new approval.
+- **Money boxes** refuse anything that is not a digit, a comma or ₹, and never remove it silently. A silent removal would turn 4000.50 into ₹4,00,050 (UI_GUIDE.md section 6).
+- **The Senior Developer confirms the `App.xaml.cs` change** from TASK-014. The app uses the Indian format for date boxes on every PC, so 5/4/2026 can never mean 4 May on one PC and 5 April on another.
+- **It does not replace `IndianFormat`.** The Windows Indian format can write "4 Sept 2026, 1:05 pm", but RULE-23 needs "4 Sep 2026, 1:05 PM". So text outside date boxes always uses `IndianFormat`.
+- **TASK-010 and TASK-028 may run at the same time.** Neither needs the other, and they change different projects.
 
 ## Fee rules requested in the Batch 2 review
 

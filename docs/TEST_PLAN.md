@@ -176,7 +176,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-199 | TASK-012 | Data | Open the fixed sample key copies in `Samples/Keys/v1/` with their made-up password and Recovery Key, and read the Windows copy with the test protector | All three give the expected made-up key, on every build |
 | TEST-041 | TASK-013 | Auto | Move a test clock through 40 days | The right 14 daily and monthly files remain |
 | TEST-042 | TASK-013 | Auto | Start with a clock earlier than the last receipt | The warning appears and fee collection waits |
-| TEST-043 | TASK-014 | Windows | Compare Gallery pictures in Light and Dark with the approved ones | They match |
+| TEST-043 | TASK-014 | Windows | Compare Gallery pictures in Light and Dark with the approved ones in `docs/approved/task-014/` | They match |
 | TEST-044 | TASK-014 | Auto | Type and paste many amounts into MoneyBox | Only allowed amounts are accepted |
 | TEST-205 | TASK-014 | Auto | Read 4,000, 2,16,400, 216,400 and 92233720368547758, then 4,50, 4000,50, 40,00, 4,,000 and 92233720368547759 | The first four are accepted, and the rest are refused with the plain message |
 | TEST-045 | TASK-015 | Windows | Open each state of ListPage | The words match UI_GUIDE.md section 7 |

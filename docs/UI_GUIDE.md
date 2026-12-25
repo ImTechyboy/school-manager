@@ -142,9 +142,10 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 - The label is always above the box. A placeholder is only an example, never the label.
 - Required fields are not starred. Optional ones say "(optional)".
 - Errors appear under the box when the user leaves it, and again on Save. The first wrong box gets the cursor.
-- Money boxes accept digits, commas and ₹. They format when the user leaves the box.
+- Money boxes accept digits, commas and ₹. Anything else is refused with the message, never silently removed. They format when the user leaves the box.
 - Commas must be in a sensible place (DEC-28). The last group has exactly three digits, middle groups have two or three, and the first has one to three. 4000, 4,000, 2,16,400 and 216,400 are accepted. 4,50, 4000,50, 40,00 and 4,,000 are refused with "Enter whole rupees only, like 4000."
-- Dates can be typed as 24/12/2026 or picked from a calendar.
+- Dates can be typed as 24/12/2026 or picked from a calendar. This works the same on every PC, whatever its Windows region is (DEC-29).
+- Outside date boxes, write every date, time and amount with `IndianFormat`: 24 Dec 2026, 1:05 PM, ₹2,16,400. Never use the PC's own format or `StringFormat` for these (RULE-23, DEC-29).
 
 **Status pills:** soft tinted background, icon and word.
 

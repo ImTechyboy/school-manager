@@ -2,7 +2,7 @@
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
 **Size:** 79 tickets and 206 tests, in 4 stages.
-**Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. TASK-009 and TASK-014 may run at the same time, each with its own branch and pull request (DEC-27).
+**Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
 
@@ -68,11 +68,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-007 | Power-cut and speed checks | 0 | P0 | TASK-002, TASK-003 | Done |
 | TASK-008 | Stage 0 test app and report | 0 | P0 | TASK-004, TASK-006, TASK-007 | Done (DEC-27) |
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
-| TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | To do |
+| TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Doing |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | To do |
 | TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | To do |
 | TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
-| TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Doing |
+| TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
 | TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | To do |
 | TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
 | TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
@@ -86,7 +86,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
-| TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | To do |
+| TASK-028 | Share a payment across fees | 1 | P0 | TASK-009 | Doing |
 | TASK-029 | Auto-fill settings page | 1 | P1 | TASK-028, TASK-021 | To do |
 | TASK-030 | Save a payment | 1 | P0 | TASK-028, TASK-026, TASK-027 | To do |
 | TASK-031 | Real receipts on A4 and 80mm | 1 | P0 | TASK-030, TASK-006 | To do |
