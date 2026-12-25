@@ -398,7 +398,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Other rules (DEC-53):** mid-year joiners pay from the joining month or for the full year, the accountant's limit, and the bounce charge.
 - **Fee types (DEC-53):** Previous dues, Late fine and Bounce charge are fixed. Transport can be moved but has no column in Class amounts.
 - **Class amounts:** a grid of classes and fee types. **Copy from last year** and **Copy to other classes**.
-- **Before saving a change:** "This changes 1,240 unbilled fees. Billed fees stay the same."
+- **Before saving a change:** "This changes 1,240 unbilled fees. Billed fees stay the same." If fees are missing, it adds "It also makes 40 new fees." (DEC-61)
 
 #### UI-21 Auto-fill settings
 - **Who:** P edits, AC views.
