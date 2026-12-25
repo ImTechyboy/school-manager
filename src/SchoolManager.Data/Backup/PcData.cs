@@ -13,7 +13,7 @@ namespace SchoolManager.Data.Backup;
 /// has been undone, because a cut-off restore may have changed the key files (DEC-36).
 /// </summary>
 public sealed class PcData(SchoolFiles files, IKeyProtector protector, string appVersion, IClock clock)
-    : IDailyData, IBackups, IUserChoices, IReportData, IDisposable
+    : IDailyData, IBackups, IBackupPlace, IRecoveryKeys, IUserChoices, IReportData, IDisposable
 {
     private DataKey? _key;
     private DbConnectionFactory? _database;
@@ -123,10 +123,49 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     public Result<BackupInfo> Make(BackupKind kind, string folder, CurrentUser user) =>
         Opened(_store).Make(kind, folder, user);
 
-    public Result<IOpenedBackup> Open(string file, string secret, CurrentUser user) =>
-        Opened(_store).Open(file, secret, user);
+    public Result<IOpenedBackup> Open(string file, string secret, CurrentUser user)
+    {
+        var opened = Restorer().Open(file, secret, user);
 
-    public Result Restore(IOpenedBackup backup, CurrentUser user) => Opened(_store).Restore(backup, user);
+        return opened.IsSuccess
+            ? Result.Success<IOpenedBackup>(opened.Value)
+            : Result.Failure<IOpenedBackup>(opened.Error!);
+    }
+
+    public Result Restore(IOpenedBackup backup, CurrentUser user) => Restorer().Restore((OpenedBackup)backup, user);
+
+    // Before login the key may be missing, or the data itself (DEC-36). A restore works without them.
+    private BackupReader Restorer() => Reader(_key);
+
+    public string OwnBackupFolder => files.BackupFolder;
+
+    public long DatabaseBytes => new FileInfo(files.DatabasePath) is { Exists: true } file ? file.Length : 0;
+
+    public string NewKey() => RecoveryKey.Create().PrintedForm;
+
+    public Result Save(string printedKey, CurrentUser user)
+    {
+        var recoveryKey = RecoveryKey.Parse(printedKey)
+            ?? throw new ArgumentException("This is not a Recovery Key.", nameof(printedKey));
+        var keys = new KeyStore(files.KeysFolder, protector);
+
+        return DatabaseGuard.Run(() =>
+        {
+            using var unit = new UnitOfWork(Opened(_database), clock);
+            unit.History.Add(user, new HistoryEntry("NEW_RECOVERY_KEY", "recovery_copy"));
+
+            try
+            {
+                // The history row and the key are kept together, or neither is.
+                keys.ReplaceRecoveryKey(Opened(_key), recoveryKey, unit.Commit);
+                return Result.Success(true);
+            }
+            catch (KeyException error)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Outside, error.Message));
+            }
+        });
+    }
 
     public UserChoices Read(long userId)
     {

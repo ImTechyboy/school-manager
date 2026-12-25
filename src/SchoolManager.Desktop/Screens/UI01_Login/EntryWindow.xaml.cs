@@ -3,6 +3,7 @@ using System.Windows;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 
 namespace SchoolManager.Desktop.Screens.UI01_Login;
@@ -20,6 +21,9 @@ public partial class EntryWindow : Window
     public Session? Session { get; private set; }
 
     public UnlockReport? Unlocked { get; private set; }
+
+    /// <summary>"Restore a backup" was pressed on step 1 of setup.</summary>
+    public bool RestoreAsked { get; private set; }
 
     /// <summary>What is on the card.</summary>
     public object? View => Card.Content;
@@ -49,6 +53,20 @@ public partial class EntryWindow : Window
             window.Close();
         };
         window.Card.Content = view;
+        return window;
+    }
+
+    /// <summary>A PC with no school yet.</summary>
+    public static EntryWindow ForSetup()
+    {
+        var window = new EntryWindow();
+        var step = new LicenceStep();
+        step.Chosen += (_, restore) =>
+        {
+            window.RestoreAsked = restore;
+            window.Close();
+        };
+        window.Card.Content = step;
         return window;
     }
 

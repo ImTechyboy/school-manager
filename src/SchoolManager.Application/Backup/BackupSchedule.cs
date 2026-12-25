@@ -89,6 +89,21 @@ public sealed class BackupSchedule(IBackups backups, IDailyData data, IClock clo
         return made < latestDue || (moment == BackupMoment.Closing && made.Date < now.Date);
     }
 
+    /// <summary>When the next daily backup is, in local time. Null if one is due now.</summary>
+    public static DateTime? NextAt(BackupFacts facts, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        var local = now.ToLocalTime().DateTime;
+
+        if (IsDue(facts.LastDailyAt?.ToLocalTime().DateTime, local, facts.DailyTime, BackupMoment.WhileOpen))
+        {
+            return null;
+        }
+
+        var today = local.Date + facts.DailyTime.ToTimeSpan();
+        return today > local ? today : today.AddDays(1);
+    }
+
     public static BackupStatus Status(BackupFacts facts, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(facts);

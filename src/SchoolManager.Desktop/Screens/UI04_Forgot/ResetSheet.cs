@@ -5,11 +5,23 @@ using System.Windows.Media;
 
 namespace SchoolManager.Desktop.Screens.UI04_Forgot;
 
-/// <summary>The new reset code on paper. Paper is always black on white (UI_GUIDE.md section 4).</summary>
+/// <summary>A new reset code or Recovery Key on paper. Paper is always black on white (UI_GUIDE.md section 4).</summary>
 public static class ResetSheet
 {
     /// <summary>Asks for a printer and prints. False if the user closed the printer box.</summary>
-    public static bool Print(string school, string code)
+    public static bool Print(string school, string code) =>
+        Print(Page(school, "Password reset code", code, 32, "Keep this safe. It works once."), "Password reset code");
+
+    /// <summary>The same for a new Recovery Key (UI-41).</summary>
+    public static bool PrintRecoveryKey(string school, string key) => Print(RecoveryKeyPage(school, key), "Recovery Key");
+
+    public static FrameworkElement RecoveryKeyPage(string school, string key) => Page(
+        school, "Recovery Key", key, 22,
+        "Keep this safe, away from the PC. It opens the school's data and backups on a new PC, and stays the same "
+        + "until the principal makes a new one. Backups made before today still need the old Recovery Key.",
+        "Keep a Windows login password switched on for this PC. Without it, a stolen PC can be opened.");
+
+    private static bool Print(FrameworkElement page, string title)
     {
         var printers = new PrintDialog();
 
@@ -18,23 +30,19 @@ public static class ResetSheet
             return false;
         }
 
-        var page = Page(school, code);
         var size = new Size(printers.PrintableAreaWidth, printers.PrintableAreaHeight);
         page.Measure(size);
         page.Arrange(new Rect(size));
-        printers.PrintVisual(page, "Password reset code");
+        printers.PrintVisual(page, title);
         return true;
     }
 
-    public static FrameworkElement Page(string school, string code)
+    private static Border Page(string school, string title, string code, double codeSize, params string[] notes)
     {
         var lines = new StackPanel { Margin = new Thickness(48) };
 
-        foreach (var (text, size) in new[]
-        {
-            (school, 20.0), ("Password reset code", 15.0), (code, 32.0),
-            ("Keep this safe. It works once.", 15.0),
-        })
+        foreach (var (text, size) in new[] { (school, 20.0), (title, 15.0), (code, codeSize) }
+            .Concat(notes.Select(note => (note, 15.0))))
         {
             lines.Children.Add(new TextBlock
             {
