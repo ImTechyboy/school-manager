@@ -1656,22 +1656,27 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P2
 - **Depends On:** TASK-016
 - **Objective:** Help support staff without sharing private details.
-- **Spec References:** DEC-43, UI-46, UI-47, REQ-69, REQ-70, RULE-20, ARCHITECTURE.md section 11
+- **Spec References:** DEC-43, DEC-44, UI-46, UI-47, REQ-69, REQ-70, RULE-20, ARCHITECTURE.md section 11
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Reports/ProblemReport.cs
 - src/SchoolManager.Desktop/Screens/UI46_About, UI47_Problem (the report button only)
+- src/SchoolManager.Desktop/Shell/TopBar.xaml, Navigation.cs, ShellWindow.xaml.cs (only to open UI-46)
+- src/SchoolManager.Desktop/Theme/ (one info icon)
+- tools/Gallery/ShellCheck.cs
 
 **Detailed Implementation Instructions**
 1. Build the zip described in ARCHITECTURE.md section 11, and show its contents before saving.
-2. Switch on **Save problem report** on UI-47, which TASK-016 left off (DEC-43).
-3. Scan the finished zip for student names, phones and key-like text. Stop if any are found.
+2. Add the info button to the top bar for every role, as in UI_GUIDE.md section 2. It opens UI-46, asks about unsaved work first like any page change, and is not in the menu (DEC-44).
+3. Switch on **Save problem report** on UI-47, which TASK-016 left off (DEC-43).
+4. Scan the finished zip for student names, phones and key-like text. Stop if any are found.
 
 **DO NOT Touch / Out of Scope**
 - Nothing is sent anywhere.
 
 **Acceptance Criteria**
 - [ ] The report has no names, phones, passwords, hashes, codes or keys.
+- [ ] Every role can open UI-46 from the top bar, also with the keyboard alone, and the menu has not changed. `ShellCheck` proves it.
 
 **Edge Cases to Handle**
 - An error message that contains a student's name must be cleaned before logging.

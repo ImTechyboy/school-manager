@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-43 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-44 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -482,6 +482,13 @@ Decided by the Product Owner, 24 December 2026.
 - **On a PC with no school yet,** the app shows "School Manager is not set up on this PC yet." until TASK-023 replaces that with the wizard.
 - **TASK-020 and TASK-049 can run at the same time as TASK-017.** Their listed files do not overlap. TASK-049 also switches on **Save problem report** on the problem screen, which TASK-016 left off.
 - There are now 227 tests.
+
+### DEC-44: How to open the About page
+25 December 2026. Decided by the Senior Developer, answering the Coder of TASK-049. The Product Owner can still change it.
+- **The problem:** UI-46 (About and problem report) is for everyone, but it was listed only inside Settings, which most roles cannot open.
+- **The decision:** a small info button in the top bar, just left of the theme button. Every role sees it, and it opens the About page like any other page. Its name and hover text are "About and problem report". It can be reached with Tab.
+- About is no longer a section of Settings, so there is one way to open it. The menu does not change.
+- TASK-049 builds the button. There are still 227 tests. A Gallery check proves that every role can open it.
 
 ## Fee rules requested in the Batch 2 review
 
