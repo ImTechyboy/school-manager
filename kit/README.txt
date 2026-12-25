@@ -1,27 +1,31 @@
-SCHOOL MANAGER: MAKE YOUR SIGNING KEY
-Takes about 5 minutes. You do this only once.
+SCHOOL MANAGER: LOGIN TEST COPY
+Everything in it is made up. Do not type real student or school details.
+Most menu pages still say "This page is not built yet." That is normal.
 
-Your signing key is a secret file. It makes licence keys for schools.
-Anyone who has it can make free licence keys, so only you may keep it.
+START
+1. Unzip the whole folder first. Do not run it from inside the zip.
+2. Double-click "2 Open School Manager". It should say that School Manager
+   is not set up on this PC yet. Press Close.
+3. Double-click "1 Make the test school". It shows made-up usernames and
+   passwords, and saves them in "Test passwords.txt".
+   If Windows shows "Windows protected your PC", choose More info, Run anyway.
+4. Double-click "2 Open School Manager" again.
 
-STEPS
-1. Extract the whole zip on your own Windows PC.
-   Do not use a shared or public PC.
-2. Double-click "Make my signing key".
-   If Windows shows a blue warning, click "More info", then "Run anyway".
-   Windows warns because this small program is not signed by a company.
-3. The window shows where the SECRET file is. It is in the folder
-   SchoolManagerKey, inside your own user folder.
-   Its name is PRIVATE-KEY-never-share.pem
-4. Copy that SECRET file to two USB sticks.
-   Keep them in two different places, such as home and the school safe.
-5. Open SAFE-TO-SEND.txt, beside this README.
-   Copy all its text and paste it into the Planner chat.
+PLEASE TRY, AND WRITE DOWN YES OR NO
+A. Log in as the principal. Close the app, open it again. It asks for the
+   full password again.
+B. Log in as another user, such as the accountant. The app asks for a new
+   password and a PIN.
+C. Press Ctrl+L. The screen locks and hides everything. Your PIN opens it.
+D. Leave the app alone for 10 minutes. It locks by itself.
+E. Type 5 wrong passwords at login. The app makes you wait 1 minute.
+F. Use "Forgot password" with the Password reset code from
+   "Test passwords.txt". Print the new code, or choose "Microsoft Print to PDF".
+G. On the lock screen, choose "Log in as someone else".
+H. If this PC has a second Windows user, sign in as that user and open the
+   app there. It should ask for the backup password or Recovery Key.
 
-NEVER
-- Never send, paste or photograph the SECRET file. Not for Claude, Helium,
-  GitHub, WhatsApp or email.
-- Never put it in OneDrive, Google Drive or another online folder.
-
-If you ever sent the SECRET file by mistake, tell the Planner.
-You will make a new key. Before the first sale, that costs nothing.
+WHEN YOU ARE FINISHED
+Close the app. In File Explorer, open C:\ProgramData and delete the folder
+"SchoolManager". Do this only while it holds the made-up school.
+"Test passwords.txt" can be deleted too.

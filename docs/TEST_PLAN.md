@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 219 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 233 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,9 +9,9 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 60 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 93 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 103 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
-| Windows | 42 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
+| Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
 
 **Automatic checks on every build**
@@ -81,7 +81,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | Meera Nair, 1215, Class 2 C | No Transport. Owes 2,200, 500, 300 |
 | Kabir Singh, 1163, Class 7 B | November and December unpaid, for the order of months |
 | Aarav, Diya and Vihaan Gupta | Three siblings, for the 2nd and 3rd child discounts. Aarav leaves in January |
-| Riya and Siya Das | Twins with the same birth date and phone, for duplicate warnings |
+| Riya and Siya Das | Twins with the same birth date and phone, for suggesting brothers and sisters |
 | Sana Ali, 1019 | Joined on 17 August |
 | Dev Patel, 1230 | Left on 15 December with money unpaid |
 | Imran Khan, 0988 | Cheque receipt that bounced after he paid the next month |
@@ -187,11 +187,16 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-045 | TASK-015 | Windows | Open each state of ListPage | The words match UI_GUIDE.md section 7 |
 | TEST-046 | TASK-015 | Auto | Approve with a clerk, an admin and a principal | Only the principal is accepted for money |
 | TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
-| TEST-216 | TASK-016 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
-| TEST-192 | TASK-016 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
+| TEST-223 | TASK-016 | Data | Start with the data file missing, then damaged, then held by another program, then on a read-only folder | The first two each have their own result. The last two give the other one, with the right message |
+| TEST-220 | TASK-016 | Windows | Without a mouse, Tab to a table's headings, sort by a middle one, and sort it again. Then change page with unsaved work in a drawer | The list sorts both ways and the arrow shows. The app asks before leaving, and staying keeps the typed text |
 | TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560, press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
 | TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
 | TEST-049 | TASK-017 | Auto | Enter 5 wrong PINs, then 5 wrong passwords | The PIN stops working, then the wait starts and doubles |
+| TEST-226 | TASK-017 | Data | Take away the right to read the `data` folder, then the whole `SchoolManager` folder, and start | Both give `DataProblem` with the right message, and no file changes |
+| TEST-227 | TASK-017 | Data | Run `TestSchool` on an empty folder, then again, then beside a lone key file | The first makes a school whose users can log in. The other two refuse and change nothing |
+| TEST-225 | TASK-017 | Windows | Start the app with `--role Principal`, then with `--fail-page Students` | Both times only the login shows, as on any start |
+| TEST-224 | TASK-017 | Data | Open the box with a missing key copy, with the key copy of another school, with byte 3,000 of `school.db` changed, and with both shared key copies damaged. Try a wrong and a right answer in each | A wrong answer never leads to a restore while a shared copy can be read. The first two open the data and save a new copy. The last two report that a restore may be offered, and `school.db` is unchanged |
+| TEST-229 | TASK-017 | Data | Reset a principal's password, and use the new one in the approval box. Then log in, choose an own password, and approve again | The first is refused with the message in DEC-46 and does not count as a wrong try. The second works |
 | TEST-218 | TASK-017 | Data | Enter 5 wrong passwords for a principal, some in the approval box and some at login | The same wait starts in both places. An approval with the right password during the wait is refused |
 | TEST-050 | TASK-017 | Data | Use a reset code twice | The second try is refused |
 | TEST-051 | TASK-017 | Windows | Leave the app for the lock time while a form is open | It locks, and the form is still there after unlocking |
@@ -203,6 +208,9 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-057 | TASK-021 | Auto | Change every setting as every role, with good and bad values | Only allowed changes are saved |
 | TEST-058 | TASK-021 | Data | Add a holiday that covers marked days | The app asks first and keeps the marks |
 | TEST-202 | TASK-021 | Print | Send a short and a very long 80mm picture to a stand-in 80mm printer, then to one set to A4, then print an A4 page | The picture goes out 72 mm wide with no dot lost and no grey, the A4 printer is refused with a plain message, and the A4 page is unchanged |
+| TEST-230 | TASK-021 | Data | Make a report from clean logs with a printer called `Brother_HL_L2321D_series_USB_Printer`, a student address of only `12`, and a user called `Staff`. Then put one private detail of each kind in a log, and phone numbers written with dots, slashes, spaced dashes and Hindi digits | The first gives a report, with "name left out" for that printer. Each of the others stops the report |
+| TEST-231 | TASK-021 | Data | Read the classes and the subjects twice, save a change from the first copy, then save another change to the same row from the second | The second save is refused with "Someone else changed this. Reload and try again." and saves nothing |
+| TEST-228 | TASK-021 | Data | Rename and remove sections and subjects that are unused, in use, used only in a closed year, linked to a teacher, or whose only student has left. Then add a hidden subject again, first as the other kind and then as the same kind | Only what DEC-45 allows happens, old results keep their subject, the other kind is refused with the message in DEC-51, the hidden subject comes back as the same kind, and each change has a history row |
 | TEST-059 | TASK-022 | Auto | Make monthly due dates on day 31 for a full year | Every month has one correct date, including February |
 | TEST-060 | TASK-022 | Data | Copy last year's amounts, then change one class | Only that class changes |
 | TEST-061 | TASK-023 | Windows | Complete the wizard with only the defaults | The school, classes and fee amounts are saved, and Home opens |
@@ -210,7 +218,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-063 | TASK-023 | Windows | Look at step 5 | The Recovery Key warning and the Windows password reminder are shown |
 | TEST-212 | TASK-023 | Auto | Check the Product Owner's test licence key with the app's real public key, for "School Manager Test School" and for another name | Only the right name is accepted |
 | TEST-213 | TASK-023 | Data | With no licence key, do every action built so far as the Principal | Only the ones RULE-16 allows work. The others give the exact message and save nothing |
-| TEST-064 | TASK-024 | Data | Admit twins with the same phone and birth date | A warning is returned, and saving is still allowed |
+| TEST-064 | TASK-024 | Data | Admit a child with the same parent's phone and first name as another. Then admit twins with the same phone and birth date, but different first names | The first gives a warning, and saving is still allowed. The twins give no duplicate warning, but are suggested as brother and sister |
 | TEST-065 | TASK-024 | Data | Use the same SRN/APAAR ID twice | Refused with a plain message |
 | TEST-066 | TASK-024 | Auto | Compare Hindi names typed in two Unicode forms | They match |
 | TEST-067 | TASK-025 | Data | Join in August with "from joining month", then "full year" | 8 months and 12 months of fees for an April school |
@@ -229,6 +237,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-079 | TASK-028 | Auto | Override that skips a month, fills the fine early, or goes above a head | All refused |
 | TEST-080 | TASK-029 | Windows | Enter percentages that total 95 | Save is off and the message shows 95% |
 | TEST-081 | TASK-029 | Auto | Change the mode as every role | Only the principal succeeds |
+| TEST-222 | TASK-030 | Data | Save a record dated one year ahead, set the clock back and collect a fee. Then confirm the date as an accountant, and as the principal. Collect again, then set the clock back one more day | Refused, refused, and confirmed with a history row. The next payment is saved. The last change of the clock is noticed again |
 | TEST-082 | TASK-030 | Data | Send the same request twice | One receipt, and the same number comes back |
 | TEST-083 | TASK-030 | Data | Stop at each step of the save | Nothing is half saved and no number is lost |
 | TEST-084 | TASK-030 | Data | Change the fees after the preview, then save | Refused with "This student's fees have changed" |
@@ -260,6 +269,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-109 | TASK-039 | Data | Add cash entries to a closed day | Refused until the principal reopens it |
 | TEST-110 | TASK-040 | Auto | Ask for a profile as each role | Fee details are missing for roles without access |
 | TEST-111 | TASK-040 | Data | Two people save the same student | The second sees "Someone else changed this" |
+| TEST-233 | TASK-041 | Data | Type a phone as `00` and 9 digits, and add a document whose file name has extra spaces and an invisible character | The phone is refused, and the file name is saved clean |
 | TEST-112 | TASK-041 | Windows | Admit with only the required fields | Saved with the right fees |
 | TEST-113 | TASK-041 | Windows | Admit a possible duplicate | The warning shows, and Continue anyway works |
 | TEST-114 | TASK-042 | Data | Import 200 rows with 12 known mistakes | 188 ready, and the 12 have the right reasons |
@@ -282,10 +292,14 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-129 | TASK-049 | Data | Fill the sample school, force errors, make a report, and search it for every sample name and phone | None are found |
 | TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there, and a backup was made first |
 | TEST-131 | TASK-050 | Windows | Uninstall with the default answers, then install again | All data is still there |
-| TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee and make a backup. Sign back in as the first user | Both users can start, save, back up and write logs, and the second user is asked for the password only once |
+| TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee, make a backup and change a printer setting that the first user saved. Sign back in as the first user | Both users can start, save, back up, change printer settings and write logs, and the second user is asked for the password only once |
 | TEST-214 | TASK-051 | Manual | The Product Owner makes a licence key for their own school with their private key, and enters it in the installed app. Then they change one letter of the school name | The key unlocks the app. The app warns before the name is changed |
 | TEST-132 | TASK-051 | Windows | Run the made-up month from start to finish | The daily books, reports and student balances all agree |
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
+| TEST-192 | TASK-051 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
+| TEST-216 | TASK-051 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
+| TEST-221 | TASK-051 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged or renamed | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
+| TEST-232 | TASK-051 | Windows | With a made-up school, do the 8 steps for a real PC in the Handoff Report of PR 27: start and first login, start switches, a PC with no school, the idle lock, another user, the reset code with printing, another Windows user, and a search of the logs | Each step works as the report says, and no password, PIN or code is found |
 | TEST-020 | TASK-051 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
 | TEST-023 | TASK-051 | Manual | Force-stop the virtual machine 3 times during "Keep saving", writing down the last receipt number each time, then press "Check after restart" before "Keep saving" after each restart | Good data every time, with no half receipt and at least as many receipts as the number written down |
 | TEST-025 | TASK-051 | Windows | Run every check on the Windows 11 PC | All checks pass, including the HP LaserJet 1005 |
@@ -383,6 +397,9 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] I made a licence key for my school, and it unlocked the app.
 - [ ] My private key file is on two USB sticks in two different places, and nowhere online.
 - [ ] I set up a new school in under 10 minutes.
+- [ ] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar (TEST-192).
+- [ ] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216).
+- [ ] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221).
 - [ ] I printed the two codes and put them somewhere safe.
 - [ ] I admitted a student and saw the right fees.
 - [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched.

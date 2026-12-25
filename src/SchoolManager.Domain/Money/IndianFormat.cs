@@ -39,6 +39,18 @@ public static class IndianFormat
         return text.ToString();
     }
 
+    /// <summary>A recent moment, without the year: 24 Dec, 1:00 PM.</summary>
+    public static string DayAndTime(DateTime local) =>
+        $"{local.ToString("d MMM", CultureInfo.InvariantCulture)}, {Time(TimeOnly.FromDateTime(local))}";
+
+    /// <summary>A count in Indian grouping: 1,20,000.</summary>
+    public static string Count(long count)
+    {
+        var text = new StringBuilder(count < 0 ? "-" : string.Empty);
+        AppendGrouped(text, Int128.Abs(count).ToString(CultureInfo.InvariantCulture));
+        return text.ToString();
+    }
+
     /// <summary>
     /// Reads a whole-rupee box: digits and commas, with an optional ₹ in front. Returns false for
     /// anything else, including a comma in the wrong place, and the screen then shows

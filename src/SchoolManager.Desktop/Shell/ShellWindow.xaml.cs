@@ -1,8 +1,444 @@
+using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI46_About;
+using SchoolManager.Desktop.Screens.UI47_Problem;
+using SchoolManager.Desktop.Theme;
 
 namespace SchoolManager.Desktop.Shell;
 
+/// <summary>What the frame needs from the app.</summary>
+/// <param name="Backups">Null when there is no data to back up.</param>
+public sealed record ShellServices(
+    CurrentUser User, ThemeService Themes, IUserChoices Choices, BackupRunner? Backups, Action<Exception> Log)
+{
+    /// <summary>Makes the content of a page. Without it, a page only says that it is not built yet.</summary>
+    public Func<PageId, FrameworkElement?>? Pages { get; init; }
+
+    /// <summary>For "Save problem report". Without it the button is off.</summary>
+    public ProblemReport? Report { get; init; }
+}
+
+/// <summary>The frame around every screen (UI_GUIDE.md section 2).</summary>
 public partial class ShellWindow : Window
 {
-    public ShellWindow() => InitializeComponent();
+    private const double NarrowBelow = 1200;
+
+    // WM_NCLBUTTONDOWN
+    private const int TitleBarPressed = 0x00A1;
+
+    // The message for a backup that cannot be written (ARCHITECTURE.md section 6).
+    private const string BackupFailed =
+        "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.";
+
+    private static readonly TimeSpan BackupEvery = TimeSpan.FromMinutes(3);
+
+    private readonly ShellServices _services;
+    private readonly DispatcherTimer _timer = new() { Interval = BackupEvery };
+    private UserChoices _choices;
+    private (bool Folded, PageId Current)? _railShows;
+    private bool _backupFailed;
+    private string? _warning;
+    private bool _closing;
+    private bool _closeNow;
+    private IPageFooter? _footerPage;
+
+    public ShellWindow(ShellServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        _services = services;
+        _choices = services.Choices.Read(services.User.Id);
+        InitializeComponent();
+
+        Bar.UserName.Text = services.User.Name;
+        Bar.MenuButton.Click += (_, _) => PressMenu();
+        Bar.AboutButton.Click += (_, _) =>
+        {
+            CloseMenu();
+            Go(PageId.About);
+        };
+        Bar.ThemeButton.Click += (_, _) => SwitchTheme();
+        Bar.MinimiseButton.Click += (_, _) => WindowState = WindowState.Minimized;
+        Bar.MaximiseButton.Click += (_, _) =>
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        Bar.CloseButton.Click += (_, _) => Close();
+        StateChanged += (_, _) => Bar.MaximiseIcon.SetResourceReference(
+            System.Windows.Shapes.Path.DataProperty,
+            WindowState == WindowState.Maximized ? "IconRestore" : "IconMaximise");
+
+        Rail.Chosen += (_, page) => Go(page);
+        Menu.Chosen += (_, page) =>
+        {
+            CloseMenu();
+            Go(page);
+        };
+        Rail.LockAsked += (_, _) => LockAsked?.Invoke(this, EventArgs.Empty);
+        Menu.LockAsked += (_, _) =>
+        {
+            CloseMenu();
+            LockAsked?.Invoke(this, EventArgs.Empty);
+        };
+        Outside.MouseDown += (_, _) => CloseMenu();
+        PreviewMouseDown += OnAnyMouseDown;
+        PreviewKeyDown += OnAnyKey;
+        Root.SizeChanged += (_, _) => Arrange();
+        _timer.Tick += async (_, _) => await BackUpAsync(BackupMoment.WhileOpen);
+
+        ApplyTheme();
+        Show(PageId.Home);
+    }
+
+    /// <summary>The user pressed Lock / Out.</summary>
+    public event EventHandler? LockAsked;
+
+    public PageId Current { get; private set; }
+
+    /// <summary>True if something on the page would be lost.</summary>
+    public bool HoldsUnsavedWork => Page.Content is DependencyObject page && HasUnsaved(page);
+
+    /// <summary>True once the window has begun to close.</summary>
+    public bool IsClosingDown => _closing;
+
+    /// <summary>For "Log in as someone else": closes without a question and without ending the app.</summary>
+    public void CloseForSwitch()
+    {
+        _timer.Stop();
+        _closeNow = true;
+        Close();
+    }
+
+    public bool IsMenuOpen => Over.Visibility == Visibility.Visible;
+
+    private bool Narrow => (Root.ActualWidth > 0 ? Root.ActualWidth : Width) < NarrowBelow;
+
+    /// <summary>Asks first if the page holds unsaved work (DEC-38). False if the user stays.</summary>
+    public Func<bool> AskToLeave { get; set; } = null!;
+
+    public bool Go(PageId page)
+    {
+        if (!MayLeave())
+        {
+            return false;
+        }
+
+        Show(page);
+        return true;
+    }
+
+    /// <summary>UI-47, in place of the page.</summary>
+    public void ShowProblem(string number)
+    {
+        CloseMenu();
+        Wait.Visibility = Visibility.Collapsed;
+        var failed = Current;
+        ShowFooter(null);
+        Page.Content = new ProblemView(number, () => Show(failed), () => Show(PageId.Home), _services.Report);
+    }
+
+    /// <summary>Called once the window is up: the first backup, and then every few minutes.</summary>
+    public async Task StartBackupsAsync()
+    {
+        _timer.Start();
+        await BackUpAsync(BackupMoment.Start);
+    }
+
+    /// <summary>
+    /// A problem found while the app is open, such as by the weekly check. It stays until the app
+    /// is closed.
+    /// </summary>
+    public void Warn(string message, int? code = null)
+    {
+        _warning = message;
+        _services.Log(new DataWarning(code));
+        ShowNotice();
+    }
+
+    // The red message over the page. A warning about the data comes before one about backups.
+    private void ShowNotice() =>
+        Notice.Text = _warning ?? (Current == PageId.Home && _backupFailed ? BackupFailed : string.Empty);
+
+    // Windows itself takes clicks on the empty part of the title bar, so they are heard here (DEC-21).
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(
+            (IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled) =>
+            {
+                if (message == TitleBarPressed)
+                {
+                    CloseMenu();
+                }
+
+                return IntPtr.Zero;
+            });
+    }
+
+    protected override async void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+
+        if (e.Cancel || _closeNow)
+        {
+            return;
+        }
+
+        if (_closing || !MayLeave())
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (_services.Backups is not { } backups)
+        {
+            return;
+        }
+
+        // Closing waits for a backup that is due, then goes on, whether it worked or not (DEC-39).
+        e.Cancel = true;
+        _closing = true;
+        _timer.Stop();
+        CloseMenu();
+
+        // Nothing can be typed from here on: the window will not ask about unsaved work again.
+        Root.IsEnabled = false;
+
+        try
+        {
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            var made = await backups.BackUpIfDueAsync(BackupMoment.Closing, () => Wait.Visibility = Visibility.Visible);
+
+            if (!made.IsSuccess)
+            {
+                _services.Log(new BackupNotMade(made.Error!));
+            }
+        }
+        catch (Exception error)
+        {
+            _services.Log(error);
+        }
+        finally
+        {
+            _closeNow = true;
+            Close();
+        }
+    }
+
+    private bool MayLeave() =>
+        Page.Content is not DependencyObject page || !HasUnsaved(page) || (AskToLeave ?? AskWithBox)();
+
+    private static bool HasUnsaved(DependencyObject page) => UnsavedWork.In(page);
+
+    private bool AskWithBox() => ConfirmBox.LeaveWithoutSaving(this);
+
+    private void Show(PageId page)
+    {
+        // Set first, so that "Try again" after a failure comes back to this page.
+        Current = page;
+        var item = page == PageId.About
+            ? Navigation.About
+            : Navigation.For(_services.User.Role).FirstOrDefault(i => i.Page == page);
+
+        if (item is null)
+        {
+            Current = PageId.Home;
+            item = Navigation.For(_services.User.Role)[0];
+        }
+
+        PageName.Text = item.Title;
+        ShowNotice();
+        Arrange();
+        Page.Content = null;
+        Page.Content = Current == PageId.About && _services.Report is { } report
+            ? new AboutView(report)
+            : _services.Pages?.Invoke(Current) ?? NotBuilt();
+        ShowFooter(Page.Content as IPageFooter);
+        PageScroll.ScrollToTop();
+    }
+
+    // The page's main button, in the footer.
+    private void ShowFooter(IPageFooter? page)
+    {
+        if (_footerPage is not null)
+        {
+            _footerPage.MainButtonChanged -= OnMainButtonChanged;
+        }
+
+        _footerPage = page;
+
+        if (_footerPage is not null)
+        {
+            _footerPage.MainButtonChanged += OnMainButtonChanged;
+        }
+
+        Footer.Content = _footerPage?.MainButton;
+    }
+
+    private void OnMainButtonChanged(object? sender, EventArgs e) => Footer.Content = _footerPage?.MainButton;
+
+    private static FrameworkElement NotBuilt()
+    {
+        var text = new TextBlock { Text = "This page is not built yet.", Margin = new Thickness(0, 8, 0, 0) };
+        text.SetResourceReference(StyleProperty, "Body");
+        return text;
+    }
+
+    private void Arrange()
+    {
+        var wanted = (Narrow || _choices.SidebarFolded, Current);
+
+        // Only on a real change, so that resizing does not take the cursor out of the menu.
+        if (_railShows != wanted)
+        {
+            _railShows = wanted;
+            Rail.Show(Navigation.For(_services.User.Role), wanted.Item1, Current);
+        }
+
+        if (!Narrow)
+        {
+            CloseMenu();
+        }
+    }
+
+    private void PressMenu()
+    {
+        if (IsMenuOpen)
+        {
+            CloseMenu();
+        }
+        else if (Narrow)
+        {
+            Menu.Show(Navigation.For(_services.User.Role), folded: false, Current);
+            Over.Visibility = Visibility.Visible;
+            Over.UpdateLayout();
+            Menu.TakeCursor();
+        }
+        else
+        {
+            Choose(_choices with { SidebarFolded = !_choices.SidebarFolded });
+            Arrange();
+        }
+    }
+
+    private void CloseMenu()
+    {
+        if (!IsMenuOpen)
+        {
+            return;
+        }
+
+        Over.Visibility = Visibility.Collapsed;
+        Bar.MenuButton.Focus();
+    }
+
+    // A click in the top bar is outside the menu too. The menu button closes it by itself.
+    private void OnAnyMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (IsMenuOpen && e.OriginalSource is Visual from && !Menu.IsAncestorOf(from)
+            && from != Bar.MenuButton && !Bar.MenuButton.IsAncestorOf(from))
+        {
+            CloseMenu();
+        }
+    }
+
+    private void OnAnyKey(object sender, KeyEventArgs e) => e.Handled |= Shortcut(e.Key, Keyboard.Modifiers);
+
+    /// <summary>The keys that work anywhere in the window (UI_GUIDE.md section 8).</summary>
+    /// <returns>True if the key did something.</returns>
+    public bool Shortcut(Key key, ModifierKeys modifiers)
+    {
+        if (key == Key.Escape && IsMenuOpen)
+        {
+            CloseMenu();
+        }
+        else if (key == Key.L && modifiers == ModifierKeys.Control)
+        {
+            CloseMenu();
+            LockAsked?.Invoke(this, EventArgs.Empty);
+        }
+        else if (key == Key.S && modifiers == ModifierKeys.Control && !IsMenuOpen
+            && Footer.Content is Button { IsEnabled: true } main)
+        {
+            // Ctrl+S is the main button, when it is on.
+            main.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private void SwitchTheme()
+    {
+        Choose(_choices with { Dark = !_choices.Dark });
+        ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        _services.Themes.Apply(_choices.Dark ? AppTheme.Dark : AppTheme.Light);
+        Bar.ThemeButton.Content = _choices.Dark ? "Light" : "Dark";
+    }
+
+    private void Choose(UserChoices choices)
+    {
+        _choices = choices;
+        var saved = _services.Choices.Save(_services.User.Id, choices);
+
+        if (!saved.IsSuccess && _warning is null)
+        {
+            Notice.Text = saved.Error!.Message;
+        }
+    }
+
+    private async Task BackUpAsync(BackupMoment moment)
+    {
+        if (_services.Backups is not { } backups || _closing)
+        {
+            return;
+        }
+
+        var made = await backups.BackUpIfDueAsync(moment);
+        var status = await backups.StatusAsync();
+
+        if (!made.IsSuccess)
+        {
+            _services.Log(new BackupNotMade(made.Error!));
+        }
+
+        // If the data is too busy to be read, what was shown last is still the best answer (BUG-081).
+        if (status is not null)
+        {
+            ShowBackups(status);
+        }
+    }
+
+    /// <summary>The top bar, and on Home the red message that stays until a backup works.</summary>
+    public void ShowBackups(BackupStatus? status)
+    {
+        Bar.ShowBackups(status);
+        _backupFailed = status is { Failed: true };
+        ShowNotice();
+    }
+}
+
+/// <summary>A backup that could not be written, for the log. Only the error number goes there.</summary>
+public sealed class BackupNotMade(AppError error) : Exception("A backup was not made."), ILogNote
+{
+    public string Note => error.Code is { } code ? $"code {code}" : string.Empty;
+}
+
+/// <summary>A problem with the data found while the app was open, for the log.</summary>
+public sealed class DataWarning(int? code) : Exception("The data check failed."), ILogNote
+{
+    public string Note => code is null ? string.Empty : $"code {code}";
 }

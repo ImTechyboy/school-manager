@@ -1,0 +1,26 @@
+<UserControl x:Class="SchoolManager.Desktop.Screens.UI46_About.ReportPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+             IsTabStop="False">
+    <StackPanel Margin="0,16,0,0">
+        <TextBlock x:Name="Wait" Style="{DynamicResource Body}" Text="Making the report. Please wait."
+                   Visibility="Collapsed" />
+        <common:MessageBar x:Name="Message" />
+        <StackPanel x:Name="Ready" Visibility="Collapsed">
+            <TextBlock Style="{DynamicResource Body}" TextWrapping="Wrap"
+                       Text="The report will hold these files. Nothing is sent anywhere." />
+            <ItemsControl x:Name="Files" Margin="0,8,0,0" IsTabStop="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,8">
+                            <TextBlock Style="{DynamicResource Body}" Text="{Binding Holds}" TextWrapping="Wrap" />
+                            <TextBlock Style="{DynamicResource Label}" Text="{Binding File}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="Save" Style="{DynamicResource MainButton}" Content="Save report" HorizontalAlignment="Left" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

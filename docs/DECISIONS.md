@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-37 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-51 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -422,8 +422,151 @@ Decided by the Product Owner, 24 December 2026.
 - **BUG-056, 058, 060, 062 and 064** are all fixed in TASK-012 before it is merged, as the QA Tester describes on PR 18.
 - **Backup page (TASK-047):** after a failed restore, it opens the file again before another try. "Back up now" first checks that a backup folder is set.
 - **Principal's approval box (TASK-015):** only a principal can approve. TASK-017 supplies the real password check, and wrong tries there count with the login's wrong tries (RULE-40).
-- **Lists (TASK-015):** the small new words are accepted. In this version, sorting needs the mouse, and Windows can shut down without asking about unsaved work.
+- **Lists (TASK-015):** the small new words are accepted. Windows can shut down without asking about unsaved work. (Sorting by keyboard was left out here. DEC-38 corrects that.)
 - There are now 219 tests.
+
+### DEC-38: Small items left from TASK-012 and TASK-015
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 17 and PR 18.
+- **BUG-066 (TASK-012):** the two missing backup tests go in TASK-013.
+- **BUG-059, 061, 063 and 065 (TASK-015):** these four small bugs go in TASK-016. They do not hold up PR 17.
+- **Sorting by keyboard:** DEC-37 left this out, which was a mistake. UI_GUIDE.md section 12 says every screen works with the keyboard alone. The headings are one Tab stop before the rows. Left and Right move between them, and Enter or Space sorts. TASK-016 builds it.
+- **Changing page** with unsaved work in a drawer asks first, in TASK-016.
+- **Approval box:** TASK-017 also proves that a switched-off principal is refused.
+- There are now 220 tests.
+
+### DEC-39: Merging safely, daily backups and a wrong clock
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 17 and the Coder on PR 19 (TASK-013).
+- **Merging two pull requests:** each can be green alone and still break `main` together (BUG-067). A QA PASS counts only for the version of `main` it was tested with. If another pull request was merged after that, the Coder takes the new `main` into the branch and waits for green checks before the merge. Changes only in `docs/` do not count, except ARCHITECTURE.md and BUSINESS_RULES.md, because tests read them.
+- **Daily backups:** the choices in PR 19 are accepted. Only daily backups are removed. The app keeps the newest one from each of the last 14 days that have one, and from each of the last 12 such months. The other kinds stay until the school deletes them.
+- **While the app is open:** backups run in the background, one at a time. When the app closes and a backup is due, it says "Making today's backup. Please wait." If that backup fails, the app still closes, and the next start shows the red message. TASK-016 builds this.
+- **Wrong clock (RULE-23):** the action that saves a payment checks the clock again, not only the start of the app. If the principal confirms that the date is right, a history row is saved, and only records saved after that row are compared from then on. Otherwise, one day with a wrong future date would stop fee collection for years.
+- Confirming counts as changing a setting marked P, so only the principal can do it. TASK-030 builds the check and the confirmation, and TASK-032 shows them.
+- PR 19 needs no code change for these. There are now 222 tests.
+
+### DEC-40: Small items left from TASK-013, and TASK-016 in two parts
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 19.
+- **BUG-069:** the four missing start-up tests go in TASK-016.
+- **BUG-071:** the start report gets separate results for missing data, damaged data and any other data problem. A restore before login is offered only for the first two (DEC-36). Busy data or a read-only disk never offers it. TASK-016 builds this, and TASK-047 uses it.
+- **TASK-016 is done in two pull requests,** because it now holds six small bugs as well as the main window. Part 1 is the six bugs and sorting by keyboard. Part 2 is the window itself, and starts after part 1 is merged. The QA Tester checks each part, and the ticket is Done after part 2.
+- There are now 223 tests.
+
+### DEC-41: When the data cannot be unlocked at the start
+25 December 2026. Decided by the Senior Developer, answering the QA Tester on PR 20 (BUG-070).
+- **The problem:** damage to the first page of `school.db` looks exactly like a wrong key. Both say "This data could not be unlocked." The app must not offer a restore at once, because the data may be healthy and only this PC's saved key wrong. An older backup would then replace good, newer data.
+- **The decision:** yes, this can lead to a restore, but only after asking for the backup password or Recovery Key.
+  1. If the answer is wrong, the app says so and asks again. No restore is offered.
+  2. If it is right and the data opens, the data was healthy. The app saves a new key copy for this Windows user and goes on to login.
+  3. If it is right and the data still does not open, the data is damaged. The damaged message is shown, with **Restore a backup**.
+  4. If both `password.json` and `recovery.json` are missing or damaged, the answer cannot be checked. The restore is then offered too. It needs the password or Recovery Key of the backup itself.
+- In every case the old file is kept.
+- **A gap closed:** no ticket built the box where a new Windows user on the same PC enters the backup password. It is the same box.
+- **Who builds it:** TASK-016 part 2 adds a separate start result, `DataNotUnlocked`. TASK-017 builds the box. TASK-047 adds the restore. PR 20 does not wait for this.
+- There are now 224 tests.
+
+### DEC-42: Three checks on a real PC move to TASK-051, and test switches are removed
+25 December 2026. Asked by the Product Owner, and decided by the Senior Developer after the QA Tester's verdict on PR 21 (TASK-016 part 2).
+- **These wait until TASK-051:** TEST-192 (the window at 1366x768 with 125% scaling), TEST-216 (one running copy, also with a second Windows user) and TEST-221 (closing while a backup is due). TASK-016 can pass QA and be Done without them.
+- **Why:** they need a person at a real Windows PC. TEST-221 also needs a school's data, and the app cannot make that until the setup wizard (TASK-023) exists. The layout, the backup runner and the start-up order already have automatic checks.
+- **The Stage 1 gate cannot pass without them.** None may stay NOT TESTED.
+- **Try them early:** right after TASK-023, on any Windows PC. A fault in the lock or the closing backup is cheaper to fix then.
+- **`--role` and `--fail-page`:** TASK-017 removes both from the app. `--role Principal` would otherwise be a way around the login. A switch that picks a role, a user or a page may never be in the app again. Screen checks belong in `tools/Gallery`.
+- **This does not make PR 21 pass.** BUG-073 and BUG-075 must be fixed first. The seven small bugs (BUG-077, 079, 081, 083, 085, 087 and 089) are fixed in the same pull request, because they are in the same files.
+- **Accepted from PR 21:** Reports is shown to every role that may export something, "Last backup: none yet", and buttons that are switched off until their ticket is built.
+- There are now 225 tests.
+
+### DEC-43: BUG-091, and TASK-017 in two parts
+25 December 2026. Decided by the Senior Developer after TASK-016 was merged (PR 21).
+- **BUG-091:** if this Windows user may not read the data folder, the app wrongly says that a restore did not finish. TASK-017 fixes it, because it works on the same start results.
+- **TASK-017 is done in two pull requests,** like TASK-016. Part 1 is BUG-091 and the rules behind the login, with no screens. Part 2 is the screens, and removing `--role` and `--fail-page`. It starts after part 1 is merged. The ticket is Done after part 2.
+- **A test school for testers:** after TASK-017 nobody can open the app without a real user, and the setup wizard (TASK-023) comes later. So part 1 also makes `tools/TestSchool`, a small separate program. It creates a made-up school with one user for each role. It never touches data that is already there, and it is never given to schools.
+- **On a PC with no school yet,** the app shows "School Manager is not set up on this PC yet." until TASK-023 replaces that with the wizard.
+- **TASK-020 and TASK-049 can run at the same time as TASK-017.** Their listed files do not overlap. TASK-049 also switches on **Save problem report** on the problem screen, which TASK-016 left off.
+- There are now 227 tests.
+
+### DEC-44: How to open the About page
+25 December 2026. Decided by the Senior Developer, answering the Coder of TASK-049. The Product Owner can still change it.
+- **The problem:** UI-46 (About and problem report) is for everyone, but it was listed only inside Settings, which most roles cannot open.
+- **The decision:** a small info button in the top bar, just left of the theme button. Every role sees it, and it opens the About page like any other page. Its name and hover text are "About and problem report". It can be reached with Tab.
+- About is no longer a section of Settings, so there is one way to open it. The menu does not change.
+- TASK-049 builds the button. There are still 227 tests. A Gallery check proves that every role can open it.
+
+### DEC-45: Correcting and removing sections and subjects
+Decided by the Senior Developer, 25 December 2026, after the Coder's question on TASK-020. A typing mistake must not stay forever.
+
+- **Rename:** the principal can correct the name of a section, and the name and Hindi name of a subject, at any time. Records point to the section or subject, not to its name, so the new name also shows in older records. A name that is already used is refused, also when only the capitals differ.
+- **Remove a section:** only if nobody was ever in it, no attendance was marked for it, and no teacher is linked to it. A student who has left still counts. Otherwise the app refuses and says why.
+- **Remove a subject:**
+  - Studied by a class, or linked to a teacher, in a school year that is not closed: refused. The message says to untick it for those classes, or take it off the teacher, first.
+  - Used only in closed years: hidden (`is_active` = 0). It stays in the old results, but is not offered any more.
+  - Never used: deleted.
+- Adding a subject with the name of a hidden one brings the hidden one back.
+- Main or activity is not changed afterwards. A subject added as the wrong kind is removed and added again.
+- Every rename, removal, hiding and return writes a history row with the old and new value.
+- TASK-021 builds this, with TEST-228. TASK-020 (PR 23) does not wait for it and does not change.
+- The Coder's readings in PR 23 are accepted: a stream can be chosen for any class; schools cannot add streams in the first version; each class and stream has its own list of subjects; "has students" means a student who has not left, in a year that is not closed; an admin sees one line instead of the classes and subjects.
+
+### DEC-46: Notes from the reviews of TASK-017, TASK-020 and TASK-049
+Decided by the Senior Developer, 25 December 2026, from the QA verdicts on PR 22, PR 23 and PR 24.
+
+- **BUG-078, BUG-080, BUG-082 and BUG-084 (problem report)** are fixed in TASK-021, with the fixes and the test in the QA verdict on PR 22. TASK-021 now has two pull requests:
+  - Part 1 is only these four fixes. It does not need TASK-020, so it can start at once.
+  - Part 2 is the rest of the ticket, after TASK-020 is merged.
+- **BUG-078, more exactly:**
+  - Private values of only 1 to 4 digits are not looked for.
+  - A printer whose name fails the scan is written as "name left out".
+  - `tables.txt` and `backups.txt` hold only the app's own words, numbers and dates, so names are not looked for there. Everything else is still looked for.
+  - A one-word name that is also a word in a log still stops the report. Refusing a clean report is safer than letting a name out.
+- **The scan also looks for** a staff member's UAN, ESI number and bank IFSC. Tests also prove that a failed save leaves no half file, and that the licence line is right with and without a valid key.
+- **BUG-105 (main button in the footer)** is built in TASK-020. A page gives its main button to the window through `IPageFooter`. The window shows it in the footer and presses it on Ctrl+S. Every later page uses the same way, and never makes its own footer.
+- **Approving with a password someone else gave:** the approval box refuses a principal who must still choose their own password. The message is "Log in and choose your own password first, then approve." It does not count as a wrong try. So an admin who reset a principal's password cannot approve money with it in the box. This goes in TASK-017 part 2, so PR 24 does not change for it.
+- There are now 230 tests, with TEST-229 (TASK-017) and TEST-230 (TASK-021).
+
+### DEC-47: Small notes from PR 23 and PR 24
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester. Neither pull request changes for these.
+
+- **BUG-111 and BUG-113** (rare mix-ups on the Classes and Subjects pages when the data is busy) go in TASK-021 part 2, with the fixes and tests in the last QA verdict on PR 23. That part changes the same pages.
+- **Two people editing:** the rule in SCHEMA.md section 2 stays, also for pages that save a whole list at once. The page remembers the `row_version` of each row it read. If one changed row has a newer version, nothing is saved and "Someone else changed this. Reload and try again." shows. Only one copy of the app runs today, but sharing over a network is planned for later. TASK-021 part 2 adds this to `ClassStore`, with TEST-231.
+- **A key file that Windows does not allow the app to read:** its message also says to ask the computer person to check the permission, in the same words as the message for the data file. TASK-017 part 2 adds this.
+- There are now 231 tests.
+
+### DEC-48: Notes from PR 25
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester. PR 25 does not change for these.
+
+- **BUG-115** (one missing test for the problem report) and **BUG-117** (the keyboard loses its place after a report is made) go in TASK-021 part 2, with the test and the fix in the QA verdict on PR 25.
+- The general rule from BUG-117, for every page: when the app switches off the button that has the keyboard, it puts the keyboard on the next sensible box or button when the work ends.
+- There are still 231 tests.
+
+### DEC-49: Holidays, and the other choices in PR 28
+Decided by the Senior Developer, 25 December 2026, answering the Coder on TASK-021 part 2.
+
+- **Holidays:** an admin can add, change and remove them, like the principal. BUSINESS_RULES.md section 12 already lets an admin set the weekly days off, and an admin runs attendance (N-18). Holidays were missing from that section by mistake. The question about days that are already marked, and the history row, are the same for both roles. This changes PR 28, and TEST-057 covers it.
+- **Paper for 80mm receipts:** paper of 71.5 to 85 mm with at least 71.9 mm that can be printed is accepted, because some printers call 80mm paper 72 mm. The real printer is tested in TASK-079.
+- **Rename and Remove** save at once, and ask for Save first if the page has unsaved ticks. Accepted.
+- **No "someone else changed this" check** for single settings, or for the one save right after a list could not be read again. Accepted for the first version, because only one copy of the app can run. It must be looked at again before the app is shared over a network.
+- Leaving holidays out of the attendance percentage belongs to the attendance tickets.
+- There are still 231 tests.
+
+### DEC-50: Notes from PR 26 and PR 27
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester and the Coders on TASK-024 and TASK-017 part 2.
+
+- **Main contact:** must have a phone number, when a student is admitted and after every edit. Otherwise saving is refused with "The main contact needs a phone number." Fee reminders and the unpaid list use this phone.
+- **TEST-064 is corrected.** It did not agree with RULE-36, which warns about a shared phone only when the first name is also the same. Twins with different first names are not duplicates. The app suggests them as brother and sister instead.
+- **Typed phone numbers:** dashes, dots and brackets are removed too, and 91 in front of 10 digits is removed even without the plus. Staff often paste numbers like this. The result must still be exactly 10 digits. RULE-36 now says so.
+- The three points above change PR 26. The Coder's other readings there are accepted, with the limits from BUG-090 and BUG-092.
+- **Locking while a Windows file or print box is open** is accepted. The app cannot see typing in those boxes. Nothing is lost, and the login or PIN brings the work back.
+- **The login on a real PC:** TASK-017 can be Done without it. The 8 steps are TEST-232, in TASK-051, and may not stay NOT TESTED there. They should be tried soon after PR 27 is merged, with a made-up school from `tools/TestSchool`. The Senior Developer prepares a test copy for the Product Owner.
+- The other choices in PR 27 are accepted: one password box with **Show**, only the school name on the login card for now, and the new words.
+- There are now 232 tests.
+
+### DEC-51: Notes from the reviews of PR 26 and PR 28
+25 December 2026. Asked by the Product Owner, and decided by the Senior Developer.
+
+- **A hidden subject added again as the other kind** (main or activity) is refused, and nothing is saved. The message is "Dance was used before as a main subject. Add it as a main subject, or use another name." (or "as an activity" both times, the other way round). Changing the kind would change old results, because main subjects count in the average and activities do not.
+  - This makes DEC-45 exact: a wrong kind is put right by removing and adding again only if the subject was never used.
+  - The Coder adds it to PR 28, and TEST-228 covers it.
+- **`pc.json` and a second Windows user:** the installer gives every Windows user the right to change files in the `SchoolManager` folder itself, and everything inside inherits it, `pc.json` included. The app replaces `pc.json` by writing a new file beside it, so the right on the file alone would not be enough. TASK-050 builds this, and TEST-197 now changes a printer setting as the second user.
+- **Phone numbers:** the 10 digits left after cleaning may not start with 0. A number typed with two zeros in front was accepted with a digit missing. **File names of added documents** are cleaned as in RULE-44. TASK-041 does both, with TEST-233, before the first screen where they are typed.
+- There are now 233 tests.
 
 ## Fee rules requested in the Batch 2 review
 

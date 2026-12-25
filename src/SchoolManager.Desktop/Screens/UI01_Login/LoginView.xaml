@@ -1,0 +1,20 @@
+<UserControl x:Class="SchoolManager.Desktop.Screens.UI01_Login.LoginView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+             xmlns:login="clr-namespace:SchoolManager.Desktop.Screens.UI01_Login"
+             Focusable="False">
+    <StackPanel>
+        <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,12" />
+        <common:FieldLabel Label="Username" Margin="0,0,0,12">
+            <TextBox x:Name="Username" Style="{DynamicResource InputBox}" />
+        </common:FieldLabel>
+        <common:FieldLabel Label="Password">
+            <login:SecretField x:Name="Password" Label="Password" />
+        </common:FieldLabel>
+        <Button x:Name="LogIn" Style="{DynamicResource MainButton}" Content="Log in" IsDefault="True"
+                Margin="0,24,0,0" Click="OnLogIn" />
+        <Button x:Name="Forgot" Style="{DynamicResource QuietButton}" Content="Forgot password?" Margin="0,12,0,0"
+                HorizontalAlignment="Center" />
+    </StackPanel>
+</UserControl>

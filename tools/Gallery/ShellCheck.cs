@@ -1,0 +1,533 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SchoolManager.Application.Reports;
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI46_About;
+using SchoolManager.Desktop.Screens.UI47_Problem;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>The checks of TASK-016: the main window, its menu and the problem screen.</summary>
+internal static class ShellCheck
+{
+    private static readonly string[] Always = ["Lock / Out"];
+
+    // TEST-047: the menu of each role, from the table in ARCHITECTURE.md section 8.
+    private static readonly (Role Role, string[] Lines)[] Menus =
+    [
+        (Role.Principal,
+            ["Home", "Students", "Fees", "Attendance", "Exams", "Transport", "Daily book", "Reports",
+                "Staff & Payroll", "Certificates", "Backup", "Settings"]),
+        (Role.Admin,
+            ["Home", "Students", "Attendance", "Exams", "Transport", "Reports",
+                "Staff & Payroll", "Certificates", "Backup", "Settings"]),
+        (Role.Accountant,
+            ["Home", "Students", "Fees", "Attendance", "Transport", "Daily book", "Reports", "Staff & Payroll"]),
+        (Role.AdmissionClerk, ["Home", "Students", "Reports", "Certificates"]),
+        (Role.Receptionist, ["Home", "Students", "Attendance", "Transport"]),
+        (Role.Teacher, ["Home", "Students", "Attendance", "Exams"]),
+    ];
+
+    public static IEnumerable<string> Run(ThemeService themes, string folder)
+    {
+        var problems = new List<string>();
+
+        foreach (var (role, lines) in Menus)
+        {
+            problems.AddRange(Menu(themes, role, lines));
+        }
+
+        foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+        {
+            problems.AddRange(Sizes(themes, theme, folder));
+        }
+
+        problems.AddRange(Overlay(themes, folder));
+        problems.AddRange(Leaving(themes));
+        problems.AddRange(Warning(themes));
+        problems.AddRange(Cursor(themes));
+        problems.AddRange(Helpers());
+        problems.AddRange(Problem(themes, folder));
+        problems.AddRange(About(themes, folder));
+        problems.AddRange(Report(themes, folder));
+        problems.AddRange(LoginCheck.Run(themes, folder));
+        themes.Apply(AppTheme.Light);
+        return problems;
+    }
+
+    private static IEnumerable<string> Menu(ThemeService themes, Role role, string[] lines)
+    {
+        var window = Open(themes, role, 1366, 720);
+        var shown = Part<Sidebar>(window, "Rail").Buttons.Select(Name).ToArray();
+
+        if (!shown.SequenceEqual(lines.Concat(Always)))
+        {
+            yield return $"The menu of the {role} is {string.Join(", ", shown)}";
+        }
+
+        window.Close();
+    }
+
+    private static IEnumerable<string> Sizes(ThemeService themes, AppTheme theme, string folder)
+    {
+        foreach (var (width, height, menu) in new[] { (1366, 720, 204), (1093, 566, 56), (1080, 560, 56) })
+        {
+            var window = Open(themes, Role.Principal, width, height, dark: theme == AppTheme.Dark);
+            var size = $"{theme} {width}x{height}";
+
+            if (Math.Abs(Part<Sidebar>(window, "Rail").ActualWidth - menu) > 0.5)
+            {
+                yield return $"{size}: the menu is {Part<Sidebar>(window, "Rail").ActualWidth:0} wide";
+            }
+
+            // Every line is inside the window. At 1366x720 nothing has to scroll.
+            var root = (FrameworkElement)window.Content;
+
+            foreach (var button in Part<Sidebar>(window, "Rail").Buttons)
+            {
+                var bottom = button.TranslatePoint(new Point(0, button.ActualHeight), root).Y;
+
+                if (height == 720 && bottom > root.ActualHeight + 0.5)
+                {
+                    yield return $"{size}: {Name(button)} is below the window";
+                }
+            }
+
+            var upper = (ScrollViewer)Part<Sidebar>(window, "Rail").FindName("UpperScroll");
+
+            if (height == 720 && upper.ScrollableHeight > 0)
+            {
+                yield return $"{size}: the menu has to scroll";
+            }
+
+            GalleryCheck.Save(root, 1, Path.Combine(folder, $"shell-{theme}-{width}.png"));
+
+            foreach (var problem in GalleryCheck.Cut(root))
+            {
+                yield return $"{size}: {problem}";
+            }
+
+            window.Close();
+        }
+    }
+
+    // TEST-200: the menu button in a narrow window, and the four ways to close the menu.
+    private static IEnumerable<string> Overlay(ThemeService themes, string folder)
+    {
+        foreach (var (width, height) in new[] { (1093, 566), (1080, 560) })
+        {
+            var window = Open(themes, Role.Principal, width, height);
+            var button = (Button)Part<TopBar>(window, "Bar").FindName("MenuButton");
+            var page = (FrameworkElement)window.FindName("PageScroll");
+            var before = page.ActualWidth;
+            var ways = new (string Name, Action Close)[]
+            {
+                ("Esc", () => Press((UIElement)FocusManager.GetFocusedElement(window)!, Key.Escape)),
+                ("a click beside it", () => Click((UIElement)window.FindName("Outside"))),
+                // WM_NCLBUTTONDOWN with "nowhere", so that Windows does not start to move the window.
+                ("a click on the title bar", () => SendMessage(new WindowInteropHelper(window).Handle, 0x00A1, 0, 0)),
+                ("the button", () => Click(button)),
+                ("choosing a page", () => Click(Part<Sidebar>(window, "Menu").Buttons.First(b => Name(b) == "Students"))),
+            };
+
+            foreach (var (name, close) in ways)
+            {
+                Click(button);
+                window.UpdateLayout();
+
+                if (!window.IsMenuOpen || Math.Abs(Part<Sidebar>(window, "Menu").ActualWidth - 204) > 0.5
+                    || Math.Abs(page.ActualWidth - before) > 0.5)
+                {
+                    yield return $"{width}: the menu did not open over the page";
+                }
+
+                if (FocusManager.GetFocusedElement(window) is not Visual at || !Part<Sidebar>(window, "Menu").IsAncestorOf(at))
+                {
+                    yield return $"{width}: the cursor did not move into the menu";
+                }
+
+                if (name == "Esc")
+                {
+                    GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"shell-menu-{width}.png"));
+
+                    foreach (var problem in GalleryCheck.Cut(Part<Sidebar>(window, "Menu")))
+                    {
+                        yield return $"{width} menu: {problem}";
+                    }
+                }
+
+                close();
+                Pump();
+
+                if (window.IsMenuOpen || FocusManager.GetFocusedElement(window) != button)
+                {
+                    yield return $"{width}: after {name} the menu is open or the cursor is not on the button";
+                }
+            }
+
+            if (window.Current != PageId.Students)
+            {
+                yield return $"{width}: choosing a page in the menu did not go there";
+            }
+
+            window.Close();
+        }
+    }
+
+    // TEST-220, second half: changing page with unsaved work asks, and staying keeps the text.
+    private static IEnumerable<string> Leaving(ThemeService themes)
+    {
+        var box = new TextBox { Text = "Asha" };
+        var drawer = new Drawer { Title = "Asha", Content = box };
+        var window = Open(themes, Role.Principal, 1366, 720, pages: page => page == PageId.Students ? drawer : null);
+        window.Go(PageId.Students);
+        drawer.IsOpen = true;
+        drawer.HasChanges = true;
+        window.UpdateLayout();
+        var asked = 0;
+        var leave = false;
+        window.AskToLeave = () =>
+        {
+            asked++;
+            return leave;
+        };
+
+        var went = window.Go(PageId.Fees);
+
+        if (went || asked != 1 || window.Current != PageId.Students || box.Text != "Asha" || !drawer.IsOpen)
+        {
+            yield return "Changing page with unsaved work did not ask and stay";
+        }
+
+        window.Close();
+
+        if (asked != 2 || !window.IsVisible)
+        {
+            yield return "Closing with unsaved work did not ask and stay open";
+        }
+
+        leave = true;
+
+        if (!window.Go(PageId.Fees) || window.Current != PageId.Fees)
+        {
+            yield return "Leave did not change the page";
+        }
+
+        window.Close();
+    }
+
+    // A warning about damaged data stays through a backup check and a change of page (BUG-073).
+    private static IEnumerable<string> Warning(ThemeService themes)
+    {
+        const string Damaged = "The data file looks damaged. Please restore a backup. The damaged file will be kept.";
+        var window = Open(themes, Role.Principal, 1366, 720);
+        window.Warn(Damaged);
+        window.ShowBackups(new BackupStatus(true, DateTimeOffset.UtcNow, false, false, false));
+
+        if (Part<MessageBar>(window, "Notice").Text != Damaged)
+        {
+            yield return "A backup check removed the warning about damaged data";
+        }
+
+        window.Go(PageId.Students);
+        window.Go(PageId.Home);
+
+        if (Part<MessageBar>(window, "Notice").Text != Damaged)
+        {
+            yield return "Changing page removed the warning about damaged data";
+        }
+
+        window.Close();
+    }
+
+    // Choosing a page by keyboard keeps the cursor on its line of the menu (BUG-085).
+    private static IEnumerable<string> Cursor(ThemeService themes)
+    {
+        var window = Open(themes, Role.Principal, 1366, 720);
+        var line = Part<Sidebar>(window, "Rail").Buttons.First(b => Name(b) == "Fees");
+        line.Focus();
+        Click(line);
+        Pump();
+
+        if (FocusManager.GetFocusedElement(window) is not Button now || Name(now) != "Fees")
+        {
+            yield return "Choosing a page in the menu lost the cursor";
+        }
+
+        window.Close();
+    }
+
+    // The window's size for a screen, and what the log says about an error.
+    private static IEnumerable<string> Helpers()
+    {
+        if (ScreenFit.SizeFor(new Size(1920, 1040)) != new Size(1366, 720)
+            || ScreenFit.SizeFor(new Size(1093, 566)) != new Size(1093, 566))
+        {
+            yield return "The window does not take its size from the free part of the screen";
+        }
+
+        var said = AppLog.Describe(new InvalidOperationException(
+            "Asha 9876543210", new IOException(@"C:\Users\Asha\school.db")));
+
+        if (said.Contains("Asha", StringComparison.Ordinal) || !said.Contains("System.IO.IOException", StringComparison.Ordinal))
+        {
+            yield return $"The log says: {said}";
+        }
+
+        if (!AppLog.Describe(new StartProblem(StartState.DataDamaged, 11)).Contains("DataDamaged code 11", StringComparison.Ordinal))
+        {
+            yield return "The log does not give the error number of a start problem";
+        }
+    }
+
+    // TEST-048: the problem screen takes the place of the page, and both ways back work.
+    private static IEnumerable<string> Problem(ThemeService themes, string folder)
+    {
+        var window = Open(themes, Role.Principal, 1366, 720);
+        window.Go(PageId.Fees);
+        window.ShowProblem("7F3A");
+        window.UpdateLayout();
+        var view = GalleryCheck.Elements(window).OfType<ProblemView>().Single();
+        var words = GalleryCheck.Elements(view).OfType<TextBlock>().Select(t => t.Text).ToList();
+
+        foreach (var word in new[]
+        {
+            "Something went wrong. Your saved records are safe. Error number 7F3A.",
+            "Try again", "Go to Home", "Save problem report",
+        }.Where(w => !words.Contains(w)))
+        {
+            yield return $"The problem screen does not show \"{word}\"";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "shell-problem.png"));
+        Click((Button)view.FindName("Again"));
+        window.UpdateLayout();
+
+        if (window.Current != PageId.Fees || GalleryCheck.Elements(window).OfType<ProblemView>().Any())
+        {
+            yield return "Try again did not bring the page back";
+        }
+
+        window.ShowProblem("7F3A");
+        window.UpdateLayout();
+        Click((Button)GalleryCheck.Elements(window).OfType<ProblemView>().Single().FindName("Home"));
+
+        if (window.Current != PageId.Home)
+        {
+            yield return "Go to Home did not go home";
+        }
+
+        window.Close();
+    }
+
+    // TASK-049: every role reaches UI-46 from the top bar, with the keyboard too (DEC-44).
+    private static IEnumerable<string> About(ThemeService themes, string folder)
+    {
+        foreach (var (role, _) in Menus)
+        {
+            var window = Open(themes, role, 1080, 560, report: NewReport(folder));
+            var button = (Button)Part<TopBar>(window, "Bar").FindName("AboutButton");
+
+            if (Name(button) != "About and problem report" || !Equals(button.ToolTip, "About and problem report"))
+            {
+                yield return "The info button has the wrong name or hover text";
+            }
+
+            var steps = 0;
+            ((Button)Part<TopBar>(window, "Bar").FindName("MenuButton")).Focus();
+
+            while (FocusManager.GetFocusedElement(window) is UIElement at && at != button && steps++ < 30)
+            {
+                at.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            }
+
+            if (FocusManager.GetFocusedElement(window) != button)
+            {
+                yield return $"Tab does not reach the info button for the {role}";
+            }
+
+            Click(button);
+            window.UpdateLayout();
+            Pump();
+
+            if (window.Current != PageId.About || !GalleryCheck.Elements(window).OfType<AboutView>().Any())
+            {
+                yield return $"The {role} cannot open the About page";
+            }
+            else
+            {
+                var about = GalleryCheck.Elements(window).OfType<AboutView>().Single();
+                var licence = (TextBlock)about.FindName("Licence");
+                PumpUntil(() => licence.Text.Length > 0);
+
+                if (licence.Text != "Licence: no valid key")
+                {
+                    yield return $"The About page shows \"{licence.Text}\" for the licence";
+                }
+            }
+
+            if (role == Role.Teacher && window.Current == PageId.About)
+            {
+                window.UpdateLayout();
+                GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "shell-about.png"));
+            }
+
+            window.Close();
+        }
+    }
+
+    // UI-46 and UI-47: the list is shown first, and what is saved is where the user chose.
+    private static IEnumerable<string> Report(ThemeService themes, string folder)
+    {
+        var path = Path.Combine(folder, "problem-report.zip");
+        File.Delete(path);
+        var window = Open(themes, Role.Teacher, 1366, 720, report: NewReport(folder));
+        window.ShowProblem("7F3A");
+        window.UpdateLayout();
+        var view = GalleryCheck.Elements(window).OfType<ProblemView>().Single();
+        var button = (Button)view.FindName("Report");
+
+        if (!button.IsEnabled)
+        {
+            yield return "Save problem report is off on the problem screen";
+            window.Close();
+            yield break;
+        }
+
+        Click(button);
+        var panel = (ReportPanel)((ContentControl)view.FindName("ReportPlace")).Content;
+        var list = (ItemsControl)panel.FindName("Files");
+
+        // BUG-080: until the list is there, the button is off and the screen says why.
+        if (button.IsEnabled || ((TextBlock)panel.FindName("Wait")).Visibility != Visibility.Visible)
+        {
+            yield return "Nothing shows while the report is being made";
+        }
+
+        PumpUntil(() => button.IsEnabled);
+
+        if (((TextBlock)panel.FindName("Wait")).Visibility == Visibility.Visible)
+        {
+            yield return "The waiting words stayed after the report was made";
+        }
+
+        if (list.Items.Count < 3 || File.Exists(path))
+        {
+            yield return "The report was not listed before saving";
+        }
+
+        panel.ChoosePath = _ => path;
+        window.UpdateLayout();
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "shell-report.png"));
+        Click((Button)panel.FindName("Save"));
+        var message = (MessageBar)panel.FindName("Message");
+        PumpUntil(() => message.Text.Length > 0);
+
+        if (message.Text != ReportPanel.Saved || !File.Exists(path))
+        {
+            yield return "The report was not saved";
+        }
+
+        window.Close();
+    }
+
+    // The report is built on another thread, so the screen has to be given time to hear back.
+    private static void PumpUntil(Func<bool> done)
+    {
+        for (var tries = 0; tries < 500 && !done(); tries++)
+        {
+            Thread.Sleep(10);
+            Pump();
+        }
+    }
+
+    private static ProblemReport NewReport(string folder) => new(
+        new SampleData(), folder, "1.0.0", () => new PcFacts("Windows", 0, "1366 x 768", []), new SystemClock());
+
+    // Windows keeps a window no wider than the screen, and the test PC's screen is small. So the content is
+    // given the size itself: it is laid out at that size even where the window is smaller.
+    internal static ShellWindow Open(
+        ThemeService themes, Role role, int width, int height, bool dark = false,
+        Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null)
+    {
+        var services = new ShellServices(
+            new CurrentUser(1, "Test user", role), themes, new Choices(dark), null, _ => { })
+        {
+            Pages = pages,
+            Report = report,
+        };
+        var window = new ShellWindow(services)
+        {
+            Width = width,
+            Height = height,
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+        };
+        var content = (FrameworkElement)window.Content;
+        content.Width = width;
+        content.Height = height;
+        window.Show();
+        window.UpdateLayout();
+        Pump();
+        return window;
+    }
+
+    internal static T Part<T>(Window window, string name) => (T)window.FindName(name);
+
+    private static string Name(Button button) => System.Windows.Automation.AutomationProperties.GetName(button);
+
+    internal static void Click(UIElement on)
+    {
+        if (on is ButtonBase button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            return;
+        }
+
+        on.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseDownEvent });
+    }
+
+    private static void Press(UIElement on, Key key) =>
+        on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on), 0, key)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        });
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr w, IntPtr l);
+
+    internal static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+    private sealed class SampleData : IReportData
+    {
+        public Result<ReportData> Read() =>
+            Result.Success(new ReportData([new TableCount("student", 1)], [], ["Asha Verma"], [], ["98765 43210"], null, null));
+    }
+
+    private sealed class Choices(bool dark) : IUserChoices
+    {
+        private UserChoices _now = new(dark, SidebarFolded: false);
+
+        public UserChoices Read(long userId) => _now;
+
+        public Result Save(long userId, UserChoices choices)
+        {
+            _now = choices;
+            return Result.Success();
+        }
+    }
+}

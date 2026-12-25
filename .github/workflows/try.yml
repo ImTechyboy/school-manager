@@ -1,4 +1,4 @@
-name: Try the signing key kit
+name: Temporary try
 on:
   push:
     branches: [claude/try-licence-kit]
@@ -9,25 +9,30 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
-        with:
-          global-json-file: global.json
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
       - shell: pwsh
         run: |
-          $d = "C:\try\SchoolManager Key (1)"
-          New-Item -ItemType Directory $d | Out-Null
-          dotnet publish tools/LicenceMaker -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:DebugType=none -o $d
-          Copy-Item kit\* $d
-          Set-Location $d
-          $secret = "$env:USERPROFILE\SchoolManagerKey\PRIVATE-KEY-never-share.pem"
-          "== first run"; "" | cmd /c '"Make my signing key.cmd"'
-          "== safe file"; Get-Content "SAFE-TO-SEND.txt" -Encoding utf8
-          "secret exists: $(Test-Path $secret); safe file mentions PRIVATE: $((Get-Content SAFE-TO-SEND.txt -Raw) -match 'PRIVATE')"
-          $h = (Get-FileHash $secret).Hash
-          "== second run"; "" | cmd /c '"Make my signing key.cmd"'
-          "secret unchanged: $($h -eq (Get-FileHash $secret).Hash)"
-          "== Hindi name"; .\LicenceMaker.exe make $secret "सरस्वती विद्यालय"
-          Get-ChildItem | Select-Object Name, Length
+          dotnet publish src/SchoolManager.Desktop -c Release -r win-x64 --self-contained -o "kit/App"
+          dotnet publish tools/TestSchool -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ts
+          mkdir kit/Tools; copy ts/TestSchool.exe kit/Tools/; mkdir shots
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Shot($n) {
+            $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height
+            [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd/shots/$n.png") }
+          function Try-App($n) {
+            cmd /c "`"kit\2 Open School Manager.cmd`""
+            Start-Sleep 15; Shot $n
+            $p=Get-Process SchoolManager.Desktop -ErrorAction SilentlyContinue
+            "$n running=$($null -ne $p) title=$($p.MainWindowTitle)"
+            $p | Stop-Process -Force; Start-Sleep 2 }
+          Try-App "no-school"
+          "--- first"; cmd /c "`"kit\1 Make the test school.cmd`" nopause"
+          "--- second"; cmd /c "`"kit\1 Make the test school.cmd`" nopause"
+          Get-ChildItem kit -Name; Get-ChildItem C:\ProgramData\SchoolManager -Recurse -Name
+          Try-App "login"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots, retention-days: 1 }

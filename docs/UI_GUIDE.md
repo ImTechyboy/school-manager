@@ -23,7 +23,7 @@
 
 ```
 +--------------------------------------------------------------------+ 44
-| [=] School Manager   Offline • Last backup: 24 Dec, 1:00 PM  [Dark] Anita  _ [] x |
+| [=] School Manager   Offline • Last backup: 24 Dec, 1:00 PM  [i] [Dark] Anita  _ [] x |
 +-----------+--------------------------------------------------------+
 | Home      | Page title                    [Search...      Ctrl K]  | 52
 | Students  |--------------------------------------------------------|
@@ -44,7 +44,8 @@
 ```
 
 - The top bar is also the window's title bar, so no height is wasted.
-- The footer with the main button never scrolls away.
+- **[i]** is the info button. It opens UI-46 for every role. Its hover text is "About and problem report" (DEC-44).
+- The footer with the main button never scrolls away. Each page gives its main button to the window, which shows it here and presses it on Ctrl+S (DEC-46).
 - If the last backup is more than 2 days old, the top bar text turns to the warning colour with an icon.
 
 ## 3. Colours
@@ -200,9 +201,10 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 | Tab, Shift+Tab | Next and previous box, in reading order |
 | Enter | Next box in a form. Presses the button when one is focused. It never saves money by accident |
 | Up, Down | Move in tables and lists |
+| Left, Right, then Enter or Space | On a table's headings: move between them, then sort. The headings are one Tab stop before the rows (DEC-38) |
 | F1 | Short help for this page |
 
-The box in use always has a clear 2-wide `Primary` outline.
+The box in use always has a clear 2-wide `Primary` outline. When a button is switched off while the app works, the keyboard goes to the next sensible box or button when the work ends (DEC-48).
 
 **The five daily jobs, counted from Home**
 
@@ -225,6 +227,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Layout:** a 400-wide card in the centre with the school's logo and name, Username, Password with a show button, and **Log in**. "Forgot password?" is below.
 - **Messages:** "Username or password is wrong." It never says which one. After 5 mistakes: "Too many tries. Wait 1 minute."
 - **First login:** the user must choose their own password and a PIN.
+- **Unlock this PC (DEC-41):** the same card, shown before login when this Windows user has no working key copy, or the data cannot be unlocked. One box, "Backup password or Recovery Key", and **Unlock**. Above it is the message from ARCHITECTURE.md section 6. A wrong answer says "That password or Recovery Key is not right." After a right answer, the login shows.
 
 #### UI-02 Lock screen
 - **Who:** the logged-in user. **Purpose:** unlock with a PIN.
@@ -307,7 +310,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 | Card | Fields |
 |---|---|
 | Student | Full name, Hindi name (optional), date of birth, gender, category, blood group, SRN/APAAR ID, photo (all optional from category on) |
-| Parents | Father, mother or guardian: name, phone, occupation. At least one name and phone. "Main contact" is chosen |
+| Parents | Father, mother or guardian: name, phone, occupation. At least one name and phone. "Main contact" is chosen, and must have a phone |
 | Class | Admission number (filled in), admission date (today), class, section, stream, optional subjects, previous school |
 | Fees | The year's fees for this class, brothers and sisters found by phone, bus stop, first due date |
 
@@ -360,6 +363,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Tab order:** student, amount, Fill, Paid by, reference, future months, override, Save.
 - **Clerk:** the split boxes are plain text, and the override button shows a lock.
 - **Principal's override:** the regular heads of the part-paid month become boxes. **Undo change** goes back.
+- **Wrong clock:** "This PC's date looks wrong. Please check it before continuing." Save is off. **The date is right** opens the principal's approval box (RULE-23, DEC-39).
 - **Nothing owed:** "Asha Verma has no unpaid fees" with the option to pay future months.
 - **After saving:** the page shows the receipt number with **Print again** and **Next student**. The amount cannot be sent twice.
 - **Print:** see section 10.
@@ -524,8 +528,9 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-42 Settings
 - **Who:** P. AD can change the items marked A in BUSINESS_RULES.md section 12.
-- **Sections:** School, Classes and subjects, Calendar and holidays, Fees (UI-20, UI-21), Security, Exams and grades, Staff attendance (UI-29), Printing, Backup, Licence, About.
+- **Sections:** School, Classes and subjects, Calendar and holidays, Fees (UI-20, UI-21), Security, Exams and grades, Staff attendance (UI-29), Printing, Backup, Licence.
 - Each section is one form with its own **Save**. Every change is written to the history.
+- **Classes and subjects:** each section and each subject has **Rename** and **Remove** (DEC-45). Remove asks first. If it is refused, the message says what still uses it.
 
 #### UI-43 Users
 - **Who:** P and AD. **Pattern:** List and drawer. Fields: name, username, role, linked staff member.
@@ -541,7 +546,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - Each step can be left and continued later. The new year becomes current only at the last step.
 
 #### UI-46 About and problem report
-- **Who:** everyone. Version, licence and **Save problem report**. It shows a list of what is inside before saving.
+- **Who:** everyone, from the info button in the top bar (DEC-44). Version, licence and **Save problem report**. It shows a list of what is inside before saving.
 
 #### UI-47 Unexpected problem
 - **Text:** "Something went wrong. Your saved records are safe. Error number 7F3A."

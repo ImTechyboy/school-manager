@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 219 tests, in 4 stages.
+**Size:** 79 tickets and 233 tests, in 4 stages.
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -9,7 +9,7 @@
 | Stage | Tickets | Count | Tests | Ends when |
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
-| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 139 | TASK-051 is passed |
+| Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 153 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
@@ -70,19 +70,19 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-009 | Money, Indian numbers and years | 1 | P0 | TASK-008 | Done |
 | TASK-010 | Create and upgrade the database | 1 | P0 | TASK-008 | Done |
 | TASK-011 | Saving, history, results and permissions | 1 | P0 | TASK-009, TASK-010 | Done |
-| TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | Doing |
-| TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | To do |
+| TASK-012 | Make and restore backups | 1 | P0 | TASK-003, TASK-011 | Done |
+| TASK-013 | Backup timing and start-up checks | 1 | P0 | TASK-012 | Done |
 | TASK-014 | Buttons, boxes and messages | 1 | P0 | TASK-004 | Done |
-| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | In review |
-| TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | To do |
-| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | To do |
+| TASK-015 | Tables, drawer and pop-ups | 1 | P0 | TASK-014, TASK-011 | Done |
+| TASK-016 | Main window, menu and problem screen | 1 | P0 | TASK-015, TASK-013 | Done |
+| TASK-017 | Login, PIN lock and password reset | 1 | P0 | TASK-016 | Done |
 | TASK-018 | Users | 1 | P1 | TASK-017 | To do |
 | TASK-019 | Licence key | 1 | P1 | TASK-011 | Done |
-| TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | To do |
-| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | To do |
+| TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
+| TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Doing (part 1 of 2 merged) |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | To do |
 | TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | To do |
-| TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | To do |
+| TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | To do |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | To do |
 | TASK-027 | Late fines | 1 | P0 | TASK-025 | To do |
@@ -107,7 +107,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-046 | History page | 1 | P1 | TASK-034 | To do |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | To do |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
-| TASK-049 | About page and problem report | 1 | P2 | TASK-016 | To do |
+| TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | To do |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049 | To do |
 | TASK-052 | Staff records | 2 | P0 | TASK-051 | To do |
@@ -582,20 +582,22 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-012
 - **Objective:** Make sure a backup happens every day and a damaged database is noticed early.
-- **Spec References:** DEC-36, REQ-64, RULE-21, RULE-23, ARCHITECTURE.md section 6, TBL-09
+- **Spec References:** DEC-36, DEC-38, REQ-64, RULE-21, RULE-23, ARCHITECTURE.md section 6, TBL-09
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Backup/BackupSchedule.cs, StartupCheck.cs, Retention.cs, IBackups.cs
 - src/SchoolManager.Data/Backup/BackupReader.cs (only to report whether a restore was undone)
+- tests/SchoolManager.Data.Tests/BackupQaTests.cs
 
 **Detailed Implementation Instructions**
 1. `StartupCheck` runs in the order of ARCHITECTURE.md section 6. It calls `BackupReader.UndoUnfinishedRestore()` before anything opens the data, and tells the shell if a restore was undone. If the undo fails, it does not open the data (DEC-36).
-2. The caller passes in the check for another running copy. If it says another copy is open, `StartupCheck` touches no file.
-3. Back up at the set time if the app is open. Otherwise do it at the next start or before closing.
-4. Keep 14 daily and 12 monthly backups. Never delete one unless a newer good one exists. Never delete USB copies.
-5. Run a quick check on each start and a full check once a week in the background.
-6. Give the shell the last backup time, a warning after 2 days, and the USB reminder.
-7. Check the PC's clock against the last record, as in RULE-23.
+2. Add the QA Tester's two tests for BUG-066 from the last comment on PR 18 to `BackupQaTests.cs` (DEC-38).
+3. The caller passes in the check for another running copy. If it says another copy is open, `StartupCheck` touches no file.
+4. Back up at the set time if the app is open. Otherwise do it at the next start or before closing.
+5. Keep 14 daily and 12 monthly backups. Never delete one unless a newer good one exists. Never delete USB copies.
+6. Run a quick check on each start and a full check once a week in the background.
+7. Give the shell the last backup time, a warning after 2 days, and the USB reminder.
+8. Check the PC's clock against the last record, as in RULE-23.
 
 **DO NOT Touch / Out of Scope**
 - No Windows service or scheduled task.
@@ -676,26 +678,40 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-015, TASK-013
 - **Objective:** Build the frame around every screen.
-- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, UI-47, UI_GUIDE.md section 2, REQ-74
+- **Spec References:** DEC-07, DEC-14, DEC-20, DEC-21, DEC-36, DEC-38, DEC-39, DEC-40, DEC-41, DEC-42, UI-47, UI_GUIDE.md section 2, REQ-74
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Shell/ShellWindow.xaml, TopBar.xaml, Sidebar.xaml, Navigation.cs
 - Screens/UI47_Problem/
 - App.xaml.cs
+- Common/ListTable, Drawer, ApprovalBox, Pager
+- src/SchoolManager.Domain/ (`IndianFormat` only)
+- tools/Gallery/PageCheck.cs
+- src/SchoolManager.Application/Backup/StartupCheck.cs, IBackups.cs
+- src/SchoolManager.Data/Backup/DailyData.cs
+- tests/SchoolManager.Data.Tests/DailyDataQaTests.cs, StartupTests.cs
 
 **Detailed Implementation Instructions**
-1. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
-2. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window is 1080 x 560 (DEC-20).
-3. Below 1200 units wide, the menu button opens the sidebar over the page, as in UI_GUIDE.md section 2 (DEC-21, BUG-022).
-4. Take the free area from the screen the window opens on, not the main screen (BUG-023). Do not copy this part from the Stage 0 sample.
-5. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
-6. Allow one running copy on the whole PC, also across Windows users. A second start by the same Windows user brings the first to the front. For another Windows user, show the message from ARCHITECTURE.md section 6 and close (DEC-36).
-7. On start, take that lock first, then run `StartupCheck` from TASK-013, and show its messages before any page.
-8. Catch every unexpected error, log it with a short number, and show UI-47.
-9. Set up Serilog as in ARCHITECTURE.md section 4.
+1. **Use two pull requests (DEC-40).** Part 1 is steps 2 to 4. Part 2 is the rest, after part 1 is merged.
+2. Part 1: fix BUG-059, BUG-061, BUG-063 and BUG-065 with their tests, as in the QA Tester's first comment on PR 17. Add sorting by keyboard, as in UI_GUIDE.md section 8 (DEC-38).
+3. Part 1: add `DailyDataQaTests.cs` from the QA Tester's comment on PR 19 (BUG-069).
+4. Part 1: give `StartState` separate results for missing data, damaged data and any other data problem, with the test from BUG-071.
+5. Add `DataNotUnlocked` to `StartState`, for data that cannot be unlocked, with a test that changes one byte at position 3,000 of `school.db` (BUG-070, DEC-41). Until TASK-017 builds its box, show only the message.
+6. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
+7. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window is 1080 x 560 (DEC-20).
+8. Below 1200 units wide, the menu button opens the sidebar over the page, as in UI_GUIDE.md section 2 (DEC-21, BUG-022).
+9. Take the free area from the screen the window opens on, not the main screen (BUG-023). Do not copy this part from the Stage 0 sample.
+10. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
+11. Allow one running copy on the whole PC, also across Windows users. A second start by the same Windows user brings the first to the front. For another Windows user, show the message from ARCHITECTURE.md section 6 and close (DEC-36).
+12. On start, take that lock first, then run `StartupCheck` from TASK-013, and show its messages before any page.
+13. Catch every unexpected error, log it with a short number, and show UI-47.
+14. Set up Serilog as in ARCHITECTURE.md section 4.
+15. Call `BackupSchedule.RunIfDue` in the background after the start, every few minutes while open, and before closing, one call at a time. When closing, follow DEC-39. Run the weekly check in the background after the start.
+16. Before changing page, ask "Leave without saving?" if a drawer or form has unsaved work (DEC-38).
+17. Fix BUG-073, 075, 077, 079, 081, 083, 085, 087 and 089 from the QA Tester's comment on PR 21, with the tests given there (DEC-42).
 
 **DO NOT Touch / Out of Scope**
-- No login yet. Use a test user.
+- No login yet. Use a test user. TEST-192, 216 and 221 are done in TASK-051 (DEC-42).
 
 **Acceptance Criteria**
 - [ ] At 1366 x 720 every menu item is visible without scrolling.
@@ -705,38 +721,54 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Dragging the window, snapping it, and moving it between screens with different scaling.
 
-**Required Tests / Verification for Tester Agent:** TEST-047, TEST-216, TEST-192, TEST-200, TEST-048
+**Required Tests / Verification for Tester Agent:** TEST-047, TEST-223, TEST-220, TEST-200, TEST-048
 
 ### TASK-017 — Login, PIN lock and password reset
 
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-016
 - **Objective:** Let staff log in safely and lock the screen.
-- **Spec References:** DEC-37, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
+- **Spec References:** DEC-37, DEC-41, DEC-42, DEC-43, DEC-46, DEC-47, UI-01, UI-02, UI-04, RULE-07, RULE-08, RULE-40, REQ-14, REQ-15, REQ-17, TBL-11, TBL-12
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Security/LoginService.cs, PasswordHasher.cs, SessionLock.cs, RecoveryCodeService.cs
 - src/SchoolManager.Desktop/Screens/UI01_Login, UI02_Lock, UI04_Forgot
+- src/SchoolManager.Desktop/App.xaml.cs
+- src/SchoolManager.Application/Security/UnlockData.cs
+- src/SchoolManager.Data/Keys/ (only what `UnlockData` needs)
+- src/SchoolManager.Data/Repositories/UserRepository.cs
+- src/SchoolManager.Application/Backup/StartupCheck.cs
+- src/SchoolManager.Data/Backup/ (BUG-091 only)
+- tools/TestSchool/
 
 **Detailed Implementation Instructions**
-1. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
-2. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
-3. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37).
-4. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
-5. The reset code works once. Then a new one is made and printed.
-6. First login asks for a new password and a PIN.
+1. **Use two pull requests (DEC-43).** Part 1 is BUG-091, `tools/TestSchool`, and the rules in step 4 and steps 7 to 12, without screens. Part 2 is the screens and steps 5 and 6, after part 1 is merged.
+2. Part 1: fix BUG-091 with its tests, as in the QA Tester's last comment on PR 21.
+3. Part 1: `TestSchool` makes a made-up school in the normal data folder, with one user for each role except Teacher, and prints their made-up passwords. It refuses if any data or key file is already there. No real names or numbers.
+4. Hash passwords and PINs as in ARCHITECTURE.md section 7, and compare in constant time.
+5. Remove the test user and the switches `--role` and `--fail-page` from `App.xaml.cs`. The role comes only from the person who logged in. Checks that need another role or a failing page belong in `tools/Gallery` (DEC-42).
+6. On a PC with no school, show "School Manager is not set up on this PC yet." and **Close**. TASK-023 replaces it (DEC-43).
+7. Before login, build the "Unlock this PC" box of UI-01. It opens when the Windows key copy is missing or damaged, or the start result is `DataNotUnlocked`. Follow the four cases of DEC-41. TASK-047 adds the restore button, so give it a clear result for cases 3 and 4.
+8. Follow RULE-40 for wrong tries. The waiting time stays after a restart.
+9. Build the real `IPasswordCheck` for the approval box from TASK-015. Wrong tries there count with that principal's login tries, and the same wait applies (DEC-37). A test proves that a switched-off principal is refused there (DEC-38).
+10. Lock after the set number of minutes without mouse or keyboard use. Keep open work behind the lock, fully hidden.
+11. The reset code works once. Then a new one is made and printed.
+12. First login asks for a new password and a PIN.
+13. Part 2: the approval box refuses a principal who must still choose their own password, with the message in DEC-46.
+14. Part 2: add the permission advice to the message for a key file that cannot be read (DEC-47).
 
 **DO NOT Touch / Out of Scope**
 - No user list page.
 
 **Acceptance Criteria**
 - [ ] Restarting always asks for the full password.
+- [ ] Nothing typed after the program's name when it starts can skip the login or choose a role.
 - [ ] No password, PIN or code appears in the history, logs or problem report.
 
 **Edge Cases to Handle**
 - The last active principal, a switched-off user, Caps Lock on (show a hint), and a clock change during a wait.
 
-**Required Tests / Verification for Tester Agent:** TEST-049, TEST-218, TEST-050, TEST-051
+**Required Tests / Verification for Tester Agent:** TEST-049, TEST-226, TEST-227, TEST-225, TEST-224, TEST-229, TEST-218, TEST-050, TEST-051
 
 ### TASK-018 — Users
 
@@ -825,27 +857,37 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-020, TASK-005, TASK-006
 - **Objective:** Build the settings frame and the general sections.
-- **Spec References:** DEC-23, UI-42, REQ-05, REQ-38, REQ-46, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
+- **Spec References:** DEC-23, DEC-45, DEC-46, DEC-47, DEC-48, DEC-49, DEC-51, UI-42, UI-46, REQ-04, REQ-05, REQ-38, REQ-46, REQ-70, RULE-20, TBL-02, TBL-03, TBL-05, TBL-07, TBL-42, BUSINESS_RULES.md section 12
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI42_Settings/
-- src/SchoolManager.Application/Settings/SchoolActions.cs, HolidayActions.cs, PcSettings.cs
+- src/SchoolManager.Application/Settings/SchoolActions.cs, HolidayActions.cs, PcSettings.cs, ClassActions.cs, SubjectActions.cs
+- src/SchoolManager.Data/Repositories/ClassStore.cs
+- src/SchoolManager.Application/Reports/ProblemReport.cs
+- src/SchoolManager.Data/Reports/ReportDataReader.cs
+- src/SchoolManager.Desktop/Screens/UI46_About/
+- tests/SchoolManager.Data.Tests/
 - src/SchoolManager.Printing/Common/IPrinterService.cs, PrinterService.cs, WindowsPrintSystem.cs
 - tests/SchoolManager.Printing.Tests/
 
 **Detailed Implementation Instructions**
-1. Build the School, Calendar and holidays, Security and Printing sections.
-2. Make logos small enough for TBL-07 when they are added.
-3. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
-4. Keep the printer and layout in `pc.json`, not in the database.
-5. Write every change to the history with the old and new value.
-6. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
+1. **Use two pull requests (DEC-46).** Part 1 is step 2 only, and may start before TASK-020 is merged. Part 2 is the rest, after TASK-020 is merged.
+2. Part 1: fix BUG-078, BUG-080, BUG-082 and BUG-084 in the problem report, as in DEC-46 and the QA verdict on PR 22, with its test. Also scan for UAN, ESI number and IFSC, and add the two missing tests named in DEC-46.
+3. Build the School, Calendar and holidays, Security and Printing sections.
+4. Add **Rename** and **Remove** for sections and subjects to the pages from TASK-020, by the rules in DEC-45. A hidden subject added again as the other kind is refused (DEC-51).
+5. Part 2: fix BUG-115 and BUG-117 in the problem report, with the test and the fix in the QA verdict on PR 25 (DEC-48).
+6. On the Classes and Subjects pages, fix BUG-111 and BUG-113 with the tests in the last QA verdict on PR 23, and add the `row_version` check to `ClassStore` (DEC-47).
+7. Make logos small enough for TBL-07 when they are added.
+8. Before saving a new school name, warn if `LicenceKey.NameChangeNeedsWarning` says so (RULE-16, DEC-35).
+9. Keep the printer and layout in `pc.json`, not in the database.
+10. Write every change to the history with the old and new value.
+11. Teach the print service from TASK-005 to print the black and white 80mm picture, as in ARCHITECTURE.md section 9. A4 printing must stay as it is.
 
 **DO NOT Touch / Out of Scope**
 - Fee settings have their own ticket. The real receipts are in TASK-031.
 
 **Acceptance Criteria**
-- [ ] An admin can change only the settings marked A.
+- [ ] An admin can change only the settings marked A, and holidays (DEC-49).
 - [ ] "Print a test page" works for A4 and 80mm. Until an 80mm printer is bought, the 80mm part is proved with a stand-in for the printer, and the Handoff Report says so.
 
 **Edge Cases to Handle**
@@ -853,7 +895,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - The chosen printer has the wrong paper for the chosen layout. Nothing is printed, and a plain message says which paper to choose.
 - A logo that is too large, or not a picture, is refused with a plain message.
 
-**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058, TEST-202
+**Required Tests / Verification for Tester Agent:** TEST-057, TEST-058, TEST-202, TEST-230, TEST-231, TEST-228
 
 ### TASK-022 — Fee types and class amounts
 
@@ -929,7 +971,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-020
 - **Objective:** Save students, parents, families and yearly enrolments safely.
-- **Spec References:** REQ-19, REQ-23, REQ-24, RULE-17, RULE-36, RULE-44, TBL-07, TBL-19, TBL-20, TBL-21, TBL-22, TBL-23, TBL-24
+- **Spec References:** DEC-50, REQ-19, REQ-23, REQ-24, RULE-17, RULE-36, RULE-44, TBL-07, TBL-19, TBL-20, TBL-21, TBL-22, TBL-23, TBL-24
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Students/NameMatcher.cs, PhoneNumber.cs
@@ -937,7 +979,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Data/Repositories/StudentRepository.cs
 
 **Detailed Implementation Instructions**
-1. Follow RULE-36 for required fields, matching and phone cleaning.
+1. Follow RULE-36 for required fields, matching and phone cleaning. The main contact must have a phone (DEC-50).
 2. Fill `search_text` with the English name, Hindi name, admission number and phones, in small letters.
 3. Make photos at most 400 x 500 and 100 KB. Refuse documents over 2 MB.
 4. Suggest brothers and sisters by parent's phone. Staff must confirm the link.
@@ -1101,11 +1143,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-028, TASK-026, TASK-027
 - **Objective:** Save one payment completely, or not at all.
-- **Spec References:** RULE-01, RULE-05, RULE-22, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
+- **Spec References:** DEC-39, RULE-01, RULE-05, RULE-22, RULE-23, RULE-27, REQ-26, REQ-27, REQ-34, REQ-63, TBL-33, TBL-34, TBL-35, SCHEMA.md sections 4 and 5
 
 **Files to Create / Modify**
-- src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs
+- src/SchoolManager.Application/Fees/CollectFeeAction.cs, PreviewPaymentAction.cs, ReceiptSnapshot.cs, ConfirmClockAction.cs
 - src/SchoolManager.Data/Repositories/ReceiptRepository.cs
+- src/SchoolManager.Data/Backup/DailyData.cs (the clock check only)
 
 **Detailed Implementation Instructions**
 1. Follow the 7 steps of RULE-27 in order, in one transaction.
@@ -1113,6 +1156,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. Refuse a repeated `request_id` and return the first receipt.
 4. Save the exact lines and the print snapshot.
 5. Keep the override's approver and reason, and add a history row.
+6. Refuse to save while the clock is earlier than the last record, as in RULE-23. `ConfirmClockAction` is for the principal only and uses the permission to change settings marked P. The start check and this check share one rule (DEC-39).
 
 **DO NOT Touch / Out of Scope**
 - No printing and no screen.
@@ -1124,7 +1168,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - Two PCs or windows paying for the same student, fees changed after the screen opened, a power cut at any step, receipt number 10000.
 
-**Required Tests / Verification for Tester Agent:** TEST-082, TEST-083, TEST-084, TEST-085
+**Required Tests / Verification for Tester Agent:** TEST-222, TEST-082, TEST-083, TEST-084, TEST-085
 
 ### TASK-031 — Real receipts on A4 and 80mm
 
@@ -1160,7 +1204,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-031, TASK-029, TASK-015
 - **Objective:** Build the screen that clerks use most.
-- **Spec References:** UI-14, RULE-01, RULE-22, REQ-08, REQ-72, REQ-76
+- **Spec References:** DEC-39, UI-14, RULE-01, RULE-22, RULE-23, REQ-08, REQ-72, REQ-76
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI14_CollectFee/
@@ -1404,14 +1448,17 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-040, TASK-026
 - **Objective:** Admit a student and create their fees in one step.
-- **Spec References:** UI-12, REQ-20, REQ-22, RULE-17, RULE-24, RULE-36
+- **Spec References:** DEC-51, RULE-44, UI-12, REQ-20, REQ-22, RULE-17, RULE-24, RULE-36
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI12_Admission
+- src/SchoolManager.Domain/Students/PhoneNumber.cs
+- src/SchoolManager.Application/Students/AdmitStudentAction.cs, EditStudentAction.cs
 
 **Detailed Implementation Instructions**
 1. Build the four cards of UI-12, with the duplicate warning and sibling suggestions.
 2. Show the year's fees before saving, using the same code that creates them.
+3. Refuse a phone number that starts with 0 after cleaning, and clean the file names of added documents as in RULE-44 (DEC-51).
 
 **DO NOT Touch / Out of Scope**
 - The bus stop box appears in Stage 3.
@@ -1423,7 +1470,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Edge Cases to Handle**
 - A full or missing section, no fee plan for the class (warn), and a photo in the wrong format.
 
-**Required Tests / Verification for Tester Agent:** TEST-112, TEST-113
+**Required Tests / Verification for Tester Agent:** TEST-233, TEST-112, TEST-113
 
 ### TASK-042 — Import students from Excel
 
@@ -1567,7 +1614,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-013, TASK-017
 - **Objective:** Let the principal or admin back up, copy to USB and restore.
-- **Spec References:** UI-41, REQ-64, REQ-65, REQ-66, RULE-21, RULE-41, DEC-11, DEC-36, DEC-37
+- **Spec References:** UI-41, REQ-64, REQ-65, REQ-66, RULE-21, RULE-41, DEC-11, DEC-36, DEC-37, DEC-40, DEC-41
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI41_Backup, UI03_Setup (step 1 only)
@@ -1577,7 +1624,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build UI-41 with progress, plain messages and the Windows password reminder.
 2. List USB drives by name, and check the free space first.
 3. Restore and New Recovery Key are for the Principal only.
-4. Offer the same restore steps before login, on step 1 of setup and on the damaged-data message. Allow it only if there is no data or the data is damaged, and check that again just before restoring (DEC-36).
+4. Offer the same restore steps before login, on step 1 of setup and on the damaged-data message. Allow it only if there is no data, the data is damaged, or the "Unlock this PC" box says so (DEC-41), and check that again just before restoring (DEC-36). Use the `StartState` results from TASK-016, never the words of a message (DEC-40).
 5. If a restore fails and cannot be undone, show its message with one button, **Close School Manager**, and save nothing more. After an ordinary failed restore, open the file again before another try. "Back up now" asks for a backup folder if none is set (DEC-37).
 
 **DO NOT Touch / Out of Scope**
@@ -1624,21 +1671,27 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P2
 - **Depends On:** TASK-016
 - **Objective:** Help support staff without sharing private details.
-- **Spec References:** UI-46, REQ-69, REQ-70, RULE-20, ARCHITECTURE.md section 11
+- **Spec References:** DEC-43, DEC-44, UI-46, UI-47, REQ-69, REQ-70, RULE-20, ARCHITECTURE.md section 11
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Reports/ProblemReport.cs
-- src/SchoolManager.Desktop/Screens/UI46_About
+- src/SchoolManager.Desktop/Screens/UI46_About, UI47_Problem (the report button only)
+- src/SchoolManager.Desktop/Shell/TopBar.xaml, Navigation.cs, ShellWindow.xaml.cs (only to open UI-46)
+- src/SchoolManager.Desktop/Theme/ (one info icon)
+- tools/Gallery/ShellCheck.cs
 
 **Detailed Implementation Instructions**
 1. Build the zip described in ARCHITECTURE.md section 11, and show its contents before saving.
-2. Scan the finished zip for student names, phones and key-like text. Stop if any are found.
+2. Add the info button to the top bar for every role, as in UI_GUIDE.md section 2. It opens UI-46, asks about unsaved work first like any page change, and is not in the menu (DEC-44).
+3. Switch on **Save problem report** on UI-47, which TASK-016 left off (DEC-43).
+4. Scan the finished zip for student names, phones and key-like text. Stop if any are found.
 
 **DO NOT Touch / Out of Scope**
 - Nothing is sent anywhere.
 
 **Acceptance Criteria**
 - [ ] The report has no names, phones, passwords, hashes, codes or keys.
+- [ ] Every role can open UI-46 from the top bar, also with the keyboard alone, and the menu has not changed. `ShellCheck` proves it.
 
 **Edge Cases to Handle**
 - An error message that contains a student's name must be cleaned before logging.
@@ -1650,14 +1703,14 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-023, TASK-047
 - **Objective:** Give schools one setup file that never harms their data.
-- **Spec References:** DEC-17, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
+- **Spec References:** DEC-17, DEC-51, REQ-01, REQ-67, REQ-68, RULE-19, ARCHITECTURE.md sections 5 and 11
 
 **Files to Create / Modify**
 - installer/SchoolManager.iss
 - build/build-installer.ps1
 
 **Detailed Implementation Instructions**
-1. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `data`, `keys`, `backups` and `logs`, inherited by new files. On an update, set the permissions again.
+1. Follow ARCHITECTURE.md section 11. Make the folders in section 5, and give every Windows user modify permission on `SchoolManager` itself and on `data`, `keys`, `backups` and `logs`, inherited by new files. This covers `pc.json` too (DEC-51). On an update, set the permissions again.
 2. On update, close the app, replace the program files, and let the first start back up and upgrade.
 3. On uninstall, keep the data unless the box is ticked and DELETE is typed.
 4. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).
@@ -1679,7 +1732,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P0
 - **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
-- **Spec References:** DEC-04, DEC-25, DEC-27, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
+- **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, DEC-50, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 
 **Files to Create / Modify**
 - docs/stage1-report.md
@@ -1695,13 +1748,16 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Acceptance Criteria**
 - [ ] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27).
+- [ ] TEST-192, 216 and 221, moved here from TASK-016, have passed on a real Windows PC. None of them may stay NOT TESTED (DEC-42).
+- [ ] TEST-232, the login on a real Windows PC, has passed (DEC-50).
 - [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
 - [ ] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal.
 
 **Edge Cases to Handle**
 - Test with two scaling settings, both themes, and both Windows versions.
+- Maximise the window on a second screen that is larger than the main one.
 
-**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
+**Required Tests / Verification for Tester Agent:** TEST-214, TEST-132, TEST-133, TEST-192, TEST-216, TEST-221, TEST-232, TEST-020, TEST-023, TEST-025, TEST-026, TEST-203, TEST-134
 
 ## Stage 2: Attendance, exams and certificates
 

@@ -1,0 +1,345 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using SchoolManager.Application.Common;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Desktop.Common;
+
+/// <summary>
+/// The table of a list (UI_GUIDE.md section 6). Only the rows in view are drawn. A heading sorts the
+/// whole list, and a total row under the table shows the money totals of all pages. A column may hold
+/// buttons: Tab goes through those of the row in use, and Enter presses the one with the cursor.
+/// The headings are one Tab stop before the rows: Left and Right move between them, and Enter or
+/// Space sorts (DEC-38).
+/// </summary>
+public sealed class ListTable : DataGrid
+{
+    public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
+        nameof(Source), typeof(IPagedRows), typeof(ListTable),
+        new PropertyMetadata(null, (sender, e) => ((ListTable)sender).UseSource((IPagedRows?)e.OldValue)));
+
+    private Panel? _totals;
+    private DataGridColumnHeader? _heading;
+
+    /// <summary>The user clicked a row, or pressed Enter on it.</summary>
+    public event EventHandler<object>? RowOpened;
+
+    public IPagedRows? Source
+    {
+        get => (IPagedRows?)GetValue(SourceProperty);
+        set => SetValue(SourceProperty, value);
+    }
+
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        _totals = GetTemplateChild("PART_Totals") as Panel;
+        ShowTotals();
+    }
+
+    protected override void OnSorting(DataGridSortingEventArgs eventArgs)
+    {
+        if (Source is null)
+        {
+            base.OnSorting(eventArgs);
+            return;
+        }
+
+        // The grid would sort only the page in front of it.
+        eventArgs.Handled = true;
+        var column = eventArgs.Column;
+        var direction = column.SortDirection == ListSortDirection.Ascending
+            ? ListSortDirection.Descending
+            : ListSortDirection.Ascending;
+
+        Source.Sort(column.SortMemberPath, direction == ListSortDirection.Descending);
+
+        foreach (var other in Columns)
+        {
+            other.SortDirection = other == column ? direction : null;
+        }
+    }
+
+    protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
+    {
+        base.OnGotKeyboardFocus(e);
+
+        if (e.NewFocus is DataGridColumnHeader heading)
+        {
+            _heading = heading;
+        }
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.OriginalSource is DataGridColumnHeader heading)
+        {
+            OnHeadingKey(heading, e);
+            return;
+        }
+
+        // Enter on a button in a row is the button's, not the row's.
+        if (e.Key == Key.Enter && e.OriginalSource is ButtonBase)
+        {
+            base.OnPreviewKeyDown(e);
+            return;
+        }
+
+        if (e.Key == Key.Enter && SelectedItem is { } row)
+        {
+            e.Handled = true;
+            RowOpened?.Invoke(this, row);
+            return;
+        }
+
+        // Up on the first row stays there. Only Tab leads to the headings (BUG-068).
+        if (e.Key == Key.Up && ContainerFromElement(this, (DependencyObject)e.OriginalSource) is DataGridRow first
+            && first.GetIndex() == 0)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Tab)
+        {
+            e.Handled = true;
+            var backwards = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+
+            if (!MoveAmongButtons(e.OriginalSource as DependencyObject, backwards)
+                && !(backwards && FocusHeadings()))
+            {
+                Leave(backwards);
+            }
+
+            return;
+        }
+
+        base.OnPreviewKeyDown(e);
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+
+        for (var at = e.OriginalSource as DependencyObject; at is Visual; at = VisualTreeHelper.GetParent(at))
+        {
+            if (at is DataGridRow row)
+            {
+                RowOpened?.Invoke(this, row.Item);
+                return;
+            }
+        }
+    }
+
+    private void OnHeadingKey(DataGridColumnHeader heading, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter or Key.Space when heading.Column is { } column:
+                OnSorting(new DataGridSortingEventArgs(column));
+                break;
+
+            case Key.Left or Key.Right:
+                var headings = Headings();
+                var next = headings.IndexOf(heading) + (e.Key == Key.Right ? 1 : -1);
+
+                if (next >= 0 && next < headings.Count)
+                {
+                    headings[next].Focus();
+                }
+
+                break;
+
+            case Key.Up or Key.Down:
+                break;
+
+            case Key.Tab:
+                var backwards = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+
+                if (backwards || !FocusRows())
+                {
+                    Leave(backwards);
+                }
+
+                break;
+
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    // The sortable headings, from left to right.
+    private List<DataGridColumnHeader> Headings() =>
+        Below<DataGridColumnHeader>(this)
+            .Where(heading => heading is { Column: not null, Focusable: true, IsVisible: true })
+            .OrderBy(heading => heading.Column.DisplayIndex)
+            .ToList();
+
+    private bool FocusHeadings()
+    {
+        var headings = Headings();
+
+        return headings.Count > 0
+            && (_heading is not null && headings.Contains(_heading) ? _heading : headings[0]).Focus();
+    }
+
+    // To the chosen row, or the first. False when there are no rows.
+    private bool FocusRows()
+    {
+        if (Items.Count == 0)
+        {
+            return false;
+        }
+
+        SelectedItem ??= Items[0];
+        ScrollIntoView(SelectedItem);
+        UpdateLayout();
+
+        return ItemContainerGenerator.ContainerFromItem(SelectedItem) is DataGridRow row
+            && row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    // From a cell, Tab goes to the row's first button, then on to the next. Shift+Tab goes back, and
+    // from the first button returns to the row. False when there is nowhere left to go inside the row.
+    private bool MoveAmongButtons(DependencyObject? from, bool backwards)
+    {
+        var at = from;
+
+        while (at is Visual and not DataGridRow)
+        {
+            at = VisualTreeHelper.GetParent(at);
+        }
+
+        if (at is not DataGridRow row)
+        {
+            return false;
+        }
+
+        var buttons = Buttons(row).ToList();
+        var current = from is ButtonBase button ? buttons.IndexOf(button) : -1;
+
+        if (current < 0)
+        {
+            return !backwards && buttons.Count > 0 && buttons[0].Focus();
+        }
+
+        var next = current + (backwards ? -1 : 1);
+
+        if (next >= 0 && next < buttons.Count)
+        {
+            return buttons[next].Focus();
+        }
+
+        // Back from the first button to the row's first cell.
+        return next < 0 && row.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private static IEnumerable<ButtonBase> Buttons(DependencyObject parent) =>
+        Below<ButtonBase>(parent).Where(button => button is { IsEnabled: true, IsVisible: true, Focusable: true });
+
+    // Everything of one kind inside a part of the screen. What is found is not looked into.
+    private static IEnumerable<T> Below<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+
+            if (child is T found)
+            {
+                yield return found;
+                continue;
+            }
+
+            foreach (var below in Below<T>(child))
+            {
+                yield return below;
+            }
+        }
+    }
+
+    // Tab goes to the control before or after the table, never from cell to cell. Up and Down move
+    // inside it. The cells and headings are closed to the keyboard for the one step that leaves.
+    private void Leave(bool backwards)
+    {
+        var inside = KeyboardNavigation.GetTabNavigation(this);
+        Focus();
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.None);
+        MoveFocus(new TraversalRequest(backwards ? FocusNavigationDirection.Previous : FocusNavigationDirection.Next));
+        KeyboardNavigation.SetTabNavigation(this, inside);
+    }
+
+    private void UseSource(IPagedRows? old)
+    {
+        if (old is not null)
+        {
+            old.Changed -= OnRowsChanged;
+        }
+
+        if (Source is not null)
+        {
+            Source.Changed += OnRowsChanged;
+        }
+
+        ItemsSource = Source?.Rows;
+        ShowTotals();
+    }
+
+    private void OnRowsChanged(object? sender, EventArgs e)
+    {
+        // The grid forgets the sort arrows when it gets other rows (BUG-053).
+        var directions = Columns.Select(column => column.SortDirection).ToList();
+        ItemsSource = Source!.Rows;
+
+        for (var i = 0; i < directions.Count; i++)
+        {
+            Columns[i].SortDirection = directions[i];
+        }
+
+        if (Items.Count > 0)
+        {
+            ScrollIntoView(Items[0]);
+        }
+
+        ShowTotals();
+    }
+
+    private void ShowTotals()
+    {
+        if (_totals is null)
+        {
+            return;
+        }
+
+        _totals.Children.Clear();
+        var totals = Source?.Totals;
+        _totals.Visibility = totals is { Count: > 0 } && Source!.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_totals.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        // Columns cannot be moved, so they are shown in the order they were added.
+        foreach (var column in Columns)
+        {
+            var isMoney = totals!.TryGetValue(column.SortMemberPath ?? string.Empty, out var amount);
+            var cell = new TextBlock
+            {
+                Text = isMoney ? IndianFormat.Rupees(amount) : column == Columns[0] ? "Total" : string.Empty,
+                Padding = new Thickness(8, 0, 8, 0),
+            };
+            cell.SetResourceReference(StyleProperty, isMoney ? "CellNumber" : "CellText");
+            cell.FontWeight = FontWeights.SemiBold;
+            cell.SetBinding(WidthProperty, new Binding(nameof(DataGridColumn.ActualWidth)) { Source = column });
+            _totals.Children.Add(cell);
+        }
+    }
+}

@@ -1,0 +1,31 @@
+<Window x:Class="SchoolManager.Desktop.Common.ApprovalBox"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+        Title="Principal's approval needed" SizeToContent="WidthAndHeight" WindowStyle="None" AllowsTransparency="True"
+        Background="Transparent" ResizeMode="NoResize" ShowInTaskbar="False" UseLayoutRounding="True"
+        WindowStartupLocation="CenterOwner" PreviewKeyDown="OnKey">
+    <Border Margin="16" Padding="24" Width="400" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.25" />
+        </Border.Effect>
+        <StackPanel>
+            <TextBlock Style="{DynamicResource SectionTitle}" Text="Principal's approval needed" Margin="0,0,0,12" />
+            <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,12" />
+            <common:FieldLabel Label="Username" Margin="0,0,0,12">
+                <TextBox x:Name="Username" Style="{DynamicResource InputBox}" />
+            </common:FieldLabel>
+            <common:FieldLabel Label="Password" Margin="0,0,0,12">
+                <PasswordBox x:Name="Password" Style="{DynamicResource SecretBox}" />
+            </common:FieldLabel>
+            <common:FieldLabel Label="Reason">
+                <TextBox x:Name="Reason" Style="{DynamicResource InputBox}" MaxLength="200" />
+            </common:FieldLabel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                <Button Style="{DynamicResource SecondButton}" Content="Cancel" IsCancel="True" />
+                <Button x:Name="Approve" Style="{DynamicResource MainButton}" Content="Approve" Margin="12,0,0,0" Click="OnApprove" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

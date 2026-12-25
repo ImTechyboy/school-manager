@@ -95,8 +95,31 @@ public sealed class MigrationRunner
         }
     }
 
-    // Everything here is one transaction. Leaving it without Commit undoes all of it.
+    // Links are off only while upgrading, so that a script can rebuild a linked table (DEC-31). The
+    // setting is ignored inside a transaction, so it is changed around it. Check() looks for broken
+    // links before anything is saved.
     private void Apply(SqliteConnection connection)
+    {
+        connection.Execute("PRAGMA foreign_keys = OFF;");
+
+        try
+        {
+            ApplyInOneTransaction(connection);
+        }
+        finally
+        {
+            connection.Execute("PRAGMA foreign_keys = ON;");
+
+            if (connection.ExecuteScalar<long>("PRAGMA foreign_keys;") != 1)
+            {
+                connection.Close();
+                throw new InvalidOperationException("The database did not switch its links back on.");
+            }
+        }
+    }
+
+    // Everything here is one transaction. Leaving it without Commit undoes all of it.
+    private void ApplyInOneTransaction(SqliteConnection connection)
     {
         using var transaction = connection.BeginTransaction(deferred: false);
 

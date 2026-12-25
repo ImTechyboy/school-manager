@@ -1,0 +1,16 @@
+<UserControl x:Class="SchoolManager.Desktop.Screens.UI01_Login.UnlockView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
+             xmlns:login="clr-namespace:SchoolManager.Desktop.Screens.UI01_Login"
+             Focusable="False">
+    <StackPanel>
+        <TextBlock x:Name="Why" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,0,0,12" />
+        <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,12" />
+        <common:FieldLabel Label="Backup password or Recovery Key">
+            <login:SecretField x:Name="Answer" Label="Backup password or Recovery Key" />
+        </common:FieldLabel>
+        <Button x:Name="Unlock" Style="{DynamicResource MainButton}" Content="Unlock" IsDefault="True"
+                Margin="0,24,0,0" Click="OnUnlock" />
+    </StackPanel>
+</UserControl>

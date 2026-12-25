@@ -14,6 +14,9 @@ public enum KeyProblem
     WrongPassword,
     WrongRecoveryKey,
     CouldNotSave,
+
+    /// <summary>Busy, or not allowed to be read. It is not known to be damaged (BUG-074).</summary>
+    CouldNotRead,
 }
 
 /// <summary>A key problem the user can be told about. It carries only the plain message.</summary>
@@ -25,6 +28,9 @@ public sealed class KeyException(KeyProblem problem) : Exception(MessageFor(prob
     {
         KeyProblem.Missing => "The saved key was not found. Enter the backup password or Recovery Key.",
         KeyProblem.Damaged => "The saved key is damaged. Enter the backup password or Recovery Key.",
+        KeyProblem.CouldNotRead => "The saved key could not be read. Close other programs that may be using it, "
+            + "then try again. If this keeps happening, ask your computer person to check that you are allowed "
+            + "to open it.",
         KeyProblem.WrongPassword => "That password is not right.",
         KeyProblem.WrongRecoveryKey => "That Recovery Key is not right.",
         KeyProblem.CouldNotSave => "The school's protected key could not be saved. Check that the disk is not full "
@@ -39,8 +45,8 @@ public sealed class KeyException(KeyProblem problem) : Exception(MessageFor(prob
 /// </summary>
 public sealed class KeyStore
 {
-    private const string PasswordFile = "password.json";
-    private const string RecoveryFile = "recovery.json";
+    internal const string PasswordFile = "password.json";
+    internal const string RecoveryFile = "recovery.json";
 
     private readonly string _folder;
     private readonly IKeyProtector _protector;
@@ -141,10 +147,30 @@ public sealed class KeyStore
             ?? throw new KeyException(KeyProblem.WrongRecoveryKey);
     }
 
+    // For a backup: the two copies as the exact text of their files (DEC-18). A damaged copy is
+    // refused, so that no backup is made that could never be unlocked.
+    internal Backup.KeyCopies ReadProtectedCopies()
+    {
+        string Exact(string name)
+        {
+            var text = Read(name);
+            return WrappedKey.FromJson(text) is null ? throw new KeyException(KeyProblem.Damaged) : text;
+        }
+
+        return new Backup.KeyCopies(Exact(PasswordFile), Exact(RecoveryFile));
+    }
+
+    // For a restore: the text goes back exactly as it was kept, never read and written again.
+    internal void WriteProtectedCopies(Backup.KeyCopies copies)
+    {
+        Write(PasswordFile, copies.Password);
+        Write(RecoveryFile, copies.Recovery);
+    }
+
     private WrappedKey ReadWrapped(string name) =>
         WrappedKey.FromJson(Read(name)) ?? throw new KeyException(KeyProblem.Damaged);
 
-    private string WindowsFile()
+    internal string WindowsFile()
     {
         var user = _protector.UserId;
 
@@ -165,7 +191,7 @@ public sealed class KeyStore
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new KeyException(KeyProblem.Damaged);
+            throw new KeyException(KeyProblem.CouldNotRead);
         }
     }
 

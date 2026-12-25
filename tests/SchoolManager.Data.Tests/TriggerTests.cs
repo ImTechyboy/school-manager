@@ -132,12 +132,17 @@ public sealed class TriggerTests : IDisposable
         return string.Join("\n", rows);
     }
 
-    // One row in every table that has a trigger.
     private SqliteConnection CreateFilled()
     {
         var connection = _database.Factory.OpenOrCreate();
         new MigrationRunner("1.0.0").Upgrade(connection, _ => { });
+        Fill(connection);
+        return connection;
+    }
 
+    // One row in every table that has a trigger.
+    internal static void Fill(SqliteConnection connection)
+    {
         const string By = $"'{Fixed}', 1";
 
         string[] rows =
@@ -174,7 +179,5 @@ public sealed class TriggerTests : IDisposable
         {
             connection.Execute(row);
         }
-
-        return connection;
     }
 }
