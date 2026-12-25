@@ -6,9 +6,13 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Backup;
+using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
 using SchoolManager.Data.Repositories;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI01_Login;
+using SchoolManager.Desktop.Screens.UI02_Lock;
+using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -24,6 +28,10 @@ public partial class App : System.Windows.Application
     private PcData? _data;
     private BackupRunner? _backups;
     private ShellWindow? _window;
+    private ScreenLock? _lock;
+    private LoginService? _login;
+    private bool _switching;
+    private (string Message, int? Code)? _warning;
     private bool _showingProblem;
 
     public App() => DisplayCulture.Use();
@@ -31,6 +39,10 @@ public partial class App : System.Windows.Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // The login and the main window follow each other, so closing one window does not end the app.
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        SessionEnding += (_, _) => LockWindow.WindowsIsEnding = true;
 
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager");
         _log = OpenLog(Path.Combine(root, "logs"));
@@ -41,7 +53,8 @@ public partial class App : System.Windows.Application
         var files = new SchoolFiles(
             Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups"));
         var clock = new SystemClock();
-        _data = new PcData(files, new DpapiProtector(), Version(), clock);
+        var protector = new DpapiProtector();
+        _data = new PcData(files, protector, Version(), clock);
         var check = new StartupCheck(_data, clock);
 
         // Another copy is asked about first, so no file is touched while it runs.
@@ -51,6 +64,26 @@ public partial class App : System.Windows.Application
         {
             Shutdown();
             return;
+        }
+
+        if (report.State == StartState.DataNotUnlocked)
+        {
+            if (report.RestoreUndone)
+            {
+                new NoticeWindow(StartupCheck.Undone, "Continue").ShowDialog();
+            }
+
+            if (!Unlock(files, protector, report.Message!))
+            {
+                Shutdown();
+                return;
+            }
+
+            // A new one, because the old one may hold the wrong key.
+            _data.Dispose();
+            _data = new PcData(files, protector, Version(), clock);
+            check = new StartupCheck(_data, clock);
+            report = check.Run(() => false);
         }
 
         if (report.State != StartState.Ready)
@@ -66,35 +99,118 @@ public partial class App : System.Windows.Application
             new NoticeWindow(report.Message, "Continue").ShowDialog();
         }
 
+        if (_data.IsNewPc())
+        {
+            // TASK-023 puts the setup wizard here (DEC-43).
+            new NoticeWindow("School Manager is not set up on this PC yet.", "Close").ShowDialog();
+            Shutdown();
+            return;
+        }
+
         if (report.Backups is not null)
         {
             _backups = new BackupRunner(new BackupSchedule(_data, _data, clock), _data, clock);
         }
 
-        var user = TestUser(e.Args);
-        var failing = FailingPage(e.Args);
-        _window = new ShellWindow(new ShellServices(user, themes, _data, _backups, error => _log?.Problem(error))
-        {
-            Pages = page => failing?.Invoke(page) ?? Screen(page, user, clock),
-            Report = new ProblemReport(_data, Path.Combine(root, "logs"), Version(), PcFacts, clock),
-        });
-        ScreenFit.Attach(_window);
-        _window.ShowBackups(report.Backups);
-        _window.Closed += (_, _) => Shutdown();
-        MainWindow = _window;
-        _window.Show();
+        var units = new UnitOfWorkFactory(_data.Database!, clock);
+        _login = new LoginService(units, clock);
+        var codes = new RecoveryCodeService(units, clock);
+        var services = new Parts(themes, clock, root, codes);
 
-        if (_backups is null)
+        if (SignIn(services, report.Backups) is not { } window || _backups is null)
         {
             return;
         }
 
-        await _window.StartBackupsAsync();
+        await window.StartBackupsAsync();
         var weekly = await check.RunWeeklyCheckAsync();
 
         if (!weekly.IsSuccess)
         {
-            _window.Warn(weekly.Error!.Message, weekly.Error.Code);
+            _warning = (weekly.Error!.Message, weekly.Error.Code);
+            _window?.Warn(weekly.Error.Message, weekly.Error.Code);
+        }
+    }
+
+    private sealed record Parts(ThemeService Themes, IClock Clock, string Root, RecoveryCodeService Codes);
+
+    // "Unlock this PC" (DEC-41). True once the data opens again. TASK-047 adds the restore.
+    private bool Unlock(SchoolFiles files, DpapiProtector protector, string why)
+    {
+        using var steps = new DataUnlocker(files.DatabasePath, new KeyStore(files.KeysFolder, protector));
+        var box = EntryWindow.ForUnlock(new UnlockData(steps), why);
+        MainWindow = box;
+        box.ShowDialog();
+
+        if (box.Unlocked is { MayOfferRestore: true } report)
+        {
+            _log?.Problem(new StartProblem(StartState.DataNotUnlocked, null));
+            new NoticeWindow(report.Message!, "Close").ShowDialog();
+        }
+
+        return box.Unlocked is { State: UnlockState.Unlocked };
+    }
+
+    // The login, then the main window for whoever logged in. Null when the login was closed, which
+    // ends the app. Nothing typed after the program's name is read, here or anywhere (DEC-42).
+    private ShellWindow? SignIn(Parts parts, BackupStatus? backups)
+    {
+        var login = _login!;
+        parts.Themes.Apply(login.StartsDark() ? AppTheme.Dark : AppTheme.Light);
+        var entry = EntryWindow.ForLogin(login, parts.Codes, ResetSheet.Print);
+        MainWindow = entry;
+        entry.ShowDialog();
+
+        if (entry.Session is not { } session)
+        {
+            Shutdown();
+            return null;
+        }
+
+        var user = session.User;
+        var window = new ShellWindow(new ShellServices(user, parts.Themes, _data!, _backups, error => _log?.Problem(error))
+        {
+            Pages = page => Screen(page, user, parts.Clock),
+            Report = new ProblemReport(_data!, Path.Combine(parts.Root, "logs"), Version(), PcFacts, parts.Clock),
+        });
+        ScreenFit.Attach(window);
+        window.ShowBackups(backups);
+        var locked = new SessionLock(login);
+        locked.Start(session);
+        var screen = new ScreenLock(window, locked, login.LockMinutes);
+        screen.SomeoneElse += (_, _) => Dispatcher.BeginInvoke(() => SwitchUser(parts));
+        window.Closed += (_, _) =>
+        {
+            screen.Dispose();
+
+            if (!_switching)
+            {
+                Shutdown();
+            }
+        };
+        _window = window;
+        _lock = screen;
+        MainWindow = window;
+        window.Show();
+
+        if (_warning is { } warning)
+        {
+            window.Warn(warning.Message, warning.Code);
+        }
+
+        return window;
+    }
+
+    private async void SwitchUser(Parts parts)
+    {
+        _switching = true;
+        _window!.CloseForSwitch();
+        _window = null;
+        _switching = false;
+
+        if (SignIn(parts, null) is { } window)
+        {
+            await window.StartBackupsAsync();
         }
     }
 
@@ -130,29 +246,6 @@ public partial class App : System.Windows.Application
         _data?.Dispose();
         _log?.Dispose();
         base.OnExit(e);
-    }
-
-    // There is no login yet (TASK-017). "--role Accountant" shows the menu of another role.
-    private static CurrentUser TestUser(string[] args)
-    {
-        var role = After(args, "--role") is { } text && Enum.TryParse<Role>(text, ignoreCase: true, out var asked)
-            ? asked
-            : Role.Principal;
-
-        return new CurrentUser(CurrentUser.System.Id, "Test user", role);
-    }
-
-    // "--fail-page Students" makes that page fail, to try UI-47 (TEST-048).
-    private static Func<PageId, FrameworkElement?>? FailingPage(string[] args) =>
-        Enum.TryParse<PageId>(After(args, "--fail-page"), ignoreCase: true, out var failing)
-            ? page => page == failing ? throw new InvalidOperationException("A test failure.") : null
-            : null;
-
-    private static string? After(string[] args, string name)
-    {
-        var at = Array.IndexOf(args, name);
-
-        return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
     }
 
     // Asked for when a report is made, because printers come and go.
@@ -234,16 +327,17 @@ public partial class App : System.Windows.Application
 
     private void BringToFront()
     {
-        if (_window is null)
+        // While locked, the lock screen is the only window to show.
+        if ((_lock?.Window ?? MainWindow) is not { } window)
         {
             return;
         }
 
-        if (_window.WindowState == WindowState.Minimized)
+        if (window.WindowState == WindowState.Minimized)
         {
-            SystemCommands.RestoreWindow(_window);
+            SystemCommands.RestoreWindow(window);
         }
 
-        _window.Activate();
+        window.Activate();
     }
 }

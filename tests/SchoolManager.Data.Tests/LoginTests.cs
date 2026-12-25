@@ -212,6 +212,26 @@ public sealed class LoginTests : IDisposable
         Assert.Equal(Role.Principal, after.Value.By.Role);
     }
 
+    // TEST-229 (DEC-46).
+    [Fact]
+    public async Task A_password_someone_else_gave_cannot_approve_until_the_principal_chooses_their_own()
+    {
+        _school.Execute("UPDATE app_user SET must_change_password = 1 WHERE username = 'principal';");
+        var box = new PrincipalApproval(_school.Login);
+        var given = _school.Password("principal");
+        Mistakes(4);
+
+        var first = await box.CheckAsync("principal", given, "a reason", TestContext.Current.CancellationToken);
+
+        Assert.Equal("Log in and choose your own password first, then approve.", first.Error!.Message);
+        Assert.Equal(4, _school.Read<long>("SELECT failed_password_count FROM app_user WHERE username = 'principal';"));
+
+        var session = Right("principal").Value;
+        _school.Login.ChooseSecrets(session, "my own word", "1234");
+        var again = await box.CheckAsync("principal", "my own word", "a reason", TestContext.Current.CancellationToken);
+        Assert.True(again.IsSuccess);
+    }
+
     [Fact]
     public async Task The_approval_box_refuses_a_switched_off_principal()
     {

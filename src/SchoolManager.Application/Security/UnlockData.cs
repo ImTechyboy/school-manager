@@ -61,7 +61,8 @@ public sealed class UnlockData(IUnlockSteps steps)
     public const string WrongAnswer = "That password or Recovery Key is not right.";
     public const string NotUnlocked = "This data could not be unlocked.";
     public const string KeyNotRead =
-        "The saved key could not be read. Close other programs that may be using it, then try again.";
+        "The saved key could not be read. Close other programs that may be using it, then try again. "
+        + "If this keeps happening, ask your computer person to check that you are allowed to open it.";
 
     public UnlockReport Unlock(string answer)
     {

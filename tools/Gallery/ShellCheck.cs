@@ -62,6 +62,7 @@ internal static class ShellCheck
         problems.AddRange(Problem(themes, folder));
         problems.AddRange(About(themes, folder));
         problems.AddRange(Report(themes, folder));
+        problems.AddRange(LoginCheck.Run(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }

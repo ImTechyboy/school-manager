@@ -80,6 +80,12 @@ public partial class ShellWindow : Window
             CloseMenu();
             Go(page);
         };
+        Rail.LockAsked += (_, _) => LockAsked?.Invoke(this, EventArgs.Empty);
+        Menu.LockAsked += (_, _) =>
+        {
+            CloseMenu();
+            LockAsked?.Invoke(this, EventArgs.Empty);
+        };
         Outside.MouseDown += (_, _) => CloseMenu();
         PreviewMouseDown += OnAnyMouseDown;
         PreviewKeyDown += OnAnyKey;
@@ -90,7 +96,24 @@ public partial class ShellWindow : Window
         Show(PageId.Home);
     }
 
+    /// <summary>The user pressed Lock / Out.</summary>
+    public event EventHandler? LockAsked;
+
     public PageId Current { get; private set; }
+
+    /// <summary>True if something on the page would be lost.</summary>
+    public bool HoldsUnsavedWork => Page.Content is DependencyObject page && HasUnsaved(page);
+
+    /// <summary>True once the window has begun to close.</summary>
+    public bool IsClosingDown => _closing;
+
+    /// <summary>For "Log in as someone else": closes without a question and without ending the app.</summary>
+    public void CloseForSwitch()
+    {
+        _timer.Stop();
+        _closeNow = true;
+        Close();
+    }
 
     public bool IsMenuOpen => Over.Visibility == Visibility.Visible;
 
