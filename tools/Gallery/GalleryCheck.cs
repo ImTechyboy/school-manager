@@ -70,6 +70,7 @@ internal static class GalleryCheck
             window.Close();
             problems.AddRange(PageCheck.Run(themes, folder));
             problems.AddRange(ShellCheck.Run(themes, folder));
+            problems.AddRange(SettingsCheck.Run(themes, folder));
         }
         catch (Exception error)
         {

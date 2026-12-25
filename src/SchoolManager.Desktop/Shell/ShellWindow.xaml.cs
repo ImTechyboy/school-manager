@@ -49,6 +49,7 @@ public partial class ShellWindow : Window
     private string? _warning;
     private bool _closing;
     private bool _closeNow;
+    private IPageFooter? _footerPage;
 
     public ShellWindow(ShellServices services)
     {
@@ -115,6 +116,7 @@ public partial class ShellWindow : Window
         CloseMenu();
         Wait.Visibility = Visibility.Collapsed;
         var failed = Current;
+        ShowFooter(null);
         Page.Content = new ProblemView(number, () => Show(failed), () => Show(PageId.Home), _services.Report);
     }
 
@@ -234,8 +236,29 @@ public partial class ShellWindow : Window
         Page.Content = Current == PageId.About && _services.Report is { } report
             ? new AboutView(report)
             : _services.Pages?.Invoke(Current) ?? NotBuilt();
+        ShowFooter(Page.Content as IPageFooter);
         PageScroll.ScrollToTop();
     }
+
+    // The page's main button, in the footer.
+    private void ShowFooter(IPageFooter? page)
+    {
+        if (_footerPage is not null)
+        {
+            _footerPage.MainButtonChanged -= OnMainButtonChanged;
+        }
+
+        _footerPage = page;
+
+        if (_footerPage is not null)
+        {
+            _footerPage.MainButtonChanged += OnMainButtonChanged;
+        }
+
+        Footer.Content = _footerPage?.MainButton;
+    }
+
+    private void OnMainButtonChanged(object? sender, EventArgs e) => Footer.Content = _footerPage?.MainButton;
 
     private static FrameworkElement NotBuilt()
     {
@@ -308,6 +331,13 @@ public partial class ShellWindow : Window
         {
             e.Handled = true;
             CloseMenu();
+        }
+        else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control && !IsMenuOpen
+            && Footer.Content is Button { IsEnabled: true } main)
+        {
+            // Ctrl+S is the main button, when it is on (UI_GUIDE.md section 8).
+            e.Handled = true;
+            main.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         }
     }
 

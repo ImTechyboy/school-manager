@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-46 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-47 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -520,6 +520,14 @@ Decided by the Senior Developer, 25 December 2026, from the QA verdicts on PR 22
 - **BUG-105 (main button in the footer)** is built in TASK-020. A page gives its main button to the window through `IPageFooter`. The window shows it in the footer and presses it on Ctrl+S. Every later page uses the same way, and never makes its own footer.
 - **Approving with a password someone else gave:** the approval box refuses a principal who must still choose their own password. The message is "Log in and choose your own password first, then approve." It does not count as a wrong try. So an admin who reset a principal's password cannot approve money with it in the box. This goes in TASK-017 part 2, so PR 24 does not change for it.
 - There are now 230 tests, with TEST-229 (TASK-017) and TEST-230 (TASK-021).
+
+### DEC-47: Small notes from PR 23 and PR 24
+Decided by the Senior Developer, 25 December 2026, answering the QA Tester. Neither pull request changes for these.
+
+- **BUG-111 and BUG-113** (rare mix-ups on the Classes and Subjects pages when the data is busy) go in TASK-021 part 2, with the fixes and tests in the last QA verdict on PR 23. That part changes the same pages.
+- **Two people editing:** the rule in SCHEMA.md section 2 stays, also for pages that save a whole list at once. The page remembers the `row_version` of each row it read. If one changed row has a newer version, nothing is saved and "Someone else changed this. Reload and try again." shows. Only one copy of the app runs today, but sharing over a network is planned for later. TASK-021 part 2 adds this to `ClassStore`, with TEST-231.
+- **A key file that Windows does not allow the app to read:** its message also says to ask the computer person to check the permission, in the same words as the message for the data file. TASK-017 part 2 adds this.
+- There are now 231 tests.
 
 ## Fee rules requested in the Batch 2 review
 
