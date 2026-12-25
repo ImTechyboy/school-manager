@@ -28,10 +28,22 @@ public sealed class ReceiptRepository(DbConnectionFactory connections, IClock cl
     {
         ArgumentNullException.ThrowIfNull(payment);
 
-        return _work.Run(work => payment.On > clock.Today
-            ? Refuse<PaymentPreview>(CollectFeeAction.DateAhead)
-            : PaymentPlan.WorkOut(Unpaid((UnitOfWork)work, payment, out _), payment));
+        return _work.Run(work =>
+        {
+            if (WrongDate(payment.On) is { } wrong)
+            {
+                return Refuse<PaymentPreview>(wrong);
+            }
+
+            var unit = (UnitOfWork)work;
+            var plan = PaymentPlan.WorkOut(Unpaid(unit, payment, out _), payment);
+
+            return plan.IsSuccess ? Result.Success(plan.Value with { ClockWrong = IsClockWrong(unit) }) : plan;
+        });
     }
+
+    public Result<byte[]?> Logo(long id) => _work.Run(work => Result.Success(
+        Query<byte[]?>((UnitOfWork)work, "SELECT content FROM attachment WHERE id = @id;", new { id }).SingleOrDefault()));
 
     public Result<SavedReceipt> Save(CollectFee fee, CurrentUser user)
     {
@@ -48,7 +60,7 @@ public sealed class ReceiptRepository(DbConnectionFactory connections, IClock cl
                 return before;
             }
 
-            if (StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), clock.UtcNow))
+            if (IsClockWrong(unit))
             {
                 return Refuse<SavedReceipt>(StartupCheck.ClockWrong);
             }
@@ -151,7 +163,8 @@ public sealed class ReceiptRepository(DbConnectionFactory connections, IClock cl
             number, payment.On, years.Academic, financial.Label, school, student,
             [.. lines.Select(row => new ReceiptSnapshotLine(
                 row.Line.Fee, row.Line.FeeHindi, row.Line.Period, row.Line.Amount.Paise, row.Gst.Paise))],
-            payment.Amount.Paise, plan.Balance.Paise, fee.PaidBy, fee.Reference, user.Name);
+            payment.Amount.Paise, plan.Balance.Paise, fee.PaidBy, fee.Reference, user.Name,
+            unit.Settings.Get(Settings.ReceiptHindi));
         unit.EnsureOpen();
         var id = unit.Connection.ExecuteScalar<long>(
             """
@@ -265,14 +278,20 @@ public sealed class ReceiptRepository(DbConnectionFactory connections, IClock cl
             : Refuse<SavedReceipt>(CollectFeeAction.UsedRequest);
     }
 
+    private bool IsClockWrong(UnitOfWork unit) => StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), clock.UtcNow);
+
+    /// <summary>A date that nobody can approve.</summary>
+    private string? WrongDate(DateOnly on) =>
+        on > clock.Today ? CollectFeeAction.DateAhead : on < CollectFeeAction.FirstDate ? CollectFeeAction.TooEarly : null;
+
     /// <summary>Null when the date needs nobody's approval.</summary>
     private Result<Approval?> CheckDate(UnitOfWork unit, CollectFee fee, CurrentUser user)
     {
         var on = fee.Payment.On;
 
-        if (on > clock.Today)
+        if (WrongDate(on) is { } wrong)
         {
-            return Refuse<Approval?>(CollectFeeAction.DateAhead);
+            return Refuse<Approval?>(wrong);
         }
 
         var closed = Query<long>(

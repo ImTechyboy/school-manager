@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Backup;
 using SchoolManager.Data.Repositories;
@@ -60,6 +61,91 @@ public sealed class ReceiptRepositoryTests : FeeTests
         Assert.Equal((200000, 100000, PaymentMode.Cheque, "004512", "Ravi"), (print.TotalPaise, print.BalancePaise, print.PaidBy, print.Reference, print.CollectedBy));
         Assert.Equal([100000L, 50000, 50000], print.Lines.Select(line => line.AmountPaise));
         Assert.Contains("सनराइज", print.Write(), StringComparison.Ordinal);
+    }
+
+    // BUG-120
+    [Theory]
+    [InlineData(1, 1, 1)]
+    [InlineData(1999, 12, 31)]
+    public async Task A_date_before_the_year_2000_is_refused_in_plain_words(int year, int month, int day)
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        var fee = await Fee(Pay(student, 1000));
+        var before = Number("SELECT count(*) FROM receipt;");
+        var early = fee.Payment with { On = new DateOnly(year, month, day) };
+
+        Assert.Equal(CollectFeeAction.TooEarly, (await TryPreview(early)).Error!.Message);
+        var saved = await Save(Head, fee with { Payment = early, DateApproval = new Approval(Head, "Typed wrong") });
+
+        Assert.Equal(CollectFeeAction.TooEarly, saved.Error!.Message);
+        Assert.Equal(before, Number("SELECT count(*) FROM receipt;"));
+    }
+
+    // DEC-76
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_receipt_remembers_whether_Hindi_names_were_on(bool hindi)
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        Hindi(hindi);
+        var saved = await Collect(student, 400);
+        Hindi(!hindi);
+
+        Assert.Equal(hindi, saved.Print.Hindi);
+        Assert.Equal(hindi, ReceiptSnapshot.Read(Rows($"SELECT print_snapshot_json FROM receipt WHERE id = {saved.Id};").Single()).Hindi);
+        Assert.Equal(!hindi, (await Collect(student, 100)).Print.Hindi);
+
+        void Hindi(bool on) => _pc.Execute($"UPDATE app_setting SET value = '{(on ? "ON" : "OFF")}' WHERE key = 'print.receipt_hindi';");
+    }
+
+    [Fact]
+    public async Task A_receipt_prints_with_its_own_logo_on_the_printer_of_this_PC()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        _pc.Execute($"INSERT INTO attachment (id, kind, file_name, mime_type, sha256, content, created_at, created_by) VALUES (900, 'LOGO', 'a.png', 'image/png', '{new string('a', 64)}', x'0102', {By});");
+        _pc.Execute("UPDATE school_profile SET logo_id = 900;");
+        var saved = (await Collect(student, 400)).Print;
+        var paper = new Paper();
+
+        // No printer is chosen on a new PC.
+        var none = await new PrintReceiptAction(_receipts, new Here(null), paper).RunAsync(Accountant, saved, duplicate: false);
+        Assert.Equal(new TestPrint(false, PrintReceiptAction.NoPrinter), none.Value);
+        Assert.Null(paper.Got);
+
+        var action = new PrintReceiptAction(_receipts, new Here("HP"), paper);
+        Assert.True((await action.RunAsync(Accountant, saved, duplicate: true)).Value.Printed);
+        Assert.Equal((saved, true, ReceiptLayout.Thermal, "HP"), (paper.Got!.Saved, paper.Got.Duplicate, paper.Layout, paper.Printer));
+        Assert.Equal([1, 2], paper.Got.Logo!);
+
+        Assert.True((await action.RunAsync(Accountant, saved with { School = saved.School with { LogoId = 901 } }, duplicate: false)).Value.Printed);
+        Assert.Null(paper.Got.Logo);
+        Assert.Equal(AppErrorKind.Permission, (await action.RunAsync(new CurrentUser(71, "Ravi", Role.AdmissionClerk), saved, false)).Error!.Kind);
+    }
+
+    private sealed record Here(string? Printer) : IPcSettings
+    {
+        public PcSettings Read() => new(Printer, ReceiptLayout.Thermal);
+
+        public Result Save(PcSettings settings) => throw new NotSupportedException();
+    }
+
+    private sealed class Paper : IReceiptPaper
+    {
+        public ReceiptPrint? Got { get; private set; }
+
+        public ReceiptLayout? Layout { get; private set; }
+
+        public string? Printer { get; private set; }
+
+        public TestPrint Print(ReceiptPrint receipt, ReceiptLayout layout, string printer)
+        {
+            (Got, Layout, Printer) = (receipt, layout, printer);
+            return new(true, "Sent to the printer.");
+        }
     }
 
     [Fact]
@@ -496,8 +582,10 @@ public sealed class ReceiptRepositoryTests : FeeTests
         }
 
         On("2026-04-10");
+        Assert.True((await TryPreview(Pay(student, 100))).Value.ClockWrong);
         Assert.Equal(StartupCheck.ClockWrong, (await Send(Accountant, Pay(student, 100))).Error!.Message);
         On("2026-04-11");
+        Assert.False((await TryPreview(Pay(student, 100))).Value.ClockWrong);
         Assert.True((await Send(Accountant, Pay(student, 100))).IsSuccess);
     }
 

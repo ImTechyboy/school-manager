@@ -112,7 +112,8 @@ public sealed class ReceiptThermal : IDocument
         {
             page.ContinuousSize(100);
             page.PageColor(PrintTheme.Paper);
-            page.Content().Image(logo).FitWidth();
+            // A very tall logo would not fit on any page (BUG-173).
+            page.Content().MaxHeight(100).Image(logo).FitArea();
         }))));
 
         return picture.UnclearDots * 100L <= (long)picture.Width * picture.Height * MostUnclearPercent;

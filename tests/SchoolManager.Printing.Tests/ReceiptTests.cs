@@ -52,11 +52,11 @@ public sealed class ReceiptTests
     private static readonly Dictionary<string, Func<ReceiptSnapshot, IDocument>> Layouts = new()
     {
         ["a4-plain"] = saved => new ReceiptA4(new(saved)),
-        ["a4-hindi-logo"] = saved => new ReceiptA4(new(saved, Hindi: true, Logo: Logo(colour: true))),
+        ["a4-hindi-logo"] = saved => new ReceiptA4(new(saved with { Hindi = true }, Logo: Logo(colour: true))),
         ["a4-cheque-duplicate-cancelled"] = saved => new ReceiptA4(new(saved, Duplicate: true, Cancelled: true)),
         ["a4-gst-two-years-practice"] = saved => new ReceiptA4(new(saved, Practice: true)),
         ["80mm-plain"] = saved => new ReceiptThermal(new(saved)),
-        ["80mm-hindi-logo"] = saved => new ReceiptThermal(new(saved, Hindi: true, Logo: Logo(colour: false))),
+        ["80mm-hindi-logo"] = saved => new ReceiptThermal(new(saved with { Hindi = true }, Logo: Logo(colour: false))),
         ["80mm-cheque-duplicate-cancelled"] = saved => new ReceiptThermal(new(saved, Duplicate: true, Cancelled: true)),
         ["80mm-gst-two-years-practice"] = saved => new ReceiptThermal(new(saved, Practice: true)),
     };
@@ -180,7 +180,7 @@ public sealed class ReceiptTests
     [InlineData(13, 2)]
     public void Twelve_lines_share_a_page_and_thirteen_do_not(int lines, int pages)
     {
-        var receipt = new ReceiptA4(new(Many(lines), Hindi: true, Logo: Logo(colour: true), Duplicate: true, Practice: true));
+        var receipt = new ReceiptA4(new(Many(lines) with { Hindi = true }, Logo: Logo(colour: true), Duplicate: true, Practice: true));
 
         Assert.Equal(pages, PdfText.Pages(receipt.GeneratePdf()).Count);
     }
@@ -247,21 +247,59 @@ public sealed class ReceiptTests
     public void A_very_long_Hindi_name_prints_in_full_on_both_papers()
     {
         var student = new StudentSnapshot(LongFee, LongHindi, "1042", "Class 8 A", LongFee);
-        var receipt = new ReceiptModel(Plain with { Student = student }, Hindi: true);
+        var receipt = new ReceiptModel(Plain with { Student = student, Hindi = true });
 
         Assert.Contains(LongHindi, receipt.Student, StringComparison.Ordinal);
         Assert.All(Texts(receipt), text => Assert.Contains(Joined($"({LongFee})"), Joined(text), StringComparison.Ordinal));
         Assert.Single(PdfText.Pages(new ReceiptA4(receipt).GeneratePdf()));
     }
 
+    // BUG-175
     [Fact]
-    public void Hindi_names_show_only_when_the_setting_is_on()
+    public void A_month_and_its_first_fee_stay_together_and_no_fee_is_cut_between_pages()
+    {
+        // Each name takes several lines. A longer list in front moves the page break to each line of them.
+        for (var first = 30; first <= 45; first++)
+        {
+            var lines = Many(first).Lines.ToList();
+
+            for (var month = 1; month <= 9; month++)
+            {
+                lines.Add(Line($"Start{month} {LongFee} {LongFee} End{month}", null, $"Month{month}.", 100));
+            }
+
+            var pages = PdfText.Pages(new ReceiptA4(new(Total(Plain with { Lines = lines }))).GeneratePdf());
+            Assert.True(pages.Count >= 4);
+
+            for (var month = 1; month <= 9; month++)
+            {
+                Assert.Equal(2, pages.Count(page => page.Contains($"Month{month}.", StringComparison.Ordinal)
+                    && page.Contains($"Start{month} ", StringComparison.Ordinal) && page.Contains($"End{month}", StringComparison.Ordinal)));
+            }
+        }
+    }
+
+    // BUG-173
+    [Theory]
+    [InlineData(4, 3000)]
+    [InlineData(3000, 4)]
+    public void A_logo_of_any_shape_prints_on_both_papers(int width, int height)
+    {
+        var receipt = new ReceiptModel(Plain, Logo: Logo(colour: false, width, height));
+
+        Assert.All(Texts(receipt), text => Assert.Contains("Total received", text, StringComparison.Ordinal));
+        Assert.True(new ReceiptThermal(receipt).Draw().Height > 0);
+    }
+
+    // DEC-76
+    [Fact]
+    public void Hindi_names_show_only_when_they_were_on_as_the_receipt_was_saved()
     {
         Assert.Equal("Student: Krishna Kshetrapal", new ReceiptModel(Plain).Student);
         Assert.Null(new ReceiptModel(Plain).SchoolHindi);
         Assert.Equal("Tuition", new ReceiptModel(Plain).Periods()[0].Lines[0].Fee);
-        Assert.Equal("ट्यूशन शुल्क / Tuition", new ReceiptModel(Plain, Hindi: true).Periods()[0].Lines[0].Fee);
-        Assert.Equal("विद्या पब्लिक स्कूल", new ReceiptModel(Plain, Hindi: true).SchoolHindi);
+        Assert.Equal("ट्यूशन शुल्क / Tuition", new ReceiptModel(Plain with { Hindi = true }).Periods()[0].Lines[0].Fee);
+        Assert.Equal("विद्या पब्लिक स्कूल", new ReceiptModel(Plain with { Hindi = true }).SchoolHindi);
     }
 
     [Theory]
@@ -303,7 +341,7 @@ public sealed class ReceiptTests
             Student = new StudentSnapshot("Krishna", null, "1042", null, null),
         };
 
-        Assert.All(Texts(new(bare, Hindi: true)), text =>
+        Assert.All(Texts(new(bare with { Hindi = true })), text =>
             Assert.All(["Phone", "Registration", "GSTIN", "Class", "Parent:", "Reference", "•"], label =>
                 Assert.DoesNotContain(label, text, StringComparison.Ordinal)));
     }
@@ -398,18 +436,17 @@ public sealed class ReceiptTests
         : Assert.Single(receipt.GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 200 }));
 
     // A round badge, black on white, or in colour.
-    private static byte[] Logo(bool colour)
+    private static byte[] Logo(bool colour, int width = 200, int height = 200)
     {
-        const int Size = 200;
         using var packed = new MemoryStream();
 
         using (var rows = new ZLibStream(packed, CompressionLevel.Optimal, leaveOpen: true))
         {
-            for (var y = 0; y < Size; y++)
+            for (var y = 0; y < height; y++)
             {
                 rows.WriteByte(0); // No filter.
 
-                for (var x = 0; x < Size; x++)
+                for (var x = 0; x < width; x++)
                 {
                     var far = Math.Sqrt(Math.Pow(x - 99.5, 2) + Math.Pow(y - 99.5, 2));
                     var ink = far is < 99 and > 85 || (Math.Abs(x - 99.5) < 12 && far < 70) || (Math.Abs(y - 99.5) < 12 && far < 70);
@@ -419,8 +456,8 @@ public sealed class ReceiptTests
         }
 
         var header = new byte[13];
-        BinaryPrimitives.WriteInt32BigEndian(header, Size);
-        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), Size);
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
         header[8] = 8;
         header[9] = 2; // Red, green and blue.
         using var png = new MemoryStream();

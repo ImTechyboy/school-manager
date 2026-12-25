@@ -9,6 +9,7 @@ namespace SchoolManager.Application.Fees;
 /// </summary>
 /// <param name="FinancialYear">Printed only when it differs from <paramref name="AcademicYear"/> (RULE-05).</param>
 /// <param name="BalancePaise">Balance still due.</param>
+/// <param name="Hindi">Whether receipts showed Hindi names when it was saved. Every reprint does the same (DEC-76).</param>
 public sealed record ReceiptSnapshot(
     string Number,
     DateOnly Date,
@@ -21,7 +22,8 @@ public sealed record ReceiptSnapshot(
     long BalancePaise,
     PaymentMode PaidBy,
     string? Reference,
-    string CollectedBy)
+    string CollectedBy,
+    bool Hindi = false)
 {
     // Hindi is kept as it is, not as \u codes.
     private static readonly JsonSerializerOptions Json = new()
