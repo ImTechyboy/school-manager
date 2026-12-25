@@ -16,6 +16,7 @@ public sealed class DataUnlocker(string databasePath, KeyStore keys) : IUnlockSt
         _key?.Dispose();
         _key = null;
         var readable = false;
+        var unread = false;
 
         foreach (var open in new Func<string, DataKey>[] { keys.OpenWithPassword, keys.OpenWithRecoveryKey })
         {
@@ -27,10 +28,12 @@ public sealed class DataUnlocker(string databasePath, KeyStore keys) : IUnlockSt
             catch (KeyException error)
             {
                 readable |= error.Problem is KeyProblem.WrongPassword or KeyProblem.WrongRecoveryKey;
+                unread |= error.Problem is KeyProblem.CouldNotRead;
             }
         }
 
-        return readable ? SecretCheck.Wrong : SecretCheck.CannotCheck;
+        // A copy that cannot be read just now may well accept this answer, so no restore is offered.
+        return unread ? SecretCheck.CannotRead : readable ? SecretCheck.Wrong : SecretCheck.CannotCheck;
     }
 
     public (OpenCheck Result, string? Message) Open()

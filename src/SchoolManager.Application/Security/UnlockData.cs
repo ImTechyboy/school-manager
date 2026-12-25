@@ -9,6 +9,9 @@ public enum SecretCheck
 
     /// <summary>Both shared key copies are missing or damaged, so no answer can be checked.</summary>
     CannotCheck,
+
+    /// <summary>A shared key copy is busy or may not be read. Try again later.</summary>
+    CannotRead,
 }
 
 public enum OpenCheck
@@ -57,6 +60,8 @@ public sealed class UnlockData(IUnlockSteps steps)
 {
     public const string WrongAnswer = "That password or Recovery Key is not right.";
     public const string NotUnlocked = "This data could not be unlocked.";
+    public const string KeyNotRead =
+        "The saved key could not be read. Close other programs that may be using it, then try again.";
 
     public UnlockReport Unlock(string answer)
     {
@@ -66,6 +71,8 @@ public sealed class UnlockData(IUnlockSteps steps)
                 return new UnlockReport(UnlockState.WrongAnswer, WrongAnswer);
             case SecretCheck.CannotCheck:
                 return new UnlockReport(UnlockState.CannotCheck, NotUnlocked);
+            case SecretCheck.CannotRead:
+                return new UnlockReport(UnlockState.Problem, KeyNotRead);
         }
 
         var (opened, message) = steps.Open();

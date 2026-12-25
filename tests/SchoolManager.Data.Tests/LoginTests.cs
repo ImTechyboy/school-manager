@@ -445,6 +445,36 @@ public sealed class UnlockTests : IDisposable
     }
 
     [Fact]
+    public void Shared_copies_held_by_another_program_never_offer_a_restore()
+    {
+        File.Delete(WindowsCopy);
+
+        using (Held("password.json"))
+        using (Held("recovery.json"))
+        {
+            var report = Unlock(_school.Made.BackupPassword);
+            Assert.Equal(UnlockState.Problem, report.State);
+            Assert.False(report.MayOfferRestore);
+        }
+
+        Assert.Equal(UnlockState.Unlocked, Unlock(_school.Made.BackupPassword).State);
+    }
+
+    [Fact]
+    public void A_busy_Windows_copy_is_a_data_problem_and_not_the_unlock_box()
+    {
+        using (Held("windows-tester.json"))
+        {
+            Assert.Equal(StartState.DataProblem, Start());
+        }
+
+        Assert.Equal(StartState.Ready, Start());
+    }
+
+    private FileStream Held(string name) =>
+        new(Path.Combine(Keys, name), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+    [Fact]
     public void The_test_school_is_never_made_over_data_or_a_key()
     {
         var files = Snapshot();

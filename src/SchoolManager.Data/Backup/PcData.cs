@@ -93,7 +93,9 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
             }
             catch (KeyException error)
             {
-                return Failed(error.Message, DataFault.NotUnlocked);
+                // A key file that is only busy is not a reason to ask for the backup password.
+                var fault = error.Problem == KeyProblem.CouldNotRead ? DataFault.Other : DataFault.NotUnlocked;
+                return Failed(error.Message, fault);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
