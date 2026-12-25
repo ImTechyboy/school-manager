@@ -309,7 +309,7 @@ public sealed class FeeSetupStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Gst_and_the_sibling_mark_ask_about_unbilled_fees()
+    public async Task A_new_gst_rate_asks_about_unbilled_fees()
     {
         await Save(Plan(1, Type("Tuition"), 1000));
         Charge("1 = 1");
@@ -318,11 +318,13 @@ public sealed class FeeSetupStoreTests : IDisposable
 
         // December to March are still to come.
         Assert.Equal(new FeeSave(false, 4), (await SaveTypes([.. Changed(t => t with { GstBasisPoints = 1800 })])).Value);
-        Assert.Equal(new FeeSave(false, 4), (await SaveTypes([.. Changed(t => t with { SiblingDiscount = false })])).Value);
         Assert.Equal(0, _pc.Read<long>("SELECT sum(gst_rate_bp) FROM fee_head;"));
         var agreed = await new SaveFeeTypesAction(_store).RunAsync(Principal, Changed(t => t with { GstBasisPoints = 1800 }), 4);
         Assert.True(agreed.Value.Saved);
         Assert.Equal(1800, _pc.Read<long>("SELECT sum(gst_rate_bp) FROM fee_head;"));
+
+        // Nobody has a sibling discount, so taking the mark away changes no fee and asks nothing.
+        Assert.Equal(new FeeSave(true, 0), (await SaveTypes([.. Changed(t => t with { SiblingDiscount = false })])).Value);
     }
 
     [Fact]
