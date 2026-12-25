@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-69 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-70 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -748,6 +748,21 @@ Decided by the Senior Developer, 25 December 2026.
 - TASK-026 is Done. PR 35 passed QA and was merged.
 - **BUG-157 (P3),** two missing tests for **Cancel discount**, goes in TASK-030, because that ticket makes and saves real receipts.
 - There are still 243 tests.
+
+### DEC-70: Details of saving a payment (TASK-030)
+Decided by the Senior Developer, 25 December 2026, answering the Coder before the work starts.
+
+- **Earlier receipt date (RULE-05):** only the principal, with a reason, which is kept in the history row. It uses the same permission as changing a receipt's split. A later date than today is always refused. What is due, and the late fines, are worked out as of the receipt date. Every payment already saved still counts, whatever its date.
+- **On the screen (UI-14):** the date is today. **Change date** asks for the date and the reason, and opens the principal's approval box when somebody else is logged in. TASK-032 builds it.
+- **Closed or earlier financial year:** allowed in the same way. If the financial year of the receipt date has no row yet, the save makes it, in the same transaction.
+- **School year on the receipt:** the current one. If the receipt date is before the current school year starts, it is the school year that contains the date, if there is one. A student who has left can still pay old dues, and the receipt shows the last class.
+- **Balance still due:** everything due up to the receipt date and still unpaid, with late fines. Later months are not in it.
+- **Future months:** ticked by due date, with all the fees of that date in full. They must be the next ones in order. The amount must equal everything due plus the ticked months.
+- **GST in a line:** work out the GST for all the money paid on that fee so far, this line included: paid x GST / fee, rounded to a rupee. Take off the GST in the earlier lines that still count. The result is never below 0 or above the line. So the lines never add up to more than the fee's GST, and the line that finishes the fee completes it.
+- **A bounce charge** is filled as a regular head of its due date, in the priority order. It never earns a fine.
+- **The same request id with other details** (student, amount, date, payment type or lines) is refused. The first receipt is not returned.
+- **Wrong clock:** compare with the time of the newest history row, receipt or backup, as the start check does. The time a receipt was saved counts, not its receipt date.
+- There are now 244 tests, with TEST-244.
 
 ## Fee rules requested in the Batch 2 review
 

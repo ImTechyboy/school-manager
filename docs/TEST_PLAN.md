@@ -1,7 +1,7 @@
 # Test Plan
 
 **Status:** Approved on 24 December 2026 (DEC-12).
-**Size:** 243 tests, linked to the tickets in TASK_BOARD.md.
+**Size:** 244 tests, linked to the tickets in TASK_BOARD.md.
 **Who uses it:** the QA Tester, for every ticket. The Product Owner uses section 6.
 
 ## 1. How testing works
@@ -9,7 +9,7 @@
 | Kind | How many | What it is | Where it runs |
 |---|---|---|---|
 | Auto | 61 | Checks one calculation or rule by itself | Anywhere, on every build |
-| Data | 112 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
+| Data | 113 | Uses a real locked database, with saves, stops and restores | Anywhere, on every build |
 | Print | 17 | Compares pages with approved pictures | Anywhere, on every build |
 | Windows | 46 | Uses the real app on Windows | Windows 11 PC, and Windows 10 22H2 in UTM |
 | Manual | 7 | Needs a person, a printer or a machine | By hand |
@@ -247,6 +247,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-081 | TASK-029 | Auto | Change the mode as every role | Only the principal succeeds |
 | TEST-222 | TASK-030 | Data | Save a record dated one year ahead, set the clock back and collect a fee. Then confirm the date as an accountant, and as the principal. Collect again, then set the clock back one more day | Refused, refused, and confirmed with a history row. The next payment is saved. The last change of the clock is noticed again |
 | TEST-241 | TASK-030 | Data | With a daily fine, pay only the fees of a late due date and not its fine. Then change the fine settings, and look again a month later | The fine of the payment day is still owed, and has not changed. A date paid on time gets no fine |
+| TEST-244 | TASK-030 | Data | Save with an earlier date as an accountant, as the principal without a reason, and with one. Try tomorrow's date. Pay a fee with GST in three parts. Send a used request id with another amount | Refused, refused, and saved with the reason in the history. Tomorrow is refused. The GST of the lines adds up to the fee's GST. The changed request is refused |
 | TEST-082 | TASK-030 | Data | Send the same request twice | One receipt, and the same number comes back |
 | TEST-083 | TASK-030 | Data | Stop at each step of the save | Nothing is half saved and no number is lost |
 | TEST-084 | TASK-030 | Data | Change the fees after the preview, then save | Refused with "This student's fees have changed" |
