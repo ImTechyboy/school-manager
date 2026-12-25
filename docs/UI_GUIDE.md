@@ -23,7 +23,7 @@
 
 ```
 +--------------------------------------------------------------------+ 44
-| [=] School Manager   Offline • Last backup: 24 Dec, 1:00 PM  [Dark] Anita  _ [] x |
+| [=] School Manager   Offline • Last backup: 24 Dec, 1:00 PM  [i] [Dark] Anita  _ [] x |
 +-----------+--------------------------------------------------------+
 | Home      | Page title                    [Search...      Ctrl K]  | 52
 | Students  |--------------------------------------------------------|
@@ -44,6 +44,7 @@
 ```
 
 - The top bar is also the window's title bar, so no height is wasted.
+- **[i]** is the info button. It opens UI-46 for every role. Its hover text is "About and problem report" (DEC-44).
 - The footer with the main button never scrolls away.
 - If the last backup is more than 2 days old, the top bar text turns to the warning colour with an icon.
 
@@ -527,8 +528,9 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-42 Settings
 - **Who:** P. AD can change the items marked A in BUSINESS_RULES.md section 12.
-- **Sections:** School, Classes and subjects, Calendar and holidays, Fees (UI-20, UI-21), Security, Exams and grades, Staff attendance (UI-29), Printing, Backup, Licence, About.
+- **Sections:** School, Classes and subjects, Calendar and holidays, Fees (UI-20, UI-21), Security, Exams and grades, Staff attendance (UI-29), Printing, Backup, Licence.
 - Each section is one form with its own **Save**. Every change is written to the history.
+- **Classes and subjects:** each section and each subject has **Rename** and **Remove** (DEC-45). Remove asks first. If it is refused, the message says what still uses it.
 
 #### UI-43 Users
 - **Who:** P and AD. **Pattern:** List and drawer. Fields: name, username, role, linked staff member.
@@ -544,7 +546,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - Each step can be left and continued later. The new year becomes current only at the last step.
 
 #### UI-46 About and problem report
-- **Who:** everyone. Version, licence and **Save problem report**. It shows a list of what is inside before saving.
+- **Who:** everyone, from the info button in the top bar (DEC-44). Version, licence and **Save problem report**. It shows a list of what is inside before saving.
 
 #### UI-47 Unexpected problem
 - **Text:** "Something went wrong. Your saved records are safe. Error number 7F3A."
