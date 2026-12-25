@@ -9,14 +9,14 @@ namespace SchoolManager.Data.Repositories;
 
 /// <summary>
 /// RULE-03: the rupee total that accountants may give one student in one school year. Manual discounts and
-/// removed fines count together. It is checked inside the transaction that saves, so two accountants
+/// removed fines count together, in the school year of the fee they belong to (DEC-66). It is checked inside the transaction that saves, so two accountants
 /// cannot both use the last rupee.
 /// </summary>
 internal static class AccountantLimit
 {
     /// <summary>Call this before the new rows are added.</summary>
     /// <param name="extra">What is about to be given.</param>
-    /// <param name="charge">The fee it is taken off, if that can be one of an earlier school year (BUG-114).</param>
+    /// <param name="charge">The fee it is given on. Its school year counts. Null means the current year.</param>
     /// <returns>The user for approved_by, or a failure with <see cref="LimitUse.NeedsPrincipal"/>.</returns>
     public static Result<long> Check(UnitOfWork unit, CurrentUser user, Approval? approval, long studentId, Money extra, long? charge = null)
     {
@@ -39,9 +39,8 @@ internal static class AccountantLimit
             : Result.Failure<long>(new AppError(AppErrorKind.Permission, LimitUse.NeedsPrincipal));
     }
 
-    /// <summary>
-    /// What accountants gave this student in the school year of the charge, or in the current one, and the limit.
-    /// </summary>
+    /// <summary>What accountants gave this student in one school year, and the limit.</summary>
+    /// <param name="charge">A fee of that year. Null, or previous dues, which have no year of their own, means the current year.</param>
     public static LimitUse Read(UnitOfWork unit, long studentId, long? charge = null) => new(
         new Money(unit.Connection.ExecuteScalar<long>(
             """
@@ -50,10 +49,12 @@ internal static class AccountantLimit
             JOIN charge_adjustment a ON a.charge_id = c.id
             JOIN app_user u ON u.id = a.approved_by
             LEFT JOIN concession g ON g.id = a.concession_id
-            JOIN enrolment e ON e.id = coalesce(g.enrolment_id, c.enrolment_id)
+            JOIN enrolment e ON e.id = CASE c.source
+                WHEN 'PREVIOUS_DUES' THEN g.enrolment_id ELSE coalesce(c.enrolment_id, g.enrolment_id) END
             WHERE c.student_id = @studentId AND a.reversed_at IS NULL AND u.role = 'ACCOUNTANT'
               AND e.academic_year_id = coalesce(
-                (SELECT f.academic_year_id FROM charge o JOIN enrolment f ON f.id = o.enrolment_id WHERE o.id = @charge),
+                (SELECT f.academic_year_id FROM charge o JOIN enrolment f ON f.id = o.enrolment_id
+                 WHERE o.id = @charge AND o.source <> 'PREVIOUS_DUES'),
                 (SELECT id FROM academic_year WHERE is_current = 1));
             """,
             new { studentId, charge },
