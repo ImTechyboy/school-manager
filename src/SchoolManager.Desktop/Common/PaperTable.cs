@@ -13,11 +13,11 @@ namespace SchoolManager.Desktop.Common;
 /// </summary>
 public sealed class PaperTable : DockPanel
 {
-    // The smallest window leaves this much for the columns.
-    private const double SmallestRoom = 640;
     private const double WidestWord = 110;
-    private const double Letter = 7.8;
-    private const double Beside = 8;
+    private const int Measured = 40;
+
+    // The margins of a cell, and a pixel for rounding.
+    private const double Beside = 9;
 
     private readonly StackPanel _top = new() { Margin = new Thickness(16, 12, 16, 8) };
     private readonly Border _headings = new() { BorderThickness = new Thickness(0, 1, 0, 1), Margin = new Thickness(16, 0, 28, 0) };
@@ -48,7 +48,7 @@ public sealed class PaperTable : DockPanel
         var headings = table.Columns.Select(column => column.Heading).ToList();
         var rows = table.Rows.Select(row => row.Cells.Select(ReportTable.Words).ToList()).ToList();
         var totals = table.Totals.Select(ReportTable.Words).ToList();
-        var columns = Columns(table.Columns, [headings, .. rows, totals]);
+        var columns = Columns(table.Columns, headings, rows, totals);
         _headings.Child = new PaperCells { DataContext = new PaperLine(columns, headings, true) };
         List<PaperLine> lines = [.. rows.Select(cells => new PaperLine(columns, cells, false))];
 
@@ -67,14 +67,76 @@ public sealed class PaperTable : DockPanel
         _lines.ItemsSource = lines;
     }
 
-    // A column has room for its longest word, so that a receipt number or a phone stays in one piece.
-    private static List<PaperColumn> Columns(IReadOnlyList<ReportColumn> columns, IReadOnlyList<List<string>> lines)
+    // A column has room for its longest word, so that a receipt number, a phone or an amount stays in one piece.
+    private static List<PaperColumn> Columns(
+        IReadOnlyList<ReportColumn> columns, IReadOnlyList<string> headings, IReadOnlyList<List<string>> rows,
+        IReadOnlyList<string> totals)
     {
-        var least = columns.Select((_, at) => Math.Min(
-            WidestWord,
-            Beside + (Letter * lines.Where(cells => cells.Count > 0).Max(cells => cells[at].Split(' ').Max(word => word.Length))))).ToList();
-        var fit = Math.Min(1, SmallestRoom / least.Sum());
-        return [.. columns.Select((column, at) => new PaperColumn(column.Width, least[at] * fit, column.IsNumber))];
+        return [.. columns.Select((column, at) =>
+        {
+            // Numbers, and what is read as one, such as a receipt number or a phone. The line of totals does not
+            // count: its "Total" stands under a column of dates or numbers.
+            var whole = column.IsNumber
+                || (rows.Count > 0 && rows.All(cells => cells[at].Length == 0 || cells[at].Any(char.IsAsciiDigit)));
+            var head = Beside + Widest([headings[at]], "TableHeading", column.IsNumber);
+            // The totals are in the bolder letters of the headings.
+            var word = Beside + Math.Max(
+                Widest(rows.Select(cells => cells[at]), whole ? "TableHeading" : "Label", column.IsNumber),
+                totals.Count > 0 ? Widest([totals[at]], "TableHeading", column.IsNumber) : 0);
+            return new PaperColumn(
+                column.Width, Math.Max(head, whole ? word : Math.Min(WidestWord, word)), head, column.IsNumber, whole);
+        })];
+    }
+
+    /// <summary>
+    /// The least each column gets in this much room. When there is not room for all, the widest words give way
+    /// first, and numbers stay whole. If even that is too much, every column gets narrower by the same part, so
+    /// that none is pushed off the page.
+    /// </summary>
+    internal static double[] Fit(IReadOnlyList<PaperColumn> columns, double room)
+    {
+        var left = room - columns.Where(column => column.IsWhole).Sum(column => column.Least);
+        var words = columns.Where(column => !column.IsWhole).Select(column => column.Least).Order().ToList();
+        var most = double.PositiveInfinity;
+
+        for (var at = 0; at < words.Count; at++)
+        {
+            var share = Math.Max(0, left) / (words.Count - at);
+
+            if (words[at] > share)
+            {
+                most = share;
+                break;
+            }
+
+            left -= words[at];
+        }
+
+        var least = columns.Select(column =>
+            column.IsWhole ? column.Least : Math.Min(column.Least, Math.Max(most, column.Heading))).ToArray();
+        var part = Math.Min(1, room / least.Sum());
+        return [.. least.Select(width => width * part)];
+    }
+
+    // Measured in the app's own font. Only the longest few words are measured, so that 3,000 rows stay quick.
+    private static double Widest(IEnumerable<string> cells, string style, bool isNumber)
+    {
+        var longest = cells.SelectMany(cell => cell.Split(' ')).Distinct().OrderByDescending(word => word.Length).Take(Measured);
+
+        return longest.Select(word =>
+        {
+            var text = FormParts.Text(word, style);
+            text.TextWrapping = TextWrapping.NoWrap;
+
+            // Measured with the digits it is drawn with: in a number column a 1 is as wide as an 8.
+            if (isNumber)
+            {
+                Typography.SetNumeralAlignment(text, FontNumeralAlignment.Tabular);
+            }
+
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return Math.Ceiling(text.DesiredSize.Width);
+        }).DefaultIfEmpty(0).Max();
     }
 
     internal static TextBlock Ink(TextBlock words)
@@ -85,8 +147,10 @@ public sealed class PaperTable : DockPanel
 }
 
 /// <param name="Share">Its part of the room.</param>
-/// <param name="Least">In pixels.</param>
-internal sealed record PaperColumn(int Share, double Least, bool IsNumber);
+/// <param name="Least">The room for its longest word, in pixels.</param>
+/// <param name="Heading">The room for its heading.</param>
+/// <param name="IsWhole">Numbers, which are not broken while the others can give way.</param>
+internal sealed record PaperColumn(int Share, double Least, double Heading, bool IsNumber, bool IsWhole);
 
 /// <param name="Columns">Null for a line of words across the page.</param>
 internal sealed record PaperLine(IReadOnlyList<PaperColumn>? Columns, IReadOnlyList<string> Cells, bool IsStrong)
@@ -101,6 +165,26 @@ internal sealed record PaperLine(IReadOnlyList<PaperColumn>? Columns, IReadOnlyL
 internal sealed class PaperCells : Grid
 {
     public PaperCells() => DataContextChanged += (_, _) => Fill();
+
+    // How narrow the columns may be depends on the room there is.
+    protected override Size MeasureOverride(Size constraint)
+    {
+        if (DataContext is PaperLine { Columns: { } columns } && !double.IsInfinity(constraint.Width)
+            && ColumnDefinitions.Count == columns.Count)
+        {
+            var least = PaperTable.Fit(columns, constraint.Width);
+
+            for (var at = 0; at < least.Length; at++)
+            {
+                if (Math.Abs(ColumnDefinitions[at].MinWidth - least[at]) > 0.5)
+                {
+                    ColumnDefinitions[at].MinWidth = least[at];
+                }
+            }
+        }
+
+        return base.MeasureOverride(constraint);
+    }
 
     private void Fill()
     {
@@ -118,7 +202,6 @@ internal sealed class PaperCells : Grid
             ColumnDefinitions.Add(new ColumnDefinition
             {
                 Width = new GridLength(column?.Share ?? 1, GridUnitType.Star),
-                MinWidth = column?.Least ?? 0,
             });
             var words = PaperTable.Ink(FormParts.Text(line.Cells[at], line.IsStrong ? "TableHeading" : "Label"));
             words.Margin = new Thickness(4, 3, 4, 3);
