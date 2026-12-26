@@ -114,6 +114,16 @@ internal static partial class StudentsCheck
             yield return "An admission before the school's first month is not told when fees start";
         }
 
+        // BUG-241: a date after the school year is refused, and takes the line away too.
+        admitted.SelectedDate = new DateTime(2027, 4, 1);
+        Until(() => view.IsReady && SettingsCheck.Words(page).Contains(ImportCheck.AfterYear));
+        words = SettingsCheck.Words(page);
+
+        if (!words.Contains(ImportCheck.AfterYear) || words.Contains(Start))
+        {
+            yield return "The fees start line stays when a date after the school year is refused";
+        }
+
         // BUG-237: in a later school year the year decides, and is named.
         school.FeesStartIsYear = true;
         admitted.SelectedDate = new DateTime(2026, 3, 11);
@@ -616,7 +626,10 @@ internal static partial class StudentsCheck
 
         public bool FeesStartIsYear { get; set; }
 
-        public Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user) => Ready(() =>
+        // The data refuses a date after the school year, as it does when saving.
+        public Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user) => plan.AdmissionDate > new DateOnly(2027, 3, 31)
+            ? Result.Failure<AdmissionPreview>(new AppError(AppErrorKind.Rule, ImportCheck.AfterYear))
+            : Ready(() =>
         {
             var share = plan.SiblingIds.Count > 0 ? 90 : 100;
             var has = plan.ClassSectionId is > 0 and < 4;
