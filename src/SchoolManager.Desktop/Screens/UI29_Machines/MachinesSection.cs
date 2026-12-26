@@ -332,6 +332,7 @@ public sealed class ShiftsTab : SetupTab
         _switch.Click += async (_, _) => await Run(SwitchAsync);
         Form.Children.Add(FormParts.Row(AddButton("New shift", () => { Show(null); return Task.CompletedTask; }), _switch, AddButton("Save", SaveAsync, "MainButton")));
         Form.Children.Add(FormParts.Text("A shift marked \"Check these times\" is not used until you save it once. Shifts cannot pass midnight.", "Label"));
+        Form.Children.Add(FormParts.Text("Changing the hours changes days that are not finalised yet.", "Label"));
     }
 
     protected override async Task ReloadAsync()
