@@ -63,6 +63,8 @@ public sealed class ReceiptDrawer : Grid
 
     public bool IsOpen => _side.IsOpen;
 
+    internal Drawer Panel => _side;
+
     public Button PrintButton => _print;
 
     /// <summary>Nothing is being read, printed or saved.</summary>

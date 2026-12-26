@@ -1,4 +1,5 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Students;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Application.Reports;
@@ -7,6 +8,9 @@ namespace SchoolManager.Application.Reports;
 /// <param name="CurrentSchool">The running school year. It is also in <paramref name="School"/>.</param>
 public sealed record ReportYears(
     DateOnly Today, IReadOnlyList<ReportPeriod> Financial, IReadOnlyList<ReportPeriod> School, ReportPeriod? CurrentSchool);
+
+/// <summary>What the Reports page offers to choose from.</summary>
+public sealed record ReportStart(ReportYears Years, IReadOnlyList<SectionChoice> Sections);
 
 /// <summary>The money received for one fee type.</summary>
 /// <param name="Received">Without cheques that still wait.</param>

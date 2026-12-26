@@ -3,7 +3,9 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Domain.Amounts;
@@ -12,7 +14,11 @@ namespace SchoolManager.Desktop.Screens.UI16_Receipts;
 
 /// <summary>Where UI-16 reads, saves and prints.</summary>
 public sealed record ReceiptParts(
-    IReceiptRecords Records, IReceiptStore Receipts, IPcSettings Pc, IReceiptPaper Paper, IClock Clock, Action<Exception> Log);
+    IReceiptRecords Records, IReceiptStore Receipts, IPcSettings Pc, IReceiptPaper Paper, IClock Clock, Action<Exception> Log)
+{
+    /// <summary>For Excel and Print of the list.</summary>
+    public ReportParts? Reports { get; init; }
+}
 
 /// <summary>The words and colours of a receipt's status.</summary>
 public static class ReceiptWords
@@ -82,7 +88,10 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         .SortBy(nameof(ReceiptListLine.CollectedBy), line => line.CollectedBy)
         .TotalOf(nameof(ReceiptListLine.Amount), line => line.Counts ? line.Row.Total : Money.Zero);
 
+    private readonly ListExport? _export;
+
     private bool _filling;
+    private ReceiptFilter _filter = new(null, null);
     private int _asked;
     private Task _latest = Task.CompletedTask;
     private ReceiptRow? _toOpen;
@@ -133,6 +142,18 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         var page = new Grid();
         page.Children.Add(_list);
         page.Children.Add(Side);
+
+        if (parts.Reports is { } reports && RolePermissions.For(user.Role, FeeReportsAction.Permission) == Grant.Yes)
+        {
+            _export = new ListExport(_list, reports, user, Side.Panel, async () =>
+            {
+                await LatestAsync();
+                return await reports.Maker.Fees.ReceiptsAsync(_user, _filter, [.. _rows.All.Select(line => line.Row.Id)]);
+            });
+            _list.Filters = _export.Under(Filters());
+            page.Children.Add(_export.Drawer);
+        }
+
         Content = page;
         PageRoom.Fill(this);
 
@@ -163,12 +184,16 @@ public sealed class ReceiptsView : UserControl, IPageFooter
     /// <summary>The page has no main button: receipts are made on Collect fee.</summary>
     public Button? MainButton => null;
 
-    public Button? PrintButton => Side.PrintButton;
+    /// <summary>Of the receipt that is open, or else of the list.</summary>
+    public Button? PrintButton => Side.IsOpen || _export is null ? Side.PrintButton : _export.PrintButton;
+
+    /// <summary>Prints and saves the list. Null for a role that may not.</summary>
+    public ListExport? Export => _export;
 
     public string Status { get; private set; } = string.Empty;
 
     /// <summary>What the filters ask for is on the screen.</summary>
-    public bool IsReady => !_typing.IsEnabled && _latest.IsCompleted && Side.IsReady;
+    public bool IsReady => !_typing.IsEnabled && _latest.IsCompleted && Side.IsReady && _export is not { IsReady: false };
 
     /// <summary>Shows this receipt alone in the list, with its drawer open. Called before the page is shown.</summary>
     public void Find(ReceiptRow receipt)
@@ -206,6 +231,17 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         }
     }
 
+    // A button pressed right after typing is for the list with that text.
+    private Task LatestAsync()
+    {
+        if (_typing.IsEnabled)
+        {
+            Search();
+        }
+
+        return _latest;
+    }
+
     private void Search(int page = 1) => _latest = SearchAsync(page);
 
     private async Task SearchAsync(int page)
@@ -223,9 +259,10 @@ public sealed class ReceiptsView : UserControl, IPageFooter
             return;
         }
 
-        var reading = _read.RunAsync(_user, new ReceiptFilter(
+        var filter = new ReceiptFilter(
             from, to, (_paidBy.SelectedItem as Pick<PaymentMode?>)?.Value, (_status.SelectedItem as Pick<ReceiptStatus?>)?.Value,
-            _text.Text));
+            _text.Text);
+        var reading = _read.RunAsync(_user, filter);
 
         // The old rows stay for a short wait, so the table does not blink at every letter.
         if (_list.State != ListState.Rows || await Task.WhenAny(reading, Task.Delay(ListPage.WaitBeforeLoadingText)) != reading)
@@ -251,6 +288,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
             return;
         }
 
+        _filter = filter;
         Show(
             read.Value.Rows, page,
             read.Value.Rows.Count > 0 ? ListState.Rows : read.Value.Any ? ListState.NoMatch : ListState.Empty);

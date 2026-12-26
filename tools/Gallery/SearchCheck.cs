@@ -79,6 +79,24 @@ internal static class SearchCheck
             yield return "Esc does not close the search and give the cursor back";
         }
 
+        // BUG-191: the buttons of the top bar close it too.
+        foreach (var name in new[] { "AboutButton", "MenuButton" })
+        {
+            Type(window, "re");
+            ShellCheck.Click((Button)ShellCheck.Part<TopBar>(window, "Bar").FindName(name));
+
+            if (window.IsSearchOpen)
+            {
+                yield return $"The search stays open over the page after {name}";
+            }
+        }
+
+        if (window.Current != PageId.About)
+        {
+            yield return "About does not open from the search";
+        }
+
+        window.Go(PageId.Home);
         Type(window, "re");
 
         if (!SettingsCheck.Words(Finder(window)).Contains("And 1,204 more. Type more to find them."))

@@ -26,11 +26,24 @@ public sealed class ReportTests : FeeTests
         _receipts = new ReceiptRepository(_pc.Database, _clock);
         _store = new ReportRepository(_pc.Database, _clock);
         _reports = new ReportMaker(
-            new FeeReportsAction(_store, _receipts, _students, _receipts), new DiscountReportAction(_store),
+            _store, new FeeReportsAction(_store, _receipts, _students, _receipts), new DiscountReportAction(_store),
             new StudentReportsAction(_store, _students));
 
         // The test school has records of December 2026, and these tests start in April.
         Assert.True(new DailyData(_pc.Database, _pc.Reader(), _clock).ConfirmClock(Principal).Value);
+    }
+
+    // The page offers a list to each role, and nothing to a teacher.
+    [Fact]
+    public async Task The_page_starts_with_the_years_and_the_classes()
+    {
+        var start = (await _reports.StartAsync(Accountant)).Value;
+
+        Assert.NotNull(start.Years.CurrentSchool);
+        Assert.Contains(start.Sections, section => section is { ClassName: "Nursery", Name: "Q" });
+        var teacher = new CurrentUser(73, "Tara", Role.Teacher);
+        Assert.Empty(ReportList.For(teacher.Role));
+        Assert.Equal(AppErrorKind.Permission, (await _reports.StartAsync(teacher)).Error!.Kind);
     }
 
     // RULE-04: a pending cheque stands apart from the money received.

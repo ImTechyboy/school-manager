@@ -18,11 +18,23 @@ public interface IReportPaper
 }
 
 /// <summary>Makes any report of the page. Each group checks its own permission.</summary>
-public sealed class ReportMaker(FeeReportsAction fees, DiscountReportAction discounts, StudentReportsAction students)
+public sealed class ReportMaker(
+    IReportStore store, FeeReportsAction fees, DiscountReportAction discounts, StudentReportsAction students)
 {
     public FeeReportsAction Fees => fees;
 
     public StudentReportsAction Students => students;
+
+    /// <summary>The years and classes to choose from, for a role that has any report.</summary>
+    public async Task<Result<ReportStart>> StartAsync(CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return ReportList.For(user.Role) is [var first, ..]
+            ? await FeeSetupAccess.IfAllowedAsync(user, first.Needed, () => ReportSteps.With(
+                store.Years(), years => ReportSteps.With(students.Sections(), sections => new ReportStart(years, sections))))
+            : Result.Failure<ReportStart>(RolePermissions.Check(user, FeeReportsAction.Permission).Error!);
+    }
 
     public Task<Result<ReportTable>> MakeAsync(CurrentUser user, ReportRequest request)
     {

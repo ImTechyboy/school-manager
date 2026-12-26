@@ -26,6 +26,9 @@ public sealed class StudentReportsAction(IReportStore store, IStudentQueries stu
         }));
     }
 
+    /// <summary>All sections. Those who may export all students may choose any.</summary>
+    internal Result<IReadOnlyList<SectionChoice>> Sections() => students.Sections(null);
+
     /// <summary>The students of UI-10 with its filters.</summary>
     /// <param name="order">The ids in the order of the screen.</param>
     public Task<Result<ReportTable>> ListAsync(CurrentUser user, StudentFilter filter, IReadOnlyList<long> order)

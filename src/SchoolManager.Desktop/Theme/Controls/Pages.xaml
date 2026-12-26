@@ -46,7 +46,8 @@
                         <ContentPresenter DockPanel.Dock="Top" ContentSource="Filters" Margin="0,0,0,8" />
                         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" MinHeight="42">
                             <ContentPresenter DockPanel.Dock="Right" ContentSource="Actions" Margin="8,0,0,0" />
-                            <StackPanel x:Name="Export" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                            <StackPanel x:Name="Export" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed"
+                                        IsEnabled="{TemplateBinding IsExportOn}">
                                 <Button x:Name="PART_Excel" Style="{DynamicResource SecondButton}" Content="Excel" />
                                 <Button x:Name="PART_Print" Style="{DynamicResource SecondButton}" Content="Print" Margin="8,0,0,0" />
                             </StackPanel>
@@ -162,7 +163,8 @@
                         </ScrollViewer>
                         <DockPanel Grid.Column="2">
                             <StackPanel x:Name="Export" DockPanel.Dock="Bottom" Orientation="Horizontal"
-                                        HorizontalAlignment="Right" Margin="0,8,0,0" Visibility="Collapsed">
+                                        HorizontalAlignment="Right" Margin="0,8,0,0" Visibility="Collapsed"
+                                        IsEnabled="{TemplateBinding IsExportOn}">
                                 <Button x:Name="PART_Print" Style="{DynamicResource MainButton}" Content="Print" />
                                 <Button x:Name="PART_Pdf" Style="{DynamicResource SecondButton}" Content="PDF" Margin="8,0,0,0" />
                                 <Button x:Name="PART_Excel" Style="{DynamicResource SecondButton}" Content="Excel" Margin="8,0,0,0" />

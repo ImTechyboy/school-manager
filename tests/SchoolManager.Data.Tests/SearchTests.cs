@@ -56,6 +56,31 @@ public sealed class SearchTests : IDisposable
         Assert.EndsWith(" Q", row.ClassName);
     }
 
+    // BUG-193
+    [Fact]
+    public async Task The_exact_admission_number_comes_first()
+    {
+        var name = Student("5th Avenue Asha", "A1");
+        var longer = Student("Binu Shah", "51");
+        var exact = Student("Zubin Zed", "5");
+
+        var found = await Ids("5");
+
+        Assert.Equal(exact, found[0]);
+        Assert.Equal([name, longer], found[1..].Order());
+    }
+
+    // BUG-193: the alphabet would put Abra Das first.
+    [Fact]
+    public async Task A_word_that_starts_with_the_letters_comes_before_the_rest()
+    {
+        var inside = Student("Abra Das", "S-1");
+        var alsoInside = Student("Vikram Shah", "S-2");
+        var starts = Student("Kiran Rao", "S-3");
+
+        Assert.Equal([starts, inside, alsoInside], await Ids("ra"));
+    }
+
     [Fact]
     public async Task What_the_user_types_is_only_text()
     {
@@ -98,6 +123,22 @@ public sealed class SearchTests : IDisposable
         Assert.Equal(["2026-27/0012", "2025-26/0012"], await Numbers("0012"));
         Assert.Empty(await Numbers("asha"));
         Assert.Empty(await Numbers("%"));
+    }
+
+    // BUG-193
+    [Fact]
+    public async Task Eight_receipts_are_shown_and_the_rest_are_counted()
+    {
+        var student = Student("Asha", "S1");
+
+        for (var i = 1; i <= 11; i++)
+        {
+            Receipt(student, $"2026-27/77{i:00}", "2026-12-01");
+        }
+
+        var found = (await Find(Role.Principal, "77")).Receipts;
+
+        Assert.Equal((8, 3), (found.Rows.Count, found.More));
     }
 
     // TEST-118

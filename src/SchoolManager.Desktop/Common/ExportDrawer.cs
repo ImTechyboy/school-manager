@@ -49,10 +49,16 @@ public sealed class ExportDrawer : Grid
         fields.Children.Add(_message);
         _side.Content = fields;
         _side.Buttons = FormParts.Row(_pdf, PrintNow);
+        _side.Closed += (_, _) => Closed?.Invoke(this, EventArgs.Empty);
         Children.Add(_side);
     }
 
     public event EventHandler<ExportNews>? Said;
+
+    public event EventHandler? Closed;
+
+    /// <summary>Printing or saving starts or ends. The page switches its buttons off meanwhile.</summary>
+    public event EventHandler? BusyChanged;
 
     public bool IsOpen => _side.IsOpen;
 
@@ -111,7 +117,18 @@ public sealed class ExportDrawer : Grid
 
     public Task SaveExcelAsync(ReportTable table) => SaveAsync(table, ExcelFiles, ".xlsx", _output.SaveExcelAsync);
 
-    public Task SavePdfAsync(ReportTable table) => SaveAsync(table, PdfFiles, ".pdf", _output.SavePdfAsync);
+    public async Task SavePdfAsync(ReportTable table)
+    {
+        // Said before the place is asked for.
+        if (ReportOutput.FitsPaper(table))
+        {
+            await SaveAsync(table, PdfFiles, ".pdf", _output.SavePdfAsync);
+        }
+        else
+        {
+            Said?.Invoke(this, new(false, ReportOutput.TooMany));
+        }
+    }
 
     private async Task SaveAsync(
         ReportTable table, string kind, string ending, Func<CurrentUser, ReportTable, string, Task<Result>> save)
@@ -182,6 +199,7 @@ public sealed class ExportDrawer : Grid
     {
         _busy = busy;
         _side.IsEnabled = !busy;
+        BusyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private static string Rows(ReportTable table) =>

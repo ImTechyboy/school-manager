@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
@@ -48,6 +49,7 @@ public sealed class StudentListView : UserControl
     private readonly TextBox _name = FormParts.Box();
     private readonly Button _open;
     private readonly Button? _collect;
+    private readonly ListExport? _export;
     private readonly DispatcherTimer _typing = new() { Interval = WaitWhileTyping };
     private readonly PagedRows<StudentLine> _rows = new PagedRows<StudentLine>([])
         .SortBy(nameof(StudentLine.AdmissionNo), line => StudentWords.Order(line.AdmissionNo))
@@ -61,6 +63,8 @@ public sealed class StudentListView : UserControl
     private IReadOnlyList<SectionChoice>? _sections;
     private bool _filling;
     private int _asked;
+    private StudentFilter _filter = new();
+    private Task _latest = Task.CompletedTask;
     private long _shown;
 
     public StudentListView(StudentParts parts, CurrentUser user)
@@ -137,6 +141,18 @@ public sealed class StudentListView : UserControl
         var page = new Grid();
         page.Children.Add(_list);
         page.Children.Add(_side);
+
+        if (parts.Reports is { } reports && RolePermissions.For(user.Role, StudentReportsAction.Permission) == Grant.Yes)
+        {
+            _export = new ListExport(_list, reports, user, _side, async () =>
+            {
+                await LatestAsync();
+                return await reports.Maker.Students.ListAsync(_user, _filter, [.. _rows.All.Select(line => line.Row.Id)]);
+            });
+            _list.Filters = _export.Under(Filters());
+            page.Children.Add(_export.Drawer);
+        }
+
         Content = page;
 
         _class.SelectionChanged += async (_, _) =>
@@ -172,6 +188,12 @@ public sealed class StudentListView : UserControl
 
     /// <summary>The page's main button. Null for a role that may not admit students.</summary>
     public Button? AdmitButton { get; }
+
+    /// <summary>Null for a role that may not export the list.</summary>
+    public Button? PrintButton => _export?.PrintButton;
+
+    /// <summary>Prints and saves the list. Null for a role that may not.</summary>
+    public ListExport? Export => _export;
 
     /// <summary>Back from another page: the same page of the same list, with what changed.</summary>
     /// <param name="shown">The student to go to. Null for the one that was opened from here.</param>
@@ -238,14 +260,20 @@ public sealed class StudentListView : UserControl
         }
     }
 
-    private async Task SearchAsync(int page = 1)
+    // A button pressed right after typing is for the list with that text.
+    private Task LatestAsync() => _typing.IsEnabled ? SearchAsync() : _latest;
+
+    private Task SearchAsync(int page = 1) => _latest = ReadAsync(page);
+
+    private async Task ReadAsync(int page)
     {
         _typing.Stop();
 
         // Only the answer to the last question is shown.
         var asked = ++_asked;
-        var reading = _read.RunAsync(_user, new StudentFilter(
-            Chosen(_class), Chosen(_section), (_status.SelectedItem as Pick<StudentStatus?>)?.Value, _name.Text));
+        var filter = new StudentFilter(
+            Chosen(_class), Chosen(_section), (_status.SelectedItem as Pick<StudentStatus?>)?.Value, _name.Text);
+        var reading = _read.RunAsync(_user, filter);
 
         // The old rows stay for a short wait, so the table does not blink at every letter.
         if (_list.State != ListState.Rows || await Task.WhenAny(reading, Task.Delay(ListPage.WaitBeforeLoadingText)) != reading)
@@ -271,6 +299,7 @@ public sealed class StudentListView : UserControl
             return;
         }
 
+        _filter = filter;
         _rows.Replace(read.Value.Rows.Select(row => new StudentLine(row)));
         _rows.Page = page;
         _list.State = _rows.Count > 0 ? ListState.Rows : read.Value.Any ? ListState.NoMatch : ListState.Empty;
@@ -290,24 +319,17 @@ public sealed class StudentListView : UserControl
 
     private void FillClasses()
     {
-        var classes = new List<Pick<long?>> { new(null, "All classes") };
-        classes.AddRange((_sections ?? []).DistinctBy(s => s.ClassId).Select(s => new Pick<long?>(s.ClassId, s.ClassName)));
-        _class.ItemsSource = classes;
+        _class.ItemsSource = ClassPicks.Classes(_sections ?? []);
         _class.SelectedIndex = 0;
         FillSections();
     }
 
-    // Two streams of one class can both have a section A, so the stream is part of the name.
     private void FillSections()
     {
         var was = _filling;
         _filling = true;
         var classId = Chosen(_class);
-        var sections = new List<Pick<long?>> { new(null, "All sections") };
-        sections.AddRange((_sections ?? [])
-            .Where(s => classId is not null && s.ClassId == classId)
-            .Select(s => new Pick<long?>(s.Id, s.StreamId is null ? s.Name : $"{s.GroupName[s.ClassName.Length..].Trim()} {s.Name}")));
-        _section.ItemsSource = sections;
+        _section.ItemsSource = ClassPicks.Sections(_sections ?? [], classId);
         _section.SelectedIndex = 0;
         _section.IsEnabled = classId is not null;
         _filling = was;

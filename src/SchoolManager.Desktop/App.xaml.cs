@@ -22,6 +22,7 @@ using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
+using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
@@ -542,6 +543,7 @@ public partial class App : System.Windows.Application
             PageId.Home => HomeScreen(database, user, clock),
             PageId.Students => StudentScreen(database, user, clock),
             PageId.Fees when StudentsPage.MayCollect(user) => FeesScreen(database, user, clock),
+            PageId.Reports => new ReportsPage(ReportsFor(database, clock), user),
             PageId.Settings => SettingsScreen(database, user, clock),
             _ => null,
         };
@@ -569,7 +571,10 @@ public partial class App : System.Windows.Application
             new StudentParts(
                 students, students, students, new ChargeRepository(database, clock),
                 new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(),
-                students, new StudentTemplate(), students, clock),
+                students, new StudentTemplate(), students, clock)
+            {
+                Reports = ReportsFor(database, clock),
+            },
             user);
         page.CollectAsked += (_, id) =>
         {
@@ -645,8 +650,23 @@ public partial class App : System.Windows.Application
         return new(
             new ReceiptParts(
                 receipts, receipts, new PcSettingsFile(PcFile), new ReceiptPrinter(new PrinterService()), clock,
-                error => _log?.Problem(error)),
+                error => _log?.Problem(error))
+            {
+                Reports = ReportsFor(database, clock),
+            },
             user);
+    }
+
+    private static ReportParts ReportsFor(DbConnectionFactory database, IClock clock)
+    {
+        var store = new ReportRepository(database, clock);
+        var receipts = new ReceiptRepository(database, clock);
+        var students = new StudentRepository(database, clock);
+        return new(
+            new ReportMaker(
+                store, new FeeReportsAction(store, receipts, students, receipts), new DiscountReportAction(store),
+                new StudentReportsAction(store, students)),
+            new ReportOutput(new ReportFiles(new PrinterService()), new PcSettingsFile(PcFile)));
     }
 
     private static UnpaidView UnpaidScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
