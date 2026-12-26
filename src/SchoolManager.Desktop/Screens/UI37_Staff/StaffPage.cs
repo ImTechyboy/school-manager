@@ -98,6 +98,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _clock = clock;
         _user = user;
         Focusable = false;
+        Ask = (heading, message, act, keep) => ConfirmBox.Ask(Window.GetWindow(this), heading, message, act, keep);
         _add.SetResourceReference(StyleProperty, "MainButton");
         _save.SetResourceReference(StyleProperty, "MainButton");
         _confirm.SetResourceReference(StyleProperty, "MainButton");
@@ -143,6 +144,38 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     }
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>Asks before something that is hard to undo. Replaced only by checks.</summary>
+    public Func<string, string, string, string, bool> Ask { get; set; }
+
+    // The parts a check needs to reach, as this page is made in code and has no names to find them by.
+    public Drawer Side => _side;
+
+    public ListTable? StaffTable => _list.Table as ListTable;
+
+    public ListPage List => _list;
+
+    public MessageBar PageProblem => _pageProblem;
+
+    public MessageBar Problem => _problem;
+
+    public TextBox NameBox => _name;
+
+    public TextBox PhoneBox => _phone;
+
+    public TextBox JobBox => _job;
+
+    public ComboBox LoginBox => _login;
+
+    public Button SaveButton => _save;
+
+    public Button LeaveButton => _leave;
+
+    public Button ConfirmLeaveButton => _confirm;
+
+    public Button RejoinButton => _rejoin;
+
+    public IReadOnlyDictionary<string, FieldLabel> Fields => _fields;
 
     public Button? MainButton => _add;
 
@@ -425,7 +458,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             ? $"Mark {row.FullName} as left and switch off their login?"
             : $"Mark {row.FullName} as left?";
 
-        if (!ConfirmBox.Ask(_window, heading, "The staff member and their records are kept.", "Mark as left", "Keep working"))
+        if (!Ask(heading, "The staff member and their records are kept.", "Mark as left", "Keep working"))
         {
             return;
         }
@@ -505,12 +538,13 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             if (_side.IsOpen)
             {
                 // The first box with a problem, else where the keyboard was, else the first box of what is shown.
-                var target = FirstWrongBox() ?? holder ?? (pressed is null ? null : FirstBoxOfShownPart());
-                var was = (FrameworkElement?)holder ?? pressed;
-
-                if (target is not null && was is not null)
+                if (FirstWrongBox() is { } wrong)
                 {
-                    KeyboardPlace.Return(was, target);
+                    wrong.Focus();
+                }
+                else if (holder is not null || pressed is not null)
+                {
+                    KeyboardPlace.Return((FrameworkElement)(holder ?? (Control?)pressed)!, holder ?? FirstBoxOfShownPart());
                 }
             }
         }
