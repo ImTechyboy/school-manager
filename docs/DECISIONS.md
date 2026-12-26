@@ -1081,7 +1081,7 @@ Decided by the Senior Developer, 26 December 2026, answering the QA Tester.
 - **The three lines of DEC-94** (received, paid out, net) are only compared with the daily collection in TEST-121. The daily collection report itself does not change.
 - **TASK-044:** a day counts as "not counted" only if cash moved on it, it is before today, and no later day is counted. Both lists look back 14 days and show the newest three. A counted gap stays under "Needs you" for 14 days, also when its note explains it, because the principal opens it to read the note. No new state is added.
 - **Practice mode (TASK-048 part 2):** the way into Practice mode for a school that is set up is a **Try Practice mode** button on the login screen. Leaving Practice mode starts the app again. Printer choices made in Practice mode still change this PC's settings, because they are not school data.
-- **BUG-186, BUG-188 and BUG-190 (P3)** are fixed in the documents: the three tests TEST-109b to TEST-109d, the daily book lines in UI-22, and RULE-28. UI-01 now names the Try Practice mode button.
+- **BUG-186, BUG-188 and BUG-190 (P3)** are fixed in the documents: the examples added to TEST-106 and TEST-109 (no new tests), the daily book lines in UI-22, and RULE-28. UI-01 now names the Try Practice mode button.
 - **BUG-208 (P1)** (the solution does not build with the newest main) is fixed in PR 74 by taking main in. **BUG-213 (P2), BUG-215 and BUG-217 (P3)** are fixed in PR 73, the P2 first.
 - **TASK-044 is Done.** PR 74 passed QA and was merged. The way into Practice mode from Home is not needed (DEC-100), so TASK-048 part 2 has nothing left to wait for.
 - There are still 256 tests.

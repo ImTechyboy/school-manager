@@ -277,13 +277,10 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-103 | TASK-036 | Auto | Refund as every role | Only the principal succeeds |
 | TEST-104 | TASK-037 | Data | Compare the list total with each student's balance | Equal to the rupee |
 | TEST-105 | TASK-037 | Auto | Export a name that starts with = | Excel shows it as text |
-| TEST-106 | TASK-038 | Data | A day with every kind of entry | Expected cash matches the hand-worked example in TEST_PLAN.md |
+| TEST-106 | TASK-038 | Data | A day with every kind of entry, with a UPI receipt, a UPI expense and a bank refund. Then count ₹10,000 on 10 May and receive ₹500 cash on 12 May and ₹200 on 13 May with no count between (DEC-94) | Expected cash matches the hand-worked example in TEST_PLAN.md. UPI and bank each show received, paid out and net. Opening on 13 May is ₹10,500 and expected cash is ₹10,700 |
 | TEST-107 | TASK-038 | Data | Cancel yesterday's cash receipt after closing | Today's book shows the reversal, and yesterday is unchanged |
 | TEST-108 | TASK-039 | Data | Close with a ₹50 gap and no note, then with a note | Refused, then saved |
-| TEST-109 | TASK-039 | Data | Add cash entries to a closed day | Refused until the principal reopens it |
-| TEST-109b | TASK-039 | Data | Count ₹10,000 on 10 May. Receive ₹500 cash on 12 May and ₹200 cash on 13 May, with no count between (DEC-94) | Opening on 13 May is ₹10,500 and expected cash is ₹10,700 |
-| TEST-109c | TASK-039 | Data | A day with a UPI receipt, a UPI expense and a bank refund (DEC-94) | UPI and bank each show received, paid out and net |
-| TEST-109d | TASK-039 | Data | With today counted, cancel a cash receipt of today as the principal. Then add a cash entry dated before the latest count (DEC-96) | Both are refused until the latest count is reopened |
+| TEST-109 | TASK-039 | Data | Add cash entries to a closed day. With today counted, cancel a cash receipt of today as the principal. Add a cash entry dated before the latest count (DEC-96) | All refused until the principal reopens the latest count |
 | TEST-110 | TASK-040 | Auto | Ask for a profile as each role | Fee details are missing for roles without access |
 | TEST-111 | TASK-040 | Data | Two people save the same student | The second sees "Someone else changed this" |
 | TEST-243 | TASK-040 | Data | On 15 September correct an admission date to 1 June. Mark the student as left on 5 September, then take them back on 6 September. For another student, change the class after September was billed, and do the same. A third one really leaves on 5 September after the same correction | The first two owe exactly the same fees and amounts as before. The third still owes June to August, and nothing later |
