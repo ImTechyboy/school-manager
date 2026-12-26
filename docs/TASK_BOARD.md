@@ -103,7 +103,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Done |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | Done |
-| TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | Doing |
+| TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | Done |
 | TASK-046 | History page | 1 | P1 | TASK-034 | Done |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Doing |
