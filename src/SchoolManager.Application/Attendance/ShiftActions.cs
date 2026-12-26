@@ -28,6 +28,7 @@ public static class AttendanceRules
     public const string MachineUserUsed = "This Machine User ID is already matched on this machine.";
     public const string LeaveOverlap = "This staff member already has leave on {0}.";
     public const string LeaveBackwards = "The last day of leave is before the first day.";
+    public const string LeaveNotYours = "The school has not given you the right to record staff leave. The Principal can change this.";
     public const string LeaveCancelled = "This leave is already cancelled.";
 
     internal static Result<T> Allowed<T>(CurrentUser user, Permission permission)
@@ -41,6 +42,15 @@ public static class AttendanceRules
     }
 
     internal static Result<T> Wrong<T>(string message) => Result.Failure<T>(new AppError(AppErrorKind.Input, message));
+
+    /// <summary>Whether the school's choice lets this role record leave. The Principal always may.</summary>
+    internal static bool MayRecordLeave(Role role, LeaveBy by) => role switch
+    {
+        Role.Principal => true,
+        Role.Admin => by is LeaveBy.PrincipalAdmin or LeaveBy.AllOffice,
+        Role.Accountant or Role.Receptionist => by == LeaveBy.AllOffice,
+        _ => false,
+    };
 
     internal static Result<T> Rule<T>(string message) => Result.Failure<T>(new AppError(AppErrorKind.Rule, message));
 

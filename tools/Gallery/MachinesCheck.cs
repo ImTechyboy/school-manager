@@ -11,7 +11,7 @@ using SchoolManager.Desktop.Theme;
 
 namespace SchoolManager.Gallery;
 
-/// <summary>The checks of TASK-056: UI-29, Machines and shifts, on made-up shifts. Writes 2 pictures.</summary>
+/// <summary>The checks of TASK-056: UI-29, Machines and shifts, on made-up shifts. Writes 4 pictures.</summary>
 internal static class MachinesCheck
 {
     public static IEnumerable<string> Run(ThemeService themes, string folder)
@@ -66,6 +66,27 @@ internal static class MachinesCheck
             }
         }
 
+        Choose(window, section, 3);
+        var leave = (LeaveSetupTab)section.Shown!;
+        Until(() => leave.StaffBox.Items.Count > 0 && leave.StaffBox.SelectedIndex >= 0);
+        Settle(window);
+
+        if (leave.ByBox.SelectedIndex != 0 || !leave.ByBox.IsEnabled)
+        {
+            yield return $"{name}: the leave choice does not show Principal only, or the Principal cannot change it";
+        }
+
+        if (!Words(leave).Contains("Who records staff leave") || !Words(leave).Contains("Add leave") && !GalleryCheck.Elements(leave).OfType<Button>().Any(button => Equals(button.Content, "Add leave") && button.IsVisible))
+        {
+            yield return $"{name}: the Leave tab does not show the choice and Add leave";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(section))
+        {
+            yield return $"{name} leave tab: {problem}";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-leave.png"));
         window.Close();
     }
 
@@ -149,7 +170,7 @@ internal static class MachinesCheck
 
         public INumberSeries Numbers => throw new NotSupportedException();
 
-        public ISettings Settings => throw new NotSupportedException();
+        public ISettings Settings { get; } = new LeaveSettings();
 
         public IUsers Users => _staff.Users;
 
@@ -172,6 +193,15 @@ internal static class MachinesCheck
         public void Dispose()
         {
         }
+    }
+
+    /// <summary>Only the leave choice, set to Principal only.</summary>
+    private sealed class LeaveSettings : ISettings
+    {
+        public T Get<T>(Setting<T> setting) =>
+            setting.Key == Settings.StaffLeaveBy.Key && setting.TryRead("PRINCIPAL", out var value) ? value : throw new NotSupportedException();
+
+        public Result Set<T>(Setting<T> setting, T value, CurrentUser user) => throw new NotSupportedException();
     }
 
     private sealed class Setup : IAttendanceSetup

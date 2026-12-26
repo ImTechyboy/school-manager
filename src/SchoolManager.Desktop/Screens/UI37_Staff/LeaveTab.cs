@@ -77,6 +77,8 @@ public sealed class LeaveTab : UserControl
         _staffId = staffId;
         _from.SelectedDate = _to.SelectedDate = _clock.Today.ToDateTime(TimeOnly.MinValue);
         _reason.Text = string.Empty;
+        var rights = await new ReadLeaveRightsAction(_work).RunAsync(_user);
+        mayChange = mayChange && rights.IsSuccess && rights.Value.MayRecord;
         _add.Visibility = _cancel.Visibility = mayChange ? Visibility.Visible : Visibility.Collapsed;
         await LoadAsync();
     }

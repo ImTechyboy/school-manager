@@ -208,6 +208,8 @@ public static class HistoryText
         [Settings.UsbReminderDays.Key] = ("Days before the USB reminder", null),
         [Settings.WeeklyOffDays.Key] = ("Weekly off days", Weekdays),
         [Settings.ExamPassPercent.Key] = ("Pass percentage", Percent),
+        [Settings.StaffLeaveBy.Key] = ("Who records staff leave",
+            Choice(("PRINCIPAL", "Principal only"), ("PRINCIPAL_ADMIN", "Principal and Admin"), ("ALL_OFFICE", "Principal, Admin, Accountant and Receptionist"))),
         [Settings.ReceiptHindi.Key] = ("Hindi names on receipts", OnOff),
     };
 

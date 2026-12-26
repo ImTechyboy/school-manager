@@ -363,6 +363,7 @@ public sealed class HistoryTests : FeeTests
                 () => new AddLeaveAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, _clock.Today, true, "Family"));
             await watch.Step(nameof(CancelLeaveAction), Head,
                 () => new CancelLeaveAction(_work, _clock).RunAsync(Head, Sunita().Id, Number("SELECT id FROM staff_leave;")));
+            await watch.Step(nameof(SaveLeaveByAction), Head, () => new SaveLeaveByAction(_work).RunAsync(Head, LeaveBy.AllOffice));
         }
 
         async Task Classes()

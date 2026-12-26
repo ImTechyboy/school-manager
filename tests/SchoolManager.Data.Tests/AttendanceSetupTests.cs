@@ -178,6 +178,52 @@ public sealed class AttendanceSetupTests : IDisposable
         Assert.Equal(("9", 2), (left.MachineUserId, left.Punches));
     }
 
+    private async Task ChooseLeaveBy(LeaveBy choice) =>
+        Assert.True((await new SaveLeaveByAction(_school.Data).RunAsync(Who("principal"), choice)).IsSuccess);
+
+    // Issue 107, DEC-112, TEST-142: the school chooses who records leave, and the action checks it.
+    [Theory]
+    [InlineData(LeaveBy.Principal, true, false, false, false)]
+    [InlineData(LeaveBy.PrincipalAdmin, true, true, false, false)]
+    [InlineData(LeaveBy.AllOffice, true, true, true, true)]
+    public async Task The_school_chooses_who_records_leave(LeaveBy choice, bool principal, bool admin, bool accountant, bool reception)
+    {
+        var staff = await StaffMember();
+        await ChooseLeaveBy(choice);
+
+        foreach (var (who, expected) in new[] { ("principal", principal), ("admin", admin), ("accountant", accountant), ("reception", reception) })
+        {
+            var result = await Leave(staff, "2027-05-10", "2027-05-10", by: who);
+            Assert.Equal(expected, result.IsSuccess);
+
+            if (result.IsSuccess)
+            {
+                Assert.True((await new CancelLeaveAction(_school.Data, _school.Clock).RunAsync(Who(who), staff, result.Value)).IsSuccess);
+            }
+            else
+            {
+                Assert.Equal(AttendanceRules.LeaveNotYours, result.Error!.Message);
+            }
+        }
+
+        // Everyone who views leave sees it, whatever the choice. Only the right to record changes.
+        var rights = await new ReadLeaveRightsAction(_school.Data).RunAsync(Who("reception"));
+        Assert.Equal((choice, reception), (rights.Value.Choice, rights.Value.MayRecord));
+    }
+
+    [Fact]
+    public async Task Only_the_principal_changes_who_records_leave_and_it_is_written_to_the_history()
+    {
+        foreach (var who in new[] { "admin", "accountant", "reception" })
+        {
+            Assert.False((await new SaveLeaveByAction(_school.Data).RunAsync(Who(who), LeaveBy.AllOffice)).IsSuccess);
+        }
+
+        Assert.Equal(LeaveBy.Principal, Read(unit => unit.Settings.Get(Settings.StaffLeaveBy)));
+        await ChooseLeaveBy(LeaveBy.PrincipalAdmin);
+        Assert.Equal(LeaveBy.PrincipalAdmin, Read(unit => unit.Settings.Get(Settings.StaffLeaveBy)));
+    }
+
     private Task<Result<long>> Leave(long staff, string from, string to, bool paid = true, string by = "principal") =>
         new AddLeaveAction(_school.Data, _school.Clock).RunAsync(
             Who(by), staff, DateOnly.Parse(from), DateOnly.Parse(to), paid, "Family");
@@ -227,6 +273,7 @@ public sealed class AttendanceSetupTests : IDisposable
     {
         var staff = await StaffMember();
         var user = Who(username);
+        await ChooseLeaveBy(LeaveBy.AllOffice);
 
         Assert.Equal(machines, (await new ReadShiftsAction(_school.Data).RunAsync(user)).IsSuccess);
         Assert.Equal(machines, (await new ReadMachinesAction(_school.Data).RunAsync(user)).IsSuccess);

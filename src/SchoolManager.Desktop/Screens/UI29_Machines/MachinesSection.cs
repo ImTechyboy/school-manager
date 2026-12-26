@@ -10,7 +10,7 @@ using SchoolManager.Desktop.Common;
 namespace SchoolManager.Desktop.Screens.UI29_Machines;
 
 /// <summary>
-/// UI-29 Machines and shifts, a section of Settings (TASK-056): Machines, Shifts and Staff shifts. "Test
+/// UI-29 Machines and shifts, a section of Settings (TASK-056): Machines, Shifts, Staff shifts and Leave. "Test
 /// connection" is stage 3. The rules are in the actions.
 /// </summary>
 public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
@@ -22,9 +22,9 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
     public MachinesSection(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
     {
         Focusable = false;
-        _tabs = [new MachinesTab(work, clock, user), new ShiftsTab(work, clock, user), new StaffShiftsTab(work, clock, user)];
+        _tabs = [new MachinesTab(work, clock, user), new ShiftsTab(work, clock, user), new StaffShiftsTab(work, clock, user), new LeaveSetupTab(work, clock, user)];
 
-        foreach (var name in new[] { "Machines", "Shifts", "Staff shifts" })
+        foreach (var name in new[] { "Machines", "Shifts", "Staff shifts", "Leave" })
         {
             _choice.Items.Add(name);
         }
@@ -54,7 +54,7 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
 
     public bool HasUnsavedWork => (_body.Content as IUnsavedWork)?.HasUnsavedWork == true;
 
-    /// <summary>The three tabs. A check chooses one.</summary>
+    /// <summary>The four tabs. A check chooses one.</summary>
     public SegmentedChoice Tabs => _choice;
 
     /// <summary>The tab that is shown.</summary>

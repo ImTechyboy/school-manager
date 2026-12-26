@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Attendance;
@@ -51,6 +52,11 @@ public sealed class AddLeaveAction(IUnitOfWorkFactory data, IClock clock) : IAct
 
         return await Task.Run(() => data.Run(unit =>
         {
+            if (!AttendanceRules.MayRecordLeave(user.Role, unit.Settings.Get(Settings.StaffLeaveBy)))
+            {
+                return Result.Failure<long>(new AppError(AppErrorKind.Permission, AttendanceRules.LeaveNotYours));
+            }
+
             if (unit.Staff.Get(staffId) is not { } staff)
             {
                 return AttendanceRules.Wrong<long>(AttendanceRules.NoStaff);
@@ -90,6 +96,11 @@ public sealed class CancelLeaveAction(IUnitOfWorkFactory data, IClock clock) : I
         return !allowed.IsSuccess ? allowed
             : await Task.Run(() => data.Run(unit =>
             {
+                if (!AttendanceRules.MayRecordLeave(user.Role, unit.Settings.Get(Settings.StaffLeaveBy)))
+                {
+                    return Result.Failure<bool>(new AppError(AppErrorKind.Permission, AttendanceRules.LeaveNotYours));
+                }
+
                 var leave = unit.Attendance.Leaves(staffId).FirstOrDefault(one => one.Id == leaveId);
 
                 if (leave is null)
@@ -109,5 +120,40 @@ public sealed class CancelLeaveAction(IUnitOfWorkFactory data, IClock clock) : I
                 unit.Commit();
                 return Result.Success(true);
             }));
+    }
+}
+
+/// <summary>What UI-37 and the Staff attendance page need to know: the school's choice, and whether this user may record leave.</summary>
+public sealed record LeaveRights(LeaveBy Choice, bool MayRecord);
+
+public sealed class ReadLeaveRightsAction(IUnitOfWorkFactory data) : IAction
+{
+    public static Permission Permission => new(Area.StaffAttendance, Verb.View);
+
+    public async Task<Result<LeaveRights>> RunAsync(CurrentUser user)
+    {
+        var allowed = AttendanceRules.Allowed<LeaveRights>(user, Permission);
+
+        return !allowed.IsSuccess ? allowed
+            : await Task.Run(() => data.Run(unit =>
+            {
+                var choice = unit.Settings.Get(Settings.StaffLeaveBy);
+                return Result.Success(new LeaveRights(choice, AttendanceRules.MayRecordLeave(user.Role, choice)));
+            }));
+    }
+}
+
+/// <summary>Only the Principal changes who may record leave. The change is written to the history.</summary>
+public sealed class SaveLeaveByAction(IUnitOfWorkFactory data) : IAction
+{
+    public static Permission Permission => new(Area.Settings, Verb.Edit);
+
+    public async Task<Result> RunAsync(CurrentUser user, LeaveBy choice)
+    {
+        var allowed = SettingsAccess.Check(user, Permission, Settings.StaffLeaveBy.Owner);
+
+        return !allowed.IsSuccess ? allowed
+            : await Task.Run(() => SettingChange.Run(
+                data, change => change.Change(Settings.StaffLeaveBy, choice, "Choose who may record staff leave."), user));
     }
 }

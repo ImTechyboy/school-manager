@@ -39,6 +39,7 @@ internal static class FirstRunRows
         ("calendar.weekly_off_days", "7"),
         ("exam.pass_percent", "33"),
         ("print.receipt_hindi", "OFF"),
+        ("staff.leave_by", "PRINCIPAL"),
     ];
 
     public static void Add(SqliteConnection connection, SqliteTransaction transaction, string now)

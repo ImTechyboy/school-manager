@@ -32,8 +32,8 @@ public sealed class GalleryTests
             // the fee setup, 3 of auto-fill, 3 of discounts, 21 of students, 9 of a new admission,
             // 13 of collecting a fee, 6 of unpaid fees, 7 of the history, 8 of receipts, 12 of cheques, 8 of refunds,
             // 8 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
-            // home screens, 4 of the staff and 2 of machines and shifts.
-            Assert.Equal(237, Directory.GetFiles(folder, "*.png").Length);
+            // home screens, 4 of the staff and 4 of machines, shifts and leave.
+            Assert.Equal(239, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
