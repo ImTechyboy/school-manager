@@ -724,6 +724,20 @@ public sealed class ReportTests : FeeTests
         Assert.Equal([Date("2026-04-14"), Rupees(880), Money.Zero, Money.Zero, Rupees(880), null, null, Money.Zero, Money.Zero, Money.Zero], period.Rows[2].Cells);
         Assert.Equal([Date("2026-04-16"), Rupees(880), Money.Zero, Money.Zero, Rupees(880), Rupees(870), Rupees(-10), Money.Zero, Money.Zero, Money.Zero], period.Rows[3].Cells);
         Assert.Equal([Date("2026-04-18"), Rupees(870), Rupees(50), Money.Zero, Rupees(920), null, null, Money.Zero, Money.Zero, Money.Zero], period.Rows[4].Cells);
+
+        await RightCountHasNoGapLine(student, book);
+    }
+
+    private async Task RightCountHasNoGapLine(long student, DailyBookRepository book)
+    {
+        On("2026-04-21");
+        await Collect(student, 25);
+        var expected = book.Read(_clock.Today, Head).Value.Expected;
+        Assert.True((await new CloseDayAction(book, _clock).RunAsync(Accountant, new NewCount(_clock.Today, expected))).IsSuccess);
+
+        var counted = await Make(ReportKind.DailyBook, Day("2026-04-21"));
+
+        Assert.DoesNotContain(counted.Sums, sum => sum.Label is "Short" or "Extra");
     }
 
     [Theory]

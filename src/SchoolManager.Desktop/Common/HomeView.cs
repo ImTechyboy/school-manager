@@ -25,6 +25,7 @@ public enum HomeAsk
     CountCash,
     CashInHand,
     CashDay,
+    Practice,
 }
 
 /// <summary>
@@ -65,6 +66,16 @@ public abstract class HomeView : UserControl
 
     /// <summary>Puts the numbers into <paramref name="into"/>. Gives the reason if they could not be read.</summary>
     protected abstract Task<string?> ShowNumbersAsync(Panel into);
+
+    /// <summary>"Try Practice mode" under the numbers. It is not offered in Practice mode itself.</summary>
+    public void OfferPractice()
+    {
+        var button = FormParts.Button("Try Practice mode", "QuietButton", () => Ask(HomeAsk.Practice));
+        button.Name = $"Home{HomeAsk.Practice}";
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Margin = new Thickness(0, 12, 0, 0);
+        Page.Children.Add(button);
+    }
 
     protected void Ask(HomeAsk what) => Asked?.Invoke(this, what);
 

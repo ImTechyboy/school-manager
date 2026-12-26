@@ -14,6 +14,9 @@ public static class PracticeMode
 
     public const string Pin = "1234";
 
+    /// <summary>Shown while the practice school is opened or made, which can take a while (BUG-223).</summary>
+    public const string GettingReady = "Getting the practice school ready. Please wait.";
+
     /// <summary>The date in the practice school on the day it is made.</summary>
     public static DateOnly FirstDay { get; } = new(2026, 12, 24);
 
