@@ -53,13 +53,13 @@ public sealed class AccountantHomeView : HomeView
         else
         {
             list.Children.Add(Table(
-                ["No.", "Student", "Class", "Amount", "Paid by", "Status"],
+                ["No.", "Time", "Student", "Class", "Amount", "Paid by", "Status"],
                 home.Receipts.Take(10).Select(row => (IReadOnlyList<string>)
                 [
-                    row.Number, row.Student, row.Class, IndianFormat.Rupees(row.Total), CollectFeeView.NameOf(row.PaidBy),
+                    row.Number, TimeOfDay(row.MadeAt), row.Student, row.Class, IndianFormat.Rupees(row.Total), CollectFeeView.NameOf(row.PaidBy),
                     ReceiptWords.Of(row.Status),
                 ]),
-                3));
+                4));
         }
 
         var all = FormParts.Button("See all", "SecondButton", () => Ask(HomeAsk.Receipts));
@@ -69,4 +69,8 @@ public sealed class AccountantHomeView : HomeView
         into.Children.Add(FormParts.Card("Today's receipts", list));
         return null;
     }
+
+    // In this PC's time. It is saved in UTC.
+    private static string TimeOfDay(DateTimeOffset? at) =>
+        at is { } made ? IndianFormat.Time(TimeOnly.FromDateTime(made.LocalDateTime)) : string.Empty;
 }

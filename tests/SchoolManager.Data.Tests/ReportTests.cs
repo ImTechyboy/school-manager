@@ -374,6 +374,8 @@ public sealed class ReportTests : FeeTests
         Assert.Contains(waiting, row => row.Amount == Rupees(250));
         Assert.Equal(_students.ReadUnpaid().Value.Rows.Aggregate(Money.Zero, (sum, row) => sum + row.Total), seen.Unpaid);
         Assert.Equal(3, seen.Receipts.Count);
+        // UI-05 shows the time of day of each receipt.
+        Assert.All(seen.Receipts, row => Assert.Equal(_clock.UtcNow, row.MadeAt));
         var teacher = new CurrentUser(73, "Tara", Role.Teacher);
         Assert.Equal(AppErrorKind.Permission, (await home.RunAsync(teacher)).Error!.Kind);
     }

@@ -193,7 +193,8 @@ public sealed partial class ReceiptRepository : IReceiptRecords
 
     private static ReceiptRow Row(RecordRow row) => new(
         row.Id, row.Number, Date(row.Date), row.Student, row.Class ?? string.Empty, new Money(row.Total), ModeOf(row.Mode),
-        StatusOf(row), row.CollectedBy, new Money(row.Refunded), (int)(row.ClassOrder ?? int.MaxValue));
+        StatusOf(row), row.CollectedBy, new Money(row.Refunded), (int)(row.ClassOrder ?? int.MaxValue),
+        Moment(row.MadeAt));
 
     private static ReceiptStatus StatusOf(RecordRow row) => row switch
     {

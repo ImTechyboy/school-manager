@@ -119,8 +119,8 @@ internal static class HomeCheck
             [.. Enumerable.Range(0, ReadMoneyHomeAction.DaysShown).Select(at => new DayMoney(Today.AddDays(at - 13), rupees((at * 7919) % 50_000)))],
             3, rupees(12_600), rupees(2_16_400),
             [
-                new(1, "2026-27/0042", Today, "Asha Rao", "Class 1 A", rupees(1_500), PaymentMode.Cash, ReceiptStatus.Valid, "Anita", Domain.Amounts.Money.Zero),
-                new(2, "2026-27/0041", Today, "Ravi Kumar", "Class 10 B", rupees(12_600), PaymentMode.Cheque, ReceiptStatus.Pending, "Anita", Domain.Amounts.Money.Zero),
+                new(1, "2026-27/0042", Today, "Asha Rao", "Class 1 A", rupees(1_500), PaymentMode.Cash, ReceiptStatus.Valid, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
+                new(2, "2026-27/0041", Today, "Ravi Kumar", "Class 10 B", rupees(12_600), PaymentMode.Cheque, ReceiptStatus.Pending, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
             ]);
     }
 
