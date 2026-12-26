@@ -61,6 +61,25 @@ public sealed class AdmissionPreviewTests : FeeTests
         Assert.Equal(before, Rows(Everything));
     }
 
+    // DEC-101: the school began in April 2026, so an earlier admission is told why its fees begin then.
+    [Theory]
+    [InlineData("2026-03-31", true)]
+    [InlineData("2026-04-01", false)]
+    [InlineData("2026-07-15", false)]
+    public async Task An_admission_before_the_schools_first_month_is_told_when_fees_start(string admitted, bool told)
+    {
+        await Save(Plan(1, "Tuition", 1000));
+        Start("2026-04-01");
+        On("2026-08-20");
+
+        foreach (var section in new long?[] { 11, null })
+        {
+            var shown = await Preview(new AdmissionPlan(section, Date(admitted), null, []));
+
+            Assert.Equal(told ? Date("2026-04-01") : null, shown.FeesStartLater);
+        }
+    }
+
     [Fact]
     public async Task A_class_without_fees_and_classes_without_a_section_are_told()
     {

@@ -266,6 +266,7 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
 
         if (!shown.IsSuccess)
         {
+            form.ShowFeesStart(null);
             form.ShowFees(Problem(shown.Error!.Message, async () =>
             {
                 _planned = _phones = null;

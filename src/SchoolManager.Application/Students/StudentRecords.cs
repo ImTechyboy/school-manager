@@ -124,7 +124,14 @@ public sealed record PlannedCharge(string FeeType, string Period, DateOnly DueOn
 /// <param name="HasFeePlan">False if no fee amounts are set for the class.</param>
 /// <param name="ClassesWithoutSection">Classes in use that nobody can be admitted to yet.</param>
 public sealed record AdmissionPreview(
-    string AdmissionNo, IReadOnlyList<PlannedCharge> Fees, bool HasFeePlan, IReadOnlyList<string> ClassesWithoutSection);
+    string AdmissionNo, IReadOnlyList<PlannedCharge> Fees, bool HasFeePlan, IReadOnlyList<string> ClassesWithoutSection)
+{
+    /// <summary>
+    /// The month the school began using the app, only if the admission month is before it: no fees are made
+    /// for the months between (DEC-101).
+    /// </summary>
+    public DateOnly? FeesStartLater { get; init; }
+}
 
 public interface IStudentStore
 {
