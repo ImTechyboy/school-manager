@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-88
+**Last updated:** 26 December 2026, with DEC-89
 
 ## Confirmed answers: Batch 1
 
@@ -972,6 +972,18 @@ Decided by the Senior Developer, 26 December 2026, after the merge of PR 53.
 - TASK-036 is Done. PR 53 passed QA on its latest commit and was merged.
 - **Next in line:** TASK-038 (daily book and expenses) can start now. TASK-039 waits for TASK-038, and TASK-044 and TASK-045 part 2 wait for TASK-039. TASK-048 part 2 waits for TASK-044.
 - **TASK-023 part 2 and TASK-050 part 2** still wait for the Product Owner's public key and test licence key (DEC-35, DEC-73, DEC-76).
+- There are still 256 tests.
+
+### DEC-89: The signing key has arrived, and an intermittent screen check
+Decided by the Senior Developer, 26 December 2026.
+
+- **The Product Owner made the signing pair (DEC-35)** and sent only the public key and the test licence key. The private key was not shared. Issue 57 is closed.
+- **Public key** (safe to put in the app; for `LicenceKey.AppPublicKey` in TASK-023 part 2):
+  `MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmlJ3tMz9CUpfY8Wyk9LUKtSW9Ew6fovH3ZlcS6qy7tz0nCSdjVzra6Cy/lZtn206U8XOeoC4KgM52riYujkY2Q==`
+- **Test licence key** for the name "School Manager Test School" (the one exception to keeping keys out of GitHub, DEC-35; for TEST-212 and TEST-213):
+  `AVNjaG9vbCBNYW5hZ2VyIFRlc3QgU2Nob29s.P5isBZtsj4En5-8gvGelfgUgeR9mk9jZJ1OEz5bfD8o5myDcXSK3dzMhem7js105kbx2k6-jZS4bvTHTDE4whw`
+- **TASK-023 part 2 can start now,** and **TASK-050 part 2** follows it. If the test licence key does not verify against the public key, the Coder stops and tells the Senior Developer. Nobody asks for the private key.
+- **TASK-045 part 1 (PR 54):** the Auto-fill Gallery check failed once on Windows with "saving from a box lost the keyboard", and passed on the next commit with no change to it. It is treated as **P2** until the cause is known (BUG-110 is the precedent). Coder A repeats the check in a loop and finds out whether the app or the check is at fault. A missing wait in the check makes it P3, fixed like BUG-144. A real loss of the keyboard is fixed in the app. The QA Tester gives it its BUG number.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review

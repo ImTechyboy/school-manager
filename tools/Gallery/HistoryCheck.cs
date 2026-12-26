@@ -147,9 +147,13 @@ internal static partial class StudentsCheck
 
         records.Wait = TimeSpan.Zero;
 
+        // One after the other, because the reads run in the background and an older one can end last (BUG-144).
         Pick(Named<ComboBox>(view, "TypeFilter"), "Fees and receipts");
+        Until(() => view.IsReady);
         Pick(Named<ComboBox>(view, "UserFilter"), "Ravi");
+        Until(() => view.IsReady);
         Named<DatePicker>(view, "From").SelectedDate = new DateTime(2026, 12, 1);
+        Until(() => view.IsReady);
         Named<DatePicker>(view, "To").SelectedDate = new DateTime(2026, 12, 24);
         Until(() => view.IsReady);
 

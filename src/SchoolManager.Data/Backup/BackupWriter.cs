@@ -107,6 +107,7 @@ public sealed class BackupWriter(
 
     private BackupInfo Make(SqliteConnection source, BackupKind kind, string folder)
     {
+        RefusePractice(source);
         Directory.CreateDirectory(folder);
         RemoveLeftOvers(folder);
 
@@ -193,6 +194,14 @@ public sealed class BackupWriter(
             || connection.Query("PRAGMA foreign_key_check;").Any())
         {
             throw new DatabaseException(DatabaseProblem.Damaged);
+        }
+    }
+
+    internal static void RefusePractice(SqliteConnection connection)
+    {
+        if (connection.ExecuteScalar<long?>("SELECT is_practice FROM school_profile WHERE id = 1;") == 1)
+        {
+            throw new BackupException(BackupProblem.Practice);
         }
     }
 
