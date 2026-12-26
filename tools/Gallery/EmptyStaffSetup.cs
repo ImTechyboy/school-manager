@@ -1,0 +1,62 @@
+using SchoolManager.Application.Attendance;
+using SchoolManager.Application.Payroll;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>Staff, shifts and machines for checks that only look at a screen: none yet, and nothing is saved.</summary>
+internal sealed class EmptyStaffSetup : IStaff, IAttendanceSetup
+{
+    public IReadOnlyList<StaffRow> List() => [];
+
+    public StaffRow? Get(long id) => null;
+
+    public StaffBank Bank(long id) => new(null, null, null, null, null, null);
+
+    public long Add(string staffNo, StaffDetails details, StaffBank bank, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void Change(long id, StaffDetails details, StaffBank? bank, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void SetLeft(long id, DateOnly leftOn, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void Rejoin(long id, DateOnly joinedOn, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public IReadOnlyList<LoginChoice> Logins() => [];
+
+    public IReadOnlyList<ShiftRow> Shifts() => [];
+
+    public long SaveShift(long? id, ShiftDetails details, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void SetShiftActive(long id, bool active, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public IReadOnlyList<StaffShiftRow> StaffShifts() => [];
+
+    public void AssignShift(long staffId, long shiftId, DateOnly from, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public ShiftRow? ShiftOn(long staffId, DateOnly day) => null;
+
+    public IReadOnlyList<MachineRow> Machines() => [];
+
+    public long AddMachine(MachineDetails details, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void ChangeMachine(long id, MachineDetails details, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void SetMachineActive(long id, bool active, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public IReadOnlyList<MachineUserRow> MachineUsers() => [];
+
+    public long AddMachineUser(long machineId, string machineUserId, long staffId, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void ChangeMachineUser(long id, long staffId, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void RemoveMachineUser(long id) => throw new NotSupportedException();
+
+    public IReadOnlyList<UnmatchedId> UnmatchedIds() => [];
+
+    public IReadOnlyList<LeaveRow> Leaves(long? staffId) => [];
+
+    public long AddLeave(long staffId, DateOnly from, DateOnly to, bool paid, string reason, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void CancelLeave(long id, DateTimeOffset at) => throw new NotSupportedException();
+
+    public LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to) => null;
+}

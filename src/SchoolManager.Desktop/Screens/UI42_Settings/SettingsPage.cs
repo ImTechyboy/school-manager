@@ -66,14 +66,14 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("Classes", all, () => new ClassesSection(new ClassesViewModel(parts.Classes, user)));
         Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
         Section("Calendar and holidays", marked, () => new CalendarSection(parts.Work, parts.Holidays, user));
-        Section(
-            "Staff attendance",
-            RolePermissions.For(user.Role, ReadMachinesAction.Permission) != Grant.No,
-            () => new MachinesSection(parts.Work, parts.Clock, user));
         Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, parts.Percents, user));
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
         Section("Licence", all, () => new LicenceSection(parts.Licence, user, parts.PublicKey));
+        Section(
+            "Staff attendance",
+            RolePermissions.For(user.Role, ReadMachinesAction.Permission) != Grant.No,
+            () => new MachinesSection(parts.Work, parts.Clock, user));
         Section(
             "History",
             RolePermissions.For(user.Role, ReadHistoryAction.Permission) != Grant.No,
