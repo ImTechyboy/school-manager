@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-104
+**Last updated:** 26 December 2026, with DEC-105
 
 ## Confirmed answers: Batch 1
 
@@ -1117,6 +1117,14 @@ Recorded by the Planner, 26 December 2026.
 - **TASK-048 (Practice mode) is Done.** Part 2 (PR 81) and part 3 (PR 89, the question before clearing typed setup work) passed QA and are merged. Going in and out of Practice mode on a real Windows PC stays on the Product Owner's checklist (TEST_PLAN section 6).
 - **TASK-051 now waits only for TASK-040 part 2** (PR 90) and the Product Owner's Windows 10 test of TASK-050.
 
+### DEC-105: A window for the licence maker (TASK-080)
+Requested by the Product Owner, 26 December 2026, who prefers not to use the command line.
+
+- **New ticket TASK-080, Stage 2, P2:** a small one-window program in `tools/` to make licence keys: pick the private key file, type the school name, press **Make licence key**, copy the key. Creating a new key pair is behind a clear warning.
+- **The command line stays** as it is. The tool is never in the school installer (DEC-35) and never stores or sends the private key.
+- **When:** right after TASK-051 is passed. It does not hold up Stage 1 or the Stage 2 gate.
+- **Counts:** 80 tickets. There are still 256 tests, because the window is checked with examples in TEST-054 and TEST-055.
+
 ## Fee rules requested in the Batch 2 review
 
 All lines below were approved after Gemini Helium's review on 24 December 2026.
@@ -1269,7 +1277,7 @@ Requested by the school clerk. Approved by the Product Owner and Gemini Helium, 
 
 ## Future v2 ideas
 
-Requested by the Product Owner, 25 December 2026. These are ideas only. They do not change the first version (v1) or its 79 tickets, and no v1 ticket may build or prepare for them.
+Requested by the Product Owner, 25 December 2026. These are ideas only. They do not change the first version (v1) or its 80 tickets, and no v1 ticket may build or prepare for them.
 
 - **Optional add-ons,** starting with WhatsApp and SMS reminders for parents and teachers.
   - Each add-on runs as a separate program, outside the main app. It reuses the idea of the separate helper from DEC-06 and TASK-077, so a failing add-on cannot stop the app.
