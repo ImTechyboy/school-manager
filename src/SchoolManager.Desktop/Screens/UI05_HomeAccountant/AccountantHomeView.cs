@@ -9,7 +9,7 @@ using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI05_HomeAccountant;
 
-/// <summary>UI-05. The cash in hand and "Count cash" come with the cash count (DEC-95).</summary>
+/// <summary>UI-05.</summary>
 public sealed class AccountantHomeView : HomeView
 {
     public const string NoReceipts = "No receipts today.";
@@ -23,6 +23,7 @@ public sealed class AccountantHomeView : HomeView
         AddButton("Collect fee", HomeAsk.CollectFee, isMain: true);
         AddButton("Unpaid fees", HomeAsk.UnpaidFees);
         AddButton("Add expense", HomeAsk.AddExpense);
+        AddButton("Count cash", HomeAsk.CountCash);
     }
 
     protected override async Task<string?> ShowNumbersAsync(Panel into)
@@ -38,11 +39,22 @@ public sealed class AccountantHomeView : HomeView
         var home = read.Value;
         var numbers = new WrapPanel();
         numbers.Children.Add(Number("Collected today", IndianFormat.Rupees(home.Collected), HomeAsk.CollectedToday));
+        numbers.Children.Add(Number("Cash in hand", IndianFormat.Rupees(home.CashInHand), HomeAsk.CashInHand));
         numbers.Children.Add(Number(
             "Cheques waiting", $"{IndianFormat.Count(home.ChequesWaiting)} ({IndianFormat.Rupees(home.ChequesValue)})",
             HomeAsk.ChequesWaiting));
         numbers.Children.Add(Number("Unpaid now", IndianFormat.Rupees(home.Unpaid), HomeAsk.UnpaidFees));
         into.Children.Add(numbers);
+        var uncounted = home.CashDays.Where(flag => flag.Gap is null).ToList();
+
+        if (uncounted.Count > 0)
+        {
+            var lines = new StackPanel();
+            AddCashDays(lines, uncounted, NotCounted);
+            var card = FormParts.Card("Cash not counted", lines);
+            card.Margin = new Thickness(0, 0, 0, 12);
+            into.Children.Add(card);
+        }
 
         var list = new StackPanel();
 

@@ -1,4 +1,6 @@
+using System.Globalization;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
@@ -403,7 +405,7 @@ public sealed class ReportTests : FeeTests
         await Collect(student, 250, PaymentMode.Cheque);
         var wrong = await Collect(student, 100);
         Assert.True(_receipts.Cancel(wrong.Id, "Typed twice", Head).IsSuccess);
-        var home = new ReadMoneyHomeAction(_receipts, _receipts, _students, _clock);
+        var home = new ReadMoneyHomeAction(_receipts, _receipts, _students, Book(), _clock);
 
         var seen = (await home.RunAsync(Accountant)).Value;
 
@@ -421,6 +423,77 @@ public sealed class ReportTests : FeeTests
         Assert.All(seen.Receipts, row => Assert.Equal(_clock.UtcNow, row.MadeAt));
         var teacher = new CurrentUser(73, "Tara", Role.Teacher);
         Assert.Equal(AppErrorKind.Permission, (await home.RunAsync(teacher)).Error!.Kind);
+    }
+
+    // UI-05 and UI-06: the cash in hand, the days that were not counted and the counts with a gap.
+    [Fact]
+    public async Task Home_shows_the_cash_in_hand_and_the_days_to_look_at()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        await Collect(student, 100);
+        On("2026-04-11");
+        await Collect(student, 50, PaymentMode.Upi);
+        On("2026-04-12");
+        await Collect(student, 200);
+        On("2026-04-13");
+        await Collect(student, 300);
+        var home = new ReadMoneyHomeAction(_receipts, _receipts, _students, Book(), _clock);
+
+        var seen = (await home.RunAsync(Accountant)).Value;
+
+        // A day with no cash is not one to count, and today is not over.
+        Assert.Equal(Rupees(600), seen.CashInHand);
+        Assert.Equal([new CashDayFlag(Date("2026-04-12"), null), new CashDayFlag(Date("2026-04-10"), null)], seen.CashDays);
+
+        // A later count has checked the earlier days. A count with a gap is shown.
+        Assert.True(Book().CloseDay(new NewCount(Date("2026-04-12"), Rupees(290), "Short"), Accountant).IsSuccess);
+        seen = (await home.RunAsync(Head)).Value;
+        Assert.Equal([new CashDayFlag(Date("2026-04-12"), Money.Zero - Rupees(10))], seen.CashDays);
+        Assert.Equal((Rupees(590), Book().Read(Date("2026-04-13"), Head).Value.Expected), (seen.CashInHand, seen.CashInHand));
+
+        // Once today is counted, what was counted is in hand.
+        Assert.True(Book().CloseDay(new NewCount(Date("2026-04-13"), Rupees(580), "Short"), Accountant).IsSuccess);
+        Assert.Equal(Rupees(580), (await home.RunAsync(Head)).Value.CashInHand);
+
+        // A reopened count is no count.
+        Assert.True(Book().ReopenDay(Date("2026-04-13"), "Counted again", Head).IsSuccess);
+        Assert.True(Book().ReopenDay(Date("2026-04-12"), "Counted again", Head).IsSuccess);
+        Assert.Equal(2, (await home.RunAsync(Head)).Value.CashDays.Count);
+
+        // Cancelling moves the cash again, on the day of the cancelling.
+        On("2026-04-14");
+        var late = await Collect(student, 40);
+        On("2026-04-15");
+        Assert.True(_receipts.Cancel(late.Id, "Typed twice", Head).IsSuccess);
+        On("2026-04-16");
+        Assert.Equal(
+            ["2026-04-15", "2026-04-14", "2026-04-13", "2026-04-12", "2026-04-10"],
+            (await home.RunAsync(Head)).Value.CashDays.Select(flag => flag.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+    }
+
+    // BUG-204: it reads inside the lock that a save waits for, so it must stay short in a school that never counts.
+    [Fact]
+    public async Task The_days_to_count_are_found_quickly_among_many_receipts()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        var receipt = await Collect(student, 100);
+        _pc.Execute($"""
+            WITH RECURSIVE n(at) AS (SELECT 1 UNION ALL SELECT at + 1 FROM n WHERE at < 60000)
+            INSERT INTO receipt (receipt_no, financial_year_id, academic_year_id, student_id, receipt_date, total_paise,
+                balance_after_paise, mode, split_mode, print_snapshot_json, request_id, created_at, created_by)
+            SELECT 'BULK-' || at, financial_year_id, academic_year_id, student_id, date('2026-04-23', '-' || (at % 365) || ' days'),
+                total_paise, balance_after_paise, mode, split_mode, print_snapshot_json, 'bulk-' || at, created_at, created_by
+            FROM receipt, n WHERE id = {receipt.Id};
+            """);
+        On("2026-04-23");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var days = Book().CashDays(Date("2026-04-10"), Head).Value;
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"It took {watch.Elapsed.TotalSeconds:0.0} seconds.");
+        Assert.Equal(13, days.Count);
     }
 
     // UI-08: the last admissions, the newest first.
@@ -465,6 +538,8 @@ public sealed class ReportTests : FeeTests
 
         Assert.Equal(Enumerable.Range(0, 10).Select(back => $"{(char)('L' + back)} Child"), seen.Select(row => row.Name));
     }
+
+    private DailyBookRepository Book() => new(_pc.Database, _clock);
 
     private async Task<ReportTable> Make(ReportKind kind, ReportPeriod period)
     {

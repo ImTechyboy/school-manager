@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
@@ -57,8 +58,8 @@ internal static class HomeCheck
 
         foreach (var button in new[]
         {
-            "HomeCollectFee", "HomeUnpaidFees", "HomeAddExpense", "NumberCollectedToday", "NumberChequesWaiting",
-            "NumberUnpaidFees", "HomeReceipts",
+            "HomeCollectFee", "HomeUnpaidFees", "HomeAddExpense", "HomeCountCash", "NumberCollectedToday",
+            "NumberCashInHand", "NumberChequesWaiting", "NumberUnpaidFees", "CashDay20261223", "HomeReceipts",
         })
         {
             ShellCheck.Click(Part<Button>(view, button));
@@ -66,12 +67,53 @@ internal static class HomeCheck
 
         ShellCheck.Pump();
 
-        if (string.Join(' ', asked) != "CollectFee UnpaidFees AddExpense CollectedToday ChequesWaiting UnpaidFees Receipts")
+        if (string.Join(' ', asked) != "CollectFee UnpaidFees AddExpense CountCash CollectedToday CashInHand ChequesWaiting UnpaidFees CashDay Receipts"
+            || view.AskedDay != Today.AddDays(-1))
         {
             yield return $"The accountant's Home asks for {string.Join(' ', asked)}";
         }
 
         window.Close();
+
+        // A slow "Try again" does not take the keyboard from someone who moved on (BUG-200).
+        var slow = new TaskCompletionSource<Result<MoneyHome>>();
+        var tries = 0;
+        var waiting = new AccountantHomeView(
+            "Anita", new Morning(),
+            () => tries++ == 0
+                ? Task.FromResult(Result.Failure<MoneyHome>(new AppError(AppErrorKind.Outside, "The data is busy.")))
+                : slow.Task);
+        window = Open(themes, Role.Accountant, waiting, dark: false);
+        var retry = Part<Button>(waiting, "TryAgain");
+        retry.Focus();
+        ShellCheck.Click(retry);
+        var elsewhere = Part<Button>(waiting, "HomeCollectFee");
+        elsewhere.Focus();
+        slow.SetResult(Ok(Money()));
+        SettingsCheck.Until(() => waiting.IsReady);
+        ShellCheck.Pump();
+
+        if (FocusManager.GetFocusedElement(window) != elsewhere)
+        {
+            yield return $"A slow Try again took the keyboard: {FocusManager.GetFocusedElement(window)}";
+        }
+
+        window.Close();
+
+        // A screen that Home opens gets the keyboard (BUG-198).
+        var box = new TextBox();
+        var screen = new UserControl { Focusable = false, Content = box };
+        KeyboardPlace.GiveFirst(screen);
+        var other = new Window { Content = screen, Width = 300, Height = 200, ShowInTaskbar = false };
+        other.Show();
+        ShellCheck.Pump();
+
+        if (!box.IsKeyboardFocused && FocusManager.GetFocusedElement(other) != box)
+        {
+            yield return "A screen that Home opens does not get the keyboard";
+        }
+
+        other.Close();
 
         // A read that failed can be tried again, and the keyboard stays on the page (BUG-194).
         var busy = Result.Failure<MoneyHome>(new AppError(AppErrorKind.Outside, "The data is busy."));
@@ -134,7 +176,9 @@ internal static class HomeCheck
             [
                 new(1, "2026-27/0042", Today, "Asha Rao", "Class 1 A", rupees(1_500), PaymentMode.Cash, ReceiptStatus.Valid, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
                 new(2, "2026-27/0041", Today, "Ravi Kumar", "Class 10 B", rupees(12_600), PaymentMode.Cheque, ReceiptStatus.Pending, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
-            ]);
+            ],
+            rupees(31_400),
+            [new CashDayFlag(Today.AddDays(-1), null), new CashDayFlag(Today.AddDays(-2), rupees(-50))]);
     }
 
     private sealed class Morning : IClock

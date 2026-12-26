@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Reports;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Domain.Amounts;
@@ -9,8 +10,8 @@ using SchoolManager.Domain.Amounts;
 namespace SchoolManager.Desktop.Screens.UI06_HomePrincipal;
 
 /// <summary>
-/// UI-06. Attendance comes in Stage 2, and cash gaps with the cash count (DEC-95). "Needs you" lists only
-/// what exists by now: backups, and the steps of setup that were skipped.
+/// UI-06. Attendance comes in Stage 2. "Needs you" lists only what exists by now: backups, cash gaps, days
+/// whose cash was not counted, and the steps of setup that were skipped.
 /// </summary>
 public sealed class PrincipalHomeView : HomeView
 {
@@ -63,9 +64,15 @@ public sealed class PrincipalHomeView : HomeView
             var open = FormParts.Button("Open backups", "SecondButton", () => Ask(HomeAsk.Backup));
             open.Name = "HomeBackup";
             open.HorizontalAlignment = HorizontalAlignment.Left;
+            open.Margin = new Thickness(0, 0, 0, 12);
             needs.Children.Add(open);
         }
-        else
+
+        AddCashDays(needs, home.CashDays, flag => flag.Gap is { } gap
+            ? $"The cash count of {IndianFormat.Date(flag.Day)} was {CountCashRules.Gap(gap)}."
+            : NotCounted(flag));
+
+        if (needs.Children.Count == 0)
         {
             needs.Children.Add(FormParts.Text(Nothing));
         }
