@@ -31,6 +31,7 @@ internal static partial class StudentsCheck
         problems.AddRange(PrintOneAgain(themes));
         problems.AddRange(ReceiptStates(themes));
         problems.AddRange(FeesTabs(themes));
+        problems.AddRange(FoundReceipt(themes));
         return problems;
     }
 
@@ -419,6 +420,34 @@ internal static partial class StudentsCheck
             yield return "The tabs stay on another page";
         }
 
+        window.Close();
+    }
+
+    // UI-09: the quick search opens a receipt of any day, and Ctrl+P is its Print button.
+    private static IEnumerable<string> FoundReceipt(ThemeService themes)
+    {
+        var till = new Till();
+        var page = Fees(till, Role.Accountant);
+        page.Open("Receipts");
+        var view = (ReceiptsView)page.Screen;
+        view.Find(till.List(new ReceiptFilter(null, null, Text: "0001")).Value.Rows.Single());
+        var window = ShellCheck.Open(themes, Role.Accountant, 1366, 720, false, at => at == PageId.Fees ? page : null);
+        window.Go(PageId.Fees);
+        Settle(window);
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (Numbers(view) != "0001" || !view.Side.IsOpen || !SettingsCheck.Words(view.Side).Any(words => words.Contains("2026-27/0001", StringComparison.Ordinal)))
+        {
+            yield return $"A receipt of yesterday from the search does not open: {Numbers(view)}";
+        }
+
+        if (!window.Shortcut(Key.P, ModifierKeys.Control))
+        {
+            yield return "Ctrl+P does not print the open receipt";
+        }
+
+        Until(() => view.IsReady);
         window.Close();
     }
 

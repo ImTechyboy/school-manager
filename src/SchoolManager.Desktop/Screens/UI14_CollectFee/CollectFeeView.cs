@@ -198,6 +198,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     /// <summary>Changes the split or takes the change back. Locked for everyone but the principal (RULE-22).</summary>
     public Button? SecondButton => _saved is null ? _split : null;
 
+    /// <summary>Shown only after a payment is saved.</summary>
+    public Button? PrintButton => _printAgain;
+
     public string Status
     {
         get

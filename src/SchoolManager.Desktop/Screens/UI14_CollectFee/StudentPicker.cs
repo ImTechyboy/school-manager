@@ -152,7 +152,7 @@ public sealed class StudentPicker
 
         if (!read.IsSuccess)
         {
-            _lines.Children.Add(Words(read.Error!.Message));
+            _lines.Children.Add(ResultLine.Words(read.Error!.Message));
             return;
         }
 
@@ -165,7 +165,7 @@ public sealed class StudentPicker
 
         if (_found.Count == 0)
         {
-            _lines.Children.Add(Words("No student matches. Check the name, number or phone."));
+            _lines.Children.Add(ResultLine.Words("No student matches. Check the name, number or phone."));
             return;
         }
 
@@ -176,7 +176,7 @@ public sealed class StudentPicker
 
         if (all.Count > MostShown)
         {
-            _lines.Children.Add(Words($"And {IndianFormat.Count(all.Count - MostShown)} more. Type more to find them."));
+            _lines.Children.Add(ResultLine.Words($"And {IndianFormat.Count(all.Count - MostShown)} more. Type more to find them."));
         }
 
         Point(0);
@@ -184,24 +184,10 @@ public sealed class StudentPicker
 
     private Border Line(StudentRow row)
     {
-        var name = FormParts.Text(Of(row).ToString());
-        name.TextWrapping = TextWrapping.NoWrap;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        var more = FormParts.Text(
-            string.Join("  ·  ", new[] { row.Status == StudentStatus.Active ? null : StudentWords.Of(row.Status), row.Parent, row.Phone }
-                .Where(part => !string.IsNullOrEmpty(part))),
-            "Label");
-        more.TextWrapping = TextWrapping.NoWrap;
-        more.TextTrimming = TextTrimming.CharacterEllipsis;
-        more.Margin = new Thickness(12, 0, 0, 0);
-        var inside = new Grid();
-        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-        Grid.SetColumn(more, 1);
-        inside.Children.Add(name);
-        inside.Children.Add(more);
-        var line = new Border { Child = inside, Height = 36, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(6) };
-        line.SetResourceReference(Border.BackgroundProperty, "Surface");
+        var line = ResultLine.Make(
+            Of(row).ToString(),
+            [row.Status == StudentStatus.Active ? null : StudentWords.Of(row.Status), row.Parent, row.Phone],
+            share: 2);
         line.MouseEnter += (_, _) => Point(_lines.Children.IndexOf(line));
         line.MouseLeftButtonDown += (_, e) =>
         {
@@ -211,26 +197,13 @@ public sealed class StudentPicker
         return line;
     }
 
-    private static TextBlock Words(string text)
-    {
-        var words = FormParts.Text(text, "Label");
-        words.Margin = new Thickness(8, 6, 8, 6);
-        return words;
-    }
-
     private static Payer Of(StudentRow row) => new(row.Id, row.Name, row.AdmissionNo, row.ClassName);
 
     private void Point(int at)
     {
         for (var i = 0; i < _found.Count; i++)
         {
-            var line = (Border)_lines.Children[i];
-            line.SetResourceReference(Border.BackgroundProperty, i == at ? "Selected" : "Surface");
-
-            foreach (var words in ((Grid)line.Child).Children.OfType<TextBlock>())
-            {
-                words.SetResourceReference(TextBlock.ForegroundProperty, i == at ? "OnSelected" : "Text");
-            }
+            ResultLine.Mark((Border)_lines.Children[i], i == at);
         }
 
         _at = at;

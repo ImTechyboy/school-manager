@@ -23,7 +23,7 @@ public sealed record UnpaidParts(IUnpaidFees Store, IReminderPaper Paper, IPhone
 /// UI-15: who owes money, with reminder slips and a phone list. Both are for the ticked students, or for the
 /// whole list if nobody is ticked.
 /// </summary>
-public sealed class UnpaidView : UserControl
+public sealed class UnpaidView : UserControl, IPageFooter
 {
     private const string ExcelFiles = "Excel files|*.xlsx";
     private const string PdfFiles = "PDF files|*.pdf";
@@ -142,6 +142,17 @@ public sealed class UnpaidView : UserControl
 
     /// <summary>Collect was pressed in the row of this student (UI-14).</summary>
     public event EventHandler<long>? CollectAsked;
+
+    // The buttons stand under the table, so the footer stays empty.
+    event EventHandler? IPageFooter.MainButtonChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public Button? MainButton => null;
+
+    public Button? PrintButton => _side.IsOpen ? _printNow : _print;
 
     /// <summary>False while the list is being read, or something is printed or saved.</summary>
     public bool IsReady => !_busy && !_loading && _unpaid is not null;
@@ -365,6 +376,12 @@ public sealed class UnpaidView : UserControl
 
     private UnpaidChoice Choice()
     {
+        // A button pressed right after typing an amount is for the list with that amount (BUG-130).
+        if (_typing.IsEnabled)
+        {
+            Filter();
+        }
+
         var ticked = _rows.All.Where(line => line.IsTicked).ToList();
         return new UnpaidChoice(_unpaid!, [.. (ticked.Count > 0 ? ticked : _rows.All).Select(line => line.Row)]);
     }
@@ -376,6 +393,11 @@ public sealed class UnpaidView : UserControl
     {
         _message.Text = string.Empty;
         var choice = Choice();
+
+        if (choice.Rows.Count == 0)
+        {
+            return;
+        }
 
         if (ChooseWhere(FileName("Unpaid fees", ".xlsx"), ExcelFiles) is not { } path)
         {
@@ -396,6 +418,12 @@ public sealed class UnpaidView : UserControl
         _message.Text = string.Empty;
         _printMessage.Text = string.Empty;
         var choice = _chosen = Choice();
+
+        if (choice.Rows.Count == 0)
+        {
+            return;
+        }
+
         var pages = (choice.Rows.Count + 2) / 3;
         var isTooMany = choice.Rows.Count > ReminderSlipsAction.MostSlips;
         _about.Text = $"{Students(choice.Rows.Count)}, 3 on a page: {IndianFormat.Count(pages)} A4 {(pages == 1 ? "page" : "pages")}.";
