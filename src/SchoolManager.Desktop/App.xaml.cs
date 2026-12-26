@@ -51,6 +51,7 @@ public partial class App : System.Windows.Application
 
     // Set only while a button or a number of Home opens its page.
     private HomeAsk? _homeAsked;
+    private DateOnly _homeDay;
     private ShellWindow? _window;
     private ScreenLock? _lock;
     private LoginService? _login;
@@ -316,7 +317,9 @@ public partial class App : System.Windows.Application
     {
         var receipts = new ReceiptRepository(database, clock);
         Func<Task<Result<MoneyHome>>> money = () =>
-            new ReadMoneyHomeAction(receipts, receipts, new StudentRepository(database, clock), clock).RunAsync(user);
+            new ReadMoneyHomeAction(
+                receipts, receipts, new StudentRepository(database, clock), new DailyBookRepository(database, clock), clock)
+                .RunAsync(user);
         HomeView? home = user.Role switch
         {
             Role.Accountant => new AccountantHomeView(user.Name, clock, money),
@@ -333,13 +336,13 @@ public partial class App : System.Windows.Application
 
         if (home is not null)
         {
-            home.Asked += (_, what) => OpenFromHome(what);
+            home.Asked += (_, what) => OpenFromHome(what, home.AskedDay);
         }
 
         return home;
     }
 
-    private void OpenFromHome(HomeAsk what)
+    private void OpenFromHome(HomeAsk what, DateOnly day)
     {
         if (_window is not { } window)
         {
@@ -353,10 +356,11 @@ public partial class App : System.Windows.Application
         }
 
         _homeAsked = what;
+        _homeDay = day;
         window.Go(what switch
         {
             HomeAsk.Backup => PageId.Backup,
-            HomeAsk.AddExpense => PageId.DailyBook,
+            HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
             HomeAsk.NewAdmission or HomeAsk.ImportStudents => PageId.Students,
             _ => PageId.Fees,
@@ -368,13 +372,23 @@ public partial class App : System.Windows.Application
     {
         var book = new DailyBookView(new DailyBookRepository(database, clock), user, clock);
 
-        if (_homeAsked == HomeAsk.AddExpense)
+        if (_homeAsked == HomeAsk.CashDay)
         {
+            book.StartAt(_homeDay);
+        }
+
+        if (_homeAsked is HomeAsk.CashInHand or HomeAsk.CashDay)
+        {
+            KeyboardPlace.GiveFirst(book);
+        }
+        else if (_homeAsked is HomeAsk.AddExpense or HomeAsk.CountCash)
+        {
+            var count = _homeAsked == HomeAsk.CountCash;
             RoutedEventHandler open = null!;
             open = async (_, _) =>
             {
                 book.Loaded -= open;
-                await book.Side.OpenExpenseAsync();
+                await (count ? book.OpenCountAsync() : book.Side.OpenExpenseAsync());
             };
             book.Loaded += open;
         }
@@ -750,6 +764,11 @@ public partial class App : System.Windows.Application
                 page.Open(Navigation.Cheques);
                 ((ChequesView)page.Screen).ShowWaiting();
                 break;
+        }
+
+        if (_homeAsked is HomeAsk.Receipts or HomeAsk.UnpaidFees or HomeAsk.ChequesWaiting)
+        {
+            KeyboardPlace.GiveFirst(page.Screen);
         }
 
         if (_found is ReceiptHit { Receipt: var receipt })

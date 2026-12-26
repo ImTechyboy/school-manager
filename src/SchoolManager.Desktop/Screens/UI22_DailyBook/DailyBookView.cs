@@ -196,6 +196,12 @@ public sealed class DailyBookView : UserControl, IPageFooter
         _reopen.Visibility = reopen ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>The day to open on, instead of today. Called before the page is shown.</summary>
+    public void StartAt(DateOnly date) => _date = date;
+
+    /// <summary>As if the user pressed "Count cash".</summary>
+    public Task OpenCountAsync() => CountAsync();
+
     private void OnFirstLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnFirstLoaded;

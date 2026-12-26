@@ -418,7 +418,7 @@ public sealed class MonthTests : FeeTests
         var unpaid = await Report(ReportKind.UnpaidFees, month);
         Assert.Equal(_students.ReadUnpaid().Value.Rows.Aggregate(Money.Zero, (sum, row) => sum + row.Total), unpaid.Totals[8]);
 
-        var home = await new ReadMoneyHomeAction(_receipts, _receipts, _students, _clock).RunAsync(Accountant);
+        var home = await new ReadMoneyHomeAction(_receipts, _receipts, _students, _book, _clock).RunAsync(Accountant);
         Assert.True(home.IsSuccess, home.Error?.Message);
         Assert.Equal(Rupees(received.Sum(one => one.Rupees)), home.Value.Month);
 

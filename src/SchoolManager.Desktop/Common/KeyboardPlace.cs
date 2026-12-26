@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace SchoolManager.Desktop.Common;
 
@@ -17,6 +18,23 @@ public static class KeyboardPlace
 
         return control.IsKeyboardFocusWithin
             || (Window.GetWindow(control) is { } window && FocusManager.GetFocusedElement(window) == control);
+    }
+
+    /// <summary>
+    /// Puts the keyboard on the first box or button of a screen once it is shown, for a screen opened by a
+    /// button that is then gone.
+    /// </summary>
+    public static void GiveFirst(FrameworkElement screen)
+    {
+        ArgumentNullException.ThrowIfNull(screen);
+        RoutedEventHandler give = null!;
+        give = (_, _) =>
+        {
+            screen.Loaded -= give;
+            screen.Dispatcher.BeginInvoke(
+                DispatcherPriority.Input, () => screen.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));
+        };
+        screen.Loaded += give;
     }
 
     /// <summary>

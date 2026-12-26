@@ -92,6 +92,9 @@ public sealed class Drawer : ContentControl, IUnsavedWork
         return true;
     }
 
+    /// <summary>For a drawer with nothing to fill in: the keyboard goes to Close (DEC-48).</summary>
+    public void FocusClose() => (GetTemplateChild("PART_Close") as UIElement)?.Focus();
+
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
