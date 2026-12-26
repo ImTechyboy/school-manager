@@ -1,4 +1,5 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
@@ -13,24 +14,26 @@ public sealed record DayMoney(DateOnly Day, Money Received);
 /// <param name="Month">From the first of this month to today.</param>
 /// <param name="Days">The last 14 days, the oldest first.</param>
 /// <param name="Receipts">Today's, the newest first.</param>
+/// <param name="CashInHand">What was counted today, or else what the daily book expects in the box.</param>
+/// <param name="CashDays">Of the last 14 days, the newest first.</param>
 public sealed record MoneyHome(
     DateOnly Today, Money Collected, Money Month, IReadOnlyList<DayMoney> Days, int ChequesWaiting, Money ChequesValue,
-    Money Unpaid, IReadOnlyList<ReceiptRow> Receipts);
+    Money Unpaid, IReadOnlyList<ReceiptRow> Receipts, Money CashInHand, IReadOnlyList<CashDayFlag> CashDays);
 
 /// <summary>
 /// Home of those who see fees. Each number is worked out from the same rows as the list it opens, so the two
-/// agree. The counted cash waits for the cash count (DEC-95).
+/// agree.
 /// </summary>
 public sealed class ReadMoneyHomeAction(
-    IReceiptRecords receipts, IChequeRecords cheques, IUnpaidFees unpaid, IClock clock) : IAction
+    IReceiptRecords receipts, IChequeRecords cheques, IUnpaidFees unpaid, IDailyBookStore book, IClock clock) : IAction
 {
     public const int DaysShown = 14;
 
     public static Permission Permission => new(Area.FeesOwedAndReceipts, Verb.View);
 
-    public Task<Result<MoneyHome>> RunAsync(CurrentUser user) => FeeSetupAccess.IfAllowedAsync(user, Permission, Read);
+    public Task<Result<MoneyHome>> RunAsync(CurrentUser user) => FeeSetupAccess.IfAllowedAsync(user, Permission, () => Read(user));
 
-    private Result<MoneyHome> Read()
+    private Result<MoneyHome> Read(CurrentUser user)
     {
         var today = clock.Today;
         var first = ReportPeriod.Month(today).From;
@@ -39,7 +42,14 @@ public sealed class ReadMoneyHomeAction(
         return ReportSteps.With(
             receipts.List(new ReceiptFilter(first < start ? first : start, today)), taken =>
                 ReportSteps.With(cheques.List(new ChequeFilter(ChequeStatus.Pending)), waiting =>
-                    ReportSteps.With(unpaid.ReadUnpaid(), owed => Result.Success(Add(today, taken.Rows, waiting.Rows, owed.Rows)))));
+                    ReportSteps.With(unpaid.ReadUnpaid(), owed =>
+                        ReportSteps.With(book.Read(today, user), box =>
+                            ReportSteps.With(book.CashDays(start, user), days => Result.Success(
+                                Add(today, taken.Rows, waiting.Rows, owed.Rows) with
+                                {
+                                    CashInHand = box.Count?.Counted ?? box.Expected,
+                                    CashDays = days,
+                                }))))));
     }
 
     private static MoneyHome Add(
@@ -56,7 +66,7 @@ public sealed class ReadMoneyHomeAction(
         return new(
             today, days[^1].Received, Sum(received.Where(row => row.Date >= month), row => row.Total), days,
             waiting.Count, Sum(waiting, row => row.Amount), Sum(owed, row => row.Total),
-            [.. taken.Where(row => row.Date == today)]);
+            [.. taken.Where(row => row.Date == today)], Money.Zero, []);
     }
 
     private static Money Sum<T>(IEnumerable<T> rows, Func<T, Money> amount) =>
