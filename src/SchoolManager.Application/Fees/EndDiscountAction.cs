@@ -2,6 +2,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Students;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.Fees;
 
@@ -30,7 +31,8 @@ public sealed class ReadDiscountsAction(IDiscountStore store) : IAction
     public static Permission Permission => new(Area.Discounts, Verb.Create);
 
     public Task<Result<IReadOnlyList<GivenDiscount>>> RunAsync(CurrentUser user, long studentId) =>
-        FeeSetupAccess.IfAllowedAsync(user, Permission, () => store.List(studentId));
+        // Reading only, although the permission is to give a discount. The student profile needs it (RULE-16).
+        FeeSetupAccess.IfAllowedAsync(user, Permission, () => store.List(studentId), LicenceUse.ViewSchoolData);
 }
 
 /// <summary>End discount (DEC-67): it stops for unbilled fees, and billed fees keep it.</summary>
