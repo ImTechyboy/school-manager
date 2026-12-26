@@ -362,6 +362,19 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(RenameSubjectAction), Head, () => new RenameSubjectAction(classes).RunAsync(Head, yoga.Id, yoga.Version, "Chess club", null));
             await watch.Step(nameof(RemoveSubjectAction), Head, () => new RemoveSubjectAction(classes).RunAsync(Head, yoga.Id, yoga.Version + 1));
             var section = classes.ReadClasses().Value.Sections.Single(one => one.ClassId == level);
+            var teachers = new TeacherStore(_pc.Database, _clock);
+            var sunita = Number("SELECT id FROM staff;");
+            await watch.Step(nameof(SetClassTeacherAction), Head,
+                () => new SetClassTeacherAction(teachers).RunAsync(Head, section.Id, section.Version, sunita));
+            await watch.Step(nameof(AddSectionTeacherAction), Head,
+                () => new AddSectionTeacherAction(teachers).RunAsync(Head, section.Id, sunita, null));
+            var given = teachers.ReadTeachers().Value.Sections.Single(one => one.SectionId == section.Id);
+            await watch.Step(nameof(RemoveSectionTeacherAction), Head,
+                () => new RemoveSectionTeacherAction(teachers).RunAsync(Head, given.Teachers.Single().Id));
+            section = classes.ReadClasses().Value.Sections.Single(one => one.ClassId == level);
+            await watch.Step(nameof(SetClassTeacherAction), Head,
+                () => new SetClassTeacherAction(teachers).RunAsync(Head, section.Id, section.Version, null));
+            section = classes.ReadClasses().Value.Sections.Single(one => one.ClassId == level);
             await watch.Step(nameof(RenameSectionAction), Head, () => new RenameSectionAction(classes).RunAsync(Head, section.Id, section.Version, "B"));
             await watch.Step(nameof(RemoveSectionAction), Head, () => new RemoveSectionAction(classes).RunAsync(Head, section.Id, section.Version + 1));
         }

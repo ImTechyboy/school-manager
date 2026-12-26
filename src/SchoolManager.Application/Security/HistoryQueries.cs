@@ -75,6 +75,7 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["academic_year"] = (HistoryKind.School, null),
         ["class_level"] = (HistoryKind.School, null),
         ["class_section"] = (HistoryKind.School, null),
+        ["section_teacher"] = (HistoryKind.School, null),
         ["class_subject"] = (HistoryKind.School, null),
         ["subject"] = (HistoryKind.School, null),
         ["holiday"] = (HistoryKind.School, null),

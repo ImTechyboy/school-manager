@@ -1,5 +1,6 @@
 using System.Globalization;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Connection;
 using SchoolManager.Domain.Amounts;
@@ -51,6 +52,12 @@ public sealed partial class StudentRepository : IStudentQueries
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
+
+            if (TeacherBlocked(unit, teacherId))
+            {
+                return Result.Failure<StudentList>(TeacherScope.Off());
+            }
+
             var words = StudentSearch.Words(filter.Text);
             var values = new Dictionary<string, object?>
             {
@@ -92,8 +99,17 @@ public sealed partial class StudentRepository : IStudentQueries
         });
     }
 
+    /// <summary>
+    /// A teacher is refused at once when the principal has switched teacher logins off, without waiting for a
+    /// new login. The classes themselves are limited by <see cref="Seen"/>.
+    /// </summary>
+    internal static bool TeacherBlocked(UnitOfWork unit, long? teacherId) =>
+        teacherId is not null && !unit.Settings.Get(Settings.TeacherLogins);
+
     public Result<IReadOnlyList<SectionChoice>> Sections(long? teacherId) =>
-        _work.Run(work => Result.Success<IReadOnlyList<SectionChoice>>(Sections((UnitOfWork)work, teacherId)));
+        _work.Run(work => TeacherBlocked((UnitOfWork)work, teacherId)
+            ? Result.Failure<IReadOnlyList<SectionChoice>>(TeacherScope.Off())
+            : Result.Success<IReadOnlyList<SectionChoice>>(Sections((UnitOfWork)work, teacherId)));
 
     private static List<SectionChoice> Sections(UnitOfWork unit, long? teacherId)
     {
@@ -129,6 +145,11 @@ public sealed partial class StudentRepository : IStudentQueries
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
+
+            if (TeacherBlocked(unit, scope.TeacherId))
+            {
+                return Result.Failure<StudentProfile>(TeacherScope.Off());
+            }
 
             // Said in the same words whether the student is in another class or does not exist.
             if (ReadStudent(unit, studentId) is not { } saved || Count(

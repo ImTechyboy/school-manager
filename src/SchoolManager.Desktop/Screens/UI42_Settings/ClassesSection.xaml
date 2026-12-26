@@ -68,5 +68,6 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <ContentControl x:Name="TeacherHost" IsTabStop="False" Margin="0,16,0,0" />
     </StackPanel>
 </UserControl>

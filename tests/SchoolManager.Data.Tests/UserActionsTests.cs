@@ -121,7 +121,7 @@ public sealed class UserActionsTests : IDisposable
         }
 
         Assert.Equal(Role.Receptionist, Row("reception").Role);
-        Assert.Equal([Role.Accountant, Role.AdmissionClerk, Role.Receptionist], UserRules.RolesFor(_admin));
+        Assert.Equal([Role.Accountant, Role.AdmissionClerk, Role.Receptionist, Role.Teacher], UserRules.RolesFor(_admin));
     }
 
     // TEST-053
@@ -204,12 +204,26 @@ public sealed class UserActionsTests : IDisposable
         Assert.Equal(UserRules.NoName, (await Add(_principal, new("a", " ", Role.Admin, null))).Error!.Message);
         Assert.Equal(UserRules.NoUsername, (await Add(_principal, new("\u200B", "A", Role.Admin, null))).Error!.Message);
 
-        // Teacher logins come in stage 2.
-        foreach (var role in new[] { Role.Teacher, Role.System, (Role)99 })
+        foreach (var role in new[] { Role.System, (Role)99 })
         {
             Assert.Equal(UserRules.NoRole, (await Add(_principal, Details("a", role))).Error!.Message);
             Assert.Equal(UserRules.NoRole, (await Edit(_principal, "reception", d => d with { Role = role })).Error!.Message);
         }
+    }
+
+    // TASK-053: a teacher login finds its classes through the staff member, so it must have one.
+    [Fact]
+    public async Task A_teacher_login_must_be_linked_to_a_staff_member()
+    {
+        Assert.Equal(UserRules.TeacherNeedsStaff, (await Add(_principal, Details("tara", Role.Teacher))).Error!.Message);
+
+        _school.Execute("INSERT INTO staff (id, staff_no, full_name, designation, joined_on, created_at, created_by) VALUES (51, 'S0051', 'Tara', 'Teacher', '2026-04-01', '2026-04-01T09:00:00Z', 1);");
+        var staff = _school.Data.Run(unit => Result.Success(unit.Users.Staff())).Value.Single(one => one.Id == 51);
+
+        Assert.True((await Add(_principal, Details("tara", Role.Teacher, staff.Id))).IsSuccess);
+        Assert.Equal(
+            UserRules.TeacherNeedsStaff,
+            (await Edit(_principal, "reception", d => d with { Role = Role.Teacher, StaffId = null })).Error!.Message);
     }
 
     [Fact]

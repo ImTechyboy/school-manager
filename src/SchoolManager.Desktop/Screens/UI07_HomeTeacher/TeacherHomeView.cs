@@ -1,0 +1,83 @@
+using System.Windows;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Desktop.Screens.UI07_HomeTeacher;
+
+/// <summary>
+/// UI-07: the teacher's own classes as cards. There is no fee and no salary on it. Marking attendance and entering
+/// marks come with TASK-054 and TASK-062.
+/// </summary>
+public sealed class TeacherHomeView : HomeView
+{
+    public const string NoClasses = "You have no classes yet. Ask the principal to give you one.";
+
+    private readonly Func<Task<Result<IReadOnlyList<TeacherClass>>>> _read;
+
+    public TeacherHomeView(string name, IClock clock, Func<Task<Result<IReadOnlyList<TeacherClass>>>> read)
+        : base(name, clock)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        _read = read;
+        AddButton("My students", HomeAsk.OpenStudents, isMain: true);
+        AddButton("Search students (Ctrl+K)", HomeAsk.Search);
+    }
+
+    /// <summary>The words under a class card's name, such as "42 students, class teacher".</summary>
+    public static string Describe(TeacherClass one)
+    {
+        ArgumentNullException.ThrowIfNull(one);
+        var students = one.Students == 1 ? "1 student" : $"{IndianFormat.Count(one.Students)} students";
+        var parts = new List<string> { students };
+
+        if (one.IsClassTeacher)
+        {
+            parts.Add("class teacher");
+        }
+
+        if (one.Subjects.Count > 0)
+        {
+            parts.Add(string.Join(", ", one.Subjects));
+        }
+
+        return string.Join(", ", parts);
+    }
+
+    protected override async Task<string?> ShowNumbersAsync(Panel into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        var read = await _read();
+
+        if (!read.IsSuccess)
+        {
+            return read.Error!.Message;
+        }
+
+        if (read.Value.Count == 0)
+        {
+            into.Children.Add(FormParts.Text(NoClasses));
+            return null;
+        }
+
+        var cards = new WrapPanel();
+
+        foreach (var one in read.Value)
+        {
+            var inside = new StackPanel();
+            inside.Children.Add(FormParts.Text(Describe(one), "Body", 8));
+            var open = FormParts.Button("Open students", "SecondButton", () => Ask(HomeAsk.OpenStudents));
+            open.HorizontalAlignment = HorizontalAlignment.Left;
+            inside.Children.Add(open);
+            var card = FormParts.Card(one.Name, inside);
+            card.Name = $"TeacherClass{one.SectionId}";
+            card.Margin = new Thickness(0, 0, 12, 12);
+            cards.Children.Add(card);
+        }
+
+        into.Children.Add(cards);
+        return null;
+    }
+}

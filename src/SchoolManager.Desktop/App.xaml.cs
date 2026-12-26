@@ -21,6 +21,7 @@ using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI05_HomeAccountant;
 using SchoolManager.Desktop.Screens.UI06_HomePrincipal;
+using SchoolManager.Desktop.Screens.UI07_HomeTeacher;
 using SchoolManager.Desktop.Screens.UI08_HomeOffice;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
@@ -430,7 +431,7 @@ public partial class App : System.Windows.Application
         });
     }
 
-    // UI-05, UI-06 and UI-08. The other roles have their own Home from Stage 2.
+    // UI-05 to UI-08.
     private FrameworkElement? HomeScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
         var receipts = new ReceiptRepository(database, clock);
@@ -449,6 +450,8 @@ public partial class App : System.Windows.Application
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
             Role.Receptionist => new OfficeHomeView(user.Name, clock, null),
+            Role.Teacher => new TeacherHomeView(
+                user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user)),
             _ => null,
         };
 
@@ -491,7 +494,7 @@ public partial class App : System.Windows.Application
             HomeAsk.Backup => PageId.Backup,
             HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
-            HomeAsk.NewAdmission or HomeAsk.ImportStudents => PageId.Students,
+            HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
             _ => PageId.Fees,
         });
         _homeAsked = null;
@@ -1043,7 +1046,10 @@ public partial class App : System.Windows.Application
             new FeePercents(clock),
             clock,
             new SetupStore(database, clock),
-            new HistoryRepository(database));
+            new HistoryRepository(database))
+        {
+            Teachers = new TeacherStore(database, clock),
+        };
     }
 
     private bool AnotherCopyRunning(SingleInstance instance)
