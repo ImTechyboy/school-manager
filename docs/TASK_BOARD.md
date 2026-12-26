@@ -101,12 +101,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
-| TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Doing |
+| TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Done |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | Doing |
 | TASK-046 | History page | 1 | P1 | TASK-034 | Doing |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
-| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
+| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Doing |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049 | To do |
