@@ -114,6 +114,31 @@ internal static partial class StudentsCheck
             yield return "An admission before the school's first month is not told when fees start";
         }
 
+        // BUG-237: in a later school year the year decides, and is named.
+        school.FeesStartIsYear = true;
+        admitted.SelectedDate = new DateTime(2026, 3, 11);
+        const string Year = "Fees start from April 2026, the start of this school year. "
+            + "Anything owed before that is entered as previous dues.";
+        Until(() => SettingsCheck.Words(page).Contains(Year));
+
+        if (!SettingsCheck.Words(page).Contains(Year))
+        {
+            yield return "A later school year is not named as the start of the fees";
+        }
+
+        // BUG-235: a class with streams empties the section, and the line goes at once.
+        Pick(Named<ComboBox>(page, "ClassBox"), "Class 11");
+        Until(() => view.IsReady && !SettingsCheck.Words(page).Contains(Year));
+
+        if (SettingsCheck.Words(page).Contains(Year))
+        {
+            yield return "The fees start line stays while no section is chosen";
+        }
+
+        school.FeesStartIsYear = false;
+        Pick(Named<ComboBox>(page, "ClassBox"), "Class 1");
+        Pick(Named<ComboBox>(page, "SectionBox"), "A");
+
         school.FeesStartLater = null;
         admitted.SelectedDate = Today.ToDateTime(TimeOnly.MinValue);
         Until(() => view.IsReady && !SettingsCheck.Words(page).Contains(Start));
@@ -589,6 +614,8 @@ internal static partial class StudentsCheck
 
         public DateOnly? FeesStartLater { get; set; }
 
+        public bool FeesStartIsYear { get; set; }
+
         public Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user) => Ready(() =>
         {
             var share = plan.SiblingIds.Count > 0 ? 90 : 100;
@@ -602,7 +629,7 @@ internal static partial class StudentsCheck
                             month == 0 ? Today : new DateOnly(2027, month, 10), Rupees(10 * share), Rupees(10 * (100 - share))))
                         .ToList()
                     : [],
-                has, ["Class 3"]) { FeesStartLater = FeesStartLater };
+                has, ["Class 3"]) { FeesStartLater = plan.ClassSectionId is null ? null : FeesStartLater, FeesStartIsYear = FeesStartIsYear };
         });
 
         public Result<AdmitOutcome> Admit(Admission admission, bool continueAnyway, CurrentUser user)
