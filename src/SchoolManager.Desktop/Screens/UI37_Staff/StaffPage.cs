@@ -47,6 +47,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
     private readonly ListPage _list = new() { EmptyText = "No staff yet", LoadingText = "Loading staff..." };
     private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly MessageBar _pageProblem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
     private readonly MessageBar _problem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
     private readonly Drawer _side = new();
     private readonly Button _add = new() { Content = "Add staff", IsEnabled = false };
@@ -86,6 +87,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
     private StaffList _staff = new([], [], false, false);
     private StaffRow? _editing;
+    private long? _openedLogin;
+    private string _bankReadProblem = string.Empty;
     private string? _asOpened;
     private bool _filling;
     private bool _busy;
@@ -132,6 +135,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         }
 
         _login.SelectionChanged += (_, _) => Typed();
+        _name.LostKeyboardFocus += (_, _) => Missing(_name, "name", StaffRules.NoName);
+        _job.LostKeyboardFocus += (_, _) => Missing(_job, "job", StaffRules.NoDesignation);
         PageRoom.Fill(this);
         Loaded += async (_, _) =>
         {
@@ -179,7 +184,9 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
         var top = new DockPanel();
         DockPanel.SetDock(_done, Dock.Top);
+        DockPanel.SetDock(_pageProblem, Dock.Top);
         top.Children.Add(_done);
+        top.Children.Add(_pageProblem);
         top.Children.Add(_list);
         var grid = new Grid();
         grid.Children.Add(top);
@@ -253,12 +260,22 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             return;
         }
 
+        _done.Text = _pageProblem.Text = string.Empty;
+        var bank = row is null ? null : await ReadBankAsync(row.Id);
+
+        // Without the numbers the boxes would be empty, and a save would erase them (BUG-249).
+        if (row is not null && _staff.SeesBank && bank is null)
+        {
+            _pageProblem.Text = _bankReadProblem;
+            return;
+        }
+
         _filling = true;
         _editing = row;
-        _done.Text = _problem.Text = string.Empty;
+        _problem.Text = string.Empty;
         ClearErrors();
+        _openedLogin = row?.UserId;
         var mayEdit = RolePermissions.For(_user.Role, row is null ? AddStaffAction.Permission : EditStaffAction.Permission) == Grant.Yes;
-        var bank = row is null ? null : await ReadBankAsync(row.Id);
 
         _name.Text = row?.Details.FullName ?? string.Empty;
         _hindi.Text = row?.Details.NameHindi ?? string.Empty;
@@ -287,7 +304,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
         foreach (var box in new[] { _bankName, _account, _ifsc, _pan, _uan, _esi })
         {
-            box.IsEnabled = mayEditBank;
+            box.IsEnabled = mayEditBank && row?.HasLeft != true;
         }
 
         foreach (var box in new Control[] { _name, _hindi, _job, _phone, _address, _born, _joined, _login })
@@ -327,6 +344,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         }
 
         var profile = await new ReadStaffProfileAction(_work).RunAsync(_user, id);
+        _bankReadProblem = profile.IsSuccess ? string.Empty : profile.Error!.Message;
         return profile.IsSuccess ? profile.Value.Bank : null;
     }
 
@@ -341,6 +359,13 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _confirm.Visibility = Shown(part == _leavePart);
         _confirmBack.Visibility = Shown(part == _backPart);
         ClearErrors();
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+        {
+            if (_side.IsOpen && !_busy)
+            {
+                (part == _details ? _name : part == _leavePart ? (FrameworkElement)_leftOn : _backOn).Focus();
+            }
+        });
     }
 
     private string Snapshot() => string.Join(
@@ -353,6 +378,14 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         if (!_filling)
         {
             _side.HasChanges = Snapshot() != _asOpened;
+        }
+    }
+
+    private void Missing(TextBox box, string key, string message)
+    {
+        if (_side.IsOpen && !_filling && _details.IsVisible)
+        {
+            _fields[key].Error = string.IsNullOrWhiteSpace(box.Text) ? message : string.Empty;
         }
     }
 
@@ -370,27 +403,14 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         var bank = _staff.MayEditBank ? ReadBank() : null;
         var login = (_login.SelectedItem as Pick<long?>)?.Value;
 
+        // Only a changed login is sent. A login this user may not see is not shown, so it must not be dropped.
+        var loginSet = login == _openedLogin ? null : new LoginSet(login);
+
         await WorkAsync(async () =>
         {
-            Result saved;
-            long id;
-
-            if (_editing is { } row)
-            {
-                id = row.Id;
-                saved = await new EditStaffAction(_work, _clock).RunAsync(_user, row.Id, row.Version, typed, bank);
-            }
-            else
-            {
-                var added = await new AddStaffAction(_work, _clock).RunAsync(_user, typed, bank);
-                saved = added;
-                id = added.IsSuccess ? added.Value : 0;
-            }
-
-            if (saved.IsSuccess && login != _editing?.UserId)
-            {
-                saved = await new LinkStaffLoginAction(_work, _clock).RunAsync(_user, id, login);
-            }
+            Result saved = _editing is { } row
+                ? await new EditStaffAction(_work, _clock).RunAsync(_user, row.Id, row.Version, typed, bank, loginSet)
+                : await new AddStaffAction(_work, _clock).RunAsync(_user, typed, bank, loginSet);
 
             if (!Refused(saved))
             {
@@ -402,6 +422,11 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private async Task LeaveAsync()
     {
         if (_editing is not { } row)
+        {
+            return;
+        }
+
+        if (!MayDropChanges())
         {
             return;
         }
@@ -430,7 +455,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
     private async Task RejoinAsync()
     {
-        if (_editing is not { } row)
+        if (_editing is not { } row || !MayDropChanges())
         {
             return;
         }
@@ -448,6 +473,10 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         });
     }
 
+    // Leaving and rejoining end the edit, so what was typed and not saved is asked about first (BUG-253).
+    private bool MayDropChanges() => !_side.HasChanges || _side.AskToLeave(_window);
+
+    // The boxes are off while the app works (DEC-52), and the keyboard comes back afterwards (DEC-48).
     private async Task WorkAsync(Func<Task> work)
     {
         if (_busy)
@@ -456,8 +485,15 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         }
 
         _busy = true;
-        _side.IsEnabled = true;
-        _details.IsEnabled = _leavePart.IsEnabled = _backPart.IsEnabled = false;
+        var parts = new FrameworkElement[] { _details, _leavePart, _backPart };
+        var holder = new Control[] { _name, _hindi, _job, _phone, _address, _born, _joined, _login, _leftOn, _reason, _backOn }
+            .FirstOrDefault(KeyboardPlace.IsOn);
+        var pressed = new[] { _save, _confirm, _confirmBack }.FirstOrDefault(KeyboardPlace.IsOn);
+
+        foreach (var part in parts)
+        {
+            part.IsEnabled = false;
+        }
 
         try
         {
@@ -471,9 +507,31 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         finally
         {
             _busy = false;
-            _details.IsEnabled = _leavePart.IsEnabled = _backPart.IsEnabled = true;
+
+            foreach (var part in parts)
+            {
+                part.IsEnabled = true;
+            }
+
+            if (_side.IsOpen)
+            {
+                // The first box with a problem, else where the keyboard was, else the first box of what is shown.
+                var target = FirstWrongBox() ?? holder ?? (pressed is null ? null : FirstBoxOfShownPart());
+                var was = (FrameworkElement?)holder ?? pressed;
+
+                if (target is not null && was is not null)
+                {
+                    KeyboardPlace.Return(was, target);
+                }
+            }
         }
     }
+
+    private FrameworkElement? FirstWrongBox() =>
+        _fields.Values.FirstOrDefault(field => field.IsVisible && field.ShownError.Length > 0)?.Content as FrameworkElement;
+
+    private FrameworkElement FirstBoxOfShownPart() =>
+        _leavePart.IsVisible ? _leftOn : _backPart.IsVisible ? _backOn : _name;
 
     private async Task FinishAsync(string message)
     {
@@ -499,8 +557,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         }
         else
         {
+            // The cursor goes there once the boxes are on again.
             field.Error = message;
-            (field.Content as UIElement)?.Focus();
         }
 
         return true;

@@ -33,6 +33,7 @@ public static partial class StaffRules
     public const string LeftBeforeJoining = "The leaving date is before the day they joined.";
     public const string HasLeft = "This staff member has already left.";
     public const string HasNotLeft = "This staff member has not left.";
+    public const string JoinedAfterLeaving = "The day they joined is after the day they left.";
     public const string BackBeforeLeaving = "They cannot rejoin before the day they left.";
     public const string NotFound = "This staff member was not found.";
     public const string NoLogin = "Choose the login.";
@@ -53,6 +54,28 @@ public static partial class StaffRules
     public static bool MayEditBank(CurrentUser user) =>
         RolePermissions.For(user.Role, new Permission(Area.StaffDetails, Verb.Edit)) == Grant.Yes
         && RolePermissions.ChangesStaffBank(user.Role);
+
+    /// <summary>May this user link a login with this role? The same as managing it in Users (BUG-251).</summary>
+    public static bool MayLink(CurrentUser user, Role role) =>
+        RolePermissions.For(user.Role, new Permission(Area.Users, Verb.Edit)) != Grant.No
+        && UserRules.MayManage(user, new Permission(Area.Users, Verb.Edit), role);
+
+    /// <summary>
+    /// A row as this user may see it. A login is shown only to those who may see that user in Users: the
+    /// ones they manage, and principals for an admin (as in the Users list).
+    /// </summary>
+    internal static StaffRow Seen(CurrentUser user, StaffRow row)
+    {
+        if (row.LoginRole is not { } role)
+        {
+            return row;
+        }
+
+        var mayView = RolePermissions.For(user.Role, new Permission(Area.Users, Verb.View)) != Grant.No
+            && (UserRules.MayManage(user, new Permission(Area.Users, Verb.View), role) || UserRules.MayReset(user, role));
+
+        return mayView ? row : row with { UserId = null, Username = null, LoginRole = null, LoginActive = false };
+    }
 
     internal static Result<T> Refuse<T>(AppErrorKind kind, string message) =>
         Result.Failure<T>(new AppError(kind, message));
@@ -199,8 +222,8 @@ public sealed class ReadStaffAction(IUnitOfWorkFactory data) : IAction
 
         return !allowed.IsSuccess ? allowed
             : await Task.Run(() => data.Run(unit => Result.Success(new StaffList(
-                unit.Staff.List(),
-                unit.Staff.Logins(),
+                [.. unit.Staff.List().Select(row => StaffRules.Seen(user, row))],
+                [.. unit.Staff.Logins().Where(login => StaffRules.MayLink(user, login.Role))],
                 StaffRules.SeesBank(user),
                 StaffRules.MayEditBank(user)))));
     }
@@ -233,7 +256,8 @@ public sealed class AddStaffAction(IUnitOfWorkFactory data, IClock clock) : IAct
     public static Permission Permission => new(Area.StaffDetails, Verb.Create);
 
     /// <param name="bank">Null if none was typed. Only the principal may give it.</param>
-    public async Task<Result<long>> RunAsync(CurrentUser user, StaffDetails details, StaffBank? bank = null)
+    /// <param name="login">The login to link, or null for none.</param>
+    public async Task<Result<long>> RunAsync(CurrentUser user, StaffDetails details, StaffBank? bank = null, LoginSet? login = null)
     {
         ArgumentNullException.ThrowIfNull(details);
         var allowed = StaffRules.Allowed<long>(user, Permission);
@@ -266,6 +290,13 @@ public sealed class AddStaffAction(IUnitOfWorkFactory data, IClock clock) : IAct
             var id = unit.Staff.Add(number, clean, cleanBank, user.Id, clock.UtcNow);
             unit.History.Add(user, new HistoryEntry(
                 "ADD", "staff", id, NewValues: StaffRules.History(number, clean, !StaffRules.IsEmpty(cleanBank))));
+
+            // In the same transaction: a refused login saves no staff member and uses no number (BUG-245).
+            if (login?.UserId is not null && StaffLogins.Apply(unit, user, clock, unit.Staff.Get(id)!, login.UserId) is { } wrong)
+            {
+                return Result.Failure<long>(wrong);
+            }
+
             unit.Commit();
             return Result.Success(id);
         }));
@@ -279,7 +310,9 @@ public sealed class EditStaffAction(IUnitOfWorkFactory data, IClock clock) : IAc
 
     /// <param name="version">As read in the list.</param>
     /// <param name="bank">Null for a user who may not see the numbers. They stay as saved.</param>
-    public async Task<Result> RunAsync(CurrentUser user, long id, long version, StaffDetails details, StaffBank? bank = null)
+    /// <param name="login">The login to have after saving, or null to leave it as it is.</param>
+    public async Task<Result> RunAsync(
+        CurrentUser user, long id, long version, StaffDetails details, StaffBank? bank = null, LoginSet? login = null)
     {
         ArgumentNullException.ThrowIfNull(details);
         var allowed = StaffRules.Allowed<bool>(user, Permission);
@@ -315,17 +348,35 @@ public sealed class EditStaffAction(IUnitOfWorkFactory data, IClock clock) : IAc
             var old = read.Value;
             var bankChanged = cleanBank is not null && cleanBank != unit.Staff.Bank(id);
 
+            // A staff member who left cannot have joined after leaving (BUG-259).
+            if (old.LeftOn is { } left && clean.JoinedOn > left)
+            {
+                return StaffRules.Wrong<bool>(StaffRules.JoinedAfterLeaving);
+            }
+
+            var linkChanged = login is not null && login.UserId != old.UserId;
+
             // Rejoining sets the day again. Here a staff member who left keeps the join day they had.
-            if (clean == old.Details && !bankChanged)
+            if (clean == old.Details && !bankChanged && !linkChanged)
             {
                 return Result.Success(true);
             }
 
-            unit.Staff.Change(id, clean, bankChanged ? cleanBank : null, user.Id, clock.UtcNow);
-            unit.History.Add(user, new HistoryEntry(
-                "EDIT", "staff", id,
-                OldValues: StaffRules.History(old.StaffNo, old.Details),
-                NewValues: StaffRules.History(old.StaffNo, clean, bankChanged)));
+            if (clean != old.Details || bankChanged)
+            {
+                unit.Staff.Change(id, clean, bankChanged ? cleanBank : null, user.Id, clock.UtcNow);
+                unit.History.Add(user, new HistoryEntry(
+                    "EDIT", "staff", id,
+                    OldValues: StaffRules.History(old.StaffNo, old.Details),
+                    NewValues: StaffRules.History(old.StaffNo, clean, bankChanged)));
+            }
+
+            // In the same transaction, so a refused login saves nothing at all (BUG-245).
+            if (linkChanged && StaffLogins.Apply(unit, user, clock, old, login!.UserId) is { } wrong)
+            {
+                return Result.Failure<bool>(wrong);
+            }
+
             unit.Commit();
             return Result.Success(true);
         }));
@@ -482,6 +533,9 @@ public sealed class RejoinStaffAction(IUnitOfWorkFactory data, IClock clock) : I
     }
 }
 
+/// <summary>The login a staff member should have after a save: a user, or none. Null in an action means "leave it".</summary>
+public sealed record LoginSet(long? UserId);
+
 /// <summary>
 /// Links a staff member to a login, or takes the link away (<c>userId</c> null). The user must be
 /// somebody this user may change (ARCHITECTURE.md section 8, DEC-33).
@@ -489,8 +543,6 @@ public sealed class RejoinStaffAction(IUnitOfWorkFactory data, IClock clock) : I
 public sealed class LinkStaffLoginAction(IUnitOfWorkFactory data, IClock clock) : IAction
 {
     public static Permission Permission => new(Area.StaffDetails, Verb.Edit);
-
-    private static Permission UsersEdit => new(Area.Users, Verb.Edit);
 
     public async Task<Result> RunAsync(CurrentUser user, long staffId, long? userId)
     {
@@ -510,65 +562,85 @@ public sealed class LinkStaffLoginAction(IUnitOfWorkFactory data, IClock clock) 
                 return Result.Failure<bool>(read.Error!);
             }
 
-            var staff = read.Value;
-            var users = unit.Users.List();
-            var current = staff.UserId is { } linked ? users.FirstOrDefault(row => row.Id == linked) : null;
-            var target = userId is { } wanted ? users.FirstOrDefault(row => row.Id == wanted) : null;
-
-            if (userId is not null && target is null)
+            if (StaffLogins.Apply(unit, user, clock, read.Value, userId) is { } problem)
             {
-                return StaffRules.Wrong<bool>(StaffRules.NoLogin);
+                return Result.Failure<bool>(problem);
             }
 
-            if (target?.Id == current?.Id)
-            {
-                return Result.Success(true);
-            }
-
-            if (target is not null && staff.HasLeft)
-            {
-                return StaffRules.Refuse<bool>(AppErrorKind.Rule, StaffRules.LeftCannotLink);
-            }
-
-            if (target is { StaffId: not null } && target.StaffId != staffId)
-            {
-                return StaffRules.Refuse<bool>(AppErrorKind.Rule, StaffRules.LoginUsed);
-            }
-
-            // The last principal's login must stay with a staff member who can be told apart from nobody.
-            if (current is not null && UserRules.IsLastPrincipal(unit, current))
-            {
-                return StaffRules.Refuse<bool>(AppErrorKind.Rule, UserRules.LastPrincipal);
-            }
-
-            foreach (var row in new[] { current, target }.OfType<UserRow>())
-            {
-                if (RolePermissions.For(user.Role, UsersEdit) == Grant.No || !UserRules.MayManage(user, UsersEdit, row.Role))
-                {
-                    return StaffRules.NotAllowed<bool>();
-                }
-            }
-
-            if (current is not null)
-            {
-                Set(unit, user, current, null);
-            }
-
-            if (target is not null)
-            {
-                Set(unit, user, target, staffId);
-            }
-
-            unit.History.Add(user, new HistoryEntry(
-                "LINK", "staff", staffId,
-                OldValues: new { staffId = current?.Id },
-                NewValues: new { staffId = target?.Id }));
             unit.Commit();
             return Result.Success(true);
         }));
     }
+}
 
-    private void Set(IUnitOfWork unit, CurrentUser user, UserRow row, long? staffId)
+/// <summary>
+/// The link between a staff member and a login. It is used inside the transaction of the add and edit
+/// actions too, so that a refused link saves nothing (BUG-245).
+/// </summary>
+internal static class StaffLogins
+{
+    private static Permission UsersEdit => new(Area.Users, Verb.Edit);
+
+    /// <summary>Makes the change and writes the history, or says what is wrong and changes nothing.</summary>
+    public static AppError? Apply(IUnitOfWork unit, CurrentUser user, IClock clock, StaffRow staff, long? userId)
+    {
+        var users = unit.Users.List();
+        var current = staff.UserId is { } linked ? users.FirstOrDefault(row => row.Id == linked) : null;
+        var target = userId is { } wanted ? users.FirstOrDefault(row => row.Id == wanted) : null;
+
+        if (userId is not null && target is null)
+        {
+            return new AppError(AppErrorKind.Input, StaffRules.NoLogin);
+        }
+
+        if (target?.Id == current?.Id)
+        {
+            return null;
+        }
+
+        if (target is not null && staff.HasLeft)
+        {
+            return new AppError(AppErrorKind.Rule, StaffRules.LeftCannotLink);
+        }
+
+        if (target is { StaffId: not null } && target.StaffId != staff.Id)
+        {
+            return new AppError(AppErrorKind.Rule, StaffRules.LoginUsed);
+        }
+
+        // The last principal's login must stay linked.
+        if (current is not null && UserRules.IsLastPrincipal(unit, current))
+        {
+            return new AppError(AppErrorKind.Rule, UserRules.LastPrincipal);
+        }
+
+        foreach (var row in new[] { current, target }.OfType<UserRow>())
+        {
+            if (RolePermissions.For(user.Role, UsersEdit) == Grant.No || !UserRules.MayManage(user, UsersEdit, row.Role))
+            {
+                return new AppError(AppErrorKind.Permission, "You are not allowed to do this.");
+            }
+        }
+
+        if (current is not null)
+        {
+            Set(unit, user, clock, current, null);
+        }
+
+        if (target is not null)
+        {
+            Set(unit, user, clock, target, staff.Id);
+        }
+
+        // The usernames, because a number here would read as a staff number (BUG-247).
+        unit.History.Add(user, new HistoryEntry(
+            "LINK", "staff", staff.Id,
+            OldValues: new { login = current?.Username },
+            NewValues: new { login = target?.Username }));
+        return null;
+    }
+
+    private static void Set(IUnitOfWork unit, CurrentUser user, IClock clock, UserRow row, long? staffId)
     {
         unit.Users.Change(
             row.Id, row.Version, new UserDetails(row.Username, row.DisplayName, row.Role, staffId), user.Id, clock.UtcNow);
