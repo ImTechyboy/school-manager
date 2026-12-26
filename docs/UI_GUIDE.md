@@ -462,7 +462,6 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-29 Machines and shifts
 - **Who:** P and AD. **Tabs:** Machines (name, type, IP address, port, **Test connection**), Shifts (name, start, end, grace, half-day limit, double-tap minutes, days off), Staff shifts.
-- **Who can add leave:** a choice box in the same section (Principal only, Principal and Admin, or all office staff), changed by the Principal only (`staff.leave_by`, DEC-112).
 - **Connection failed:** "The machine did not answer. Check that it is on and connected. You can import a file instead."
 
 ### Exams
@@ -504,10 +503,8 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 ### Staff and payroll
 
 #### UI-37 Staff
-- **Who:** P and AD. AC can view job and bank details. Only P changes the bank and tax numbers, and AD never sees them (DEC-114). **Pattern:** List with a profile drawer that has tabs along the top (DEC-114).
-- **Tabs:** Details, Salary (P, AC), Attendance, Leave, Advances (P, AC), Payslips (P, AC). Stage 2 builds Details and Leave. The other tabs are added in the same drawer later.
-- **Login column and linking a login:** P sees every login. AD sees only the logins that AD may manage on the Users screen. AC sees no login column, because AC has no access to Users (DEC-114).
-- **Staff who have left:** the details are read-only. The bank and tax boxes of a left staff member can still be changed by P, with their own **Save** button, so the final salary reaches the right account (DEC-112).
+- **Who:** P and AD. AC can view job and bank details. **Pattern:** List with a profile page.
+- **Tabs:** Details, Salary (P, AC), Attendance, Leave, Advances (P, AC), Payslips (P, AC).
 
 #### UI-38 Salary setup
 - **Who:** P. AC views. The list of salary parts with kind, calculation, and "reduces with absence".

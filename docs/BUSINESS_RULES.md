@@ -373,7 +373,6 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `fees.sibling_leaves` | KEEP_TO_YEAR_END | P | Or STOP_NEXT_MONTH |
 | `security.auto_lock_minutes` | 10 | P | 1 to 60 |
 | `security.teacher_logins` | OFF | P | ON or OFF |
-| `staff.leave_by` | PRINCIPAL | P | Who may add and cancel staff leave: PRINCIPAL, PRINCIPAL_ADMIN, or ALL_OFFICE (Principal, Admin, Accountant and Receptionist) (DEC-112) |
 | `security.attendance_edit_days` | 7 | P | Days a teacher can go back |
 | `backup.daily_time` | 13:00 | A | When the daily backup is made |
 | `backup.folder` | Set in setup | A | Backup folder on this PC |
