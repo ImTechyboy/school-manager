@@ -389,7 +389,7 @@ public sealed class StaffActionsTests : IDisposable
     // BUG-251: nobody is offered, or shown, a login they may not see in Users.
     [Theory]
     [InlineData("principal", 5, true)]
-    [InlineData("admin", 3, true)]
+    [InlineData("admin", 3, false)]
     [InlineData("accountant", 0, false)]
     public async Task The_list_gives_only_the_logins_the_role_may_see(string username, int logins, bool seesPrincipalLogin)
     {
@@ -400,6 +400,28 @@ public sealed class StaffActionsTests : IDisposable
 
         Assert.Equal(logins, list.Value.Logins.Count);
         Assert.Equal(seesPrincipalLogin, list.Value.Staff.Single().Username is not null);
+    }
+
+    // BUG-269, TEST-135: an admin does not see a principal's login and does not change it, but may still
+    // save the details of that staff member. The link stays as it was.
+    [Fact]
+    public async Task An_admin_can_save_a_staff_member_whose_login_is_a_principals_and_the_link_stays()
+    {
+        var id = await Added();
+        await new LinkStaffLoginAction(_school.Data, _school.Clock).RunAsync(Who("principal"), id, Who("principal").Id);
+        var row = Row(id);
+
+        var saved = await new EditStaffAction(_school.Data, _school.Clock).RunAsync(
+            Who("admin"), id, row.Version, row.Details with { Designation = "Clerk" });
+
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.Equal(("Clerk", Who("principal").Id), (Row(id).Details.Designation, Row(id).UserId));
+
+        // Choosing another login for them is still refused: the principal's link is not the admin's to change.
+        var swapped = await new EditStaffAction(_school.Data, _school.Clock).RunAsync(
+            Who("admin"), id, Row(id).Version, row.Details, null, new LoginSet(Who("accountant").Id));
+        Assert.False(swapped.IsSuccess);
+        Assert.Equal(Who("principal").Id, Row(id).UserId);
     }
 
     // BUG-259
