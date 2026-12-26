@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-111
+**Last updated:** 26 December 2026, with DEC-112
 
 ## Confirmed answers: Batch 1
 
@@ -1199,6 +1199,15 @@ Decided by the Product Owner, 26 December 2026. This replaces the "First Stage 2
 - **Order of work:** Coder A takes TASK-052 (Staff records), then TASK-056 (Machines, shifts and leave). Coder B takes TASK-053 (Teacher logins and home), then TASK-054 (Mark student attendance). A third coder may start later on TASK-061 (Exams, shares and grades) or TASK-067 (Certificates), once TASK-053 and TASK-054 have merged. Files of these tickets do not overlap.
 - **Draft until the candidate is recorded:** the automatic merger merges a pull request as soon as CI is green and QA passes it. So Stage 2 pull requests stay in draft until the Planner has told both coders that the Stage 1 candidate build (DEC-110) is recorded.
 - **Overnight:** a question that is not critical is parked, and the other independent tickets keep going.
+
+### DEC-112: Staff details, leave rights and staff-day rules (Planner rulings, open for the Product Owner)
+Ruled by the Planner on 26 December 2026 for TASK-052, TASK-056 and TASK-057. ARCHITECTURE.md section 8 does not settle the first two, so they are **open for the Product Owner to confirm**. Each is one line in `RolePermissions`.
+
+- **Bank, PAN, UAN and ESI numbers (open):** the Principal and the Accountant can see them, and only the Principal can change them. The Admin never sees them. They are never written to the history, which says only "Bank and tax numbers changed". If the Product Owner wants the Accountant to change them too, it is one permission.
+- **Leave (open):** the Principal, Admin, Accountant and Receptionist can add and cancel leave, as the "Staff attendance" row says. Whoever adds it is kept as the approver, and the history names who added and who cancelled it.
+- **Staff records:** the staff number is `S` and 4 digits (`S0001`) from the STAFF series of TBL-06. Rejoining keeps the number and sets the join day to the new day. Old dates stay in the history. A login that was switched off stays off. Marking someone left needs no reason. The last principal with an active login can never be marked left or have the login switched off.
+- **Shift hours:** changing which shift a person follows applies from its date. Editing a shift's hours changes only days that are not final yet, and a final day never changes. The hours box says so.
+- **Staff day (TASK-057):** one punch is saved as ABSENT with the review reason "Missing OUT", and the day cannot be finalised until the office fixes it. "Within the double-tap time" includes exactly that many minutes.
 
 ## Fee rules requested in the Batch 2 review
 

@@ -1980,6 +1980,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow the 5 steps of RULE-33 in order.
 2. Run again when punches, leave, holidays or shifts change, but never over a hand mark or a final day.
+3. Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
+4. One punch only: save ABSENT with the review reason "Missing OUT", keep the IN time, no worked minutes. "Within the double-tap time" includes exactly that many minutes: with 2 minutes, a tap 2 minutes later is skipped and one 3 minutes later is kept (DEC-112).
 
 **DO NOT Touch / Out of Scope**
 - Never change `raw_punches`.
