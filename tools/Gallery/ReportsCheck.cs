@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using SchoolManager.Application.Common;
@@ -34,6 +35,8 @@ internal static partial class StudentsCheck
         problems.AddRange(ReportStates(themes));
         problems.AddRange(ReportExports(themes));
         problems.AddRange(LongReport(themes));
+        problems.AddRange(WholeWords(themes));
+        problems.AddRange(WideNumbers(themes));
         problems.AddRange(StudentExports(themes, folder));
         problems.AddRange(ReceiptExports(themes));
         return problems;
@@ -373,6 +376,101 @@ internal static partial class StudentsCheck
         {
             Until(() => view.IsReady);
             Settle(window);
+        }
+    }
+
+    // On the smallest window a phone, a number or an amount stays in one piece (UI_GUIDE section 12).
+    private static IEnumerable<string> WholeWords(ThemeService themes)
+    {
+        foreach (var kind in new[] { ReportKind.UnpaidFees, ReportKind.DailyCollection, ReportKind.Refunds })
+        {
+            var (window, page) = OpenReports(themes, new Books(new School()), Role.Principal, 1080, 560);
+            var view = OpenReport(window, page, kind);
+
+            foreach (var text in Below(Named<ListBox>(view, "PaperLines")).OfType<TextBlock>())
+            {
+                if (text.Text.Length is 0 or > 14 || text.Text.Contains(' ', StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var one = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+                one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                if (one.DesiredSize.Width > text.ActualWidth + 0.5)
+                {
+                    yield return $"{kind} at 1080 x 560 breaks {text.Text} in two";
+                }
+            }
+
+            window.Close();
+        }
+    }
+
+    // BUG-212: on ten columns, as the daily book of a period has them, no column is pushed off the page. BUG-214 and
+    // BUG-216: an amount of 1s and a date above the line of totals stay whole while the words can still give way.
+    private static IEnumerable<string> WideNumbers(ThemeService themes)
+    {
+        string[] book =
+        [
+            "Date", "Opening cash", "Cash in", "Cash out", "Expected cash", "Counted cash", "Short or extra", "UPI net", "Card net",
+            "Bank net",
+        ];
+
+        static ReportTable Table(IReadOnlyList<ReportColumn> columns, object? cell, long rupees) => new(
+            "Daily book", "December 2026", new ReportHead("Sunrise Public School", Today), columns,
+            [new ReportRow([Today, .. columns.Skip(1).Select(column => column.IsNumber ? Rupees(rupees) : cell)])],
+            new Permission(Area.DailyBook, Verb.View));
+
+        var numbers = book.Select((heading, at) => new ReportColumn(heading, 11, at > 0, at > 0)).ToList();
+        List<ReportColumn> words =
+        [
+            new("Date", 9), .. Enumerable.Range(1, 7).Select(at => new ReportColumn("Reason", 14)), new("Amount", 6, true, true),
+        ];
+
+        // The room for the paper on the smallest and on the usual window.
+        var cases = new (string Name, int Width, ReportTable Table, bool Whole)[]
+        {
+            ("ten columns", 714, Table(numbers, null, 44_44_444), false),
+            ("ten columns", 1000, Table(numbers, null, 44_44_444), false),
+            ("ten columns", 1000, Table(numbers, null, 1_11_111), true),
+            ("long words", 714, Table(words, "Subrahmanyeswara", 1_11_111), true),
+        };
+
+        foreach (var (name, width, table, whole) in cases)
+        {
+            var paper = new PaperTable { Width = width, Height = 400 };
+            var window = new Window { Content = paper, SizeToContent = SizeToContent.WidthAndHeight, Left = -20000, ShowInTaskbar = false };
+            window.Show();
+            paper.Show(table);
+            Settle(window);
+
+            foreach (var text in Below(paper).OfType<TextBlock>().Where(text => text.IsVisible && text.Text.Length > 0))
+            {
+                if (text.TranslatePoint(new Point(text.ActualWidth, 0), paper).X > width + 0.5)
+                {
+                    yield return $"{name}, {width} wide: {text.Text} is off the page";
+                }
+
+                if (!whole || !text.Text.Any(char.IsAsciiDigit))
+                {
+                    continue;
+                }
+
+                foreach (var word in text.Text.Split(' '))
+                {
+                    var one = new TextBlock { Text = word, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+                    Typography.SetNumeralAlignment(one, Typography.GetNumeralAlignment(text));
+                    one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                    if (one.DesiredSize.Width > text.ActualWidth + 0.5)
+                    {
+                        yield return $"{name}, {width} wide: {word} is broken in two";
+                    }
+                }
+            }
+
+            window.Close();
         }
     }
 
