@@ -28,6 +28,7 @@ internal static class SettingsCheck
         problems.AddRange(Users(themes, folder));
         problems.AddRange(UsersCheck.Run(themes, folder));
         problems.AddRange(StaffCheck.Run(themes, folder));
+        problems.AddRange(TeacherCheck.Run(themes, folder));
         problems.AddRange(FeeSetupCheck.Run(themes, folder));
         problems.AddRange(AutoFillCheck.Run(themes, folder));
         problems.AddRange(StudentsCheck.Run(themes, folder));
@@ -311,13 +312,16 @@ internal static class SettingsCheck
     // Opened on "Classes", or for an admin on the first section they have.
     internal static (ShellWindow Window, SettingsPage Page) Open(
         ThemeService themes, School school, int width, int height, Role role = Role.Principal, SectionsCheck.Office? office = null,
-        FeeSetupCheck.Plans? fees = null, AutoFillCheck.Percents? percents = null)
+        FeeSetupCheck.Plans? fees = null, AutoFillCheck.Percents? percents = null, IClassTeacherStore? teachers = null)
     {
         office ??= new SectionsCheck.Office();
         var page = new SettingsPage(
             new SettingsParts(
                 school, school, office, office, office, office, office, fees ?? new FeeSetupCheck.Plans(),
-                percents ?? new AutoFillCheck.Percents(), new UsersCheck.People(), office, new StudentsCheck.Records()),
+                percents ?? new AutoFillCheck.Percents(), new UsersCheck.People(), office, new StudentsCheck.Records())
+            {
+                Teachers = teachers,
+            },
             new CurrentUser(1, "Test user", role));
 
         var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);

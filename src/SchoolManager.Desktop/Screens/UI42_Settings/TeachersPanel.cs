@@ -24,8 +24,10 @@ public sealed class TeachersPanel : StackPanel
     private readonly ComboBox _subject = FormParts.List([]);
     private readonly StackPanel _lines = new();
     private readonly TextBlock _problem = FormParts.Text(string.Empty, "Label");
+    private readonly Button _add;
     private TeacherSetup? _setup;
     private bool _filling;
+    private bool _busy;
 
     public TeachersPanel(IClassTeacherStore store, CurrentUser user)
     {
@@ -44,7 +46,10 @@ public sealed class TeachersPanel : StackPanel
         Children.Add(_lines);
         Children.Add(Labelled("Teacher", _staff));
         Children.Add(Labelled("Subject", _subject));
-        Children.Add(FormParts.Button("Add subject teacher", "SecondButton", async () => await AddAsync()));
+        _add = FormParts.Button("Add subject teacher", "SecondButton", async () => await AddAsync());
+        Children.Add(_add);
+        (_section.Name, _classTeacher.Name, _staff.Name, _subject.Name, _add.Name) =
+            ("TeacherSection", "ClassTeacher", "TeacherStaff", "TeacherSubject", "AddTeacher");
         Children.Add(_problem);
         _section.SelectionChanged += (_, _) => ShowSection();
         _classTeacher.SelectionChanged += async (_, _) => await ChangeClassTeacherAsync();
@@ -123,8 +128,7 @@ public sealed class TeachersPanel : StackPanel
             return;
         }
 
-        var saved = await new SetClassTeacherAction(_store).RunAsync(_user, section.SectionId, section.Version, chosen.Value);
-        await Finish(saved, section.SectionId);
+        await Run(_classTeacher, section.SectionId, () => new SetClassTeacherAction(_store).RunAsync(_user, section.SectionId, section.Version, chosen.Value));
     }
 
     private async Task AddAsync()
@@ -141,23 +145,43 @@ public sealed class TeachersPanel : StackPanel
         }
 
         var subject = (_subject.SelectedItem as Pick<long?>)?.Value;
-        await Finish(await new AddSectionTeacherAction(_store).RunAsync(_user, section.SectionId, teacher.Value, subject), section.SectionId);
+        await Run(_staff, section.SectionId, () => new AddSectionTeacherAction(_store).RunAsync(_user, section.SectionId, teacher.Value, subject));
     }
 
     private async Task RemoveAsync(long id)
     {
-        var section = Current?.SectionId;
-        await Finish(await new RemoveSectionTeacherAction(_store).RunAsync(_user, id), section);
+        // The line is gone with the reload, so the keyboard goes to the box for the next teacher.
+        await Run(_staff, Current?.SectionId, () => new RemoveSectionTeacherAction(_store).RunAsync(_user, id));
     }
 
-    private async Task Finish(Result saved, long? section)
+    // One change at a time: a second press while the first is saving does nothing, and nothing can be typed meanwhile.
+    // The keyboard comes back to <paramref name="back"/>, as after Save elsewhere (DEC-48).
+    private async Task Run(Control back, long? section, Func<Task<Result>> save)
     {
-        await LoadAsync(section);
-
-        // After the reload, which clears the line, so the refusal stays on the screen.
-        if (!saved.IsSuccess)
+        if (_busy)
         {
-            _problem.Text = saved.Error!.Message;
+            return;
+        }
+
+        _busy = true;
+        IsEnabled = false;
+
+        try
+        {
+            var saved = await save();
+            await LoadAsync(section);
+
+            // After the reload, which clears the line, so the refusal stays on the screen.
+            if (!saved.IsSuccess)
+            {
+                _problem.Text = saved.Error!.Message;
+            }
+        }
+        finally
+        {
+            IsEnabled = true;
+            _busy = false;
+            back.Focus();
         }
     }
 }
