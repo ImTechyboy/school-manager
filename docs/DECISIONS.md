@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-105
+**Last updated:** 26 December 2026, with DEC-106
 
 ## Confirmed answers: Batch 1
 
@@ -1124,6 +1124,15 @@ Requested by the Product Owner, 26 December 2026, who prefers not to use the com
 - **The command line stays** as it is. The tool is never in the school installer (DEC-35) and never stores or sends the private key.
 - **When:** right after TASK-051 is passed. It does not hold up Stage 1 or the Stage 2 gate.
 - **Counts:** 80 tickets. There are still 256 tests, because the window is checked with examples in TEST-054 and TEST-055.
+
+### DEC-106: Guard tests for PR 86, and the last screen check (TEST-133)
+Decided by the Senior Developer, 26 December 2026, after QA's pass on PR 86.
+
+- **P3 from QA on PR 86 (logged, not blocking):** nothing would notice if the two fixes were lost. A Coder adds two short tests: (1) after a long change is opened in the History panel, the text is not scrolled and the outline, with 3 pixels around it, is inside the visible part; (2) in `LargeSetTests`, the first message of the test school tool starts with "Do not close this window", and nothing is said when `MakeAsync` gives null. These use existing test IDs (TEST-133 and the large-set test), so there are still 256 tests. It must be done before TASK-051 closes. It goes to Coder B in the same PR as TASK-040 part 2 (PR 90) or in one small PR right after it.
+- **TEST-133 (all 7 points of UI-section 12, on every Stage 1 screen):** it is done once, at the end, on the finished build. It cannot be called passed screen by screen, because PR 90 (Previous dues and Remove fine) still adds screens.
+  - **Already checked in earlier passes:** the reports, the daily book and Count cash (PR 82), the setup wizard and photo screens in Light and Dark, the History panel, and the Practice mode screens.
+  - **Still to check on the finished build:** Previous dues and Remove fine on the Fees tab, the New admission fees line, the question boxes in setup step 1 (PR 89), the reset sheet with the username (PR 85), and one pass over every other Stage 1 screen with the Gallery pictures.
+  - **Who:** QA does one final TEST-133 sweep with the Gallery pictures, after PR 90 and the guard tests are merged, before TASK-051 is passed. A Coder is only woken if QA posts a FAIL. Waver looks only at what a picture cannot show: Hindi marks, and Light and Dark on the real Windows 11 PC (already on the checklist in TEST_PLAN section 6).
 
 ## Fee rules requested in the Batch 2 review
 
