@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Connection;
 
@@ -17,7 +18,9 @@ public sealed class SearchRepository(DbConnectionFactory connections, IClock clo
 
         return words.Count == 0
             ? Result.Success(new SearchResult(SearchGroup<StudentRow>.None, SearchGroup<ReceiptRow>.None))
-            : _work.Run(work => Result.Success(new SearchResult(
+            : _work.Run(work => StudentRepository.TeacherBlocked((UnitOfWork)work, question.TeacherId)
+                ? Result.Failure<SearchResult>(TeacherScope.Off())
+                : Result.Success(new SearchResult(
                 StudentRepository.Best((UnitOfWork)work, words, question.TeacherId, question.Most),
                 question.Receipts
                     ? ReceiptRepository.Best((UnitOfWork)work, words, question.Most)

@@ -10,10 +10,12 @@ public partial class ClassesSection : UserControl, ISettingsSection
 {
     private readonly ClassesViewModel _model;
 
-    public ClassesSection(ClassesViewModel model)
+    /// <param name="teachers">The class and subject teachers, or null where they are not offered.</param>
+    public ClassesSection(ClassesViewModel model, FrameworkElement? teachers = null)
     {
         ArgumentNullException.ThrowIfNull(model);
         InitializeComponent();
+        TeacherHost.Content = teachers;
         DataContext = _model = model;
         Add.Click += (_, _) => _model.AddSection();
         SaveButton = MakeSaveButton();
