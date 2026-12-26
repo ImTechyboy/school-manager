@@ -91,3 +91,28 @@ jobs:
           path: artifacts/*.exe
           retention-days: 7
           if-no-files-found: ignore
+      # The test school tool as one file, for the Product Owner's speed check (TEST-203). It is run once
+      # with no input, which makes the small school. The data is removed again, and the step is skipped
+      # when a School Manager folder is already on the runner.
+      - name: Build and try the test school tool
+        if: runner.os == 'Windows' && always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          dotnet publish tools/TestSchool -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o testschool-out
+          if ($LASTEXITCODE -ne 0) { throw 'The test school tool did not build.' }
+          $data = Join-Path $env:ProgramData 'SchoolManager'
+          if (Test-Path $data) { Write-Host 'A School Manager folder is already here, so the smoke run is skipped.'; exit 0 }
+          '' | ./testschool-out/TestSchool.exe
+          $code = $LASTEXITCODE
+          Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
+          if ($code -ne 0) { throw "The test school tool stopped with $code." }
+      - name: Keep the test school tool
+        if: runner.os == 'Windows' && always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-school
+          path: testschool-out/TestSchool.exe
+          retention-days: 7
+          if-no-files-found: ignore
