@@ -1,0 +1,349 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI14_CollectFee;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Desktop.Screens.UI22_DailyBook;
+
+/// <summary>
+/// UI-22: one day's money. Money in is on the left and money out on the right, with the cash that should be
+/// in the box, and the money that never touches it, below. An expense or a cash movement can be cancelled
+/// from its line.
+/// </summary>
+public sealed class DailyBookView : UserControl, IPageFooter
+{
+    public const string Loading = "Loading the daily book...";
+    public const string NothingIn = "No money came in on this day.";
+    public const string NothingOut = "No money went out on this day.";
+
+    private readonly ReadDailyBookAction _read;
+    private readonly CurrentUser _user;
+    private readonly IClock _clock;
+    private readonly BookDrawer _drawer;
+    private readonly DatePicker _day;
+    private readonly Button _before;
+    private readonly Button _after;
+    private readonly Button _addExpense;
+    private readonly Button _cashToBank;
+    private readonly MessageBar _message = new() { Name = "BookMessage", Margin = new Thickness(0, 0, 0, 8) };
+    private readonly ContentControl _body = new() { Name = "BookBody", IsTabStop = false };
+    private DateOnly _date;
+    private int _asked;
+    private bool _filling;
+    private Task _latest = Task.CompletedTask;
+
+    public DailyBookView(IDailyBookStore store, CurrentUser user, IClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(clock);
+        _read = new ReadDailyBookAction(store);
+        _user = user;
+        _clock = clock;
+        _date = clock.Today;
+        Focusable = false;
+        _day = FormParts.Date(_date);
+        _day.Name = "BookDay";
+        AutomationProperties.SetName(_day, "Day");
+        _before = FormParts.Button("‹", "SecondButton", () => Go(-1));
+        _before.Name = "DayBefore";
+        AutomationProperties.SetName(_before, "Day before");
+        _after = FormParts.Button("›", "SecondButton", () => Go(1));
+        _after.Name = "DayAfter";
+        AutomationProperties.SetName(_after, "Day after");
+        _addExpense = FormParts.Button("Add expense", "MainButton", async () => await _drawer!.OpenExpenseAsync());
+        _addExpense.Name = "AddExpense";
+        _cashToBank = FormParts.Button("Cash to bank", "SecondButton", () => _drawer!.OpenMovement());
+        _cashToBank.Name = "CashToBank";
+        _drawer = new BookDrawer(store, user, clock);
+        _drawer.Changed += async (_, said) => await ShowChangeAsync(said);
+        _day.SelectedDateChanged += (_, _) =>
+        {
+            if (!_filling && _day.SelectedDate is { } chosen)
+            {
+                Show(DateOnly.FromDateTime(chosen));
+            }
+        };
+
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        _before.Margin = new Thickness(0, 0, 8, 0);
+        _day.Margin = new Thickness(0, 0, 8, 0);
+        head.Children.Add(_before);
+        head.Children.Add(_day);
+        head.Children.Add(_after);
+
+        var page = new Grid();
+        var column = new DockPanel();
+        DockPanel.SetDock(head, Dock.Top);
+        DockPanel.SetDock(_message, Dock.Top);
+        column.Children.Add(head);
+        column.Children.Add(_message);
+        column.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        page.Children.Add(column);
+        page.Children.Add(_drawer);
+        Content = page;
+        PageRoom.Fill(this);
+        Loaded += OnFirstLoaded;
+    }
+
+    public event EventHandler? MainButtonChanged;
+
+    /// <summary>Add expense. Missing for a role that may only look.</summary>
+    public Button? MainButton => MayAdd ? _addExpense : null;
+
+    public Button? SecondButton => MayAdd ? _cashToBank : null;
+
+    public Button? NewButton => MainButton;
+
+    public string Status { get; private set; } = string.Empty;
+
+    public BookDrawer Side => _drawer;
+
+    /// <summary>The day on the screen.</summary>
+    public DateOnly Date => _date;
+
+    /// <summary>What was asked for is on the screen.</summary>
+    public bool IsReady => _latest.IsCompleted && _drawer.IsReady;
+
+    private bool MayAdd => RolePermissions.For(_user.Role, DailyBookRules.Create) != Grant.No;
+
+    /// <summary>The words that say what happened to the cash of the day, for the footer.</summary>
+    public static string ExpectedNote(DailyBookDay day)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+
+        return day.Count is { } count
+            ? count.Gap == Money.Zero
+                ? $"Counted {IndianFormat.Rupees(count.Counted)}. The count is right."
+                : $"Counted {IndianFormat.Rupees(count.Counted)}: {IndianFormat.Rupees(count.Gap < Money.Zero ? Money.Zero - count.Gap : count.Gap)} {(count.Gap < Money.Zero ? "short" : "extra")}."
+            : $"Expected cash: {IndianFormat.Rupees(day.Expected)}";
+    }
+
+    private void OnFirstLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnFirstLoaded;
+        Show(_date);
+    }
+
+    private void Go(int days) => Show(_date.AddDays(days));
+
+    private void Show(DateOnly date)
+    {
+        // The days after today have nothing in them yet.
+        _date = date > _clock.Today ? _clock.Today : date;
+        _filling = true;
+        _day.SelectedDate = _date.ToDateTime(TimeOnly.MinValue);
+        _day.DisplayDateEnd = _clock.Today.ToDateTime(TimeOnly.MinValue);
+        _filling = false;
+        _after.IsEnabled = _date < _clock.Today;
+        _latest = ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        var asked = ++_asked;
+        var date = _date;
+        _body.Content = FormParts.Text(Loading);
+        var read = await _read.RunAsync(_user, date);
+
+        // Only the answer to the last question is shown.
+        if (asked != _asked)
+        {
+            return;
+        }
+
+        if (!read.IsSuccess)
+        {
+            _message.Kind = MessageKind.Problem;
+            _message.Text = read.Error!.Message;
+            _body.Content = null;
+            return;
+        }
+
+        _message.Text = string.Empty;
+        _body.Content = Page(read.Value);
+        Status = ExpectedNote(read.Value);
+        MainButtonChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // What was done stays in the message bar, until the next change.
+    private async Task ShowChangeAsync(string said)
+    {
+        _latest = ReadAsync();
+        await _latest;
+        _message.Kind = MessageKind.Success;
+        _message.Text = said;
+        _addExpense.Focus();
+    }
+
+    // ---- The page ----
+
+    private StackPanel Page(DailyBookDay day)
+    {
+        var lists = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        lists.ColumnDefinitions.Add(new ColumnDefinition());
+        lists.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        lists.ColumnDefinitions.Add(new ColumnDefinition());
+        var money = Lines(day.Entries.Where(entry => entry.IsIn).ToList(), NothingIn);
+        var paid = Lines(day.Entries.Where(entry => !entry.IsIn).ToList(), NothingOut);
+        var left = FormParts.Card("Money in", money);
+        var right = FormParts.Card("Money out", paid);
+        Grid.SetColumn(right, 2);
+        lists.Children.Add(left);
+        lists.Children.Add(right);
+
+        var page = new StackPanel();
+        page.Children.Add(lists);
+        page.Children.Add(Totals(day));
+        return page;
+    }
+
+    private StackPanel Lines(IReadOnlyList<BookEntry> entries, string empty)
+    {
+        var lines = new StackPanel();
+
+        if (entries.Count == 0)
+        {
+            lines.Children.Add(FormParts.Text(empty, "Label"));
+        }
+
+        foreach (var entry in entries)
+        {
+            lines.Children.Add(Line(entry));
+        }
+
+        return lines;
+    }
+
+    private DockPanel Line(BookEntry entry)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+
+        if (entry.CancelRefusal is null && !entry.IsReversal && entry.Tag != "Cancelled")
+        {
+            var cancel = FormParts.Button("Cancel", "SecondButton", () => _drawer.OpenCancel(entry));
+            cancel.Height = 32;
+            cancel.Margin = new Thickness(8, 0, 0, 0);
+            cancel.VerticalAlignment = VerticalAlignment.Center;
+            AutomationProperties.SetName(cancel, $"Cancel {Words(entry)}");
+            DockPanel.SetDock(cancel, Dock.Right);
+            row.Children.Add(cancel);
+        }
+
+        var amount = FormParts.Text(IndianFormat.Rupees(entry.Amount));
+        amount.TextWrapping = TextWrapping.NoWrap;
+        amount.VerticalAlignment = VerticalAlignment.Center;
+        amount.Margin = new Thickness(12, 0, 0, 0);
+        DockPanel.SetDock(amount, Dock.Right);
+        row.Children.Add(amount);
+
+        var words = new StackPanel();
+        words.Children.Add(FormParts.Text(Words(entry)));
+        words.Children.Add(FormParts.Text(Detail(entry), "Label"));
+        row.Children.Add(words);
+
+        if (entry.Tag.Length > 0)
+        {
+            var pill = new StatusPill
+            {
+                Content = entry.Tag,
+                Kind = Kind(entry),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0),
+            };
+            DockPanel.SetDock(pill, Dock.Right);
+            row.Children.Insert(row.Children.Count - 1, pill);
+        }
+
+        return row;
+    }
+
+    private static string Words(BookEntry entry) => entry.Source switch
+    {
+        BookSource.Receipt => entry.IsReversal ? $"Receipt {entry.Number}, cancelled" : $"Receipt {entry.Number}",
+        BookSource.Refund => $"Refund {entry.Number}",
+        BookSource.Expense => entry.IsReversal ? $"Expense {entry.Number}, cancelled" : $"Expense {entry.Number}",
+        _ => entry.IsReversal ? $"{entry.About}, cancelled" : entry.About,
+    };
+
+    // Who, and how it was paid. Money that did not touch the box says so.
+    private static string Detail(BookEntry entry) => string.Join(
+        ". ",
+        new[]
+        {
+            entry.Source == BookSource.CashMovement ? null : entry.About,
+            entry.InCash ? "Cash" : $"{CollectFeeView.NameOf(entry.Mode)}, not in the cash box",
+        }.Where(part => !string.IsNullOrEmpty(part)));
+
+    private static StatusKind Kind(BookEntry entry) => entry.Tag switch
+    {
+        "Pending" => StatusKind.Warning,
+        "Cleared" => StatusKind.Success,
+        _ => StatusKind.Neutral,
+    };
+
+    private static Border Totals(DailyBookDay day)
+    {
+        var cash = new StackPanel();
+        var others = new StackPanel();
+
+        void Add(Panel to, string words, Money amount, string style = "Body") =>
+            to.Children.Add(Pair(words, amount, style));
+
+        Add(cash, "Opening cash", day.Opening);
+        Add(cash, "Cash in", day.CashIn);
+        Add(cash, "Cash out", day.CashOut);
+        Add(cash, "Expected cash", day.Expected, "SectionTitle");
+
+        if (day.Count is { } count)
+        {
+            Add(cash, "Counted cash", count.Counted);
+            Add(cash, count.Gap < Money.Zero ? "Short" : "Extra", count.Gap < Money.Zero ? Money.Zero - count.Gap : count.Gap);
+
+            if (!string.IsNullOrEmpty(count.Note))
+            {
+                cash.Children.Add(FormParts.Text(count.Note, "Label"));
+            }
+        }
+
+        Add(others, "UPI", day.Upi);
+        Add(others, "Card", day.Card);
+        Add(others, "Bank", day.Bank);
+        Add(others, "Cheques cleared", day.ClearedCheques);
+        Add(others, "Cheques pending (not received yet)", day.PendingCheques);
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var left = new StackPanel();
+        left.Children.Add(FormParts.Text("Cash", "SectionTitle", 8));
+        left.Children.Add(cash);
+        var right = new StackPanel();
+        right.Children.Add(FormParts.Text("Other money", "SectionTitle", 8));
+        right.Children.Add(others);
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+
+        return FormParts.Card("Totals", grid);
+    }
+
+    private static DockPanel Pair(string words, Money amount, string style)
+    {
+        var value = FormParts.Text(IndianFormat.Rupees(amount), style);
+        value.TextWrapping = TextWrapping.NoWrap;
+        value.Margin = new Thickness(12, 0, 0, 0);
+        DockPanel.SetDock(value, Dock.Right);
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        row.Children.Add(value);
+        row.Children.Add(FormParts.Text(words, style));
+        return row;
+    }
+}

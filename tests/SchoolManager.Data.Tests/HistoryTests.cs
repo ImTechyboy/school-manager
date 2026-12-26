@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Dapper;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
@@ -369,6 +370,14 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(CancelReceiptAction), Ravi, () => new CancelReceiptAction(_receipts).RunAsync(Ravi, receipt.Id, "Paid twice"));
             var refunded = (await Collecting(asha, 300)).Value.Id;
             await watch.Step(nameof(RefundAction), Head, () => Refund(refunded, 100));
+            var book = new DailyBookRepository(_pc.Database, _clock);
+            var category = book.Categories().Value[0].Id;
+            var paid = (await new AddExpenseAction(book, _clock).RunAsync(Ravi, new NewExpense(_clock.Today, category, "Power company", Rupees(800), PaymentMode.Cash))).Value;
+            await watch.Step(nameof(AddExpenseAction), Ravi, () => new AddExpenseAction(book, _clock).RunAsync(Ravi, new NewExpense(_clock.Today, category, "Power company", Rupees(300), PaymentMode.Upi, "UPI 7")));
+            await watch.Step(nameof(CancelExpenseAction), Ravi, () => new CancelExpenseAction(book).RunAsync(Ravi, paid.Id, "Typed twice"));
+            var moved = (await new AddCashMovementAction(book).RunAsync(Ravi, new NewCashMovement(MovementKind.Added, Rupees(100)))).Value;
+            await watch.Step(nameof(AddCashMovementAction), Ravi, () => new AddCashMovementAction(book).RunAsync(Ravi, new NewCashMovement(MovementKind.ToBank, Rupees(200), "Deposit")));
+            await watch.Step(nameof(CancelCashMovementAction), Ravi, () => new CancelCashMovementAction(book).RunAsync(Ravi, moved, "Typed twice"));
             var cheque = (await Collecting(asha, 1000, PaymentMode.Cheque)).Value.Id;
             await watch.Step(nameof(ClearChequeAction), Ravi, () => new ClearChequeAction(_receipts).RunAsync(Ravi, cheque));
             await watch.Step(nameof(BounceChequeAction), Head, () => new BounceChequeAction(_receipts).RunAsync(Head, cheque, "No money"));

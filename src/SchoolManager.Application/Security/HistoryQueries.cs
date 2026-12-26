@@ -58,6 +58,8 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["attachment"] = (HistoryKind.Students, Area.StudentDocuments),
         ["receipt"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
         ["refund"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
+        ["expense"] = (HistoryKind.Fees, Area.DailyBook),
+        ["cash_movement"] = (HistoryKind.Fees, Area.DailyBook),
         ["charge"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
         ["charge_adjustment"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
         ["concession"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),

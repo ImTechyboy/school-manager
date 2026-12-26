@@ -98,7 +98,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
                 "ADD",
                 "expense",
                 id,
-                NewValues: new { voucherNo = voucher, category, amountPaise = expense.Amount.Paise, paidBy = Code(expense.Mode), on = Text(expense.Date) }));
+                NewValues: new { voucherNo = voucher, category, amountPaise = expense.Amount.Paise, mode = Code(expense.Mode), date = Text(expense.Date) }));
             work.Commit();
 
             return Result.Success(new SavedExpense(id, voucher));
@@ -134,7 +134,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
                 new { on = Text(clock.Today), kind = Code(movement.Kind), paise = movement.Amount.Paise, movement.Note, now = Now(), user = user.Id })
                 .Single();
             unit.History.Add(user, new HistoryEntry(
-                "ADD", "cash_movement", id, NewValues: new { kind = Code(movement.Kind), amountPaise = movement.Amount.Paise, on = Text(clock.Today) }));
+                "ADD", "cash_movement", id, NewValues: new { kind = Code(movement.Kind), amountPaise = movement.Amount.Paise, date = Text(clock.Today) }));
             work.Commit();
 
             return Result.Success(id);
