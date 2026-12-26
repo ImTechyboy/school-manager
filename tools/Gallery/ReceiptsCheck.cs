@@ -120,6 +120,7 @@ internal static partial class StudentsCheck
         Wait();
         var cheques = Numbers(view);
         Pick(Named<ComboBox>(view, "PaidByFilter"), "All");
+        Wait();
         Pick(Named<ComboBox>(view, "StatusFilter"), "Cancelled");
         Wait();
 
