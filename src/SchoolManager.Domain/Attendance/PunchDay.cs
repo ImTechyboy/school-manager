@@ -1,0 +1,152 @@
+namespace SchoolManager.Domain.Attendance;
+
+/// <summary>The results of TBL-50 `status`.</summary>
+public enum DayStatus
+{
+    Present,
+    Late,
+    HalfDay,
+    Absent,
+    PaidLeave,
+    UnpaidLeave,
+    Holiday,
+    WeeklyOff,
+}
+
+/// <summary>Where a day's result came from (TBL-50 `source`).</summary>
+public enum DaySource
+{
+    Machine,
+    Manual,
+    Calendar,
+}
+
+/// <summary>Approved leave on the day, if any.</summary>
+public enum LeaveOnDay
+{
+    None,
+    Paid,
+    Unpaid,
+}
+
+/// <summary>The hours of a shift on one day (TBL-45). Shifts never pass midnight (N-10).</summary>
+/// <param name="HalfDayBelowMinutes">Worked time below this is a half day.</param>
+/// <param name="DoubleTapMinutes">A punch this close to the last one kept is a double tap.</param>
+public sealed record DayShift(TimeOnly Start, TimeOnly End, int GraceMinutes, int HalfDayBelowMinutes, int DoubleTapMinutes);
+
+/// <summary>Everything RULE-33 needs to know about one staff member on one day.</summary>
+/// <param name="WeeklyOffDays">1 is Monday, 7 is Sunday. From the shift, or from the school calendar if there is no shift.</param>
+/// <param name="Shift">Null if the staff member follows no shift on this day.</param>
+/// <param name="ByHand">The result somebody marked by hand, or null.</param>
+/// <param name="Punches">The times of the day's punches, in any order. Punches of other days are not given.</param>
+public sealed record DayFacts(
+    DateOnly Day,
+    IReadOnlySet<int> WeeklyOffDays,
+    bool IsHoliday,
+    LeaveOnDay Leave,
+    DayStatus? ByHand,
+    DayShift? Shift,
+    IReadOnlyList<TimeOnly> Punches);
+
+/// <summary>The worked-out day. A <see cref="ReviewReason"/> means the office must fix it before it is final.</summary>
+public sealed record DayResult(
+    DayStatus Status, DaySource Source, TimeOnly? FirstIn, TimeOnly? LastOut, int? WorkedMinutes, string? ReviewReason);
+
+/// <summary>RULE-33 and DEC-06: turns one staff member's punches, leave and holidays into one result for a day.</summary>
+public static class PunchDay
+{
+    public const string MissingOut = "Missing OUT";
+    public const string NoShift = "No shift";
+
+    /// <summary>
+    /// The 5 steps in order. A hand mark is kept as it is; the caller must not overwrite it (see
+    /// <see cref="MayReplace"/>). A day with one punch is Absent and sent for review as "Missing OUT", so that it
+    /// cannot be finalised, and so that nobody is paid for a day nobody has looked at.
+    /// </summary>
+    public static DayResult WorkOut(DayFacts day)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+
+        // 1. A holiday or weekly day off is never Absent, even with punches.
+        if (day.IsHoliday)
+        {
+            return Calendar(DayStatus.Holiday);
+        }
+
+        if (day.WeeklyOffDays.Contains(IsoDay(day.Day)))
+        {
+            return Calendar(DayStatus.WeeklyOff);
+        }
+
+        // 2. Approved leave.
+        if (day.Leave != LeaveOnDay.None)
+        {
+            return Calendar(day.Leave == LeaveOnDay.Paid ? DayStatus.PaidLeave : DayStatus.UnpaidLeave);
+        }
+
+        // 3. Marked by hand: keep it.
+        if (day.ByHand is { } mark)
+        {
+            return new DayResult(mark, DaySource.Manual, null, null, null, null);
+        }
+
+        // 5. No punches.
+        if (day.Punches.Count == 0)
+        {
+            return new DayResult(DayStatus.Absent, DaySource.Machine, null, null, null, day.Shift is null ? NoShift : null);
+        }
+
+        // Without a shift there is no start time or half-day limit to judge by.
+        if (day.Shift is not { } shift)
+        {
+            return new DayResult(DayStatus.Absent, DaySource.Machine, null, null, null, NoShift);
+        }
+
+        // 4. Punches.
+        var kept = WithoutDoubleTaps(day.Punches, shift.DoubleTapMinutes);
+        var (first, last) = (kept[0], kept[^1]);
+
+        if (kept.Count == 1)
+        {
+            return new DayResult(DayStatus.Absent, DaySource.Machine, first, null, null, MissingOut);
+        }
+
+        var worked = (int)(last.ToTimeSpan() - first.ToTimeSpan()).TotalMinutes;
+        var status = worked < shift.HalfDayBelowMinutes ? DayStatus.HalfDay
+            : first > shift.Start.AddMinutes(shift.GraceMinutes) ? DayStatus.Late
+            : DayStatus.Present;
+
+        return new DayResult(status, DaySource.Machine, first, last, worked, null);
+    }
+
+    /// <summary>
+    /// Sorts the punches and skips any punch within the double-tap time of the last one kept. "Within" includes
+    /// exactly that many minutes.
+    /// </summary>
+    public static IReadOnlyList<TimeOnly> WithoutDoubleTaps(IEnumerable<TimeOnly> punches, int doubleTapMinutes)
+    {
+        ArgumentNullException.ThrowIfNull(punches);
+        var kept = new List<TimeOnly>();
+
+        foreach (var punch in punches.Order())
+        {
+            if (kept.Count == 0 || (punch.ToTimeSpan() - kept[^1].ToTimeSpan()).TotalMinutes > doubleTapMinutes)
+            {
+                kept.Add(punch);
+            }
+        }
+
+        return kept;
+    }
+
+    /// <summary>
+    /// Working out the days again never changes a hand mark or a final day (RULE-33). Only the principal
+    /// changes those, with a reason.
+    /// </summary>
+    public static bool MayReplace(bool isFinal, DaySource existing) => !isFinal && existing != DaySource.Manual;
+
+    /// <summary>1 is Monday and 7 is Sunday, as in the school calendar.</summary>
+    public static int IsoDay(DateOnly day) => day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek;
+
+    private static DayResult Calendar(DayStatus status) => new(status, DaySource.Calendar, null, null, null, null);
+}
