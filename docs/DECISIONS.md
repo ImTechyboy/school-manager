@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-82 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-83 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -910,6 +910,21 @@ Decided by the Senior Developer, 25 December 2026, after the reviews of PR 48 an
 - **BUG-189 (P3),** the setup check that failed once on Windows, goes in TASK-046: `SettingsCheck.Until` stops with a clear message when its time is over. The check is never skipped.
 - **History (TASK-046):** an admin can open the history, but the role table gives an admin no access to fees, receipts, expenses, salaries and settings marked P. So for such rows an admin sees who, when and what kind of change, but not the values: "Only the principal can see the details." The query leaves the values out, not only the screen.
 - There are now 256 tests, with TEST-256.
+
+### DEC-83: Cheques merged, and details of refunds
+Decided by the Senior Developer, 26 December 2026, answering the Coder of TASK-036.
+
+- TASK-035 is Done. PR 50 passed QA and was merged. Its 8 choices are accepted.
+- **BUG-132 and BUG-134 (P3)** go in TASK-036.
+- **Refunds (TASK-036):**
+  - The refund date is today. An earlier date cannot be chosen, because the cash leaves the drawer today.
+  - The page opens from **Refund** in the receipt's drawer. Only the principal sees it, and there is no approval box for others.
+  - The voucher prints in this PC's receipt layout. It can be printed again from the drawer and then says DUPLICATE.
+  - While the PC's date looks wrong, no refund is saved (RULE-23).
+  - The same press twice gives one voucher.
+  - A refund cannot be undone, so the page asks once before it saves, with the amount and the student's name.
+  - A cash refund is refused on a day whose cash count is closed (RULE-30). TASK-039 checks the same for every other kind of entry.
+- There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
 

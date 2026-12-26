@@ -392,7 +392,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-18 Refund
 - **Who:** P. **Pattern:** Work page. Shows the receipt's lines with a refund box for each, "Fee cancelled" or "Due again", mode, reference and reason.
-- **Main button:** "Refund ₹500 and print".
+- **Main button:** "Refund ₹500 and print". It asks once before saving, because a refund cannot be undone (DEC-83).
 
 #### UI-19 Discounts
 - **Who:** P and AC. **Pattern:** Drawer from the student's Fees tab.
