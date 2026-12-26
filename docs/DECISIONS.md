@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-111
+**Last updated:** 26 December 2026, with DEC-114
 
 ## Confirmed answers: Batch 1
 
@@ -1199,6 +1199,35 @@ Decided by the Product Owner, 26 December 2026. This replaces the "First Stage 2
 - **Order of work:** Coder A takes TASK-052 (Staff records), then TASK-056 (Machines, shifts and leave). Coder B takes TASK-053 (Teacher logins and home), then TASK-054 (Mark student attendance). A third coder may start later on TASK-061 (Exams, shares and grades) or TASK-067 (Certificates), once TASK-053 and TASK-054 have merged. Files of these tickets do not overlap.
 - **Draft until the candidate is recorded:** the automatic merger merges a pull request as soon as CI is green and QA passes it. So Stage 2 pull requests stay in draft until the Planner has told both coders that the Stage 1 candidate build (DEC-110) is recorded.
 - **Overnight:** a question that is not critical is parked, and the other independent tickets keep going.
+
+### DEC-112: Staff details, leave rights and staff-day rules (Planner rulings, bank details open for the Product Owner)
+Ruled by the Planner on 26 December 2026 for TASK-052, TASK-056 and TASK-057. ARCHITECTURE.md section 8 does not settle the first two, so the first is **open for the Product Owner to confirm** (Issue 109). The second was decided by the Product Owner (Issue 107). Bank and tax details are one line in `RolePermissions`.
+
+- **Bank, PAN, UAN and ESI numbers (open):** the Principal and the Accountant can see them, and only the Principal can change them. The Admin never sees them. They are never written to the history, which says only "Bank and tax numbers changed". If the Product Owner wants the Accountant to change them too, it is one permission.
+- **Leave (decided by the Product Owner in Issue 107, "add an option to choose, because different schools need different options"):** each school chooses in Settings who may add and cancel staff leave: (A) the Principal only, (B) the Principal and the Admin, or (C) the Principal, Admin, Accountant and Receptionist. The setting is `staff.leave_by`, and the default is A (the row for it in the settings table of BUSINESS_RULES section 12 comes together with the code in PR 104, because TEST-210 compares that table with the code), which is what the role table of ARCHITECTURE.md section 8 gives today (only the Principal has "approve"). Only the Principal changes the setting, and the change is written to the history. Leave that is added is approved leave, with no second step, and whoever adds it is kept as the approver. The history names who added and who cancelled it. Someone who may add leave sees the Leave part of the staff drawer, and the other roles that can view staff see it read-only. The Leave part is also reachable from the Staff attendance page, because a Receptionist cannot open UI-37. (QA's BUG-240 is fixed: the first wording said the table gave four roles approval.)
+- **Left staff (open, Issue 109):** the Principal can still correct the bank and tax numbers of a staff member who has left, so the final salary can be paid (BUSINESS_RULES, RULE-39: someone who leaves is paid for the days in between). The other details of a left staff member are read-only.
+- **Staff records:** the staff number is `S` and 4 digits (`S0001`) from the STAFF series of TBL-06. Rejoining keeps the number and sets the join day to the new day. Old dates stay in the history. A login that was switched off stays off. Marking someone left needs no reason. The last principal with an active login can never be marked left or have the login switched off.
+- **Shift hours:** changing which shift a person follows applies from its date. Editing a shift's hours changes only days that are not final yet, and a final day never changes. The hours box says so.
+- **Join day:** rejoining sets the join day to the new day. Later tickets (TASK-057, TASK-073) must not use the join day to decide which old days or salaries exist. Old days are found from the history and the records, not from the join day.
+- **Staff day (TASK-057):** one punch is saved as ABSENT with the review reason "Missing OUT", and the day cannot be finalised until the office fixes it. "Within the double-tap time" includes exactly that many minutes.
+
+### DEC-113: The Stage 1 candidate build for the Product Owner's Windows 10 test
+Recorded by the Planner on 26 December 2026, as DEC-110 asks.
+
+- **Commit:** `main` at `2012b7e316e9912ff31f4219729da2e009d73805` (after PR 100, before any Stage 2 merge).
+- **CI run:** 51999946778 (started by hand on `main`), Windows and Linux both green. https://github.com/ImTechyboy/school-manager/actions/runs/51999946778
+- **Files:** `setup-file` holds `SchoolManagerSetup.exe` (1.0.0, first install) and `SchoolManagerSetup-update-test.exe` (1.0.1, for the update test; the build checks that the program inside has the version of the setup file, BUG-236). `test-school` holds the test school tool. Both are kept until 2 January 2027.
+- **To do by the Product Owner:** the Windows 10 install, update and uninstall checks (TEST-130, TEST-131, TEST-197). TASK-050 and TASK-051 stay open until then.
+- **If a Stage 1 bug is found,** it is fixed on `main` as usual, and the Planner records a new candidate here.
+
+### DEC-114: Planner rulings after QA of PRs 103, 104 and 108
+Ruled by the Planner on 26 December 2026.
+
+- **Staff screen (UI-37):** a list with a drawer that has tabs along the top (Details and Leave now; Salary, Attendance, Advances and Payslips later) is accepted. UI-37 is changed to say so. No profile page is needed.
+- **Logins on the staff screen:** the Principal sees every login. The Admin sees only the logins the Admin may manage on the Users screen (never other admins). The Accountant has no access to Users, so the Accountant sees no login column and cannot link or unlink a login.
+- **Bank and tax numbers:** the Principal and the Accountant see them, only the Principal changes them, and the Admin never sees them (DEC-112). UI-37 now says so. For a staff member who has left, the Principal can still change them, with a Save button of their own (BUG-261). The rest of a left staff member's details are read-only, and a joining day later than the leaving day is refused in the action as well as on the screen (BUG-259).
+- **`staff.leave_by`, the third choice:** the Receptionist has no page for staff until TASK-058 builds the Staff attendance page (UI-27). Until then, the choices offered in Settings are "Principal only" and "Principal and Admin". "All office staff" is offered when TASK-058 lands. The code keeps the three values. The choice has a **Save** button like the other settings, and it is saved only when pressed (BUG-270). The settings row (BUG-272) is in the branch `claude/project-thread-9z4frn`, to be merged into PR 104.
+- **Keyboard and lists:** a choice that changes a right or a setting is saved only by a Save button, and never at each step of an arrow key (BUG-258 in PR 108, BUG-270 in PR 104).
 
 ## Fee rules requested in the Batch 2 review
 
