@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-85 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-86 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -946,6 +946,14 @@ Decided by the Senior Developer, 26 December 2026, answering the Coder of TASK-0
 - **Its key** is kept apart from the school's keys. If the practice school cannot be opened, or the app is newer, it is made again. This may only ever remove `practice.db` and its own files, never the school's file.
 - **Backups:** none can be made of a practice school, and one is refused at restore.
 - The large set of 5,000 students is made in TASK-051.
+- There are still 256 tests.
+
+### DEC-86: Exam months of the sample school, and the History page
+Decided by the Senior Developer, 26 December 2026.
+
+- TASK-043 is Done. PR 51 passed QA and was merged.
+- **The sample school's Exam fee is due in April, August and December.** TEST_PLAN.md section 4 said June, September and December, which three equal terms from April cannot give (DEC-53). The named amounts for December do not change.
+- **TASK-046:** the 5 choices of PR 52 are accepted. The History tab is in Settings, just before Users.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
