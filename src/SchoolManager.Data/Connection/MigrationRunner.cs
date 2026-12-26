@@ -88,6 +88,12 @@ public sealed class MigrationRunner
             }
 
             Apply(connection);
+
+            // A new database was made by this program, so it starts with its number (DEC-109).
+            if (version == 0 && DataVersion.Of(_appVersion) is { } number)
+            {
+                DataVersion.Write(connection, number);
+            }
         }
         catch (SqliteException error) when (DbConnectionFactory.Describe(error) is { } plain)
         {
