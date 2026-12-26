@@ -379,6 +379,8 @@ internal static class SetupCheck
             problems.Add("Closing setup does not ask about what was typed");
         }
 
+        problems.AddRange(LeaveTyped(pc));
+
         var user = pc.UntilClasses();
         var parts = pc.Parts() with { Setup = new FinishFailsOnce(pc.Parts().Setup) };
         var setup = SetupWindow.ToGoOn(parts, parts.Setup.ReadProgress().Value, new Session(user, "principal", false));
@@ -456,6 +458,91 @@ internal static class SetupCheck
             problems.Add($"The skipped steps cannot be finished from Home: it stops at {rest.Step}");
             rest.AskToLeave = () => true;
             rest.Close();
+        }
+
+        return problems;
+    }
+
+    // BUG-239 (DEC-103): going to Practice mode or a restore with a name or key typed asks first. Stay keeps all.
+    private static IEnumerable<string> LeaveTyped(Pc pc)
+    {
+        const string Practice = "Going to Practice mode clears what you typed. Go on?";
+        const string Restore = "Restoring a backup clears what you typed. Go on?";
+        var problems = new List<string>();
+
+        // (what is typed, the button, the question, the answer)
+        var cases = new (string Box, string Typed, string Button, string Question, bool GoOn)[]
+        {
+            ("LicenceName", SchoolName, "Practice", Practice, false),
+            ("LicenceName", SchoolName, "Practice", Practice, true),
+            ("LicenceKey", "ABCD-EFGH", "Practice", Practice, false),
+            ("LicenceKey", "ABCD-EFGH", "Practice", Practice, true),
+            ("LicenceName", SchoolName, "Restore", Restore, false),
+            ("LicenceName", SchoolName, "Restore", Restore, true),
+            ("LicenceKey", "ABCD-EFGH", "Restore", Restore, false),
+            ("LicenceKey", "ABCD-EFGH", "Restore", Restore, true),
+        };
+
+        foreach (var (box, typed, button, question, goOn) in cases)
+        {
+            var name = $"{button} with {box} typed, {(goOn ? "Go on" : "Stay")}";
+            var opened = 0;
+            var window = SetupWindow.ForNewPc(
+                pc.Data, pc.PublicKey, pc.Open, () => { opened++; return Task.FromResult(Result.Success()); });
+            var asked = new List<string>();
+            window.AskToGo = text =>
+            {
+                asked.Add(text);
+                return goOn;
+            };
+            Show(window);
+            Type(window, box, typed);
+            ShellCheck.Click(FeeSetupCheck.Named<Button>(Body(window), button));
+            ShellCheck.Pump();
+
+            if (!asked.SequenceEqual([question]))
+            {
+                problems.Add($"{name}: asked {asked.Count} times: \"{string.Join(" / ", asked)}\"");
+            }
+
+            var went = button == "Practice" ? window.PracticeAsked && opened == 1 : window.RestoreAsked;
+
+            if (goOn)
+            {
+                if (window.IsVisible || !went)
+                {
+                    problems.Add($"{name}: it does not go on");
+                }
+            }
+            else
+            {
+                if (!window.IsVisible || window.PracticeAsked || window.RestoreAsked || opened != 0
+                    || FeeSetupCheck.Named<TextBox>(Body(window), box).Text != typed)
+                {
+                    problems.Add($"{name}: Stay does not leave the window and what was typed as they were");
+                }
+
+                window.AskToLeave = () => true;
+                window.Close();
+            }
+        }
+
+        // Nothing typed, or only spaces: no question.
+        foreach (var typed in new[] { string.Empty, "   " })
+        {
+            var window = SetupWindow.ForNewPc(
+                pc.Data, pc.PublicKey, pc.Open, () => Task.FromResult(Result.Success()));
+            var asked = 0;
+            window.AskToGo = _ => asked++ >= 0;
+            Show(window);
+            Type(window, "LicenceName", typed);
+            ShellCheck.Click(FeeSetupCheck.Named<Button>(Body(window), "Practice"));
+            ShellCheck.Pump();
+
+            if (asked != 0 || window.IsVisible || !window.PracticeAsked)
+            {
+                problems.Add($"Practice mode with \"{typed}\" typed asks, or does not open");
+            }
         }
 
         return problems;
