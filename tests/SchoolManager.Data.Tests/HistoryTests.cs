@@ -422,6 +422,9 @@ public sealed class HistoryTests : FeeTests
             var moved = (await new AddCashMovementAction(book).RunAsync(Ravi, new NewCashMovement(MovementKind.Added, Rupees(100)))).Value;
             await watch.Step(nameof(AddCashMovementAction), Ravi, () => new AddCashMovementAction(book).RunAsync(Ravi, new NewCashMovement(MovementKind.ToBank, Rupees(200), "Deposit")));
             await watch.Step(nameof(CancelCashMovementAction), Ravi, () => new CancelCashMovementAction(book).RunAsync(Ravi, moved, "Typed twice"));
+            var counted = _clock.Today.AddDays(-1);
+            await watch.Step(nameof(CloseDayAction), Ravi, () => new CloseDayAction(book, _clock).RunAsync(Ravi, new NewCount(counted, Rupees(5), "Found in the box")));
+            await watch.Step(nameof(ReopenDayAction), Head, () => new ReopenDayAction(book).RunAsync(Head, counted, "Counted wrong"));
             var cheque = (await Collecting(asha, 1000, PaymentMode.Cheque)).Value.Id;
             await watch.Step(nameof(ClearChequeAction), Ravi, () => new ClearChequeAction(_receipts).RunAsync(Ravi, cheque));
             await watch.Step(nameof(BounceChequeAction), Head, () => new BounceChequeAction(_receipts).RunAsync(Head, cheque, "No money"));

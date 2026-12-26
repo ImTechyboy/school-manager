@@ -60,6 +60,7 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["refund"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
         ["expense"] = (HistoryKind.Fees, Area.DailyBook),
         ["cash_movement"] = (HistoryKind.Fees, Area.DailyBook),
+        ["cash_day"] = (HistoryKind.Fees, Area.DailyBook),
         ["charge"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
         ["charge_adjustment"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
         ["concession"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),

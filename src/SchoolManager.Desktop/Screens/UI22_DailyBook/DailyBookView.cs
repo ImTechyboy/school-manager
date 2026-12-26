@@ -7,6 +7,7 @@ using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
+using SchoolManager.Desktop.Screens.UI24_CountCash;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI22_DailyBook;
@@ -33,6 +34,9 @@ public sealed class DailyBookView : UserControl, IPageFooter
     private readonly Button _after;
     private readonly Button _addExpense;
     private readonly Button _cashToBank;
+    private readonly CountCashDrawer _counting;
+    private readonly Button _count;
+    private readonly Button _reopen;
     private readonly MessageBar _message = new() { Name = "BookMessage", Margin = new Thickness(0, 0, 0, 8) };
     private readonly ContentControl _body = new() { Name = "BookBody", IsTabStop = false };
     private DateOnly _date;
@@ -60,12 +64,20 @@ public sealed class DailyBookView : UserControl, IPageFooter
         _after = FormParts.Button("›", "SecondButton", () => Go(1));
         _after.Name = "DayAfter";
         AutomationProperties.SetName(_after, "Day after");
-        _addExpense = FormParts.Button("Add expense", "MainButton", async () => await _drawer!.OpenExpenseAsync());
+        _addExpense = FormParts.Button("Add expense", "MainButton", async () => await OpenExpenseAsync());
         _addExpense.Name = "AddExpense";
-        _cashToBank = FormParts.Button("Cash to bank", "SecondButton", () => _drawer!.OpenMovement());
+        _cashToBank = FormParts.Button("Cash to bank", "SecondButton", OpenMovement);
         _cashToBank.Name = "CashToBank";
         _drawer = new BookDrawer(store, user, clock);
         _drawer.Changed += async (_, said) => await ShowChangeAsync(said);
+        _counting = new CountCashDrawer(store, user, clock);
+        _counting.Changed += async (_, said) => await ShowChangeAsync(said);
+        _count = FormParts.Button("Count cash", "SecondButton", async () => await CountAsync());
+        _count.Name = "CountCash";
+        _reopen = FormParts.Button("Reopen day", "SecondButton", Reopen);
+        _reopen.Name = "ReopenDay";
+        _count.Visibility = _reopen.Visibility = Visibility.Collapsed;
+        _count.Margin = _reopen.Margin = new Thickness(16, 0, 0, 0);
         _day.SelectedDateChanged += (_, _) =>
         {
             if (!_filling && _day.SelectedDate is { } chosen)
@@ -80,6 +92,8 @@ public sealed class DailyBookView : UserControl, IPageFooter
         head.Children.Add(_before);
         head.Children.Add(_day);
         head.Children.Add(_after);
+        head.Children.Add(_count);
+        head.Children.Add(_reopen);
 
         var page = new Grid();
         var column = new DockPanel();
@@ -90,6 +104,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
         column.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         page.Children.Add(column);
         page.Children.Add(_drawer);
+        page.Children.Add(_counting);
         Content = page;
         PageRoom.Fill(this);
         Loaded += OnFirstLoaded;
@@ -108,11 +123,13 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
     public BookDrawer Side => _drawer;
 
+    public CountCashDrawer Counting => _counting;
+
     /// <summary>The day on the screen.</summary>
     public DateOnly Date => _date;
 
     /// <summary>What was asked for is on the screen.</summary>
-    public bool IsReady => _latest.IsCompleted && _drawer.IsReady;
+    public bool IsReady => _latest.IsCompleted && _drawer.IsReady && _counting.IsReady;
 
     private bool MayAdd => RolePermissions.For(_user.Role, DailyBookRules.Create) != Grant.No;
 
@@ -126,6 +143,57 @@ public sealed class DailyBookView : UserControl, IPageFooter
                 ? $"Counted {IndianFormat.Rupees(count.Counted)}. The count is right."
                 : $"Counted {IndianFormat.Rupees(count.Counted)}: {IndianFormat.Rupees(count.Gap < Money.Zero ? Money.Zero - count.Gap : count.Gap)} {(count.Gap < Money.Zero ? "short" : "extra")}."
             : $"Expected cash: {IndianFormat.Rupees(day.Expected)}";
+    }
+
+    // One drawer at a time.
+    private async Task OpenExpenseAsync()
+    {
+        if (_counting.RequestClose())
+        {
+            await _drawer.OpenExpenseAsync();
+        }
+    }
+
+    private void OpenMovement()
+    {
+        if (_counting.RequestClose())
+        {
+            _drawer.OpenMovement();
+        }
+    }
+
+    private void Cancel(BookEntry entry)
+    {
+        if (_counting.RequestClose())
+        {
+            _drawer.OpenCancel(entry);
+        }
+    }
+
+    private async Task CountAsync()
+    {
+        if (_drawer.RequestClose())
+        {
+            await _counting.OpenCountAsync(_date);
+        }
+    }
+
+    private void Reopen()
+    {
+        if (_drawer.RequestClose())
+        {
+            _counting.OpenReopen(_date);
+        }
+    }
+
+    // Count cash on a day that is open, Reopen on one that is counted, each for who may (RULE-30).
+    private void ShowCountButtons(DailyBookDay? day)
+    {
+        var count = day is { Count: null } && day.Date >= DailyBookRules.Earliest(_clock.Today)
+            && RolePermissions.For(_user.Role, CountCashRules.Close) != Grant.No;
+        var reopen = day?.Count is not null && RolePermissions.For(_user.Role, CountCashRules.Reopen) != Grant.No;
+        _count.Visibility = count ? Visibility.Visible : Visibility.Collapsed;
+        _reopen.Visibility = reopen ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnFirstLoaded(object sender, RoutedEventArgs e)
@@ -166,6 +234,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
         var asked = ++_asked;
         var date = _date;
         _body.Content = FormParts.Text(Loading);
+        ShowCountButtons(null);
         var read = await _read.RunAsync(_user, date);
 
         // Only the answer to the last question is shown.
@@ -184,6 +253,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
         _message.Text = string.Empty;
         _body.Content = Page(read.Value);
+        ShowCountButtons(read.Value);
         Status = ExpectedNote(read.Value);
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -243,7 +313,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
         if (entry.CancelRefusal is null && !entry.IsReversal && entry.Tag != "Cancelled")
         {
-            var cancel = FormParts.Button("Cancel", "SecondButton", () => _drawer.OpenCancel(entry));
+            var cancel = FormParts.Button("Cancel", "SecondButton", () => Cancel(entry));
             cancel.Height = 32;
             cancel.Margin = new Thickness(8, 0, 0, 0);
             cancel.VerticalAlignment = VerticalAlignment.Center;
@@ -328,9 +398,16 @@ public sealed class DailyBookView : UserControl, IPageFooter
             }
         }
 
-        Add(others, "UPI", day.Upi);
-        Add(others, "Card", day.Card);
-        Add(others, "Bank", day.Bank);
+        void Three(string words, ModeTotals totals)
+        {
+            Add(others, $"{words} received", totals.Received);
+            Add(others, $"{words} paid out", totals.PaidOut);
+            Add(others, $"{words} net", totals.Net);
+        }
+
+        Three("UPI", day.Upi);
+        Three("Card", day.Card);
+        Three("Bank", day.Bank);
         Add(others, "Cheques cleared", day.ClearedCheques);
         Add(others, "Cheques pending (not received yet)", day.PendingCheques);
 

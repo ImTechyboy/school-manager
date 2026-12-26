@@ -31,9 +31,9 @@ public sealed class GalleryTests
             // main window, 5 of classes and subjects, 8 of users, 9 of login and lock, 12 of backups, 6 of
             // the fee setup, 3 of auto-fill, 3 of discounts, 21 of students, 9 of a new admission,
             // 13 of collecting a fee, 6 of unpaid fees, 7 of the history, 8 of receipts, 12 of cheques, 8 of refunds,
-            // 6 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
+            // 8 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
             // home screens.
-            Assert.Equal(225, Directory.GetFiles(folder, "*.png").Length);
+            Assert.Equal(227, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {

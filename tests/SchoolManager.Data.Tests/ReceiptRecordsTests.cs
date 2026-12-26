@@ -103,12 +103,18 @@ public sealed class ReceiptRecordsTests : FeeTests
         var two = await Collect(student, 200);
         _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-10', 0, 50000, 50000, '2026-04-10T05:00:00Z', 1);");
 
-        Assert.Equal(CancelReceiptAction.CountClosed, (await Cancel(Accountant, one.Id)).Error!.Message);
-        Assert.True((await Cancel(Head, one.Id)).IsSuccess);
+        // The cash would leave the box today, which is counted, so nobody may until it is reopened (BUG-170).
+        Assert.Equal(CancelReceiptAction.TodayCounted, (await Cancel(Accountant, one.Id)).Error!.Message);
+        Assert.Equal(CancelReceiptAction.TodayCounted, (await Cancel(Head, one.Id)).Error!.Message);
 
         // Opened again, the accountant may.
         _pc.Execute("UPDATE cash_day SET reopened_at = '2026-04-10T05:30:00Z';");
         Assert.True((await Cancel(Accountant, two.Id)).IsSuccess);
+
+        // Counted on a later day than the receipt's, only the principal may (RULE-28).
+        _pc.Execute("UPDATE cash_day SET reopened_at = NULL;");
+        On("2026-04-11");
+        Assert.True((await Cancel(Head, one.Id)).IsSuccess);
     }
 
     // BUG-187: only the count of the printed date is closed, not that of the day it was made.
