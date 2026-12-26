@@ -2,6 +2,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.Reports;
 
@@ -286,7 +287,7 @@ public sealed class DiscountReportAction(IReportStore store) : IAction
                 Permission)
             {
                 Notes = ["Sibling discounts are not in this report. Nobody approves them one by one."],
-            })));
+            })), LicenceUse.ViewSchoolData); // Reading only, although the permission is to approve (RULE-16).
     }
 }
 

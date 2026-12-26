@@ -156,6 +156,10 @@ public sealed class ReportTests : FeeTests
         await Discount(Accountant, discounts, 5, "2026-07-01", "2026-07-31");
 
         var day = await _reports.MakeAsync(Head, new ReportRequest(ReportKind.Discounts, Day("2026-05-20")));
+        // Without a licence key too, as it only shows what is saved (RULE-16).
+        var noKey = Head with { Licence = new LicenceGate(() => false) };
+        var shown = await _reports.MakeAsync(noKey, new ReportRequest(ReportKind.Discounts, Day("2026-05-20")));
+        Assert.True(shown.IsSuccess, shown.Error?.Message);
         var both = await _reports.MakeAsync(Head, new ReportRequest(ReportKind.Discounts, Period("2026-05-20", "2026-05-21")));
 
         Assert.Equal(
