@@ -114,12 +114,23 @@ internal static class StaffCheck
             yield return "An admin is offered the principal's login";
         }
 
-        page.LoginBox.SelectedItem = page.LoginBox.Items.Cast<object>().First(item => item.ToString()!.Contains("Ravi", StringComparison.Ordinal));
+        // The admin sees only the logins the admin may manage (BUG-251). Take the first one that is offered.
+        var offered = page.LoginBox.Items.Cast<object>().Skip(1).FirstOrDefault();
+
+        if (offered is null)
+        {
+            yield return $"An admin is offered no login to link ({string.Join(", ", logins)})";
+            window.Close();
+            yield break;
+        }
+
+        var username = offered.ToString()![(offered.ToString()!.LastIndexOf('(') + 1)..].TrimEnd(')');
+        page.LoginBox.SelectedItem = offered;
         ShellCheck.Click(page.SaveButton);
         Until(() => !page.Side.IsOpen);
         Settle(window);
 
-        if (office.Staff.Count != 3 || office.Issued != 1 || office.Users.List().Single(user => user.Username == "ravi").StaffId != 3)
+        if (office.Staff.Count != 3 || office.Issued != 1 || office.Users.List().Single(user => user.Username == username).StaffId != 3)
         {
             yield return $"Add with a login saved {office.Staff.Count - 2} staff members, used {office.Issued} numbers and did not link the login";
         }
@@ -200,7 +211,9 @@ internal static class StaffCheck
         var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Staff ? page : null);
         window.AskToLeave = () => true;
         window.Go(PageId.Staff);
-        Until(() => page.List.State is ListState.Rows or ListState.Empty or ListState.Error);
+        // The list has all the staff, or says why not. The state alone can be Rows before the first read.
+        Until(() => page.List.State is ListState.Error
+            || (page.List.State is ListState.Rows or ListState.Empty && page.StaffTable!.Items.Count == office.Staff.Count));
         Settle(window);
         return (window, page, office);
     }
