@@ -105,7 +105,8 @@ public sealed class HistoryTests : FeeTests
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
-        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
+        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
+        nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
         nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
         // It puts away the half-made data of a setup that never finished, with its history.
         nameof(StartSetupAgainAction),

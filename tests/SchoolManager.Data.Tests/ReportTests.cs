@@ -348,6 +348,56 @@ public sealed class ReportTests : FeeTests
         Assert.Equal(ReadReceiptsAction.WrongDates, made.Error?.Message);
     }
 
+    // TEST-119: a number on Home is the number of the list it opens. A pending cheque is not received.
+    [Fact]
+    public async Task Home_adds_up_to_the_lists_it_opens()
+    {
+        var student = await Student(("Tuition", 1000), ("Exam", 500));
+        On("2026-04-10");
+        await Collect(student, 100);
+        On("2026-04-11");
+        await Collect(student, 300);
+        await Collect(student, 250, PaymentMode.Cheque);
+        var wrong = await Collect(student, 100);
+        Assert.True(_receipts.Cancel(wrong.Id, "Typed twice", Head).IsSuccess);
+        var home = new ReadMoneyHomeAction(_receipts, _receipts, _students, _clock);
+
+        var seen = (await home.RunAsync(Accountant)).Value;
+
+        Assert.Equal((Rupees(300), Rupees(400)), (seen.Collected, seen.Month));
+        Assert.Equal((14, Rupees(100), Rupees(300)), (seen.Days.Count, seen.Days[^2].Received, seen.Days[^1].Received));
+        var today = await Make(ReportKind.DailyCollection, Day("2026-04-11"));
+        Assert.Equal(seen.Collected, Assert.Single(today.Sums, sum => sum.Label == "Received").Amount);
+        var waiting = _receipts.List(new ChequeFilter(ChequeStatus.Pending)).Value.Rows;
+        Assert.Equal(
+            (waiting.Count, waiting.Aggregate(Money.Zero, (sum, row) => sum + row.Amount)), (seen.ChequesWaiting, seen.ChequesValue));
+        Assert.Contains(waiting, row => row.Amount == Rupees(250));
+        Assert.Equal(_students.ReadUnpaid().Value.Rows.Aggregate(Money.Zero, (sum, row) => sum + row.Total), seen.Unpaid);
+        Assert.Equal(3, seen.Receipts.Count);
+        var teacher = new CurrentUser(73, "Tara", Role.Teacher);
+        Assert.Equal(AppErrorKind.Permission, (await home.RunAsync(teacher)).Error!.Kind);
+    }
+
+    // UI-08: the last admissions, the newest first.
+    [Fact]
+    public async Task The_clerk_sees_the_last_ten_admissions()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+
+        for (var day = 1; day <= 11; day++)
+        {
+            await Admit($"2026-04-{day:00}");
+        }
+
+        On("2026-04-20");
+        var home = new ReadAdmissionsHomeAction(_store, _clock);
+
+        var seen = (await home.RunAsync(new CurrentUser(74, "Cara", Role.AdmissionClerk))).Value;
+
+        Assert.Equal((10, Date("2026-04-11"), Date("2026-04-02")), (seen.Count, seen[0].On, seen[^1].On));
+        Assert.Equal(AppErrorKind.Permission, (await home.RunAsync(Accountant)).Error!.Kind);
+    }
+
     private async Task<ReportTable> Make(ReportKind kind, ReportPeriod period)
     {
         var made = await _reports.MakeAsync(Accountant, new ReportRequest(kind, period));
