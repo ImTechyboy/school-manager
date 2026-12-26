@@ -166,7 +166,7 @@ internal sealed class SamplePeople
     ];
 
     // 24 December is "today", and it is still empty.
-    private static readonly DateOnly LastDay = new(2026, 12, 23);
+    internal static readonly DateOnly LastDay = new(2026, 12, 23);
 
     private readonly Random _random = new(Seed);
     private readonly List<SampleStudent> _named = [];
