@@ -35,7 +35,7 @@ var result = await MakeAsync();
 if (asks)
 {
     Console.WriteLine();
-    Console.WriteLine("Write these down, then press Enter to close.");
+    Console.WriteLine(result == 0 ? "Write these down, then press Enter to close." : "Press Enter to close.");
     Console.ReadLine();
 }
 

@@ -89,5 +89,8 @@ public sealed class LicenceSection : SettingsSection
         return saved;
     }
 
+    /// <summary>A school name or a licence key is typed, so leaving this page would lose it (DEC-103).</summary>
+    public bool HasTyped => _name.Text.Trim().Length > 0 || _key.Text.Trim().Length > 0;
+
     protected override string Snapshot() => $"{_name.Text}\u001f{_key.Text.Trim()}";
 }

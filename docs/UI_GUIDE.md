@@ -303,7 +303,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 #### UI-11 Student profile
 - **Who:** all roles, limited by role. **Pattern:** full page with tabs.
 - **Tabs:** Details, Fees (P, AC), Attendance, Results, Documents, Certificates, History (P, AD).
-- **Fees tab:** every due with its status, all receipts, discounts, and **Collect fee**, **Add discount**, **Opt out of a fee** and **Undo opt-out** (both P only, DEC-61). **Previous dues (DEC-102):** shows the amount, with **Edit** for the principal only, while no money is paid towards it. **Remove fine (DEC-102):** on an unpaid late fine, for P, and for AC up to the limit in Settings. A drawer asks for the amount and a reason.
+- **Fees tab:** every due with its status, all receipts, discounts, and **Collect fee**, **Add discount**, **Opt out of a fee** and **Undo opt-out** (both P only, DEC-61). **Previous dues (DEC-102):** shows the amount, with **Edit** for the principal only, while no money is paid towards it. **Remove fine (DEC-102):** on an unpaid late fine, for P, and for AC up to the limit in Settings. A drawer asks for the amount and a reason. Above the limit, the principal enters their password in the same drawer, as for **Add discount** (RULE-03, BUG-226). The limit counts discounts and removed fines together, for each student and school year.
 - **Details tab:** has a **Brothers and sisters** list with **Link** and **Remove** (P, AD, AM, DEC-75).
 - **Edits** open in the drawer. **Buttons:** **Edit**, **Change section**, **Mark as left** (asks for a date and reason, and shows unpaid fees), and **Take back** for a student who left this school year (P, AD, DEC-68).
 
