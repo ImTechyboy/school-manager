@@ -383,6 +383,29 @@ public sealed class SetupTests : IDisposable
         Assert.Equal(1, connection.ExecuteScalar<int>("SELECT count(*) FROM app_user WHERE username = 'principal';"));
     }
 
+    // BUG-183: what was saved last may still be only in the side file. The copy must hold it too.
+    [Fact]
+    public async Task The_copy_before_an_upgrade_holds_what_was_saved_last()
+    {
+        await SchoolWithPrincipal();
+        _data.Dispose();
+        byte[] copy;
+
+        using (var key = new KeyStore(KeysFolder, _protector).OpenForWindowsUser())
+        using (var open = new DbConnectionFactory(DatabasePath, key).Open())
+        {
+            // Still open, so the row is not yet in the data file itself.
+            open.Execute("UPDATE app_user SET display_name = 'Saved last' WHERE username = 'principal';");
+            (_, copy) = Update("CREATE TABLE extra (id INTEGER) STRICT;");
+        }
+
+        var file = Path.Combine(_root, "copy.db");
+        File.WriteAllBytes(file, copy);
+        using var again = new KeyStore(KeysFolder, _protector).OpenForWindowsUser();
+        using var connection = new DbConnectionFactory(file, again).Open();
+        Assert.Equal("Saved last", connection.ExecuteScalar<string>("SELECT display_name FROM app_user WHERE username = 'principal';"));
+    }
+
     // Once there may be something to lose, no backup means no upgrade (RULE-19).
     [Fact]
     public async Task An_update_with_data_to_lose_and_no_backup_password_changes_nothing()

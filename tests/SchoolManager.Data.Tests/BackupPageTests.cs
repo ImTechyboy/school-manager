@@ -61,6 +61,42 @@ public sealed class BackupPageTests : IDisposable
         }
     }
 
+    // DEC-80: an upgrade that fails and is tried again keeps the backup it already made.
+    [Fact]
+    public void An_upgrade_tried_again_on_unchanged_data_makes_no_second_backup()
+    {
+        var folder = Path.Combine(_school.Root, "backups");
+        string[] Made() => Directory.GetFiles(folder, "*PRE_UPDATE*");
+
+        void FailToUpgrade()
+        {
+            using var data = new PcData(Files(_school.Root), _school.Protector, "2.0.0", _school.Clock)
+            {
+                Migrations = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", "INSERT INTO missing VALUES (1);")],
+            };
+            Assert.Equal(StartState.DataProblem, new StartupCheck(data, _school.Clock).Run(() => false).State);
+        }
+
+        FailToUpgrade();
+        var first = Assert.Single(Made());
+        FailToUpgrade();
+        Assert.Equal(first, Assert.Single(Made()));
+
+        // Something is saved with the old app, so the old backup no longer holds everything.
+        BackUp();
+        FailToUpgrade();
+        Assert.Equal(2, Made().Length);
+
+        // A backup that was damaged since it was made is not relied on.
+        foreach (var file in Made())
+        {
+            File.WriteAllText(file, "damaged");
+        }
+
+        FailToUpgrade();
+        Assert.Equal(3, Made().Length);
+    }
+
     [Fact]
     public async Task A_PC_with_no_data_restores_before_login_with_the_Recovery_Key()
     {

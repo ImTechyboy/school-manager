@@ -361,8 +361,13 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
                         return;
                     }
 
-                    new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock)
-                        .BeforeUpdate(files.BackupFolder)(source);
+                    var writer = new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock);
+
+                    // An upgrade that failed before, with nothing saved since, has its backup already (DEC-80).
+                    if (!writer.HasBackupBeforeUpdate(source, files.BackupFolder))
+                    {
+                        writer.BeforeUpdate(files.BackupFolder)(source);
+                    }
                 });
             }
 
