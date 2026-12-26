@@ -71,6 +71,7 @@ public static class HistoryText
         ["lastDue"] = "Last due date",
         ["lastRecordAt"] = "Last record before",
         ["leftOn"] = "Left on",
+        ["lines"] = "Paid back for",
         ["logoId"] = "Logo",
         ["mainContact"] = "Main contact",
         ["mode"] = "Paid by",
@@ -82,6 +83,7 @@ public static class HistoryText
         ["optionalSubjects"] = "Optional subjects",
         ["owesAfterPaise"] = "Owed after",
         ["owesBeforePaise"] = "Owed before",
+        ["paidBackBy"] = "Paid back by",
         ["percentBp"] = "Percentage",
         ["phone"] = "Phone",
         ["photoId"] = "Photo",
@@ -123,6 +125,7 @@ public static class HistoryText
         ["used"] = "In use",
         ["username"] = "Username",
         ["active"] = "Can log in",
+        ["voucherNo"] = "Voucher number",
         ["year"] = "School year",
     };
 
@@ -132,6 +135,8 @@ public static class HistoryText
         ["gender"] = new() { ["MALE"] = "Male", ["FEMALE"] = "Female", ["OTHER"] = "Other" },
         ["relation"] = new() { ["FATHER"] = "Father", ["MOTHER"] = "Mother", ["GUARDIAN"] = "Guardian" },
         ["mode"] = new() { ["CASH"] = "Cash", ["UPI"] = "UPI", ["CHEQUE"] = "Cheque", ["CARD"] = "Card", ["BANK"] = "Bank" },
+        ["paidBackBy"] = new() { ["CASH"] = "Cash", ["UPI"] = "UPI", ["BANK"] = "Bank" },
+        ["effect"] = new() { ["FEE_CANCELLED"] = "fee cancelled", ["DUE_AGAIN"] = "due again" },
         ["status"] = new() { ["VALID"] = "Valid", ["CANCELLED"] = "Cancelled", ["BOUNCED"] = "Bounced" },
         ["chequeStatus"] = new() { ["PENDING"] = "Pending", ["CLEARED"] = "Cleared", ["BOUNCED"] = "Bounced" },
         ["source"] = new() { ["PREVIOUS_DUES"] = "Previous dues", ["LATE_FINE"] = "Late fine", ["BOUNCE"] = "Bounced cheque" },
@@ -218,6 +223,7 @@ public static class HistoryText
         ("receipt", "CANCEL") => "Receipt cancelled",
         ("receipt", "EDIT") => "Cheque cleared",
         ("receipt", "BOUNCE") => "Cheque bounced",
+        ("refund", "ADD") => "Money paid back",
         ("charge", "ADD") => "Fees made",
         ("charge", "EDIT") => "Fees changed",
         ("charge", "CANCEL") => "Fees cancelled",
@@ -348,10 +354,11 @@ public static class HistoryText
         }
     }
 
-    // One fee of a changed split (UI-14).
+    // One fee of a changed split (UI-14), or of a refund with what happens to the fee (UI-18).
     private static string Share(JsonElement share) =>
         $"{share.GetProperty("fee").GetString()}, {share.GetProperty("period").GetString()}: "
-        + IndianFormat.Rupees(new Money(share.GetProperty("amountPaise").GetInt64()));
+        + IndianFormat.Rupees(new Money(share.GetProperty("amountPaise").GetInt64()))
+        + (share.TryGetProperty("effect", out var effect) ? $", {Show("effect", effect.GetString()!)}" : string.Empty);
 
     private static string? Show(string name, string text)
     {

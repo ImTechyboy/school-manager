@@ -104,8 +104,8 @@ public sealed class HistoryTests : FeeTests
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
-        nameof(PrintReceiptAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction), nameof(SaveStudentSheetAction),
-        nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
+        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
+        nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
         // It puts away the half-made data of a setup that never finished, with its history.
         nameof(StartSetupAgainAction),
     ];
@@ -133,6 +133,7 @@ public sealed class HistoryTests : FeeTests
         var student = await StudentWithFees();
         var from = Last();
         await Collect(student, 300);
+        Assert.True((await Refund((await Collecting(student, 200)).Value.Id, 100)).IsSuccess);
         Assert.True((await Discount(Head, student)).IsSuccess);
         Assert.True((await new SaveSecurityAction(_work).RunAsync(Head, new SecuritySettings(5, false, 7))).IsSuccess);
         Assert.True((await new SaveWeeklyOffAction(_work).RunAsync(Head, [6, 7])).IsSuccess);
@@ -147,10 +148,10 @@ public sealed class HistoryTests : FeeTests
         Assert.All(admin.Where(line => line.IsHidden), line => Assert.True(
             line is { About: null, Reason: null, Values.Count: 0 }, line.ToString()));
 
-        var hidden = new[] { "Receipt saved", "Discount given", "Setting changed" };
+        var hidden = new[] { "Receipt saved", "Money paid back", "Discount given", "Setting changed" };
         Assert.All(hidden, what => Assert.Contains(principal, line => line.What == what && line.Values.Count > 0));
 
-        foreach (var line in admin.Where(line => line.What is "Receipt saved" or "Discount given" or "Fees made" or "Fees changed"))
+        foreach (var line in admin.Where(line => line.What is "Receipt saved" or "Money paid back" or "Discount given" or "Fees made" or "Fees changed"))
         {
             Assert.True(line is { IsHidden: true, About: null, Reason: null, Values.Count: 0 }, line.ToString());
         }
@@ -180,6 +181,7 @@ public sealed class HistoryTests : FeeTests
             Settings.All.Where(setting => setting.Owner == SettingOwner.PrincipalOrAdmin).Select(setting => setting.Key),
             access.Settings);
         Assert.Contains("student", access.Entities);
+        Assert.Contains("refund", HistoryAccess.Of(HistoryKind.Fees));
 
         // A kind of record that nobody has thought of yet.
         Add(Head, new HistoryEntry("ADD", "payslip", 5, "Raise", NewValues: new { netPaise = 5000 }));
@@ -366,6 +368,8 @@ public sealed class HistoryTests : FeeTests
                 return collected;
             });
             await watch.Step(nameof(CancelReceiptAction), Ravi, () => new CancelReceiptAction(_receipts).RunAsync(Ravi, receipt.Id, "Paid twice"));
+            var refunded = (await Collecting(asha, 300)).Value.Id;
+            await watch.Step(nameof(RefundAction), Head, () => Refund(refunded, 100));
             var cheque = (await Collecting(asha, 1000, PaymentMode.Cheque)).Value.Id;
             await watch.Step(nameof(ClearChequeAction), Ravi, () => new ClearChequeAction(_receipts).RunAsync(Ravi, cheque));
             await watch.Step(nameof(BounceChequeAction), Head, () => new BounceChequeAction(_receipts).RunAsync(Head, cheque, "No money"));
@@ -455,6 +459,13 @@ public sealed class HistoryTests : FeeTests
         Assert.Contains(new HistoryValue("Receipt date", null, IndianFormat.Date(_clock.Today)), receipt.Values);
         Assert.Contains(new HistoryValue("Student", null, "Asha Rao"), receipt.Values);
 
+        Assert.True((await Refund((await Collecting(student, 200)).Value.Id, 100)).IsSuccess);
+        var refund = (await Lines(Head, from)).Single(line => line.What == "Money paid back");
+        Assert.Equal(("2026-27/R-0001, Asha Rao", "Asked"), (refund.About, refund.Reason));
+        Assert.Contains(new HistoryValue("Total", null, "₹100"), refund.Values);
+        Assert.Contains(new HistoryValue("Paid back by", null, "UPI"), refund.Values);
+        Assert.Contains(new HistoryValue("Paid back for", null, "Tuition, April: ₹100, due again"), refund.Values);
+
         Assert.Equal(
             [new HistoryValue("Late fine amount", "₹50", "₹100")],
             HistoryText.Values("""{"setting":"fees.fine_amount_paise","value":"5000"}""", """{"setting":"fees.fine_amount_paise","value":"10000"}""", (_, _) => null));
@@ -528,6 +539,13 @@ public sealed class HistoryTests : FeeTests
         var preview = await new PreviewPaymentAction(_receipts).RunAsync(Ravi, payment);
         Assert.True(preview.IsSuccess, preview.Error?.Message);
         return await new CollectFeeAction(_receipts).RunAsync(Ravi, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, mode));
+    }
+
+    private async Task<Result<SavedRefund>> Refund(long receipt, long rupees)
+    {
+        var line = (await new ReadRefundAction(_receipts).RunAsync(Head, receipt)).Value.Lines[0].ReceiptLineId;
+        return await new RefundAction(_receipts).RunAsync(Head, new RefundMoney(
+            Guid.NewGuid(), receipt, [new(line, Rupees(rupees), RefundEffect.DueAgain)], PaymentMode.Upi, "Asked"));
     }
 
     private async Task Collect(long student, long rupees)

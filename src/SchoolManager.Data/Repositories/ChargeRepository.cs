@@ -380,6 +380,30 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
             .ToList();
 
     /// <summary>
+    /// What nobody owes once this receipt no longer counts: the fees of <see cref="AfterLeaving"/>, and the
+    /// late fines of due dates that then have no fee left (BUG-132).
+    /// </summary>
+    internal static List<long> NotOwedAfter(UnitOfWork unit, long receiptId)
+    {
+        var ending = AfterLeaving(unit, receiptId);
+
+        return
+        [
+            .. ending,
+            .. Query<long>(
+                unit,
+                """
+                SELECT c.id FROM receipt_line p JOIN charge c ON c.id = p.charge_id
+                WHERE p.receipt_id = @receiptId AND c.source = 'LATE_FINE'
+                  AND NOT EXISTS (SELECT 1 FROM charge o
+                                  WHERE o.student_id = c.student_id AND o.due_date = c.due_date
+                                    AND o.source IN ('PLAN', 'TRANSPORT') AND o.cancelled_at IS NULL AND o.id NOT IN @ending);
+                """,
+                new { receiptId, ending }),
+        ];
+    }
+
+    /// <summary>
     /// Applies the leaving rule again after a receipt was cancelled or its cheque bounced (DEC-81). Call it
     /// when the receipt no longer counts. Taking the student back finds these fees with the others.
     /// </summary>

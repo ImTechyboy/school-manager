@@ -16,10 +16,13 @@ namespace SchoolManager.Printing.Receipts;
 /// <param name="Duplicate">True for every print after the first.</param>
 /// <param name="Practice">True in Practice mode (RULE-43).</param>
 /// <param name="Bounced">Its cheque bounced (DEC-76).</param>
-public sealed record ReceiptModel(
+public record ReceiptModel(
     ReceiptSnapshot Saved, byte[]? Logo = null, bool Duplicate = false, bool Cancelled = false,
     bool Practice = false, bool Bounced = false)
 {
+    /// <summary>What the paper is, in large letters. Null for a receipt, which says so in its number.</summary>
+    internal virtual string? Title => null;
+
     /// <summary>The word across a receipt that no longer counts, or null.</summary>
     internal string? Stamp => Cancelled ? "CANCELLED" : Bounced ? "BOUNCED" : null;
 
@@ -34,11 +37,11 @@ public sealed record ReceiptModel(
 
     internal string? Gstin => With("GSTIN ", Saved.School.Gstin);
 
-    internal string Number => $"Receipt no. {Saved.Number}";
+    internal virtual string Number => $"Receipt no. {Saved.Number}";
 
     internal string Date => $"Date {IndianFormat.Date(Saved.Date)}";
 
-    internal string Years => Saved.AcademicYear == Saved.FinancialYear
+    internal virtual string Years => Saved.AcademicYear == Saved.FinancialYear
         ? $"Academic year {Saved.AcademicYear}"
         : $"Academic year {Saved.AcademicYear}, Financial year {Saved.FinancialYear}";
 
@@ -73,19 +76,27 @@ public sealed record ReceiptModel(
         }
     }
 
+    internal virtual string TotalLabel => "Total received";
+
     internal string Total => Rupees(Saved.TotalPaise);
 
     internal string InWords => AmountInWords.For(new Money(Saved.TotalPaise));
 
-    internal string PaidBy => "Paid by: " + (Saved.PaidBy == PaymentMode.Upi ? "UPI" : Saved.PaidBy.ToString());
+    internal virtual string PaidBy => $"Paid by: {ModeName}";
+
+    protected string ModeName => Saved.PaidBy == PaymentMode.Upi ? "UPI" : Saved.PaidBy.ToString();
 
     internal string? Reference => With("Reference ", Saved.Reference);
 
     internal string? ChequeNote => Saved.PaidBy == PaymentMode.Cheque ? "Subject to cheque clearance" : null;
 
-    internal string Balance => Rupees(Saved.BalancePaise);
+    /// <summary>What is still due after it, or null if the paper does not say.</summary>
+    internal virtual string? Balance => Rupees(Saved.BalancePaise);
 
-    internal string CollectedBy => $"Collected by: {Saved.CollectedBy}";
+    /// <summary>More lines above the signature.</summary>
+    internal virtual IReadOnlyList<string> Notes => [];
+
+    internal virtual string CollectedBy => $"Collected by: {Saved.CollectedBy}";
 
     internal string Signature => $"{Saved.School.SignatureLabel} ______________";
 
@@ -116,8 +127,10 @@ public sealed record ReceiptModel(
     {
         // The receipt's own date, so the same receipt always makes the same file.
         var made = new DateTimeOffset(Saved.Date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        return new() { Title = $"Fee receipt {Saved.Number}", CreationDate = made, ModifiedDate = made };
+        return new() { Title = FileTitle, CreationDate = made, ModifiedDate = made };
     }
+
+    protected virtual string FileTitle => $"Fee receipt {Saved.Number}";
 
     /// <summary>The logo, ready to draw. A picture that cannot be read never stops a receipt.</summary>
     internal Image? Picture()

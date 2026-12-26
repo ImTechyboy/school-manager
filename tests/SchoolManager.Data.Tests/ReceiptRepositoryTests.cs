@@ -158,6 +158,8 @@ public sealed class ReceiptRepositoryTests : FeeTests
             (Got, Layout, Printer) = (receipt, layout, printer);
             return new(true, "Sent to the printer.");
         }
+
+        public TestPrint PrintRefund(RefundPrint refund, ReceiptLayout layout, string printer) => throw new NotSupportedException();
     }
 
     [Fact]

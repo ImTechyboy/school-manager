@@ -1,18 +1,21 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
+using SchoolManager.Desktop.Screens.UI18_Refund;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI16_Receipts;
 
 /// <summary>
-/// One receipt: its exact lines, what happened to it, Print again, and Cancel receipt, which asks for a
-/// reason in the same place.
+/// One receipt: its exact lines, what happened to it, its refund vouchers, Print again, Refund, and Cancel
+/// receipt, which asks for a reason in the same place.
 /// </summary>
 public sealed class ReceiptDrawer : Grid
 {
@@ -27,8 +30,10 @@ public sealed class ReceiptDrawer : Grid
     private readonly FieldLabel _reasonField;
     private readonly Button _print;
     private readonly Button _ask;
+    private readonly Button _refund;
     private readonly Button _keep;
     private readonly Button _cancel;
+    private readonly List<Button> _vouchers = [];
     private ReceiptDetails? _receipt;
     private long _shown;
     private bool _busy;
@@ -41,7 +46,10 @@ public sealed class ReceiptDrawer : Grid
         _user = user;
         _reason.Name = "CancelReason";
         _reasonField = new FieldLabel { Label = "Reason", Content = _reason };
-        _print = FormParts.Button("Print again", "MainButton", async () => await PrintAsync());
+        _print = FormParts.Button("Print again", "MainButton", async () => await PrintAsync(
+            _print!, "Printing the receipt...", CollectFeeView.Printed, () =>
+                new PrintReceiptAction(_parts.Receipts, _parts.Pc, _parts.Paper).RunAsync(
+                    _user, _receipt!.Saved, duplicate: true, status: _receipt.Row.Status)));
         _print.Name = "PrintAgain";
         _ask = FormParts.Button("Cancel receipt", "SecondButton", AskReason);
         _ask.Name = "AskCancel";
@@ -49,7 +57,9 @@ public sealed class ReceiptDrawer : Grid
         _keep.Name = "KeepReceipt";
         _cancel = FormParts.Button("Cancel receipt", "DangerButton", async () => await CancelAsync());
         _cancel.Name = "CancelReceipt";
-        _ask.Margin = _keep.Margin = new Thickness(0, 0, 8, 0);
+        _refund = FormParts.Button("Refund", "SecondButton", () => RefundAsked?.Invoke(this, _shown));
+        _refund.Name = "AskRefund";
+        _refund.Margin = _ask.Margin = _keep.Margin = new Thickness(0, 0, 8, 0);
         _reason.TextChanged += (_, _) =>
         {
             _reasonField.Error = string.Empty;
@@ -60,6 +70,9 @@ public sealed class ReceiptDrawer : Grid
 
     /// <summary>A receipt was cancelled, so the list has to be read again.</summary>
     public event EventHandler? Cancelled;
+
+    /// <summary>The principal wants to give money of this receipt back.</summary>
+    public event EventHandler<long>? RefundAsked;
 
     public bool IsOpen => _side.IsOpen;
 
@@ -76,6 +89,9 @@ public sealed class ReceiptDrawer : Grid
         get => _side.AskToLeave;
         set => _side.AskToLeave = value;
     }
+
+    /// <summary>Reads the receipt that is shown again, after a refund.</summary>
+    public Task ReopenAsync() => _receipt is { } receipt ? OpenAsync(receipt.Row) : Task.CompletedTask;
 
     public async Task OpenAsync(ReceiptRow row)
     {
@@ -94,6 +110,10 @@ public sealed class ReceiptDrawer : Grid
         _side.Content = FormParts.Text(Loading);
         _side.Buttons = null;
         _side.IsOpen = true;
+
+        // The drawer gives the keyboard to its first button when it opens. Without this wait that can be a
+        // voucher further down, and then the top of the receipt is out of view.
+        await Dispatcher.Yield(DispatcherPriority.Background);
         var read = await new ReadReceiptAction(_parts.Records).RunAsync(_user, row.Id);
 
         // Another row may have been pressed meanwhile.
@@ -126,6 +146,7 @@ public sealed class ReceiptDrawer : Grid
     private void ShowReceipt()
     {
         var receipt = _receipt!;
+        _vouchers.Clear();
         var page = DrawerParts.Holding(_state);
         page.Children.Add(new StatusPill
         {
@@ -166,6 +187,7 @@ public sealed class ReceiptDrawer : Grid
         }
 
         page.Children.Add(DrawerParts.Pair("Balance on that day", new Money(saved.BalancePaise), "Label"));
+        ShowVouchers(page, receipt.Refunds ?? []);
         page.Children.Add(new Border { Height = 12 });
         page.Children.Add(FormParts.Text("What happened", "SectionTitle", 4));
 
@@ -174,39 +196,80 @@ public sealed class ReceiptDrawer : Grid
         var mayAsk = receipt.Row.Status is ReceiptStatus.Valid or ReceiptStatus.Pending;
         _ask.IsEnabled = receipt.CancelRefusal is null;
 
-        // Why the button is off is said beside it, not only when it is pressed.
-        if (mayAsk && receipt.CancelRefusal is { } refusal)
+        // Nobody but the principal sees Refund (DEC-83).
+        var mayRefund = mayAsk && RolePermissions.For(_user.Role, RefundAction.Permission) == Grant.Yes;
+        _refund.IsEnabled = receipt.RefundRefusal is null;
+
+        // Why a button is off is said beside it, not only when it is pressed.
+        void Why(Button button, string name, string? refusal)
         {
-            var why = FormParts.Text(refusal, "Label");
-            why.Name = "WhyNot";
-            page.Children.Add(why);
-            AutomationProperties.SetHelpText(_ask, refusal);
+            AutomationProperties.SetHelpText(button, refusal ?? string.Empty);
+
+            if (refusal is not null)
+            {
+                var why = FormParts.Text(refusal, "Label");
+                why.Name = name;
+                page.Children.Add(why);
+            }
+        }
+
+        if (mayAsk)
+        {
+            Why(_ask, "WhyNot", receipt.CancelRefusal);
+        }
+
+        if (mayRefund)
+        {
+            Why(_refund, "WhyNoRefund", receipt.RefundRefusal);
         }
 
         _side.Content = page;
         _side.Buttons = null;
-        ((Panel?)_ask.Parent)?.Children.Clear();
-        ((Panel?)_print.Parent)?.Children.Clear();
-        _side.Buttons = mayAsk ? FormParts.Row(_ask, _print) : FormParts.Row(_print);
+        _side.Buttons = DrawerParts.Buttons(mayRefund ? [_refund, _ask, _print] : mayAsk ? [_ask, _print] : [_print]);
+    }
+
+    private void ShowVouchers(StackPanel page, IReadOnlyList<SavedRefund> refunds)
+    {
+        if (refunds.Count == 0)
+        {
+            return;
+        }
+
+        page.Children.Add(new Border { Height = 12 });
+        page.Children.Add(FormParts.Text("Refund vouchers", "SectionTitle", 4));
+
+        foreach (var refund in refunds)
+        {
+            page.Children.Add(DrawerParts.Pair(
+                $"{refund.Number}, {IndianFormat.Date(refund.Print.Date)}", new Money(refund.Print.TotalPaise), "Body"));
+            Button again = null!;
+            again = FormParts.Button("Print voucher again", "QuietButton", async () => await PrintAsync(
+                again, "Printing the voucher...", RefundView.Printed, () =>
+                    new PrintRefundAction(_parts.Receipts, _parts.Pc, _parts.Paper).RunAsync(_user, refund.Print, duplicate: true)));
+            again.Name = "PrintVoucher";
+            again.HorizontalAlignment = HorizontalAlignment.Left;
+            AutomationProperties.SetName(again, $"Print voucher {refund.Number} again");
+            _vouchers.Add(again);
+            page.Children.Add(again);
+        }
     }
 
     // ---- Print again ----
 
-    private async Task PrintAsync()
+    private async Task PrintAsync(Button from, string printing, string done, Func<Task<Result<TestPrint>>> print)
     {
-        if (_busy || _receipt is not { } receipt)
+        if (_busy || _receipt is null)
         {
             return;
         }
 
         Work(true);
-        Say(MessageKind.Success, "Printing the receipt...");
+        Say(MessageKind.Success, printing);
         string? problem;
 
         try
         {
-            var printed = await new PrintReceiptAction(_parts.Receipts, _parts.Pc, _parts.Paper).RunAsync(
-                _user, receipt.Saved, duplicate: true, status: receipt.Row.Status);
+            var printed = await print();
             problem = printed.IsSuccess ? printed.Value.Printed ? null : printed.Value.Message : printed.Error!.Message;
         }
         catch (Exception error)
@@ -218,9 +281,9 @@ public sealed class ReceiptDrawer : Grid
         Work(false);
         Say(
             problem is null ? MessageKind.Success : MessageKind.Problem,
-            problem is null ? CollectFeeView.Printed : $"{NotPrinted} {problem}".TrimEnd());
+            problem is null ? done : $"{NotPrinted} {problem}".TrimEnd());
         _state.BringIntoView();
-        KeyboardPlace.Return(_print, _print);
+        KeyboardPlace.Return(from, from);
     }
 
     private void Work(bool on)
@@ -228,6 +291,8 @@ public sealed class ReceiptDrawer : Grid
         _busy = on;
         _print.IsEnabled = _keep.IsEnabled = _cancel.IsEnabled = _reason.IsEnabled = !on;
         _ask.IsEnabled = !on && _receipt?.CancelRefusal is null;
+        _refund.IsEnabled = !on && _receipt?.RefundRefusal is null;
+        _vouchers.ForEach(voucher => voucher.IsEnabled = !on);
     }
 
     // ---- Cancel receipt ----

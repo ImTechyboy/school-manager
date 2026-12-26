@@ -64,7 +64,7 @@ public sealed partial class ReceiptRepository : IChequeRecords
                 return Refuse<ChequeDetails>(ChequeRules.NotFound);
             }
 
-            var ending = ChargeRepository.AfterLeaving(unit, receiptId).ToHashSet();
+            var ending = ChargeRepository.NotOwedAfter(unit, receiptId).ToHashSet();
             var fees = Query<(long Charge, string Fee, string Period, string DueOn, long Paise, string Source)>(
                     unit,
                     """
