@@ -429,6 +429,30 @@ public sealed class DailyBookTests : FeeTests
         Assert.True((await Take()).IsSuccess);
     }
 
+    // RULE-16: without a licence key the book can be read, and nothing is counted or reopened.
+    [Fact]
+    public async Task Without_a_licence_key_the_book_is_read_and_no_day_is_counted_or_reopened()
+    {
+        On("2026-04-11");
+        await Move(Accountant, MovementKind.Added, 100);
+        await Close("2026-04-10", 0);
+        var gate = new LicenceGate(() => false);
+        var (clerk, principal) = (Accountant with { Licence = gate }, Head with { Licence = gate });
+
+        var day = await Day(clerk, "2026-04-11");
+        Assert.Equal(Rupees(100), day.Expected);
+        Assert.Equal(RolePermissions.NeedsLicence, Assert.Single(day.Entries).CancelRefusal);
+        Assert.NotNull((await Day(principal, "2026-04-10")).Count);
+
+        var close = await new CloseDayAction(_book, _clock).RunAsync(clerk, new NewCount(Date("2026-04-11"), Rupees(100)));
+        var reopen = await new ReopenDayAction(_book).RunAsync(principal, Date("2026-04-10"), "Why");
+
+        Assert.Equal(RolePermissions.NeedsLicence, close.Error!.Message);
+        Assert.Equal(RolePermissions.NeedsLicence, reopen.Error!.Message);
+        Assert.Equal(1, Number("SELECT count(*) FROM cash_day WHERE business_date = '2026-04-10' AND reopened_at IS NULL;"));
+        Assert.Equal(1, Number("SELECT count(*) FROM cash_day;"));
+    }
+
     [Fact]
     public async Task What_is_counted_is_checked_and_only_some_may_count()
     {
