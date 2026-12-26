@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -87,6 +89,7 @@ public sealed class HistoryView : UserControl
     private bool _filling;
     private bool _oldestFirst;
     private int _asked;
+    private FrameworkElement? _had;
     private Task _latest = Task.CompletedTask;
     private Task _users = Task.CompletedTask;
 
@@ -199,6 +202,7 @@ public sealed class HistoryView : UserControl
     {
         // Only the answer to the last question is shown.
         var asked = ++_asked;
+        _had = Focused() ?? _had;
         DateOnly? from = Day(_from), to = Day(_to);
         _toField.Error = from > to ? ReadHistoryAction.WrongDates : string.Empty;
 
@@ -245,7 +249,25 @@ public sealed class HistoryView : UserControl
     {
         _rows.Show(page);
         _list.State = state;
+
+        // "Loading" hides the table and its buttons, and the last page switches Next off. The keyboard goes back
+        // to where it was, or else to the first filter (DEC-48).
+        var had = _had;
+        _had = null;
+        UpdateLayout();
+
+        if (had is not null && (Focused() != had || !IsUsable(had)))
+        {
+            KeyboardPlace.Return(had, IsUsable(had) ? had : _from);
+        }
     }
+
+    private static bool IsUsable(FrameworkElement control) => control is { IsVisible: true, IsEnabled: true };
+
+    // What has the keyboard in the list and its filters.
+    private FrameworkElement? Focused() =>
+        Window.GetWindow(this) is { } window && FocusManager.GetFocusedElement(window) is FrameworkElement control
+        && control is Visual && _list.IsAncestorOf(control) ? control : null;
 
     private void Clear()
     {

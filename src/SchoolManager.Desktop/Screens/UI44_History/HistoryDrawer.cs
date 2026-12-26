@@ -26,6 +26,7 @@ public sealed class HistoryDrawer : Grid
 
         // There is nothing to type here. The keyboard goes to the text, so that the arrow keys scroll it.
         var text = new StackPanel { Focusable = true, Name = "Details" };
+        text.SetResourceReference(FocusVisualStyleProperty, "FocusOutline");
         AutomationProperties.SetName(text, line.What);
         FormParts.Facts(
             text, ("When", FormParts.Moment(line.At)), ("User", line.User), ("About", line.About), ("Reason", line.Reason));

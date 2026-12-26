@@ -104,6 +104,7 @@ public sealed class HistoryTests : FeeTests
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
         nameof(CheckImportAction), nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
         nameof(PrintReceiptAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction), nameof(SaveStudentSheetAction),
+        nameof(SearchQuery),
         // It puts away the half-made data of a setup that never finished, with its history.
         nameof(StartSetupAgainAction),
     ];
@@ -142,6 +143,8 @@ public sealed class HistoryTests : FeeTests
         // The same rows, with the same people and times.
         Assert.Equal(principal.Select(line => (line.Id, line.At, line.User)), admin.Select(line => (line.Id, line.At, line.User)));
         Assert.All(principal, line => Assert.False(line.IsHidden));
+        Assert.All(admin.Where(line => line.IsHidden), line => Assert.True(
+            line is { About: null, Reason: null, Values.Count: 0 }, line.ToString()));
 
         var hidden = new[] { "Receipt saved", "Discount given", "Setting changed" };
         Assert.All(hidden, what => Assert.Contains(principal, line => line.What == what && line.Values.Count > 0));
@@ -220,6 +223,9 @@ public sealed class HistoryTests : FeeTests
         Assert.Equal(30, Page(filter: filter with { UserId = 71 }).Count);
         Assert.Equal(20, Page(filter: filter with { Kind = HistoryKind.Backups }).Count);
         Assert.Equal(10, Page(filter: filter with { Kind = HistoryKind.Backups, UserId = 71 }).Count);
+        // The first and the last day there are (BUG-138).
+        Assert.Equal(Page().Count, Page(filter: new HistoryFilter(DateOnly.MinValue, DateOnly.MaxValue)).Count);
+
         var none = Page(filter: new HistoryFilter(Date("2031-01-01")));
         Assert.Equal((0, 1, true), (none.Count, none.Page, none.Any));
 
