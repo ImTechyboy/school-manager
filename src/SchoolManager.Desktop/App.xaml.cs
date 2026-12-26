@@ -72,6 +72,9 @@ public partial class App : System.Windows.Application
     private PracticeSchool? _practice;
     private PracticeData? _practiceData;
 
+    // What the open main window was made with.
+    private Parts? _shownWith;
+
     public App() => DisplayCulture.Use();
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -267,6 +270,45 @@ public partial class App : System.Windows.Application
         SignIn(new Parts(themes, _practice.Clock, root, new RecoveryCodeService(units, _practice.Clock)), null);
     }
 
+    // From Home. The school's data is left as at a log out, and "Leave Practice mode" starts the app again.
+    private async void PracticeFromHome()
+    {
+        var (shell, parts) = (_window!, _shownWith!);
+
+        if (!shell.MayLeave() || !ConfirmBox.Ask(
+            shell, "Start Practice mode?",
+            "You are logged out of the school's data. Everything in Practice mode is made up.", "Start", "Stay"))
+        {
+            return;
+        }
+
+        CloseForSwitch();
+
+        if (await GetPracticeReadyAsync(_practice!.OpenAsync))
+        {
+            StartPractice(parts.Themes, parts.Root);
+        }
+    }
+
+    // While no window is open. If the practice school cannot be made, the app says why and starts again.
+    private async Task<bool> GetPracticeReadyAsync(Func<Task<Result>> get)
+    {
+        var wait = WaitWindow("Getting the practice school ready. Please wait.");
+        wait.Show();
+        var ready = await get();
+        wait.Close();
+
+        if (ready.IsSuccess)
+        {
+            return true;
+        }
+
+        new NoticeWindow(ready.Error!.Message, "Close").ShowDialog();
+        _startAgain = true;
+        EndFromLogin();
+        return false;
+    }
+
     // The app starts again, in the school's own data.
     private void LeavePractice()
     {
@@ -292,20 +334,11 @@ public partial class App : System.Windows.Application
         }
 
         CloseForSwitch();
-        var wait = WaitWindow("Getting the practice school ready. Please wait.");
-        wait.Show();
-        var reset = await _practice!.ResetAsync();
-        wait.Close();
 
-        if (reset.IsSuccess)
+        if (await GetPracticeReadyAsync(_practice!.ResetAsync))
         {
             StartPractice(parts.Themes, parts.Root);
-            return;
         }
-
-        new NoticeWindow(reset.Error!.Message, "Close").ShowDialog();
-        _startAgain = true;
-        EndFromLogin();
     }
 
     private void CloseForSwitch()
@@ -420,6 +453,11 @@ public partial class App : System.Windows.Application
         if (home is not null)
         {
             home.Asked += (_, what) => OpenFromHome(what, home.AskedDay);
+
+            if (!InPractice)
+            {
+                home.OfferPractice();
+            }
         }
 
         return home;
@@ -429,6 +467,12 @@ public partial class App : System.Windows.Application
     {
         if (_window is not { } window)
         {
+            return;
+        }
+
+        if (what == HomeAsk.Practice)
+        {
+            PracticeFromHome();
             return;
         }
 
@@ -604,6 +648,7 @@ public partial class App : System.Windows.Application
         _someoneLoggedIn |= !InPractice;
 
         var user = session.User;
+        _shownWith = parts;
         var window = new ShellWindow(new ShellServices(
             user, parts.Themes, InPractice ? _practiceData! : _data!, InPractice ? null : _backups,
             error => _log?.Problem(error))
