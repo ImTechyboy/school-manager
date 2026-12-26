@@ -862,7 +862,8 @@ public partial class App : System.Windows.Application
         var page = new StudentsPage(
             new StudentParts(
                 students, students, students, new ChargeRepository(database, clock),
-                new DiscountRepository(database, clock), new PrincipalApproval(_login!), new PhotoShrinker(),
+                new DiscountRepository(database, clock), new LateFineRepository(database, clock),
+                new PrincipalApproval(_login!), new PhotoShrinker(),
                 students, new StudentTemplate(), students, clock)
             {
                 Reports = ReportsFor(database, clock),

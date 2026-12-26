@@ -66,6 +66,9 @@ public sealed record StudentFeeLine(
     long Id, string FeeType, string Period, DateOnly DueOn, Money Net, Money Discount, Money Paid,
     string? CancelReason, bool EndsWithLeaving, DateOnly? PlannedOn = null)
 {
+    /// <summary>The late fine of <see cref="DueOn"/> (RULE-25), which can be removed while it is unpaid.</summary>
+    public bool IsLateFine { get; init; }
+
     public Money Unpaid => CancelReason is null ? Net - Paid : Money.Zero;
 
     public FeeStatus StatusOn(DateOnly today) =>
@@ -99,7 +102,15 @@ public sealed record StudentOptOut(long FeeTypeId, string FeeType, string Reason
 public sealed record StudentMoney(
     IReadOnlyList<StudentFeeLine> Fees, IReadOnlyList<StudentReceipt> Receipts,
     IReadOnlyList<StudentDiscount> Discounts, IReadOnlyList<StudentOptOut> OptOuts,
-    IReadOnlyList<FeeChoice> CanOptOut);
+    IReadOnlyList<FeeChoice> CanOptOut)
+{
+    public PreviousDues Previous { get; init; } = new(Money.Zero, false);
+}
+
+/// <summary>The one amount from before the school's fees start (RULE-26).</summary>
+/// <param name="Amount">What was entered. Zero for none.</param>
+/// <param name="IsPaidTowards">Once money is paid towards it, it cannot be changed.</param>
+public sealed record PreviousDues(Money Amount, bool IsPaidTowards);
 
 /// <summary>One change, in plain words.</summary>
 /// <param name="Details">Each value that changed, such as "Name: Ravi → Ravi Kumar".</param>

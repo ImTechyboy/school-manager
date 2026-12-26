@@ -41,6 +41,7 @@ internal static partial class StudentsCheck
         problems.AddRange(Moves(themes, folder));
         problems.AddRange(OptOuts(themes));
         problems.AddRange(Discounts(themes, folder));
+        problems.AddRange(PreviousDuesAndFines(themes));
         problems.AddRange(Documents(themes, folder));
         problems.AddRange(Admissions(themes, folder));
         problems.AddRange(CollectFees(themes, folder));
@@ -586,6 +587,85 @@ internal static partial class StudentsCheck
         window.Close();
     }
 
+    // DEC-102: the principal enters previous dues, and a fine above the limit needs the principal.
+    private static IEnumerable<string> PreviousDuesAndFines(ThemeService themes)
+    {
+        var school = new School();
+        var (window, page) = Open(themes, school, Role.Principal);
+        OpenProfile(page, "Asha Rao");
+        Choose(page, "Fees");
+        ShellCheck.Click(Named<Button>(page, "EditPreviousDues"));
+        Until(() => Side(page).IsOpen);
+        Settle(window);
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Settle(window);
+
+        if (!SettingsCheck.Words(page).Contains(IndianFormat.WholeRupeesMessage))
+        {
+            yield return "Previous dues with no amount are saved";
+        }
+
+        Named<MoneyBox>(page, "PreviousAmount").Text = "3000";
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Until(() => SettingsCheck.Words(page).Contains("The previous dues were saved."));
+        Settle(window);
+
+        if (school.PreviousAmount != Domain.Amounts.Money.FromRupees(3000)
+            || !SettingsCheck.Words(page).Contains("₹3,000 from before the school's fees started."))
+        {
+            yield return "Previous dues are not saved and shown on the Fees tab";
+        }
+
+        window.Close();
+
+        school = new School { HasFine = true };
+        (window, page) = Open(themes, school, Role.Accountant);
+        OpenProfile(page, "Asha Rao");
+        Choose(page, "Fees");
+
+        if (GalleryCheck.Elements(page).OfType<Button>().Any(button => button.Name == "EditPreviousDues"))
+        {
+            yield return "The accountant can edit previous dues";
+        }
+
+        var approve = false;
+        var asked = 0;
+        page.Profile!.AskPrincipal = () =>
+        {
+            asked++;
+            return approve ? new Approval(new CurrentUser(1, "Head", Role.Principal), "Flood") : null;
+        };
+        ShellCheck.Click(Named<Button>(page, "RemoveFine"));
+        Until(() => Side(page).IsOpen);
+        Settle(window);
+        Named<MoneyBox>(page, "FineAmount").Text = "200";
+        Named<TextBox>(page, "FineReason").Text = "Was ill";
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Settle(window);
+
+        if (asked != 1 || !Side(page).IsOpen || school.Removed.Amount != Domain.Amounts.Money.Zero
+            || !SettingsCheck.Words(page).Contains(LimitUse.NeedsPrincipal))
+        {
+            yield return "A fine above the limit is removed without the principal";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"remove fine: {problem}";
+        }
+
+        approve = true;
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Until(() => SettingsCheck.Words(page).Contains("₹200 of the late fine was removed."));
+
+        if (school.Removed != (Domain.Amounts.Money.FromRupees(200), true) || Side(page).IsOpen)
+        {
+            yield return "A fine above the limit is not removed after the principal approves";
+        }
+
+        window.Close();
+    }
+
     // DEC-67: the drawer of UI-19 on the Fees tab, and End and Cancel beside each discount.
     private static IEnumerable<string> Discounts(ThemeService themes, string folder)
     {
@@ -776,7 +856,7 @@ internal static partial class StudentsCheck
     private static CurrentUser User(Role role) => new(2, "Test user", role);
 
     private static StudentParts Parts(School school) => new(
-        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school, school, school, school)
+        school, school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school, school, school, school)
     {
         Reports = new Books(school).Parts,
     };
@@ -880,7 +960,7 @@ internal static partial class StudentsCheck
     }
 
     /// <summary>The students in memory. It stands in for the data, which the Gallery does not use.</summary>
-    private sealed partial class School : IStudentQueries, IStudentStore, IStudentMoves, IChargeStore, IDiscountStore, IClock
+    private sealed partial class School : IStudentQueries, IStudentStore, IStudentMoves, IChargeStore, IDiscountStore, ILateFineStore, IClock
     {
         public static readonly byte[] Picture = Draw();
 
@@ -1039,7 +1119,30 @@ internal static partial class StudentsCheck
 
         public Result<FeesMade> Create(long? studentId, CurrentUser user) => throw new NotSupportedException();
 
-        public Result SavePreviousDues(long studentId, Money amount, CurrentUser user) => throw new NotSupportedException();
+        public Result SavePreviousDues(long studentId, Money amount, CurrentUser user)
+        {
+            PreviousAmount = amount;
+            return Result.Success();
+        }
+
+        public Money PreviousAmount { get; private set; }
+
+        /// <summary>Gives the student one unpaid late fine of ₹300.</summary>
+        public bool HasFine { get; set; }
+
+        public (Money Amount, bool Approved) Removed { get; private set; }
+
+        public Result Remove(
+            long studentId, DateOnly dueOn, Money amount, string reason, Approval? approval, CurrentUser user)
+        {
+            if (user.Role != Role.Principal && approval is null && amount > Rupees(100))
+            {
+                return Result.Failure(new AppError(AppErrorKind.Permission, LimitUse.NeedsPrincipal));
+            }
+
+            Removed = (amount, approval is not null);
+            return Result.Success();
+        }
 
         private static StudentOptOut Computer => new(2, "Computer", "Has one at home", Moment(8), "Asha Principal");
 
@@ -1050,7 +1153,23 @@ internal static partial class StudentsCheck
             new(Moment(4), "Sunita Clerk", "Student admitted", null, ["Name: Asha Rao", "Date of birth: 1 May 2016"]),
         ];
 
-        private StudentMoney Money() => new(
+        private StudentMoney Money()
+        {
+            var money = Fees();
+
+            if (HasFine)
+            {
+                var due = new DateOnly(2026, 11, 10);
+                money = money with
+                {
+                    Fees = [.. money.Fees, new StudentFeeLine(0, "Late fine", "Due 10 Nov 2026", due, Rupees(300 - (long)(Removed.Amount.Paise / 100)), Rupees(0), Rupees(0), null, false) { IsLateFine = true }],
+                };
+            }
+
+            return money with { Previous = new PreviousDues(PreviousAmount, false) };
+        }
+
+        private StudentMoney Fees() => new(
             Enumerable.Range(0, 12).Select(month =>
             {
                 var due = new DateOnly(2026, 4, 10).AddMonths(month);
