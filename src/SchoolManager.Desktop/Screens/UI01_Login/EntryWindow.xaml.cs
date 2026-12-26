@@ -34,10 +34,10 @@ public partial class EntryWindow : Window
     /// <summary>What is on the card.</summary>
     public object? View => Card.Content;
 
-    /// <param name="print">Prints the new reset code. True if it was sent to a printer.</param>
+    /// <param name="print">Prints the new reset code, with the school and the username that reset. True if it was sent to a printer.</param>
     /// <param name="startAgain">Removes the unfinished school. Null if that may not be offered.</param>
     public static EntryWindow ForLogin(
-        LoginService login, RecoveryCodeService codes, Func<string, string, bool> print, Func<Task<Result>>? startAgain = null)
+        LoginService login, RecoveryCodeService codes, Func<string, string, string, bool> print, Func<Task<Result>>? startAgain = null)
     {
         var window = new EntryWindow { _startAgain = startAgain };
         var school = login.SchoolName();
@@ -77,7 +77,7 @@ public partial class EntryWindow : Window
         }
     }
 
-    private void ShowLogin(LoginService login, RecoveryCodeService codes, Func<string, string, bool> print)
+    private void ShowLogin(LoginService login, RecoveryCodeService codes, Func<string, string, string, bool> print)
     {
         var view = new LoginView(login) { OffersStartAgain = _startAgain is not null };
         view.StartAgainAsked += async (_, _) => await StartAgainAsync(view);
@@ -95,7 +95,8 @@ public partial class EntryWindow : Window
         };
         view.ForgotAsked += (_, username) =>
         {
-            var forgot = new ForgotView(codes, username, code => print(Heading.Text, code));
+            ForgotView? forgot = null;
+            forgot = new ForgotView(codes, username, code => print(Heading.Text, forgot!.ResetUsername, code));
             forgot.Left += (_, _) =>
             {
                 if (forgot.MayLeave

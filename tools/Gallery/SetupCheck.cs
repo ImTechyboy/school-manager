@@ -435,7 +435,7 @@ internal static class SetupCheck
         var problems = new List<string>();
         var parts = pc.UntilSafety();
         var codes = new RecoveryCodeService(parts.Settings.Work, parts.Settings.Clock);
-        var plain = EntryWindow.ForLogin(parts.Login, codes, (_, _) => true);
+        var plain = EntryWindow.ForLogin(parts.Login, codes, (_, _, _) => true);
         LoginCheck.Show(plain);
 
         if (((LoginView)plain.View!).OffersStartAgain)
@@ -444,7 +444,7 @@ internal static class SetupCheck
         }
 
         plain.Close();
-        var window = EntryWindow.ForLogin(parts.Login, codes, (_, _) => true, new StartSetupAgainAction(pc.Data).RunAsync);
+        var window = EntryWindow.ForLogin(parts.Login, codes, (_, _, _) => true, new StartSetupAgainAction(pc.Data).RunAsync);
         LoginCheck.Show(window);
         var view = (LoginView)window.View!;
         window.UpdateLayout();

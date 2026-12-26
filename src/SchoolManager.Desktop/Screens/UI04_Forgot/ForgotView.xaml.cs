@@ -29,6 +29,9 @@ public partial class ForgotView : UserControl
 
     public event EventHandler? Left;
 
+    /// <summary>The principal whose password was just reset. It goes on the sheet, since a school may have two.</summary>
+    public string ResetUsername { get; private set; } = string.Empty;
+
     /// <summary>False while a new code is on the screen and has not been printed.</summary>
     public bool MayLeave { get; private set; } = true;
 
@@ -58,6 +61,7 @@ public partial class ForgotView : UserControl
         }
 
         MayLeave = false;
+        ResetUsername = username.Trim();
         NewCode.Text = result.Value;
         Password.Clear();
         Asking.Visibility = Visibility.Collapsed;
