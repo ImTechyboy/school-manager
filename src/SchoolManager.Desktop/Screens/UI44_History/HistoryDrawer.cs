@@ -25,19 +25,25 @@ public sealed class HistoryDrawer : Grid
         ArgumentNullException.ThrowIfNull(line);
 
         // There is nothing to type here. The keyboard goes to the text, so that the arrow keys scroll it.
-        var text = new StackPanel { Focusable = true, Name = "Details" };
+        var text = new StackPanel { Focusable = true, Name = "Details", Margin = new Thickness(3) };
         text.SetResourceReference(FocusVisualStyleProperty, "FocusOutline");
         AutomationProperties.SetName(text, line.What);
+        text.RequestBringIntoView += (_, e) => e.Handled = ReferenceEquals(e.TargetObject, text);
+
+        // The focus outline is drawn 3 outside the outer panel. The margin above keeps room for it, and taking the
+        // focus must not scroll that room away. The words stand a little inside the outline.
+        var words = new StackPanel { Margin = new Thickness(6, 2, 6, 0) };
+        text.Children.Add(words);
         FormParts.Facts(
-            text, ("When", FormParts.Moment(line.At)), ("User", line.User), ("About", line.About), ("Reason", line.Reason));
+            words, ("When", FormParts.Moment(line.At)), ("User", line.User), ("About", line.About), ("Reason", line.Reason));
 
         if (line.IsHidden)
         {
-            text.Children.Add(FormParts.Text(OnlyPrincipal));
+            words.Children.Add(FormParts.Text(OnlyPrincipal));
         }
         else
         {
-            text.Children.Add(line.Values.Count == 0 ? FormParts.Text(NoValues, "Label") : Table(line.Values));
+            words.Children.Add(line.Values.Count == 0 ? FormParts.Text(NoValues, "Label") : Table(line.Values));
         }
 
         var page = new StackPanel();
