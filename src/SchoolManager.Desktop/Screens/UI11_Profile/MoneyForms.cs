@@ -16,6 +16,7 @@ public sealed class PreviousDuesForm : StudentForm
     private readonly StudentParts _parts;
     private readonly CurrentUser _user;
     private readonly long _studentId;
+    private readonly Money _shown;
     private readonly MoneyBox _amount = AmountBox("PreviousAmount");
 
     public PreviousDuesForm(StudentParts parts, CurrentUser user, StudentProfile student)
@@ -25,8 +26,8 @@ public sealed class PreviousDuesForm : StudentForm
         _parts = parts;
         _user = user;
         _studentId = student.Id;
-        var now = student.Money!.Previous.Amount;
-        _amount.Amount = now == Money.Zero ? null : now;
+        _shown = student.Money!.Previous.Amount;
+        _amount.Amount = _shown == Money.Zero ? null : _shown;
         Fields.Children.Add(FormParts.Text(
             "Everything still owed from before the school's fees started, as one amount. Enter 0 to remove it.", below: 12));
         Add("Amount", _amount, () => _amount.Check() && _amount.Amount is not null ? null : IndianFormat.WholeRupeesMessage);
@@ -36,7 +37,7 @@ public sealed class PreviousDuesForm : StudentForm
     public override string DoneText => "The previous dues were saved.";
 
     public override Task<Result> SaveAsync() =>
-        new PreviousDuesAction(_parts.Charges).RunAsync(_user, _studentId, _amount.Amount!.Value);
+        new PreviousDuesAction(_parts.Charges).RunAsync(_user, _studentId, _amount.Amount!.Value, _shown);
 
     public override bool MeansOld(string message) =>
         message == PreviousDuesAction.AlreadyPaid || base.MeansOld(message);
@@ -64,6 +65,8 @@ public sealed class RemoveFineForm : StudentForm
     private readonly FieldLabel _amountField;
     private readonly FieldLabel _reasonField;
 
+    public const string StillGrows = "The fee is still unpaid, so the fine starts to grow again tomorrow.";
+
     /// <param name="askPrincipal">Shows the principal's approval box, for a fine above the limit.</param>
     public RemoveFineForm(
         StudentParts parts, CurrentUser user, StudentProfile student, StudentFeeLine fine, Func<Approval?> askPrincipal)
@@ -79,6 +82,12 @@ public sealed class RemoveFineForm : StudentForm
         _reason.Name = "FineReason";
         Fields.Children.Add(FormParts.Text(
             $"Late fine due on {IndianFormat.Date(fine.DueOn)}: {IndianFormat.Rupees(fine.Unpaid)} unpaid.", below: 12));
+
+        // RULE-25: removing it does not stop it, and the principal would think the app is wrong (BUG-230).
+        if (fine.GrowsTomorrow)
+        {
+            Fields.Children.Add(FormParts.Text(StillGrows, "Label", 12));
+        }
         _amountField = Add(
             "Amount to remove", _amount,
             () => _amount.Check() && _amount.Amount > Money.Zero ? null : RemoveFineAction.NoAmount);

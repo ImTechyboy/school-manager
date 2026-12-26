@@ -112,9 +112,12 @@ public abstract class FeeTests : IDisposable
         return made.Value;
     }
 
+    private protected Money DuesNow(long student) => new(Number(
+        $"SELECT ifnull(sum(gross_paise), 0) FROM charge WHERE student_id = {student} AND source = 'PREVIOUS_DUES' AND cancelled_at IS NULL;"));
+
     private protected async Task Dues(long student, long rupees)
     {
-        var saved = await new PreviousDuesAction(_charges).RunAsync(Principal, student, Money.FromRupees(rupees));
+        var saved = await new PreviousDuesAction(_charges).RunAsync(Principal, student, Money.FromRupees(rupees), DuesNow(student));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 
