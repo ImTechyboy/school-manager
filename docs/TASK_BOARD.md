@@ -10,8 +10,8 @@
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
 | Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 176 | TASK-051 is passed |
-| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070, and TASK-080 | 20 | 39 | TASK-070 is passed (TASK-080 does not hold up the gate) |
-| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
+| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
+| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 | 10 | 18 | TASK-079 is passed (TASK-080 does not hold up the gate) |
 
 A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed.
 
@@ -129,7 +129,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
-| TASK-080 | Licence maker window | 2 | P2 | Stage 1 code merged (DEC-110) | To do |
+| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -2339,7 +2339,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 ### TASK-080 — Licence maker window
 
-- **Phase / Milestone & Priority:** Stage 2, P2. It can start now, with the other Stage 2 work (DEC-110). It is **not** in the Depends On of TASK-070 and never holds up Stage 1 or Stage 2 (DEC-105).
+- **Phase / Milestone & Priority:** Stage 3, P2 (DEC-111). It is a separate tool and holds up no gate (DEC-105).
 - **Depends On:** Stage 1 code merged (DEC-110)
 - **Objective:** Let the Product Owner make licence keys by double-clicking a small window, without the command line.
 - **Spec References:** DEC-35, DEC-105, RULE-16, TASK-019, ARCHITECTURE.md section 7
