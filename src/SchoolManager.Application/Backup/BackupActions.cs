@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.Backup;
 
@@ -124,7 +125,8 @@ public sealed class ChooseBackupFolderAction(IUnitOfWorkFactory work) : IAction
     public async Task<Result> RunAsync(CurrentUser user, string folder)
     {
         // Marked A in BUSINESS_RULES.md section 12, so an admin may change it too.
-        var allowed = RolePermissions.Check<ChooseBackupFolderAction>(user);
+        // Without a key this one setting can still be changed, so that backing up always works (DEC-91).
+        var allowed = RolePermissions.Check(user, Permission, LicenceUse.BackUp);
 
         if (!allowed.IsSuccess)
         {

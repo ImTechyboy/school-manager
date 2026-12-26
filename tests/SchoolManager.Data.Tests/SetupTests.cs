@@ -248,7 +248,7 @@ public sealed class SetupTests : IDisposable
             Assert.Equal(message, (await Licence(school, key)).Error!.Message);
         }
 
-        // The app itself has no public key yet, so no key works.
+        // The app's own public key refuses a key made by this test's pair.
         Assert.False((await new StartSchoolAction(_data).RunAsync(School, Key())).IsSuccess);
         Assert.Empty(Directory.GetFileSystemEntries(_root));
         Assert.True(_data.IsNewPc());

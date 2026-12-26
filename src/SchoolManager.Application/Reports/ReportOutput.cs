@@ -2,6 +2,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.Reports;
 
@@ -72,7 +73,7 @@ public sealed class ReportOutput(IReportPaper paper, IPcSettings pc)
     {
         ArgumentNullException.ThrowIfNull(table);
 
-        return FeeSetupAccess.IfAllowedAsync(user, table.Needed, () => Result.Success(PagePrinters.Of(paper.Printers(), pc)));
+        return FeeSetupAccess.IfAllowedAsync(user, table.Needed, () => Result.Success(PagePrinters.Of(paper.Printers(), pc)), LicenceUse.Export);
     }
 
     public Task<Result<TestPrint>> PrintAsync(CurrentUser user, ReportTable table, string? printer)
@@ -82,7 +83,7 @@ public sealed class ReportOutput(IReportPaper paper, IPcSettings pc)
         return FeeSetupAccess.IfAllowedAsync(user, table.Needed, () =>
             !FitsPaper(table) ? FeeSetupAccess.Wrong<TestPrint>(TooMany)
             : string.IsNullOrWhiteSpace(printer) ? FeeSetupAccess.Wrong<TestPrint>(NoPrinter)
-            : Result.Success(paper.Print(table, printer)));
+            : Result.Success(paper.Print(table, printer)), LicenceUse.Export);
     }
 
     public async Task<Result> SavePdfAsync(CurrentUser user, ReportTable table, string path)
@@ -90,14 +91,14 @@ public sealed class ReportOutput(IReportPaper paper, IPcSettings pc)
         ArgumentNullException.ThrowIfNull(table);
 
         return await FeeSetupAccess.IfAllowedAsync(user, table.Needed, () =>
-            FitsPaper(table) ? FeeSetupAccess.Done(paper.SavePdf(table, path)) : FeeSetupAccess.Wrong<bool>(TooMany));
+            FitsPaper(table) ? FeeSetupAccess.Done(paper.SavePdf(table, path)) : FeeSetupAccess.Wrong<bool>(TooMany), LicenceUse.Export);
     }
 
     public async Task<Result> SaveExcelAsync(CurrentUser user, ReportTable table, string path)
     {
         ArgumentNullException.ThrowIfNull(table);
 
-        return await FeeSetupAccess.IfAllowedAsync(user, table.Needed, () => FeeSetupAccess.Done(paper.SaveExcel(table, path)));
+        return await FeeSetupAccess.IfAllowedAsync(user, table.Needed, () => FeeSetupAccess.Done(paper.SaveExcel(table, path)), LicenceUse.Export);
     }
 }
 

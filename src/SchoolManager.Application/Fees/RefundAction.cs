@@ -59,7 +59,9 @@ public static class RefundRules
     /// <param name="left">What was not given back yet.</param>
     public static string? Refusal(CurrentUser user, ReceiptStatus status, Money left) => status switch
     {
-        _ when !RolePermissions.Check(user, RefundAction.Permission).IsSuccess => OnlyPrincipal,
+        _ when RolePermissions.For(user.Role, RefundAction.Permission) == Grant.No => OnlyPrincipal,
+        // A principal without a licence key is told that, and not that only the principal may.
+        _ when RolePermissions.Check(user, RefundAction.Permission) is { IsSuccess: false } refused => refused.Error!.Message,
         ReceiptStatus.Cancelled => IsCancelled,
         ReceiptStatus.Bounced => HasBounced,
         ReceiptStatus.Pending => IsPending,

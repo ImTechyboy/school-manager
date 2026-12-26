@@ -163,6 +163,12 @@ public sealed class AddUserAction(IUnitOfWorkFactory data) : IAction
     public async Task<Result<string>> RunAsync(CurrentUser user, UserDetails details)
     {
         ArgumentNullException.ThrowIfNull(details);
+        var allowed = RolePermissions.Check(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return Result.Failure<string>(allowed.Error!);
+        }
 
         if (!UserRules.MayManage(user, Permission, details.Role))
         {

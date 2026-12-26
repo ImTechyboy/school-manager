@@ -46,6 +46,45 @@ public sealed class ReportTests : FeeTests
         Assert.Equal(AppErrorKind.Permission, (await _reports.StartAsync(teacher)).Error!.Kind);
     }
 
+    // RULE-16 (BUG-178, BUG-180, BUG-182): what is saved can be seen without a key.
+    [Fact]
+    public async Task What_is_saved_can_be_seen_without_a_key()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        var receipt = await Collect(student, 300);
+        var bad = new List<string>();
+
+        foreach (var user in new[] { Head, Accountant })
+        {
+            var without = user with { Licence = new LicenceGate(() => false) };
+
+            foreach (var kind in Enum.GetValues<ReportKind>())
+            {
+                var request = new ReportRequest(kind, Day("2026-04-10"));
+
+                if ((await _reports.MakeAsync(user, request)).IsSuccess != (await _reports.MakeAsync(without, request)).IsSuccess)
+                {
+                    bad.Add($"{user.Role}: report {kind}");
+                }
+            }
+
+            if (!(await new ReadDiscountsAction(new DiscountRepository(_pc.Database, _clock)).RunAsync(without, student)).IsSuccess)
+            {
+                bad.Add($"{user.Role}: the discounts of a student");
+            }
+
+            var read = (await new ReadReceiptAction(_receipts).RunAsync(without, receipt.Id)).Value;
+
+            if (user.Role == Role.Principal && read.RefundRefusal != RolePermissions.NeedsLicence)
+            {
+                bad.Add($"{user.Role}: the words beside Refund");
+            }
+        }
+
+        Assert.Empty(bad);
+    }
+
     // RULE-04: a pending cheque stands apart from the money received.
     [Fact]
     public async Task One_day_shows_its_receipts_and_the_money_by_way_of_paying()
@@ -167,6 +206,10 @@ public sealed class ReportTests : FeeTests
         await Discount(Accountant, discounts, 5, "2026-07-01", "2026-07-31");
 
         var day = await _reports.MakeAsync(Head, new ReportRequest(ReportKind.Discounts, Day("2026-05-20")));
+        // Without a licence key too, as it only shows what is saved (RULE-16).
+        var noKey = Head with { Licence = new LicenceGate(() => false) };
+        var shown = await _reports.MakeAsync(noKey, new ReportRequest(ReportKind.Discounts, Day("2026-05-20")));
+        Assert.True(shown.IsSuccess, shown.Error?.Message);
         var both = await _reports.MakeAsync(Head, new ReportRequest(ReportKind.Discounts, Period("2026-05-20", "2026-05-21")));
 
         Assert.Equal(
