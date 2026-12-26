@@ -70,12 +70,15 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                     """)
                 .ToList();
 
+            var day = plan.AdmissionDate ?? clock.Today;
+            var startLater = unit.Settings.Get(Settings.FeesStartDate) is { } start && day < start ? start : (DateOnly?)null;
+
             if (plan.ClassSectionId is not { } section)
             {
-                return Result.Success(new AdmissionPreview(NextAdmissionNo(unit), [], false, without));
+                return Result.Success(
+                    new AdmissionPreview(NextAdmissionNo(unit), [], false, without) { FeesStartLater = startLater });
             }
 
-            var day = plan.AdmissionDate ?? clock.Today;
             var admitted = Admit(
                 unit,
                 new Admission(
@@ -109,7 +112,8 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                 """,
                 new { section }) > 0;
 
-            return Result.Success(new AdmissionPreview(admitted.Value.AdmissionNo!, fees, hasPlan, without));
+            return Result.Success(
+                new AdmissionPreview(admitted.Value.AdmissionNo!, fees, hasPlan, without) { FeesStartLater = startLater });
         });
     }
 

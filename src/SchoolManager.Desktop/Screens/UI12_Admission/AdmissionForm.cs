@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -44,6 +45,7 @@ public sealed class AdmissionForm : StudentForm
     private readonly WrapPanel _subjectList = new();
     private readonly StackPanel _siblings = new() { Name = "Siblings" };
     private readonly StackPanel _fees = new() { Name = "Fees" };
+    private readonly TextBlock _feesStart = Named("FeesStart", FormParts.Text(string.Empty, "Label", 12));
     private readonly FieldLabel _bornField;
     private readonly FieldLabel _srnField;
     private readonly FieldLabel _admittedField;
@@ -119,6 +121,8 @@ public sealed class AdmissionForm : StudentForm
         money.Children.Add(_siblings);
         money.Children.Add(_fees);
         AddCard("Fees for this year", money);
+        _feesStart.Visibility = Visibility.Collapsed;
+        Fields.Children.Add(_feesStart);
 
         _class.ItemsSource = _choices.DistinctBy(one => one.ClassId).Select(one => new Pick<long>(one.ClassId, one.ClassName)).ToList();
         _section.IsEnabled = false;
@@ -192,6 +196,16 @@ public sealed class AdmissionForm : StudentForm
                 ? $"Not in this list, because they have no section yet: {string.Join(", ", shown.ClassesWithoutSection)}. The principal or an admin adds sections in Settings."
                 : string.Empty;
         _noSection.Visibility = _noSection.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowFeesStart(shown.FeesStartLater);
+    }
+
+    /// <summary>Why the fees begin later than the admission (DEC-101), or nothing.</summary>
+    internal void ShowFeesStart(DateOnly? month)
+    {
+        _feesStart.Text = month is { } start
+            ? $"Fees start from {start.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}, the month this school began using the program. Anything owed before that is entered as previous dues."
+            : string.Empty;
+        _feesStart.Visibility = month is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal void ShowFees(UIElement content)
