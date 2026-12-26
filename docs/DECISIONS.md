@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-90
+**Last updated:** 26 December 2026, with DEC-93
 
 ## Confirmed answers: Batch 1
 
@@ -991,6 +991,33 @@ Decided by the Senior Developer, 26 December 2026, answering the Coder of PR 60 
 
 - **Password reset without a valid licence key works.** RULE-16 lets logging in work without a key. A user who forgot the password cannot log in without a reset, so the reset is part of logging in. The reset code is still needed, and it is still a single-use code. This is a reading of RULE-16, not a new rule, and RULE-16 does not change.
 - **BUG-197 (P2, PR 55)** is fixed in the code. The regression check is one more Linux step in `ci.yml` that runs only the sample school tests with `TZ=America/Los_Angeles`, because a test cannot change the PC's time zone. The Planner adds it after PR 55 is merged, and it is skipped on branches without that test file.
+- There are still 256 tests.
+
+### DEC-91: What works without a licence key (PR 60)
+Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR 60. RULE-16 and DEC-90 do not change.
+
+- **A new Recovery Key** works without a key. It keeps backups usable, and it saves no school record.
+- **Choosing the backup folder** works without a key. RULE-16 says backing up always works, and a school whose old folder is gone could not back up otherwise. Only the backup folder setting is allowed. Every other setting is still refused.
+- **Resetting another user's password** is refused without a key. It changes who can use the school's data. The user who forgot their own password still resets it with the code (DEC-90).
+- **Printing a saved receipt or refund voucher again** works without a key (BUG-158). It saves nothing.
+- **BUG-154 (P1), BUG-156 (P2), BUG-158 (P2) and BUG-160 (P2)** are fixed in PR 60, with the QA Tester's tests: every action is run once without a key and the database must not change. **BUG-162 (P3)** is fixed there too, with a read that failed not being kept.
+- There are still 256 tests.
+
+### DEC-92: The daily book (PR 58)
+Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR 58.
+
+- **Expense dates (BUG-174):** an expense date can be no earlier than the start of the previous financial year, and the day box stops at the year 2000. No rule sets this. It keeps a mistyped year out of the records.
+- **Opening cash after a day that was never counted,** and **what the UPI, card and bank totals include,** change RULE-30 and how the school's money is shown. They wait for the Product Owner (Issues 63 and 64). PR 58 follows RULE-30 as it is written. Only TASK-039 follows the answer to the first.
+- **BUG-170** must be fixed before TASK-039 is Done, and the code of PR 58 already refuses to cancel a cash entry after the day is counted.
+- There are still 256 tests.
+
+### DEC-93: Reports, part 1 merged
+Decided by the Senior Developer, 26 December 2026, after the reviews of PR 54.
+
+- **TASK-045 part 1 is merged** (PR 54, QA PASS on 6bf83f3). TASK-045 is Done only after part 2. **BUG-146 (P2),** the keyboard lost after a save, is fixed in `KeyboardPlace.Return`. BUG-191 and BUG-193 are fixed too.
+- The 9 choices of PR 54 are accepted. The discounts and removed fines report is for the principal only, because it is about the staff.
+- **Unpaid fees says when a student left.** The report shows a "Left on" column with the leaving date, on the screen, in Print and in Excel, for the same reason as the phone list in DEC-82. The reminder slip does not say it. This goes in TASK-045 part 2.
+- **BUG-148, BUG-150 and BUG-152 (all P3)** go in TASK-045 part 2, before the stage gate. They may be fixed earlier in a small pull request.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
