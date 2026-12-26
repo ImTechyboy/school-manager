@@ -85,19 +85,25 @@ public sealed class LicenceTests : IDisposable
         Assert.False(LicenceKey.IsValid(LicenceKey.Create(School, other), School, PublicKey));
     }
 
+    // The Product Owner's test pair (DEC-35). It works only for this made-up name.
+    private const string TestSchool = "School Manager Test School";
+
+    private const string TestKey =
+        "AVNjaG9vbCBNYW5hZ2VyIFRlc3QgU2Nob29s.P5isBZtsj4En5-8gvGelfgUgeR9mk9jZJ1OEz5bfD8o5myDcXSK3dzMhem7js105kbx2k6-jZS4bvTHTDE4whw";
+
+    // TEST-212
     [Fact]
-    public void The_app_refuses_every_key_until_the_public_key_is_put_in()
+    public void The_apps_public_key_accepts_the_test_key_for_the_test_school_only()
     {
-        if (LicenceKey.AppPublicKey.Length == 0)
-        {
-            Assert.False(LicenceKey.IsValid(LicenceKey.Create(School, _signer), School));
-        }
-        else
-        {
-            using var appKey = ECDsa.Create();
-            appKey.ImportSubjectPublicKeyInfo(Convert.FromBase64String(LicenceKey.AppPublicKey), out _);
-            Assert.Equal(256, appKey.KeySize);
-        }
+        using var appKey = ECDsa.Create();
+        appKey.ImportSubjectPublicKeyInfo(Convert.FromBase64String(LicenceKey.AppPublicKey), out _);
+
+        Assert.Equal(256, appKey.KeySize);
+        Assert.True(LicenceKey.IsValid(TestKey, TestSchool));
+        Assert.True(LicenceKey.IsValid(TestKey, "  school manager TEST school "));
+        Assert.False(LicenceKey.IsValid(TestKey, School));
+        Assert.False(LicenceKey.IsValid(TestKey, ""));
+        Assert.False(LicenceKey.IsValid(LicenceKey.Create(TestSchool, _signer), TestSchool));
     }
 
     [Theory]

@@ -13,7 +13,8 @@ public sealed record Session(CurrentUser User, string Username, bool MustChooseS
 /// Logging in, and the rules for wrong tries (RULE-07 and RULE-40). Keep one for as long as the app
 /// runs, so that a wait also holds if the PC's clock is moved forward. It never logs what was typed.
 /// </summary>
-public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProvider? timer = null) : IPasswordCheck
+public sealed class LoginService(
+    IUnitOfWorkFactory data, IClock clock, TimeProvider? timer = null, LicenceGate? licence = null) : IPasswordCheck
 {
     public const string WrongLogin = PrincipalApproval.WrongLogin;
     public const string EnterPassword = "Please enter your password.";
@@ -283,7 +284,7 @@ public sealed class LoginService(IUnitOfWorkFactory data, IClock clock, TimeProv
         return $"Too many tries. Wait {minutes} {(minutes == 1 ? "minute" : "minutes")}.";
     }
 
-    private static CurrentUser Current(UserAccount account) => new(account.Id, account.DisplayName, account.Role);
+    private CurrentUser Current(UserAccount account) => new(account.Id, account.DisplayName, account.Role) { Licence = licence };
 
     private static Result<T> Refuse<T>(AppErrorKind kind, string message) =>
         Result.Failure<T>(new AppError(kind, message));

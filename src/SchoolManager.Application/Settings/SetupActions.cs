@@ -168,7 +168,8 @@ public sealed class SaveLicenceAction(ILicenceStore store, string publicKey = Li
 
     public async Task<Result> RunAsync(CurrentUser user, string schoolName, string licenceKey)
     {
-        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.Principal);
+        // Entering a key is what a school without one must still be able to do (RULE-16).
+        var allowed = SettingsAccess.Check(user, Permission, SettingOwner.Principal, LicenceUse.EnterLicenceKey);
 
         if (!allowed.IsSuccess)
         {
@@ -177,9 +178,15 @@ public sealed class SaveLicenceAction(ILicenceStore store, string publicKey = Li
 
         var name = TextCleaner.Clean(schoolName);
 
-        return Problem(name, licenceKey, publicKey) is { } problem
-            ? Result.Failure(problem)
-            : await Task.Run(() => store.SaveLicence(name, Plain(licenceKey), user));
+        if (Problem(name, licenceKey, publicKey) is { } problem)
+        {
+            return Result.Failure(problem);
+        }
+
+        var saved = await Task.Run(() => store.SaveLicence(name, Plain(licenceKey), user));
+        user.Licence?.Reset();
+
+        return saved;
     }
 
     internal static AppError? Problem(string name, string? key, string publicKey)

@@ -153,7 +153,7 @@ public partial class App : System.Windows.Application
         }
 
         var units = new UnitOfWorkFactory(_data.Database!, clock);
-        _login ??= new LoginService(units, clock);
+        LoginFor(_data!.Database!, units, clock);
         var codes = new RecoveryCodeService(units, clock);
         var services = new Parts(themes, clock, root, codes);
 
@@ -258,9 +258,19 @@ public partial class App : System.Windows.Application
         return null;
     }
 
+    // Without a valid licence key a logged-in user can only do what RULE-16 allows. Setup and Practice
+    // mode have no such login, so nothing there is limited.
+    private LoginService LoginFor(DbConnectionFactory database, IUnitOfWorkFactory units, IClock clock) =>
+        _login ??= new LoginService(units, clock, null, new LicenceGate(() =>
+        {
+            var read = new SetupStore(database, clock).ReadLicence();
+
+            return read.IsSuccess && LicenceKey.IsValid(read.Value.Key, read.Value.SchoolName);
+        }));
+
     private SetupParts SetupFor(DbConnectionFactory database, IClock clock)
     {
-        _login ??= new LoginService(new UnitOfWorkFactory(database, clock), clock);
+        LoginFor(database, new UnitOfWorkFactory(database, clock), clock);
 
         return new SetupParts(
             new SetupStore(database, clock), _data!, _data!, new RecoverySheetPrinter(new PrinterService()),
