@@ -95,6 +95,29 @@ internal static partial class StudentsCheck
             yield return $"The fees of the year are not shown before saving: {string.Join(" / ", words)}";
         }
 
+        // DEC-101: only an admission before the school's first month is told when fees start.
+        const string Start = "Fees start from April 2026, the month this school began using the program. "
+            + "Anything owed before that is entered as previous dues.";
+
+        if (words.Contains(Start))
+        {
+            yield return "An admission of today is told that fees start from the school's first month";
+        }
+
+        var admitted = Named<DatePicker>(page, "Admitted");
+        school.FeesStartLater = new DateOnly(2026, 4, 1);
+        admitted.SelectedDate = new DateTime(2026, 3, 10);
+        Until(() => SettingsCheck.Words(page).Contains(Start));
+
+        if (!SettingsCheck.Words(page).Contains(Start))
+        {
+            yield return "An admission before the school's first month is not told when fees start";
+        }
+
+        school.FeesStartLater = null;
+        admitted.SelectedDate = Today.ToDateTime(TimeOnly.MinValue);
+        Until(() => view.IsReady && !SettingsCheck.Words(page).Contains(Start));
+
         ShellCheck.Click(page.MainButton!);
         Until(() => view.Form is null);
         Settle(window);
@@ -564,6 +587,8 @@ internal static partial class StudentsCheck
 
         public bool NoSetup { get; set; }
 
+        public DateOnly? FeesStartLater { get; set; }
+
         public Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user) => Ready(() =>
         {
             var share = plan.SiblingIds.Count > 0 ? 90 : 100;
@@ -577,7 +602,7 @@ internal static partial class StudentsCheck
                             month == 0 ? Today : new DateOnly(2027, month, 10), Rupees(10 * share), Rupees(10 * (100 - share))))
                         .ToList()
                     : [],
-                has, ["Class 3"]);
+                has, ["Class 3"]) { FeesStartLater = FeesStartLater };
         });
 
         public Result<AdmitOutcome> Admit(Admission admission, bool continueAnyway, CurrentUser user)
