@@ -64,12 +64,29 @@ public sealed class LargeSetTests : IDisposable
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 
+    // BUG-221: the warning is the first thing said, and only once the folder is known to be this run's own.
+    [Fact]
+    public async Task The_first_message_says_not_to_close_the_window()
+    {
+        var pc = new LoginSchool.Hands { UtcNow = new(2026, 12, 26, 9, 0, 0, TimeSpan.Zero) };
+        var said = new List<string>();
+
+        Assert.NotNull(await LargeSet.MakeAsync(_root, _protector, pc, "1.0.0", 1, said.Add));
+
+        Assert.StartsWith("Do not close this window", said[0], StringComparison.Ordinal);
+        Assert.Contains(_root, said[0], StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task It_is_never_made_over_data()
     {
         var pc = new LoginSchool.Hands { UtcNow = new(2026, 12, 26, 9, 0, 0, TimeSpan.Zero) };
         Assert.NotNull(SchoolMaker.Make(_root, _protector, pc, "1.0.0"));
+        var said = new List<string>();
 
-        Assert.Null(await LargeSet.MakeAsync(_root, _protector, pc, "1.0.0", 1));
+        Assert.Null(await LargeSet.MakeAsync(_root, _protector, pc, "1.0.0", 1, said.Add));
+
+        // Nothing is said about deleting a folder that holds a real school.
+        Assert.Empty(said);
     }
 }
