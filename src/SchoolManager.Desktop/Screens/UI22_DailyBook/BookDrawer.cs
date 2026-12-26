@@ -41,6 +41,8 @@ public sealed class BookDrawer : Grid
     private readonly FieldLabel _referenceField;
     private readonly FieldLabel _noteField;
     private readonly FieldLabel _reasonField;
+    private readonly FieldLabel _modeField;
+    private readonly FieldLabel _kindField;
     private readonly Button _save;
     private BookEntry? _cancelling;
     private bool _busy;
@@ -76,6 +78,8 @@ public sealed class BookDrawer : Grid
         _referenceField = new FieldLabel { Label = "Reference", IsOptional = true, Content = _reference };
         _noteField = new FieldLabel { Label = "Note", IsOptional = true, Content = _note };
         _reasonField = new FieldLabel { Label = "Reason", Content = _reason };
+        _modeField = new FieldLabel { Label = "Paid by", Content = _mode };
+        _kindField = new FieldLabel { Label = "What happened", Content = _kind };
         _save = FormParts.Button("Save", "MainButton", async () => await SaveAsync());
         _save.Name = "SaveBookEntry";
 
@@ -157,13 +161,13 @@ public sealed class BookDrawer : Grid
         _referenceField.IsEnabled = false;
         ClearErrors();
         var page = DrawerParts.Holding(_state);
-        page.Children.Add(_dateField);
-        page.Children.Add(_categoryField);
-        page.Children.Add(_paidToField);
-        page.Children.Add(_amountField);
-        page.Children.Add(new FieldLabel { Label = "Paid by", Content = _mode });
-        page.Children.Add(_referenceField);
-        page.Children.Add(_noteField);
+        Move(page, _dateField);
+        Move(page, _categoryField);
+        Move(page, _paidToField);
+        Move(page, _amountField);
+        Move(page, _modeField);
+        Move(page, _referenceField);
+        Move(page, _noteField);
         Spread(page);
         _save.Content = "Save expense";
         _side.Content = page;
@@ -190,9 +194,9 @@ public sealed class BookDrawer : Grid
         ClearErrors();
         var page = DrawerParts.Holding(_state);
         page.Children.Add(FormParts.Text("This is cash in the box, so it changes the cash that should be there. It is dated today.", "Label", 12));
-        page.Children.Add(new FieldLabel { Label = "What happened", Content = _kind });
-        page.Children.Add(_amountField);
-        page.Children.Add(_noteField);
+        Move(page, _kindField);
+        Move(page, _amountField);
+        Move(page, _noteField);
         Spread(page);
         _save.Content = "Save";
         _side.Content = page;
@@ -224,13 +228,20 @@ public sealed class BookDrawer : Grid
             $"{entry.About}, {IndianFormat.Rupees(entry.Amount)}", "SectionTitle", 8));
         page.Children.Add(FormParts.Text(
             "It stays on record. Its money comes back today, and the book of the day it was made on does not change.", "Label", 12));
-        page.Children.Add(_reasonField);
+        Move(page, _reasonField);
         _save.Content = "Cancel it";
         _side.Content = page;
         _side.Buttons = DrawerParts.Buttons(_save);
         _side.HasChanges = false;
         _side.IsOpen = true;
         Focus(_reason);
+    }
+
+    // The boxes are made once, and the forms share some of them. Each leaves the form it was in.
+    private static void Move(Panel page, FieldLabel field)
+    {
+        (field.Parent as Panel)?.Children.Remove(field);
+        page.Children.Add(field);
     }
 
     private static void Spread(Panel page)

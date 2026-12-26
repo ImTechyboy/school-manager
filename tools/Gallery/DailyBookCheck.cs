@@ -59,6 +59,7 @@ internal static partial class StudentsCheck
         Picture("day");
         ShellCheck.Click(view.MainButton!);
         Until(() => view.IsReady && view.Side.IsOpen);
+        Settle(window);
         Named<TextBox>(view, "ExpensePaidTo").Text = "Power company";
         Named<MoneyBox>(view, "BookAmount").Text = "800";
         Picture("expense");
@@ -144,6 +145,7 @@ internal static partial class StudentsCheck
         // Cash to the bank.
         ShellCheck.Click(view.SecondButton!);
         Until(() => view.IsReady && view.Side.IsOpen);
+        Settle(window);
         Named<MoneyBox>(view, "BookAmount").Text = "5000";
         ShellCheck.Click(Named<Button>(view, "SaveBookEntry"));
         Until(() => view.IsReady && !view.Side.IsOpen);
@@ -174,6 +176,7 @@ internal static partial class StudentsCheck
 
         ShellCheck.Click(cancels.First(button => AutomationProperties.GetName(button).Contains("2026-27/E-0001", StringComparison.Ordinal)));
         Until(() => view.IsReady && view.Side.IsOpen);
+        Settle(window);
 
         // A reason is needed, and it is said under its box.
         ShellCheck.Click(Named<Button>(view, "SaveBookEntry"));
