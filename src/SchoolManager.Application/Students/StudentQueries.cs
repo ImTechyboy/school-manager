@@ -69,6 +69,9 @@ public sealed record StudentFeeLine(
     /// <summary>The late fine of <see cref="DueOn"/> (RULE-25), which can be removed while it is unpaid.</summary>
     public bool IsLateFine { get; init; }
 
+    /// <summary>A late fine that is larger tomorrow, also after all of it is removed today.</summary>
+    public bool GrowsTomorrow { get; init; }
+
     public Money Unpaid => CancelReason is null ? Net - Paid : Money.Zero;
 
     public FeeStatus StatusOn(DateOnly today) =>

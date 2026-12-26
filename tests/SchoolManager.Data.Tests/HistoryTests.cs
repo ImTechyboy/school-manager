@@ -385,7 +385,7 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(RemoveSiblingAction), Office, () => new RemoveSiblingAction(_students).RunAsync(Office, asha, older));
             await watch.Step(nameof(ChangeSectionAction), Office, () => new ChangeSectionAction(_students).RunAsync(Office, new SectionChange(asha, version(), 12)));
             await watch.Step(nameof(ChangeSectionAction), Office, () => new ChangeSectionAction(_students).RunAsync(Office, new SectionChange(asha, version(), 11)));
-            await watch.Step(nameof(PreviousDuesAction), Head, () => new PreviousDuesAction(_charges).RunAsync(Head, asha, Rupees(700)));
+            await watch.Step(nameof(PreviousDuesAction), Head, () => new PreviousDuesAction(_charges).RunAsync(Head, asha, Rupees(700), Money.Zero));
 
             await watch.Step(nameof(OptOutAction), Head, () => new OptOutAction(_charges).RunAsync(Head, asha, Type("Computer"), "Has one"));
             await watch.Step(nameof(OptOutAction), Head, () => new OptOutAction(_charges).UndoAsync(Head, asha, Type("Computer")));

@@ -2,6 +2,7 @@ using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Connection;
@@ -464,14 +465,28 @@ public sealed class ChargeRepositoryTests : FeeTests
         await Dues(student, 0);
         Assert.Empty(Dues(student));
         await Dues(student, 3000);
-        Assert.Equal(IndianFormat.WholeRupeesMessage, (await action.RunAsync(Principal, student, new Money(150))).Error?.Message);
-        Assert.False((await action.RunAsync(Principal, student, Money.FromRupees(-5))).IsSuccess);
+        Assert.Equal(IndianFormat.WholeRupeesMessage, (await action.RunAsync(Principal, student, new Money(150), DuesNow(student))).Error?.Message);
+        Assert.False((await action.RunAsync(Principal, student, Money.FromRupees(-5), DuesNow(student))).IsSuccess);
 
         Pay(student, "2026-03-31", 100);
-        Assert.Equal(PreviousDuesAction.AlreadyPaid, (await action.RunAsync(Principal, student, Money.FromRupees(2000))).Error?.Message);
-        Assert.Equal(PreviousDuesAction.AlreadyPaid, (await action.RunAsync(Principal, student, Money.Zero)).Error?.Message);
+        Assert.Equal(PreviousDuesAction.AlreadyPaid, (await action.RunAsync(Principal, student, Money.FromRupees(2000), DuesNow(student))).Error?.Message);
+        Assert.Equal(PreviousDuesAction.AlreadyPaid, (await action.RunAsync(Principal, student, Money.Zero, DuesNow(student))).Error?.Message);
         Assert.Equal(3000, Total(student));
         Assert.Equal(4, Number("SELECT count(*) FROM audit_log WHERE entity = 'charge';"));
+    }
+
+    // TEST-111, BUG-228: two drawers were opened on the same amount, and the second is told.
+    [Fact]
+    public async Task A_change_of_previous_dues_made_meanwhile_is_not_overwritten()
+    {
+        var student = await Admit("2024-04-01");
+        var action = new PreviousDuesAction(_charges);
+        Assert.True((await action.RunAsync(Principal, student, Money.FromRupees(5000), Money.Zero)).IsSuccess);
+
+        var late = await action.RunAsync(Principal, student, Money.FromRupees(4000), Money.Zero);
+
+        Assert.Equal(ConcurrentChange.Message, late.Error?.Message);
+        Assert.Equal(5000, Total(student));
     }
 
     // DEC-61: whoever may import saves previous dues with the student, in one transaction.
@@ -524,7 +539,7 @@ public sealed class ChargeRepositoryTests : FeeTests
         Result[] changes =
         [
             await new CreateChargesAction(_charges).RunAsync(user),
-            await new PreviousDuesAction(_charges).RunAsync(user, 1, Money.FromRupees(10)),
+            await new PreviousDuesAction(_charges).RunAsync(user, 1, Money.FromRupees(10), Money.Zero),
             await new OptOutAction(_charges).RunAsync(user, 1, 1, "x"),
             await new OptOutAction(_charges).UndoAsync(user, 1, 1),
         ];

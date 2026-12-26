@@ -1806,6 +1806,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Run every Stage 1 test, the zero-tolerance list and the speed checks.
 3. Give the Product Owner the Stage 1 part of the checklist in TEST_PLAN.md section 6.
 4. Finish the Stage 0 tests that DEC-27 left open: TEST-020, 023, 025 and 026, with the Stage 0 test app. Save the reports in `docs/stage0/`.
+5. **Small P3 bugs are fixed before the gate (TEST_PLAN).** The open ones are listed in DEC-108. Before the gate, the Planner checks that each one is fixed or has a ruling, and QA's last pass closes them.
 
 **DO NOT Touch / Out of Scope**
 - No Stage 2 work.

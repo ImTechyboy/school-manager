@@ -473,7 +473,7 @@ public sealed class StudentProfileTests : IDisposable
         var id = await Admit("Asha Rao");
         Assert.Equal(new PreviousDues(Money.Zero, false), MoneyOf(id).Previous);
 
-        Assert.True((await new PreviousDuesAction(_charges).RunAsync(Principal, id, Money.FromRupees(3000))).IsSuccess);
+        Assert.True((await new PreviousDuesAction(_charges).RunAsync(Principal, id, Money.FromRupees(3000), Money.Zero)).IsSuccess);
         _pc.Execute("UPDATE app_setting SET value = 'FIXED' WHERE key = 'fees.fine_type';");
         _pc.Execute("UPDATE app_setting SET value = '5000' WHERE key = 'fees.fine_amount_paise';");
         _clock.Today = new DateOnly(2026, 5, 1);
@@ -493,6 +493,26 @@ public sealed class StudentProfileTests : IDisposable
         Receipt(1, id, "2026-05-10", 1000);
         _pc.Execute($"INSERT INTO receipt_line (receipt_id, line_no, charge_id, head_name, period_label, amount_paise) SELECT 701, 2, id, 'Previous dues', period_label, 100 FROM charge WHERE student_id = {id} AND source = 'PREVIOUS_DUES';");
         Assert.True(MoneyOf(id).Previous.IsPaidTowards);
+    }
+
+    // BUG-230: only a daily fine of a fee that is still unpaid grows again after it is removed.
+    [Theory]
+    [InlineData("DAILY", true)]
+    [InlineData("FIXED", false)]
+    public async Task The_fees_tab_knows_which_late_fine_grows_again(string type, bool grows)
+    {
+        await Fees();
+        var id = await Admit("Asha Rao");
+        _pc.Execute($"UPDATE app_setting SET value = '{type}' WHERE key = 'fees.fine_type';");
+        _pc.Execute("UPDATE app_setting SET value = '1000' WHERE key = 'fees.fine_amount_paise';");
+        _clock.Today = new DateOnly(2026, 5, 1);
+        var fine = Assert.Single(MoneyOf(id).Fees, fee => fee.IsLateFine);
+        Assert.Equal(grows, fine.GrowsTomorrow);
+
+        Assert.True((await new RemoveFineAction(new LateFineRepository(_pc.Database, _clock))
+            .RunAsync(Principal, id, fine.DueOn, fine.Unpaid, "Was ill")).IsSuccess);
+
+        Assert.Equal(grows, Assert.Single(MoneyOf(id).Fees, fee => fee.IsLateFine).GrowsTomorrow);
     }
 
     [Fact]

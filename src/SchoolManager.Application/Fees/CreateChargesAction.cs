@@ -16,7 +16,7 @@ public interface IChargeStore
     Result<FeesMade> Create(long? studentId, CurrentUser user);
 
     /// <param name="amount">Zero removes the previous dues.</param>
-    Result SavePreviousDues(long studentId, Money amount, CurrentUser user);
+    Result SavePreviousDues(long studentId, Money amount, Money shown, CurrentUser user);
 
     Result OptOut(long studentId, long feeTypeId, string reason, CurrentUser user);
 

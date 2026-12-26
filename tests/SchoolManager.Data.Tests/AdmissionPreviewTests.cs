@@ -61,23 +61,27 @@ public sealed class AdmissionPreviewTests : FeeTests
         Assert.Equal(before, Rows(Everything));
     }
 
-    // DEC-101: the school began in April 2026, so an earlier admission is told why its fees begin then.
+    // DEC-101 and DEC-108: the fees start in the later of the school's first month and the year's first month.
     [Theory]
-    [InlineData("2026-03-31", true)]
-    [InlineData("2026-04-01", false)]
-    [InlineData("2026-07-15", false)]
-    public async Task An_admission_before_the_schools_first_month_is_told_when_fees_start(string admitted, bool told)
+    [InlineData("2026-04-01", "2026-03-31", "2026-04-01", false)]
+    [InlineData("2026-04-01", "2026-04-01", null, false)]
+    [InlineData("2026-04-01", "2026-07-15", null, false)]
+    [InlineData("2025-08-01", "2025-07-15", "2026-04-01", true)]
+    [InlineData("2025-08-01", "2026-04-10", null, false)]
+    public async Task An_admission_before_the_fees_start_is_told_from_when(
+        string start, string admitted, string? month, bool isYear)
     {
         await Save(Plan(1, "Tuition", 1000));
-        Start("2026-04-01");
+        Start(start);
         On("2026-08-20");
 
-        foreach (var section in new long?[] { 11, null })
-        {
-            var shown = await Preview(new AdmissionPlan(section, Date(admitted), null, []));
+        var shown = await Preview(new AdmissionPlan(11, Date(admitted), null, []));
 
-            Assert.Equal(told ? Date("2026-04-01") : null, shown.FeesStartLater);
-        }
+        Assert.Equal(month is null ? null : Date(month), shown.FeesStartLater);
+        Assert.Equal(isYear, shown.FeesStartIsYear);
+
+        // BUG-235: nothing is said while no section is chosen.
+        Assert.Null((await Preview(new AdmissionPlan(null, Date(admitted), null, []))).FeesStartLater);
     }
 
     [Fact]
