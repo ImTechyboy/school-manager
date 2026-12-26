@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-93
+**Last updated:** 26 December 2026, with DEC-97
 
 ## Confirmed answers: Batch 1
 
@@ -1018,6 +1018,36 @@ Decided by the Senior Developer, 26 December 2026, after the reviews of PR 54.
 - The 9 choices of PR 54 are accepted. The discounts and removed fines report is for the principal only, because it is about the staff.
 - **Unpaid fees says when a student left.** The report shows a "Left on" column with the leaving date, on the screen, in Print and in Excel, for the same reason as the phone list in DEC-82. The reminder slip does not say it. This goes in TASK-045 part 2.
 - **BUG-148, BUG-150 and BUG-152 (all P3)** go in TASK-045 part 2, before the stage gate. They may be fixed earlier in a small pull request.
+- There are still 256 tests.
+
+### DEC-94: The daily book merged, and two choices of the Product Owner
+Decided by the Product Owner on 26 December 2026 (Issues 63 and 64), and recorded by the Senior Developer.
+
+- TASK-038 is Done. PR 58 passed QA and was merged.
+- **Opening cash carries forward.** Opening is the last counted amount plus all cash in and out on the days since that count. A day that was never counted loses nothing. RULE-30 says so now. Counts made every day give the same result as before.
+- **UPI, card and bank show three lines:** received, paid out (refunds and expenses paid that way) and net. Cash keeps its one expected-cash figure. RULE-30 says so now.
+- **Both changes go in TASK-039,** which can start now. PR 58 followed the old words. TASK-045 part 2 uses the same three lines in the daily collection against the daily book (TEST-121).
+- There are still 256 tests.
+
+### DEC-95: Home screens in two parts
+Decided by the Senior Developer, 26 December 2026.
+
+- **TASK-044 is done in two pull requests,** because the three home screens mostly need nothing from the cash count. Part 1 can start now: the screens, `HomeQueries`, the 14-day bars, "Needs you", and every number that does not need the cash count of TASK-039. Part 2 comes after TASK-039: the counted cash and the "day not counted" lines. TASK-044 is Done after part 2.
+- **TASK-048 part 2** still waits for TASK-044 to be Done.
+- There are still 256 tests.
+
+### DEC-96: Counted days and cancelling (PR 67)
+Decided by the Senior Developer, 26 December 2026, answering the Coder of TASK-039.
+
+- **Cancelling a cash receipt while today is counted is refused, also for the principal.** RULE-28 says the cancelling shows on today's cash book, and RULE-30 and DEC-83 refuse every new cash entry on a counted day. So the principal reopens today first, with a reason. A receipt from an earlier counted day can still be cancelled by the principal, because its reversal lands on today. The two rules fit together, and RULE-28 does not change.
+- **Back-dated cash entries:** a new cash entry is refused for any date on or before the latest closed count, not only for the counted date itself. Otherwise the money is in no expected total. The principal reopens the latest count to enter it. This goes in PR 67 or a small pull request after it.
+- There are still 256 tests.
+
+### DEC-97: Reports part 1 follow-up, and the home screens
+Decided by the Senior Developer, 26 December 2026.
+
+- **PR 65 is merged.** BUG-148, BUG-150, BUG-152 and BUG-201 are fixed, and the "Left on" column is in Unpaid fees (DEC-93). **BUG-203 (P3),** the keyboard lost when Print finds no rows, goes in TASK-045 part 2.
+- **TASK-044 part 1 (PR 68):** today's receipts show a Time column, as UI-05 draws it. The time comes from the receipt's `created_at`, shown in the PC's time. The admin's Home stays as it is, because UI-05 to UI-08 name no home for the admin. Nothing is built for it in this ticket.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
