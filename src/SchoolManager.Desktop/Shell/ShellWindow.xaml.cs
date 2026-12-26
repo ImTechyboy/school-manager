@@ -25,6 +25,9 @@ public sealed record ShellServices(
     /// <summary>Makes the content of a page. Without it, a page only says that it is not built yet.</summary>
     public Func<PageId, FrameworkElement?>? Pages { get; init; }
 
+    /// <summary>For the quick search. Without it there is none.</summary>
+    public ISearchQueries? Search { get; init; }
+
     /// <summary>For "Save problem report". Without it the button is off.</summary>
     public ProblemReport? Report { get; init; }
 }
@@ -52,6 +55,7 @@ public partial class ShellWindow : Window
     private bool _closing;
     private bool _closeNow;
     private IPageFooter? _footerPage;
+    private IInputElement? _beforeSearch;
 
     public ShellWindow(ShellServices services)
     {
@@ -89,6 +93,19 @@ public partial class ShellWindow : Window
             LockAsked?.Invoke(this, EventArgs.Empty);
         };
         Outside.MouseDown += (_, _) => CloseMenu();
+        SearchButton.Click += (_, _) => OpenSearch();
+        Finder.CloseAsked += (_, _) => CloseSearch();
+        Finder.Chosen += OnFound;
+
+        if (services.Search is { } search)
+        {
+            Finder.Start(search, services.User);
+        }
+        else
+        {
+            SearchButton.Visibility = Visibility.Collapsed;
+        }
+
         PreviewMouseDown += OnAnyMouseDown;
         PreviewKeyDown += OnAnyKey;
         Root.SizeChanged += (_, _) => Arrange();
@@ -100,6 +117,9 @@ public partial class ShellWindow : Window
 
     /// <summary>The user pressed Lock / Out.</summary>
     public event EventHandler? LockAsked;
+
+    /// <summary>Something was chosen in the quick search. The app opens it.</summary>
+    public event EventHandler<SearchHit>? SearchChosen;
 
     public PageId Current { get; private set; }
 
@@ -129,6 +149,8 @@ public partial class ShellWindow : Window
 
     public bool IsMenuOpen => Over.Visibility == Visibility.Visible;
 
+    public bool IsSearchOpen => Finder.Visibility == Visibility.Visible;
+
     private bool Narrow => (Root.ActualWidth > 0 ? Root.ActualWidth : Width) < NarrowBelow;
 
     /// <summary>Asks first if the page holds unsaved work (DEC-38). False if the user stays.</summary>
@@ -149,6 +171,7 @@ public partial class ShellWindow : Window
     public void ShowProblem(string number)
     {
         CloseMenu();
+        CloseSearch();
         Wait.Visibility = Visibility.Collapsed;
         var failed = Current;
         ShowFooter(null);
@@ -377,42 +400,110 @@ public partial class ShellWindow : Window
     /// <returns>True if the key did something.</returns>
     public bool Shortcut(Key key, ModifierKeys modifiers)
     {
-        if (key == Key.Escape && IsMenuOpen)
+        switch (Shortcuts.Of(key, modifiers))
         {
-            CloseMenu();
-        }
-        else if (key == Key.L && modifiers == ModifierKeys.Control)
-        {
-            CloseMenu();
-            LockAsked?.Invoke(this, EventArgs.Empty);
-        }
-        else if (key == Key.S && modifiers == ModifierKeys.Control && !IsMenuOpen
-            && Footer.Content is Button { IsEnabled: true } main)
-        {
-            // Ctrl+S is the main button, when it is on.
-            main.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        }
-        else if (key == Key.F && modifiers == ModifierKeys.Alt
-            && RolePermissions.For(_services.User.Role, CollectFeeAction.Permission) == Grant.Yes)
-        {
-            // Pressed on the page itself, it does not throw away what is typed there.
-            if (Current != PageId.Fees || !HoldsUnsavedWork)
-            {
+            case Common.Shortcut.Close when IsMenuOpen:
                 CloseMenu();
-                Go(PageId.Fees);
-            }
+                return true;
+
+            case Common.Shortcut.Close when IsSearchOpen:
+                CloseSearch();
+                return true;
+
+            case Common.Shortcut.Search when _services.Search is not null:
+                OpenSearch();
+                return true;
+
+            case Common.Shortcut.Lock:
+                CloseMenu();
+                CloseSearch();
+                LockAsked?.Invoke(this, EventArgs.Empty);
+                return true;
+
+            case Common.Shortcut.CollectFee when RolePermissions.For(_services.User.Role, CollectFeeAction.Permission) == Grant.Yes:
+                // Pressed on the page itself, it does not throw away what is typed there.
+                if (Current != PageId.Fees || !HoldsUnsavedWork)
+                {
+                    CloseMenu();
+                    CloseSearch();
+                    Go(PageId.Fees);
+                }
+
+                return true;
+
+            // These three are for the page, so they wait while something lies over it.
+            case Common.Shortcut.MainButton:
+                return Press(Footer.Content as Button);
+
+            case Common.Shortcut.NewItem:
+                return Press(_footerPage?.NewButton);
+
+            case Common.Shortcut.Print:
+                return Press(_footerPage?.PrintButton);
+
+            default:
+                return false;
         }
-        else if (key == Key.N && modifiers == ModifierKeys.Control && !IsMenuOpen
-            && _footerPage?.NewButton is { IsEnabled: true, IsVisible: true } add)
-        {
-            add.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        }
-        else
+    }
+
+    private bool Press(Button? button)
+    {
+        if (IsMenuOpen || IsSearchOpen || button is not { IsEnabled: true, IsVisible: true })
         {
             return false;
         }
 
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         return true;
+    }
+
+    private void OpenSearch()
+    {
+        // Nothing may be read while a restore replaces the data, or while the app closes.
+        if (_closing)
+        {
+            return;
+        }
+
+        CloseMenu();
+
+        if (!IsSearchOpen)
+        {
+            _beforeSearch = FocusManager.GetFocusedElement(this);
+        }
+
+        Finder.Open();
+    }
+
+    private void CloseSearch()
+    {
+        if (!IsSearchOpen)
+        {
+            return;
+        }
+
+        Finder.Close();
+        (_beforeSearch ?? SearchButton).Focus();
+        _beforeSearch = null;
+    }
+
+    private void OnFound(object? sender, SearchHit hit)
+    {
+        CloseSearch();
+        var page = Page.Content;
+        SearchChosen?.Invoke(this, hit);
+
+        // A page that does not put the cursor somewhere itself gets it on its first box or button.
+        if (Page.Content != page)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
+            {
+                if (!IsSearchOpen && !Page.IsKeyboardFocusWithin)
+                {
+                    Page.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                }
+            });
+        }
     }
 
     private void SwitchTheme()

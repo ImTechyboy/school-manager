@@ -67,7 +67,8 @@ internal static partial class StudentsCheck
 
     private static IEnumerable<string> UnpaidFilters(ThemeService themes)
     {
-        var (window, view) = OpenUnpaid(themes, new Owing(), Role.Accountant);
+        var desk = new Owing();
+        var (window, view) = OpenUnpaid(themes, desk, Role.Accountant);
         var (classes, late) = (Named<ComboBox>(view, "Class"), Named<ComboBox>(view, "DaysLate"));
         var smallest = Named<MoneyBox>(view, "Smallest");
 
@@ -100,6 +101,17 @@ internal static partial class StudentsCheck
         if (Rows(view).Count != 50 || smallest.Text.Length > 0)
         {
             yield return "Clear filters does not bring everybody back";
+        }
+
+        // BUG-130: pressed at once after typing, the button is for the new amount.
+        view.ChooseWhere = (name, _) => name;
+        smallest.Text = "70000";
+        ShellCheck.Click(Named<Button>(view, "PhoneList"));
+        Until(() => view.IsReady);
+
+        if (desk.Saved is not { Count: 1 })
+        {
+            yield return $"Excel right after typing an amount saves {desk.Saved?.Count} students";
         }
 
         window.Close();
@@ -197,7 +209,14 @@ internal static partial class StudentsCheck
             yield return "Slips that printed do not close the drawer and say so";
         }
 
-        Press("PrintSlips");
+        window.Shortcut(Key.P, ModifierKeys.Control);
+        Until(() => view.IsReady);
+
+        if (!Named<Drawer>(view, "PrintSide").IsOpen)
+        {
+            yield return "Ctrl+P does not open the print drawer";
+        }
+
         Press("SavePdf");
 
         if (desk.Saved is not { Name: "Fee reminders 2026-12-24.pdf", Count: 1 } || Named<Drawer>(view, "PrintSide").IsOpen)

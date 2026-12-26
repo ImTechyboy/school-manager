@@ -52,6 +52,8 @@ public sealed class FeesPage : UserControl, IPageFooter, IPageTitle
 
     public Button? NewButton => (Content as IPageFooter)?.NewButton;
 
+    public Button? PrintButton => (Content as IPageFooter)?.PrintButton;
+
     public string Status => (Content as IPageFooter)?.Status ?? string.Empty;
 
     /// <summary>Asks "Leave without saving?" and gives true for Leave. Replaced only by checks.</summary>

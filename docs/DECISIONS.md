@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-83 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-85 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -924,6 +924,28 @@ Decided by the Senior Developer, 26 December 2026, answering the Coder of TASK-0
   - The same press twice gives one voucher.
   - A refund cannot be undone, so the page asks once before it saves, with the amount and the student's name.
   - A cash refund is refused on a day whose cash count is closed (RULE-30). TASK-039 checks the same for every other kind of entry.
+- There are still 256 tests.
+
+### DEC-84: Quick search, and two tickets that start in parts
+Decided by the Senior Developer, 26 December 2026, answering the Coder and the QA Tester on PR 51.
+
+- The 7 choices of PR 51 (TASK-043) are accepted. **F1** gets its key together with its help pages, in TASK-079.
+- **BUG-191 and BUG-193 (P3)** go in TASK-045 part 1, so that PR 51 needs no new check.
+- **TASK-045 (reports) is done in two pull requests.** Part 1 starts now: the report page, the one table layout, the Fees reports without refunds, the Students reports, and **Excel** and **Print** on the Students and Receipts lists. Part 2 comes after TASK-036 and TASK-039: refunds, the daily book, the expenses, and the Expenses list. TASK-045 is Done after part 2.
+- **TASK-048 (Practice mode) is done in two pull requests as well.** Part 1 can start now: the sample school from code and `practice.db` with its own key, so that a real backup never contains it. Part 2 comes after TASK-044: the way in, the PRACTICE bar, **Reset practice data**, and the setup wizard's button. Coder C takes part 1 after TASK-046.
+- **Why:** the refunds, the daily book and the cash count can only be built one after another. Without parts, two Coders would wait.
+- There are still 256 tests.
+
+### DEC-85: The practice school
+Decided by the Senior Developer, 26 December 2026, answering the Coder of TASK-048 part 1.
+
+- **Its date:** the practice school starts on 24 December 2026 on the day it is made, and moves on one day for each real day. The PC's own date is used only to count those days.
+- **What it holds:** part 1 fills what the app can show: classes, students, fees, bus fees, discounts, fines, receipts and cheques. Bus fees may be written straight into their tables until Stage 3 has its own actions. Each later ticket that adds a kind of record (refunds, daily book, staff, attendance, exams) also adds its lines of TEST_PLAN.md section 4 to the sample school. If TASK-036 is merged before this part, this part adds the refund. If not, TASK-038 adds it.
+- **Class 2 has a third section, C,** because Meera Nair is in it.
+- **Logins:** one user for each role, all with the same known practice password and PIN. They work only in the practice school.
+- **Its key** is kept apart from the school's keys. If the practice school cannot be opened, or the app is newer, it is made again. This may only ever remove `practice.db` and its own files, never the school's file.
+- **Backups:** none can be made of a practice school, and one is refused at restore.
+- The large set of 5,000 students is made in TASK-051.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review

@@ -13,7 +13,11 @@ namespace SchoolManager.Application.Fees;
 /// <param name="DaysLate">Counted from the oldest due date. 0 if it is today.</param>
 public sealed record UnpaidStudent(
     long Id, string AdmissionNo, string Name, string? NameHindi, string ClassName, long? ClassId, string? ClassLevel,
-    int ClassOrder, bool HasLeft, string? Parent, string? Phone, DateOnly OldestDue, int DaysLate, Money Total);
+    int ClassOrder, bool HasLeft, string? Parent, string? Phone, DateOnly OldestDue, int DaysLate, Money Total)
+{
+    /// <summary>For the phone list, so that nobody writes as if the child still came to school (DEC-82).</summary>
+    public DateOnly? LeftOn { get; init; }
+}
 
 /// <param name="School">For the top of the reminder slips.</param>
 public sealed record UnpaidList(DateOnly Today, SchoolSnapshot School, bool Hindi, IReadOnlyList<UnpaidStudent> Rows);

@@ -142,6 +142,7 @@ public sealed class PhoneListFile : IPhoneListFile
         new("Oldest due date", 16, student => student.OldestDue),
         new("Days late", 11, student => student.DaysLate),
         new("Total due", 14, student => student.Total),
+        new("Left school on", 16, student => student.LeftOn),
     ];
 
     public Result Save(UnpaidChoice students, string path)

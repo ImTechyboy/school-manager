@@ -85,6 +85,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
     private bool _filling;
     private int _asked;
     private Task _latest = Task.CompletedTask;
+    private ReceiptRow? _toOpen;
 
     public ReceiptsView(ReceiptParts parts, CurrentUser user)
     {
@@ -162,15 +163,39 @@ public sealed class ReceiptsView : UserControl, IPageFooter
     /// <summary>The page has no main button: receipts are made on Collect fee.</summary>
     public Button? MainButton => null;
 
+    public Button? PrintButton => Side.PrintButton;
+
     public string Status { get; private set; } = string.Empty;
 
     /// <summary>What the filters ask for is on the screen.</summary>
     public bool IsReady => !_typing.IsEnabled && _latest.IsCompleted && Side.IsReady;
 
+    /// <summary>Shows this receipt alone in the list, with its drawer open. Called before the page is shown.</summary>
+    public void Find(ReceiptRow receipt)
+    {
+        ArgumentNullException.ThrowIfNull(receipt);
+        _filling = true;
+        _from.SelectedDate = _to.SelectedDate = null;
+        _text.Text = receipt.Number;
+        _filling = false;
+        _toOpen = receipt;
+    }
+
     private void OnFirstLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnFirstLoaded;
         Search();
+
+        if (_toOpen is { } receipt)
+        {
+            _latest = OpenAsync(_latest, receipt);
+        }
+    }
+
+    private async Task OpenAsync(Task searched, ReceiptRow receipt)
+    {
+        await searched;
+        await Side.OpenAsync(receipt);
     }
 
     private void Chosen()

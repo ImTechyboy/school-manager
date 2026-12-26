@@ -49,7 +49,7 @@ public sealed partial class StudentRepository : IUnpaidFees
             unit,
             $"""
             SELECT s.id AS Id, s.admission_no AS AdmissionNo, s.full_name AS Name, s.name_hindi AS Hindi,
-                {GroupName} || ' ' || c.name AS Class, l.id AS ClassId, l.name AS Level, s.status AS Status,
+                {GroupName} || ' ' || c.name AS Class, l.id AS ClassId, l.name AS Level, s.status AS Status, s.left_on AS LeftOn,
                 g.full_name AS Parent, g.phone AS Phone
             FROM student s {LatestEnrolment}
             LEFT JOIN guardian g ON g.student_id = s.id AND g.is_primary = 1
@@ -66,7 +66,10 @@ public sealed partial class StudentRepository : IUnpaidFees
             order.TryAdd(name, order.Count);
             rows.Add(new UnpaidStudent(
                 row.Id, row.AdmissionNo, row.Name, row.Hindi, name, row.ClassId, row.Level, order[name], row.Status != "ACTIVE",
-                row.Parent, row.Phone, due.Oldest, today.DayNumber - due.Oldest.DayNumber, due.Total));
+                row.Parent, row.Phone, due.Oldest, today.DayNumber - due.Oldest.DayNumber, due.Total)
+            {
+                LeftOn = row.LeftOn is null ? null : Day(row.LeftOn),
+            });
         }
 
         return Result.Success(new UnpaidList(today, school, unit.Settings.Get(Settings.ReceiptHindi), rows));
@@ -89,6 +92,8 @@ public sealed partial class StudentRepository : IUnpaidFees
         public string? Level { get; set; }
 
         public string Status { get; set; } = "";
+
+        public string? LeftOn { get; set; }
 
         public string? Parent { get; set; }
 

@@ -65,6 +65,7 @@ internal static class ShellCheck
         problems.AddRange(About(themes, folder));
         problems.AddRange(Report(themes, folder));
         problems.AddRange(LoginCheck.Run(themes, folder));
+        problems.AddRange(SearchCheck.Run(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -462,13 +463,14 @@ internal static class ShellCheck
     // given the size itself: it is laid out at that size even where the window is smaller.
     internal static ShellWindow Open(
         ThemeService themes, Role role, int width, int height, bool dark = false,
-        Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null)
+        Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null, ISearchQueries? search = null)
     {
         var services = new ShellServices(
             new CurrentUser(1, "Test user", role), themes, new Choices(dark), null, _ => { })
         {
             Pages = pages,
             Report = report,
+            Search = search ?? new SearchCheck.Shelf(),
         };
         var window = new ShellWindow(services)
         {
