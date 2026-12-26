@@ -146,12 +146,7 @@ public sealed class BookDrawer : Grid
             return;
         }
 
-        _category.Items.Clear();
-
-        foreach (var category in read.Value)
-        {
-            _category.Items.Add(new Pick<long>(category.Id, category.Name));
-        }
+        _category.ItemsSource = read.Value.Select(category => new Pick<long>(category.Id, category.Name)).ToList();
 
         _date.SelectedDate = _clock.Today.ToDateTime(TimeOnly.MinValue);
         _category.SelectedIndex = -1;
