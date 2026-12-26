@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Connection;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Data.Repositories;
 
@@ -130,6 +131,7 @@ public sealed class HistoryRepository(DbConnectionFactory database) : IHistoryRe
             WHEN 'refund' THEN (SELECT f.voucher_no || ', ' || s.full_name FROM refund f JOIN receipt r ON r.id = f.receipt_id
                 JOIN student s ON s.id = r.student_id WHERE f.id = entity_id)
             WHEN 'expense' THEN (SELECT voucher_no FROM expense WHERE id = entity_id)
+            WHEN 'cash_day' THEN json_extract(new_json, '$.date')
             WHEN 'charge' THEN (SELECT full_name FROM student WHERE id = ifnull(
                 (SELECT student_id FROM charge WHERE id = entity_id), json_extract(ifnull(new_json, old_json), '$.studentId')))
             WHEN 'charge_adjustment' THEN (SELECT s.full_name FROM charge_adjustment a JOIN charge c ON c.id = a.charge_id
@@ -157,8 +159,12 @@ public sealed class HistoryRepository(DbConnectionFactory database) : IHistoryRe
         END
         """;
 
-    private static string? AboutOf(Row row) =>
-        row is { Entity: HistoryAccess.Setting, About: { } key } ? HistoryText.SettingName(key) ?? key : row.About;
+    private static string? AboutOf(Row row) => row switch
+    {
+        { Entity: HistoryAccess.Setting, About: { } key } => HistoryText.SettingName(key) ?? key,
+        { Entity: "cash_day", About: { } date } => IndianFormat.Date(DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture)),
+        _ => row.About,
+    };
 
     // Where the name behind a saved number is kept.
     private static string? Lookup(string name) => name switch

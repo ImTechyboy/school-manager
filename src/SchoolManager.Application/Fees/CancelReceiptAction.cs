@@ -8,7 +8,9 @@ namespace SchoolManager.Application.Fees;
 /// <summary>What decides whether a receipt may be cancelled.</summary>
 /// <param name="MadeAt">When it was saved, which can be later than the date printed on it.</param>
 /// <param name="DayClosed">The cash count of the receipt's date is closed.</param>
-public sealed record CancelFacts(ReceiptStatus Status, bool IsRefunded, DateTimeOffset MadeAt, bool DayClosed);
+/// <param name="CashCounted">The receipt was paid in cash, and today's count is closed.</param>
+public sealed record CancelFacts(
+    ReceiptStatus Status, bool IsRefunded, DateTimeOffset MadeAt, bool DayClosed, bool CashCounted = false);
 
 /// <summary>
 /// Cancels a receipt (RULE-28). It stays on record with its number, and what it paid is unpaid again.
@@ -23,6 +25,9 @@ public sealed class CancelReceiptAction(IReceiptRecords records) : IAction
     public const string HasRefund = "Money of this receipt was paid back, so it cannot be cancelled.";
     public const string OnlyToday = "This receipt was made on an earlier day. Only the principal can cancel it.";
     public const string CountClosed = "The cash count of that day is closed. Only the principal can cancel this receipt.";
+
+    public const string TodayCounted = 
+        "Today's cash count is closed, so a cash receipt cannot be cancelled. The principal can reopen the day.";
 
     public static Permission Permission => new(Area.ReceiptCancel, Verb.Cancel);
 
@@ -69,9 +74,10 @@ public sealed class CancelReceiptAction(IReceiptRecords records) : IAction
             { Status: ReceiptStatus.Cancelled } => AlreadyCancelled,
             { Status: ReceiptStatus.Bounced } => HasBounced,
             { IsRefunded: true } => HasRefund,
-            _ when allowed.Value != Grant.SameDay => null,
-            _ when made != today => OnlyToday,
-            { DayClosed: true } => CountClosed,
+            _ when allowed.Value == Grant.SameDay && made != today => OnlyToday,
+            // Cancelling takes the cash out of the box today, whoever does it, and today is counted (BUG-170).
+            { CashCounted: true } => TodayCounted,
+            { DayClosed: true } when allowed.Value == Grant.SameDay => CountClosed,
             _ => null,
         };
     }

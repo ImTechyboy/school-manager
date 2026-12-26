@@ -60,7 +60,7 @@ public sealed partial class ReceiptRepository : IRefundStore
                 return Refuse<SavedRefund>(refusal);
             }
 
-            if (refund.PaidBy == PaymentMode.Cash && IsDayClosed(unit, clock.Today))
+            if (refund.PaidBy == PaymentMode.Cash && IsCashClosed(unit, clock.Today))
             {
                 return Refuse<SavedRefund>(RefundAction.CountClosed);
             }
@@ -243,6 +243,12 @@ public sealed partial class ReceiptRepository : IRefundStore
                 printed[i].FeeHindi))
             .ToList();
     }
+
+    // No new cash on or before the day of the latest count: it would be in no expected total (DEC-96).
+    private static bool IsCashClosed(UnitOfWork unit, DateOnly day) => Query<long>(
+        unit,
+        "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @on AND reopened_at IS NULL);",
+        new { on = Text(day) }).Single() == 1;
 
     private static bool IsDayClosed(UnitOfWork unit, DateOnly day) => Query<long>(
         unit,

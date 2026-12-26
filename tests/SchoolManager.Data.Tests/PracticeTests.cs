@@ -150,6 +150,11 @@ public sealed class SampleSchoolTests(PracticePc shared) : IClassFixture<Practic
         Assert.Equal(
             ["2026-12-23 TO_BANK 500000", "2026-12-23 ADDED 100000"],
             connection.Query<string>("SELECT movement_date || ' ' || kind || ' ' || amount_paise FROM cash_movement ORDER BY id;"));
+
+        // The day before is counted, with no gap.
+        Assert.Equal(
+            ["2026-12-22 0"],
+            connection.Query<string>("SELECT business_date || ' ' || gap_paise FROM cash_day;"));
     }
 
     [Fact]

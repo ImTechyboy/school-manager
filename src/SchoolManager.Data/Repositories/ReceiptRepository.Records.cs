@@ -147,7 +147,9 @@ public sealed partial class ReceiptRepository : IReceiptRecords
 
         return CancelReceiptAction.Refusal(
             user,
-            new CancelFacts(StatusOf(record), record.Refunded > 0, Moment(record.MadeAt), closed),
+            new CancelFacts(
+                StatusOf(record), record.Refunded > 0, Moment(record.MadeAt), closed,
+                record.Mode == Mode(PaymentMode.Cash) && IsDayClosed(unit, clock.Today)),
             clock.Today,
             TimeZoneInfo.Local);
     }
