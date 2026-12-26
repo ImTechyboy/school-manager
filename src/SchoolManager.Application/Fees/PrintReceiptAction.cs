@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.Fees;
 
@@ -52,5 +53,5 @@ public sealed class PrintReceiptAction(IReceiptStore store, IPcSettings pc, IRec
             var logo = school.LogoId is { } id && store.Logo(id) is { IsSuccess: true, Value: var picture } ? picture : null;
 
             return Result.Success(print(logo, here));
-        });
+        }, LicenceUse.Export); // Printing what is saved changes nothing, so it works without a key (RULE-16).
 }

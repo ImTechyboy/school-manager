@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Licence;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Fees;
 using SchoolManager.Domain.Students;
@@ -104,9 +105,10 @@ internal static class FeeSetupAccess
     public static readonly Permission View = new(Area.FeeSetup, Verb.View);
     public static readonly Permission Edit = new(Area.FeeSetup, Verb.Edit);
 
-    public static async Task<Result<T>> IfAllowedAsync<T>(CurrentUser user, Permission permission, Func<Result<T>> work)
+    public static async Task<Result<T>> IfAllowedAsync<T>(
+        CurrentUser user, Permission permission, Func<Result<T>> work, LicenceUse? use = null)
     {
-        var allowed = RolePermissions.Check(user, permission);
+        var allowed = RolePermissions.Check(user, permission, use);
 
         return allowed.IsSuccess ? await Task.Run(work) : Result.Failure<T>(allowed.Error!);
     }

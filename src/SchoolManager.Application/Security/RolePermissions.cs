@@ -1,4 +1,5 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.Security;
 
@@ -17,17 +18,38 @@ public static class RolePermissions
 
     public static Grant For(Role role, Permission permission) => Grants.GetValueOrDefault((role, permission), Grant.No);
 
-    /// <summary>Gives how far the user may go, or the refusal to show.</summary>
-    public static Result<Grant> Check(CurrentUser user, Permission permission)
+    public const string NeedsLicence = "This needs a valid licence key. You can still view, back up and export your data.";
+
+    /// <summary>
+    /// Gives how far the user may go, or the refusal to show. Without a valid licence key only what
+    /// RULE-16 allows goes on, and this is the one place that decides it.
+    /// </summary>
+    /// <param name="use">What the licence sees the action as. Leave out to take it from the permission.</param>
+    public static Result<Grant> Check(CurrentUser user, Permission permission, LicenceUse? use = null)
     {
         ArgumentNullException.ThrowIfNull(user);
 
         var grant = For(user.Role, permission);
 
-        return grant == Grant.No
-            ? Result.Failure<Grant>(new AppError(AppErrorKind.Permission, "You are not allowed to do this."))
+        if (grant == Grant.No)
+        {
+            return Result.Failure<Grant>(new AppError(AppErrorKind.Permission, "You are not allowed to do this."));
+        }
+
+        return user.Licence is { IsValid: false } && !LicenceKey.Allows(false, use ?? UseOf(permission))
+            ? Result.Failure<Grant>(new AppError(AppErrorKind.Permission, NeedsLicence))
             : Result.Success(grant);
     }
+
+    private static LicenceUse UseOf(Permission permission) => permission switch
+    {
+        { Area: Area.RestoreAndRecoveryKey } => LicenceUse.RestoreBackup,
+        { Area: Area.PrincipalPasswordReset } => LicenceUse.LogIn,
+        { Area: Area.Backup } => LicenceUse.BackUp,
+        { Verb: Verb.View } => LicenceUse.ViewSchoolData,
+        { Verb: Verb.Export } => LicenceUse.Export,
+        _ => LicenceUse.ChangeSchoolData,
+    };
 
     public static Result<Grant> Check<TAction>(CurrentUser user)
         where TAction : IAction => Check(user, TAction.Permission);
