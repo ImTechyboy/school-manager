@@ -14,6 +14,10 @@ public static class CountCashRules
     public const string AlreadyClosed = "This day is already counted. The principal can reopen it.";
     public const string NotClosed = "This day is not counted, so there is nothing to reopen.";
 
+    /// <summary>A day is reopened only after every later count (DEC-99), or it would take no cash anyway.</summary>
+    public static string LaterCounted(DateOnly latest) =>
+        $"Days up to {IndianFormat.Date(latest)} are counted too. Reopen those first, starting with the latest.";
+
     /// <summary>The notes that can be counted one kind at a time, in rupees. Coins are entered as one amount.</summary>
     public static IReadOnlyList<int> Notes { get; } = [500, 200, 100, 50, 20, 10];
 
