@@ -71,6 +71,9 @@ public interface IUsers
 
     string? SchoolName();
 
+    /// <summary>The username of the active principal, who is the only one a reset code is for. Null if there is none.</summary>
+    string? PrincipalUsername();
+
     bool LastLoginWasDark();
 
     void SetSecrets(long id, string passwordHash, string? pinHash, bool mustChangePassword, long by, DateTimeOffset at);

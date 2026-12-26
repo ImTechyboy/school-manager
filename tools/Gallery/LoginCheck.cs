@@ -49,13 +49,13 @@ internal static class LoginCheck
         var login = new LoginService(school, school);
         var codes = new RecoveryCodeService(school, school);
         var session = new Session(new CurrentUser(2, "Test principal", Role.Principal), "principal", true);
-        var forgot = EntryWindow.ForLogin(login, codes, (_, _) => true);
-        var choose = EntryWindow.ForLogin(login, codes, (_, _) => true);
+        var forgot = EntryWindow.ForLogin(login, codes, (_, _, _) => true);
+        var choose = EntryWindow.ForLogin(login, codes, (_, _, _) => true);
         var unlock = EntryWindow.ForUnlock(new UnlockData(new FakeSteps()), "This data could not be unlocked.");
         var cards = new (string Name, EntryWindow Window, Action? Change)[]
         {
-            ("login", EntryWindow.ForLogin(login, codes, (_, _) => true, openPractice: () => Task.FromResult(Result.Success())), null),
-            ("practice-login", EntryWindow.ForLogin(login, codes, (_, _) => true, practice: true), null),
+            ("login", EntryWindow.ForLogin(login, codes, (_, _, _) => true, openPractice: () => Task.FromResult(Result.Success())), null),
+            ("practice-login", EntryWindow.ForLogin(login, codes, (_, _, _) => true, practice: true), null),
             ("first-login", choose, () => ((ContentControl)choose.FindName("Card")).Content = new ChooseSecretsView(login, session)),
             ("unlock", unlock, null),
             ("forgot", forgot, () => ((ContentControl)forgot.FindName("Card")).Content = new ForgotView(codes, "principal", _ => true)),
@@ -86,7 +86,7 @@ internal static class LoginCheck
         var login = new LoginService(school, school);
         var opening = new TaskCompletionSource<Result>();
         var window = EntryWindow.ForLogin(
-            login, new RecoveryCodeService(school, school), (_, _) => true, openPractice: () => opening.Task);
+            login, new RecoveryCodeService(school, school), (_, _, _) => true, openPractice: () => opening.Task);
         Show(window);
         var button = FeeSetupCheck.Named<Button>((FrameworkElement)window.Content, "TryPractice");
         button.Focus();
@@ -117,7 +117,7 @@ internal static class LoginCheck
     {
         var school = new FakeSchool();
         var login = new LoginService(school, school);
-        var window = EntryWindow.ForLogin(login, new RecoveryCodeService(school, school), (_, _) => true);
+        var window = EntryWindow.ForLogin(login, new RecoveryCodeService(school, school), (_, _, _) => true);
         Show(window);
         var view = (LoginView)window.View!;
         Box(view, "Username").Text = "principal";
@@ -143,7 +143,7 @@ internal static class LoginCheck
     {
         var school = new FakeSchool { Resets = [new PasswordReset("Test admin", DateTimeOffset.UtcNow)] };
         var window = EntryWindow.ForLogin(
-            new LoginService(school, school), new RecoveryCodeService(school, school), (_, _) => true);
+            new LoginService(school, school), new RecoveryCodeService(school, school), (_, _, _) => true);
         Show(window);
         var view = (LoginView)window.View!;
         Box(view, "Username").Text = "principal";
@@ -183,7 +183,7 @@ internal static class LoginCheck
     {
         var school = new FakeSchool();
         var window = EntryWindow.ForLogin(
-            new LoginService(school, school), new RecoveryCodeService(school, school), (_, _) => true);
+            new LoginService(school, school), new RecoveryCodeService(school, school), (_, _, _) => true);
         Show(window);
         var view = new ForgotView(new RecoveryCodeService(school, school), "principal", _ => true);
         ((ContentControl)window.FindName("Card")).Content = view;
@@ -436,6 +436,8 @@ internal static class LoginCheck
         }
 
         public string? SchoolName() => "Test School (made up)";
+
+        public string? PrincipalUsername() => "principal";
 
         public bool LastLoginWasDark() => false;
 

@@ -321,6 +321,9 @@ public sealed class SafetyCodes
 
     public DateTimeOffset MadeAt { get; }
 
+    /// <summary>The principal's username, printed on the sheet. Not secret, but the principal may forget it.</summary>
+    public string Username { get; init; } = string.Empty;
+
     /// <summary>True once the sheet was printed, or saved as a PDF.</summary>
     public bool IsOnPaper { get; internal set; }
 
@@ -368,12 +371,12 @@ public sealed class SaveSafetyAction(ISafetyStore store, IRecoveryKeys keys, IRe
     }
 
     /// <summary>New codes. Nothing is saved.</summary>
-    public Result<SafetyCodes> Make(CurrentUser user)
+    public Result<SafetyCodes> Make(CurrentUser user, string username = "")
     {
         var allowed = RolePermissions.Check<SaveSafetyAction>(user);
 
         return allowed.IsSuccess
-            ? Result.Success(new SafetyCodes(keys.NewKey(), RecoveryCodeService.NewCode(), clock.UtcNow))
+            ? Result.Success(new SafetyCodes(keys.NewKey(), RecoveryCodeService.NewCode(), clock.UtcNow) { Username = username })
             : Result.Failure<SafetyCodes>(allowed.Error!);
     }
 

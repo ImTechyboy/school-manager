@@ -130,6 +130,9 @@ internal sealed class UserRepository(UnitOfWork unit, IClock clock) : IUsers
     public string? SchoolName() => unit.Connection.ExecuteScalar<string?>(
         "SELECT name FROM school_profile WHERE id = 1;", transaction: unit.Transaction);
 
+    public string? PrincipalUsername() => unit.Connection.ExecuteScalar<string?>(
+        "SELECT username FROM app_user WHERE role = 'PRINCIPAL' AND is_active = 1 ORDER BY id LIMIT 1;", transaction: unit.Transaction);
+
     public bool LastLoginWasDark() => unit.Connection.ExecuteScalar<string?>(
         "SELECT theme FROM app_user WHERE last_login_at IS NOT NULL ORDER BY last_login_at DESC LIMIT 1;",
         transaction: unit.Transaction) == "DARK";
