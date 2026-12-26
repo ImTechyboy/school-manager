@@ -72,7 +72,7 @@ A small school can use only the principal login. Each person should have their o
 
 **Refunds.** Only the principal gives a refund, from the receipt. It has its own voucher number. For each line choose **Fee cancelled** or **Due again**.
 
-**Remove a late fine.** On the student's **Fees** tab, an unpaid late fine has a button to remove it. Give the amount and a reason. The accountant can do this up to the limit the principal set in Settings. Above the limit, the principal types their password in the same box. The limit counts discounts and removed fines together, for each student and school year. The report **Discounts and removed fines** shows who did it.
+**Remove a late fine.** On the student's **Fees** tab, an unpaid late fine has a button to remove it. Give the amount and a reason. The accountant can do this up to the limit the principal set in Settings. Above the limit, the principal types their password in the same box. The limit counts discounts and removed fines together, for each student and school year. The report **Discounts and removed fines** shows who did it. If the school adds a late fine every day and the fee itself is still unpaid, a removed fine starts to grow again the next day, because the fee is still owing.
 
 **Unpaid fees.** The **Unpaid fees** page lists who owes what, with phone numbers, and prints reminder slips. A student who left is marked.
 

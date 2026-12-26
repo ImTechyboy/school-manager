@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-106
+**Last updated:** 26 December 2026, with DEC-107
 
 ## Confirmed answers: Batch 1
 
@@ -1128,11 +1128,19 @@ Requested by the Product Owner, 26 December 2026, who prefers not to use the com
 ### DEC-106: Guard tests for PR 86, and the last screen check (TEST-133)
 Decided by the Senior Developer, 26 December 2026, after QA's pass on PR 86.
 
-- **P3 from QA on PR 86 (logged, not blocking):** nothing would notice if the two fixes were lost. A Coder adds two short tests: (1) after a long change is opened in the History panel, the text is not scrolled and the outline, with 3 pixels around it, is inside the visible part; (2) in `LargeSetTests`, the first message of the test school tool starts with "Do not close this window", and nothing is said when `MakeAsync` gives null. These use existing test IDs (TEST-133 and the large-set test), so there are still 256 tests. It must be done before TASK-051 closes. It goes to Coder B in the same PR as TASK-040 part 2 (PR 90) or in one small PR right after it.
+- **P3 from QA on PR 86 (logged, not blocking):** nothing would notice if the two fixes were lost. A Coder adds two short tests: (1) after a long change is opened in the History panel, the text is not scrolled and the outline, with 3 pixels around it, is inside the visible part; (2) in `LargeSetTests`, the first message of the test school tool starts with "Do not close this window", and nothing is said when `MakeAsync` gives null. These use existing test IDs (TEST-133 and the large-set test), so there are still 256 tests. It must be done before TASK-051 closes. Coder D does it in its own small PR (PR 92), so that the review of PR 90 is not restarted.
 - **TEST-133 (all 7 points of UI-section 12, on every Stage 1 screen):** it is done once, at the end, on the finished build. It cannot be called passed screen by screen, because PR 90 (Previous dues and Remove fine) still adds screens.
   - **Already checked in earlier passes:** the reports, the daily book and Count cash (PR 82), the setup wizard and photo screens in Light and Dark, the History panel, and the Practice mode screens.
   - **Still to check on the finished build:** Previous dues and Remove fine on the Fees tab, the New admission fees line, the question boxes in setup step 1 (PR 89), the reset sheet with the username (PR 85), and one pass over every other Stage 1 screen with the Gallery pictures.
   - **Who:** QA does one final TEST-133 sweep with the Gallery pictures, after PR 90 and the guard tests are merged, before TASK-051 is passed. A Coder is only woken if QA posts a FAIL. Waver looks only at what a picture cannot show: Hindi marks, and Light and Dark on the real Windows 11 PC (already on the checklist in TEST_PLAN section 6).
+
+### DEC-107: TASK-040 part 2 passed QA (PR 90): three small follow-ups
+Decided by the Senior Developer, 26 December 2026, after QA's pass on PR 90. QA found two P3 bugs and one gap. None blocks the merge. The three are one small follow-up PR (Coder B), which must be merged before TASK-051 is passed. There are still 256 tests.
+
+- **BUG-230 (P3):** when the school uses a **daily** fine and the fee is still unpaid, the Remove fine drawer says one line: "The fee is still unpaid, so the fine starts to grow again tomorrow." The money is right (RULE-25). The manual says the same in one sentence in the chapter on removing a late fine.
+- **BUG-228 (P3):** `PreviousDuesAction` is given the amount that the drawer showed. If another amount is saved by then, it refuses with `ConcurrentChange.Message` ("Someone else changed this"), as TEST-111 expects. Checked by the existing TEST-111.
+- **Edit is gone without a word:** when money has been paid towards previous dues, the line that explains it is shown in place of **Edit**, using the words of `PreviousDuesAction.AlreadyPaid`.
+- **Not changed:** the History tab line for a removed fine stays as it is. The Fees tab already shows the reason and the name.
 
 ## Fee rules requested in the Batch 2 review
 
