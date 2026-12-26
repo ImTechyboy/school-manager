@@ -304,6 +304,12 @@ internal static partial class StudentsCheck
             yield return "Ctrl+P does not offer the A4 printer";
         }
 
+        // BUG-150: what is printed is what the choices say.
+        if (Named<ComboBox>(view, "Period").IsEnabled)
+        {
+            yield return "The period can be changed while the Print drawer is open";
+        }
+
         window.Shortcut(Key.P, ModifierKeys.Control);
         Ready();
 
@@ -320,6 +326,11 @@ internal static partial class StudentsCheck
             || !IsOn(window, Named<Button>(view, "PART_Print")))
         {
             yield return "A report that printed does not close the drawer, say so and give the keyboard back";
+        }
+
+        if (!Named<ComboBox>(view, "Period").IsEnabled)
+        {
+            yield return "The period stays off after the Print drawer has closed";
         }
 
         // Closed without choosing a place.
