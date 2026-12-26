@@ -462,6 +462,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-29 Machines and shifts
 - **Who:** P and AD. **Tabs:** Machines (name, type, IP address, port, **Test connection**), Shifts (name, start, end, grace, half-day limit, double-tap minutes, days off), Staff shifts.
+- **Who can add leave:** a choice box in the same section (Principal only, Principal and Admin, or all office staff), changed by the Principal only (`staff.leave_by`, DEC-112).
 - **Connection failed:** "The machine did not answer. Check that it is on and connected. You can import a file instead."
 
 ### Exams
