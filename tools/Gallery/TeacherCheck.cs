@@ -157,9 +157,9 @@ internal static class TeacherCheck
                 + (FocusManager.GetFocusedElement(window)?.ToString() ?? "nothing");
         }
 
-        // Pressed twice at once: one subject teacher, not two.
+        // Pressed twice at once: one subject teacher, not two. Sunita already has Maths here, so the whole section is new for her.
         var staff = Named<ComboBox>(panel, "TeacherStaff");
-        staff.SelectedItem = staff.Items.Cast<Pick<long>>().First(one => one.Value == 2);
+        staff.SelectedItem = staff.Items.Cast<Pick<long>>().First(one => one.Value == 1);
         var add = Named<Button>(panel, "AddTeacher");
         ShellCheck.Click(add);
         ShellCheck.Click(add);
@@ -179,7 +179,7 @@ internal static class TeacherCheck
 
         // The same again is refused in words, and nothing is lost.
         staff = Named<ComboBox>(panel, "TeacherStaff");
-        staff.SelectedItem = staff.Items.Cast<Pick<long>>().First(one => one.Value == 2);
+        staff.SelectedItem = staff.Items.Cast<Pick<long>>().First(one => one.Value == 1);
         ShellCheck.Click(Named<Button>(panel, "AddTeacher"));
         SettingsCheck.Until(() => panel.IsEnabled && panel.Problem.Length > 0);
 
