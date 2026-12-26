@@ -51,6 +51,8 @@ internal static partial class StudentsCheck
             problems.Add($"{name}: the drawer cannot be scrolled with the keyboard");
         }
 
+        problems.AddRange(HistoryOutlineInView(Named<StackPanel>(view, "Details")).Select(problem => $"{name}: {problem}"));
+
         if (Named<StackPanel>(view, "Details").FocusVisualStyle != window.FindResource("FocusOutline"))
         {
             problems.Add($"{name}: the text of the drawer has no clear outline");
@@ -70,6 +72,41 @@ internal static partial class StudentsCheck
             }
 
             GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-{part}.png"));
+        }
+    }
+
+    // The outline of the text is drawn 3 outside it. Taking the focus must not scroll the text, or the top of the
+    // outline is cut (DEC-106, PR 86).
+    private static IEnumerable<string> HistoryOutlineInView(FrameworkElement details)
+    {
+        var scroll = Ancestors(details).OfType<ScrollViewer>().FirstOrDefault();
+
+        if (scroll is null)
+        {
+            yield return "the drawer text has no scroll area to check";
+            yield break;
+        }
+
+        if (scroll.VerticalOffset > 0.5)
+        {
+            yield return "the drawer text is scrolled when it takes the focus";
+        }
+
+        var box = details.TransformToAncestor(scroll).TransformBounds(new Rect(details.RenderSize));
+        const double Outline = 3;
+
+        if (box.Top - Outline < -0.5 || box.Left - Outline < -0.5 || box.Right + Outline > scroll.ViewportWidth + 0.5)
+        {
+            yield return "the outline of the drawer text is not all inside the visible part";
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Ancestors(DependencyObject child)
+    {
+        for (var parent = System.Windows.Media.VisualTreeHelper.GetParent(child); parent is not null;
+            parent = System.Windows.Media.VisualTreeHelper.GetParent(parent))
+        {
+            yield return parent;
         }
     }
 
