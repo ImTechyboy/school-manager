@@ -121,6 +121,16 @@ public sealed class ReportRepository(DbConnectionFactory database, IClock clock)
 
     public Result<IReadOnlyList<StudentMove>> Left(ReportPeriod period) => Moves("left_on", period);
 
+    public Result<IReadOnlyList<StudentMove>> LastAdmitted(int count) => List(
+        $"""
+        SELECT s.admission_date AS OnDay, {StudentColumns}, s.status AS Status, s.left_reason AS Reason {StudentTables}
+        WHERE s.admission_date IS NOT NULL
+        ORDER BY s.admission_date DESC, s.id DESC
+        LIMIT @count;
+        """,
+        new { count },
+        (StudentLine row) => Move(row));
+
     public Result<IReadOnlyList<StudentBirthday>> Birthdays(int month) => List(
         $"""
         SELECT s.date_of_birth AS OnDay, {StudentColumns} {StudentTables}
@@ -137,9 +147,11 @@ public sealed class ReportRepository(DbConnectionFactory database, IClock clock)
         ORDER BY s.{date}, s.full_name COLLATE NOCASE, s.id;
         """,
         Dates(period),
-        (StudentLine row) => new StudentMove(
-            Day(row.OnDay), row.AdmissionNo, row.Name, row.Hindi, row.Class ?? "", row.Parent, row.Phone,
-            row.Status == "PASSED_OUT", row.Reason));
+        (StudentLine row) => Move(row));
+
+    private static StudentMove Move(StudentLine row) => new(
+        Day(row.OnDay), row.AdmissionNo, row.Name, row.Hindi, row.Class ?? "", row.Parent, row.Phone,
+        row.Status == "PASSED_OUT", row.Reason);
 
     private Result<IReadOnlyList<TOut>> List<TRow, TOut>(string sql, object values, Func<TRow, TOut> make) =>
         _work.Run(work => Result.Success<IReadOnlyList<TOut>>([.. Query<TRow>((UnitOfWork)work, sql, values).Select(make)]));

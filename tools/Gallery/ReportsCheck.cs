@@ -669,6 +669,8 @@ internal static partial class StudentsCheck
 
         public Result<IReadOnlyList<StudentMove>> Left(ReportPeriod period) => Ready<IReadOnlyList<StudentMove>>(() => []);
 
+        public Result<IReadOnlyList<StudentMove>> LastAdmitted(int count) => Admitted(new(Today, Today));
+
         public Result<IReadOnlyList<StudentBirthday>> Birthdays(int month)
         {
             Month = month;

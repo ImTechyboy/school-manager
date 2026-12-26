@@ -17,6 +17,9 @@ using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI02_Lock;
 using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
+using SchoolManager.Desktop.Screens.UI05_HomeAccountant;
+using SchoolManager.Desktop.Screens.UI06_HomePrincipal;
+using SchoolManager.Desktop.Screens.UI08_HomeOffice;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
@@ -45,6 +48,9 @@ public partial class App : System.Windows.Application
     private PcData? _data;
     private BackupRunner? _backups;
     private StudentsPart? _studentsAsked;
+
+    // Set only while a button or a number of Home opens its page.
+    private HomeAsk? _homeAsked;
     private ShellWindow? _window;
     private ScreenLock? _lock;
     private LoginService? _login;
@@ -280,7 +286,7 @@ public partial class App : System.Windows.Application
     }
 
     // Steps that were skipped are shown on the principal's Home until they are done.
-    private FinishSetupCard? HomeScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    private FinishSetupCard? SkippedSteps(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
         if (user.Role != Role.Principal
             || new SetupStore(database, clock).ReadProgress() is not { IsSuccess: true, Value: { Next: null, Skipped.Count: > 0 } progress })
@@ -303,6 +309,91 @@ public partial class App : System.Windows.Application
                 OpenStudents(shell);
             }
         });
+    }
+
+    // UI-05, UI-06 and UI-08. The other roles have their own Home from Stage 2.
+    private FrameworkElement? HomeScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var receipts = new ReceiptRepository(database, clock);
+        Func<Task<Result<MoneyHome>>> money = () =>
+            new ReadMoneyHomeAction(receipts, receipts, new StudentRepository(database, clock), clock).RunAsync(user);
+        HomeView? home = user.Role switch
+        {
+            Role.Accountant => new AccountantHomeView(user.Name, clock, money),
+            Role.Principal => new PrincipalHomeView(
+                user.Name, clock, money,
+                () => _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
+                SkippedSteps(database, user, clock)),
+            Role.AdmissionClerk => new OfficeHomeView(
+                user.Name, clock,
+                () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
+            Role.Receptionist => new OfficeHomeView(user.Name, clock, null),
+            _ => null,
+        };
+
+        if (home is not null)
+        {
+            home.Asked += (_, what) => OpenFromHome(what);
+        }
+
+        return home;
+    }
+
+    private void OpenFromHome(HomeAsk what)
+    {
+        if (_window is not { } window)
+        {
+            return;
+        }
+
+        if (what == HomeAsk.Search)
+        {
+            window.OpenSearch();
+            return;
+        }
+
+        _homeAsked = what;
+        window.Go(what switch
+        {
+            HomeAsk.Backup => PageId.Backup,
+            HomeAsk.AddExpense => PageId.DailyBook,
+            HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
+            HomeAsk.NewAdmission or HomeAsk.ImportStudents => PageId.Students,
+            _ => PageId.Fees,
+        });
+        _homeAsked = null;
+    }
+
+    private DailyBookView DailyBookScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var book = new DailyBookView(
+            new DailyBookRepository(database, clock), user, clock, ReportsFor(database, clock));
+
+        if (_homeAsked == HomeAsk.AddExpense)
+        {
+            RoutedEventHandler open = null!;
+            open = async (_, _) =>
+            {
+                book.Loaded -= open;
+                await book.Side.OpenExpenseAsync();
+            };
+            book.Loaded += open;
+        }
+
+        return book;
+    }
+
+    private ReportsPage ReportsScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var page = new ReportsPage(ReportsFor(database, clock), user);
+
+        if (_homeAsked is HomeAsk.CollectedToday or HomeAsk.CollectedMonth)
+        {
+            page.Open(
+                ReportKind.DailyCollection, _homeAsked == HomeAsk.CollectedToday ? FirstPeriod.Today : FirstPeriod.ThisMonth);
+        }
+
+        return page;
     }
 
     private static bool AskToRestore(string message)
@@ -555,9 +646,8 @@ public partial class App : System.Windows.Application
             PageId.Home => HomeScreen(database, user, clock),
             PageId.Students => StudentScreen(database, user, clock),
             PageId.Fees when StudentsPage.MayCollect(user) => FeesScreen(database, user, clock),
-            PageId.DailyBook => new DailyBookView(
-                new DailyBookRepository(database, clock), user, clock, ReportsFor(database, clock)),
-            PageId.Reports => new ReportsPage(ReportsFor(database, clock), user),
+            PageId.DailyBook => DailyBookScreen(database, user, clock),
+            PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
             _ => null,
         };
@@ -597,7 +687,11 @@ public partial class App : System.Windows.Application
             _collectFrom = null;
         };
 
-        if (_studentsAsked is { } part)
+        if (_homeAsked is HomeAsk.NewAdmission or HomeAsk.ImportStudents)
+        {
+            page.Open(_homeAsked == HomeAsk.NewAdmission ? StudentsPart.Admission : StudentsPart.Import);
+        }
+        else if (_studentsAsked is { } part)
         {
             page.Open(part);
         }
@@ -644,6 +738,20 @@ public partial class App : System.Windows.Application
                 return unpaid;
             }),
         ]);
+
+        switch (_homeAsked)
+        {
+            case HomeAsk.Receipts:
+                page.Open(Navigation.Receipts);
+                break;
+            case HomeAsk.UnpaidFees:
+                page.Open(Navigation.UnpaidFees);
+                break;
+            case HomeAsk.ChequesWaiting:
+                page.Open(Navigation.Cheques);
+                ((ChequesView)page.Screen).ShowWaiting();
+                break;
+        }
 
         if (_found is ReceiptHit { Receipt: var receipt })
         {

@@ -462,7 +462,8 @@ public partial class ShellWindow : Window
         return true;
     }
 
-    private void OpenSearch()
+    /// <summary>The quick search of Ctrl+K.</summary>
+    public void OpenSearch()
     {
         // Nothing may be read while a restore replaces the data, or while the app closes.
         if (_closing)

@@ -67,6 +67,9 @@ public interface IReportStore
 
     Result<IReadOnlyList<StudentMove>> Left(ReportPeriod period);
 
+    /// <summary>The newest first, by admission date, and then the last one entered (UI-08).</summary>
+    Result<IReadOnlyList<StudentMove>> LastAdmitted(int count);
+
     /// <summary>Students of the school whose birthday is in this month, by day.</summary>
     Result<IReadOnlyList<StudentBirthday>> Birthdays(int month);
 }

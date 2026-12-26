@@ -27,9 +27,10 @@ public sealed record ReceiptFilter(
 /// <param name="Class">As printed on the receipt. Empty if the student was in none.</param>
 /// <param name="Refunded">Paid back later.</param>
 /// <param name="ClassOrder">Sorts Nursery before Class 1, and Class 2 before Class 10.</param>
+/// <param name="MadeAt">When it was saved, for the time of day on Home (UI-05).</param>
 public sealed record ReceiptRow(
     long Id, string Number, DateOnly Date, string Student, string Class, Money Total, PaymentMode PaidBy,
-    ReceiptStatus Status, string CollectedBy, Money Refunded, int ClassOrder = int.MaxValue);
+    ReceiptStatus Status, string CollectedBy, Money Refunded, int ClassOrder = int.MaxValue, DateTimeOffset? MadeAt = null);
 
 /// <summary>Receipt numbers, such as 2026-27/0001. They have more than four digits after 9999 (RULE-05).</summary>
 public static class ReceiptNumber
