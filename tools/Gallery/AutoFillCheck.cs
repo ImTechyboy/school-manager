@@ -281,15 +281,26 @@ internal static class AutoFillCheck
         change(before);
         Wait(form.SaveAsync());
         window.UpdateLayout();
+        // Windows moves the keyboard off a switched-off box a little later, by itself. A person sees where it
+        // ends up, so the check looks after that has settled, and not while it is still being done.
+        ShellCheck.Pump();
+        ShellCheck.Pump();
 
         if (form.Message != SettingsSection.Saved || form.HasUnsavedWork)
         {
             yield return $"{page}: the save before looking at the keyboard failed: {form.Problem}";
         }
 
-        if (FocusManager.GetFocusedElement(window) != find())
+        var expected = find();
+
+        if (FocusManager.GetFocusedElement(window) != expected)
         {
-            yield return $"{page}: saving from a box lost the keyboard: {FocusManager.GetFocusedElement(window)}";
+            // Without text typed in a box, so that a failed run says where the keyboard was and why.
+            var at = FocusManager.GetFocusedElement(window);
+            yield return $"{page}: saving from a box lost the keyboard: {at} (name '{(at as FrameworkElement)?.Name}', "
+                + $"keyboard on it {at is UIElement { IsKeyboardFocused: true }}, window active {window.IsActive}, "
+                + $"expected box in the window {expected.IsVisible && window.IsAncestorOf(expected)}, expected box enabled {expected.IsEnabled}, "
+                + $"keyboard in the window {window.IsKeyboardFocusWithin}, now on {Keyboard.FocusedElement})";
         }
     }
 
