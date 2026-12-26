@@ -257,9 +257,9 @@ internal static class SettingsCheck
         var (window, page) = Open(themes, new School(), 1366, 720, Role.Admin);
         var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
 
-        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing", "History", "Users"]))
+        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing", "Staff attendance", "History", "Users"]))
         {
-            yield return "An admin does not see just the sections with settings marked A";
+            yield return "An admin does not see just the sections with settings marked A, and Staff attendance";
         }
 
         window.UpdateLayout();
