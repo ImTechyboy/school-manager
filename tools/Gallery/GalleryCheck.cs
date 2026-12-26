@@ -325,7 +325,12 @@ internal static class GalleryCheck
                 }
 
                 var text = element is TextBlock block ? $" \"{block.Text}\"" : "";
-                yield return $"{element.GetType().Name}{text} is cut off";
+                // The name and the sizes say which one, as a Windows check gives only this line.
+                var name = element.Name.Length > 0 ? $" {element.Name}" : "";
+                var within = (VisualTreeHelper.GetParent(element) as FrameworkElement)?.GetType().Name;
+                yield return $"{element.GetType().Name}{name}{text} is cut off"
+                    + $" ({element.RenderSize.Width:0}x{element.RenderSize.Height:0} shown as "
+                    + $"{clip.Bounds.Width:0}x{clip.Bounds.Height:0} from {clip.Bounds.X:0},{clip.Bounds.Y:0}, in a {within})";
             }
         }
     }

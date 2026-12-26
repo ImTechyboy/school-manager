@@ -6,6 +6,9 @@ namespace SchoolManager.Printing.Common;
 /// </summary>
 public static class PrintTheme
 {
+    /// <summary>On every print made in Practice mode (RULE-43).</summary>
+    public const string Practice = "PRACTICE";
+
     public const string Ink = "#000000";
 
     public const string Paper = "#FFFFFF";

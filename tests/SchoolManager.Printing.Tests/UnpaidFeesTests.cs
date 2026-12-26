@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
@@ -193,6 +194,18 @@ public sealed class UnpaidFeesTests : IDisposable
     private static UnpaidStudent Student(int id) => new(
         id, $"{id}", $"Asha {id}", null, "Class 1 A", 1, "Class 1", 0, false, "Mohan", "9876500000", new(2026, 12, 10), 14,
         Money.FromRupees(4500));
+
+    // TEST-128: slips are cut apart, so each one says it.
+    [Fact]
+    public void In_Practice_mode_every_reminder_slip_says_PRACTICE()
+    {
+        var choice = Choice(Student(1), Student(2), Student(3), Student(4));
+
+        var text = PdfText.Read(new ReminderSlips(choice, practice: true).GeneratePdf());
+
+        Assert.Equal(4, Regex.Count(text, "PRACTICE"));
+        Assert.DoesNotContain("PRACTICE", PdfText.Read(new ReminderSlips(choice).GeneratePdf()), StringComparison.Ordinal);
+    }
 
     private static UnpaidChoice Choice(params UnpaidStudent[] students) =>
         new(new UnpaidList(new(2026, 12, 24), School, false, students), students);

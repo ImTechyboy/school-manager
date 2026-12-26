@@ -30,6 +30,9 @@ public sealed record ShellServices(
 
     /// <summary>For "Save problem report". Without it the button is off.</summary>
     public ProblemReport? Report { get; init; }
+
+    /// <summary>Set in Practice mode, for the PRACTICE bar (RULE-43).</summary>
+    public PracticeActions? Practice { get; init; }
 }
 
 /// <summary>The frame around every screen (UI_GUIDE.md section 2).</summary>
@@ -63,6 +66,11 @@ public partial class ShellWindow : Window
         _services = services;
         _choices = services.Choices.Read(services.User.Id);
         InitializeComponent();
+
+        if (services.Practice is { } practice)
+        {
+            AddPracticeBar(practice);
+        }
 
         Bar.UserName.Text = services.User.Name;
         Bar.MenuButton.Click += (_, _) =>
@@ -127,6 +135,26 @@ public partial class ShellWindow : Window
     public event EventHandler<SearchHit>? SearchChosen;
 
     public PageId Current { get; private set; }
+
+    public bool IsPractice => _services.Practice is not null;
+
+    // Under the page, so that it stays on every page and the menu keeps its full height.
+    private void AddPracticeBar(PracticeActions actions)
+    {
+        Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var bar = new PracticeBar(actions);
+        Grid.SetRow(bar, 2);
+        Grid.SetColumn(bar, 1);
+        Grid.SetRowSpan(Rail, 2);
+
+        // The menu and the search that lie over the page lie over the bar too.
+        Grid.SetRowSpan(Over, 2);
+        Grid.SetRowSpan(Finder, 2);
+        Grid.SetRowSpan(Wait, 3);
+
+        // Before them, so that they are drawn above it, and after the page, so that Tab comes to it last.
+        Root.Children.Insert(Root.Children.IndexOf(Over), bar);
+    }
 
     /// <summary>True if something on the page would be lost.</summary>
     public bool HoldsUnsavedWork => Page.Content is DependencyObject page && HasUnsaved(page);
@@ -272,7 +300,8 @@ public partial class ShellWindow : Window
         }
     }
 
-    private bool MayLeave() =>
+    /// <summary>Asks first if the page holds unsaved work. False if the user stays.</summary>
+    public bool MayLeave() =>
         Page.Content is not DependencyObject page || !HasUnsaved(page) || (AskToLeave ?? AskWithBox)();
 
     private static bool HasUnsaved(DependencyObject page) => UnsavedWork.In(page);
