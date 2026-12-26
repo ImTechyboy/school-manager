@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-89
+**Last updated:** 26 December 2026, with DEC-90
 
 ## Confirmed answers: Batch 1
 
@@ -984,6 +984,13 @@ Decided by the Senior Developer, 26 December 2026.
   `AVNjaG9vbCBNYW5hZ2VyIFRlc3QgU2Nob29s.P5isBZtsj4En5-8gvGelfgUgeR9mk9jZJ1OEz5bfD8o5myDcXSK3dzMhem7js105kbx2k6-jZS4bvTHTDE4whw`
 - **TASK-023 part 2 can start now,** and **TASK-050 part 2** follows it. If the test licence key does not verify against the public key, the Coder stops and tells the Senior Developer. Nobody asks for the private key.
 - **TASK-045 part 1 (PR 54):** the Auto-fill Gallery check failed once on Windows with "saving from a box lost the keyboard", and passed on the next commit with no change to it. It is treated as **P2** until the cause is known (BUG-110 is the precedent). Coder A repeats the check in a loop and finds out whether the app or the check is at fault. A missing wait in the check makes it P3, fixed like BUG-144. A real loss of the keyboard is fixed in the app. The QA Tester gives it its BUG number.
+- There are still 256 tests.
+
+### DEC-90: Password reset without a licence key, and a time zone check
+Decided by the Senior Developer, 26 December 2026, answering the Coder of PR 60 and the QA Tester of PR 55.
+
+- **Password reset without a valid licence key works.** RULE-16 lets logging in work without a key. A user who forgot the password cannot log in without a reset, so the reset is part of logging in. The reset code is still needed, and it is still a single-use code. This is a reading of RULE-16, not a new rule, and RULE-16 does not change.
+- **BUG-197 (P2, PR 55)** is fixed in the code. The regression check is one more Linux step in `ci.yml` that runs only the sample school tests with `TZ=America/Los_Angeles`, because a test cannot change the PC's time zone. The Planner adds it after PR 55 is merged, and it is skipped on branches without that test file.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
