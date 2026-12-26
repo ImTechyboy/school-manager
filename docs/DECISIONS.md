@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-102
+**Last updated:** 26 December 2026, with DEC-103
 
 ## Confirmed answers: Batch 1
 
@@ -1099,9 +1099,17 @@ Decided by the Senior Developer, 26 December 2026, answering the Product Owner's
 Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR 84.
 
 - **BUG-218 (P2):** `PreviousDuesAction` has no screen, so a student added by New admission can never get previous dues, and a wrong amount from the import cannot be corrected (RULE-26). **BUG-220 (P2):** `RemoveFineAction` has no screen either, so RULE-03 and the report of removed fines cannot be used. Both go on the Fees tab of the profile, as part 2 of TASK-040, which is Doing again. TASK-051 depends on TASK-040 for this. The lines are in UI-11. They do not add tests, and they use TEST-110 and TEST-111.
-- **Who:** the principal enters or corrects previous dues, until money is paid towards them. The accountant removes a fine up to the limit in Settings, and the principal at any time, as RULE-03 says. Nothing is left for a later stage.
+- **Who:** the principal enters or corrects previous dues, until money is paid towards them. The accountant removes a fine up to the limit in Settings. Above the limit the principal enters their password in the same drawer, as RULE-03 says (BUG-226, fixed in DEC-103). The limit counts discounts and removed fines together, for each student and school year. Nothing is left for a later stage.
 - **The manual (BUG-222, BUG-224):** it now says that backups already made need the old Recovery Key or their backup password. It uses the real button names, says that a Windows login password is needed, and says to write down the username. The reset sheet shows the username only after the Coder's change, and the manual says so.
 - There are still 256 tests.
+
+### DEC-103: Two rulings on Practice mode (PR 81)
+Decided by the Senior Developer, 26 December 2026, answering the QA Tester and Coder B on PR 81.
+
+- **The button on Home stays.** DEC-100 said a way into Practice mode from Home is not needed. It was built, it works, and it only starts the practice school, which has its own logins and never touches the real data. It stays as built. The Try Practice mode button on the login screen (UI-01) is still the main way in.
+- **Step 1 of setup asks before it clears typed work.** When a school name or licence key is already typed and the person chooses Practice mode, the app asks first: "Going to Practice mode clears what you typed. Go on?" with **Go on** and **Stay**. It asks only when something is typed. "Restore a backup" on the same page does the same, with its own words: "Restoring a backup clears what you typed. Go on?" and the same two buttons, **Go on** and **Stay**. **Stay** closes the box and changes nothing. **Go on** clears the typed name and key and then opens Practice mode or the restore as before. Leaving Practice mode starts the app again, so nothing typed is kept.
+- **Who builds it:** one small Coder change, a P3, after PR 81 and PR 85 are merged, because all three change `EntryWindow.xaml.cs`. It is added to TASK-048 and uses the existing practice tests. There are still 256 tests.
+- **Real PCs:** going in and out of Practice mode on a real Windows PC stays on the Product Owner's checklist (TEST_PLAN section 6).
 
 ## Fee rules requested in the Batch 2 review
 

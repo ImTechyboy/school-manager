@@ -419,10 +419,11 @@ public partial class SetupWindow : Window
 
         _practiceWait = FormParts.Text(PracticeMode.GettingReady, "Body", 8);
         _practiceWait.Visibility = Visibility.Collapsed;
+        _newSchool = new LicenceSection(_pc!, _publicKey);
 
         var restore = FormParts.Button("Restore a backup", "SecondButton", () =>
         {
-            if (!_busy)
+            if (!_busy && MayLeaveTyped("Restoring a backup clears what you typed. Go on?"))
             {
                 RestoreAsked = true;
                 _closeNow = true;
@@ -435,7 +436,7 @@ public partial class SetupWindow : Window
 
         return
         [
-            new LicenceSection(_pc!, _publicKey),
+            _newSchool,
             FormParts.Text("Moving from another PC?", "SectionTitle", 8),
             FormParts.Text("Restore the school's backup here. You need its backup password or Recovery Key.", "Label", 8),
             restore,
@@ -444,6 +445,13 @@ public partial class SetupWindow : Window
             PracticeButton(),
         ];
     }
+
+    // Step 1 of a new school. What is typed here is lost when the person leaves for Practice mode or a restore.
+    private LicenceSection _newSchool = null!;
+
+    // Asks first only when something is typed (DEC-103).
+    private bool MayLeaveTyped(string question) =>
+        !_newSchool.HasTyped || ConfirmBox.Ask(this, question, string.Empty, "Go on", "Stay");
 
     // Above the button, so that it is seen where the button was pressed (BUG-223). Made anew with each page.
     private TextBlock _practiceWait = new();
@@ -461,7 +469,7 @@ public partial class SetupWindow : Window
 
     private async Task OpenPracticeAsync(Button button)
     {
-        if (_busy)
+        if (_busy || !MayLeaveTyped("Going to Practice mode clears what you typed. Go on?"))
         {
             return;
         }
