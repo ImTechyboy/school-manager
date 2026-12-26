@@ -1,6 +1,7 @@
 using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
@@ -44,6 +45,7 @@ internal sealed class SampleSchool(DbConnectionFactory database, TimeZoneInfo? z
         AddBus();
         await GiveScholarshipAsync();
         await CollectAsync();
+        await FillDailyBookAsync();
     }
 
     private void StartSchool()
@@ -306,6 +308,28 @@ internal sealed class SampleSchool(DbConnectionFactory database, TimeZoneInfo? z
 
             Save();
         }
+    }
+
+    // The expenses and cash movements of the worked example in TEST_PLAN.md section 4 (DEC-85), on the last day of
+    // the school. Its opening cash and count come with TASK-039.
+    private async Task FillDailyBookAsync()
+    {
+        if (_clock.Today < SamplePeople.LastDay)
+        {
+            _clock.Start(SamplePeople.LastDay);
+        }
+
+        _clock.GoOn();
+        var book = new DailyBookRepository(database, _clock);
+        var categories = Done(book.Categories()).ToDictionary(one => one.Name, one => one.Id);
+        var expense = new AddExpenseAction(book, _clock);
+        Done(await expense.RunAsync(
+            Accountant, new NewExpense(_clock.Today, categories["Electricity"], "Power company", Money.FromRupees(800), PaymentMode.Cash)));
+        Done(await expense.RunAsync(
+            Accountant, new NewExpense(_clock.Today, categories["Stationery"], "Book depot", Money.FromRupees(300), PaymentMode.Upi)));
+        var move = new AddCashMovementAction(book);
+        Done(await move.RunAsync(Accountant, new NewCashMovement(MovementKind.ToBank, Money.FromRupees(5000))));
+        Done(await move.RunAsync(Accountant, new NewCashMovement(MovementKind.Added, Money.FromRupees(1000))));
     }
 
     // Everything up to the step's day, or half of what is due. Null if nothing is owed.

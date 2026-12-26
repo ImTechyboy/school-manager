@@ -139,6 +139,19 @@ public sealed class SampleSchoolTests(PracticePc shared) : IClassFixture<Practic
         Assert.Equal(expected, connection.ExecuteScalar<string>(sql, new { id }));
     }
 
+    // The expenses and cash movements of the worked example of the daily book (DEC-85).
+    [Fact]
+    public void The_daily_book_of_the_test_plan_is_there()
+    {
+        using var connection = Database.Open();
+        Assert.Equal(
+            ["2026-12-23 CASH 80000", "2026-12-23 UPI 30000"],
+            connection.Query<string>("SELECT expense_date || ' ' || mode || ' ' || amount_paise FROM expense ORDER BY id;"));
+        Assert.Equal(
+            ["2026-12-23 TO_BANK 500000", "2026-12-23 ADDED 100000"],
+            connection.Query<string>("SELECT movement_date || ' ' || kind || ' ' || amount_paise FROM cash_movement ORDER BY id;"));
+    }
+
     [Fact]
     public void Everybody_in_the_list_can_log_in_with_the_known_password_and_PIN()
     {

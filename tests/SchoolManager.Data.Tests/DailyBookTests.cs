@@ -1,0 +1,344 @@
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.Security;
+using SchoolManager.Data.Backup;
+using SchoolManager.Data.Repositories;
+using SchoolManager.Domain.Amounts;
+using Xunit;
+
+namespace SchoolManager.Data.Tests;
+
+/// <summary>TASK-038: the daily book, its expenses and its cash movements (UI-22, UI-23, RULE-30, RULE-31).</summary>
+public sealed class DailyBookTests : FeeTests
+{
+    private static readonly CurrentUser Accountant = new(71, "Ravi", Role.Accountant);
+    private static readonly CurrentUser Head = new(72, "Head", Role.Principal);
+
+    private readonly ReceiptRepository _receipts;
+    private readonly DailyBookRepository _book;
+
+    public DailyBookTests()
+    {
+        _pc.Execute($"INSERT INTO app_user (id, username, display_name, role, password_hash, created_at, created_by) VALUES (71, 'ravi', 'Ravi', 'ACCOUNTANT', 'x', {By}), (72, 'head', 'Head', 'PRINCIPAL', 'x', {By});");
+        _receipts = new ReceiptRepository(_pc.Database, _clock);
+        _book = new DailyBookRepository(_pc.Database, _clock);
+
+        // The test school has records of December 2026, and these tests start in April.
+        Assert.True(new DailyData(_pc.Database, _pc.Reader(), _clock).ConfirmClock(Principal).Value);
+    }
+
+    // TEST-106
+    [Fact]
+    public async Task A_day_with_every_kind_of_entry_expects_10700()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-09");
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-09', 0, 1000000, 1000000, '2026-04-09T12:00:00Z', 1);");
+        On("2026-04-10");
+        var earlier = await Collect(student, 2500, PaymentMode.Cheque);
+        On("2026-04-11");
+        Assert.True((await new ClearChequeAction(_receipts).RunAsync(Accountant, earlier.Id)).IsSuccess);
+        var cash = await Collect(student, 4000);
+        await Collect(student, 2000);
+        await Collect(student, 1500, PaymentMode.Upi);
+        var pending = await Collect(student, 3000, PaymentMode.Cheque);
+        var line = (await new ReadRefundAction(_receipts).RunAsync(Head, cash.Id)).Value.Lines.Single().ReceiptLineId;
+        Assert.True((await new RefundAction(_receipts).RunAsync(
+            Head, new RefundMoney(Guid.NewGuid(), cash.Id, [new(line, Rupees(500))], PaymentMode.Cash, "Left the bus"))).IsSuccess);
+        Assert.True((await Expense(Accountant, 800)).IsSuccess);
+        Assert.True((await Expense(Accountant, 300, PaymentMode.Upi)).IsSuccess);
+        Assert.True((await Move(Accountant, MovementKind.ToBank, 5000)).IsSuccess);
+        Assert.True((await Move(Accountant, MovementKind.Added, 1000)).IsSuccess);
+
+        var day = await Day(Accountant, "2026-04-11");
+
+        Assert.Equal(Rupees(10000), day.Opening);
+        Assert.Equal(Rupees(7000), day.CashIn);
+        Assert.Equal(Rupees(6300), day.CashOut);
+        Assert.Equal(Rupees(10700), day.Expected);
+        Assert.Equal((Rupees(1500), Money.Zero, Money.Zero), (day.Upi, day.Card, day.Bank));
+        Assert.Equal(Rupees(2500), day.ClearedCheques);
+        Assert.Equal(Rupees(3000), day.PendingCheques);
+        Assert.Null(day.Count);
+
+        // Pending money is a line of its own, and the UPI expense is a line that is not cash.
+        Assert.Equal(
+            ["Pending", "Cleared"],
+            day.Entries.Where(entry => entry.Mode == PaymentMode.Cheque).Select(entry => entry.Tag));
+        Assert.Equal(Rupees(3000), day.Entries.Single(entry => entry.Tag == "Pending").Amount);
+        Assert.Equal(pending.Number, day.Entries.Single(entry => entry.Tag == "Pending").Number);
+        Assert.Equal(
+            [false],
+            day.Entries.Where(entry => entry.Source == BookSource.Expense && entry.Mode == PaymentMode.Upi).Select(entry => entry.InCash));
+        Assert.Equal(
+            [Rupees(4000), Rupees(2000)],
+            day.Entries.Where(entry => entry.Source == BookSource.Receipt && entry.InCash).Select(entry => entry.Amount));
+    }
+
+    // A pending cheque is never counted as received (acceptance criterion of TASK-038).
+    [Fact]
+    public async Task A_pending_cheque_is_never_received_until_it_clears()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-11");
+        var cheque = await Collect(student, 3000, PaymentMode.Cheque);
+
+        var first = await Day(Accountant, "2026-04-11");
+        Assert.Equal((Money.Zero, Money.Zero, Rupees(3000), Money.Zero), (first.CashIn, first.Expected, first.PendingCheques, first.ClearedCheques));
+
+        On("2026-04-12");
+        Assert.True((await new ClearChequeAction(_receipts).RunAsync(Accountant, cheque.Id)).IsSuccess);
+
+        // The day it was received still shows it as pending, and the day it cleared shows it as cleared.
+        var again = await Day(Accountant, "2026-04-11");
+        Assert.Equal((Rupees(3000), Money.Zero), (again.PendingCheques, again.ClearedCheques));
+        var cleared = await Day(Accountant, "2026-04-12");
+        Assert.Equal((Money.Zero, Rupees(3000), Money.Zero), (cleared.PendingCheques, cleared.ClearedCheques, cleared.Expected));
+    }
+
+    // TEST-107
+    [Fact]
+    public async Task A_receipt_cancelled_after_the_count_changes_today_and_not_yesterday()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-10");
+        var receipt = await Collect(student, 1000);
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-10', 0, 100000, 100000, '2026-04-10T12:00:00Z', 1);");
+        var before = await Day(Accountant, "2026-04-10");
+
+        On("2026-04-11");
+        Assert.True((await new CancelReceiptAction(_receipts).RunAsync(Head, receipt.Id, "Wrong student")).IsSuccess);
+
+        var yesterday = await Day(Accountant, "2026-04-10");
+        Assert.Equal((before.Opening, before.CashIn, before.CashOut, before.Expected, before.Count), (yesterday.Opening, yesterday.CashIn, yesterday.CashOut, yesterday.Expected, yesterday.Count));
+        Assert.Equal(before.Entries, yesterday.Entries);
+        Assert.Equal(Rupees(1000), yesterday.Expected);
+
+        var today = await Day(Accountant, "2026-04-11");
+        Assert.Equal((Rupees(1000), Money.Zero, Rupees(1000), Money.Zero), (today.Opening, today.CashIn, today.CashOut, today.Expected));
+        var line = Assert.Single(today.Entries);
+        Assert.Equal((receipt.Number, true, false, "Cancelled", Rupees(1000)), (line.Number, line.IsReversal, line.IsIn, line.Tag, line.Amount));
+    }
+
+    [Fact]
+    public async Task A_cancelled_UPI_receipt_comes_off_the_UPI_total_of_the_day_it_is_cancelled()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-10");
+        var receipt = await Collect(student, 700, PaymentMode.Upi);
+        On("2026-04-11");
+        Assert.True((await new CancelReceiptAction(_receipts).RunAsync(Head, receipt.Id, "Wrong student")).IsSuccess);
+
+        Assert.Equal(Rupees(700), (await Day(Accountant, "2026-04-10")).Upi);
+        Assert.Equal(Rupees(-700), (await Day(Accountant, "2026-04-11")).Upi);
+    }
+
+    [Fact]
+    public async Task A_day_with_nothing_is_empty_and_opens_with_the_last_count()
+    {
+        var empty = await Day(Accountant, "2026-04-11");
+        Assert.Equal((Money.Zero, Money.Zero, Money.Zero, Money.Zero, 0), (empty.Opening, empty.CashIn, empty.CashOut, empty.Expected, empty.Entries.Count));
+        Assert.Equal((Money.Zero, Money.Zero, Money.Zero, Money.Zero, Money.Zero), (empty.Upi, empty.Card, empty.Bank, empty.ClearedCheques, empty.PendingCheques));
+
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, gap_note, closed_at, closed_by) VALUES ('2026-04-08', 0, 500000, 495000, 'Short', '2026-04-08T12:00:00Z', 1);");
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-09', 495000, 495000, 495000, '2026-04-09T12:00:00Z', 1);");
+        _pc.Execute("UPDATE cash_day SET reopened_at = '2026-04-09T13:00:00Z' WHERE business_date = '2026-04-09';");
+
+        // A count that was reopened is not the last count.
+        Assert.Equal(Rupees(4950), (await Day(Accountant, "2026-04-11")).Opening);
+        var counted = await Day(Accountant, "2026-04-08");
+        Assert.Equal((Money.Zero, Rupees(-50)), (counted.Opening, counted.Count!.Gap));
+        Assert.Equal(("Short", Rupees(4950)), (counted.Count.Note, counted.Count.Counted));
+    }
+
+    [Fact]
+    public async Task An_expense_gets_a_voucher_and_is_cancelled_never_deleted()
+    {
+        On("2026-04-11");
+        var first = (await Expense(Accountant, 800)).Value;
+        var second = (await Expense(Accountant, 120, PaymentMode.Upi, "UPI 44")).Value;
+
+        Assert.Equal(["2026-27/E-0001", "2026-27/E-0002"], [first.Voucher, second.Voucher]);
+        Assert.Equal(1, Number($"SELECT count(*) FROM expense WHERE voucher_no = '2026-27/E-0001' AND paid_to = 'Power company' AND amount_paise = 80000 AND mode = 'CASH' AND reference IS NULL AND expense_date = '2026-04-11' AND created_by = 71;"));
+        Assert.Equal(1, Number("SELECT count(*) FROM expense WHERE voucher_no = '2026-27/E-0002' AND reference = 'UPI 44' AND mode = 'UPI';"));
+        Assert.Equal(2, Number("SELECT count(*) FROM audit_log WHERE entity = 'expense' AND action = 'ADD';"));
+
+        // What was typed beside the payment is not in the history.
+        Assert.Equal(0, Number("SELECT count(*) FROM audit_log WHERE entity = 'expense' AND new_json LIKE '%Power company%';"));
+
+        // Today, the accountant may cancel. It stays, with its reason.
+        Assert.True((await new CancelExpenseAction(_book).RunAsync(Accountant, first.Id, " Typed twice ")).IsSuccess);
+        Assert.Equal(1, Number($"SELECT count(*) FROM expense WHERE id = {first.Id} AND cancelled_by = 71 AND cancel_reason = 'Typed twice' AND cancelled_at IS NOT NULL;"));
+        Assert.Equal(DailyBookRules.AlreadyCancelled, (await new CancelExpenseAction(_book).RunAsync(Head, first.Id, "Again")).Error!.Message);
+        Assert.Equal(DailyBookRules.NoReason, (await new CancelExpenseAction(_book).RunAsync(Head, second.Id, " \u200b ")).Error!.Message);
+        Assert.Equal(1, Number("SELECT count(*) FROM audit_log WHERE entity = 'expense' AND action = 'CANCEL' AND reason = 'Typed twice';"));
+
+        // Cancelled on the same day: it is in and out of the box on the same day.
+        var day = await Day(Accountant, "2026-04-11");
+        Assert.Equal((Rupees(800), Rupees(800), Money.Zero), (day.CashIn, day.CashOut, day.Expected));
+        Assert.Equal("Cancelled", day.Entries.First(entry => entry.Source == BookSource.Expense && !entry.IsReversal).Tag);
+
+        Assert.Equal(2, Number("SELECT count(*) FROM expense WHERE voucher_no LIKE '2026-27/%';"));
+    }
+
+    [Fact]
+    public async Task Only_the_principal_cancels_an_entry_of_an_earlier_day()
+    {
+        On("2026-04-10");
+        var expense = (await Expense(Accountant, 800)).Value;
+        var movement = (await Move(Accountant, MovementKind.ToBank, 5000)).Value;
+        On("2026-04-11");
+
+        var shown = await Day(Accountant, "2026-04-10");
+        Assert.All(shown.Entries, entry => Assert.Equal(DailyBookRules.OnlyToday, entry.CancelRefusal));
+        Assert.All((await Day(Head, "2026-04-10")).Entries, entry => Assert.Null(entry.CancelRefusal));
+        Assert.Equal(DailyBookRules.OnlyToday, (await new CancelExpenseAction(_book).RunAsync(Accountant, expense.Id, "Wrong")).Error!.Message);
+        Assert.Equal(DailyBookRules.OnlyToday, (await new CancelCashMovementAction(_book).RunAsync(Accountant, movement, "Wrong")).Error!.Message);
+
+        Assert.True((await new CancelExpenseAction(_book).RunAsync(Head, expense.Id, "Wrong")).IsSuccess);
+        Assert.True((await new CancelCashMovementAction(_book).RunAsync(Head, movement, "Wrong")).IsSuccess);
+
+        // The old day keeps its figures. Today gets the money back.
+        var old = await Day(Accountant, "2026-04-10");
+        Assert.Equal((Money.Zero, Rupees(5800), Rupees(-5800)), (old.CashIn, old.CashOut, old.Expected));
+        var today = await Day(Accountant, "2026-04-11");
+        Assert.Equal((Rupees(5800), Money.Zero, Rupees(5800)), (today.CashIn, today.CashOut, today.Expected));
+        Assert.All(today.Entries, entry => Assert.True(entry.IsReversal && entry.IsIn && entry.InCash));
+    }
+
+    [Fact]
+    public async Task Added_cash_and_cash_taken_by_the_owner_work_the_other_way_round()
+    {
+        On("2026-04-11");
+        var added = (await Move(Accountant, MovementKind.Added, 1000)).Value;
+        await Move(Accountant, MovementKind.TakenByOwner, 400);
+        Assert.Equal(Rupees(600), (await Day(Accountant, "2026-04-11")).Expected);
+
+        On("2026-04-12");
+        Assert.True((await new CancelCashMovementAction(_book).RunAsync(Head, added, "Typed twice")).IsSuccess);
+        Assert.Equal(Rupees(1000), (await Day(Accountant, "2026-04-12")).CashOut);
+        Assert.Equal(Rupees(600), (await Day(Accountant, "2026-04-11")).Expected);
+    }
+
+    [Fact]
+    public async Task What_is_typed_is_checked()
+    {
+        On("2026-04-11");
+        var good = new NewExpense(Date("2026-04-11"), Category(), "Power company", Rupees(800), PaymentMode.Cash);
+        var action = new AddExpenseAction(_book, _clock);
+
+        async Task<string> Try(NewExpense expense) => (await action.RunAsync(Accountant, expense)).Error!.Message;
+
+        Assert.Equal(DailyBookRules.NoCategory, await Try(good with { CategoryId = 0 }));
+        Assert.Equal(DailyBookRules.NoCategoryFound, await Try(good with { CategoryId = 999 }));
+        Assert.Equal(DailyBookRules.NoPaidTo, await Try(good with { PaidTo = " \u200b " }));
+        Assert.Equal(DailyBookRules.NoAmount, await Try(good with { Amount = Money.Zero }));
+        Assert.Equal(DailyBookRules.NoAmount, await Try(good with { Amount = Rupees(-5) }));
+        Assert.Equal(DailyBookRules.NoAmount, await Try(good with { Amount = new Money(80050) }));
+        Assert.Equal(DailyBookRules.FutureDate, await Try(good with { Date = Date("2026-04-12") }));
+        Assert.Equal(DailyBookRules.NoDate, await Try(good with { Date = default }));
+        Assert.Equal("That date is too long ago. Choose 1 Apr 2025 or later.", await Try(good with { Date = Date("2025-03-31") }));
+        Assert.Equal(DailyBookRules.TooOldFor(_clock.Today), await Try(good with { Date = new DateOnly(1, 5, 1) }));
+        Assert.Equal(DailyBookRules.TooLong, await Try(good with { PaidTo = new string('a', 121) }));
+        Assert.Equal(DailyBookRules.WrongMode, await Try(good with { Mode = (PaymentMode)9 }));
+
+        var move = new AddCashMovementAction(_book);
+        Assert.Equal(DailyBookRules.NoAmount, (await move.RunAsync(Accountant, new NewCashMovement(MovementKind.ToBank, Money.Zero))).Error!.Message);
+        Assert.Equal(DailyBookRules.NoAmount, (await move.RunAsync(Accountant, new NewCashMovement(MovementKind.ToBank, new Money(50)))).Error!.Message);
+
+        // A cash reference is not kept.
+        Assert.True((await action.RunAsync(Accountant, good with { Reference = "x" })).IsSuccess);
+        Assert.Equal(1, Number("SELECT count(*) FROM expense WHERE voucher_no LIKE '2026-27/%' AND reference IS NULL;"));
+        Assert.Equal(1, Number("SELECT count(*) FROM expense WHERE voucher_no LIKE '2026-27/%';"));
+
+        // The PC's date went back.
+        On("2026-04-09");
+        Assert.Equal(StartupCheck.ClockWrong, await Try(good with { Date = Date("2026-04-09") }));
+    }
+
+    // RULE-30: after the count, no more cash for that day. TASK-039 adds the count itself.
+    [Fact]
+    public async Task No_cash_is_added_to_a_closed_day()
+    {
+        On("2026-04-11");
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-11', 0, 0, 0, '2026-04-11T12:00:00Z', 1);");
+
+        Assert.Equal(DailyBookRules.CountClosed, (await Expense(Accountant, 100)).Error!.Message);
+        Assert.Equal(DailyBookRules.CountClosed, (await Move(Accountant, MovementKind.ToBank, 100)).Error!.Message);
+        Assert.True((await Expense(Accountant, 100, PaymentMode.Upi)).IsSuccess);
+
+        _pc.Execute("UPDATE cash_day SET reopened_at = '2026-04-11T13:00:00Z';");
+        Assert.True((await Expense(Accountant, 100)).IsSuccess);
+    }
+
+    // A count that matched must go on matching.
+    [Fact]
+    public async Task No_cash_entry_is_cancelled_after_todays_count()
+    {
+        On("2026-04-11");
+        var cash = (await Expense(Accountant, 10)).Value;
+        var upi = (await Expense(Accountant, 20, PaymentMode.Upi)).Value;
+        var moved = (await Move(Accountant, MovementKind.Added, 500)).Value;
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-11', 0, 49000, 49000, '2026-04-11T12:00:00Z', 1);");
+
+        Assert.Equal(DailyBookRules.CancelClosed, (await new CancelExpenseAction(_book).RunAsync(Head, cash.Id, "Wrong")).Error!.Message);
+        Assert.Equal(DailyBookRules.CancelClosed, (await new CancelCashMovementAction(_book).RunAsync(Head, moved, "Wrong")).Error!.Message);
+        Assert.True((await new CancelExpenseAction(_book).RunAsync(Head, upi.Id, "Wrong")).IsSuccess);
+        Assert.Equal(Rupees(490), (await Day(Accountant, "2026-04-11")).Expected);
+    }
+
+    [Fact]
+    public async Task Only_those_with_the_daily_book_can_use_it()
+    {
+        On("2026-04-11");
+        var admin = new CurrentUser(73, "Admin", Role.Admin);
+
+        foreach (var user in new[] { admin, new CurrentUser(74, "Desk", Role.Receptionist), new CurrentUser(75, "Teach", Role.Teacher) })
+        {
+            Assert.Equal(AppErrorKind.Permission, (await new ReadDailyBookAction(_book).RunAsync(user, Date("2026-04-11"))).Error!.Kind);
+            Assert.Equal(AppErrorKind.Permission, (await Expense(user, 100)).Error!.Kind);
+            Assert.Equal(AppErrorKind.Permission, (await Move(user, MovementKind.Added, 100)).Error!.Kind);
+            Assert.Equal(AppErrorKind.Permission, (await new CancelExpenseAction(_book).RunAsync(user, 1, "Why")).Error!.Kind);
+        }
+
+        // Only the one row of each that the test school starts with.
+        Assert.Equal(2, Number("SELECT count(*) FROM expense;") + Number("SELECT count(*) FROM cash_movement;"));
+    }
+
+    private async Task<long> Student(params (string Type, long Rupees)[] fees)
+    {
+        await Save([.. fees.Select(fee => Plan(1, fee.Type, fee.Rupees))]);
+        return await Admit("2026-04-01");
+    }
+
+    private async Task<SavedReceipt> Collect(long student, long rupees, PaymentMode mode = PaymentMode.Cash)
+    {
+        var payment = new Payment(student, Rupees(rupees), _clock.Today);
+        var preview = await new PreviewPaymentAction(_receipts).RunAsync(Accountant, payment);
+        Assert.True(preview.IsSuccess, preview.Error?.Message);
+        var saved = await new CollectFeeAction(_receipts).RunAsync(
+            Accountant, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, mode));
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        return saved.Value;
+    }
+
+    private long Category() => _book.Categories().Value[0].Id;
+
+    private Task<Result<SavedExpense>> Expense(CurrentUser user, long rupees, PaymentMode mode = PaymentMode.Cash, string? reference = null) =>
+        new AddExpenseAction(_book, _clock).RunAsync(
+            user, new NewExpense(_clock.Today, Category(), " Power  company ", Rupees(rupees), mode, reference));
+
+    private Task<Result<long>> Move(CurrentUser user, MovementKind kind, long rupees) =>
+        new AddCashMovementAction(_book).RunAsync(user, new NewCashMovement(kind, Rupees(rupees)));
+
+    private async Task<DailyBookDay> Day(CurrentUser user, string day)
+    {
+        var read = await new ReadDailyBookAction(_book).RunAsync(user, Date(day));
+        Assert.True(read.IsSuccess, read.Error?.Message);
+        return read.Value;
+    }
+
+    private static Money Rupees(long rupees) => Money.FromRupees(rupees);
+}
