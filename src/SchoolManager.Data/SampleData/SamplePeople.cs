@@ -12,6 +12,7 @@ internal enum StepKind
     Bounce,
     Cancel,
     CancelByPrincipal,
+    Refund,
     Leave,
 }
 
@@ -359,6 +360,9 @@ internal sealed class SamplePeople
         yield return Pay(arjun, 12, 8);
         yield return Do(arjun, 12, 9, StepKind.CancelByPrincipal);
         yield return Pay(arjun, 12, 10, PaymentMode.Upi);
+
+        // The principal pays back Rs 500 of the December receipt (DEC-85).
+        yield return Do(this["Pooja Iyer"], 12, 12, StepKind.Refund);
     }
 
     private IEnumerable<SampleStep> OtherSteps()

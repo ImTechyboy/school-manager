@@ -106,6 +106,7 @@ public sealed class SampleSchoolTests(PracticePc shared) : IClassFixture<Practic
     [InlineData("Imran Khan", "SELECT count(*) FROM receipt WHERE student_id = @id AND cheque_status = 'BOUNCED';", "1")]
     [InlineData("Neha Rao", "SELECT count(*) FROM receipt WHERE student_id = @id AND cheque_status = 'PENDING';", "1")]
     [InlineData("Arjun Mehta", "SELECT count(*) FROM receipt WHERE student_id = @id AND status = 'CANCELLED';", "2")]
+    [InlineData("Pooja Iyer", "SELECT sum(total_paise) FROM refund r JOIN receipt p ON p.id = r.receipt_id WHERE p.student_id = @id;", "50000")]
     [InlineData("Rohan Sharma", "SELECT name_hindi FROM student WHERE id = @id;", "रोहन शर्मा")]
     [InlineData("Shrikrishna Kshatriya", "SELECT name_hindi FROM student WHERE id = @id;", "श्रीकृष्ण क्षत्रिय")]
     [InlineData("O'Brien Fernandes", "SELECT count(*) FROM student WHERE id = @id;", "1")]

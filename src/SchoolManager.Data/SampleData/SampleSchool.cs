@@ -281,6 +281,16 @@ internal sealed class SampleSchool(DbConnectionFactory database)
                         Done(await new CancelReceiptAction(receipts).RunAsync(Principal, receipt, "The parent paid twice"));
                         break;
 
+                    case StepKind.Refund:
+                        var details = Done(receipts.ReadRefund(receipt, Principal));
+                        var line = details.Lines.First(one => one.Left >= Money.FromRupees(500));
+                        Done(await new RefundAction(receipts).RunAsync(
+                            Principal,
+                            new RefundMoney(
+                                new Guid((int)receipt, 0, 0, new byte[8]), receipt,
+                                [new RefundLine(line.ReceiptLineId, Money.FromRupees(500))], PaymentMode.Upi, "Paid twice by mistake", "482915")));
+                        break;
+
                     case StepKind.Leave:
                         var students = new StudentRepository(database, _clock);
                         var version = Done(students.Read(step.Student.Id)).RowVersion;
