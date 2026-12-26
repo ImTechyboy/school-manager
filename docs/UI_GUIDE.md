@@ -227,6 +227,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Layout:** a 400-wide card in the centre with the school's logo and name, Username, Password with a show button, and **Log in**. "Forgot password?" is below.
 - **Messages:** "Username or password is wrong." It never says which one. After 5 mistakes: "Too many tries. Wait 1 minute."
 - **First login:** the user must choose their own password and a PIN.
+- **Try Practice mode (DEC-100):** a quiet button below the card, shown when the school is set up. It opens the practice school, which has its own logins and a bold PRACTICE bar. It never shows or changes the real data.
 - **Unlock this PC (DEC-41):** the same card, shown before login when this Windows user has no working key copy, or the data cannot be unlocked. One box, "Backup password or Recovery Key", and **Unlock**. Above it is the message from ARCHITECTURE.md section 6. A wrong answer says "That password or Recovery Key is not right." After a right answer, the login shows.
 
 #### UI-02 Lock screen
@@ -425,7 +426,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-22 Daily book
 - **Who:** P and AC. **Layout:** the date with arrows, money in on the left, money out on the right, totals below.
-- **Totals:** opening cash, cash in, cash out, expected cash. Then UPI, card, bank, cleared cheques, and pending cheques on their own.
+- **Totals:** opening cash, cash in, cash out, expected cash. Then UPI, card and bank, each with received, paid out and net (DEC-94), and cleared cheques, and pending cheques on their own.
 - **Buttons:** **Add expense**, **Cash to bank**, **Count cash**, **Print**.
 
 #### UI-23 Expense and cash to bank
