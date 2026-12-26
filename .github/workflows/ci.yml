@@ -44,6 +44,14 @@ jobs:
         run: dotnet build SchoolManager.sln
       - name: Test
         run: dotnet test --solution SchoolManager.sln --no-build
+      # A test cannot change the PC's time zone, so the practice school is
+      # made again here in a zone behind UTC (BUG-197, DEC-90). Skipped on
+      # branches that do not have the test file yet.
+      - name: Test the practice school in a US time zone (BUG-197)
+        if: runner.os == 'Linux' && hashFiles('tests/SchoolManager.Data.Tests/PracticeTests.cs') != ''
+        env:
+          TZ: America/Los_Angeles
+        run: dotnet test --project tests/SchoolManager.Data.Tests --no-build --filter-class SchoolManager.Data.Tests.SampleSchoolTests
       - name: Test with a second Windows user (TEST-011)
         if: runner.os == 'Windows'
         shell: pwsh
