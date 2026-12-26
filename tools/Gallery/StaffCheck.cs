@@ -227,7 +227,9 @@ internal static class StaffCheck
         var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Staff ? page : null);
         window.AskToLeave = () => true;
         window.Go(PageId.Staff);
-        Until(() => page.List.State is ListState.Rows or ListState.Empty or ListState.Error);
+        // The list has all the staff, or says why not. The state alone can be Rows before the first read.
+        Until(() => page.List.State is ListState.Error
+            || (page.List.State is ListState.Rows or ListState.Empty && page.StaffTable!.Items.Count == office.Staff.Count));
         Settle(window);
         return (window, page, office);
     }
