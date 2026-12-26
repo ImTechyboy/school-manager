@@ -6,6 +6,8 @@
              Focusable="False">
     <StackPanel>
         <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,12" />
+        <TextBlock x:Name="PracticeNote" Style="{DynamicResource Body}" TextWrapping="Wrap" Margin="0,0,0,12"
+                   Visibility="Collapsed" />
         <common:FieldLabel Label="Username" Margin="0,0,0,12">
             <TextBox x:Name="Username" Style="{DynamicResource InputBox}" />
         </common:FieldLabel>
@@ -17,6 +19,10 @@
         <Button x:Name="Forgot" Style="{DynamicResource QuietButton}" Content="Forgot password?" Margin="0,12,0,0"
                 HorizontalAlignment="Center" />
         <Button x:Name="StartAgain" Style="{DynamicResource QuietButton}" Content="Start setup again" Margin="0,4,0,0"
+                HorizontalAlignment="Center" Visibility="Collapsed" />
+        <Button x:Name="TryPractice" Style="{DynamicResource QuietButton}" Content="Try Practice mode" Margin="0,4,0,0"
+                HorizontalAlignment="Center" Visibility="Collapsed" />
+        <Button x:Name="LeavePractice" Style="{DynamicResource QuietButton}" Content="Leave Practice mode" Margin="0,4,0,0"
                 HorizontalAlignment="Center" Visibility="Collapsed" />
     </StackPanel>
 </UserControl>

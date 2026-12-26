@@ -12,7 +12,9 @@ namespace SchoolManager.Desktop.Screens.UI01_Login;
 public partial class EntryWindow : Window
 {
     private Func<Task<Result>>? _startAgain;
+    private Func<Task<Result>>? _openPractice;
     private bool _starting;
+    private bool _practice;
 
     private EntryWindow()
     {
@@ -28,6 +30,12 @@ public partial class EntryWindow : Window
     /// <summary>The unfinished school was removed, so setup begins at step 1.</summary>
     public bool StartedAgain { get; private set; }
 
+    /// <summary>"Try Practice mode" was pressed, and the practice school is open.</summary>
+    public bool PracticeAsked { get; private set; }
+
+    /// <summary>"Leave Practice mode" was pressed.</summary>
+    public bool LeftPractice { get; private set; }
+
     /// <summary>Asked before that. Screen checks answer here.</summary>
     public Func<bool>? AskToStartAgain { get; set; }
 
@@ -36,10 +44,13 @@ public partial class EntryWindow : Window
 
     /// <param name="print">Prints the new reset code, with the school and the username that reset. True if it was sent to a printer.</param>
     /// <param name="startAgain">Removes the unfinished school. Null if that may not be offered.</param>
+    /// <param name="openPractice">Opens the practice school. Null if it is not offered.</param>
+    /// <param name="practice">True for the login of the practice school itself.</param>
     public static EntryWindow ForLogin(
-        LoginService login, RecoveryCodeService codes, Func<string, string, string, bool> print, Func<Task<Result>>? startAgain = null)
+        LoginService login, RecoveryCodeService codes, Func<string, string, string, bool> print, Func<Task<Result>>? startAgain = null,
+        Func<Task<Result>>? openPractice = null, bool practice = false)
     {
-        var window = new EntryWindow { _startAgain = startAgain };
+        var window = new EntryWindow { _startAgain = startAgain, _openPractice = openPractice, _practice = practice };
         var school = login.SchoolName();
 
         if (school.Length > 0)
@@ -79,7 +90,23 @@ public partial class EntryWindow : Window
 
     private void ShowLogin(LoginService login, RecoveryCodeService codes, Func<string, string, string, bool> print)
     {
-        var view = new LoginView(login) { OffersStartAgain = _startAgain is not null };
+        var view = new LoginView(login)
+        {
+            OffersStartAgain = _startAgain is not null,
+            OffersPractice = _openPractice is not null,
+        };
+
+        if (_practice)
+        {
+            view.ShowAsPractice();
+        }
+
+        view.PracticeAsked += async (_, _) => await OpenPracticeAsync(view);
+        view.LeaveAsked += (_, _) =>
+        {
+            LeftPractice = true;
+            Close();
+        };
         view.StartAgainAsked += async (_, _) => await StartAgainAsync(view);
         view.LoggedIn += (_, session) =>
         {
@@ -136,6 +163,28 @@ public partial class EntryWindow : Window
 
         view.Trouble = done.Error!.Message;
         KeyboardPlace.Return(view.StartAgain, view.StartAgain);
+    }
+
+    private async Task OpenPracticeAsync(LoginView view)
+    {
+        view.Trouble = string.Empty;
+        view.IsEnabled = false;
+        view.GettingPracticeReady = true;
+        _starting = true;
+        var opened = await _openPractice!();
+        _starting = false;
+        view.IsEnabled = true;
+        view.GettingPracticeReady = false;
+
+        if (opened.IsSuccess)
+        {
+            PracticeAsked = true;
+            Close();
+            return;
+        }
+
+        view.Trouble = opened.Error!.Message;
+        KeyboardPlace.Return(view.TryPractice, view.TryPractice);
     }
 
     private void GoOn(LoginService login, Session session)

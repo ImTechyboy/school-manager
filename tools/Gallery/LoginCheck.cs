@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Screens.UI01_Login;
 using SchoolManager.Desktop.Screens.UI02_Lock;
@@ -32,6 +33,7 @@ internal static class LoginCheck
 
         themes.Apply(AppTheme.Light);
         problems.AddRange(Flow());
+        problems.AddRange(PracticeTakesAWhile());
         problems.AddRange(ToldOfReset());
         problems.AddRange(WrongCode());
         problems.AddRange(PrintFails());
@@ -52,7 +54,8 @@ internal static class LoginCheck
         var unlock = EntryWindow.ForUnlock(new UnlockData(new FakeSteps()), "This data could not be unlocked.");
         var cards = new (string Name, EntryWindow Window, Action? Change)[]
         {
-            ("login", EntryWindow.ForLogin(login, codes, (_, _, _) => true), null),
+            ("login", EntryWindow.ForLogin(login, codes, (_, _, _) => true, openPractice: () => Task.FromResult(Result.Success())), null),
+            ("practice-login", EntryWindow.ForLogin(login, codes, (_, _, _) => true, practice: true), null),
             ("first-login", choose, () => ((ContentControl)choose.FindName("Card")).Content = new ChooseSecretsView(login, session)),
             ("unlock", unlock, null),
             ("forgot", forgot, () => ((ContentControl)forgot.FindName("Card")).Content = new ForgotView(codes, "principal", _ => true)),
@@ -75,6 +78,40 @@ internal static class LoginCheck
             window.Close();
         }
     }
+
+    // BUG-223 and BUG-227: the login says what it is doing, and keeps the keyboard if it fails.
+    private static IEnumerable<string> PracticeTakesAWhile()
+    {
+        var school = new FakeSchool();
+        var login = new LoginService(school, school);
+        var opening = new TaskCompletionSource<Result>();
+        var window = EntryWindow.ForLogin(
+            login, new RecoveryCodeService(school, school), (_, _, _) => true, openPractice: () => opening.Task);
+        Show(window);
+        var button = FeeSetupCheck.Named<Button>((FrameworkElement)window.Content, "TryPractice");
+        button.Focus();
+        ShellCheck.Click(button);
+        ShellCheck.Pump();
+
+        if (!Says(window, PracticeMode.GettingReady))
+        {
+            yield return "The login does not say that the practice school is being made";
+        }
+
+        opening.SetResult(Result.Failure(new AppError(AppErrorKind.Outside, "The disk is full.")));
+        ShellCheck.Pump();
+
+        if (Says(window, PracticeMode.GettingReady) || !window.IsVisible || window.PracticeAsked
+            || FocusManager.GetFocusedElement(window) != button)
+        {
+            yield return "After Practice mode could not be opened, the login is not as before with the keyboard on the button";
+        }
+
+        window.Close();
+    }
+
+    internal static bool Says(Window window, string words) => GalleryCheck.Elements((FrameworkElement)window.Content)
+        .OfType<TextBlock>().Any(text => text.IsVisible && text.Text == words);
 
     private static IEnumerable<string> Flow()
     {

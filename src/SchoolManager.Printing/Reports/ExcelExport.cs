@@ -5,6 +5,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Printing.Common;
 
 namespace SchoolManager.Printing.Reports;
 
@@ -26,7 +27,8 @@ public static class ExcelExport
     // Commas as in ₹12,34,567. Excel allows two conditions, and a smaller or negative amount takes the last part.
     private const string RupeeFormat = "[>=10000000]\"₹\"##\\,##\\,##\\,##0{0};[>=100000]\"₹\"##\\,##\\,##0{0};\"₹\"#,##0{0}";
 
-    public static Result Save<T>(string path, string sheet, IReadOnlyList<ExcelColumn<T>> columns, IEnumerable<T> rows)
+    public static Result Save<T>(string path, string sheet, IReadOnlyList<ExcelColumn<T>> columns, IEnumerable<T> rows,
+        bool practice = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(columns);
@@ -53,6 +55,7 @@ public static class ExcelExport
         }
 
         Finish(page, 1, at - 1, columns.Count);
+        Mark(page, practice);
         return Save(book, path);
     }
 
@@ -60,14 +63,15 @@ public static class ExcelExport
     /// A report, with the same rows and totals as on paper. What it is stands above the headings, and the sums
     /// and notes stand under the table.
     /// </summary>
-    public static Result Save(string path, ReportTable table)
+    public static Result Save(string path, ReportTable table, bool practice = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(table);
         const int Headings = 5;
         using var book = new XLWorkbook();
         var page = book.AddWorksheet(table.Title);
-        Put(page.Cell(1, 1), table.Head.School);
+        Put(page.Cell(1, 1), practice ? $"{PrintTheme.Practice}: {table.Head.School}" : table.Head.School);
+        Mark(page, practice);
         Put(page.Cell(2, 1), $"{table.Title}, {table.About}");
         Put(page.Cell(3, 1), $"Made on {IndianFormat.Date(table.Head.Today)}");
         page.Range(1, 1, 2, 1).Style.Font.Bold = true;
@@ -128,6 +132,15 @@ public static class ExcelExport
         cell.SetValue(text);
         cell.Style.Font.Bold = true;
         cell.Style.Fill.BackgroundColor = XLColor.LightGray;
+    }
+
+    // On every printed page of the sheet (RULE-43).
+    private static void Mark(IXLWorksheet page, bool practice)
+    {
+        if (practice)
+        {
+            page.PageSetup.Header.Center.AddText(PrintTheme.Practice);
+        }
     }
 
     private static void Finish(IXLWorksheet page, int headings, int last, int columns)
@@ -206,7 +219,7 @@ public static class ExcelExport
 }
 
 /// <summary>The phone list of UI-15 for WhatsApp or SMS tools (RULE-15).</summary>
-public sealed class PhoneListFile : IPhoneListFile
+public sealed class PhoneListFile(bool practice = false) : IPhoneListFile
 {
     private static readonly ExcelColumn<UnpaidStudent>[] Columns =
     [
@@ -226,6 +239,6 @@ public sealed class PhoneListFile : IPhoneListFile
     {
         ArgumentNullException.ThrowIfNull(students);
 
-        return ExcelExport.Save(path, "Unpaid fees", Columns, students.Rows);
+        return ExcelExport.Save(path, "Unpaid fees", Columns, students.Rows, practice);
     }
 }

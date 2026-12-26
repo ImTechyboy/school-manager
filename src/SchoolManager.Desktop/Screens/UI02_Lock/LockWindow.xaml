@@ -10,6 +10,8 @@
                 HorizontalAlignment="Center" VerticalAlignment="Center"
                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}">
             <StackPanel>
+                <TextBlock x:Name="PracticeNote" Style="{DynamicResource SectionTitle}" Text="PRACTICE"
+                           TextAlignment="Center" Margin="0,0,0,8" Visibility="Collapsed" />
                 <TextBlock x:Name="UserName" Style="{DynamicResource PageTitle}" TextWrapping="Wrap"
                            TextAlignment="Center" Margin="0,0,0,16" />
                 <common:MessageBar x:Name="Problem" Kind="Problem" Margin="0,0,0,12" />

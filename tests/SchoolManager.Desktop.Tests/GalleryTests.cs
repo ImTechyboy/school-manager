@@ -27,13 +27,13 @@ public sealed class GalleryTests
             var report = Path.Combine(folder, "report.txt");
             Assert.True(File.Exists(report), $"The Gallery stopped with {app.ExitCode} and wrote no report.");
             Assert.True(app.ExitCode == 0, File.ReadAllText(report));
-            // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, 11 of the
-            // main window, 5 of classes and subjects, 8 of users, 9 of login and lock, 12 of backups, 6 of
+            // 8 of the small controls, 10 of the page patterns and pop-ups in each theme, 13 of the
+            // main window, 5 of classes and subjects, 8 of users, 11 of login and lock, 12 of backups, 6 of
             // the fee setup, 3 of auto-fill, 3 of discounts, 21 of students, 9 of a new admission,
             // 13 of collecting a fee, 6 of unpaid fees, 7 of the history, 8 of receipts, 12 of cheques, 8 of refunds,
             // 8 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
             // home screens.
-            Assert.Equal(227, Directory.GetFiles(folder, "*.png").Length);
+            Assert.Equal(231, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
