@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-107
+**Last updated:** 26 December 2026, with DEC-108
 
 ## Confirmed answers: Batch 1
 
@@ -1115,7 +1115,7 @@ Decided by the Senior Developer, 26 December 2026, answering the QA Tester and C
 Recorded by the Planner, 26 December 2026.
 
 - **TASK-048 (Practice mode) is Done.** Part 2 (PR 81) and part 3 (PR 89, the question before clearing typed setup work) passed QA and are merged. Going in and out of Practice mode on a real Windows PC stays on the Product Owner's checklist (TEST_PLAN section 6).
-- **TASK-051 now waits only for TASK-040 part 2** (PR 90) and the Product Owner's Windows 10 test of TASK-050.
+- **TASK-051 waits for TASK-040 part 2** (PR 90, now merged) and the Product Owner's Windows 10 test of TASK-050. The guard tests (PR 92), the three follow-ups (PR 93), the small P3 bugs and the last screen check are in DEC-106, DEC-107 and DEC-108.
 
 ### DEC-105: A window for the licence maker (TASK-080)
 Requested by the Product Owner, 26 December 2026, who prefers not to use the command line.
@@ -1142,6 +1142,28 @@ Decided by the Senior Developer, 26 December 2026, after QA's pass on PR 90. QA 
 - **Edit is gone without a word:** when money has been paid towards previous dues, the line that explains it is shown in place of **Edit**, using the words of `PreviousDuesAction.AlreadyPaid`.
 - **TASK-040 is Done.** Part 2 (PR 90) is merged. The three follow-ups above are in PR 93, and PR 93 must be merged before TASK-051 is passed.
 - **Not changed:** the History tab line for a removed fine stays as it is. The Fees tab already shows the reason and the name.
+
+### DEC-108: Small P3 bugs before the Stage 1 gate, and four rulings
+Decided by the Senior Developer, 26 December 2026, answering QA's notes on PR 91 and earlier PRs. PR 82 and PR 92 are merged.
+
+**P3 bugs still open, and who fixes each (all before TASK-051 is passed; none is a new ticket or test):**
+
+| Bug | What | Who |
+|---|---|---|
+| BUG-209 | The picture step in CI could hang for 30 minutes | Planner, done in this change: the step stops after 6 minutes, and the test school step after 10 |
+| BUG-211 | The plan says two things about the backup before an update | The Product Owner decides, Issue 94. Until then TEST-130 says "make a manual backup first" |
+| BUG-233 | No test checks which username is on the sheet after a reset | Coder B, in the Gallery, as QA described |
+| BUG-235 | The fees-start line does not follow the date while no section is chosen | A Coder, with BUG-237, in one small PR |
+| BUG-237 | From the school's second year, the fees-start line can name the wrong month | A Coder, with BUG-235: see the ruling below |
+| BUG-239 | No test covers the setup question (DEC-103) | Coder B, with a property as `AskToLeave` has, then the checks QA listed |
+| BUG-228, BUG-230 | PR 93 | Coder A, already in PR 93 |
+
+**Rulings**
+- **BUG-237:** the line names the month the fees really start: the later of the school's start month and the first month of the current school year. It is shown only when that month is later than the admission month. UI-12 and the manual say so. Example: the school began in August 2026, it is June 2027, and a student who joined in July 2026 is entered now. The line says "Fees start from April 2027, the start of this school year. Anything owed before that is entered as previous dues."
+- **BUG-235:** the line follows the date and the class at once, and goes away when no section is chosen.
+- **The reset sheet (RULE-41):** the sheet now holds the principal's username and the password reset code together (DEC-101). Whoever holds it can take over the principal's login, so the manual tells the principal to keep it locked away, as it already does for the Recovery Key.
+- **DEC-99 is corrected:** BUG-205 and BUG-207 are already fixed in `main` (PR 72).
+- **BUG-209 also:** the three new CI steps use `!cancelled()` instead of `always()`, so that a run stopped by a newer push really stops.
 
 ## Fee rules requested in the Batch 2 review
 

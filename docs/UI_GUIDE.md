@@ -318,7 +318,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 | Fees | The year's fees for this class, brothers and sisters found by phone, bus stop, first due date |
 
 - **Possible duplicate:** a warning bar with the matching student and **Open** or **Continue anyway**.
-- **Fees start line (DEC-101):** shown under the Fees card only when the admission month is before the month this school began using the program: "Fees start from <month>, the month this school began using the program. Anything owed before that is entered as previous dues."
+- **Fees start line (DEC-101, DEC-108):** shown under the Fees card only when the month the fees really start is after the admission month. That month is the later of the school's start month and the first month of the current school year. It reads "Fees start from <month>, the month this school began using the program. Anything owed before that is entered as previous dues." when the start month decides, and "Fees start from <month>, the start of this school year. Anything owed before that is entered as previous dues." when the school year decides. It follows the date and the class at once, and it goes away when the section is empty.
 - **Messages:** "Enter the student's name", "Date of birth cannot be in the future", "Enter a 10-digit phone number".
 - **Save:** goes to a success page with **Collect fee**, **Add another** and **Open profile**.
 
