@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-98
+**Last updated:** 26 December 2026, with DEC-99
 
 ## Confirmed answers: Batch 1
 
@@ -1056,6 +1056,17 @@ Decided by the Senior Developer, 26 December 2026, after the merge of PR 60.
 - **TASK-023 is Done.** PR 60 (part 2) passed QA on its latest commit and was merged: the real public key, the block on saving without a valid licence key, TEST-212 and TEST-213, and the fixes of DEC-91. The 10-minute finish of the wizard is a person's check at the Stage 1 gate (TASK-051).
 - **TASK-050 part 2** (the real setup file) can start now.
 - The home screens of PR 68 must work without a licence key: the last admissions are read with a permission that is not a saving action (BUG-196).
+- There are still 256 tests.
+
+### DEC-99: Count cash merged, and the real-PC tests of the installer
+Decided by the Senior Developer, 26 December 2026, after the reviews of PR 67 and PR 70.
+
+- **TASK-039 is Done.** PR 67 passed QA and was merged. BUG-170 is closed. TASK-044 part 2 and TASK-045 part 2 are no longer held up by it.
+- **BUG-205 (P3):** the principal cannot reopen an earlier counted day while a later day is counted. The drawer says "Days up to <date> are counted too. Reopen those first, starting with the latest." This follows DEC-96. The wording of "Cash to bank" on a counted day no longer offers UPI, card, bank or cheque.
+- **BUG-207 (P3):** the four behaviours with no test get one test each. BUG-205 and BUG-207 are fixed before the Stage 1 gate, in TASK-045 part 2 or a small pull request.
+- **Expenses list (TASK-045 part 2):** the Money report "Expenses by category" is the Expenses list, with Print, PDF and Excel. No new screen.
+- **Setup files for real PCs:** CI keeps `artifacts/*.exe` of the Windows check for 7 days, as the artifact `setup-file`. It holds the program and the public key only. The Product Owner uses them for TEST-130, TEST-131 and TEST-197.
+- **TEST-130 on real PCs** checks that the update runs, the app starts at the higher version, and all data is there. The Product Owner makes a manual backup first. The backup that the update makes itself happens only when the data layout changes, and the automatic tests of TASK-050 cover that (DEC-80, BUG-183).
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
