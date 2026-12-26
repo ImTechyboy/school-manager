@@ -100,18 +100,8 @@ public sealed partial class DailyBookRepository
 
             // A later count has checked the cash of the days before it.
             var last = Query<string?>(unit, "SELECT max(business_date) FROM cash_day WHERE reopened_at IS NULL;").Single();
-            var day = last is not null && Date(last) >= from ? Date(last).AddDays(1) : from;
-
-            for (; day < clock.Today; day = day.AddDays(1))
-            {
-                // Worked out as the daily book shows it, so that the two agree.
-                var book = Day(unit, day, user);
-
-                if (book.CashIn != Money.Zero || book.CashOut != Money.Zero)
-                {
-                    flags.Add(new CashDayFlag(day, null));
-                }
-            }
+            var start = last is not null && Date(last) >= from ? Date(last).AddDays(1) : from;
+            flags.AddRange(DaysCashMoved(unit, start, clock.Today).Select(day => new CashDayFlag(day, null)));
 
             return Result.Success<IReadOnlyList<CashDayFlag>>([.. flags.OrderByDescending(flag => flag.Day)]);
         });
@@ -161,6 +151,37 @@ public sealed partial class DailyBookRepository
 
             return Result.Success(true);
         });
+    }
+
+    /// <summary>
+    /// The days from <paramref name="from"/> and before <paramref name="until"/> on which the daily book shows cash
+    /// in or out. Only the days are read, not their sums: a save waits while this runs (BUG-204).
+    /// </summary>
+    private static IEnumerable<DateOnly> DaysCashMoved(UnitOfWork unit, DateOnly from, DateOnly until)
+    {
+        var entered = Query<string>(
+            unit,
+            """
+            SELECT receipt_date FROM receipt WHERE mode = 'CASH' AND receipt_date >= @from AND receipt_date < @until
+            UNION SELECT refund_date FROM refund WHERE mode = 'CASH' AND refund_date >= @from AND refund_date < @until
+            UNION SELECT expense_date FROM expense WHERE mode = 'CASH' AND expense_date >= @from AND expense_date < @until
+            UNION SELECT movement_date FROM cash_movement WHERE movement_date >= @from AND movement_date < @until;
+            """,
+            new { from = Text(from), until = Text(until) }).Select(Date);
+
+        // What was cancelled moved the cash again, on the PC's date of the cancelling.
+        var cancelled = Query<string>(
+                unit,
+                """
+                SELECT status_at FROM receipt WHERE mode = 'CASH' AND status = 'CANCELLED' AND status_at >= @after
+                UNION ALL SELECT cancelled_at FROM expense WHERE mode = 'CASH' AND cancelled_at >= @after
+                UNION ALL SELECT cancelled_at FROM cash_movement WHERE cancelled_at >= @after;
+                """,
+                new { after = Text(from.AddDays(-1)) })
+            .Select(Local)
+            .Where(day => day >= from && day < until);
+
+        return entered.Concat(cancelled).Distinct();
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
@@ -341,6 +342,18 @@ internal static partial class StudentsCheck
         {
             yield return "The principal cannot reopen a counted day";
         }
+
+        // Home's "Count cash" on a counted day only says so, and leaves the keyboard on Close (BUG-206).
+        _ = view.OpenCountAsync();
+        Until(() => view.IsReady && view.Counting.IsOpen);
+        Settle(window);
+
+        if (FocusManager.GetFocusedElement(window) is not Button { Name: "PART_Close" })
+        {
+            yield return $"On a counted day the keyboard is not on Close: {FocusManager.GetFocusedElement(window)}";
+        }
+
+        view.Counting.RequestClose();
 
         ShellCheck.Click(Named<Button>(view, "ReopenDay"));
         Until(() => view.IsReady && view.Counting.IsOpen);

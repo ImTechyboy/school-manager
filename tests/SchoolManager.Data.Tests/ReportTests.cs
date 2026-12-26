@@ -1,3 +1,4 @@
+using System.Globalization;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
@@ -459,6 +460,40 @@ public sealed class ReportTests : FeeTests
         Assert.True(Book().ReopenDay(Date("2026-04-13"), "Counted again", Head).IsSuccess);
         Assert.True(Book().ReopenDay(Date("2026-04-12"), "Counted again", Head).IsSuccess);
         Assert.Equal(2, (await home.RunAsync(Head)).Value.CashDays.Count);
+
+        // Cancelling moves the cash again, on the day of the cancelling.
+        On("2026-04-14");
+        var late = await Collect(student, 40);
+        On("2026-04-15");
+        Assert.True(_receipts.Cancel(late.Id, "Typed twice", Head).IsSuccess);
+        On("2026-04-16");
+        Assert.Equal(
+            ["2026-04-15", "2026-04-14", "2026-04-13", "2026-04-12", "2026-04-10"],
+            (await home.RunAsync(Head)).Value.CashDays.Select(flag => flag.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+    }
+
+    // BUG-204: it reads inside the lock that a save waits for, so it must stay short in a school that never counts.
+    [Fact]
+    public async Task The_days_to_count_are_found_quickly_among_many_receipts()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        var receipt = await Collect(student, 100);
+        _pc.Execute($"""
+            WITH RECURSIVE n(at) AS (SELECT 1 UNION ALL SELECT at + 1 FROM n WHERE at < 60000)
+            INSERT INTO receipt (receipt_no, financial_year_id, academic_year_id, student_id, receipt_date, total_paise,
+                balance_after_paise, mode, split_mode, print_snapshot_json, request_id, created_at, created_by)
+            SELECT 'BULK-' || at, financial_year_id, academic_year_id, student_id, date('2026-04-23', '-' || (at % 365) || ' days'),
+                total_paise, balance_after_paise, mode, split_mode, print_snapshot_json, 'bulk-' || at, created_at, created_by
+            FROM receipt, n WHERE id = {receipt.Id};
+            """);
+        On("2026-04-23");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var days = Book().CashDays(Date("2026-04-10"), Head).Value;
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"It took {watch.Elapsed.TotalSeconds:0.0} seconds.");
+        Assert.Equal(13, days.Count);
     }
 
     // UI-08: the last admissions, the newest first.
