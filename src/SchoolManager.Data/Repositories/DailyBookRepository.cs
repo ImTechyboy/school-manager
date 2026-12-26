@@ -60,7 +60,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                 return Refuse<SavedExpense>(DailyBookRules.NoCategoryFound);
             }
 
-            if (expense.Mode == PaymentMode.Cash && IsDayClosed(unit, expense.Date))
+            if (expense.Mode == PaymentMode.Cash && IsCashClosed(unit, expense.Date))
             {
                 return Refuse<SavedExpense>(DailyBookRules.CountClosed);
             }
@@ -119,7 +119,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                 return Refuse<long>(StartupCheck.ClockWrong);
             }
 
-            if (IsDayClosed(unit, clock.Today))
+            if (IsCashClosed(unit, clock.Today))
             {
                 return Refuse<long>(DailyBookRules.CountClosed);
             }
@@ -184,6 +184,12 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
     private string Now() => clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     private bool IsClockWrong(UnitOfWork unit) => StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), clock.UtcNow);
+
+    // No new cash on or before the day of the latest count: it would be in no expected total (DEC-96).
+    private static bool IsCashClosed(UnitOfWork unit, DateOnly day) => Query<long>(
+        unit,
+        "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @on AND reopened_at IS NULL);",
+        new { on = Text(day) }).Single() == 1;
 
     private static bool IsDayClosed(UnitOfWork unit, DateOnly day) => Query<long>(
         unit,

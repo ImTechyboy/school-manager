@@ -39,7 +39,7 @@ public sealed class CollectFeeAction(IReceiptStore store) : IAction
 {
     public const string WrongAmount = "Enter whole rupees only, like 4000.";
     public const string CountClosed =
-        "The cash count of that day is closed, so no cash can be added to it. The principal can reopen it, or choose UPI, card, bank or cheque.";
+        "The cash is counted for that date or a later one, so no cash can be added. The principal can reopen the count, or choose UPI, card, bank or cheque.";
     public const string FeesChanged = "This student's fees have changed. Please check the amounts again.";
     public const string NoSplitReason = "Enter a reason for changing the split.";
     public const string NoDateReason = "Enter a reason for the earlier date.";

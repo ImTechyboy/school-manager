@@ -389,6 +389,46 @@ public sealed class DailyBookTests : FeeTests
         Assert.Equal(Rupees(1200), (await Day(Accountant, "2026-04-13")).Opening);
     }
 
+    // DEC-96: money dated before the latest count would be in no expected total.
+    [Fact]
+    public async Task No_cash_is_dated_on_or_before_the_latest_count()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-05-12");
+        await Close("2026-05-10", 0);
+        await Close("2026-05-12", 0);
+
+        async Task<Result<SavedExpense>> Spend(string day, PaymentMode mode = PaymentMode.Cash) =>
+            await new AddExpenseAction(_book, _clock).RunAsync(
+                Accountant, new NewExpense(Date(day), Category(), "Power company", Rupees(100), mode));
+
+        var payment = new Payment(student, Rupees(100), Date("2026-05-09"));
+        var preview = await new PreviewPaymentAction(_receipts).RunAsync(Accountant, payment);
+        Assert.True(preview.IsSuccess, preview.Error?.Message);
+        var lines = preview.Value.Lines;
+
+        async Task<Result<SavedReceipt>> Take() => await new CollectFeeAction(_receipts).RunAsync(
+            Accountant, new CollectFee(Guid.NewGuid(), payment, lines, PaymentMode.Cash, DateApproval: new Approval(Head, "Paid then")));
+
+        foreach (var day in new[] { "2026-05-09", "2026-05-11", "2026-05-12" })
+        {
+            Assert.Equal(DailyBookRules.CountClosed, (await Spend(day)).Error!.Message);
+        }
+
+        Assert.Equal(CollectFeeAction.CountClosed, (await Take()).Error!.Message);
+        Assert.True((await Spend("2026-05-11", PaymentMode.Upi)).IsSuccess);
+
+        // The latest count is reopened. The one before it still stands.
+        var reopen = new ReopenDayAction(_book);
+        Assert.True((await reopen.RunAsync(Head, Date("2026-05-12"), "A late bill")).IsSuccess);
+        Assert.True((await Spend("2026-05-11")).IsSuccess);
+        Assert.Equal(DailyBookRules.CountClosed, (await Spend("2026-05-10")).Error!.Message);
+        Assert.Equal(CollectFeeAction.CountClosed, (await Take()).Error!.Message);
+
+        Assert.True((await reopen.RunAsync(Head, Date("2026-05-10"), "A late fee")).IsSuccess);
+        Assert.True((await Take()).IsSuccess);
+    }
+
     [Fact]
     public async Task What_is_counted_is_checked_and_only_some_may_count()
     {

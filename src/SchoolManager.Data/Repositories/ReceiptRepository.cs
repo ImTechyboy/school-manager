@@ -93,8 +93,8 @@ public sealed partial class ReceiptRepository(DbConnectionFactory connections, I
     {
         var payment = fee.Payment;
 
-        // No cash is added to a day that is counted (RULE-30, DEC-83).
-        if (fee.PaidBy == PaymentMode.Cash && IsDayClosed(unit, payment.On))
+        // No cash is added to a day that is counted, or before one (RULE-30, DEC-83, DEC-96).
+        if (fee.PaidBy == PaymentMode.Cash && IsCashClosed(unit, payment.On))
         {
             return Refuse<SavedReceipt>(CollectFeeAction.CountClosed);
         }
