@@ -187,6 +187,12 @@ public sealed class ProfileView : UserControl, IUnsavedWork
     /// <summary>Asks before a fee is owed again. Replaced only by checks.</summary>
     public Func<string, string, string, string, bool>? Ask { get; set; }
 
+    /// <summary>Shows the principal's approval box for a fine above the limit. Replaced only by checks.</summary>
+    public Func<Approval?>? AskPrincipal { get; set; }
+
+    private Approval? Approve() =>
+        AskPrincipal is { } ask ? ask() : ApprovalBox.Ask(Window.GetWindow(this), _parts.Approval);
+
     private bool May(Permission permission) => RolePermissions.For(_user.Role, permission) == Grant.Yes;
 
     private Button Opener(string text, string style, Func<StudentForm> form)
@@ -375,7 +381,13 @@ public sealed class ProfileView : UserControl, IUnsavedWork
                     _discounts,
                     May(CancelDiscountAction.Permission),
                     async button => await GiveAsync(button),
-                    (button, discount, cancel) => Open(button, new DiscountEndForm(_parts, _user, discount, cancel)))),
+                    (button, discount, cancel) => Open(button, new DiscountEndForm(_parts, _user, discount, cancel))),
+                May(PreviousDuesAction.Permission)
+                    ? button => Open(button, new PreviousDuesForm(_parts, _user, student))
+                    : null,
+                RolePermissions.For(_user.Role, RemoveFineAction.Permission) != Grant.No
+                    ? (button, fine) => Open(button, new RemoveFineForm(_parts, _user, student, fine, Approve))
+                    : null),
             "Documents" => new DocumentsTab(
                 student.Documents!,
                 May(new Permission(Area.StudentDocuments, Verb.Edit))
