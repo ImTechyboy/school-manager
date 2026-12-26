@@ -148,6 +148,7 @@ internal static class StaffCheck
     {
         var office = new Office();
         var (window, page, _) = Open(themes, office, Role.Principal);
+        Until(() => page.StaffTable!.Items.Count > 0);
         office.FailNext = true;
         OpenRow(page, "Sunita Verma", waitForDrawer: false);
         Until(() => page.PageProblem.Text.Length > 0);
