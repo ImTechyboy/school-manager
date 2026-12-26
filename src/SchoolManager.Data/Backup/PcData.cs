@@ -360,6 +360,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     {
         var copied = false;
         var backupFailed = false;
+        int? backupWhy = null;
 
         try
         {
@@ -396,6 +397,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
                     catch (Exception error) when (BackupWriter.Explain(error) is not null)
                     {
                         backupFailed = true;
+                        backupWhy = WhyNotBackedUp(error);
                         throw;
                     }
                     finally
@@ -428,7 +430,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         }
         catch (Exception error) when (BackupWriter.Explain(error) is { } plain)
         {
-            return NotUpgraded(backupFailed ? new AppError(AppErrorKind.Outside, NotBackedUp, plain.Code) : plain, copied);
+            return NotUpgraded(backupFailed ? new AppError(AppErrorKind.Outside, NotBackedUp, backupWhy ?? plain.Code) : plain, copied);
         }
         catch (Exception error) when (error is SqliteException or InvalidOperationException)
         {
@@ -437,6 +439,16 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
                 new AppError(AppErrorKind.Outside, NotUpdated, (error as SqliteException)?.SqliteErrorCode), copied);
         }
     }
+
+    // For the log only, which never holds words of an error (BUG-238): the kind of problem as a number. A backup
+    // problem is 1000 and up, a key problem 2000 and up, and a disk fault 1000 (could not save).
+    private static int? WhyNotBackedUp(Exception error) => error switch
+    {
+        BackupException backup => 1000 + (int)backup.Problem,
+        KeyException key => 2000 + (int)key.Problem,
+        IOException or UnauthorizedAccessException => 1000 + (int)BackupProblem.CouldNotSave,
+        _ => null,
+    };
 
     // The copy stays locked with the same key. First everything saved goes into the one file that is copied.
     private void CopyData(SqliteConnection source)

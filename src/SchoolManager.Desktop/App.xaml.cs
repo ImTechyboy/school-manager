@@ -293,7 +293,7 @@ public partial class App : System.Windows.Application
     // While no window is open. If the practice school cannot be made, the app says why and starts again.
     private async Task<bool> GetPracticeReadyAsync(Func<Task<Result>> get)
     {
-        var wait = WaitWindow(PracticeMode.GettingReady);
+        var wait = MessageWindow(PracticeMode.GettingReady);
         wait.Show();
         var ready = await get();
         wait.Close();
@@ -792,9 +792,9 @@ public partial class App : System.Windows.Application
         Shutdown();
     }
 
-    private static Window BackupWaitWindow() => WaitWindow("Making today's backup. Please wait.");
+    private static Window BackupWaitWindow() => MessageWindow("Making today's backup. Please wait.");
 
-    private static Window WaitWindow(string words)
+    private static Window MessageWindow(string words)
     {
         var text = new System.Windows.Controls.TextBlock
         {

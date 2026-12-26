@@ -198,6 +198,25 @@ public sealed class BackupPageTests : IDisposable
             report.Message,
             StringComparison.Ordinal);
         Assert.Equal(1_000_000, DataNumber());
+
+        // The log gets the kind of problem as a number (BUG-238): 1000 and up is a backup problem.
+        Assert.Equal(1_000 + (int)BackupProblem.CouldNotSave, report.Code);
+    }
+
+    // BUG-238: a missing key file also ends in the same words for the school, and the log tells them apart.
+    [Fact]
+    public void An_update_that_cannot_back_up_for_a_missing_key_says_which_kind_in_the_log()
+    {
+        File.Delete(Path.Combine(_school.Root, "keys", "password.json"));
+
+        using var data = new PcData(Files(_school.Root), _school.Protector, "1.0.1", _school.Clock);
+
+        var report = new StartupCheck(data, _school.Clock).Run(() => false);
+
+        Assert.Equal(StartState.DataProblem, report.State);
+        Assert.StartsWith("A backup could not be made before the update", report.Message, StringComparison.Ordinal);
+        Assert.Equal(2_000 + (int)KeyProblem.Missing, report.Code);
+        Assert.Equal(1_000_000, DataNumber());
     }
 
     [Fact]
