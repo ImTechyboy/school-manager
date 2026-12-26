@@ -62,8 +62,9 @@ public static partial class StaffRules
         && UserRules.MayManage(user, new Permission(Area.Users, Verb.Edit), role);
 
     /// <summary>
-    /// A row as this user may see it. A login is shown only to those who may see that user in Users: the
-    /// ones they manage, and principals for an admin (as in the Users list).
+    /// A row as this user may see it. A login is shown only to those who may manage that user in Users. An
+    /// admin does not see a principal's login here, and cannot change it (BUG-269): a staff member that has
+    /// one is saved with the link left as it is.
     /// </summary>
     internal static StaffRow Seen(CurrentUser user, StaffRow row)
     {
@@ -73,7 +74,7 @@ public static partial class StaffRules
         }
 
         var mayView = RolePermissions.For(user.Role, new Permission(Area.Users, Verb.View)) != Grant.No
-            && (UserRules.MayManage(user, new Permission(Area.Users, Verb.View), role) || UserRules.MayReset(user, role));
+            && UserRules.MayManage(user, new Permission(Area.Users, Verb.View), role);
 
         return mayView ? row : row with { UserId = null, Username = null, LoginRole = null, LoginActive = false };
     }

@@ -69,6 +69,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly DatePicker _leftOn = FormParts.Date();
     private readonly TextBox _reason = FormParts.Box(longest: 200);
     private readonly CheckBox _switchOff = FormParts.Tick("Switch off their login");
+    private readonly TextBlock _loginNote = FormParts.Text("This person may have a login that only the principal can switch off.", "Body", 8);
     private readonly DatePicker _backOn = FormParts.Date();
 
     private readonly StackPanel _details = new();
@@ -260,6 +261,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         Field(_leavePart, "leftOn", "Day they left", _leftOn);
         Field(_leavePart, "reason", "Reason", _reason, optional: true);
         _leavePart.Children.Add(_switchOff);
+        _leavePart.Children.Add(_loginNote);
 
         _backPart.Children.Add(FormParts.Text(
             "They keep their staff number and old records. A login that was switched off stays off until it is switched on in Settings.",
@@ -362,6 +364,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _reason.Text = string.Empty;
         _switchOff.Visibility = Shown(row is { LoginActive: true });
         _switchOff.IsChecked = true;
+        _loginNote.Visibility = Shown(row is { UserId: null } && _user.Role != Role.Principal);
         _side.Title = row is null ? "Add staff" : $"{row.FullName} ({row.StaffNo})";
         _tabs.SelectedIndex = 0;
         ShowPart(_details);
