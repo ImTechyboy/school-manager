@@ -53,6 +53,12 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
     public Button? MainButton => null;
 
     public bool HasUnsavedWork => (_body.Content as IUnsavedWork)?.HasUnsavedWork == true;
+
+    /// <summary>The three tabs. A check chooses one.</summary>
+    public SegmentedChoice Tabs => _choice;
+
+    /// <summary>The tab that is shown.</summary>
+    public UserControl? Shown => _body.Content as UserControl;
 }
 
 /// <summary>What the three tabs share: a message line, a table, and a form below it.</summary>

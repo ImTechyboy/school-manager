@@ -246,6 +246,8 @@ internal static class StaffCheck
     internal sealed class Office : IUnitOfWorkFactory, IUnitOfWork, IStaff, IHistory, IClock, INumberSeries
     {
         private readonly UsersCheck.People _people = new();
+
+    public UsersCheck.People People => _people;
         private List<StaffRow> _staff =
         [
             new(1, "S0001", new StaffDetails("Sunita Verma", null, "Teacher", "9876543210", "Main road", new DateOnly(1990, 4, 2), new DateOnly(2020, 4, 1)),
@@ -273,6 +275,8 @@ internal static class StaffCheck
         public IUsers Users => _people;
 
         IStaff IUnitOfWork.Staff => this;
+
+        SchoolManager.Application.Attendance.IAttendanceSetup IUnitOfWork.Attendance => new EmptyStaffSetup();
 
         public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
 
