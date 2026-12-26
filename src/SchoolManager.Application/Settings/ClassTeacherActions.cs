@@ -3,8 +3,9 @@ using SchoolManager.Application.Security;
 
 namespace SchoolManager.Application.SchoolSettings;
 
-/// <summary>A staff member who can be given a class. Those who have left are not offered.</summary>
-public sealed record ClassStaffChoice(long Id, string Name, bool HasTeacherLogin);
+/// <summary>A staff member who can be given a class, or who still holds one after leaving.</summary>
+/// <param name="Left">Left the school. Still named where they hold a class, but not offered for a new one.</param>
+public sealed record ClassStaffChoice(long Id, string Name, bool HasTeacherLogin, bool Left = false);
 
 public sealed record SubjectChoice(long Id, string Name);
 

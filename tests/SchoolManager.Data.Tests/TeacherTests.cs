@@ -180,6 +180,29 @@ public sealed class TeacherTests : IDisposable
         Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'section_teacher' AND action = 'REMOVE';"));
     }
 
+    // BUG-256 and BUG-262.
+    [Fact]
+    public async Task A_class_teacher_who_left_is_still_named_and_the_history_has_names()
+    {
+        var version = _teachers.ReadTeachers().Value.Sections.Single(one => one.SectionId == 31).Version;
+        _pc.Execute("UPDATE staff SET left_on = '2026-06-01' WHERE id = 81;");
+
+        var setup = _teachers.ReadTeachers().Value;
+
+        Assert.True(setup.Staff.Single(one => one.Id == 81).Left);
+        Assert.Equal(81, setup.Sections.Single(one => one.SectionId == 31).ClassTeacherId);
+
+        // The principal can still take the section from the teacher who left.
+        Assert.True((await new SetClassTeacherAction(_teachers).RunAsync(Principal, 31, version, 82)).IsSuccess);
+        Assert.Equal(
+            "{\"section\":\"Class 1 Q\",\"classTeacher\":\"Tara\"}",
+            _pc.Read<string>("SELECT old_json FROM audit_log WHERE entity = 'class_section' AND action = 'CLASS_TEACHER';").Replace("Nursery", "Class 1", StringComparison.Ordinal));
+        Assert.Contains("\"classTeacher\":\"Ravi\"", _pc.Read<string>("SELECT new_json FROM audit_log WHERE action = 'CLASS_TEACHER';"));
+
+        _pc.Execute($"INSERT INTO subject (id, name, created_at, created_by) VALUES (71, 'Maths', {By});");
+        Assert.False((await new AddSectionTeacherAction(_teachers).RunAsync(Principal, 32, 82, 71)).IsSuccess);
+    }
+
     [Fact]
     public async Task Wrong_choices_are_refused()
     {
@@ -194,6 +217,6 @@ public sealed class TeacherTests : IDisposable
         Assert.False((await new AddSectionTeacherAction(_teachers).RunAsync(Principal, 32, 81, 9999)).IsSuccess);
         Assert.True((await new AddSectionTeacherAction(_teachers).RunAsync(Principal, 32, 81, null)).IsSuccess);
         Assert.Equal("This teacher already has it.", (await new AddSectionTeacherAction(_teachers).RunAsync(Principal, 32, 81, null)).Error!.Message);
-        Assert.DoesNotContain(_teachers.ReadTeachers().Value.Staff, one => one.Id == 82);
+        Assert.True(_teachers.ReadTeachers().Value.Staff.Single(one => one.Id == 82).Left);
     }
 }

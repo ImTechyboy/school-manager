@@ -47,7 +47,7 @@ public partial class ClassesSection : UserControl, ISettingsSection
 
     public Button SaveButton { get; }
 
-    public bool HasUnsavedWork => _model.HasChanges;
+    public bool HasUnsavedWork => _model.HasChanges || TeacherHost.Content is TeachersPanel { HasUnsavedWork: true };
 
     /// <summary>The new name of a section, or null. Screen checks answer here.</summary>
     public Func<string, string?>? AskName { get; set; }

@@ -29,6 +29,7 @@ internal static class TeacherCheck
         problems.AddRange(HomeStates(themes));
         problems.AddRange(PanelChanges(themes));
         problems.AddRange(PanelFails(themes));
+        problems.AddRange(PanelLeft(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -130,13 +131,29 @@ internal static class TeacherCheck
         var (window, panel, section) = OpenPanel(themes, store, false, 1366, 720);
         var classTeacher = Named<ComboBox>(panel, "ClassTeacher");
         classTeacher.Focus();
+
+        // BUG-258: stepping through the list with the arrow keys saves nothing, not even the last one.
+        classTeacher.SelectedItem = classTeacher.Items.Cast<Pick<long?>>().First(one => one.Value == null);
         classTeacher.SelectedItem = classTeacher.Items.Cast<Pick<long?>>().First(one => one.Value == 2);
-        SettingsCheck.Until(() => store.ClassTeacher == 2);
         Settle(window);
 
-        if (FocusManager.GetFocusedElement(window) != classTeacher)
+        if (store.ClassTeacherSaves != 0 || !panel.HasUnsavedWork)
         {
-            yield return "After a class teacher is chosen the keyboard is not on the box, it is on "
+            yield return "A class teacher was saved before Save was pressed, or the page does not know it has unsaved work";
+        }
+
+        ShellCheck.Click(Named<Button>(panel, "SaveClassTeacher"));
+        SettingsCheck.Until(() => panel.IsEnabled && store.ClassTeacher == 2);
+        Settle(window);
+
+        if (store.ClassTeacherSaves != 1 || panel.HasUnsavedWork || panel.Problem != TeachersPanel.Saved)
+        {
+            yield return $"Save class teacher saved {store.ClassTeacherSaves} times, or did not say \"Saved.\"";
+        }
+
+        if (FocusManager.GetFocusedElement(window) != Named<ComboBox>(panel, "ClassTeacher"))
+        {
+            yield return "After Save class teacher the keyboard is not on the box, it is on "
                 + (FocusManager.GetFocusedElement(window)?.ToString() ?? "nothing");
         }
 
@@ -183,6 +200,29 @@ internal static class TeacherCheck
             yield return "After Remove the keyboard is lost";
         }
 
+        window.Close();
+    }
+
+    // BUG-256: a class teacher who has left is named, and a new one can be chosen.
+    private static IEnumerable<string> PanelLeft(ThemeService themes)
+    {
+        var store = new Store { ClassTeacher = 3 };
+        var (window, panel, _) = OpenPanel(themes, store, false, 1366, 720);
+        var classTeacher = Named<ComboBox>(panel, "ClassTeacher");
+
+        if (classTeacher.SelectedItem?.ToString() != "Meena Joshi (left)" || panel.Problem.Length > 0)
+        {
+            yield return $"A class teacher who left is shown as \"{classTeacher.SelectedItem}\", with the words \"{panel.Problem}\"";
+        }
+
+        if (Named<ComboBox>(panel, "TeacherStaff").Items.Cast<Pick<long>>().Any(one => one.Value == 3))
+        {
+            yield return "A staff member who left is offered as a subject teacher";
+        }
+
+        classTeacher.SelectedItem = classTeacher.Items.Cast<Pick<long?>>().First(one => one.Value == 1);
+        ShellCheck.Click(Named<Button>(panel, "SaveClassTeacher"));
+        SettingsCheck.Until(() => panel.IsEnabled && store.ClassTeacher == 1);
         window.Close();
     }
 
@@ -255,7 +295,9 @@ internal static class TeacherCheck
 
         public int Removed { get; private set; }
 
-        public long? ClassTeacher { get; private set; } = 1;
+        public long? ClassTeacher { get; set; } = 1;
+
+        public int ClassTeacherSaves { get; private set; }
 
         public Result<TeacherSetup> ReadTeachers()
         {
@@ -264,7 +306,7 @@ internal static class TeacherCheck
             return Fail
                 ? Result.Failure<TeacherSetup>(new AppError(AppErrorKind.Outside, "The data is busy."))
                 : Result.Success(new TeacherSetup(
-                    [new ClassStaffChoice(1, "Sunita Verma", true), new ClassStaffChoice(2, "Rakesh Kumar", true)],
+                    [new ClassStaffChoice(1, "Sunita Verma", true), new ClassStaffChoice(2, "Rakesh Kumar", true), new ClassStaffChoice(3, "Meena Joshi", true, Left: true)],
                     [
                         new SectionTeachers(31, "Class 8 A", ClassTeacher, 1, [.. _rows], [new SubjectChoice(71, "Maths"), new SubjectChoice(72, "Science")]),
                         new SectionTeachers(32, "Class 9 A", null, 1, [], [new SubjectChoice(71, "Maths")]),
@@ -273,6 +315,7 @@ internal static class TeacherCheck
 
         public Result SetClassTeacher(long sectionId, long version, long? staffId, CurrentUser user)
         {
+            ClassTeacherSaves++;
             ClassTeacher = staffId;
             return Result.Success();
         }

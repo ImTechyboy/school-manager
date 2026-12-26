@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI07_HomeTeacher;
 
@@ -29,7 +30,7 @@ public sealed class TeacherHomeView : HomeView
     public static string Describe(TeacherClass one)
     {
         ArgumentNullException.ThrowIfNull(one);
-        var students = one.Students == 1 ? "1 student" : $"{one.Students} students";
+        var students = one.Students == 1 ? "1 student" : $"{IndianFormat.Count(one.Students)} students";
         var parts = new List<string> { students };
 
         if (one.IsClassTeacher)
@@ -67,7 +68,9 @@ public sealed class TeacherHomeView : HomeView
         {
             var inside = new StackPanel();
             inside.Children.Add(FormParts.Text(Describe(one), "Body", 8));
-            inside.Children.Add(FormParts.Button("Open students", "SecondButton", () => Ask(HomeAsk.OpenStudents)));
+            var open = FormParts.Button("Open students", "SecondButton", () => Ask(HomeAsk.OpenStudents));
+            open.HorizontalAlignment = HorizontalAlignment.Left;
+            inside.Children.Add(open);
             var card = FormParts.Card(one.Name, inside);
             card.Name = $"TeacherClass{one.SectionId}";
             card.Margin = new Thickness(0, 0, 12, 12);

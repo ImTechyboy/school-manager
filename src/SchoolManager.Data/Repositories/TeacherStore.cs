@@ -63,13 +63,15 @@ public sealed class TeacherStore(DbConnectionFactory connections, IClock clock) 
     {
         var unit = (UnitOfWork)work;
 
-        var staff = Query<(long Id, string Name, long Login)>(
+        // Those who left are listed too: a section may still name one of them as class teacher (BUG-256).
+        var staff = Query<(long Id, string Name, long Login, long Left)>(
                 unit,
                 """
-                SELECT s.id, s.full_name, EXISTS (SELECT 1 FROM app_user u WHERE u.staff_id = s.id AND u.role = 'TEACHER')
-                FROM staff s WHERE s.left_on IS NULL ORDER BY s.full_name COLLATE NOCASE, s.id;
+                SELECT s.id, s.full_name, EXISTS (SELECT 1 FROM app_user u WHERE u.staff_id = s.id AND u.role = 'TEACHER'),
+                    s.left_on IS NOT NULL
+                FROM staff s ORDER BY s.full_name COLLATE NOCASE, s.id;
                 """)
-            .Select(row => new ClassStaffChoice(row.Id, row.Name, row.Login == 1))
+            .Select(row => new ClassStaffChoice(row.Id, row.Name, row.Login == 1, row.Left == 1))
             .ToList();
         var sections = Query<(long Id, string Name, long? Teacher, long Version, long ClassId, long? StreamId)>(
             unit,
@@ -142,7 +144,8 @@ public sealed class TeacherStore(DbConnectionFactory connections, IClock clock) 
                 new { staffId, now = Now(), user = user.Id, sectionId });
             work.History.Add(user, new HistoryEntry(
                 "CLASS_TEACHER", "class_section", sectionId,
-                OldValues: new { classTeacherId = section.Teacher }, NewValues: new { classTeacherId = staffId }));
+                OldValues: new { section = SectionName(unit, sectionId), classTeacher = StaffName(unit, section.Teacher) },
+                NewValues: new { section = SectionName(unit, sectionId), classTeacher = StaffName(unit, staffId) }));
             work.Commit();
             return Result.Success(true);
         });
@@ -166,7 +169,15 @@ public sealed class TeacherStore(DbConnectionFactory connections, IClock clock) 
                 return Refuse("Choose a staff member who is still here.");
             }
 
-            if (subjectId is { } subject && Count(unit, "SELECT count(*) FROM subject WHERE id = @subject AND is_active = 1;", new { subject }) == 0)
+            if (subjectId is { } subject && Count(
+                unit,
+                """
+                SELECT count(*) FROM class_section o JOIN class_subject c ON c.academic_year_id = o.academic_year_id
+                    AND c.class_level_id = o.class_level_id AND c.stream_id IS o.stream_id
+                JOIN subject j ON j.id = c.subject_id AND j.is_active = 1
+                WHERE o.id = @sectionId AND c.subject_id = @subject;
+                """,
+                new { sectionId, subject }) == 0)
             {
                 return Refuse("Choose a subject of this class.");
             }
@@ -187,7 +198,8 @@ public sealed class TeacherStore(DbConnectionFactory connections, IClock clock) 
                 """,
                 new { sectionId, staffId, subjectId, now = Now(), user = user.Id });
             work.History.Add(user, new HistoryEntry(
-                "ADD", "section_teacher", id, NewValues: new { sectionId, staffId, subjectId }));
+                "ADD", "section_teacher", id,
+                NewValues: new { section = SectionName(unit, sectionId), teacher = StaffName(unit, staffId), subject = SubjectName(unit, subjectId) }));
             work.Commit();
             return Result.Success(true);
         });
@@ -210,10 +222,14 @@ public sealed class TeacherStore(DbConnectionFactory connections, IClock clock) 
                 return Refuse(ConcurrentChange.Message);
             }
 
+            var recorded = new
+            {
+                section = SectionName(unit, found.Item1),
+                teacher = StaffName(unit, found.Item2),
+                subject = SubjectName(unit, found.Item3),
+            };
             Execute(unit, "DELETE FROM section_teacher WHERE id = @id;", new { id });
-            work.History.Add(user, new HistoryEntry(
-                "REMOVE", "section_teacher", id,
-                OldValues: new { sectionId = found.Item1, staffId = found.Item2, subjectId = found.Item3 }));
+            work.History.Add(user, new HistoryEntry("REMOVE", "section_teacher", id, OldValues: recorded));
             work.Commit();
             return Result.Success(true);
         });
@@ -228,6 +244,23 @@ public sealed class TeacherStore(DbConnectionFactory connections, IClock clock) 
                 """,
                 new { id })
             .Select(row => ((long, long?)?)row)
+            .FirstOrDefault();
+
+    // Names, never numbers, so the history can be read (BUG-262).
+    private static string? StaffName(UnitOfWork unit, long? id) =>
+        id is null ? null : Query<string>(unit, "SELECT full_name FROM staff WHERE id = @id;", new { id }).FirstOrDefault();
+
+    private static string? SubjectName(UnitOfWork unit, long? id) =>
+        id is null ? null : Query<string>(unit, "SELECT name FROM subject WHERE id = @id;", new { id }).FirstOrDefault();
+
+    private static string? SectionName(UnitOfWork unit, long id) =>
+        Query<string>(
+                unit,
+                """
+                SELECT l.name || ifnull(' ' || t.name, '') || ' ' || o.name FROM class_section o
+                JOIN class_level l ON l.id = o.class_level_id LEFT JOIN stream t ON t.id = o.stream_id WHERE o.id = @id;
+                """,
+                new { id })
             .FirstOrDefault();
 
     private static bool Active(UnitOfWork unit, long staffId) =>
