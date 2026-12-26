@@ -529,7 +529,7 @@ public sealed class ReceiptTests
         : Assert.Single(receipt.GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 200 }));
 
     // A round badge, black on white, or in colour.
-    private static byte[] Logo(bool colour, int width = 200, int height = 200)
+    internal static byte[] Logo(bool colour, int width = 200, int height = 200)
     {
         using var packed = new MemoryStream();
 

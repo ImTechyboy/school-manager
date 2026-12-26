@@ -645,7 +645,7 @@ public partial class App : System.Windows.Application
         var receipts = new ReceiptRepository(database, clock);
         return new(
             new ReceiptParts(
-                receipts, receipts, new PcSettingsFile(PcFile), new ReceiptPrinter(new PrinterService()), clock,
+                receipts, receipts, receipts, new PcSettingsFile(PcFile), new ReceiptPrinter(new PrinterService()), clock,
                 error => _log?.Problem(error)),
             user);
     }

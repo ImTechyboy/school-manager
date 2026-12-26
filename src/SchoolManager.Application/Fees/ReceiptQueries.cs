@@ -57,11 +57,13 @@ public sealed record ReceiptEvent(DateTimeOffset At, string What, string By, str
 /// <param name="History">The oldest first.</param>
 /// <param name="CancelRefusal">Why this user cannot cancel it now, or null if they can.</param>
 /// <param name="AfterLeaving">
-/// The part for fees after the student left. It is cancelled with the receipt, not unpaid again (DEC-81).
+/// The part for fees after the student left, and for their late fines. It is not unpaid again (DEC-81).
 /// </param>
+/// <param name="RefundRefusal">Why this user cannot refund it now, or null if they can.</param>
+/// <param name="Refunds">The vouchers of the money that was given back, the oldest first.</param>
 public sealed record ReceiptDetails(
     ReceiptRow Row, ReceiptSnapshot Saved, IReadOnlyList<ReceiptEvent> History, string? CancelRefusal,
-    Money AfterLeaving = default);
+    Money AfterLeaving = default, string? RefundRefusal = null, IReadOnlyList<SavedRefund>? Refunds = null);
 
 /// <summary>Finding and cancelling saved receipts.</summary>
 public interface IReceiptRecords

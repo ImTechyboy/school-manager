@@ -6,13 +6,15 @@ using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
+using SchoolManager.Desktop.Screens.UI18_Refund;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI16_Receipts;
 
 /// <summary>Where UI-16 reads, saves and prints.</summary>
 public sealed record ReceiptParts(
-    IReceiptRecords Records, IReceiptStore Receipts, IPcSettings Pc, IReceiptPaper Paper, IClock Clock, Action<Exception> Log);
+    IReceiptRecords Records, IRefundStore Refunds, IReceiptStore Receipts, IPcSettings Pc, IReceiptPaper Paper, IClock Clock,
+    Action<Exception> Log);
 
 /// <summary>The words and colours of a receipt's status.</summary>
 public static class ReceiptWords
@@ -53,13 +55,15 @@ public sealed record ReceiptListLine(ReceiptRow Row)
     public bool Counts => Row.Status is ReceiptStatus.Valid or ReceiptStatus.Pending;
 }
 
-/// <summary>UI-16: the receipts of today, or of any other filter, and a drawer with one of them.</summary>
+/// <summary>UI-16: the receipts of today, or of any other filter, and a drawer with one of them. A refund takes their place (UI-18).</summary>
 public sealed class ReceiptsView : UserControl, IPageFooter
 {
     public const string TotalNote = "Cancelled and bounced receipts are not in the total.";
 
     private static readonly TimeSpan WaitWhileTyping = TimeSpan.FromMilliseconds(250);
 
+    private readonly ReceiptParts _parts;
+    private readonly Grid _page = new();
     private readonly ReadReceiptsAction _read;
     private readonly CurrentUser _user;
     private readonly ListPage _list = new() { EmptyText = "No receipts yet", LoadingText = "Loading receipts..." };
@@ -83,6 +87,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         .TotalOf(nameof(ReceiptListLine.Amount), line => line.Counts ? line.Row.Total : Money.Zero);
 
     private bool _filling;
+    private string _note = string.Empty;
     private int _asked;
     private Task _latest = Task.CompletedTask;
     private ReceiptRow? _toOpen;
@@ -91,6 +96,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
     {
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(user);
+        _parts = parts;
         _read = new ReadReceiptsAction(parts.Records);
         _user = user;
         Focusable = false;
@@ -129,11 +135,10 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         _list.ClearFiltersClicked += (_, _) => Clear();
         Side = new ReceiptDrawer(parts, user);
         Side.Cancelled += (_, _) => Search(_rows.Page);
-
-        var page = new Grid();
-        page.Children.Add(_list);
-        page.Children.Add(Side);
-        Content = page;
+        Side.RefundAsked += (_, id) => OpenRefund(id);
+        _page.Children.Add(_list);
+        _page.Children.Add(Side);
+        Content = _page;
         PageRoom.Fill(this);
 
         _from.SelectedDateChanged += (_, _) => Chosen();
@@ -160,15 +165,18 @@ public sealed class ReceiptsView : UserControl, IPageFooter
 
     public ReceiptDrawer Side { get; }
 
-    /// <summary>The page has no main button: receipts are made on Collect fee.</summary>
-    public Button? MainButton => null;
+    /// <summary>Null while no refund is shown.</summary>
+    public RefundView? Refund => Content as RefundView;
 
-    public Button? PrintButton => Side.PrintButton;
+    /// <summary>The list has no main button: receipts are made on Collect fee.</summary>
+    public Button? MainButton => Refund?.MainButton;
 
-    public string Status { get; private set; } = string.Empty;
+    public Button? PrintButton => Refund is { } refund ? refund.PrintButton : Side.PrintButton;
+
+    public string Status => Refund is null ? _note : string.Empty;
 
     /// <summary>What the filters ask for is on the screen.</summary>
-    public bool IsReady => !_typing.IsEnabled && _latest.IsCompleted && Side.IsReady;
+    public bool IsReady => !_typing.IsEnabled && _latest.IsCompleted && Side.IsReady && Refund is not { IsReady: false };
 
     /// <summary>Shows this receipt alone in the list, with its drawer open. Called before the page is shown.</summary>
     public void Find(ReceiptRow receipt)
@@ -196,6 +204,21 @@ public sealed class ReceiptsView : UserControl, IPageFooter
     {
         await searched;
         await Side.OpenAsync(receipt);
+    }
+
+    private void OpenRefund(long receiptId)
+    {
+        var refund = new RefundView(_parts, _user, receiptId);
+        refund.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        refund.BackAsked += async (_, _) =>
+        {
+            Content = _page;
+            MainButtonChanged?.Invoke(this, EventArgs.Empty);
+            Search(_rows.Page);
+            await Side.ReopenAsync();
+        };
+        Content = refund;
+        MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void Chosen()
@@ -261,7 +284,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         _rows.Replace(rows.Select(row => new ReceiptListLine(row)));
         _rows.Page = page;
         _list.State = state;
-        Status = _rows.Count > 0 && rows.Any(row => !new ReceiptListLine(row).Counts) ? TotalNote : string.Empty;
+        _note = _rows.Count > 0 && rows.Any(row => !new ReceiptListLine(row).Counts) ? TotalNote : string.Empty;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 

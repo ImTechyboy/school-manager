@@ -72,6 +72,12 @@ public sealed class ReceiptThermal : IDocument
         }
 
         Rule(column);
+
+        if (_receipt.Title is { } title)
+        {
+            column.Item().Text(text => Centred(text, title).FontSize(13).Bold());
+        }
+
         Lines(
             column, _receipt.Number, _receipt.Date, _receipt.Years, _receipt.Student, _receipt.Class, _receipt.AdmissionNo,
             _receipt.Parent);
@@ -93,9 +99,15 @@ public sealed class ReceiptThermal : IDocument
         }
 
         Rule(column);
-        Pair(column, "Total received", _receipt.Total, bold: true);
+        Pair(column, _receipt.TotalLabel, _receipt.Total, bold: true);
         Lines(column, _receipt.InWords, _receipt.PaidBy, _receipt.Reference, _receipt.ChequeNote);
-        Pair(column, "Balance still due", _receipt.Balance, bold: true);
+
+        if (_receipt.Balance is { } balance)
+        {
+            Pair(column, "Balance still due", balance, bold: true);
+        }
+
+        Lines(column, [.. _receipt.Notes]);
         column.Item().PaddingTop(3, Unit.Millimetre).Text(_receipt.CollectedBy);
         column.Item().PaddingTop(6, Unit.Millimetre).Text(_receipt.Signature);
     }

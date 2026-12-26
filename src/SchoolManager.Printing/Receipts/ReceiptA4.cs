@@ -193,6 +193,11 @@ public sealed class ReceiptA4 : IDocument
         });
         Rule(column);
 
+        if (_receipt.Title is { } title)
+        {
+            column.Item().Text(text => Centred(text, title).FontSize(12).Bold());
+        }
+
         Pair(column, _receipt.Number, _receipt.Date);
         column.Item().Text(_receipt.Years);
         Pair(column, _receipt.Student, _receipt.Class);
@@ -235,10 +240,20 @@ public sealed class ReceiptA4 : IDocument
         }
 
         Rule(column);
-        Pair(column, "Total received", _receipt.Total, bold: true);
+        Pair(column, _receipt.TotalLabel, _receipt.Total, bold: true);
         column.Item().Text(_receipt.InWords);
         Pair(column, ReceiptModel.Joined(" • ", _receipt.PaidBy, _receipt.ChequeNote), _receipt.Reference);
-        Pair(column, "Balance still due", _receipt.Balance, bold: true);
+
+        if (_receipt.Balance is { } balance)
+        {
+            Pair(column, "Balance still due", balance, bold: true);
+        }
+
+        foreach (var note in _receipt.Notes)
+        {
+            column.Item().Text(note);
+        }
+
         column.Item().PaddingTop(4, Unit.Millimetre).Row(row =>
         {
             row.RelativeItem().Text(_receipt.CollectedBy);

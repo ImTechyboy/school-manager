@@ -464,7 +464,7 @@ internal static partial class StudentsCheck
             new("Receipts", () =>
             {
                 var receipts = new ReceiptsView(
-                    new ReceiptParts(till, till.Desk, till.Desk, till.Desk, new School(), till.Desk.Logged.Add), User(role));
+                    new ReceiptParts(till, till, till.Desk, till.Desk, till.Desk, new School(), till.Desk.Logged.Add), User(role));
                 receipts.CollectAsked += (_, _) => page.Open("Collect fee");
                 return receipts;
             }),
@@ -509,7 +509,7 @@ internal static partial class StudentsCheck
     }
 
     /// <summary>Four made-up receipts, the oldest of yesterday, with the real rule for cancelling.</summary>
-    private sealed class Till : IReceiptRecords
+    private sealed class Till : IReceiptRecords, IRefundStore
     {
         private static readonly DateOnly Today = new School().Today;
 
@@ -522,6 +522,9 @@ internal static partial class StudentsCheck
         ];
 
         public Desk Desk { get; } = new();
+
+        /// <summary>The school asks a late fine.</summary>
+        public bool HasLateFine { get; init; } = true;
 
         /// <summary>Two more, for sorting: 10000 of Class 2, and 9999 of Class 10.</summary>
         public void Grow() => _rows.AddRange(
@@ -557,13 +560,7 @@ internal static partial class StudentsCheck
         {
             var row = _rows.Single(one => one.Id == receiptId);
             var at = new DateTimeOffset(row.Date.ToDateTime(new TimeOnly(11, 5)), TimeSpan.Zero);
-            var lines = row.Total == Rupees(4000)
-                ? new ReceiptSnapshotLine[]
-                {
-                    new("Tuition", null, "December 2026", 250000, 0), new("Transport", null, "December 2026", 120000, 0),
-                    new("Exam", null, "December 2026", 30000, 0),
-                }
-                : [new("Tuition", null, "December 2026", row.Total.Paise, 0)];
+            var lines = Lines(row);
             var history = new List<ReceiptEvent> { new(at, "Saved", row.CollectedBy, null) };
 
             if (row.Status == ReceiptStatus.Cancelled)
@@ -578,7 +575,57 @@ internal static partial class StudentsCheck
                     new SchoolSnapshot("Sunrise Public School", null, "MG Road, Pune", null, "9876543210", null, null, null, "Authorised signature"),
                     new StudentSnapshot(row.Student, null, "2026/1", row.Class, null), lines, row.Total.Paise, 80000, row.PaidBy, null, row.CollectedBy),
                 history,
-                CancelReceiptAction.Refusal(user, new CancelFacts(row.Status, false, at, false), Today, TimeZoneInfo.Utc)));
+                CancelReceiptAction.Refusal(user, new CancelFacts(row.Status, row.Refunded > Money.Zero, at, false), Today, TimeZoneInfo.Utc),
+                RefundRefusal: RefundRules.Refusal(user, row.Status, row.Total - row.Refunded),
+                Refunds: [.. Refunds.Where(refund => refund.Asked.ReceiptId == receiptId).Select(refund => refund.Saved)]));
+        }
+
+        private static ReceiptSnapshotLine[] Lines(ReceiptRow row) => row.Total == Rupees(4000)
+            ?
+            [
+                new("Tuition", null, "December 2026", 250000, 0), new("Transport", null, "December 2026", 120000, 0),
+                new("Exam", null, "December 2026", 30000, 0),
+            ]
+            : [new("Tuition", null, "December 2026", row.Total.Paise, 0)];
+
+        public List<(RefundMoney Asked, SavedRefund Saved)> Refunds { get; } = [];
+
+        // The lines of a receipt are numbered from ten times its id.
+        public Result<RefundDetails> ReadRefund(long receiptId, CurrentUser user)
+        {
+            var row = _rows.Single(one => one.Id == receiptId);
+
+            return Result.Success(new RefundDetails(
+                row,
+                [.. Lines(row).Select((line, i) => new RefundableLine(
+                    (receiptId * 10) + i, line.Fee, line.Period, new Money(line.AmountPaise),
+                    Refunds.SelectMany(refund => refund.Asked.Lines).Where(back => back.ReceiptLineId == (receiptId * 10) + i)
+                        .Aggregate(Money.Zero, (sum, back) => sum + back.Amount)))],
+                RefundRules.Refusal(user, row.Status, row.Total - row.Refunded),
+                HasLateFine));
+        }
+
+        public Result<SavedRefund> Save(RefundMoney refund, CurrentUser user)
+        {
+            if (Problem is not null)
+            {
+                return Result.Failure<SavedRefund>(new AppError(AppErrorKind.Rule, Problem));
+            }
+
+            var at = _rows.FindIndex(row => row.Id == refund.ReceiptId);
+            var row = _rows[at];
+            var total = refund.Lines.Aggregate(Money.Zero, (sum, line) => sum + line.Amount);
+            var number = $"2026-27/R-{Refunds.Count + 1:0000}";
+            var saved = new SavedRefund(Refunds.Count + 1, number, new RefundSnapshot(
+                number, Today, "2026-27", row.Number, row.Date,
+                new SchoolSnapshot("Sunrise Public School", null, "MG Road, Pune", null, "9876543210", null, null, null, "Authorised signature"),
+                new StudentSnapshot(row.Student, null, "2026/1", row.Class, null),
+                [.. refund.Lines.Select(line => new RefundSnapshotLine(
+                    Lines(row)[line.ReceiptLineId % 10].Fee, null, "December 2026", line.Amount.Paise, line.Effect))],
+                total.Paise, refund.PaidBy, refund.Reference, refund.Reason, user.Name));
+            Refunds.Add((refund, saved));
+            _rows[at] = row with { Refunded = row.Refunded + total };
+            return Result.Success(saved);
         }
 
         public Result<ReceiptRow> Cancel(long receiptId, string reason, CurrentUser user)

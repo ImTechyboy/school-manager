@@ -26,7 +26,7 @@ public sealed record ReceiptSnapshot(
     bool Hindi = false)
 {
     // Hindi is kept as it is, not as \u codes.
-    private static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
