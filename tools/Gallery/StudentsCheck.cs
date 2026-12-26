@@ -47,6 +47,7 @@ internal static partial class StudentsCheck
         problems.AddRange(Receipts(themes, folder));
         problems.AddRange(Cheques(themes, folder));
         problems.AddRange(RefundPage(themes, folder));
+        problems.AddRange(DailyBookPage(themes, folder));
         problems.AddRange(Imports(themes, folder));
         problems.AddRange(Siblings(themes, folder));
         problems.AddRange(UnpaidFees(themes, folder));
