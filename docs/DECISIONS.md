@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-95
+**Last updated:** 26 December 2026, with DEC-96
 
 ## Confirmed answers: Batch 1
 
@@ -1034,6 +1034,13 @@ Decided by the Senior Developer, 26 December 2026.
 
 - **TASK-044 is done in two pull requests,** because the three home screens mostly need nothing from the cash count. Part 1 can start now: the screens, `HomeQueries`, the 14-day bars, "Needs you", and every number that does not need the cash count of TASK-039. Part 2 comes after TASK-039: the counted cash and the "day not counted" lines. TASK-044 is Done after part 2.
 - **TASK-048 part 2** still waits for TASK-044 to be Done.
+- There are still 256 tests.
+
+### DEC-96: Counted days and cancelling (PR 67)
+Decided by the Senior Developer, 26 December 2026, answering the Coder of TASK-039.
+
+- **Cancelling a cash receipt while today is counted is refused, also for the principal.** RULE-28 says the cancelling shows on today's cash book, and RULE-30 and DEC-83 refuse every new cash entry on a counted day. So the principal reopens today first, with a reason. A receipt from an earlier counted day can still be cancelled by the principal, because its reversal lands on today. The two rules fit together, and RULE-28 does not change.
+- **Back-dated cash entries:** a new cash entry is refused for any date on or before the latest closed count, not only for the counted date itself. Otherwise the money is in no expected total. The principal reopens the latest count to enter it. This goes in PR 67 or a small pull request after it.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
