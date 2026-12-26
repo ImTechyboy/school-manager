@@ -611,6 +611,45 @@ public sealed class ReportTests : FeeTests
         Assert.Contains(new ReportSum("Opening cash", Rupees(650)), quiet.Sums);
     }
 
+    // DEC-100: a cash receipt cancelled the same day is left out of the collection, and is in and out of the book.
+    [Fact]
+    public async Task Cash_cancelled_the_same_day_is_in_and_out_of_the_daily_book_only()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-10");
+        await Collect(student, 4000);
+        var wrong = await Collect(student, 700);
+        Assert.True(_receipts.Cancel(wrong.Id, "Mistake", Head).IsSuccess);
+
+        var collection = await Make(ReportKind.DailyCollection, Day("2026-04-10"));
+        var book = await Make(ReportKind.DailyBook, Day("2026-04-10"));
+
+        Assert.Equal((Rupees(4700), Rupees(700)), (Sum(book, "Cash in"), Sum(book, "Cash out")));
+        Assert.Equal(Sum(book, "Cash in") - Rupees(700), Sum(collection, "Cash"));
+    }
+
+    // DEC-100: a cheque is on the date of its receipt in the collection, and on the day it cleared in the book.
+    [Fact]
+    public async Task A_cheque_is_on_different_days_in_the_two_reports()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-12");
+        await Collect(student, 100);
+        var cheque = await Collect(student, 250, PaymentMode.Cheque);
+        On("2026-04-15");
+        Assert.True((await new ClearChequeAction(_receipts).RunAsync(Accountant, cheque.Id)).IsSuccess);
+
+        var collection = await Make(ReportKind.DailyCollection, Day("2026-04-12"));
+        var book = await Make(ReportKind.DailyBook, Day("2026-04-12"));
+
+        Assert.Equal((Rupees(350), Rupees(250)), (Sum(collection, "Received"), Sum(collection, "Cheques cleared")));
+        Assert.Equal(
+            (Rupees(100), Money.Zero, Rupees(250)),
+            (Sum(book, "Cash in"), Sum(book, "Cheques cleared"), Sum(book, "Cheques pending (not received yet)")));
+        Assert.Empty((await Make(ReportKind.DailyCollection, Day("2026-04-15"))).Rows);
+        Assert.Equal(Rupees(250), Sum(await Make(ReportKind.DailyBook, Day("2026-04-15")), "Cheques cleared"));
+    }
+
     // DEC-100: the daily book never changes a day that has passed, so a later cancelling leaves them apart (RULE-28).
     [Fact]
     public async Task A_receipt_cancelled_later_stays_in_the_daily_book_of_its_day()
