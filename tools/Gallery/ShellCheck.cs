@@ -54,6 +54,7 @@ internal static class ShellCheck
         foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
         {
             problems.AddRange(Sizes(themes, theme, folder));
+            problems.AddRange(Practice(themes, theme, folder));
         }
 
         problems.AddRange(Overlay(themes, folder));
@@ -124,6 +125,56 @@ internal static class ShellCheck
 
             window.Close();
         }
+    }
+
+    // RULE-43: the PRACTICE bar stays under every page, at the smallest window, and its two buttons work.
+    private static IEnumerable<string> Practice(ThemeService themes, AppTheme theme, string folder)
+    {
+        var reset = 0;
+        var left = 0;
+        var window = Open(
+            themes, Role.Principal, 1080, 560, dark: theme == AppTheme.Dark,
+            practice: new PracticeActions(() => reset++, () => left++));
+        var root = (FrameworkElement)window.Content;
+        var bar = GalleryCheck.Elements(root).OfType<PracticeBar>().SingleOrDefault();
+
+        if (bar is null || !window.IsPractice)
+        {
+            yield return $"{theme}: there is no PRACTICE bar";
+            window.Close();
+            yield break;
+        }
+
+        foreach (var page in new[] { PageId.Students, PageId.Settings, PageId.About })
+        {
+            window.Go(page);
+            window.UpdateLayout();
+
+            if (!bar.IsVisible || bar.TranslatePoint(new Point(0, bar.ActualHeight), root).Y > root.ActualHeight + 0.5)
+            {
+                yield return $"{theme}: the PRACTICE bar is not on {page}";
+            }
+        }
+
+        window.Go(PageId.Home);
+        window.UpdateLayout();
+        GalleryCheck.Save(root, 1, Path.Combine(folder, $"shell-practice-{theme}.png"));
+
+        foreach (var problem in GalleryCheck.Cut(root))
+        {
+            yield return $"{theme} practice: {problem}";
+        }
+
+        Click(bar.Reset);
+        Click(bar.Leave);
+        Pump();
+
+        if ((reset, left) != (1, 1))
+        {
+            yield return $"{theme}: the buttons of the PRACTICE bar did not do what they say";
+        }
+
+        window.Close();
     }
 
     // TEST-200: the menu button in a narrow window, and the four ways to close the menu.
@@ -463,7 +514,8 @@ internal static class ShellCheck
     // given the size itself: it is laid out at that size even where the window is smaller.
     internal static ShellWindow Open(
         ThemeService themes, Role role, int width, int height, bool dark = false,
-        Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null, ISearchQueries? search = null)
+        Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null, ISearchQueries? search = null,
+        PracticeActions? practice = null)
     {
         var services = new ShellServices(
             new CurrentUser(1, "Test user", role), themes, new Choices(dark), null, _ => { })
@@ -471,6 +523,7 @@ internal static class ShellCheck
             Pages = pages,
             Report = report,
             Search = search ?? new SearchCheck.Shelf(),
+            Practice = practice,
         };
         var window = new ShellWindow(services)
         {

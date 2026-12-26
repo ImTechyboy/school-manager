@@ -42,6 +42,7 @@ internal static class HomeCheck
 
     private static IEnumerable<string> Look(ThemeService themes, Role role, HomeView view, bool dark, string folder, string name)
     {
+        view.OfferPractice();
         var window = Open(themes, role, view, dark);
         var problems = GalleryCheck.Cut(view).Select(problem => $"{name}: {problem}").ToList();
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}.png"));
@@ -86,6 +87,7 @@ internal static class HomeCheck
     private static IEnumerable<string> Asks(ThemeService themes)
     {
         var view = Accountant(Ok(Money()));
+        view.OfferPractice();
         var window = Open(themes, Role.Accountant, view, dark: false);
         var asked = new List<HomeAsk>();
         view.Asked += (_, what) => asked.Add(what);
@@ -93,7 +95,7 @@ internal static class HomeCheck
         foreach (var button in new[]
         {
             "HomeCollectFee", "HomeUnpaidFees", "HomeAddExpense", "HomeCountCash", "NumberCollectedToday",
-            "NumberCashInHand", "NumberChequesWaiting", "NumberUnpaidFees", "CashDay20261223", "HomeReceipts",
+            "NumberCashInHand", "NumberChequesWaiting", "NumberUnpaidFees", "CashDay20261223", "HomeReceipts", "HomePractice",
         })
         {
             ShellCheck.Click(Part<Button>(view, button));
@@ -101,7 +103,7 @@ internal static class HomeCheck
 
         ShellCheck.Pump();
 
-        if (string.Join(' ', asked) != "CollectFee UnpaidFees AddExpense CountCash CollectedToday CashInHand ChequesWaiting UnpaidFees CashDay Receipts"
+        if (string.Join(' ', asked) != "CollectFee UnpaidFees AddExpense CountCash CollectedToday CashInHand ChequesWaiting UnpaidFees CashDay Receipts Practice"
             || view.AskedDay != Today.AddDays(-1))
         {
             yield return $"The accountant's Home asks for {string.Join(' ', asked)}";

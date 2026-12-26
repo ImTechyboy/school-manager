@@ -104,7 +104,10 @@ public sealed class DailyData(DbConnectionFactory database, BackupReader reader,
         """,
         transaction: unit.Transaction));
 
-    public Result<bool> ConfirmClock(CurrentUser user) => DatabaseGuard.Run(() =>
+    public Result<bool> ConfirmClock(CurrentUser user) => ConfirmClock(database, clock, user);
+
+    // Also for the practice school, which has no backups and so no DailyData.
+    internal static Result<bool> ConfirmClock(DbConnectionFactory database, IClock clock, CurrentUser user) => DatabaseGuard.Run(() =>
     {
         ArgumentNullException.ThrowIfNull(user);
         using var unit = new UnitOfWork(database, clock);

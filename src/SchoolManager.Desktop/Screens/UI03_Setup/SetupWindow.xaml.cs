@@ -29,6 +29,7 @@ public partial class SetupWindow : Window
     private readonly INewSchool? _pc;
     private readonly string _publicKey;
     private readonly Func<SetupParts?>? _open;
+    private Func<Task<Result>>? _openPractice;
     private readonly IReadOnlyList<SetupStep> _steps;
     private readonly HashSet<SetupStep> _saved = [];
     private readonly HashSet<SetupStep> _skipped = [];
@@ -74,6 +75,9 @@ public partial class SetupWindow : Window
     /// <summary>"Restore a backup" was pressed on step 1.</summary>
     public bool RestoreAsked { get; private set; }
 
+    /// <summary>"Try Practice mode" was pressed, and the practice school is open.</summary>
+    public bool PracticeAsked { get; private set; }
+
     /// <summary>True once the last step is done.</summary>
     public bool Finished { get; private set; }
 
@@ -97,8 +101,13 @@ public partial class SetupWindow : Window
 
     /// <summary>A PC with no school yet.</summary>
     /// <param name="open">Opens the data that step 1 has made. Null if that did not work.</param>
-    public static SetupWindow ForNewPc(INewSchool pc, string publicKey, Func<SetupParts?> open) =>
-        new(null, null, Setup.FirstUser, Enum.GetValues<SetupStep>(), pc, publicKey, open);
+    /// <param name="openPractice">Opens the practice school. Without it, "Try Practice mode" is off.</param>
+    public static SetupWindow ForNewPc(
+        INewSchool pc, string publicKey, Func<SetupParts?> open, Func<Task<Result>>? openPractice = null) =>
+        new(null, null, Setup.FirstUser, Enum.GetValues<SetupStep>(), pc, publicKey, open)
+        {
+            _openPractice = openPractice,
+        };
 
     /// <summary>Goes on with a setup that was not finished.</summary>
     /// <param name="session">Whoever logged in. Null only while the school has no principal.</param>
@@ -408,6 +417,9 @@ public partial class SetupWindow : Window
             return [new LicenceSection(_parts.Settings.Licence, _user, _publicKey)];
         }
 
+        _practiceWait = FormParts.Text(PracticeMode.GettingReady, "Body", 8);
+        _practiceWait.Visibility = Visibility.Collapsed;
+
         var restore = FormParts.Button("Restore a backup", "SecondButton", () =>
         {
             if (!_busy)
@@ -428,8 +440,51 @@ public partial class SetupWindow : Window
             FormParts.Text("Restore the school's backup here. You need its backup password or Recovery Key.", "Label", 8),
             restore,
             FormParts.Text("Only trying it out?", "SectionTitle", 8),
-            Off("Try Practice mode", "Practice mode is not built yet."),
+            _practiceWait,
+            PracticeButton(),
         ];
+    }
+
+    // Above the button, so that it is seen where the button was pressed (BUG-223). Made anew with each page.
+    private TextBlock _practiceWait = new();
+
+    // Nothing typed on this step is kept: Practice mode writes only to its own file (RULE-43).
+    private Button PracticeButton()
+    {
+        var button = FormParts.Button("Try Practice mode", "SecondButton", () => { });
+        button.Click += async (_, _) => await OpenPracticeAsync(button);
+        button.Name = "Practice";
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.IsEnabled = _openPractice is not null;
+        return button;
+    }
+
+    private async Task OpenPracticeAsync(Button button)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        IsEnabled = false;
+        Problem.Text = string.Empty;
+        _practiceWait.Visibility = Visibility.Visible;
+        var opened = await _openPractice!();
+        IsEnabled = true;
+        _busy = false;
+        _practiceWait.Visibility = Visibility.Collapsed;
+
+        if (opened.IsSuccess)
+        {
+            PracticeAsked = true;
+            _closeNow = true;
+            Close();
+            return;
+        }
+
+        Problem.Text = opened.Error!.Message;
+        KeyboardPlace.Return(button, button);
     }
 
     private IEnumerable<FrameworkElement> FinishPage()

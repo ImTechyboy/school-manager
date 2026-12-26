@@ -40,6 +40,9 @@ public sealed class SampleReceiptA4 : IDocument
         _lines = lines;
     }
 
+    /// <summary>True in Practice mode (RULE-43).</summary>
+    public bool Practice { get; init; }
+
     public DocumentMetadata GetMetadata() => new()
     {
         Title = "Fee receipt (sample)",
@@ -85,7 +88,7 @@ public sealed class SampleReceiptA4 : IDocument
         receipt.Item().Layers(top =>
         {
             top.PrimaryLayer().AlignCenter().Text("Vidya Public School").FontSize(14).Bold();
-            top.Layer().AlignRight().Text(whose).Bold();
+            top.Layer().AlignRight().Text(Practice ? $"{PrintTheme.Practice}, {whose}" : whose).Bold();
         });
         receipt.Item().AlignCenter().Text("विद्या पब्लिक स्कूल").FontSize(12);
         receipt.Item().AlignCenter().Text("12 Station Road, Jaipur • Phone 0141-000000");

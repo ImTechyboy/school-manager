@@ -24,12 +24,16 @@ public sealed class ReminderSlips : IDocument
     private readonly UnpaidList _list;
     private readonly IReadOnlyList<UnpaidStudent> _students;
 
-    public ReminderSlips(UnpaidChoice students)
+    private readonly bool _practice;
+
+    /// <param name="practice">True in Practice mode: every slip says so, as they are cut apart (RULE-43).</param>
+    public ReminderSlips(UnpaidChoice students, bool practice = false)
     {
         ArgumentNullException.ThrowIfNull(students);
         PrintFonts.Register();
         _list = students.List;
         _students = students.Rows;
+        _practice = practice;
     }
 
     public DocumentMetadata GetMetadata() => new() { Title = "Fee reminders" };
@@ -69,6 +73,12 @@ public sealed class ReminderSlips : IDocument
     private void Slip(ColumnDescriptor slip, UnpaidStudent student)
     {
         var school = _list.School;
+
+        if (_practice)
+        {
+            slip.Item().AlignCenter().Text(PrintTheme.Practice).FontSize(14).Bold();
+        }
+
         slip.Item().AlignCenter().Text(school.Name).FontSize(14).Bold();
 
         if (Shown(school.NameHindi) is { } hindi)
@@ -133,7 +143,7 @@ public sealed class ReminderSlips : IDocument
 }
 
 /// <summary>Prints the slips, or saves them as a PDF.</summary>
-public sealed class ReminderSlipsPrinter(IPrinterService printing) : IReminderPaper
+public sealed class ReminderSlipsPrinter(IPrinterService printing, bool practice = false) : IReminderPaper
 {
     public const string NotSaved = "The PDF could not be saved. If it is open, close it, then try again.";
 
@@ -141,7 +151,7 @@ public sealed class ReminderSlipsPrinter(IPrinterService printing) : IReminderPa
 
     public TestPrint Print(UnpaidChoice students, string printer)
     {
-        var result = printing.Print(new ReminderSlips(students), printer);
+        var result = printing.Print(new ReminderSlips(students, practice), printer);
         return new(result.Printed, result.Message);
     }
 
@@ -149,7 +159,7 @@ public sealed class ReminderSlipsPrinter(IPrinterService printing) : IReminderPa
     {
         try
         {
-            File.WriteAllBytes(path, new ReminderSlips(students).GeneratePdf());
+            File.WriteAllBytes(path, new ReminderSlips(students, practice).GeneratePdf());
             return Result.Success();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
