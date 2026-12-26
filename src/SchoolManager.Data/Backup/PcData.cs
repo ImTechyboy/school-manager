@@ -25,6 +25,10 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     private const string NotUpdated =
         "Your data could not be updated for this version. Nothing in it was changed. Please get help before you go on.";
 
+    private const string NotBackedUp =
+        "A backup could not be made before the update, so nothing was changed. "
+        + "Free some space or choose another backup folder, then start the program again.";
+
     private const string FolderRefused = "Backups cannot be saved in this folder. Choose another one.";
 
     /// <summary>The upgrade scripts this app knows. Tests add one.</summary>
@@ -346,29 +350,62 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     public Result Upgrade()
     {
         var copied = false;
+        var backupFailed = false;
 
         try
         {
             using (var connection = Opened(_database).Open())
             {
+                // A program with a higher version than the one that last used the data is an update, and an update
+                // always makes its backup first, even when the data layout stays as it is (DEC-109).
+                var number = DataVersion.Of(appVersion);
+                var isUpdate = number is { } running && DataVersion.Read(connection) < running;
+                var backedUp = false;
+
+                void BackUp(SqliteConnection source)
+                {
+                    try
+                    {
+                        // Before step 5 of setup there is no backup password, so no backup can be made (DEC-77).
+                        if (MayStartAgain() is { IsSuccess: true, Value: true })
+                        {
+                            CopyData(source);
+                            copied = true;
+                            return;
+                        }
+
+                        var writer = new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock);
+
+                        // An update that failed before, with nothing saved since, has its backup already (DEC-80).
+                        if (!writer.HasBackupBeforeUpdate(source, files.BackupFolder))
+                        {
+                            writer.BeforeUpdate(files.BackupFolder)(source);
+                        }
+                    }
+                    catch (Exception error) when (BackupWriter.Explain(error) is not null)
+                    {
+                        backupFailed = true;
+                        throw;
+                    }
+                }
+
                 new MigrationRunner(Migrations, appVersion).Upgrade(connection, source =>
                 {
-                    // Before step 5 of setup there is no backup password, so no backup can be made (DEC-77).
-                    if (MayStartAgain() is { IsSuccess: true, Value: true })
-                    {
-                        CopyData(source);
-                        copied = true;
-                        return;
-                    }
-
-                    var writer = new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock);
-
-                    // An upgrade that failed before, with nothing saved since, has its backup already (DEC-80).
-                    if (!writer.HasBackupBeforeUpdate(source, files.BackupFolder))
-                    {
-                        writer.BeforeUpdate(files.BackupFolder)(source);
-                    }
+                    BackUp(source);
+                    backedUp = true;
                 });
+
+                // The layout was already right, so the runner made no backup. Nothing has been changed yet, and
+                // before step 5 of setup there is nothing to back up (DEC-77).
+                if (isUpdate && !backedUp && MayStartAgain() is not { IsSuccess: true, Value: true })
+                {
+                    BackUp(connection);
+                }
+
+                if (isUpdate)
+                {
+                    DataVersion.Write(connection, number!.Value);
+                }
             }
 
             RemoveCopy();
@@ -376,7 +413,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         }
         catch (Exception error) when (BackupWriter.Explain(error) is { } plain)
         {
-            return NotUpgraded(plain, copied);
+            return NotUpgraded(backupFailed ? new AppError(AppErrorKind.Outside, NotBackedUp, plain.Code) : plain, copied);
         }
         catch (Exception error) when (error is SqliteException or InvalidOperationException)
         {

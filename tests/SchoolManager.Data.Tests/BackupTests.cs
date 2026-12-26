@@ -189,6 +189,19 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(["school.db"], Directory.GetFiles(Path.GetDirectoryName(_pc.DatabasePath)!).Select(Path.GetFileName));
     }
 
+    // DEC-109: the number of the program that last used the data is kept in a backup, and a restore is no update.
+    [Fact]
+    public void A_restore_records_the_program_that_restored_and_makes_no_update_backup()
+    {
+        _pc.Execute("PRAGMA user_version = 1000009;");
+        var made = _pc.BackUp().Value;
+
+        Restore(_pc.Reader(), made.Path, TestPc.Password);
+
+        Assert.Equal(1_000_000, _pc.Read<long>("PRAGMA user_version;"));
+        Assert.Empty(Directory.GetFiles(_pc.BackupFolder, "*-PRE_UPDATE.smbackup"));
+    }
+
     // The first acceptance criterion, and TEST-040.
     [Theory]
     [InlineData(false)]
