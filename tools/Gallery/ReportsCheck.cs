@@ -116,7 +116,7 @@ internal static partial class StudentsCheck
             yield return $"The periods are {names}";
         }
 
-        if (books.Asked != ReportPeriod.Month(Today) || Named<DatePicker>(view, "From").IsVisible)
+        if (books.Asked != ReportPeriod.Month(Today) || Below(view).OfType<DatePicker>().Any(box => box.IsVisible))
         {
             yield return $"Collection by fee type opens with {books.Asked}";
         }

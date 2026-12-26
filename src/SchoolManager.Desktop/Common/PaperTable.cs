@@ -13,8 +13,14 @@ namespace SchoolManager.Desktop.Common;
 /// </summary>
 public sealed class PaperTable : DockPanel
 {
+    // The smallest window leaves this much for the columns.
+    private const double SmallestRoom = 640;
+    private const double WidestWord = 110;
+    private const double Letter = 7.8;
+    private const double Beside = 8;
+
     private readonly StackPanel _top = new() { Margin = new Thickness(16, 12, 16, 8) };
-    private readonly Border _headings = new() { BorderThickness = new Thickness(0, 1, 0, 1), Margin = new Thickness(16, 0, 32, 0) };
+    private readonly Border _headings = new() { BorderThickness = new Thickness(0, 1, 0, 1), Margin = new Thickness(16, 0, 28, 0) };
     private readonly ListBox _lines = new ListBox { Name = "PaperLines", Margin = new Thickness(13, 0, 13, 12) }.With("PaperList");
 
     public PaperTable()
@@ -39,22 +45,36 @@ public sealed class PaperTable : DockPanel
         _top.Children.Clear();
         _top.Children.Add(Ink(FormParts.Text(table.Head.School, "SectionTitle")));
         _top.Children.Add(Ink(FormParts.Text($"{table.Title}, {table.About}")));
-        _headings.Child = new PaperCells { DataContext = PaperLine.Headings(table.Columns) };
-        List<PaperLine> lines = [.. table.Rows.Select(row => PaperLine.Row(table.Columns, row.Cells))];
+        var headings = table.Columns.Select(column => column.Heading).ToList();
+        var rows = table.Rows.Select(row => row.Cells.Select(ReportTable.Words).ToList()).ToList();
+        var totals = table.Totals.Select(ReportTable.Words).ToList();
+        var columns = Columns(table.Columns, [headings, .. rows, totals]);
+        _headings.Child = new PaperCells { DataContext = new PaperLine(columns, headings, true) };
+        List<PaperLine> lines = [.. rows.Select(cells => new PaperLine(columns, cells, false))];
 
         if (table.Rows.Count == 0)
         {
             lines.Add(PaperLine.Words(ReportTable.NoRows));
         }
 
-        if (table.Totals.Count > 0)
+        if (totals.Count > 0)
         {
-            lines.Add(PaperLine.Row(table.Columns, table.Totals, isStrong: true));
+            lines.Add(new PaperLine(columns, totals, true));
         }
 
         lines.AddRange(table.Sums.Select(sum => PaperLine.Words($"{sum.Label}: {IndianFormat.Rupees(sum.Amount)}")));
         lines.AddRange(table.Notes.Select(PaperLine.Words));
         _lines.ItemsSource = lines;
+    }
+
+    // A column has room for its longest word, so that a receipt number or a phone stays in one piece.
+    private static List<PaperColumn> Columns(IReadOnlyList<ReportColumn> columns, IReadOnlyList<List<string>> lines)
+    {
+        var least = columns.Select((_, at) => Math.Min(
+            WidestWord,
+            Beside + (Letter * lines.Where(cells => cells.Count > 0).Max(cells => cells[at].Split(' ').Max(word => word.Length))))).ToList();
+        var fit = Math.Min(1, SmallestRoom / least.Sum());
+        return [.. columns.Select((column, at) => new PaperColumn(column.Width, least[at] * fit, column.IsNumber))];
     }
 
     internal static TextBlock Ink(TextBlock words)
@@ -64,15 +84,13 @@ public sealed class PaperTable : DockPanel
     }
 }
 
+/// <param name="Share">Its part of the room.</param>
+/// <param name="Least">In pixels.</param>
+internal sealed record PaperColumn(int Share, double Least, bool IsNumber);
+
 /// <param name="Columns">Null for a line of words across the page.</param>
-internal sealed record PaperLine(IReadOnlyList<ReportColumn>? Columns, IReadOnlyList<string> Cells, bool IsStrong)
+internal sealed record PaperLine(IReadOnlyList<PaperColumn>? Columns, IReadOnlyList<string> Cells, bool IsStrong)
 {
-    public static PaperLine Headings(IReadOnlyList<ReportColumn> columns) =>
-        new(columns, [.. columns.Select(column => column.Heading)], true);
-
-    public static PaperLine Row(IReadOnlyList<ReportColumn> columns, IReadOnlyList<object?> cells, bool isStrong = false) =>
-        new(columns, [.. cells.Select(ReportTable.Words)], isStrong);
-
     public static PaperLine Words(string text) => new(null, [text], false);
 
     // What a screen reader says for the line.
@@ -97,7 +115,11 @@ internal sealed class PaperCells : Grid
         for (var at = 0; at < line.Cells.Count; at++)
         {
             var column = line.Columns?[at];
-            ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(column?.Width ?? 1, GridUnitType.Star) });
+            ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(column?.Share ?? 1, GridUnitType.Star),
+                MinWidth = column?.Least ?? 0,
+            });
             var words = PaperTable.Ink(FormParts.Text(line.Cells[at], line.IsStrong ? "TableHeading" : "Label"));
             words.Margin = new Thickness(4, 3, 4, 3);
 
