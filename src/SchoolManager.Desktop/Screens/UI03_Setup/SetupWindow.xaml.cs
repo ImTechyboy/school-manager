@@ -417,6 +417,9 @@ public partial class SetupWindow : Window
             return [new LicenceSection(_parts.Settings.Licence, _user, _publicKey)];
         }
 
+        _practiceWait = FormParts.Text(PracticeMode.GettingReady, "Body", 8);
+        _practiceWait.Visibility = Visibility.Collapsed;
+
         var restore = FormParts.Button("Restore a backup", "SecondButton", () =>
         {
             if (!_busy)
@@ -437,21 +440,26 @@ public partial class SetupWindow : Window
             FormParts.Text("Restore the school's backup here. You need its backup password or Recovery Key.", "Label", 8),
             restore,
             FormParts.Text("Only trying it out?", "SectionTitle", 8),
+            _practiceWait,
             PracticeButton(),
         ];
     }
 
+    // Above the button, so that it is seen where the button was pressed (BUG-223). Made anew with each page.
+    private TextBlock _practiceWait = new();
+
     // Nothing typed on this step is kept: Practice mode writes only to its own file (RULE-43).
     private Button PracticeButton()
     {
-        var button = FormParts.Button("Try Practice mode", "SecondButton", async () => await OpenPracticeAsync());
+        var button = FormParts.Button("Try Practice mode", "SecondButton", () => { });
+        button.Click += async (_, _) => await OpenPracticeAsync(button);
         button.Name = "Practice";
         button.HorizontalAlignment = HorizontalAlignment.Left;
         button.IsEnabled = _openPractice is not null;
         return button;
     }
 
-    private async Task OpenPracticeAsync()
+    private async Task OpenPracticeAsync(Button button)
     {
         if (_busy)
         {
@@ -461,9 +469,11 @@ public partial class SetupWindow : Window
         _busy = true;
         IsEnabled = false;
         Problem.Text = string.Empty;
+        _practiceWait.Visibility = Visibility.Visible;
         var opened = await _openPractice!();
         IsEnabled = true;
         _busy = false;
+        _practiceWait.Visibility = Visibility.Collapsed;
 
         if (opened.IsSuccess)
         {
@@ -474,6 +484,7 @@ public partial class SetupWindow : Window
         }
 
         Problem.Text = opened.Error!.Message;
+        KeyboardPlace.Return(button, button);
     }
 
     private IEnumerable<FrameworkElement> FinishPage()

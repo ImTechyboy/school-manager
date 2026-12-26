@@ -293,7 +293,7 @@ public partial class App : System.Windows.Application
     // While no window is open. If the practice school cannot be made, the app says why and starts again.
     private async Task<bool> GetPracticeReadyAsync(Func<Task<Result>> get)
     {
-        var wait = WaitWindow("Getting the practice school ready. Please wait.");
+        var wait = WaitWindow(PracticeMode.GettingReady);
         wait.Show();
         var ready = await get();
         wait.Close();

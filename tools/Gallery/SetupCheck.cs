@@ -333,6 +333,27 @@ internal static class SetupCheck
             problems.Add("Restore a backup on step 1 does the wrong thing");
         }
 
+        // BUG-223 and BUG-227: it says what it is doing, and keeps the keyboard if it fails.
+        var opening = new TaskCompletionSource<Result>();
+        first = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open, () => opening.Task);
+        Show(first);
+        var practice = FeeSetupCheck.Named<Button>(Body(first), "Practice");
+        practice.Focus();
+        ShellCheck.Click(practice);
+        ShellCheck.Pump();
+        var said = LoginCheck.Says(first, PracticeMode.GettingReady);
+        opening.SetResult(Result.Failure(new AppError(AppErrorKind.Outside, "The disk is full.")));
+        ShellCheck.Pump();
+
+        if (!said || LoginCheck.Says(first, PracticeMode.GettingReady) || !first.IsVisible || first.PracticeAsked
+            || System.Windows.Input.FocusManager.GetFocusedElement(first) != practice)
+        {
+            problems.Add("Step 1 does not say that Practice mode is being made, or does not come back from a failure");
+        }
+
+        first.AskToLeave = () => true;
+        first.Close();
+
         // TASK-048: it ends setup without writing anything to the school.
         first = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open, () => Task.FromResult(Result.Success()));
         Show(first);

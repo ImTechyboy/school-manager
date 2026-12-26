@@ -38,6 +38,16 @@ public partial class LoginView : UserControl
         set => TryPractice.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Says that the practice school is being made, or takes the words away (BUG-223).</summary>
+    public bool GettingPracticeReady
+    {
+        set
+        {
+            PracticeNote.Text = value ? PracticeMode.GettingReady : string.Empty;
+            PracticeNote.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
     /// <summary>The login of the practice school: it says who can log in, and has no forgotten password (DEC-85).</summary>
     public void ShowAsPractice()
     {

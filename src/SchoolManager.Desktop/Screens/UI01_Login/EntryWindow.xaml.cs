@@ -168,10 +168,12 @@ public partial class EntryWindow : Window
     {
         view.Trouble = string.Empty;
         view.IsEnabled = false;
+        view.GettingPracticeReady = true;
         _starting = true;
         var opened = await _openPractice!();
         _starting = false;
         view.IsEnabled = true;
+        view.GettingPracticeReady = false;
 
         if (opened.IsSuccess)
         {
@@ -181,6 +183,7 @@ public partial class EntryWindow : Window
         }
 
         view.Trouble = opened.Error!.Message;
+        KeyboardPlace.Return(view.TryPractice, view.TryPractice);
     }
 
     private void GoOn(LoginService login, Session session)
