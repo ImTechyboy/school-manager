@@ -209,9 +209,11 @@ internal sealed class FeesTab : UserControl
     /// <param name="mayOptOut">Only the principal (DEC-61).</param>
     /// <param name="collect">Null for a role that may not take fees (DEC-71).</param>
     /// <param name="manual">Null for a role that may not give discounts.</param>
+    /// <param name="editPrevious">Null for all but the principal (DEC-102).</param>
+    /// <param name="removeFine">Null for a role that may not remove late fines.</param>
     public FeesTab(
         StudentProfile student, DateOnly today, bool mayOptOut, Action<Button> optOut, Func<StudentOptOut, Task> undo,
-        Action? collect, DiscountButtons? manual)
+        Action? collect, DiscountButtons? manual, Action<Button>? editPrevious, Action<Button, StudentFeeLine>? removeFine)
     {
         Focusable = false;
         var money = student.Money!;
@@ -253,6 +255,13 @@ internal sealed class FeesTab : UserControl
             FormParts.Column("Paid", nameof(FeeLine.Paid), 105, isShare: false, isNumber: true),
             FormParts.Column("Unpaid", nameof(FeeLine.Unpaid), 105, isShare: false, isNumber: true),
             FormParts.PillColumn("Status", nameof(FeeLine.Status), nameof(FeeLine.Kind), 140));
+
+        if (removeFine is not null)
+        {
+            Fines(page, money, removeFine);
+        }
+
+        Previous(page, money.Previous, editPrevious);
 
         var receipts = new PagedRows<ReceiptLine>(money.Receipts.Select(receipt => new ReceiptLine(receipt)))
             .SortBy(nameof(ReceiptLine.Number), line => ReceiptNumber.Order(line.Number))
@@ -328,6 +337,52 @@ internal sealed class FeesTab : UserControl
         }
 
         Content = page;
+    }
+
+    private static void Fines(StackPanel page, StudentMoney money, Action<Button, StudentFeeLine> remove)
+    {
+        foreach (var fine in money.Fees.Where(fee => fee.IsLateFine && fee.Unpaid > Money.Zero))
+        {
+            Button? button = null;
+            button = FormParts.Button("Remove fine", "SecondButton", () => remove(button!, fine));
+            button.Name = "RemoveFine";
+            System.Windows.Automation.AutomationProperties.SetName(
+                button, $"Remove the late fine due on {IndianFormat.Date(fine.DueOn)}");
+            page.Children.Add(Line(
+                $"Late fine due on {IndianFormat.Date(fine.DueOn)}: {IndianFormat.Rupees(fine.Unpaid)} unpaid", button));
+        }
+    }
+
+    private static void Previous(StackPanel page, PreviousDues previous, Action<Button>? edit)
+    {
+        page.Children.Add(FormParts.Text("Previous dues", "SectionTitle", 8));
+        var words = previous.Amount == Money.Zero
+            ? "None."
+            : $"{IndianFormat.Rupees(previous.Amount)} from before the school's fees started.";
+
+        if (edit is null || previous.IsPaidTowards)
+        {
+            page.Children.Add(FormParts.Text(words, below: 16));
+            return;
+        }
+
+        Button? button = null;
+        button = FormParts.Button("Edit", "SecondButton", () => edit(button!));
+        button.Name = "EditPreviousDues";
+        System.Windows.Automation.AutomationProperties.SetName(button, "Edit previous dues");
+        page.Children.Add(Line(words, button));
+    }
+
+    private static DockPanel Line(string words, Button button)
+    {
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 16), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left };
+        button.Margin = new Thickness(16, 0, 0, 0);
+        DockPanel.SetDock(button, Dock.Right);
+        row.Children.Add(button);
+        var text = FormParts.Text(words);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(text);
+        return row;
     }
 
     private static void Given(StackPanel page, DiscountButtons manual)
