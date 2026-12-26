@@ -76,9 +76,47 @@ public sealed class LicenceBlockTests
         Assert.True(RolePermissions.Check(user, edit).IsSuccess);
     }
 
+    // BUG-162
+    [Fact]
+    public void A_key_that_could_not_be_read_is_asked_for_again()
+    {
+        var answers = new Queue<bool?>([null, true]);
+        var gate = new LicenceGate(answers.Dequeue);
+
+        Assert.False(gate.IsValid);
+        Assert.True(gate.IsValid);
+        Assert.True(gate.IsValid);
+    }
+
+    // BUG-160
+    [Fact]
+    public async Task A_new_school_name_is_checked_against_the_key_at_once()
+    {
+        var matches = true;
+        var gate = new LicenceGate(() => matches);
+        var user = Principal with { Licence = gate };
+        Assert.True(gate.IsValid);
+
+        matches = false;
+        var profile = new SchoolProfile("New Name", null, "1 Road", null, "0141-222", null, null, null, null, null, null);
+        var saved = await new SaveSchoolAction(new School()).RunAsync(user, profile, 1, null, nameConfirmed: true);
+
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.False(gate.IsValid);
+    }
+
     [Fact]
     public void A_user_with_no_gate_is_never_limited() =>
         Assert.True(RolePermissions.Check(Principal, new Permission(Area.FeeSetup, Verb.Edit)).IsSuccess);
+
+    private sealed class School : ISchoolStore
+    {
+        public Result<SchoolPage> Read() => throw new InvalidOperationException("Not asked.");
+
+        public Result<string?> ReadLicenceKey() => throw new InvalidOperationException("Not asked.");
+
+        public Result Save(SchoolProfile profile, long version, LogoChange? logo, CurrentUser user) => Result.Success();
+    }
 
     private sealed class Store : ILicenceStore
     {

@@ -16,7 +16,7 @@ using Xunit;
 namespace SchoolManager.Data.Tests;
 
 /// <summary>Runs saving actions and looks at the history rows each one adds.</summary>
-internal sealed class HistoryWatch(Func<DbConnectionFactory> database)
+internal sealed class HistoryWatch(Func<DbConnectionFactory> database, Action<bool>? license = null)
 {
     private readonly HashSet<string> _ran = [];
 
@@ -26,6 +26,11 @@ internal sealed class HistoryWatch(Func<DbConnectionFactory> database)
     public async Task<T> Step<T>(string action, CurrentUser by, Func<Task<T>> run)
     {
         // By their hashes, because a restore brings back an older history and adds to that.
+        if (license is not null)
+        {
+            await RefusedWithoutAKey(action, run);
+        }
+
         var before = Read<string>("SELECT row_hash FROM audit_log;").ToHashSet();
         var result = await run();
 
@@ -50,6 +55,26 @@ internal sealed class HistoryWatch(Func<DbConnectionFactory> database)
         });
         _ran.Add(action);
         return result;
+    }
+
+    // TEST-213: the same press without a licence key says why, and changes nothing.
+    private async Task RefusedWithoutAKey<T>(string action, Func<Task<T>> run)
+    {
+        license!(false);
+
+        try
+        {
+            using var connection = database().Open();
+            var before = connection.QuerySingle<long>("PRAGMA data_version;");
+            var result = await run();
+
+            Assert.Equal((action, RolePermissions.NeedsLicence), (action, (result as Result)?.Error?.Message));
+            Assert.Equal((action, before), (action, connection.QuerySingle<long>("PRAGMA data_version;")));
+        }
+        finally
+        {
+            license(true);
+        }
     }
 
     private static IEnumerable<string> Names(string? json) => json is null
@@ -109,9 +134,14 @@ public sealed class HistoryTests : FeeTests
         nameof(StartSetupAgainAction),
     ];
 
-    private static readonly CurrentUser Ravi = new(71, "Ravi", Role.Accountant);
-    private static readonly CurrentUser Head = new(72, "Head", Role.Principal);
-    private static readonly CurrentUser Office = new(73, "Office", Role.Admin);
+    // TEST-213 takes the key away and gives it back. The tests of one class run one after the other.
+    private static bool _licensed = true;
+
+    private static readonly LicenceGate Gate = new(() => _licensed);
+
+    private static readonly CurrentUser Ravi = new(71, "Ravi", Role.Accountant) { Licence = Gate };
+    private static readonly CurrentUser Head = new(72, "Head", Role.Principal) { Licence = Gate };
+    private static readonly CurrentUser Office = new(73, "Office", Role.Admin) { Licence = Gate };
 
     private readonly HistoryRepository _history;
     private readonly ReceiptRepository _receipts;
@@ -238,7 +268,11 @@ public sealed class HistoryTests : FeeTests
     [Fact]
     public async Task Every_saving_action_adds_a_history_row_with_its_user()
     {
-        var watch = new HistoryWatch(() => _pc.Database);
+        var watch = new HistoryWatch(() => _pc.Database, licensed =>
+        {
+            _licensed = licensed;
+            Gate.Reset();
+        });
         var (discounts, fines, classes) = (new DiscountRepository(_pc.Database, _clock), new LateFineRepository(_pc.Database, _clock), new ClassStore(_pc.Database, _clock));
 
         await watch.Step(nameof(ConfirmClockAction), Head,
@@ -334,7 +368,7 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(AdmitStudentAction), Office, async () =>
             {
                 var admitted = await Admitting(Office, "Asha Rao", "2016-05-01");
-                asha = admitted.Value.StudentId!.Value;
+                asha = admitted.IsSuccess ? admitted.Value.StudentId!.Value : asha;
                 return admitted;
             });
             var older = await AdmitAs(Head, "Dev Rao", "2012-05-01");
@@ -363,9 +397,17 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(CollectFeeAction), Ravi, async () =>
             {
                 var collected = await Collecting(asha, 1000);
-                receipt = collected.Value;
+                receipt = collected.IsSuccess ? collected.Value : receipt;
                 return collected;
             });
+            // Printing a saved receipt again needs no key (BUG-158).
+            _licensed = false;
+            Gate.Reset();
+            var again = await new PrintReceiptAction(_receipts, new Pc(), null!).RunAsync(Ravi, receipt.Print, duplicate: true);
+            Assert.True(again.IsSuccess, again.Error?.Message);
+            _licensed = true;
+            Gate.Reset();
+
             await watch.Step(nameof(CancelReceiptAction), Ravi, () => new CancelReceiptAction(_receipts).RunAsync(Ravi, receipt.Id, "Paid twice"));
             var refunded = (await Collecting(asha, 300)).Value.Id;
             await watch.Step(nameof(RefundAction), Head, () => Refund(refunded, 100));
@@ -536,13 +578,25 @@ public sealed class HistoryTests : FeeTests
     {
         var payment = new Payment(student, Rupees(rupees), _clock.Today);
         var preview = await new PreviewPaymentAction(_receipts).RunAsync(Ravi, payment);
-        Assert.True(preview.IsSuccess, preview.Error?.Message);
+
+        if (!preview.IsSuccess)
+        {
+            return Result.Failure<SavedReceipt>(preview.Error!);
+        }
+
         return await new CollectFeeAction(_receipts).RunAsync(Ravi, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, mode));
     }
 
     private async Task<Result<SavedRefund>> Refund(long receipt, long rupees)
     {
-        var line = (await new ReadRefundAction(_receipts).RunAsync(Head, receipt)).Value.Lines[0].ReceiptLineId;
+        var read = await new ReadRefundAction(_receipts).RunAsync(Head, receipt);
+
+        if (!read.IsSuccess)
+        {
+            return Result.Failure<SavedRefund>(read.Error!);
+        }
+
+        var line = read.Value.Lines[0].ReceiptLineId;
         return await new RefundAction(_receipts).RunAsync(Head, new RefundMoney(
             Guid.NewGuid(), receipt, [new(line, Rupees(rupees), RefundEffect.DueAgain)], PaymentMode.Upi, "Asked"));
     }

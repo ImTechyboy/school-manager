@@ -265,7 +265,7 @@ public partial class App : System.Windows.Application
         {
             var read = new SetupStore(database, clock).ReadLicence();
 
-            return read.IsSuccess && LicenceKey.IsValid(read.Value.Key, read.Value.SchoolName);
+            return read.IsSuccess ? LicenceKey.IsValid(read.Value.Key, read.Value.SchoolName) : (bool?)null;
         }));
 
     private SetupParts SetupFor(DbConnectionFactory database, IClock clock)
