@@ -93,6 +93,12 @@ public sealed partial class ReceiptRepository(DbConnectionFactory connections, I
     {
         var payment = fee.Payment;
 
+        // No cash is added to a day that is counted (RULE-30, DEC-83).
+        if (fee.PaidBy == PaymentMode.Cash && IsDayClosed(unit, payment.On))
+        {
+            return Refuse<SavedReceipt>(CollectFeeAction.CountClosed);
+        }
+
         // Step 2 of RULE-27: work out the dues again, and compare them with the page before anything else,
         // so that somebody else's payment is never reported as a wrong amount.
         var unpaid = Unpaid(unit, payment, out var fines);

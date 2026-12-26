@@ -28,6 +28,8 @@ internal static partial class StudentsCheck
         problems.AddRange(BookCancel(themes));
         problems.AddRange(BookEarlierDay(themes));
         problems.AddRange(BookRefused(themes));
+        problems.AddRange(BookCount(themes, folder));
+        problems.AddRange(BookReopen(themes));
         return problems;
     }
 
@@ -79,7 +81,7 @@ internal static partial class StudentsCheck
         foreach (var expected in new[]
         {
             "Money in", "Money out", "Opening cash", "₹10,000", "Expected cash", "₹10,700", "Cheques pending (not received yet)", "₹3,000",
-            "Cheques cleared", "₹2,500", "UPI", "₹1,500", "Receipt 2026-27/0001", "Pending", "Cleared",
+            "Cheques cleared", "₹2,500", "UPI received", "₹1,500", "UPI paid out", "₹300", "UPI net", "₹1,200", "Receipt 2026-27/0001", "Pending", "Cleared",
         })
         {
             if (!words.Contains(expected))
@@ -260,6 +262,110 @@ internal static partial class StudentsCheck
         window.Close();
     }
 
+    // UI-24. 2 pictures: the drawer with a gap, and the counted day.
+    private static IEnumerable<string> BookCount(ThemeService themes, string folder)
+    {
+        var book = new Book();
+        var (window, view) = OpenBook(themes, book, Role.Accountant);
+        var problems = new List<string>();
+
+        void Picture(string part)
+        {
+            Settle(window);
+            problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"book {part}: {problem}"));
+            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"book-Light-1366-{part}.png"));
+        }
+
+        if (!Named<Button>(view, "CountCash").IsVisible || Named<Button>(view, "ReopenDay").IsVisible)
+        {
+            problems.Add("The accountant has no Count cash button, or has Reopen day");
+        }
+
+        ShellCheck.Click(Named<Button>(view, "CountCash"));
+        Until(() => view.IsReady && view.Counting.IsOpen);
+        Settle(window);
+
+        // A typed total stands for itself, and the notes give a total of their own.
+        Named<TextBox>(view, "Count500").Text = "2";
+        Named<MoneyBox>(view, "CountTotal").Text = "99";
+
+        if (Named<TextBox>(view, "Count500").Text.Length > 0)
+        {
+            problems.Add("A typed total leaves the notes filled");
+        }
+
+        Named<TextBox>(view, "Count500").Text = "21";
+        Named<MoneyBox>(view, "CountCoins").Text = "0";
+
+        if (Named<MoneyBox>(view, "CountTotal").Amount != Money.FromRupees(10500)
+            || Named<TextBlock>(view, "CountGap").Text != "Gap: ₹200 short")
+        {
+            problems.Add($"The notes add up to \"{Named<MoneyBox>(view, "CountTotal").Text}\", gap \"{Named<TextBlock>(view, "CountGap").Text}\"");
+        }
+
+        // A gap needs a note, and it is said under its box.
+        ShellCheck.Click(Named<Button>(view, "SaveCount"));
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (book.Counted is not null || !SettingsCheck.Words(view).Contains(CountCashRules.NeedsNote(Money.FromRupees(-200))))
+        {
+            problems.Add("A count with a gap and no note is saved, or the problem is not said");
+        }
+
+        Named<TextBox>(view, "CountNote").Text = "Change given by mistake";
+        Picture("count");
+        ShellCheck.Click(Named<Button>(view, "SaveCount"));
+        Until(() => view.IsReady && !view.Counting.IsOpen && Named<MessageBar>(view, "BookMessage").Text.Length > 0);
+        Settle(window);
+
+        if (book.Counted is not { } counted || counted.Counted != Money.FromRupees(10500)
+            || Named<MessageBar>(view, "BookMessage").Text != "The day is closed. Counted ₹10,500. ₹200 short."
+            || Named<Button>(view, "CountCash").IsVisible || !SettingsCheck.Words(view).Contains("Counted cash"))
+        {
+            problems.Add($"A closed day is not sent or shown: \"{Named<MessageBar>(view, "BookMessage").Text}\"");
+        }
+
+        Picture("counted");
+        window.Close();
+        return problems;
+    }
+
+    // Only the principal reopens a counted day, with a reason.
+    private static IEnumerable<string> BookReopen(ThemeService themes)
+    {
+        var book = new Book { Counted = new NewCount(new DateOnly(2026, 12, 24), Money.FromRupees(10700)) };
+        var (window, view) = OpenBook(themes, book, Role.Principal);
+
+        if (!Named<Button>(view, "ReopenDay").IsVisible || Named<Button>(view, "CountCash").IsVisible)
+        {
+            yield return "The principal cannot reopen a counted day";
+        }
+
+        ShellCheck.Click(Named<Button>(view, "ReopenDay"));
+        Until(() => view.IsReady && view.Counting.IsOpen);
+        Settle(window);
+        ShellCheck.Click(Named<Button>(view, "SaveCount"));
+        Until(() => view.IsReady);
+
+        if (book.Counted is null || !SettingsCheck.Words(view).Contains(DailyBookRules.NoReason))
+        {
+            yield return "A day is reopened without a reason";
+        }
+
+        Named<TextBox>(view, "ReopenReason").Text = "A late fee";
+        ShellCheck.Click(Named<Button>(view, "SaveCount"));
+        Until(() => view.IsReady && !view.Counting.IsOpen);
+        Until(() => view.IsReady && Named<Button>(view, "CountCash").IsVisible);
+
+        if (book.Counted is not null)
+        {
+            yield return "A reopened day is not sent";
+        }
+
+        window.Close();
+    }
+
     private static List<Button> CancelButtons(DailyBookView view) =>
         [.. GalleryCheck.Elements(view).OfType<Button>().Where(button => Equals(button.Content, "Cancel") && button.IsVisible)];
 
@@ -277,6 +383,8 @@ internal static partial class StudentsCheck
     /// <summary>The day of the worked example in TEST_PLAN.md, in memory. Today is 24 December 2026.</summary>
     private sealed class Book : IDailyBookStore, IClock
     {
+        private static readonly ModeTotals None = new(Money.Zero, Money.Zero);
+
         public DateTimeOffset UtcNow => new(2026, 12, 24, 6, 0, 0, TimeSpan.Zero);
 
         public DateOnly Today => new(2026, 12, 24);
@@ -286,6 +394,9 @@ internal static partial class StudentsCheck
 
         /// <summary>Today's count is closed, so no cash can be added.</summary>
         public bool Closed { get; init; }
+
+        /// <summary>Today's count, or null while today is open.</summary>
+        public NewCount? Counted { get; set; }
 
         public List<NewExpense> Expenses { get; } = [];
 
@@ -298,7 +409,7 @@ internal static partial class StudentsCheck
             if (date != Today)
             {
                 return Result.Success(new DailyBookDay(
-                    date, Money.FromRupees(10700), [], Money.Zero, Money.Zero, Money.FromRupees(10700), Money.Zero, Money.Zero, Money.Zero,
+                    date, Money.FromRupees(10700), [], Money.Zero, Money.Zero, Money.FromRupees(10700), None, None, None,
                     Money.Zero, Money.Zero, null));
             }
 
@@ -322,7 +433,8 @@ internal static partial class StudentsCheck
                     Entry(BookSource.Expense, 2, "2026-27/E-0002", "Repairs: Sharma Hardware", PaymentMode.Upi, 300, false, false),
                     Entry(BookSource.CashMovement, 2, string.Empty, "Cash to bank", PaymentMode.Cash, 5000, false, true, cancels: true),
                 ],
-                R(7000), R(6300), R(10700), R(1500), Money.Zero, Money.Zero, R(2500), R(3000), null));
+                R(7000), R(6300), R(10700), new ModeTotals(R(1500), R(300)), None, None, R(2500), R(3000),
+                Counted is { } count ? new CashCount(count.Counted, count.Counted - R(10700), count.Note) : null));
         }
 
         public Result<IReadOnlyList<ExpenseCategory>> Categories() =>
@@ -352,5 +464,24 @@ internal static partial class StudentsCheck
         }
 
         public Result<bool> CancelMovement(long id, string reason, CurrentUser user) => Result.Success(true);
+
+        public Result<CashCount> CloseDay(NewCount count, CurrentUser user)
+        {
+            var gap = count.Counted - Money.FromRupees(10700);
+
+            if (gap != Money.Zero && count.Note is null)
+            {
+                return Result.Failure<CashCount>(new AppError(AppErrorKind.Rule, CountCashRules.NeedsNote(gap)));
+            }
+
+            Counted = count;
+            return Result.Success(new CashCount(count.Counted, gap, count.Note));
+        }
+
+        public Result<bool> ReopenDay(DateOnly date, string reason, CurrentUser user)
+        {
+            Counted = null;
+            return Result.Success(true);
+        }
     }
 }

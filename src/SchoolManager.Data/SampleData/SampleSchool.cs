@@ -311,7 +311,7 @@ internal sealed class SampleSchool(DbConnectionFactory database, TimeZoneInfo? z
     }
 
     // The expenses and cash movements of the worked example in TEST_PLAN.md section 4 (DEC-85), on the last day of
-    // the school. Its opening cash and count come with TASK-039.
+    // the school. The day before is counted as the book says, so the sample school has a counted day.
     private async Task FillDailyBookAsync()
     {
         if (_clock.Today < SamplePeople.LastDay)
@@ -322,6 +322,11 @@ internal sealed class SampleSchool(DbConnectionFactory database, TimeZoneInfo? z
         _clock.GoOn();
         var book = new DailyBookRepository(database, _clock);
         var categories = Done(book.Categories()).ToDictionary(one => one.Name, one => one.Id);
+
+        // The cash of the day before is counted and right, so the last day opens with a counted amount (DEC-94).
+        var before = SamplePeople.LastDay.AddDays(-1);
+        var expected = Done(await new ReadDailyBookAction(book).RunAsync(Accountant, before)).Expected;
+        Done(await new CloseDayAction(book, _clock).RunAsync(Accountant, new NewCount(before, expected)));
         var expense = new AddExpenseAction(book, _clock);
         Done(await expense.RunAsync(
             Accountant, new NewExpense(_clock.Today, categories["Electricity"], "Power company", Money.FromRupees(800), PaymentMode.Cash)));

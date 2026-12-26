@@ -35,13 +35,23 @@ public sealed record BookEntry(
     BookSource Source, long Id, string Number, string About, PaymentMode Mode, Money Amount, bool IsIn, bool InCash,
     bool IsReversal, string Tag, string? CancelRefusal = "");
 
+/// <summary>What came in and went out by UPI, card or bank on one day (DEC-94).</summary>
+/// <param name="Received">A receipt cancelled that day comes off it.</param>
+/// <param name="PaidOut">Refunds and expenses. An expense cancelled that day comes off it.</param>
+public sealed record ModeTotals(Money Received, Money PaidOut)
+{
+    public Money Net => Received - PaidOut;
+}
+
 /// <summary>The count of the day, once it is closed (TASK-039).</summary>
 public sealed record CashCount(Money Counted, Money Gap, string? Note);
 
 /// <summary>One day of UI-22.</summary>
-/// <param name="Opening">The cash of the last count (RULE-30). Zero before the first count.</param>
+/// <param name="Opening">
+/// The cash of the last count, plus all cash in and out on the days since it (RULE-30, DEC-94). A counted day keeps
+/// the opening it was counted with.
+/// </param>
 /// <param name="Expected">Opening + cash in - cash out.</param>
-/// <param name="Upi">What came in by UPI. A receipt cancelled that day comes off it.</param>
 /// <param name="ClearedCheques">The cheques that cleared that day.</param>
 /// <param name="PendingCheques">
 /// The cheques received that day which had neither cleared, bounced nor been cancelled by its end. They are not counted
@@ -50,7 +60,12 @@ public sealed record CashCount(Money Counted, Money Gap, string? Note);
 /// <param name="Count">Null while the day is open.</param>
 public sealed record DailyBookDay(
     DateOnly Date, Money Opening, IReadOnlyList<BookEntry> Entries, Money CashIn, Money CashOut, Money Expected,
-    Money Upi, Money Card, Money Bank, Money ClearedCheques, Money PendingCheques, CashCount? Count);
+    ModeTotals Upi, ModeTotals Card, ModeTotals Bank, Money ClearedCheques, Money PendingCheques, CashCount? Count);
+
+/// <summary>One press of "Close the day".</summary>
+/// <param name="Counted">The cash in the box, in whole rupees.</param>
+/// <param name="Note">Needed when the count is not the expected cash.</param>
+public sealed record NewCount(DateOnly Date, Money Counted, string? Note = null);
 
 /// <summary>A kind of expense (TBL-38).</summary>
 public sealed record ExpenseCategory(long Id, string Name);
@@ -81,4 +96,9 @@ public interface IDailyBookStore
     Result<bool> CancelExpense(long id, string reason, CurrentUser user);
 
     Result<bool> CancelMovement(long id, string reason, CurrentUser user);
+
+    /// <summary>Records the count of a day and closes it for cash (RULE-30).</summary>
+    Result<CashCount> CloseDay(NewCount count, CurrentUser user);
+
+    Result<bool> ReopenDay(DateOnly date, string reason, CurrentUser user);
 }
