@@ -178,6 +178,34 @@ internal static class AutoFillCheck
             yield return problem;
         }
 
+        // TEMPORARY probe for the intermittent check (DEC-89). Taken out again once Windows CI has run it.
+        var early = 0;
+        var late = 0;
+        var first = string.Empty;
+
+        for (var turn = 0; turn < 200; turn++)
+        {
+            Boxes(form)[1].Focus();
+            Wait(form.SaveAsync());
+            window.UpdateLayout();
+            var before = FocusManager.GetFocusedElement(window);
+
+            if (before != Boxes(form)[1])
+            {
+                early++;
+                first = first.Length > 0 ? first : $"turn {turn}: {before}, window active {window.IsActive}, now on {Keyboard.FocusedElement}";
+            }
+
+            ShellCheck.Pump();
+            ShellCheck.Pump();
+            late += FocusManager.GetFocusedElement(window) != Boxes(form)[1] ? 1 : 0;
+        }
+
+        if (early + late > 0)
+        {
+            yield return $"Probe: keyboard not on the box before settling {early} of 200, after settling {late} of 200. {first}";
+        }
+
         // BUG-106: a percentage above 100 does not matter in Modes A and B, on the screen or in the save.
         foreach (var (name, mode, typo, split) in new[]
         {
