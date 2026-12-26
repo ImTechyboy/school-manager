@@ -1,5 +1,5 @@
-# TASK-050 part 1: install, update and uninstall with setup files that are made for this check only and
-# deleted afterwards (DEC-76). The real setup file is TASK-050 part 2.
+# TASK-050: makes the real setup file, then installs, updates and uninstalls with setup files made for this
+# check only (DEC-76). Those are deleted. The real setup files stay in artifacts.
 # It installs the app and makes a Windows user, so run it only on GitHub's throw-away machines.
 if (-not $env:GITHUB_ACTIONS) { throw 'Run this only on GitHub Actions.' }
 $ErrorActionPreference = 'Stop'
@@ -72,9 +72,9 @@ function OpenForm {
 
 function Part([IntPtr] $form, [string] $type, [string] $title) {
   # Form texts hold an & before the letter for the keyboard. A null title finds the first of its type.
-  $found = [Win.Forms]::FindWindowEx($form, 0, $type, $(if ($title) { $title } else { [NullString]::Value }))
-  if ($found -eq 0) { throw "There is no $type '$title'." }
-  $found
+  # The window can be there a moment before its buttons are, so they are waited for.
+  $name = $(if ($title) { $title } else { [NullString]::Value })
+  WaitFor { $found = [Win.Forms]::FindWindowEx($form, 0, $type, $name); if ($found -ne 0) { $found } } "the $type '$title'"
 }
 
 function Press([IntPtr] $button) { [void][Win.Forms]::PostMessage($button, 0xF5, 0, 0) }
@@ -90,8 +90,7 @@ function Answer([string] $what, [uint32] $message, [int] $button) {
 New-Item -ItemType Directory $work | Out-Null
 
 try {
-  # A copy of the script, with a source file that has an empty key, stops. The real app has its key now,
-  # and this check must never make the real setup file.
+  # A copy of the script, with a source file that has an empty key, stops.
   $copy = "$work\empty"
   New-Item -ItemType Directory "$copy\build", "$copy\src\SchoolManager.Domain\Licence" | Out-Null
   Copy-Item ./build/build-installer.ps1 "$copy\build"
@@ -100,6 +99,15 @@ try {
   try { & "$copy\build\build-installer.ps1" } catch { $refused = $_.Exception.Message }
   Check ($refused -like 'LicenceKey.AppPublicKey is empty*') 'the build script stops while the key is empty'
   Check (-not (Test-Path "$copy\artifacts\SchoolManagerSetup.exe")) 'no setup file was made'
+
+  # The real script makes the one file that a school gets (TASK-050 part 2). It stays in artifacts, with a
+  # second one of a higher version, for the tests on real PCs.
+  & ./build/build-installer.ps1
+  Check (Test-Path artifacts/SchoolManagerSetup.exe) 'the real setup file is made'
+  Check (-not (Get-ChildItem artifacts/SchoolManager -Recurse -Filter '*LicenceMaker*')) 'it was not given LicenceMaker'
+  $real = [version](Get-Item artifacts/SchoolManagerSetup.exe).VersionInfo.FileVersion.Trim()
+  & ./build/build-installer.ps1 -Version "$($real.Major).$($real.Minor).$($real.Build + 1)"
+  Check ((Test-Path artifacts/SchoolManagerSetup-update-test.exe) -and (Test-Path artifacts/SchoolManagerSetup.exe)) 'a setup file for the update test is made beside it'
 
   & ./build/publish-app.ps1 -Folder "$work\app"
   $compiler = & ./build/get-inno-setup.ps1
