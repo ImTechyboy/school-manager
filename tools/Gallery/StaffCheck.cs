@@ -132,6 +132,7 @@ internal static class StaffCheck
     {
         var office = new Office();
         var (window, page, _) = Open(themes, office, Role.Principal);
+        Until(() => page.StaffTable!.Items.Count > 0);
         office.FailNext = true;
         OpenRow(page, "Sunita Verma", waitForDrawer: false);
         Until(() => page.PageProblem.Text.Length > 0);
@@ -198,7 +199,7 @@ internal static class StaffCheck
         var page = new StaffPage(office, office, user);
         var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Staff ? page : null);
         window.Go(PageId.Staff);
-        Until(() => page.NewButton!.IsEnabled || page.List.State is ListState.Rows or ListState.Empty or ListState.Error);
+        Until(() => page.List.State is ListState.Rows or ListState.Empty or ListState.Error);
         Settle(window);
         return (window, page, office);
     }
