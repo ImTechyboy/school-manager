@@ -404,6 +404,9 @@ internal static partial class StudentsCheck
 
         public List<(long Id, string Reason)> CancelledExpenses { get; } = [];
 
+        public Result<IReadOnlyList<CashDayFlag>> CashDays(DateOnly from, CurrentUser user) =>
+            Result.Success<IReadOnlyList<CashDayFlag>>([]);
+
         public Result<DailyBookDay> Read(DateOnly date, CurrentUser user)
         {
             if (date != Today)

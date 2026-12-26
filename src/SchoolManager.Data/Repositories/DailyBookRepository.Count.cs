@@ -81,6 +81,42 @@ public sealed partial class DailyBookRepository
         });
     }
 
+    public Result<IReadOnlyList<CashDayFlag>> CashDays(DateOnly from, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var flags = Query<(string On, long Gap)>(
+                    unit,
+                    """
+                    SELECT business_date, gap_paise FROM cash_day
+                    WHERE business_date >= @from AND reopened_at IS NULL AND gap_paise <> 0;
+                    """,
+                    new { from = Text(from) })
+                .Select(row => new CashDayFlag(Date(row.On), new Money(row.Gap)))
+                .ToList();
+
+            // A later count has checked the cash of the days before it.
+            var last = Query<string?>(unit, "SELECT max(business_date) FROM cash_day WHERE reopened_at IS NULL;").Single();
+            var day = last is not null && Date(last) >= from ? Date(last).AddDays(1) : from;
+
+            for (; day < clock.Today; day = day.AddDays(1))
+            {
+                // Worked out as the daily book shows it, so that the two agree.
+                var book = Day(unit, day, user);
+
+                if (book.CashIn != Money.Zero || book.CashOut != Money.Zero)
+                {
+                    flags.Add(new CashDayFlag(day, null));
+                }
+            }
+
+            return Result.Success<IReadOnlyList<CashDayFlag>>([.. flags.OrderByDescending(flag => flag.Day)]);
+        });
+    }
+
     public Result<bool> ReopenDay(DateOnly date, string reason, CurrentUser user)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
