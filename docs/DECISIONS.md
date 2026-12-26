@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-100
+**Last updated:** 26 December 2026, with DEC-102
 
 ## Confirmed answers: Batch 1
 
@@ -1084,6 +1084,23 @@ Decided by the Senior Developer, 26 December 2026, answering the QA Tester.
 - **BUG-186, BUG-188 and BUG-190 (P3)** are fixed in the documents: the examples added to TEST-106 and TEST-109 (no new tests), the daily book lines in UI-22, and RULE-28. UI-01 now names the Try Practice mode button.
 - **BUG-208 (P1)** (the solution does not build with the newest main) is fixed in PR 74 by taking main in. **BUG-213 (P2), BUG-215 and BUG-217 (P3)** are fixed in PR 73, the P2 first.
 - **TASK-044 is Done.** PR 74 passed QA and was merged. The way into Practice mode from Home is not needed (DEC-100), so TASK-048 part 2 has nothing left to wait for.
+- There are still 256 tests.
+
+### DEC-101: Notes from the Product Owner's tests on a real PC, and the user manual
+Decided by the Senior Developer, 26 December 2026, answering the Product Owner's notes.
+
+- **TASK-050, real PCs (Issue 76, closed):** Windows 11 on an ARM virtual machine passed TEST-130, TEST-131 and TEST-197. **Windows 10 22H2 is not tested yet.** TASK-050 stays Doing until it is, and it goes on the final checklist.
+- **New admission, the fee line:** the code makes fees from the **later** of the admission month and the school's start month (`fees.start_date`, DEC-32). This is what RULE-12 and RULE-26 already say, and the code (`StudentFees.For`) does it. A student admitted in July to a school that started in April gets fees from July, all overdue if it is now December. A student whose admission date is **before** the school's start month gets fees from the start month, and earlier months are covered by previous dues, which the school enters once. So there is no question for the Product Owner. UI-12 gets one helper line under the Fees card, shown only when the admission month is before the start month. A Coder builds it in a small pull request.
+- **The reset sheet shows the principal's username,** so that a school is never locked out by forgetting it. The Product Owner asked for this, and a Coder builds it.
+- **The user manual** is `docs/USER_MANUAL.md`, in plain words, written by the Planner. Its Stage 1 draft exists now and is checked against the finished build. Stage 2 and Stage 3 chapters are added when those stages are done. It can be saved as a PDF.
+- There are still 256 tests.
+
+### DEC-102: Two finished actions get a screen, and the manual fixes (PR 84)
+Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR 84.
+
+- **BUG-218 (P2):** `PreviousDuesAction` has no screen, so a student added by New admission can never get previous dues, and a wrong amount from the import cannot be corrected (RULE-26). **BUG-220 (P2):** `RemoveFineAction` has no screen either, so RULE-03 and the report of removed fines cannot be used. Both go on the Fees tab of the profile, as part 2 of TASK-040, which is Doing again. TASK-051 depends on TASK-040 for this. The lines are in UI-11. They do not add tests, and they use TEST-110 and TEST-111.
+- **Who:** the principal enters or corrects previous dues, until money is paid towards them. The accountant removes a fine up to the limit in Settings, and the principal at any time, as RULE-03 says. Nothing is left for a later stage.
+- **The manual (BUG-222, BUG-224):** it now says that backups already made need the old Recovery Key or their backup password. It uses the real button names, says that a Windows login password is needed, and says to write down the username. The reset sheet shows the username only after the Coder's change, and the manual says so.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review

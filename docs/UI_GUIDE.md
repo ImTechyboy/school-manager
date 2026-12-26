@@ -303,7 +303,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 #### UI-11 Student profile
 - **Who:** all roles, limited by role. **Pattern:** full page with tabs.
 - **Tabs:** Details, Fees (P, AC), Attendance, Results, Documents, Certificates, History (P, AD).
-- **Fees tab:** every due with its status, all receipts, discounts, and **Collect fee**, **Add discount**, **Opt out of a fee** and **Undo opt-out** (both P only, DEC-61).
+- **Fees tab:** every due with its status, all receipts, discounts, and **Collect fee**, **Add discount**, **Opt out of a fee** and **Undo opt-out** (both P only, DEC-61). **Previous dues (DEC-102):** shows the amount, with **Edit** for the principal only, while no money is paid towards it. **Remove fine (DEC-102):** on an unpaid late fine, for P, and for AC up to the limit in Settings. A drawer asks for the amount and a reason.
 - **Details tab:** has a **Brothers and sisters** list with **Link** and **Remove** (P, AD, AM, DEC-75).
 - **Edits** open in the drawer. **Buttons:** **Edit**, **Change section**, **Mark as left** (asks for a date and reason, and shows unpaid fees), and **Take back** for a student who left this school year (P, AD, DEC-68).
 
@@ -318,6 +318,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 | Fees | The year's fees for this class, brothers and sisters found by phone, bus stop, first due date |
 
 - **Possible duplicate:** a warning bar with the matching student and **Open** or **Continue anyway**.
+- **Fees start line (DEC-101):** shown under the Fees card only when the admission month is before the month this school began using the program: "Fees start from <month>, the month this school began using the program. Anything owed before that is entered as previous dues."
 - **Messages:** "Enter the student's name", "Date of birth cannot be in the future", "Enter a 10-digit phone number".
 - **Save:** goes to a success page with **Collect fee**, **Add another** and **Open profile**.
 
