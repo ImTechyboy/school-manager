@@ -1471,7 +1471,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Add Edit, Change section, Mark as left and Opt out of a fee. Only the principal can opt a student out or undo it, and undoing follows DEC-64. A change of class follows DEC-61 and DEC-64.
 3. On the Fees tab, open the drawer of UI-19 with **Add discount**, and give each discount **End discount** and **Cancel discount** (DEC-67). This part needs TASK-026 to be merged first.
 4. Mark as left shows unpaid fees first, and cancels later fees by RULE-24 and DEC-68. **Take back** undoes it, or lets a student who left come back (DEC-68).
-5. **Part 2 (DEC-102).** Two finished actions have no screen yet. On the Fees tab add **Previous dues** (BUG-218): the principal enters or corrects the one amount with `PreviousDuesAction`, until money is paid towards it (RULE-26). And add **Remove fine** (BUG-220) on an unpaid late fine, with an amount and a reason, using `RemoveFineAction`: the accountant up to the limit in Settings, the principal at any time (RULE-03). Add their lines to UI-11 as written there. Use existing tests TEST-110 and TEST-111 for them, with no new test IDs.
+5. **Part 2 (DEC-102).** Two finished actions have no screen yet. On the Fees tab add **Previous dues** (BUG-218): the principal enters or corrects the one amount with `PreviousDuesAction`, until money is paid towards it (RULE-26). And add **Remove fine** (BUG-220) on an unpaid late fine, with an amount and a reason, using `RemoveFineAction`: the accountant up to the limit in Settings, and above it the principal enters their password in the same drawer, as for Add discount (RULE-03, BUG-226). The limit counts discounts and removed fines together, for each student and school year. Add their lines to UI-11 as written there. Use existing tests TEST-110 and TEST-111 for them, with no new test IDs.
 
 **DO NOT Touch / Out of Scope**
 - Attendance, Results and Certificates tabs show "Coming in a later stage" and are hidden from schools.
@@ -1710,6 +1710,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
 5. Add **Reset practice data**.
 6. Switch on **Try Practice mode** in step 1 of the setup wizard (DEC-75).
+7. **Part 3 (DEC-103, a small P3; PR 81 and PR 85 are merged):** in step 1 of the setup wizard, ask "Going to Practice mode clears what you typed. Go on?" before clearing a typed school name or licence key, and for "Restore a backup" ask "Restoring a backup clears what you typed. Go on?". Both boxes have **Go on** and **Stay**; Stay closes the box and changes nothing. It asks only when something is typed. The Home button for Practice mode stays. Use the existing tests; no new test IDs.
 
 **DO NOT Touch / Out of Scope**
 - Nothing is copied between practice and real data.
