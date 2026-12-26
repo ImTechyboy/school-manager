@@ -72,7 +72,7 @@ public sealed class BackupPageTests : IDisposable
         {
             using var data = new PcData(Files(_school.Root), _school.Protector, "2.0.0", _school.Clock)
             {
-                Migrations = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", "INSERT INTO missing VALUES (1);")],
+                Migrations = [.. MigrationRunner.Embedded(), new(MigrationRunner.Embedded().Count + 1, "9999_test.sql", "INSERT INTO missing VALUES (1);")],
             };
             Assert.Equal(StartState.DataProblem, new StartupCheck(data, _school.Clock).Run(() => false).State);
         }
@@ -102,8 +102,8 @@ public sealed class BackupPageTests : IDisposable
     public void A_later_update_makes_its_own_backup()
     {
         var folder = Path.Combine(_school.Root, "backups");
-        Migration[] second = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", "CREATE TABLE two (id INTEGER) STRICT;")];
-        Migration[] third = [.. second, new(3, "0003_test.sql", "CREATE TABLE three (id INTEGER) STRICT;")];
+        Migration[] second = [.. MigrationRunner.Embedded(), new(MigrationRunner.Embedded().Count + 1, "9999_test.sql", "CREATE TABLE two (id INTEGER) STRICT;")];
+        Migration[] third = [.. second, new(MigrationRunner.Embedded().Count + 2, "9998_test.sql", "CREATE TABLE three (id INTEGER) STRICT;")];
 
         foreach (var migrations in new[] { second, third })
         {
