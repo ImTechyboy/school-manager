@@ -22,6 +22,8 @@ public sealed class DailyBookView : UserControl, IPageFooter
     public const string NothingIn = "No money came in on this day.";
     public const string NothingOut = "No money went out on this day.";
 
+    private static readonly DateOnly FirstDay = new(2000, 1, 1);
+
     private readonly ReadDailyBookAction _read;
     private readonly CurrentUser _user;
     private readonly IClock _clock;
@@ -49,6 +51,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
         _date = clock.Today;
         Focusable = false;
         _day = FormParts.Date(_date);
+        _day.DisplayDateStart = FirstDay.ToDateTime(TimeOnly.MinValue);
         _day.Name = "BookDay";
         AutomationProperties.SetName(_day, "Day");
         _before = FormParts.Button("‹", "SecondButton", () => Go(-1));
@@ -135,14 +138,27 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
     private void Show(DateOnly date)
     {
-        // The days after today have nothing in them yet.
-        _date = date > _clock.Today ? _clock.Today : date;
+        // The days after today have nothing in them yet, and there was no school book before 2000.
+        _date = date > _clock.Today ? _clock.Today : date < FirstDay ? FirstDay : date;
         _filling = true;
         _day.SelectedDate = _date.ToDateTime(TimeOnly.MinValue);
         _day.DisplayDateEnd = _clock.Today.ToDateTime(TimeOnly.MinValue);
         _filling = false;
-        _after.IsEnabled = _date < _clock.Today;
+        Switch(_before, _date > FirstDay, _after);
+        Switch(_after, _date < _clock.Today, _before);
         _latest = ReadAsync();
+    }
+
+    // An arrow that is switched off under the keyboard hands it to the other one (DEC-48).
+    private static void Switch(Button arrow, bool on, Button other)
+    {
+        var had = !on && KeyboardPlace.IsOn(arrow);
+        arrow.IsEnabled = on;
+
+        if (had)
+        {
+            KeyboardPlace.Return(arrow, other);
+        }
     }
 
     private async Task ReadAsync()

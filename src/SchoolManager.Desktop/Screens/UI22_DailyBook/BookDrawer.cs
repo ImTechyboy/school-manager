@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
@@ -96,6 +97,7 @@ public sealed class BookDrawer : Grid
         _note.TextChanged += Edited;
         _reason.TextChanged += Edited;
         _category.SelectionChanged += Edited;
+        _date.SelectedDateChanged += (_, _) => _dateField.Error = string.Empty;
         _kind.SelectionChanged += Edited;
         _mode.SelectionChanged += (sender, e) =>
         {
@@ -153,6 +155,8 @@ public sealed class BookDrawer : Grid
         _category.ItemsSource = read.Value.Select(category => new Pick<long>(category.Id, category.Name)).ToList();
 
         _date.SelectedDate = _clock.Today.ToDateTime(TimeOnly.MinValue);
+        _date.DisplayDateStart = DailyBookRules.Earliest(_clock.Today).ToDateTime(TimeOnly.MinValue);
+        _date.DisplayDateEnd = _clock.Today.ToDateTime(TimeOnly.MinValue);
         _category.SelectedIndex = -1;
         _paidTo.Text = _reference.Text = _note.Text = string.Empty;
         _amount.Amount = null;
@@ -226,8 +230,7 @@ public sealed class BookDrawer : Grid
         var page = DrawerParts.Holding(_state);
         page.Children.Add(FormParts.Text(
             $"{entry.About}, {IndianFormat.Rupees(entry.Amount)}", "SectionTitle", 8));
-        page.Children.Add(FormParts.Text(
-            "It stays on record. Its money comes back today, and the book of the day it was made on does not change.", "Label", 12));
+        page.Children.Add(FormParts.Text(WhatCancellingDoes(entry), "Label", 12));
         Move(page, _reasonField);
         _save.Content = "Cancel it";
         _side.Content = page;
@@ -243,6 +246,12 @@ public sealed class BookDrawer : Grid
         (field.Parent as Panel)?.Children.Remove(field);
         page.Children.Add(field);
     }
+
+    // Only cash comes back to the box, or leaves it again.
+    private static string WhatCancellingDoes(BookEntry entry) =>
+        !entry.InCash ? "It stays on record. It never touched the cash box, so the cash does not change."
+        : entry.IsIn ? "It stays on record. Its money is taken out of the cash box again today, and the book of the day it was made on does not change."
+        : "It stays on record. Its money comes back into the cash box today, and the book of the day it was made on does not change.";
 
     private static void Spread(Panel page)
     {
@@ -268,10 +277,16 @@ public sealed class BookDrawer : Grid
         _state.Text = text;
     }
 
+    // The boxes are off while it saves (DEC-52).
     private void Work(bool on)
     {
         _busy = on;
         _save.IsEnabled = !on;
+
+        if (_side.Content is UIElement form)
+        {
+            form.IsEnabled = !on;
+        }
     }
 
     private async Task SaveAsync()
@@ -283,8 +298,11 @@ public sealed class BookDrawer : Grid
 
         _amount.Check();
         _state.Text = string.Empty;
+
+        // What has the keyboard gets it back, because switching it off takes it away (DEC-48).
+        var was = Keyboard.FocusedElement is FrameworkElement focused && KeyboardPlace.IsOn(focused) ? focused : _save;
         Work(true);
-        var said = _isCancel ? await CancelAsync()
+        var (said, problem) = _isCancel ? await CancelAsync()
             : _isExpense ? await AddExpenseAsync()
             : await AddMovementAsync();
         Work(false);
@@ -294,10 +312,16 @@ public sealed class BookDrawer : Grid
             _side.HasChanges = false;
             _side.IsOpen = false;
             Changed?.Invoke(this, said);
+            return;
+        }
+
+        if (!Say(problem!))
+        {
+            KeyboardPlace.Return(was, was);
         }
     }
 
-    private async Task<string?> AddExpenseAsync()
+    private async Task<(string? Said, string? Problem)> AddExpenseAsync()
     {
         var expense = new NewExpense(
             _date.SelectedDate is { } date ? DateOnly.FromDateTime(date) : default,
@@ -311,14 +335,13 @@ public sealed class BookDrawer : Grid
 
         if (saved.IsSuccess)
         {
-            return $"Expense {saved.Value.Voucher} saved: {IndianFormat.Rupees(expense.Amount)}.";
+            return ($"Expense {saved.Value.Voucher} saved: {IndianFormat.Rupees(expense.Amount)}.", null);
         }
 
-        Say(saved.Error!.Message);
-        return null;
+        return (null, saved.Error!.Message);
     }
 
-    private async Task<string?> AddMovementAsync()
+    private async Task<(string? Said, string? Problem)> AddMovementAsync()
     {
         var kind = (_kind.SelectedItem as Pick<MovementKind>)?.Value ?? MovementKind.ToBank;
         var movement = new NewCashMovement(kind, _amount.Amount ?? Money.Zero, _note.Text);
@@ -326,14 +349,13 @@ public sealed class BookDrawer : Grid
 
         if (saved.IsSuccess)
         {
-            return $"{DailyBookRules.Name(kind)} saved: {IndianFormat.Rupees(movement.Amount)}.";
+            return ($"{DailyBookRules.Name(kind)} saved: {IndianFormat.Rupees(movement.Amount)}.", null);
         }
 
-        Say(saved.Error!.Message);
-        return null;
+        return (null, saved.Error!.Message);
     }
 
-    private async Task<string?> CancelAsync()
+    private async Task<(string? Said, string? Problem)> CancelAsync()
     {
         var entry = _cancelling!;
         var cancelled = entry.Source == BookSource.Expense
@@ -342,22 +364,23 @@ public sealed class BookDrawer : Grid
 
         if (cancelled.IsSuccess)
         {
-            return $"{(entry.Source == BookSource.Expense ? $"Expense {entry.Number}" : entry.About)} is cancelled.";
+            return ($"{(entry.Source == BookSource.Expense ? $"Expense {entry.Number}" : entry.About)} is cancelled.", null);
         }
 
-        Say(cancelled.Error!.Message);
-        return null;
+        return (null, cancelled.Error!.Message);
     }
 
     // What belongs to one box goes under it. The rest is a problem of the whole entry.
-    private void Say(string message)
+    /// <returns>True if the keyboard is on the box that is wrong.</returns>
+    private bool Say(string message)
     {
         var field = message switch
         {
             DailyBookRules.NoCategory => _categoryField,
             DailyBookRules.NoPaidTo or DailyBookRules.TooLong => _paidToField,
             DailyBookRules.NoAmount => _amountField,
-            DailyBookRules.FutureDate => _dateField,
+            DailyBookRules.FutureDate or DailyBookRules.NoDate => _dateField,
+            _ when message.StartsWith(DailyBookRules.TooOld, StringComparison.Ordinal) => _dateField,
             DailyBookRules.NoReason => _reasonField,
             _ => null,
         };
@@ -366,10 +389,10 @@ public sealed class BookDrawer : Grid
         {
             Problem(message);
             _state.BringIntoView();
-            return;
+            return false;
         }
 
         field.Error = message;
-        (field.Content as Control)?.Focus();
+        return (field.Content as Control)?.Focus() == true;
     }
 }

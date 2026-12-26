@@ -141,9 +141,10 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
         });
     }
 
-    public Result<bool> CancelExpense(long id, string reason, CurrentUser user) => Cancel("expense", "voucher_no", id, reason, user);
+    public Result<bool> CancelExpense(long id, string reason, CurrentUser user) => Cancel("expense", "voucher_no", "mode", id, reason, user);
 
-    public Result<bool> CancelMovement(long id, string reason, CurrentUser user) => Cancel("cash_movement", "''", id, reason, user);
+    public Result<bool> CancelMovement(long id, string reason, CurrentUser user) =>
+        Cancel("cash_movement", "''", "'CASH'", id, reason, user);
 
     private static string Code(PaymentMode mode) => mode switch
     {
@@ -210,7 +211,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
         return made;
     }
 
-    private Result<bool> Cancel(string table, string number, long id, string reason, CurrentUser user)
+    private Result<bool> Cancel(string table, string number, string mode, long id, string reason, CurrentUser user)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         ArgumentNullException.ThrowIfNull(user);
@@ -225,9 +226,9 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
                 return Refuse<bool>(StartupCheck.ClockWrong);
             }
 
-            if (Query<(string Number, long Paise, string MadeAt, string? CancelledAt)>(
+            if (Query<(string Number, long Paise, string MadeAt, string? CancelledAt, string Mode)>(
                     unit,
-                    $"SELECT {number}, amount_paise, created_at, cancelled_at FROM {table} WHERE id = @id;",
+                    $"SELECT {number}, amount_paise, created_at, cancelled_at, {mode} FROM {table} WHERE id = @id;",
                     new { id }).ToList() is not [var row])
             {
                 return Refuse<bool>(DailyBookRules.NotFound);
@@ -236,6 +237,12 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
             if (DailyBookRules.CancelRefusal(user, row.CancelledAt is not null, Local(row.MadeAt), clock.Today) is { } refusal)
             {
                 return Refuse<bool>(refusal);
+            }
+
+            // Cancelling moves cash today, so a counted day would no longer match its count (RULE-30).
+            if (row.Mode == Code(PaymentMode.Cash) && IsDayClosed(unit, clock.Today))
+            {
+                return Refuse<bool>(DailyBookRules.CancelClosed);
             }
 
             unit.EnsureOpen();

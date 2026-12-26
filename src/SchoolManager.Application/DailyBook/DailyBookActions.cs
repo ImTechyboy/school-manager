@@ -3,6 +3,7 @@ using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Students;
+using SchoolManager.Domain.Time;
 
 namespace SchoolManager.Application.DailyBook;
 
@@ -15,6 +16,9 @@ public static class DailyBookRules
     public const string NoReason = "Enter the reason.";
     public const string WrongMode = "Choose how it was paid.";
     public const string FutureDate = "The date cannot be after today.";
+    public const string NoDate = "Choose the date.";
+    public const string TooOld = "That date is too long ago.";
+    public const string CancelClosed = "Today's cash count is closed, so a cash entry cannot be cancelled today.";
     public const string NotFound = "This entry was not found.";
     public const string NoCategoryFound = "This kind of expense is no longer in use. Please choose another.";
     public const string AlreadyCancelled = "This entry is already cancelled.";
@@ -34,6 +38,12 @@ public static class DailyBookRules
     /// <summary>The modes an expense can be paid in.</summary>
     public static IReadOnlyList<PaymentMode> ExpenseModes { get; } =
         [PaymentMode.Cash, PaymentMode.Upi, PaymentMode.Cheque, PaymentMode.Card, PaymentMode.Bank];
+
+    /// <summary>The first date an expense can have: the start of the financial year before this one.</summary>
+    public static DateOnly Earliest(DateOnly today) => FinancialYear.For(today).Start.AddYears(-1);
+
+    /// <summary>What is said of a date before <see cref="Earliest"/>.</summary>
+    public static string TooOldFor(DateOnly today) => $"{TooOld} Choose {IndianFormat.Date(Earliest(today))} or later.";
 
     /// <summary>The words for a kind of cash movement.</summary>
     public static string Name(MovementKind kind) => kind switch
@@ -94,7 +104,9 @@ public sealed class AddExpenseAction(IDailyBookStore store, IClock clock) : IAct
                 : paidTo.Length == 0 ? DailyBookRules.NoPaidTo
                 : expense.Amount <= Money.Zero || expense.Amount.Paise % Money.PaisePerRupee != 0 ? DailyBookRules.NoAmount
                 : !DailyBookRules.ExpenseModes.Contains(expense.Mode) ? DailyBookRules.WrongMode
+                : expense.Date == default ? DailyBookRules.NoDate
                 : expense.Date > clock.Today ? DailyBookRules.FutureDate
+                : expense.Date < DailyBookRules.Earliest(clock.Today) ? DailyBookRules.TooOldFor(clock.Today)
                 : paidTo.Length > DailyBookRules.LongestName || reference.Length > DailyBookRules.LongestName
                     || note.Length > DailyBookRules.LongestNote ? DailyBookRules.TooLong
                 : null;

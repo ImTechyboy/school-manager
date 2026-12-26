@@ -27,6 +27,7 @@ internal static partial class StudentsCheck
         problems.AddRange(BookExpense(themes));
         problems.AddRange(BookCancel(themes));
         problems.AddRange(BookEarlierDay(themes));
+        problems.AddRange(BookRefused(themes));
         return problems;
     }
 
@@ -108,6 +109,17 @@ internal static partial class StudentsCheck
             yield return "A day with nothing does not say so, or the arrows do not work";
         }
 
+        // BUG-166: the arrow that reaches today is switched off, and the keyboard goes to the other one.
+        Named<Button>(view, "DayAfter").Focus();
+        ShellCheck.Click(Named<Button>(view, "DayAfter"));
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (!IsOn(window, Named<Button>(view, "DayBefore")))
+        {
+            yield return "The keyboard is lost when the arrow reaches today";
+        }
+
         window.Close();
     }
 
@@ -132,6 +144,19 @@ internal static partial class StudentsCheck
         Pick(Named<ComboBox>(view, "ExpenseCategory"), "Electricity");
         Named<TextBox>(view, "ExpensePaidTo").Text = " Power  company ";
         Named<MoneyBox>(view, "BookAmount").Text = "800";
+
+        // BUG-164: an empty date box is said, and nothing crashes.
+        Named<DatePicker>(view, "ExpenseDate").SelectedDate = null;
+        ShellCheck.Click(Named<Button>(view, "SaveBookEntry"));
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (book.Expenses.Count > 0 || !SettingsCheck.Words(view).Contains(DailyBookRules.NoDate))
+        {
+            yield return "An expense without a date is saved, or the problem is not said";
+        }
+
+        Named<DatePicker>(view, "ExpenseDate").SelectedDate = new DateTime(2026, 12, 24);
         ShellCheck.Click(Named<Button>(view, "SaveBookEntry"));
         Until(() => view.IsReady && !view.Side.IsOpen);
         Settle(window);
@@ -212,6 +237,29 @@ internal static partial class StudentsCheck
         window.Close();
     }
 
+    // BUG-168: a save that is refused gives the keyboard back, also when no box is at fault.
+    private static IEnumerable<string> BookRefused(ThemeService themes)
+    {
+        var (window, view) = OpenBook(themes, new Book { Closed = true }, Role.Accountant);
+        ShellCheck.Click(view.SecondButton!);
+        Until(() => view.IsReady && view.Side.IsOpen);
+        Settle(window);
+        Named<MoneyBox>(view, "BookAmount").Text = "100";
+        Named<Button>(view, "SaveBookEntry").Focus();
+        ShellCheck.Click(Named<Button>(view, "SaveBookEntry"));
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (!SettingsCheck.Words(view).Contains(DailyBookRules.CountClosed) || !IsOn(window, Named<Button>(view, "SaveBookEntry")))
+        {
+            yield return "A refused save is not said, or the keyboard is lost";
+        }
+
+        view.Side.AskToLeave = _ => true;
+        window.AskToLeave = () => true;
+        window.Close();
+    }
+
     private static List<Button> CancelButtons(DailyBookView view) =>
         [.. GalleryCheck.Elements(view).OfType<Button>().Where(button => Equals(button.Content, "Cancel") && button.IsVisible)];
 
@@ -235,6 +283,9 @@ internal static partial class StudentsCheck
 
         /// <summary>Why nothing can be cancelled, or null.</summary>
         public string? Refusal { get; init; }
+
+        /// <summary>Today's count is closed, so no cash can be added.</summary>
+        public bool Closed { get; init; }
 
         public List<NewExpense> Expenses { get; } = [];
 
@@ -285,6 +336,11 @@ internal static partial class StudentsCheck
 
         public Result<long> AddMovement(NewCashMovement movement, CurrentUser user)
         {
+            if (Closed)
+            {
+                return Result.Failure<long>(new AppError(AppErrorKind.Rule, DailyBookRules.CountClosed));
+            }
+
             Movements.Add(movement);
             return Result.Success((long)Movements.Count);
         }

@@ -238,6 +238,9 @@ public sealed class DailyBookTests : FeeTests
         Assert.Equal(DailyBookRules.NoAmount, await Try(good with { Amount = Rupees(-5) }));
         Assert.Equal(DailyBookRules.NoAmount, await Try(good with { Amount = new Money(80050) }));
         Assert.Equal(DailyBookRules.FutureDate, await Try(good with { Date = Date("2026-04-12") }));
+        Assert.Equal(DailyBookRules.NoDate, await Try(good with { Date = default }));
+        Assert.Equal("That date is too long ago. Choose 1 Apr 2025 or later.", await Try(good with { Date = Date("2025-03-31") }));
+        Assert.Equal(DailyBookRules.TooOldFor(_clock.Today), await Try(good with { Date = new DateOnly(1, 5, 1) }));
         Assert.Equal(DailyBookRules.TooLong, await Try(good with { PaidTo = new string('a', 121) }));
         Assert.Equal(DailyBookRules.WrongMode, await Try(good with { Mode = (PaymentMode)9 }));
 
@@ -268,6 +271,22 @@ public sealed class DailyBookTests : FeeTests
 
         _pc.Execute("UPDATE cash_day SET reopened_at = '2026-04-11T13:00:00Z';");
         Assert.True((await Expense(Accountant, 100)).IsSuccess);
+    }
+
+    // A count that matched must go on matching.
+    [Fact]
+    public async Task No_cash_entry_is_cancelled_after_todays_count()
+    {
+        On("2026-04-11");
+        var cash = (await Expense(Accountant, 10)).Value;
+        var upi = (await Expense(Accountant, 20, PaymentMode.Upi)).Value;
+        var moved = (await Move(Accountant, MovementKind.Added, 500)).Value;
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-11', 0, 49000, 49000, '2026-04-11T12:00:00Z', 1);");
+
+        Assert.Equal(DailyBookRules.CancelClosed, (await new CancelExpenseAction(_book).RunAsync(Head, cash.Id, "Wrong")).Error!.Message);
+        Assert.Equal(DailyBookRules.CancelClosed, (await new CancelCashMovementAction(_book).RunAsync(Head, moved, "Wrong")).Error!.Message);
+        Assert.True((await new CancelExpenseAction(_book).RunAsync(Head, upi.Id, "Wrong")).IsSuccess);
+        Assert.Equal(Rupees(490), (await Day(Accountant, "2026-04-11")).Expected);
     }
 
     [Fact]
