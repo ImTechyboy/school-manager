@@ -438,6 +438,8 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] As an Admin, I could not collect, cancel or approve any money.
 - [ ] I installed a newer version, and all my data was still there.
 - [ ] A clerk who had never seen the app collected a fee within 15 minutes of starting.
+- [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
+- [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133).
 
 ### Stage 2 (TASK-070)
 - [ ] A teacher saw only their own classes, and no fees.
