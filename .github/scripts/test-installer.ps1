@@ -1,5 +1,5 @@
 # TASK-050: makes the real setup file, then installs, updates and uninstalls with setup files made for this
-# check only (DEC-76). No file made here is kept.
+# check only (DEC-76). Those are deleted. The real setup files stay in artifacts.
 # It installs the app and makes a Windows user, so run it only on GitHub's throw-away machines.
 if (-not $env:GITHUB_ACTIONS) { throw 'Run this only on GitHub Actions.' }
 $ErrorActionPreference = 'Stop'
@@ -100,10 +100,14 @@ try {
   Check ($refused -like 'LicenceKey.AppPublicKey is empty*') 'the build script stops while the key is empty'
   Check (-not (Test-Path "$copy\artifacts\SchoolManagerSetup.exe")) 'no setup file was made'
 
-  # The real script makes the one file that a school gets (TASK-050 part 2). It goes away with this machine.
+  # The real script makes the one file that a school gets (TASK-050 part 2). It stays in artifacts, with a
+  # second one of a higher version, for the tests on real PCs.
   & ./build/build-installer.ps1
   Check (Test-Path artifacts/SchoolManagerSetup.exe) 'the real setup file is made'
   Check (-not (Get-ChildItem artifacts/SchoolManager -Recurse -Filter '*LicenceMaker*')) 'it was not given LicenceMaker'
+  $real = [version](Get-Item artifacts/SchoolManagerSetup.exe).VersionInfo.FileVersion.Trim()
+  & ./build/build-installer.ps1 -Version "$($real.Major).$($real.Minor).$($real.Build + 1)"
+  Check ((Test-Path artifacts/SchoolManagerSetup-update-test.exe) -and (Test-Path artifacts/SchoolManagerSetup.exe)) 'a setup file for the update test is made beside it'
 
   & ./build/publish-app.ps1 -Folder "$work\app"
   $compiler = & ./build/get-inno-setup.ps1
