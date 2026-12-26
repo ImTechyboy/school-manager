@@ -121,7 +121,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
 
             if (IsCashClosed(unit, clock.Today))
             {
-                return Refuse<long>(DailyBookRules.CountClosed);
+                return Refuse<long>(DailyBookRules.MoveClosed);
             }
 
             unit.EnsureOpen();

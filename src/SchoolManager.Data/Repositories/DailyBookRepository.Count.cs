@@ -100,6 +100,14 @@ public sealed partial class DailyBookRepository
                 return Refuse<bool>(CountCashRules.NotClosed);
             }
 
+            if (Query<string?>(
+                    unit,
+                    "SELECT max(business_date) FROM cash_day WHERE business_date > @on AND reopened_at IS NULL;",
+                    new { on = Text(date) }).Single() is { } latest)
+            {
+                return Refuse<bool>(CountCashRules.LaterCounted(Date(latest)));
+            }
+
             var counted = Query<long>(unit, "SELECT counted_paise FROM cash_day WHERE business_date = @on;", new { on = Text(date) })
                 .Single();
             unit.EnsureOpen();
