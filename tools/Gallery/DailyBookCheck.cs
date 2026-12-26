@@ -388,7 +388,9 @@ internal static partial class StudentsCheck
         var view = new DailyBookView(book, User(Role.Accountant), book, new Books(new School()).Parts);
         var window = ShellCheck.Open(themes, Role.Accountant, 1366, 720, false, at => at == PageId.DailyBook ? view : null);
         window.Go(PageId.DailyBook);
-        Until(() => view.IsReady);
+
+        // The page reads only once it is loaded, and it says it is ready before then too.
+        Until(() => view.IsReady && Below(view).OfType<Button>().Any(button => button.Name == "TryAgain"));
         Settle(window);
         book.Fails = false;
         var again = Named<Button>(view, "TryAgain");
