@@ -138,20 +138,22 @@ public partial class ShellWindow : Window
 
     public bool IsPractice => _services.Practice is not null;
 
-    // Under everything, so that it stays on every page and the top bar is still the title bar.
+    // Under the page, so that it stays on every page and the menu keeps its full height.
     private void AddPracticeBar(PracticeActions actions)
     {
-        var layout = new Grid();
-        layout.RowDefinitions.Add(new RowDefinition());
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var bar = new PracticeBar(actions);
-        Grid.SetRow(bar, 1);
-        Content = null;
+        Grid.SetRow(bar, 2);
+        Grid.SetColumn(bar, 1);
+        Grid.SetRowSpan(Rail, 2);
 
-        // After the page, so that Tab comes to its buttons last.
-        layout.Children.Add(Root);
-        layout.Children.Add(bar);
-        Content = layout;
+        // The menu and the search that lie over the page lie over the bar too.
+        Grid.SetRowSpan(Over, 2);
+        Grid.SetRowSpan(Finder, 2);
+        Grid.SetRowSpan(Wait, 3);
+
+        // Before them, so that they are drawn above it, and after the page, so that Tab comes to it last.
+        Root.Children.Insert(Root.Children.IndexOf(Over), bar);
     }
 
     /// <summary>True if something on the page would be lost.</summary>

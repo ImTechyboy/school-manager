@@ -136,7 +136,7 @@ internal static class ShellCheck
             themes, Role.Principal, 1080, 560, dark: theme == AppTheme.Dark,
             practice: new PracticeActions(() => reset++, () => left++));
         var root = (FrameworkElement)window.Content;
-        var bar = root is Panel { Children: [_, PracticeBar found] } ? found : null;
+        var bar = GalleryCheck.Elements(root).OfType<PracticeBar>().SingleOrDefault();
 
         if (bar is null || !window.IsPractice)
         {
