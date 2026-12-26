@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-86 and the future v2 ideas
+**Last updated:** 25 December 2026, with DEC-87 and the future v2 ideas
 
 ## Confirmed answers: Batch 1
 
@@ -954,6 +954,16 @@ Decided by the Senior Developer, 26 December 2026.
 - TASK-043 is Done. PR 51 passed QA and was merged.
 - **The sample school's Exam fee is due in April, August and December.** TEST_PLAN.md section 4 said June, September and December, which three equal terms from April cannot give (DEC-53). The named amounts for December do not change.
 - **TASK-046:** the 5 choices of PR 52 are accepted. The History tab is in Settings, just before Users.
+- There are still 256 tests.
+
+### DEC-87: Late fines after a refund, and the History page merged
+Decided by the Senior Developer, 26 December 2026, after the reviews of PR 52 and PR 53.
+
+- TASK-046 is Done. PR 52 passed QA and was merged.
+- **BUG-144 (P3),** the screen check of the History page that sometimes fails by chance, goes in TASK-048 part 1.
+- **TASK-036:** the 6 choices of PR 53 are accepted. BUG-195 (missing tests) is fixed in PR 53.
+- **Late fine after "Due again":** it is worked out from the old due date, as if the fee was never paid. A bounced cheque and a cancelled receipt already work this way. If the school does not want the fine, the principal can remove it.
+- **The refund page says so:** when a line is set to **Due again** and the school has a late fine, one line of text says "This fee will be unpaid from its old due date, so a late fine can be added."
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review

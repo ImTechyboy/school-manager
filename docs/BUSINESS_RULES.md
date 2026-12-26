@@ -173,6 +173,7 @@ All of this is one transaction. Everything is saved, or nothing is.
 - Refused if the receipt is cancelled, bounced or its cheque is pending.
 - The mode is cash, UPI or bank, starting on the original mode. For card and cheque payments it starts on bank.
 - For each line the principal chooses **Fee cancelled** (the student no longer owes it, the default) or **Due again**. **[NEW]**
+- A fee that is due again keeps its old due date, and its late fine is worked out as if it was never paid (DEC-87).
 
 ### RULE-15 and RULE-29: Unpaid fees
 - **Overdue** means the due date has passed and money is still owed. **Part paid** means some has been paid. **Paid** means nothing is owed.

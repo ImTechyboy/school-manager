@@ -391,7 +391,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Buttons on a row:** **Cleared** and **Bounced**. Bounced lists the dues that will reopen and the bounce charge.
 
 #### UI-18 Refund
-- **Who:** P. **Pattern:** Work page. Shows the receipt's lines with a refund box for each, "Fee cancelled" or "Due again", mode, reference and reason.
+- **Who:** P. **Pattern:** Work page. Shows the receipt's lines with a refund box for each, "Fee cancelled" or "Due again", mode, reference and reason. With "Due again" and a late fine in the school's settings, it says that a late fine can be added (DEC-87).
 - **Main button:** "Refund ₹500 and print". It asks once before saving, because a refund cannot be undone (DEC-83).
 
 #### UI-19 Discounts

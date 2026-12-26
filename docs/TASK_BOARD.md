@@ -104,7 +104,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Done |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | Doing |
-| TASK-046 | History page | 1 | P1 | TASK-034 | Doing |
+| TASK-046 | History page | 1 | P1 | TASK-034 | Done |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Doing |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
@@ -1344,7 +1344,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-035
 - **Objective:** Give money back with approval and a numbered voucher.
-- **Spec References:** DEC-76, DEC-83, UI-18, RULE-06, RULE-30, REQ-35, TBL-36, TBL-37
+- **Spec References:** DEC-76, DEC-83, DEC-87, UI-18, RULE-06, RULE-30, REQ-35, TBL-36, TBL-37
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/RefundAction.cs
@@ -1701,10 +1701,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. **Two pull requests (DEC-84).** Part 1: the sample school and `practice.db` with its own key. Part 2, after TASK-044: the way in, the PRACTICE bar, the reset and the button in the setup wizard.
-2. Build the sample school in TEST_PLAN.md section 4 from code, with a fixed seed so it is always the same.
-3. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
-4. Add **Reset practice data**.
-5. Switch on **Try Practice mode** in step 1 of the setup wizard (DEC-75).
+2. In part 1, also fix BUG-144 from the QA verdict on PR 52.
+3. Build the sample school in TEST_PLAN.md section 4 from code, with a fixed seed so it is always the same.
+4. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
+5. Add **Reset practice data**.
+6. Switch on **Try Practice mode** in step 1 of the setup wizard (DEC-75).
 
 **DO NOT Touch / Out of Scope**
 - Nothing is copied between practice and real data.
