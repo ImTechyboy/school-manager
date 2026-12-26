@@ -2009,6 +2009,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-27 with "Needs review" at the top. Add the staff monthly report.
 2. **Finalise day** is off while any row needs review.
+3. Show a Leave entry on UI-27 for anyone allowed to add leave by `staff.leave_by` (DEC-112). A Receptionist cannot open UI-37, so this is how they reach the Leave part.
 
 **DO NOT Touch / Out of Scope**
 - **Get from machine** appears in Stage 3.
