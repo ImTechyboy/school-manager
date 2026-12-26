@@ -616,6 +616,19 @@ internal static partial class StudentsCheck
             yield return "Previous dues are not saved and shown on the Fees tab";
         }
 
+        // Once money is paid towards them, the principal is told why Edit is gone.
+        school.PreviousIsPaid = true;
+        window.Close();
+        (window, page) = Open(themes, school, Role.Principal);
+        OpenProfile(page, "Asha Rao");
+        Choose(page, "Fees");
+
+        if (!SettingsCheck.Words(page).Contains(PreviousDuesAction.AlreadyPaid)
+            || GalleryCheck.Elements(page).OfType<Button>().Any(button => button.Name == "EditPreviousDues"))
+        {
+            yield return "Paid previous dues have an Edit button, or nothing says why they cannot be changed";
+        }
+
         window.Close();
 
         school = new School { HasFine = true };
@@ -638,6 +651,12 @@ internal static partial class StudentsCheck
         ShellCheck.Click(Named<Button>(page, "RemoveFine"));
         Until(() => Side(page).IsOpen);
         Settle(window);
+
+        if (!SettingsCheck.Words(page).Contains(RemoveFineForm.StillGrows))
+        {
+            yield return "A daily fine of an unpaid fee is removed without saying that it grows again";
+        }
+
         Named<MoneyBox>(page, "FineAmount").Text = "200";
         Named<TextBox>(page, "FineReason").Text = "Was ill";
         ShellCheck.Click(Named<Button>(page, "SaveForm"));
@@ -1119,7 +1138,7 @@ internal static partial class StudentsCheck
 
         public Result<FeesMade> Create(long? studentId, CurrentUser user) => throw new NotSupportedException();
 
-        public Result SavePreviousDues(long studentId, Money amount, CurrentUser user)
+        public Result SavePreviousDues(long studentId, Money amount, Money shown, CurrentUser user)
         {
             PreviousAmount = amount;
             return Result.Success();
@@ -1129,6 +1148,8 @@ internal static partial class StudentsCheck
 
         /// <summary>Gives the student one unpaid late fine of ₹300.</summary>
         public bool HasFine { get; set; }
+
+        public bool PreviousIsPaid { get; set; }
 
         public (Money Amount, bool Approved) Removed { get; private set; }
 
@@ -1162,11 +1183,11 @@ internal static partial class StudentsCheck
                 var due = new DateOnly(2026, 11, 10);
                 money = money with
                 {
-                    Fees = [.. money.Fees, new StudentFeeLine(0, "Late fine", "Due 10 Nov 2026", due, Rupees(300 - (long)(Removed.Amount.Paise / 100)), Rupees(0), Rupees(0), null, false) { IsLateFine = true }],
+                    Fees = [.. money.Fees, new StudentFeeLine(0, "Late fine", "Due 10 Nov 2026", due, Rupees(300 - (long)(Removed.Amount.Paise / 100)), Rupees(0), Rupees(0), null, false) { IsLateFine = true, GrowsTomorrow = true }],
                 };
             }
 
-            return money with { Previous = new PreviousDues(PreviousAmount, false) };
+            return money with { Previous = new PreviousDues(PreviousAmount, PreviousIsPaid) };
         }
 
         private StudentMoney Fees() => new(

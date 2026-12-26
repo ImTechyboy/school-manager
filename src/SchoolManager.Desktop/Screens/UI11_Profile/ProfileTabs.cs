@@ -362,7 +362,14 @@ internal sealed class FeesTab : UserControl
 
         if (edit is null || previous.IsPaidTowards)
         {
-            page.Children.Add(FormParts.Text(words, below: 16));
+            page.Children.Add(FormParts.Text(words, below: edit is null ? 16 : 4));
+
+            // In place of Edit, for the one who would have it.
+            if (edit is not null)
+            {
+                page.Children.Add(FormParts.Text(PreviousDuesAction.AlreadyPaid, "Label", 16));
+            }
+
             return;
         }
 

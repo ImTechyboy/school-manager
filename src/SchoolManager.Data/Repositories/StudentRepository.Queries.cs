@@ -314,12 +314,17 @@ public sealed partial class StudentRepository : IStudentQueries
                 new { studentId })
             .ToDictionary(row => Day(row.DueOn), row => row.Id);
 
+        var tomorrow = LateFineRepository.WorkOut(unit, studentId, clock.Today.AddDays(1))
+            .ToDictionary(fine => fine.DueOn, fine => fine.Owed);
+
         foreach (var fine in LateFineRepository.WorkOut(unit, studentId, clock.Today))
         {
+            var grows = tomorrow.GetValueOrDefault(fine.DueOn) > fine.Owed;
+
             if (saved.TryGetValue(fine.DueOn, out var id))
             {
                 var at = fees.FindIndex(fee => fee.Id == id);
-                fees[at] = fees[at] with { Net = fine.Owed + fees[at].Paid };
+                fees[at] = fees[at] with { Net = fine.Owed + fees[at].Paid, GrowsTomorrow = grows };
             }
             else
             {
@@ -327,7 +332,7 @@ public sealed partial class StudentRepository : IStudentQueries
                     fees.FindLastIndex(fee => fee.DueOn <= fine.DueOn) + 1,
                     new StudentFeeLine(
                         0, LateFineName(unit), $"Due {IndianFormat.Date(fine.DueOn)}", fine.DueOn, fine.Amount, Money.Zero,
-                        Money.Zero, null, EndsWithLeaving: false) { IsLateFine = true });
+                        Money.Zero, null, EndsWithLeaving: false) { IsLateFine = true, GrowsTomorrow = grows });
             }
         }
     }

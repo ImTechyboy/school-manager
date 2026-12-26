@@ -2,6 +2,7 @@ using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Data.Connection;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Fees;
@@ -58,13 +59,26 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         });
     }
 
-    public Result SavePreviousDues(long studentId, Money amount, CurrentUser user)
+    public Result SavePreviousDues(long studentId, Money amount, Money shown, CurrentUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
 
         return _work.Run(work =>
         {
-            var saved = WritePreviousDues((UnitOfWork)work, clock, user, studentId, amount);
+            var unit = (UnitOfWork)work;
+
+            if (Count(
+                unit,
+                """
+                SELECT ifnull(sum(gross_paise), 0) FROM charge
+                WHERE student_id = @studentId AND source = 'PREVIOUS_DUES' AND cancelled_at IS NULL;
+                """,
+                new { studentId }) != shown.Paise)
+            {
+                return Refuse<bool>(ConcurrentChange.Message);
+            }
+
+            var saved = WritePreviousDues(unit, clock, user, studentId, amount);
 
             if (saved.IsSuccess)
             {
