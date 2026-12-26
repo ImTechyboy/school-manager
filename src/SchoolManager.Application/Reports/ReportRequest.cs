@@ -1,0 +1,105 @@
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.Security;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Application.Reports;
+
+/// <summary>The reports of UI-40 that are built. Refunds and the Money group come with TASK-036 and TASK-039.</summary>
+public enum ReportKind
+{
+    DailyCollection,
+    FeeTypes,
+    UnpaidFees,
+    Discounts,
+    CancelledReceipts,
+    Cheques,
+    ClassList,
+    Admissions,
+    Left,
+    Birthdays,
+}
+
+/// <summary>What the user can choose for a report.</summary>
+public enum ReportChoice
+{
+    Period,
+    Class,
+    ClassAndSection,
+    Month,
+    PeriodAndCheque,
+}
+
+/// <summary>The period that a report opens with.</summary>
+public enum FirstPeriod
+{
+    Today,
+    ThisMonth,
+    SchoolYear,
+}
+
+/// <param name="Name">Such as "Financial year 2026-27", so that the page says which year was used. Null for dates of the user.</param>
+public sealed record ReportPeriod(DateOnly From, DateOnly To, string? Name = null)
+{
+    public bool Holds(DateOnly day) => day >= From && day <= To;
+
+    public string Words
+    {
+        get
+        {
+            var dates = From == To ? IndianFormat.Date(From) : $"{IndianFormat.Date(From)} to {IndianFormat.Date(To)}";
+            return Name is null ? dates : $"{Name} ({dates})";
+        }
+    }
+
+    public static ReportPeriod Month(DateOnly day)
+    {
+        var first = new DateOnly(day.Year, day.Month, 1);
+        return new(first, first.AddMonths(1).AddDays(-1));
+    }
+}
+
+/// <summary>One line of the Reports page.</summary>
+public sealed record ReportInfo(
+    ReportKind Kind, string Group, string Title, string Help, ReportChoice Choice, Permission Needed,
+    FirstPeriod First = FirstPeriod.ThisMonth);
+
+/// <param name="ClassId">Null for all classes.</param>
+/// <param name="Month">1 to 12, only for the birthdays.</param>
+public sealed record ReportRequest(
+    ReportKind Kind, ReportPeriod Period, long? ClassId = null, long? SectionId = null, int Month = 1,
+    ChequeStatus? Cheque = null);
+
+/// <summary>The list of reports, in the order of the page.</summary>
+public static class ReportList
+{
+    public const string Fees = "Fees";
+    public const string Students = "Students";
+
+    private static readonly ReportInfo[] All =
+    [
+        new(ReportKind.DailyCollection, Fees, "Daily collection", "Money received, by day and by way of paying",
+            ReportChoice.Period, FeeReportsAction.Permission, FirstPeriod.Today),
+        new(ReportKind.FeeTypes, Fees, "Collection by fee type", "Money received for tuition, exams and so on",
+            ReportChoice.Period, FeeReportsAction.Permission),
+        new(ReportKind.UnpaidFees, Fees, "Unpaid fees", "Who owes money today, with late fines",
+            ReportChoice.Class, FeeReportsAction.Permission),
+        new(ReportKind.Discounts, Fees, "Discounts and removed fines", "The total given by each staff member",
+            ReportChoice.Period, DiscountReportAction.Permission),
+        new(ReportKind.CancelledReceipts, Fees, "Cancelled receipts", "Who cancelled them, when and why",
+            ReportChoice.Period, FeeReportsAction.Permission),
+        new(ReportKind.Cheques, Fees, "Cheques", "Pending, cleared and bounced",
+            ReportChoice.PeriodAndCheque, FeeReportsAction.Permission, FirstPeriod.SchoolYear),
+        new(ReportKind.ClassList, Students, "Class list", "The students of a class, by roll number",
+            ReportChoice.ClassAndSection, StudentReportsAction.Permission),
+        new(ReportKind.Admissions, Students, "Admissions", "Students admitted in a period",
+            ReportChoice.Period, StudentReportsAction.Permission, FirstPeriod.SchoolYear),
+        new(ReportKind.Left, Students, "Students who left", "With the date and the reason",
+            ReportChoice.Period, StudentReportsAction.Permission, FirstPeriod.SchoolYear),
+        new(ReportKind.Birthdays, Students, "Birthdays", "The birthdays of a month",
+            ReportChoice.Month, StudentReportsAction.Permission),
+    ];
+
+    /// <summary>Only the reports this role may export.</summary>
+    public static IReadOnlyList<ReportInfo> For(Role role) =>
+        [.. All.Where(report => RolePermissions.For(role, report.Needed) == Grant.Yes)];
+}

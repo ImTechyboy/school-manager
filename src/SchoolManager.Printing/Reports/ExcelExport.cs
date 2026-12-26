@@ -3,6 +3,7 @@ using System.Xml;
 using ClosedXML.Excel;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Reports;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Printing.Reports;
@@ -36,10 +37,7 @@ public static class ExcelExport
         for (var i = 0; i < columns.Count; i++)
         {
             page.Column(i + 1).Width = columns[i].Width;
-            var heading = page.Cell(1, i + 1);
-            heading.SetValue(columns[i].Heading);
-            heading.Style.Font.Bold = true;
-            heading.Style.Fill.BackgroundColor = XLColor.LightGray;
+            Heading(page.Cell(1, i + 1), columns[i].Heading);
         }
 
         var at = 2;
@@ -54,13 +52,92 @@ public static class ExcelExport
             at++;
         }
 
-        page.SheetView.FreezeRows(1);
-        page.Range(1, 1, at - 1, columns.Count).SetAutoFilter();
-        page.PageSetup.PaperSize = XLPaperSize.A4Paper;
-        page.PageSetup.PageOrientation = columns.Count > 7 ? XLPageOrientation.Landscape : XLPageOrientation.Portrait;
-        page.PageSetup.FitToPages(1, 0);
-        page.PageSetup.SetRowsToRepeatAtTop(1, 1);
+        Finish(page, 1, at - 1, columns.Count);
         return Save(book, path);
+    }
+
+    /// <summary>
+    /// A report, with the same rows and totals as on paper. What it is stands above the headings, and the sums
+    /// and notes stand under the table.
+    /// </summary>
+    public static Result Save(string path, ReportTable table)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(table);
+        const int Headings = 5;
+        using var book = new XLWorkbook();
+        var page = book.AddWorksheet(table.Title);
+        Put(page.Cell(1, 1), table.Head.School);
+        Put(page.Cell(2, 1), $"{table.Title}, {table.About}");
+        Put(page.Cell(3, 1), $"Made on {IndianFormat.Date(table.Head.Today)}");
+        page.Range(1, 1, 2, 1).Style.Font.Bold = true;
+
+        for (var i = 0; i < table.Columns.Count; i++)
+        {
+            // A share of the page, as about so many letters.
+            page.Column(i + 1).Width = Math.Max(12, table.Columns[i].Width + 6);
+            Heading(page.Cell(Headings, i + 1), table.Columns[i].Heading);
+        }
+
+        var at = Headings;
+
+        foreach (var row in table.Rows)
+        {
+            at++;
+            Row(page, at, row.Cells);
+        }
+
+        Finish(page, Headings, at, table.Columns.Count);
+
+        if (table.Rows.Count == 0)
+        {
+            Put(page.Cell(++at, 1), ReportTable.NoRows);
+        }
+
+        if (table.Totals.Count > 0)
+        {
+            Row(page, ++at, table.Totals);
+            page.Range(at, 1, at, table.Columns.Count).Style.Font.Bold = true;
+        }
+
+        at++;
+
+        foreach (var sum in table.Sums)
+        {
+            Row(page, ++at, [sum.Label, sum.Amount]);
+        }
+
+        foreach (var note in table.Notes)
+        {
+            Put(page.Cell(++at, 1), note);
+        }
+
+        return Save(book, path);
+    }
+
+    private static void Row(IXLWorksheet page, int at, IReadOnlyList<object?> cells)
+    {
+        for (var i = 0; i < cells.Count; i++)
+        {
+            Put(page.Cell(at, i + 1), cells[i]);
+        }
+    }
+
+    private static void Heading(IXLCell cell, string text)
+    {
+        cell.SetValue(text);
+        cell.Style.Font.Bold = true;
+        cell.Style.Fill.BackgroundColor = XLColor.LightGray;
+    }
+
+    private static void Finish(IXLWorksheet page, int headings, int last, int columns)
+    {
+        page.SheetView.FreezeRows(headings);
+        page.Range(headings, 1, last, columns).SetAutoFilter();
+        page.PageSetup.PaperSize = XLPaperSize.A4Paper;
+        page.PageSetup.PageOrientation = columns > TableReport.MostUpright ? XLPageOrientation.Landscape : XLPageOrientation.Portrait;
+        page.PageSetup.FitToPages(1, 0);
+        page.PageSetup.SetRowsToRepeatAtTop(headings, headings);
     }
 
     /// <summary>Made in memory first, so that a file already there is not spoilt if something goes wrong.</summary>

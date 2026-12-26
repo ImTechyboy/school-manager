@@ -1,4 +1,5 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
@@ -85,14 +86,7 @@ public sealed class ReminderSlipsAction(IReminderPaper paper, IPcSettings pc) : 
     /// The printers of this PC, and the one to offer first: the receipt printer, unless it prints on 80mm paper.
     /// </summary>
     public Task<Result<(IReadOnlyList<string> All, string? First)>> PrintersAsync(CurrentUser user) =>
-        FeeSetupAccess.IfAllowedAsync(user, Permission, () =>
-        {
-            var all = paper.Printers();
-            var here = pc.Read();
-            var known = here.Layout == ReceiptLayout.A4 ? all.FirstOrDefault(name => name == here.Printer) : null;
-
-            return Result.Success((all, known ?? all.FirstOrDefault(name => name != here.Printer)));
-        });
+        FeeSetupAccess.IfAllowedAsync(user, Permission, () => Result.Success(PagePrinters.Of(paper.Printers(), pc)));
 
     public Task<Result<TestPrint>> PrintAsync(CurrentUser user, UnpaidChoice students, string? printer)
     {

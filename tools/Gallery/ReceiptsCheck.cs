@@ -464,7 +464,11 @@ internal static partial class StudentsCheck
             new("Receipts", () =>
             {
                 var receipts = new ReceiptsView(
-                    new ReceiptParts(till, till, till.Desk, till.Desk, till.Desk, new School(), till.Desk.Logged.Add), User(role));
+                    new ReceiptParts(till, till, till.Desk, till.Desk, till.Desk, new School(), till.Desk.Logged.Add)
+                    {
+                        Reports = till.Books.Parts,
+                    },
+                    User(role));
                 receipts.CollectAsked += (_, _) => page.Open("Collect fee");
                 return receipts;
             }),
@@ -521,7 +525,11 @@ internal static partial class StudentsCheck
             new(1, "2026-27/0001", Today.AddDays(-1), "Mohan Das", "Class 2 A", Rupees(900), PaymentMode.Cash, ReceiptStatus.Valid, "Test user", Money.Zero),
         ];
 
+        public Till() => Books = new Books(new School(), this);
+
         public Desk Desk { get; } = new();
+
+        public Books Books { get; }
 
         /// <summary>The school asks a late fine.</summary>
         public bool HasLateFine { get; init; } = true;

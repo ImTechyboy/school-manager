@@ -27,6 +27,10 @@ public static class KeyboardPlace
     {
         ArgumentNullException.ThrowIfNull(was);
         ArgumentNullException.ThrowIfNull(next);
+
+        // It may only just have been made. A new box inside a FieldLabel is in the visual tree only after
+        // layout, and until then nothing on the screen counts as its holder.
+        next.UpdateLayout();
         var window = Window.GetWindow(next);
         var now = window is null ? null : FocusManager.GetFocusedElement(window);
 
@@ -34,8 +38,6 @@ public static class KeyboardPlace
         if (now is null || now == window || now == was
             || (now is Visual holder && (holder.IsAncestorOf(was) || holder.IsAncestorOf(next))))
         {
-            // It may only just have been shown.
-            next.UpdateLayout();
             next.Focus();
         }
     }
