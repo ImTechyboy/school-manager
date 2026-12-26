@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-113
+**Last updated:** 26 December 2026, with DEC-114
 
 ## Confirmed answers: Batch 1
 
@@ -1219,6 +1219,15 @@ Recorded by the Planner on 26 December 2026, as DEC-110 asks.
 - **Files:** `setup-file` holds `SchoolManagerSetup.exe` (1.0.0, first install) and `SchoolManagerSetup-update-test.exe` (1.0.1, for the update test; the build checks that the program inside has the version of the setup file, BUG-236). `test-school` holds the test school tool. Both are kept until 2 January 2027.
 - **To do by the Product Owner:** the Windows 10 install, update and uninstall checks (TEST-130, TEST-131, TEST-197). TASK-050 and TASK-051 stay open until then.
 - **If a Stage 1 bug is found,** it is fixed on `main` as usual, and the Planner records a new candidate here.
+
+### DEC-114: Planner rulings after QA of PRs 103, 104 and 108
+Ruled by the Planner on 26 December 2026.
+
+- **Staff screen (UI-37):** a list with a drawer that has tabs along the top (Details and Leave now; Salary, Attendance, Advances and Payslips later) is accepted. UI-37 is changed to say so. No profile page is needed.
+- **Logins on the staff screen:** the Principal sees every login. The Admin sees only the logins the Admin may manage on the Users screen (never other admins). The Accountant has no access to Users, so the Accountant sees no login column and cannot link or unlink a login.
+- **Bank and tax numbers:** the Principal and the Accountant see them, only the Principal changes them, and the Admin never sees them (DEC-112). UI-37 now says so. For a staff member who has left, the Principal can still change them, with a Save button of their own (BUG-261). The rest of a left staff member's details are read-only, and a joining day later than the leaving day is refused in the action as well as on the screen (BUG-259).
+- **`staff.leave_by`, the third choice:** the Receptionist has no page for staff until TASK-058 builds the Staff attendance page (UI-27). Until then, the choices offered in Settings are "Principal only" and "Principal and Admin". "All office staff" is offered when TASK-058 lands. The code keeps the three values. The choice has a **Save** button like the other settings, and it is saved only when pressed (BUG-270). The settings row (BUG-272) is in the branch `claude/project-thread-9z4frn`, to be merged into PR 104.
+- **Keyboard and lists:** a choice that changes a right or a setting is saved only by a Save button, and never at each step of an arrow key (BUG-258 in PR 108, BUG-270 in PR 104).
 
 ## Fee rules requested in the Batch 2 review
 
