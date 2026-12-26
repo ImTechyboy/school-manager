@@ -87,6 +87,10 @@ public sealed class TableReportTests : IDisposable
         var one = some with { Rows = [some.Rows[0], some.Rows[1] with { Counts = false }] };
         Assert.Equal(["Total", null, null, null, Money.FromRupees(1000)], one.Totals);
         Assert.Equal(Money.Zero, (some with { Rows = [one.Rows[1]] }).Totals[4]);
+
+        // BUG-148: nothing in the column, so nothing under it, and not a bare "0".
+        var empty = some with { Rows = [new(["1", "Asha", null, null, null]), new(["2", "Ravi", null, null, null])] };
+        Assert.Null(empty.Totals[4]);
     }
 
     [Fact]

@@ -132,10 +132,21 @@ public sealed class ReportTests : FeeTests
         var all = await Make(ReportKind.UnpaidFees, Day("2026-05-20"));
         var one = await _reports.MakeAsync(Accountant, new ReportRequest(ReportKind.UnpaidFees, Day("2026-05-20"), ClassId: 2));
 
-        Assert.Equal(_students.ReadUnpaid().Value.Rows.Aggregate(Money.Zero, (sum, row) => sum + row.Total), all.Totals[7]);
-        Assert.Equal(Rupees(1400), Assert.Single(one.Value.Rows).Cells[7]);
+        Assert.Equal(_students.ReadUnpaid().Value.Rows.Aggregate(Money.Zero, (sum, row) => sum + row.Total), all.Totals[8]);
+        Assert.Equal(Rupees(1400), Assert.Single(one.Value.Rows).Cells[8]);
+
+        // DEC-93: nobody here has left.
+        Assert.Equal("Left on", all.Columns[3].Heading);
+        Assert.All(all.Rows, row => Assert.Null(row.Cells[3]));
         Assert.EndsWith(", on 20 May 2026", one.Value.About, StringComparison.Ordinal);
         Assert.StartsWith("All classes", all.About, StringComparison.Ordinal);
+
+        var gone = _students.ReadUnpaid().Value.Rows[0].Id;
+        var left = await new MarkLeftAction(_students, _clock).RunAsync(
+            Principal, new Leaving(gone, _students.Read(gone).Value.RowVersion, Date("2026-05-10"), "Moved to Pune"));
+        Assert.True(left.IsSuccess, left.Error?.Message);
+        var after = await Make(ReportKind.UnpaidFees, Day("2026-05-20"));
+        Assert.Equal(Date("2026-05-10"), Assert.Single(after.Rows, row => row.Cells[3] is not null).Cells[3]);
     }
 
     // RULE-03: by who approved, on the day it was given, without what was taken back.
