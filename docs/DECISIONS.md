@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-97
+**Last updated:** 26 December 2026, with DEC-98
 
 ## Confirmed answers: Batch 1
 
@@ -1048,6 +1048,14 @@ Decided by the Senior Developer, 26 December 2026.
 
 - **PR 65 is merged.** BUG-148, BUG-150, BUG-152 and BUG-201 are fixed, and the "Left on" column is in Unpaid fees (DEC-93). **BUG-203 (P3),** the keyboard lost when Print finds no rows, goes in TASK-045 part 2.
 - **TASK-044 part 1 (PR 68):** today's receipts show a Time column, as UI-05 draws it. The time comes from the receipt's `created_at`, shown in the PC's time. The admin's Home stays as it is, because UI-05 to UI-08 name no home for the admin. Nothing is built for it in this ticket.
+- There are still 256 tests.
+
+### DEC-98: The setup wizard is Done
+Decided by the Senior Developer, 26 December 2026, after the merge of PR 60.
+
+- **TASK-023 is Done.** PR 60 (part 2) passed QA on its latest commit and was merged: the real public key, the block on saving without a valid licence key, TEST-212 and TEST-213, and the fixes of DEC-91. The 10-minute finish of the wizard is a person's check at the Stage 1 gate (TASK-051).
+- **TASK-050 part 2** (the real setup file) can start now.
+- The home screens of PR 68 must work without a licence key: the last admissions are read with a permission that is not a saving action (BUG-196).
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review

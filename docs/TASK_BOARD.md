@@ -81,7 +81,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-020 | Classes, sections and subjects | 1 | P1 | TASK-016 | Done |
 | TASK-021 | Settings pages, calendar and printers | 1 | P1 | TASK-020, TASK-005, TASK-006 | Done |
 | TASK-022 | Fee types and class amounts | 1 | P0 | TASK-021 | Done |
-| TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | Doing |
+| TASK-023 | Setup wizard | 1 | P0 | TASK-022, TASK-017, TASK-019, TASK-012 | Done |
 | TASK-024 | Student records and duplicate checks | 1 | P0 | TASK-020 | Done |
 | TASK-025 | Create each student's fees | 1 | P0 | TASK-022, TASK-024 | Done |
 | TASK-026 | Discounts | 1 | P0 | TASK-025 | Done |
