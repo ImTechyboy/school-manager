@@ -419,6 +419,25 @@ public sealed class SetupTests : IDisposable
         Assert.Empty(copy);
     }
 
+    // BUG-234 (DEC-109): an update with the same layout, before step 5, makes the locked copy of DEC-77 and goes on.
+    [Fact]
+    public async Task An_update_with_the_same_layout_before_step_5_makes_the_locked_copy_and_goes_on()
+    {
+        await SchoolWithPrincipal();
+        byte[] copy = [];
+        _data.Dispose();
+        _data = new PcData(new SchoolFiles(DatabasePath, KeysFolder, Backups), _protector, "2.0.0", _clock)
+        {
+            DataCopied = file => copy = File.ReadAllBytes(file),
+        };
+
+        Assert.Equal(StartState.Ready, new StartupCheck(_data, _clock).Run(() => false).State);
+
+        Assert.NotEmpty(copy);
+        Assert.Equal(2_000_000, Read<long>("PRAGMA user_version;"));
+        Assert.Empty(Directory.Exists(Backups) ? Directory.GetFiles(Backups, "*PRE_UPDATE*") : []);
+    }
+
     private const string Version = "SELECT max(version) FROM schema_version;";
 
     private (StartState State, byte[] Copy) Update(string sql)

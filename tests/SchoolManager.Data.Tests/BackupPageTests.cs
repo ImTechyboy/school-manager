@@ -114,6 +114,111 @@ public sealed class BackupPageTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(folder, "*PRE_UPDATE*").Length);
     }
 
+    private StartState StartAs(string version)
+    {
+        using var data = new PcData(Files(_school.Root), _school.Protector, version, _school.Clock);
+        return new StartupCheck(data, _school.Clock).Run(() => false).State;
+    }
+
+    private long DataNumber() => _school.Read<long>("PRAGMA user_version;");
+
+    // DEC-109 (TEST-130): any update backs up first, also when the data layout stays as it is.
+    [Fact]
+    public void Any_update_makes_a_backup_first_and_only_a_higher_program_is_an_update()
+    {
+        var folder = Path.Combine(_school.Root, "backups");
+        string[] Made() => Directory.Exists(folder) ? Directory.GetFiles(folder, "*PRE_UPDATE*") : [];
+
+        // New data starts with the number of the program that made it, and the same program is no update.
+        Assert.Equal(1_000_000, DataNumber());
+        Assert.Equal(StartState.Ready, StartAs("1.0.0"));
+        Assert.Empty(Made());
+
+        Assert.Equal(StartState.Ready, StartAs("1.0.1"));
+        Assert.Single(Made());
+        Assert.Equal(1_000_001, DataNumber());
+
+        // The same version again, and an older program over this data: no backup, and the number stays.
+        Assert.Equal(StartState.Ready, StartAs("1.0.1"));
+        Assert.Equal(StartState.Ready, StartAs("1.0.0"));
+        Assert.Single(Made());
+        Assert.Equal(1_000_001, DataNumber());
+
+        // A later update needs a backup of its own, though nothing was saved since the last one.
+        Assert.Equal(StartState.Ready, StartAs("1.1.0"));
+        Assert.Equal(2, Made().Length);
+        Assert.Equal(1_001_000, DataNumber());
+
+        // Data from before the number was kept counts as an update.
+        _school.Execute("PRAGMA user_version = 0;");
+        Assert.Equal(StartState.Ready, StartAs("1.1.1"));
+        Assert.Equal(3, Made().Length);
+        Assert.Equal(1_001_001, DataNumber());
+    }
+
+    // DEC-109: the window says that a backup is being made, only while one is.
+    [Fact]
+    public void The_window_says_when_the_backup_before_an_update_is_made()
+    {
+        var calls = new List<bool>();
+
+        StartState StartWith(string version)
+        {
+            using var data = new PcData(Files(_school.Root), _school.Protector, version, _school.Clock) { Waiting = calls.Add };
+            return new StartupCheck(data, _school.Clock).Run(() => false).State;
+        }
+
+        Assert.Equal(StartState.Ready, StartWith("1.0.0"));
+        Assert.Empty(calls);
+        Assert.Equal(StartState.Ready, StartWith("1.0.1"));
+        Assert.Equal([true, false], calls);
+        Assert.Equal("Please wait. Making a backup before the update.", PcData.MakingBackup);
+    }
+
+    [Fact]
+    public void An_update_that_cannot_back_up_changes_nothing_and_says_so()
+    {
+        var folder = Path.Combine(_school.Root, "backups");
+
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        // A file stands where the backup folder must be.
+        File.WriteAllText(folder, string.Empty);
+        using var data = new PcData(Files(_school.Root), _school.Protector, "1.0.1", _school.Clock);
+
+        var report = new StartupCheck(data, _school.Clock).Run(() => false);
+
+        Assert.Equal(StartState.DataProblem, report.State);
+        Assert.StartsWith(
+            "A backup could not be made before the update, so nothing was changed. "
+            + "Free some space on this PC, then start the program again. If this keeps happening, ask for help.",
+            report.Message,
+            StringComparison.Ordinal);
+        Assert.Equal(1_000_000, DataNumber());
+
+        // The log gets the kind of problem as a number (BUG-238): 1000 and up is a backup problem.
+        Assert.Equal(1_000 + (int)BackupProblem.CouldNotSave, report.Code);
+    }
+
+    // BUG-238: a missing key file also ends in the same words for the school, and the log tells them apart.
+    [Fact]
+    public void An_update_that_cannot_back_up_for_a_missing_key_says_which_kind_in_the_log()
+    {
+        File.Delete(Path.Combine(_school.Root, "keys", "password.json"));
+
+        using var data = new PcData(Files(_school.Root), _school.Protector, "1.0.1", _school.Clock);
+
+        var report = new StartupCheck(data, _school.Clock).Run(() => false);
+
+        Assert.Equal(StartState.DataProblem, report.State);
+        Assert.StartsWith("A backup could not be made before the update", report.Message, StringComparison.Ordinal);
+        Assert.Equal(2_000 + (int)KeyProblem.Missing, report.Code);
+        Assert.Equal(1_000_000, DataNumber());
+    }
+
     [Fact]
     public async Task A_PC_with_no_data_restores_before_login_with_the_Recovery_Key()
     {
