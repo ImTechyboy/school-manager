@@ -17,7 +17,7 @@ namespace SchoolManager.Data.Repositories;
 /// cancelled stays where it was. Its money comes back, or goes out again, on the day it is cancelled, so the
 /// book of an earlier day, which may be counted already, never changes (TEST-107).
 /// </summary>
-public sealed class DailyBookRepository(DbConnectionFactory connections, IClock clock) : IDailyBookStore
+public sealed partial class DailyBookRepository(DbConnectionFactory connections, IClock clock) : IDailyBookStore
 {
     private const string Dates = "yyyy-MM-dd";
 
@@ -60,7 +60,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
                 return Refuse<SavedExpense>(DailyBookRules.NoCategoryFound);
             }
 
-            if (expense.Mode == PaymentMode.Cash && IsDayClosed(unit, expense.Date))
+            if (expense.Mode == PaymentMode.Cash && IsCashClosed(unit, expense.Date))
             {
                 return Refuse<SavedExpense>(DailyBookRules.CountClosed);
             }
@@ -119,7 +119,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
                 return Refuse<long>(StartupCheck.ClockWrong);
             }
 
-            if (IsDayClosed(unit, clock.Today))
+            if (IsCashClosed(unit, clock.Today))
             {
                 return Refuse<long>(DailyBookRules.CountClosed);
             }
@@ -184,6 +184,12 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
     private string Now() => clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     private bool IsClockWrong(UnitOfWork unit) => StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), clock.UtcNow);
+
+    // No new cash on or before the day of the latest count: it would be in no expected total (DEC-96).
+    private static bool IsCashClosed(UnitOfWork unit, DateOnly day) => Query<long>(
+        unit,
+        "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @on AND reopened_at IS NULL);",
+        new { on = Text(day) }).Single() == 1;
 
     private static bool IsDayClosed(UnitOfWork unit, DateOnly day) => Query<long>(
         unit,
@@ -277,29 +283,29 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
             .Cast<(long Opening, CashCount Count)?>()
             .SingleOrDefault();
 
-        // A closed day keeps the opening it was counted with. An open one opens with the last count.
-        var opening = new Money(closed?.Opening ?? Query<long>(
-            unit,
-            "SELECT counted_paise FROM cash_day WHERE business_date < @on AND reopened_at IS NULL ORDER BY business_date DESC LIMIT 1;",
-            new { on }).SingleOrDefault());
-        var upi = Money.Zero;
-        var card = Money.Zero;
-        var bank = Money.Zero;
+        // A closed day keeps the opening it was counted with. An open one carries the last count forward.
+        var opening = closed is { } saved ? new Money(saved.Opening) : Carried(unit, date);
+        var upi = new ModeTotals(Money.Zero, Money.Zero);
+        var card = upi;
+        var bank = upi;
         var cleared = Money.Zero;
         var pending = Money.Zero;
 
-        void Take(PaymentMode mode, Money amount)
+        // What came in, and what was paid out, by a way that does not touch the box.
+        void Take(PaymentMode mode, Money received, Money paidOut = default)
         {
+            ModeTotals Add(ModeTotals to) => new(to.Received + received, to.PaidOut + paidOut);
+
             switch (mode)
             {
                 case PaymentMode.Upi:
-                    upi += amount;
+                    upi = Add(upi);
                     break;
                 case PaymentMode.Card:
-                    card += amount;
+                    card = Add(card);
                     break;
                 case PaymentMode.Bank:
-                    bank += amount;
+                    bank = Add(bank);
                     break;
             }
         }
@@ -380,6 +386,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
             new { on }))
         {
             var mode = ModeOf(row.Mode);
+            Take(mode, Money.Zero, new Money(row.Paise));
             lines.Add((
                 new BookEntry(BookSource.Refund, row.Id, row.Number, row.Student, mode, new Money(row.Paise), false, mode == PaymentMode.Cash, false, string.Empty),
                 mode == PaymentMode.Cash ? CashKind.Refund : null));
@@ -396,6 +403,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
         {
             var mode = ModeOf(row.Mode);
             var gone = row.CancelledAt is not null && Local(row.CancelledAt) <= date;
+            Take(mode, Money.Zero, new Money(row.Paise));
             lines.Add((
                 new BookEntry(
                     BookSource.Expense, row.Id, row.Number, $"{row.Category}: {row.PaidTo}", mode, new Money(row.Paise), false, mode == PaymentMode.Cash,
@@ -465,6 +473,7 @@ public sealed class DailyBookRepository(DbConnectionFactory connections, IClock 
             new { from, to }).Where(row => Local(row.CancelledAt) == date))
         {
             var mode = ModeOf(row.Mode);
+            Take(mode, Money.Zero, new Money(-row.Paise));
             lines.Add((
                 new BookEntry(BookSource.Expense, row.Id, row.Number, row.Category, mode, new Money(row.Paise), true, mode == PaymentMode.Cash, true, "Cancelled"),
                 mode == PaymentMode.Cash ? CashKind.ExpenseCancelled : null));

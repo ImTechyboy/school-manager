@@ -124,6 +124,9 @@ public sealed class BookDrawer : Grid
 
     private PaymentMode Mode => (_mode.SelectedItem as Pick<PaymentMode>)?.Value ?? PaymentMode.Cash;
 
+    /// <summary>Closes the drawer as the user would. False when they chose to keep editing.</summary>
+    public bool RequestClose() => !_busy && _side.RequestClose();
+
     public async Task OpenExpenseAsync()
     {
         if (_busy || !_side.RequestClose())
