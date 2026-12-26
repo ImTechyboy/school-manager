@@ -46,14 +46,13 @@ public static partial class StaffRules
 
     public static Permission ViewPermission => new(Area.StaffDetails, Verb.View);
 
-    /// <summary>Bank, PAN, UAN and ESI: only roles that may see salaries (ARCHITECTURE.md section 8).</summary>
+    /// <summary>Bank, PAN, UAN and ESI: see <see cref="RolePermissions.SeesStaffBank"/>. They also need to view staff.</summary>
     public static bool SeesBank(CurrentUser user) =>
-        RolePermissions.For(user.Role, ViewPermission) == Grant.Yes
-        && RolePermissions.For(user.Role, new Permission(Area.Salaries, Verb.View)) == Grant.Yes;
+        RolePermissions.For(user.Role, ViewPermission) == Grant.Yes && RolePermissions.SeesStaffBank(user.Role);
 
-    /// <summary>They also need the right to change staff details, so that is the principal.</summary>
     public static bool MayEditBank(CurrentUser user) =>
-        SeesBank(user) && RolePermissions.For(user.Role, new Permission(Area.StaffDetails, Verb.Edit)) == Grant.Yes;
+        RolePermissions.For(user.Role, new Permission(Area.StaffDetails, Verb.Edit)) == Grant.Yes
+        && RolePermissions.ChangesStaffBank(user.Role);
 
     internal static Result<T> Refuse<T>(AppErrorKind kind, string message) =>
         Result.Failure<T>(new AppError(kind, message));
@@ -422,9 +421,9 @@ public sealed class MarkStaffLeftAction(IUnitOfWorkFactory data, IClock clock) :
         var mayManage = RolePermissions.For(user.Role, new Permission(Area.Users, Verb.Edit)) != Grant.No
             && UserRules.MayManage(user, new Permission(Area.Users, Verb.Edit), login.Role);
 
-        return !mayManage ? new AppError(AppErrorKind.Permission, "You are not allowed to switch off this login.")
+        return UserRules.IsLastPrincipal(unit, login) ? new AppError(AppErrorKind.Rule, UserRules.LastPrincipal)
+            : !mayManage ? new AppError(AppErrorKind.Permission, "You are not allowed to switch off this login.")
             : login.Id == user.Id ? new AppError(AppErrorKind.Rule, UserRules.NotYourself)
-            : UserRules.IsLastPrincipal(unit, login) ? new AppError(AppErrorKind.Rule, UserRules.LastPrincipal)
             : null;
     }
 }
@@ -534,6 +533,12 @@ public sealed class LinkStaffLoginAction(IUnitOfWorkFactory data, IClock clock) 
             if (target is { StaffId: not null } && target.StaffId != staffId)
             {
                 return StaffRules.Refuse<bool>(AppErrorKind.Rule, StaffRules.LoginUsed);
+            }
+
+            // The last principal's login must stay with a staff member who can be told apart from nobody.
+            if (current is not null && UserRules.IsLastPrincipal(unit, current))
+            {
+                return StaffRules.Refuse<bool>(AppErrorKind.Rule, UserRules.LastPrincipal);
             }
 
             foreach (var row in new[] { current, target }.OfType<UserRow>())

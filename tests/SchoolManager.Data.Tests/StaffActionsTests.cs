@@ -215,6 +215,39 @@ public sealed class StaffActionsTests : IDisposable
         Assert.Equal(StaffRules.HasLeft, (await Leave("principal", id, false)).Error!.Message);
     }
 
+    // TEST-135: the same table for every role, from RolePermissions.
+    [Theory]
+    [InlineData(Role.Principal, true, true)]
+    [InlineData(Role.Admin, false, false)]
+    [InlineData(Role.Accountant, true, false)]
+    [InlineData(Role.AdmissionClerk, false, false)]
+    [InlineData(Role.Receptionist, false, false)]
+    [InlineData(Role.Teacher, false, false)]
+    [InlineData(Role.System, false, false)]
+    public void Bank_rights_are_the_same_for_each_role(Role role, bool sees, bool changes)
+    {
+        var user = new CurrentUser(99, "Somebody", role);
+
+        Assert.Equal(sees, StaffRules.SeesBank(user));
+        Assert.Equal(changes, StaffRules.MayEditBank(user));
+    }
+
+    [Fact]
+    public async Task The_last_principals_login_cannot_be_switched_off_or_unlinked()
+    {
+        var id = await Added();
+        var principal = Who("principal");
+        _school.Execute($"UPDATE app_user SET staff_id = {id} WHERE id = {principal.Id};");
+
+        var left = await Leave("principal", id, switchOff: true);
+        var unlinked = await new LinkStaffLoginAction(_school.Data, _school.Clock).RunAsync(principal, id, null);
+
+        Assert.Equal(UserRules.LastPrincipal, left.Error!.Message);
+        Assert.Equal(UserRules.LastPrincipal, unlinked.Error!.Message);
+        Assert.Null(Row(id).LeftOn);
+        Assert.Equal(principal.Id, Row(id).UserId);
+    }
+
     [Fact]
     public async Task The_only_principal_cannot_switch_off_their_own_login_by_leaving()
     {
@@ -224,7 +257,7 @@ public sealed class StaffActionsTests : IDisposable
 
         var refused = await Leave("principal", id, switchOff: true);
 
-        Assert.Equal(UserRules.NotYourself, refused.Error!.Message);
+        Assert.Equal(UserRules.LastPrincipal, refused.Error!.Message);
         Assert.Null(Row(id).LeftOn);
     }
 
