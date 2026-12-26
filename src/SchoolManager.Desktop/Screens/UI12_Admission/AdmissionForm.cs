@@ -196,14 +196,15 @@ public sealed class AdmissionForm : StudentForm
                 ? $"Not in this list, because they have no section yet: {string.Join(", ", shown.ClassesWithoutSection)}. The principal or an admin adds sections in Settings."
                 : string.Empty;
         _noSection.Visibility = _noSection.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ShowFeesStart(shown.FeesStartLater);
+        ShowFeesStart(shown.FeesStartLater, shown.FeesStartIsYear);
     }
 
     /// <summary>Why the fees begin later than the admission (DEC-101), or nothing.</summary>
-    internal void ShowFeesStart(DateOnly? month)
+    internal void ShowFeesStart(DateOnly? month, bool isYear = false)
     {
+        var why = isYear ? "the start of this school year" : "the month this school began using the program";
         _feesStart.Text = month is { } start
-            ? $"Fees start from {start.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}, the month this school began using the program. Anything owed before that is entered as previous dues."
+            ? $"Fees start from {start.ToString("MMMM yyyy", CultureInfo.InvariantCulture)}, {why}. Anything owed before that is entered as previous dues."
             : string.Empty;
         _feesStart.Visibility = month is null ? Visibility.Collapsed : Visibility.Visible;
     }

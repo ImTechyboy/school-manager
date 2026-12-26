@@ -241,6 +241,8 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
 
         if (plan.ClassSectionId is null)
         {
+            // Gone at once, also when nothing more is read below (BUG-235).
+            form.ShowFeesStart(null);
             form.ShowFees(FormParts.Text("Choose a class and section to see the year's fees."));
 
             if (_numberShown)

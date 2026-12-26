@@ -127,10 +127,14 @@ public sealed record AdmissionPreview(
     string AdmissionNo, IReadOnlyList<PlannedCharge> Fees, bool HasFeePlan, IReadOnlyList<string> ClassesWithoutSection)
 {
     /// <summary>
-    /// The month the school began using the app, only if the admission month is before it: no fees are made
-    /// for the months between (DEC-101).
+    /// The month the fees really start, only if a section is chosen and the admission month is before it: no
+    /// fees are made for the months between (DEC-101). It is the later of the month the school began using
+    /// the app and the first month of the current school year (DEC-108).
     /// </summary>
     public DateOnly? FeesStartLater { get; init; }
+
+    /// <summary>True if the school year decides that month, and not the month the school began.</summary>
+    public bool FeesStartIsYear { get; init; }
 }
 
 public interface IStudentStore

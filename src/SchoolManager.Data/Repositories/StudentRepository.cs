@@ -50,6 +50,19 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
         });
     }
 
+    // Fees are made only for the current school year, so in a later year it decides the month (DEC-108).
+    private static (DateOnly? Month, bool IsYear) FeesFrom(UnitOfWork unit)
+    {
+        if (unit.Settings.Get(Settings.FeesStartDate) is not { } start)
+        {
+            return (null, false);
+        }
+
+        var year = Day(Query<string>(unit, "SELECT start_date FROM academic_year WHERE is_current = 1;").Single());
+        var first = new DateOnly(year.Year, year.Month, 1);
+        return first > start ? (first, true) : (start, false);
+    }
+
     public Result<AdmissionPreview> Preview(AdmissionPlan plan, CurrentUser user)
     {
         ArgumentNullException.ThrowIfNull(plan);
@@ -71,12 +84,9 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                 .ToList();
 
             var day = plan.AdmissionDate ?? clock.Today;
-            var startLater = unit.Settings.Get(Settings.FeesStartDate) is { } start && day < start ? start : (DateOnly?)null;
-
             if (plan.ClassSectionId is not { } section)
             {
-                return Result.Success(
-                    new AdmissionPreview(NextAdmissionNo(unit), [], false, without) { FeesStartLater = startLater });
+                return Result.Success(new AdmissionPreview(NextAdmissionNo(unit), [], false, without));
             }
 
             var admitted = Admit(
@@ -112,8 +122,12 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                 """,
                 new { section }) > 0;
 
-            return Result.Success(
-                new AdmissionPreview(admitted.Value.AdmissionNo!, fees, hasPlan, without) { FeesStartLater = startLater });
+            var (from, isYear) = FeesFrom(unit);
+            return Result.Success(new AdmissionPreview(admitted.Value.AdmissionNo!, fees, hasPlan, without)
+            {
+                FeesStartLater = day < from ? from : null,
+                FeesStartIsYear = isYear && day < from,
+            });
         });
     }
 
