@@ -31,7 +31,7 @@ public sealed record ChequeList(IReadOnlyList<ChequeRow> Rows, bool Any);
 
 /// <summary>One saved line of the receipt, which is unpaid again after a bounce.</summary>
 /// <param name="DueOn">Its first due date, which stays.</param>
-/// <param name="EndsWithLeaving">The student left before this fee was due, so it is cancelled instead (DEC-81).</param>
+/// <param name="EndsWithLeaving">The student left before this fee was due, so it is not owed, and neither is its late fine (DEC-81).</param>
 public sealed record ReopenedFee(string Fee, string Period, DateOnly DueOn, Money Amount, bool IsFine, bool EndsWithLeaving);
 
 /// <summary>One cheque for the drawer.</summary>

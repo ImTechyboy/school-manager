@@ -15,6 +15,9 @@ public interface IReceiptPaper
 {
     /// <summary>Slow, so it is not called on the screen's thread. A printer problem is in the answer.</summary>
     TestPrint Print(ReceiptPrint receipt, ReceiptLayout layout, string printer);
+
+    /// <summary>The same for a refund voucher.</summary>
+    TestPrint PrintRefund(RefundPrint refund, ReceiptLayout layout, string printer);
 }
 
 /// <summary>Prints a saved receipt on this PC's printer (step 7 of RULE-27).</summary>
@@ -29,7 +32,14 @@ public sealed class PrintReceiptAction(IReceiptStore store, IPcSettings pc, IRec
     {
         ArgumentNullException.ThrowIfNull(saved);
 
-        return FeeSetupAccess.IfAllowedAsync(user, Permission, () =>
+        return PrintAsync(
+            user, store, pc, saved.School,
+            (logo, here) => paper.Print(new ReceiptPrint(saved, logo, duplicate, status), here.Layout, here.Printer!));
+    }
+
+    internal static Task<Result<TestPrint>> PrintAsync(
+        CurrentUser user, IReceiptStore store, IPcSettings pc, SchoolSnapshot school, Func<byte[]?, PcSettings, TestPrint> print) =>
+        FeeSetupAccess.IfAllowedAsync(user, Permission, () =>
         {
             var here = pc.Read();
 
@@ -39,9 +49,8 @@ public sealed class PrintReceiptAction(IReceiptStore store, IPcSettings pc, IRec
             }
 
             // A logo that cannot be read never stops a receipt.
-            var logo = saved.School.LogoId is { } id && store.Logo(id) is { IsSuccess: true, Value: var picture } ? picture : null;
+            var logo = school.LogoId is { } id && store.Logo(id) is { IsSuccess: true, Value: var picture } ? picture : null;
 
-            return Result.Success(paper.Print(new ReceiptPrint(saved, logo, duplicate, status), here.Layout, here.Printer));
+            return Result.Success(print(logo, here));
         });
-    }
 }

@@ -256,6 +256,52 @@ public sealed class ChequeTests : FeeTests
         Assert.DoesNotContain((await Read(Head, cheque.Id)).Fees, fee => fee.EndsWithLeaving);
     }
 
+    // BUG-132: a late fine of a fee that is not owed is not owed either, and the words say so.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_words_leave_out_the_fine_of_a_fee_after_leaving(bool bounces)
+    {
+        var student = await Student(("Tuition", 1000));
+        _pc.Execute("UPDATE app_setting SET value = 'DAILY' WHERE key = 'fees.fine_type';");
+        _pc.Execute("UPDATE app_setting SET value = '1000' WHERE key = 'fees.fine_amount_paise';");
+        _pc.Execute("UPDATE app_setting SET value = '5' WHERE key = 'fees.fine_grace_days';");
+        On("2026-05-20");
+        var saved = await Collect(student, 2400);
+        var leaving = await new MarkLeftAction(_students, _clock).RunAsync(
+            Principal, new Leaving(student, Version(student), Date("2026-04-20"), "Moved"));
+        Assert.True(leaving.IsSuccess, leaving.Error?.Message);
+
+        var details = (await new ReadReceiptAction(_receipts).RunAsync(Head, saved.Id)).Value;
+        var again = (await Read(Head, saved.Id)).Fees.Where(fee => !fee.EndsWithLeaving).Sum(fee => fee.Amount.Paise);
+        Assert.Equal((Rupees(1050), 135000), (details.AfterLeaving, again));
+        Assert.True(bounces
+            ? (await Bounce(Accountant, saved.Id)).IsSuccess
+            : (await new CancelReceiptAction(_receipts).RunAsync(Head, saved.Id, "Mistake")).IsSuccess);
+
+        // The same as the page of unpaid fees.
+        var unpaid = await new ReadUnpaidFeesAction(_students).RunAsync(Accountant);
+        Assert.Equal(again, unpaid.Value.Rows.Where(row => row.Id == student).Sum(row => row.Total.Paise));
+    }
+
+    // BUG-134: the leaving rule goes by the date the school planned, not by one moved for this student.
+    [Fact]
+    public async Task A_fee_due_before_leaving_is_owed_after_a_bounce_although_its_date_was_moved()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        var cheque = await Collect(student, 1000);
+        _pc.Execute($"UPDATE charge SET due_date = '2026-04-25' WHERE student_id = {student} AND due_date = '2026-04-10';");
+        On("2026-04-20");
+        var leaving = await new MarkLeftAction(_students, _clock).RunAsync(
+            Principal, new Leaving(student, Version(student), _clock.Today, "Moved"));
+        Assert.True(leaving.IsSuccess, leaving.Error?.Message);
+
+        Assert.True((await Bounce(Accountant, cheque.Id)).IsSuccess);
+
+        Assert.Equal(["2026-04-25 PLAN 100000"], Live(student));
+    }
+
     [Fact]
     public async Task The_list_starts_with_the_cheque_that_waits_longest()
     {

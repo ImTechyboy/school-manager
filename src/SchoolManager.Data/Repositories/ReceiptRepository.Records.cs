@@ -85,7 +85,7 @@ public sealed partial class ReceiptRepository : IReceiptRecords
 
             return Result.Success(new ReceiptDetails(
                 Row(record), ReceiptSnapshot.Read(print), Events(unit, receiptId), Refusal(unit, record, user),
-                AfterLeaving(unit, receiptId)));
+                AfterLeaving(unit, receiptId), RefundRefusal(record, user), Refunds(unit, receiptId)));
         });
     }
 
@@ -139,14 +139,11 @@ public sealed partial class ReceiptRepository : IReceiptRecords
     private static Money AfterLeaving(UnitOfWork unit, long receiptId) => new(Query<long>(
         unit,
         "SELECT ifnull(sum(amount_paise), 0) FROM receipt_line WHERE receipt_id = @receiptId AND charge_id IN @ending;",
-        new { receiptId, ending = ChargeRepository.AfterLeaving(unit, receiptId) }).Single());
+        new { receiptId, ending = ChargeRepository.NotOwedAfter(unit, receiptId) }).Single());
 
     private string? Refusal(UnitOfWork unit, RecordRow record, CurrentUser user)
     {
-        var closed = Query<long>(
-            unit,
-            "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date = @Date AND reopened_at IS NULL);",
-            new { record.Date }).Single() == 1;
+        var closed = IsDayClosed(unit, Date(record.Date));
 
         return CancelReceiptAction.Refusal(
             user,

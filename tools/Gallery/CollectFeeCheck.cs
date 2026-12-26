@@ -1171,6 +1171,8 @@ internal static partial class StudentsCheck
 
         public List<ReceiptPrint> Prints { get; } = [];
 
+        public List<RefundPrint> Vouchers { get; } = [];
+
         public List<Exception> Logged { get; } = [];
 
         public string? ReadProblem { get; init; }
@@ -1239,6 +1241,12 @@ internal static partial class StudentsCheck
         public TestPrint Print(ReceiptPrint receipt, ReceiptLayout layout, string printer)
         {
             Prints.Add(receipt);
+            return PrintFails ? throw new InvalidOperationException("The printing broke") : new(PrintProblem is null, PrintProblem ?? "Sent.");
+        }
+
+        public TestPrint PrintRefund(RefundPrint refund, ReceiptLayout layout, string printer)
+        {
+            Vouchers.Add(refund);
             return PrintFails ? throw new InvalidOperationException("The printing broke") : new(PrintProblem is null, PrintProblem ?? "Sent.");
         }
 
