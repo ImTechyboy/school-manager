@@ -18,6 +18,7 @@ public sealed class ListExport
     private readonly Drawer _other;
     private readonly Func<Task<Result<ReportTable>>> _make;
     private readonly MessageBar _message = new() { Name = "ListMessage", Margin = new Thickness(0, 0, 0, 8) };
+    private UIElement? _filters;
     private bool _busy;
 
     /// <param name="other">The page's own drawer, which is closed first.</param>
@@ -33,7 +34,11 @@ public sealed class ListExport
         Drawer.Said += (_, news) => Tell(news.IsGood, news.Text);
 
         // The button that opened it was off meanwhile, so it does not have the keyboard any more.
-        Drawer.Closed += (_, _) => list.PrintButton?.Focus();
+        Drawer.Closed += (_, _) =>
+        {
+            KeepFilters(false);
+            list.PrintButton?.Focus();
+        };
         list.CanExport = true;
         list.ExcelClicked += async (_, _) => await RunAsync(Drawer.SaveExcelAsync, () => list.ExcelButton);
         list.PrintClicked += async (_, _) => await RunAsync(Drawer.AskPrinterAsync, () => list.PrintButton);
@@ -48,6 +53,7 @@ public sealed class ListExport
     /// <summary>The filters, with the place for news above them.</summary>
     public StackPanel Under(UIElement filters)
     {
+        _filters = filters;
         var top = new StackPanel();
         top.Children.Add(_message);
         top.Children.Add(filters);
@@ -64,6 +70,8 @@ public sealed class ListExport
         _message.Text = string.Empty;
         _busy = true;
         _list.IsExportOn = false;
+        // The drawer prints the rows it was opened with, so the filters stay as they are while it is open.
+        KeepFilters(true);
 
         try
         {
@@ -82,11 +90,20 @@ public sealed class ListExport
         {
             _busy = false;
             _list.IsExportOn = true;
+            KeepFilters(Drawer.IsOpen);
         }
 
         if (!Drawer.IsOpen)
         {
             pressed()?.Focus();
+        }
+    }
+
+    private void KeepFilters(bool still)
+    {
+        if (_filters is not null)
+        {
+            _filters.IsEnabled = !still;
         }
     }
 

@@ -304,6 +304,12 @@ internal static partial class StudentsCheck
             yield return "Ctrl+P does not offer the A4 printer";
         }
 
+        // BUG-150: what is printed is what the choices say.
+        if (Named<ComboBox>(view, "Period").IsEnabled)
+        {
+            yield return "The period can be changed while the Print drawer is open";
+        }
+
         window.Shortcut(Key.P, ModifierKeys.Control);
         Ready();
 
@@ -320,6 +326,11 @@ internal static partial class StudentsCheck
             || !IsOn(window, Named<Button>(view, "PART_Print")))
         {
             yield return "A report that printed does not close the drawer, say so and give the keyboard back";
+        }
+
+        if (!Named<ComboBox>(view, "Period").IsEnabled)
+        {
+            yield return "The period stays off after the Print drawer has closed";
         }
 
         // Closed without choosing a place.
@@ -457,6 +468,12 @@ internal static partial class StudentsCheck
             yield return $"students-print: {problem}";
         }
 
+        // BUG-150 on a list: what is printed is what the filters say.
+        if (Named<TextBox>(page, "NameBox").IsEnabled)
+        {
+            yield return "The students' filters can be changed while the Print drawer is open";
+        }
+
         ShellCheck.Click(page.PrintButton!);
         Until(() => page.List.Export.IsReady);
         Settle(window);
@@ -465,6 +482,11 @@ internal static partial class StudentsCheck
             || !SettingsCheck.Words(page).Contains("Sent to the printer: Students."))
         {
             yield return "Ctrl+P and Print do not print the students";
+        }
+
+        if (!Named<TextBox>(page, "NameBox").IsEnabled)
+        {
+            yield return "The students' filters stay off after the Print drawer has closed";
         }
 
         window.Close();
@@ -510,10 +532,16 @@ internal static partial class StudentsCheck
             yield return "Ctrl+P on the receipts does not ask for the printer";
         }
 
+        if (Named<TextBox>(view, "NumberOrName").IsEnabled)
+        {
+            yield return "The receipts' filters can be changed while the Print drawer is open";
+        }
+
         Named<Drawer>(view.Export.Drawer, "ExportSide").RequestClose();
         Settle(window);
 
-        if (view.Export.Drawer.IsOpen || !IsOn(window, Named<Button>(view, "PART_Print")))
+        if (view.Export.Drawer.IsOpen || !Named<TextBox>(view, "NumberOrName").IsEnabled
+            || !IsOn(window, Named<Button>(view, "PART_Print")))
         {
             yield return "Closing the print drawer does not give the keyboard back";
         }

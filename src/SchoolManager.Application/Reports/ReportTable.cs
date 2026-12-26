@@ -63,6 +63,12 @@ public sealed record ReportTable(
 
         var cells = Rows.Where(row => row.Counts).Select(row => row.Cells[at]).Where(cell => cell is not null).ToList();
 
+        // A column with nothing in any row has no total: a "0" would not say whether it means money.
+        if (Rows.All(row => row.Cells[at] is null))
+        {
+            return null;
+        }
+
         // A column holds either money or whole numbers. The rows that do not count still tell which.
         return Rows.Any(row => row.Cells[at] is Money)
             ? cells.Aggregate(Money.Zero, (sum, cell) => sum + (Money)cell!)
