@@ -65,9 +65,14 @@ public partial class ShellWindow : Window
         InitializeComponent();
 
         Bar.UserName.Text = services.User.Name;
-        Bar.MenuButton.Click += (_, _) => PressMenu();
+        Bar.MenuButton.Click += (_, _) =>
+        {
+            CloseSearch();
+            PressMenu();
+        };
         Bar.AboutButton.Click += (_, _) =>
         {
+            CloseSearch();
             CloseMenu();
             Go(PageId.About);
         };

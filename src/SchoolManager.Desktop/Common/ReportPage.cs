@@ -19,6 +19,9 @@ public sealed class ReportPage : Control
     public static readonly DependencyProperty CanExportProperty = DependencyProperty.Register(
         nameof(CanExport), typeof(bool), typeof(ReportPage), new PropertyMetadata(false));
 
+    public static readonly DependencyProperty IsExportOnProperty = DependencyProperty.Register(
+        nameof(IsExportOn), typeof(bool), typeof(ReportPage), new PropertyMetadata(true));
+
     public event EventHandler? PrintClicked;
 
     public event EventHandler? PdfClicked;
@@ -43,6 +46,19 @@ public sealed class ReportPage : Control
         get => (bool)GetValue(CanExportProperty);
         set => SetValue(CanExportProperty, value);
     }
+
+    /// <summary>False while there is no report to export, or one is being exported.</summary>
+    public bool IsExportOn
+    {
+        get => (bool)GetValue(IsExportOnProperty);
+        set => SetValue(IsExportOnProperty, value);
+    }
+
+    public Button? PrintButton => GetTemplateChild("PART_Print") as Button;
+
+    public Button? PdfButton => GetTemplateChild("PART_Pdf") as Button;
+
+    public Button? ExcelButton => GetTemplateChild("PART_Excel") as Button;
 
     public override void OnApplyTemplate()
     {

@@ -33,6 +33,8 @@ public sealed class ListPage : Control
     public static readonly DependencyProperty ActionsProperty = Register<object?>(nameof(Actions), null);
     public static readonly DependencyProperty CanExportProperty = Register(nameof(CanExport), false);
 
+    public static readonly DependencyProperty IsExportOnProperty = Register(nameof(IsExportOn), true);
+
     public static readonly DependencyProperty StateProperty = DependencyProperty.Register(
         nameof(State), typeof(ListState), typeof(ListPage),
         new PropertyMetadata(ListState.Rows, (sender, _) => ((ListPage)sender).Wait()));
@@ -114,6 +116,17 @@ public sealed class ListPage : Control
         get => (bool)GetValue(CanExportProperty);
         set => SetValue(CanExportProperty, value);
     }
+
+    /// <summary>False while the list is being printed or saved.</summary>
+    public bool IsExportOn
+    {
+        get => (bool)GetValue(IsExportOnProperty);
+        set => SetValue(IsExportOnProperty, value);
+    }
+
+    public Button? PrintButton => GetTemplateChild("PART_Print") as Button;
+
+    public Button? ExcelButton => GetTemplateChild("PART_Excel") as Button;
 
     /// <summary>Loading has taken long enough to say so.</summary>
     public bool IsWaiting => (bool)GetValue(IsWaitingProperty);

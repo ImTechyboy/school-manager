@@ -22,7 +22,11 @@ public sealed record StudentParts(
     IImportStore Imports,
     IStudentSheets Sheets,
     ISiblingStore Siblings,
-    IClock Clock);
+    IClock Clock)
+{
+    /// <summary>For Excel and Print of the list.</summary>
+    public ReportParts? Reports { get; init; }
+}
 
 /// <summary>What the last step of setup can open on the Students page (UI-03).</summary>
 public enum StudentsPart
@@ -75,6 +79,8 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
     };
 
     public Button? NewButton => Content == List ? List.AdmitButton : null;
+
+    public Button? PrintButton => Content == List ? List.PrintButton : null;
 
     public event EventHandler? MainButtonChanged;
 

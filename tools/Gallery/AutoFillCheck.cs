@@ -173,9 +173,21 @@ internal static class AutoFillCheck
         window.UpdateLayout();
         Named<TextBox>(form, "Others").Text = "15";
 
-        foreach (var problem in KeyboardStays(window, form, "Auto-fill", () => Boxes(form)[1], box => box.Text = "20"))
+        // Many times over (DEC-89): whether Windows moves the keyboard before or after the save ends is
+        // chance, and only one of the two showed the fault. About one save in five did.
+        for (var turn = 0; turn < 30; turn++)
         {
-            yield return problem;
+            var lost = KeyboardStays(window, form, "Auto-fill", () => Boxes(form)[1], box => box.Text = "20").ToList();
+
+            foreach (var problem in lost)
+            {
+                yield return problem;
+            }
+
+            if (lost.Count > 0)
+            {
+                break;
+            }
         }
 
         // BUG-106: a percentage above 100 does not matter in Modes A and B, on the screen or in the save.
