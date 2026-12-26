@@ -214,6 +214,7 @@ internal static class StaffCheck
         var user = new CurrentUser(role == Role.Principal ? 2 : role == Role.Admin ? 3 : 4, "Test user", role);
         var page = new StaffPage(office, office, user);
         var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Staff ? page : null);
+        window.AskToLeave = () => true;
         window.Go(PageId.Staff);
         Until(() => page.List.State is ListState.Rows or ListState.Empty or ListState.Error);
         Settle(window);
