@@ -33,6 +33,7 @@ public static partial class StaffRules
     public const string LeftBeforeJoining = "The leaving date is before the day they joined.";
     public const string HasLeft = "This staff member has already left.";
     public const string HasNotLeft = "This staff member has not left.";
+    public const string LeftOnlyBank = "A staff member who has left can only have their bank and tax numbers corrected.";
     public const string JoinedAfterLeaving = "The day they joined is after the day they left.";
     public const string BackBeforeLeaving = "They cannot rejoin before the day they left.";
     public const string NotFound = "This staff member was not found.";
@@ -352,6 +353,12 @@ public sealed class EditStaffAction(IUnitOfWorkFactory data, IClock clock) : IAc
             if (old.LeftOn is { } left && clean.JoinedOn > left)
             {
                 return StaffRules.Wrong<bool>(StaffRules.JoinedAfterLeaving);
+            }
+
+            // The final salary needs the right bank numbers, so those can still be corrected. Nothing else can.
+            if (old.HasLeft && clean != old.Details)
+            {
+                return StaffRules.Refuse<bool>(AppErrorKind.Rule, StaffRules.LeftOnlyBank);
             }
 
             var linkChanged = login is not null && login.UserId != old.UserId;
