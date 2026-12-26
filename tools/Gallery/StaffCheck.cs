@@ -1,0 +1,358 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI37_Staff;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>The checks of TASK-052: UI-37, Staff, on made-up staff. Writes 4 pictures.</summary>
+internal static class StaffCheck
+{
+    public static IEnumerable<string> Run(ThemeService themes, string folder)
+    {
+        var problems = new List<string>();
+
+        foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+        {
+            problems.AddRange(Look(themes, theme, folder));
+        }
+
+        problems.AddRange(Empty(themes));
+        problems.AddRange(WithLogin(themes));
+        problems.AddRange(BankReadFails(themes));
+        problems.AddRange(LeaveAsks(themes));
+        problems.AddRange(Hidden(themes));
+        themes.Apply(AppTheme.Light);
+        return problems;
+    }
+
+    // The list, and the drawer of one staff member beside it, with nothing cut off.
+    private static IEnumerable<string> Look(ThemeService themes, AppTheme theme, string folder)
+    {
+        var (window, page, _) = Open(themes, new Office(), Role.Principal, 1366, 720, theme == AppTheme.Dark);
+        var name = $"staff-{theme}";
+        var words = Words(page);
+
+        foreach (var word in new[] { "Sunita Verma", "S0001", "Teacher", "Rakesh Kumar", "Working", "Left" })
+        {
+            if (!words.Contains(word))
+            {
+                yield return $"{name}: the list does not show {word}";
+            }
+        }
+
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+        if (scroll.ScrollableHeight > 0.5)
+        {
+            yield return $"{name}: the page scrolls by {scroll.ScrollableHeight:0}";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-list.png"));
+        OpenRow(page, "Sunita Verma");
+        var bottom = page.SaveButton.TranslatePoint(new Point(page.SaveButton.ActualWidth, page.SaveButton.ActualHeight), scroll);
+
+        if (bottom.Y > scroll.ActualHeight || bottom.X > scroll.ActualWidth)
+        {
+            yield return $"{name}: the drawer's Save is out of view";
+        }
+
+        if (!Words(page).Contains("Bank") || page.Fields["account"].Content is not TextBox { Text: "123456789012" })
+        {
+            yield return $"{name}: the principal does not see the bank numbers";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-drawer.png"));
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"{name}: {problem}";
+        }
+
+        window.Close();
+    }
+
+    // Nothing typed: every message, and the cursor in the first box.
+    private static IEnumerable<string> Empty(ThemeService themes)
+    {
+        var (window, page, _) = Open(themes, new Office(), Role.Principal);
+        ShellCheck.Click(page.NewButton!);
+        Until(() => page.Side.IsOpen);
+        Settle(window);
+        ShellCheck.Click(page.SaveButton);
+        Until(() => page.Fields["name"].ShownError.Length > 0 || page.Problem.Text.Length > 0);
+        Settle(window);
+
+        if (page.Fields["name"].ShownError != StaffRules.NoName || FocusManager.GetFocusedElement(window) != page.NameBox)
+        {
+            yield return "Saving an empty staff member does not show what is missing and put the cursor in the name";
+        }
+
+        window.Close();
+    }
+
+    // BUG-245: the staff member and the login are saved together, once, with one number.
+    private static IEnumerable<string> WithLogin(ThemeService themes)
+    {
+        var office = new Office();
+        var (window, page, _) = Open(themes, office, Role.Admin);
+        ShellCheck.Click(page.NewButton!);
+        Until(() => page.Side.IsOpen);
+        page.NameBox.Text = "Meena Joshi";
+        page.JobBox.Text = "Clerk";
+        var logins = page.LoginBox.Items.Cast<object>().Select(item => item.ToString()!).ToList();
+
+        if (logins.Any(login => login.Contains("principal", StringComparison.Ordinal)))
+        {
+            yield return "An admin is offered the principal's login";
+        }
+
+        page.LoginBox.SelectedItem = page.LoginBox.Items.Cast<object>().First(item => item.ToString()!.Contains("Ravi", StringComparison.Ordinal));
+        ShellCheck.Click(page.SaveButton);
+        Until(() => !page.Side.IsOpen);
+        Settle(window);
+
+        if (office.Staff.Count != 3 || office.Issued != 1 || office.Users.List().Single(user => user.Username == "ravi").StaffId != 3)
+        {
+            yield return $"Add with a login saved {office.Staff.Count - 2} staff members, used {office.Issued} numbers and did not link the login";
+        }
+
+        window.Close();
+    }
+
+    // BUG-249: if the bank numbers cannot be read, the drawer does not open, so a save cannot erase them.
+    private static IEnumerable<string> BankReadFails(ThemeService themes)
+    {
+        var office = new Office();
+        var (window, page, _) = Open(themes, office, Role.Principal);
+        office.FailNext = true;
+        OpenRow(page, "Sunita Verma", waitForDrawer: false);
+        Until(() => page.PageProblem.Text.Length > 0);
+
+        if (page.Side.IsOpen)
+        {
+            yield return "The drawer opens although the bank numbers could not be read";
+        }
+
+        window.Close();
+    }
+
+    // BUG-253: Mark as left asks first when something typed is not saved.
+    private static IEnumerable<string> LeaveAsks(ThemeService themes)
+    {
+        var office = new Office();
+        var (window, page, _) = Open(themes, office, Role.Principal);
+        OpenRow(page, "Sunita Verma");
+        page.PhoneBox.Text = "9812345678";
+        var asked = 0;
+        page.Side.AskToLeave = _ =>
+        {
+            asked++;
+            return false;
+        };
+        page.Ask = (_, _, _, _) => true;
+        ShellCheck.Click(page.LeaveButton);
+        Settle(window);
+        ShellCheck.Click(page.ConfirmLeaveButton);
+        Settle(window);
+
+        if (asked != 1 || !page.Side.IsOpen || office.Staff[0].LeftOn is not null)
+        {
+            yield return "Mark as left does not ask before throwing away what was typed";
+        }
+
+        window.Close();
+    }
+
+    // BUG-251: an accountant sees staff, but no logins and no Add staff.
+    private static IEnumerable<string> Hidden(ThemeService themes)
+    {
+        var (window, page, _) = Open(themes, new Office(), Role.Accountant);
+
+        if (page.NewButton!.IsEnabled)
+        {
+            yield return "The accountant can press Add staff";
+        }
+
+        OpenRow(page, "Sunita Verma");
+
+        if (page.SaveButton.IsVisible || !Words(page).Contains("Bank"))
+        {
+            yield return "The accountant does not see the bank numbers read-only";
+        }
+
+        window.Close();
+    }
+
+    private static (ShellWindow Window, StaffPage Page, Office Office) Open(
+        ThemeService themes, Office office, Role role, int width = 1366, int height = 720, bool dark = false)
+    {
+        var user = new CurrentUser(role == Role.Principal ? 2 : role == Role.Admin ? 3 : 4, "Test user", role);
+        var page = new StaffPage(office, office, user);
+        var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Staff ? page : null);
+        window.Go(PageId.Staff);
+        Until(() => page.NewButton!.IsEnabled || page.List.State is ListState.Rows or ListState.Empty or ListState.Error);
+        Settle(window);
+        return (window, page, office);
+    }
+
+    private static void OpenRow(StaffPage page, string name, bool waitForDrawer = true)
+    {
+        var table = page.StaffTable!;
+        var line = table.Items.Cast<StaffLine>().Single(row => row.Name == name);
+        table.SelectedItem = line;
+        table.UpdateLayout();
+        var row = (DataGridRow)table.ItemContainerGenerator.ContainerFromItem(line);
+        row.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row)!, 0, Key.Enter)
+        {
+            RoutedEvent = Keyboard.PreviewKeyDownEvent,
+        });
+
+        if (waitForDrawer)
+        {
+            Until(() => page.Side.IsOpen);
+        }
+        else
+        {
+            Thread.Sleep(200);
+        }
+
+        Settle(Window.GetWindow(page)!);
+    }
+
+    private static void Settle(Window window)
+    {
+        ShellCheck.Pump();
+        window.UpdateLayout();
+        ShellCheck.Pump();
+    }
+
+    private static void Until(
+        Func<bool> done, [System.Runtime.CompilerServices.CallerArgumentExpression(nameof(done))] string what = "",
+        [System.Runtime.CompilerServices.CallerFilePath] string file = "", [System.Runtime.CompilerServices.CallerLineNumber] int line = 0) =>
+        SettingsCheck.Until(done, what, file, line);
+
+    private static List<string> Words(FrameworkElement root) =>
+        GalleryCheck.Elements(root).OfType<TextBlock>().Select(text => text.Text).ToList();
+
+    /// <summary>The staff and their logins in memory, with a real transaction in miniature: nothing stays unless it is committed.</summary>
+    internal sealed class Office : IUnitOfWorkFactory, IUnitOfWork, IStaff, IHistory, IClock, INumberSeries
+    {
+        private readonly UsersCheck.People _people = new();
+        private List<StaffRow> _staff =
+        [
+            new(1, "S0001", new StaffDetails("Sunita Verma", null, "Teacher", "9876543210", "Main road", new DateOnly(1990, 4, 2), new DateOnly(2020, 4, 1)),
+                null, 1, null, null, null, false),
+            new(2, "S0002", new StaffDetails("Rakesh Kumar", null, "Driver", null, null, null, new DateOnly(2018, 6, 1)),
+                new DateOnly(2026, 11, 30), 1, null, null, null, false),
+        ];
+
+        private bool _committed;
+
+        public IReadOnlyList<StaffRow> Staff => _staff;
+
+        public bool Busy { get; private set; }
+
+        public bool FailNext { get; set; }
+
+        public INumberSeries Numbers => this;
+
+        public int Issued { get; private set; }
+
+        public IHistory History => this;
+
+        public ISettings Settings => throw new NotSupportedException();
+
+        public IUsers Users => _people;
+
+        IStaff IUnitOfWork.Staff => this;
+
+        public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+
+        public DateOnly Today => DateOnly.FromDateTime(DateTime.Now);
+
+        public Result<T> Run<T>(Func<IUnitOfWork, Result<T>> work)
+        {
+            if (FailNext)
+            {
+                FailNext = false;
+                return Result.Failure<T>(new AppError(AppErrorKind.Outside, "The data is busy. Please try again."));
+            }
+
+            var before = (_staff, Issued);
+            _staff = [.. _staff];
+            _committed = false;
+            Busy = true;
+
+            try
+            {
+                var result = work(this);
+
+                if (!_committed)
+                {
+                    (_staff, Issued) = before;
+                }
+
+                return result;
+            }
+            finally
+            {
+                Busy = false;
+            }
+        }
+
+        public void Commit() => _committed = true;
+
+        public void Dispose()
+        {
+        }
+
+        public IssuedNumber Next(string series, string scope)
+        {
+            Issued++;
+            return new IssuedNumber(_staff.Count + 1, 4);
+        }
+
+        public void StartAfter(string series, string scope, long number)
+        {
+        }
+
+        public long Add(CurrentUser user, HistoryEntry entry) => 1;
+
+        public IReadOnlyList<StaffRow> List() => _staff.ToList();
+
+        public StaffRow? Get(long id) => _staff.FirstOrDefault(row => row.Id == id);
+
+        public StaffBank Bank(long id) => new("State Bank", "123456789012", "SBIN0001234", "ABCDE1234F", null, null);
+
+        public long Add(string staffNo, StaffDetails details, StaffBank bank, long by, DateTimeOffset at)
+        {
+            _staff.Add(new StaffRow(_staff.Count + 1, staffNo, details, null, 1, null, null, null, false));
+            return _staff.Count;
+        }
+
+        public void Change(long id, StaffDetails details, StaffBank? bank, long by, DateTimeOffset at) =>
+            Put(id, row => row with { Details = details });
+
+        public void SetLeft(long id, DateOnly leftOn, long by, DateTimeOffset at) => Put(id, row => row with { LeftOn = leftOn });
+
+        public void Rejoin(long id, DateOnly joinedOn, long by, DateTimeOffset at) =>
+            Put(id, row => row with { LeftOn = null, Details = row.Details with { JoinedOn = joinedOn } });
+
+        public IReadOnlyList<LoginChoice> Logins() => _people.List()
+            .Select(user => new LoginChoice(user.Id, user.Username, user.DisplayName, user.Role, user.StaffId)).ToList();
+
+        private void Put(long id, Func<StaffRow, StaffRow> change)
+        {
+            var at = _staff.FindIndex(row => row.Id == id);
+            _staff[at] = change(_staff[at]) with { Version = _staff[at].Version + 1 };
+        }
+    }
+}

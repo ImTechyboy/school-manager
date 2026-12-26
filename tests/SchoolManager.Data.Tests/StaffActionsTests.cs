@@ -338,4 +338,103 @@ public sealed class StaffActionsTests : IDisposable
         Assert.False((await link.RunAsync(Who("admin"), id, Who("admin").Id)).IsSuccess);
         Assert.True((await link.RunAsync(Who("admin"), id, Who("accountant").Id)).IsSuccess);
     }
+
+    // BUG-245: a refused login saves nothing, and uses no staff number.
+    [Fact]
+    public async Task A_refused_login_saves_no_staff_member_and_uses_no_number()
+    {
+        var admin = Who("admin");
+        var refused = await Add.RunAsync(admin, Details("Another"), null, new LoginSet(Who("principal").Id));
+
+        Assert.Equal("You are not allowed to do this.", refused.Error!.Message);
+        Assert.Equal(0, _school.Read<long>("SELECT count(*) FROM staff;"));
+
+        var saved = await Add.RunAsync(admin, Details("Another"), null, new LoginSet(Who("accountant").Id));
+        Assert.True(saved.IsSuccess);
+        Assert.Equal("S0001", Row(saved.Value).StaffNo);
+        Assert.Equal(Who("accountant").Id, Row(saved.Value).UserId);
+    }
+
+    [Fact]
+    public async Task A_refused_login_on_an_edit_leaves_the_details_as_they_were()
+    {
+        var id = await Added();
+        var row = Row(id);
+        var edit = new EditStaffAction(_school.Data, _school.Clock);
+
+        var refused = await edit.RunAsync(
+            Who("admin"), id, row.Version, row.Details with { Designation = "Clerk" }, null, new LoginSet(Who("principal").Id));
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal("Teacher", Row(id).Details.Designation);
+        Assert.Equal(row.Version, Row(id).Version);
+        Assert.True((await edit.RunAsync(
+            Who("admin"), id, row.Version, row.Details with { Designation = "Clerk" }, null, new LoginSet(Who("accountant").Id))).IsSuccess);
+        Assert.Equal(("Clerk", Who("accountant").Id), (Row(id).Details.Designation, Row(id).UserId!.Value));
+    }
+
+    // BUG-247: the history names the login, not a number that reads as a staff member.
+    [Fact]
+    public async Task The_link_row_in_the_history_holds_the_username()
+    {
+        var id = await Added();
+        await new LinkStaffLoginAction(_school.Data, _school.Clock).RunAsync(Who("principal"), id, Who("accountant").Id);
+
+        var row = _school.Read<string>("SELECT new_json FROM audit_log WHERE entity = 'staff' AND action = 'LINK';");
+
+        Assert.Contains("\"login\":\"accountant\"", row);
+        Assert.DoesNotContain("staffId", row);
+    }
+
+    // BUG-251: nobody is offered, or shown, a login they may not see in Users.
+    [Theory]
+    [InlineData("principal", 5, true)]
+    [InlineData("admin", 3, true)]
+    [InlineData("accountant", 0, false)]
+    public async Task The_list_gives_only_the_logins_the_role_may_see(string username, int logins, bool seesPrincipalLogin)
+    {
+        var id = await Added();
+        await new LinkStaffLoginAction(_school.Data, _school.Clock).RunAsync(Who("principal"), id, Who("principal").Id);
+
+        var list = await new ReadStaffAction(_school.Data).RunAsync(Who(username));
+
+        Assert.Equal(logins, list.Value.Logins.Count);
+        Assert.Equal(seesPrincipalLogin, list.Value.Staff.Single().Username is not null);
+    }
+
+    // BUG-259
+    [Fact]
+    public async Task A_staff_member_who_left_cannot_be_given_a_joining_day_after_leaving()
+    {
+        var id = await Added();
+        await Leave("principal", id, false);
+        var row = Row(id);
+
+        var refused = await new EditStaffAction(_school.Data, _school.Clock).RunAsync(
+            Who("principal"), id, row.Version, row.Details with { JoinedOn = new DateOnly(2027, 3, 5) });
+
+        Assert.Equal(StaffRules.JoinedAfterLeaving, refused.Error!.Message);
+    }
+
+    // TEST-135: the bank numbers of a staff member who left can still be corrected, by the Principal only.
+    [Fact]
+    public async Task A_staff_member_who_left_can_have_the_bank_corrected_by_the_principal_only()
+    {
+        var id = await Added(bank: Bank());
+        await Leave("principal", id, false);
+        var row = Row(id);
+        var edit = new EditStaffAction(_school.Data, _school.Clock);
+
+        Assert.False((await edit.RunAsync(Who("admin"), id, row.Version, row.Details, Bank() with { BankAccount = "999999999999" })).IsSuccess);
+        Assert.False((await edit.RunAsync(Who("accountant"), id, row.Version, row.Details)).IsSuccess);
+        Assert.Equal(
+            StaffRules.LeftOnlyBank,
+            (await edit.RunAsync(Who("principal"), id, row.Version, row.Details with { Designation = "Cook" })).Error!.Message);
+
+        Assert.True((await edit.RunAsync(Who("principal"), id, row.Version, row.Details, Bank() with { BankAccount = "999999999999" })).IsSuccess);
+
+        var profile = await new ReadStaffProfileAction(_school.Data).RunAsync(Who("accountant"), id);
+        Assert.Equal("999999999999", profile.Value.Bank!.BankAccount);
+        Assert.Equal("Teacher", profile.Value.Staff.Details.Designation);
+    }
 }
