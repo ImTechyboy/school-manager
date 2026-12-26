@@ -13,7 +13,7 @@
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070, and TASK-080 | 20 | 39 | TASK-070 is passed (TASK-080 does not hold up the gate) |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
-A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed.
+A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed.
 
 ## 2. Rules for every ticket
 
@@ -110,7 +110,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
-| TASK-052 | Staff records | 2 | P0 | TASK-051 | To do |
+| TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | To do |
 | TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | To do |
 | TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | To do |
 | TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
@@ -128,8 +128,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-067 | Certificates | 2 | P1 | TASK-054 | To do |
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
-| TASK-070 | Stage 2 check and release | 2 | P0 | TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
-| TASK-080 | Licence maker window | 2 | P2 | TASK-051 | To do |
+| TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
+| TASK-080 | Licence maker window | 2 | P2 | Stage 1 code merged (DEC-110) | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -1831,7 +1831,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 ### TASK-052 — Staff records
 
 - **Phase / Milestone & Priority:** Stage 2, P0
-- **Depends On:** TASK-051
+- **Depends On:** Stage 1 code merged (PRs 98, 99 and 100). The Stage 1 gate TASK-051 stays open (DEC-110).
 - **Objective:** Keep staff details, ready for teacher logins, attendance and salaries.
 - **Spec References:** UI-37, REQ-60, TBL-66, TBL-06
 
@@ -2339,8 +2339,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 ### TASK-080 — Licence maker window
 
-- **Phase / Milestone & Priority:** Stage 2, P2. Start it right after TASK-051 is passed. It is **not** in the Depends On of TASK-070 and never holds up Stage 1 or Stage 2 (DEC-105).
-- **Depends On:** TASK-051
+- **Phase / Milestone & Priority:** Stage 2, P2. It can start now, with the other Stage 2 work (DEC-110). It is **not** in the Depends On of TASK-070 and never holds up Stage 1 or Stage 2 (DEC-105).
+- **Depends On:** Stage 1 code merged (DEC-110)
 - **Objective:** Let the Product Owner make licence keys by double-clicking a small window, without the command line.
 - **Spec References:** DEC-35, DEC-105, RULE-16, TASK-019, ARCHITECTURE.md section 7
 
