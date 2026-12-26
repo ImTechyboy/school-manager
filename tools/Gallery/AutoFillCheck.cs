@@ -173,37 +173,21 @@ internal static class AutoFillCheck
         window.UpdateLayout();
         Named<TextBox>(form, "Others").Text = "15";
 
-        foreach (var problem in KeyboardStays(window, form, "Auto-fill", () => Boxes(form)[1], box => box.Text = "20"))
+        // Many times over (DEC-89): whether Windows moves the keyboard before or after the save ends is
+        // chance, and only one of the two showed the fault. About one save in five did.
+        for (var turn = 0; turn < 30; turn++)
         {
-            yield return problem;
-        }
+            var lost = KeyboardStays(window, form, "Auto-fill", () => Boxes(form)[1], box => box.Text = "20").ToList();
 
-        // TEMPORARY probe for the intermittent check (DEC-89). Taken out again once Windows CI has run it.
-        var early = 0;
-        var late = 0;
-        var first = string.Empty;
-
-        for (var turn = 0; turn < 200; turn++)
-        {
-            Boxes(form)[1].Focus();
-            Wait(form.SaveAsync());
-            window.UpdateLayout();
-            var before = FocusManager.GetFocusedElement(window);
-
-            if (before != Boxes(form)[1])
+            foreach (var problem in lost)
             {
-                early++;
-                first = first.Length > 0 ? first : $"turn {turn}: {before}, window active {window.IsActive}, now on {Keyboard.FocusedElement}";
+                yield return problem;
             }
 
-            ShellCheck.Pump();
-            ShellCheck.Pump();
-            late += FocusManager.GetFocusedElement(window) != Boxes(form)[1] ? 1 : 0;
-        }
-
-        if (early + late > 0)
-        {
-            yield return $"Probe: keyboard not on the box before settling {early} of 200, after settling {late} of 200. {first}";
+            if (lost.Count > 0)
+            {
+                break;
+            }
         }
 
         // BUG-106: a percentage above 100 does not matter in Modes A and B, on the screen or in the save.
@@ -309,26 +293,15 @@ internal static class AutoFillCheck
         change(before);
         Wait(form.SaveAsync());
         window.UpdateLayout();
-        // Windows moves the keyboard off a switched-off box a little later, by itself. A person sees where it
-        // ends up, so the check looks after that has settled, and not while it is still being done.
-        ShellCheck.Pump();
-        ShellCheck.Pump();
 
         if (form.Message != SettingsSection.Saved || form.HasUnsavedWork)
         {
             yield return $"{page}: the save before looking at the keyboard failed: {form.Problem}";
         }
 
-        var expected = find();
-
-        if (FocusManager.GetFocusedElement(window) != expected)
+        if (FocusManager.GetFocusedElement(window) != find())
         {
-            // Without text typed in a box, so that a failed run says where the keyboard was and why.
-            var at = FocusManager.GetFocusedElement(window);
-            yield return $"{page}: saving from a box lost the keyboard: {at} (name '{(at as FrameworkElement)?.Name}', "
-                + $"keyboard on it {at is UIElement { IsKeyboardFocused: true }}, window active {window.IsActive}, "
-                + $"expected box in the window {expected.IsVisible && window.IsAncestorOf(expected)}, expected box enabled {expected.IsEnabled}, "
-                + $"keyboard in the window {window.IsKeyboardFocusWithin}, now on {Keyboard.FocusedElement})";
+            yield return $"{page}: saving from a box lost the keyboard: {FocusManager.GetFocusedElement(window)}";
         }
     }
 
