@@ -206,6 +206,7 @@ internal static class StaffCheck
     private static void OpenRow(StaffPage page, string name, bool waitForDrawer = true)
     {
         var table = page.StaffTable!;
+        Until(() => table.Items.Cast<StaffLine>().Any(row => row.Name == name));
         var line = table.Items.Cast<StaffLine>().Single(row => row.Name == name);
         table.SelectedItem = line;
         table.UpdateLayout();

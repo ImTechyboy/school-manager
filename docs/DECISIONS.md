@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-109
+**Last updated:** 26 December 2026, with DEC-111
 
 ## Confirmed answers: Batch 1
 
@@ -1182,6 +1182,23 @@ Decided by the Product Owner, 26 December 2026, answering Issue 94 with "Go with
 - **A failed start that is tried again** on data that has not changed makes no second backup, and keeps the first one (DEC-80).
 - **Who builds it:** Coder B, as TASK-050 part 3, after PR 96. It is a small change next to `MigrationRunner.Upgrade` and its caller. TEST-130 says again "a backup was made first". There are still 256 tests.
 - **RULE-19, ARCHITECTURE.md section 6 and REQ-68 are right as they are.**
+
+### DEC-110: Stage 2 starts while the Stage 1 gate stays open
+Decided by the Product Owner, 26 December 2026, so that the team is not idle overnight.
+
+- **TASK-050 and TASK-051 stay open.** They are not marked Done until the Product Owner has run the Windows 10 check and the final Stage 1 build. The installer and gate items stay strictly open.
+- **Stage 2 starts as soon as PRs 98, 99 and 100 have merged.** The rule "a stage does not start until the gate before it is passed" is set aside for this, and only for this. TASK-052 (Staff records) and TASK-080 (the licence maker window) now depend on "Stage 1 code merged" instead of TASK-051. **The Stage 2 gate, TASK-070, now also needs TASK-051 passed.**
+- **The build the Product Owner tests:** once Stage 2 merges to `main`, a new setup file from `main` is no longer a pure Stage 1 build. So the exact `main` commit after PR 100 merges, and before any Stage 2 merge, is the Stage 1 candidate. The Planner starts a CI run on that commit, keeps its setup file (7 days), and records the commit, the run and the link in the thread. The Product Owner tests that file. If a Stage 1 bug is found, it is fixed on `main` as usual, and the Planner records a new candidate.
+- **First Stage 2 tickets:** every Stage 2 ticket except TASK-052 and TASK-080 depends, directly or not, on TASK-052. So Coder A takes TASK-052. Coder B, after PR 100, takes TASK-080 (a separate tool, no shared files with TASK-052), then TASK-053 or TASK-056 once TASK-052 has merged (their files are different).
+- **Small bugs:** BUG-241 was withdrawn by QA (its own mistake). BUG-233 and BUG-239 (PR 96), BUG-235 and BUG-237 (PR 97) and the three follow-ups of DEC-107 (PR 93) are merged. BUG-209 is fixed. BUG-211 is DEC-109, with BUG-232 and BUG-234, in PR 100.
+
+### DEC-111: Stage 2 order of work, and TASK-080 moves to Stage 3
+Decided by the Product Owner, 26 December 2026. This replaces the "First Stage 2 tickets" line of DEC-110.
+
+- **TASK-080 (the licence maker window) is now Stage 3, P2.** It is a separate tool, never in the installer, and it holds up no gate.
+- **Order of work:** Coder A takes TASK-052 (Staff records), then TASK-056 (Machines, shifts and leave). Coder B takes TASK-053 (Teacher logins and home), then TASK-054 (Mark student attendance). A third coder may start later on TASK-061 (Exams, shares and grades) or TASK-067 (Certificates), once TASK-053 and TASK-054 have merged. Files of these tickets do not overlap.
+- **Draft until the candidate is recorded:** the automatic merger merges a pull request as soon as CI is green and QA passes it. So Stage 2 pull requests stay in draft until the Planner has told both coders that the Stage 1 candidate build (DEC-110) is recorded.
+- **Overnight:** a question that is not critical is parked, and the other independent tickets keep going.
 
 ## Fee rules requested in the Batch 2 review
 
