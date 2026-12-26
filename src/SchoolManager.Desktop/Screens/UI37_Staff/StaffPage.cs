@@ -77,6 +77,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly StackPanel _backPart = new() { Visibility = Visibility.Collapsed };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal };
     private readonly LeaveTab _leaveTab;
+    private readonly SegmentedChoice _tabs = new() { Name = "StaffTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
+    private bool _saveShown;
     private readonly Dictionary<string, FieldLabel> _fields = [];
     private readonly Button _save = new() { Content = "Save" };
     private readonly Button _leave = new() { Content = "Mark as left", Margin = new Thickness(0, 0, 8, 0) };
@@ -208,6 +210,11 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _shownButtons = both;
 
         var form = new StackPanel();
+        _tabs.Items.Add("Details");
+        _tabs.Items.Add("Leave");
+        _tabs.SelectedIndex = 0;
+        _tabs.SelectionChanged += (_, _) => ShowTabs();
+        form.Children.Add(_tabs);
         form.Children.Add(_problem);
         form.Children.Add(_details);
         form.Children.Add(_leavePart);
@@ -346,7 +353,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         }
 
         // Someone who left keeps their bank boxes, so the final salary can be right.
-        _save.Visibility = Shown(mayEdit && (row?.HasLeft != true || mayEditBank));
+        _saveShown = mayEdit && (row?.HasLeft != true || mayEditBank);
+        _save.Visibility = Shown(_saveShown);
         _leave.Visibility = Shown(mayEdit && row is { HasLeft: false });
         _rejoin.Visibility = Shown(mayEdit && row is { HasLeft: true });
         _leftOn.SelectedDate = Today.ToDateTime(TimeOnly.MinValue);
@@ -355,8 +363,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _switchOff.Visibility = Shown(row is { LoginActive: true });
         _switchOff.IsChecked = true;
         _side.Title = row is null ? "Add staff" : $"{row.FullName} ({row.StaffNo})";
+        _tabs.SelectedIndex = 0;
         ShowPart(_details);
-        _leaveTab.Visibility = Shown(row is not null && _leaveTab.MayView);
 
         if (row is not null)
         {
@@ -384,14 +392,15 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
     private void ShowPart(StackPanel part)
     {
+        _tabs.Visibility = Shown(part == _details && _editing is not null && _leaveTab.MayView);
         _details.Visibility = Shown(part == _details);
         _leavePart.Visibility = Shown(part == _leavePart);
         _backPart.Visibility = Shown(part == _backPart);
-        _leaveTab.Visibility = Shown(part == _details && _editing is not null && _leaveTab.MayView);
         _buttons.Visibility = Shown(part == _details);
         _shownButtons!.Visibility = Shown(part != _details);
         _confirm.Visibility = Shown(part == _leavePart);
         _confirmBack.Visibility = Shown(part == _backPart);
+        ShowTabs();
         ClearErrors();
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
         {
@@ -401,6 +410,22 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             }
         });
     }
+
+    // The Details tab holds the form, the Leave tab the leave of this staff member (UI-37, DEC-114).
+    private void ShowTabs()
+    {
+        var onLeave = _tabs.Visibility == Visibility.Visible && _tabs.SelectedIndex == 1;
+        _leaveTab.Visibility = Shown(onLeave);
+        _save.Visibility = Shown(_saveShown && !onLeave);
+
+        if (_tabs.Visibility == Visibility.Visible)
+        {
+            _details.Visibility = Shown(!onLeave);
+        }
+    }
+
+    /// <summary>The Details and Leave tabs of the drawer, for a check.</summary>
+    public SegmentedChoice Tabs => _tabs;
 
     private string Snapshot() => string.Join(
         '|',

@@ -57,6 +57,22 @@ internal static class StaffCheck
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-list.png"));
         OpenRow(page, "Sunita Verma");
+
+        if (!page.Tabs.IsVisible || page.Tabs.Items.Count != 2)
+        {
+            yield return $"{name}: the drawer of a staff member has no Details and Leave tabs";
+        }
+
+        page.Tabs.SelectedIndex = 1;
+        Settle(window);
+
+        if (page.NameBox.IsVisible || page.SaveButton.IsVisible)
+        {
+            yield return $"{name}: the Leave tab still shows the details and Save";
+        }
+
+        page.Tabs.SelectedIndex = 0;
+        Settle(window);
         var bottom = page.SaveButton.TranslatePoint(new Point(page.SaveButton.ActualWidth, page.SaveButton.ActualHeight), scroll);
 
         if (bottom.Y > scroll.ActualHeight || bottom.X > scroll.ActualWidth)

@@ -18,8 +18,10 @@ public sealed class LeaveSetupTab : UserControl
     [
         (LeaveBy.Principal, "Principal only"),
         (LeaveBy.PrincipalAdmin, "Principal and Admin"),
-        (LeaveBy.AllOffice, "Principal, Admin, Accountant and Receptionist"),
     ];
+
+    // "All office staff" (LeaveBy.AllOffice) is offered with TASK-058, which gives the Receptionist a way in.
+    private readonly Button _save = new() { Content = "Save" };
 
     private readonly IUnitOfWorkFactory _work;
     private readonly CurrentUser _user;
@@ -36,22 +38,29 @@ public sealed class LeaveSetupTab : UserControl
         _user = user;
         Focusable = false;
         _leave = new LeaveTab(work, clock, user);
-        _by.IsEnabled = user.Role == Role.Principal;
+        _by.IsEnabled = _save.IsEnabled = user.Role == Role.Principal;
+        _save.SetResourceReference(StyleProperty, "MainButton");
+        _save.HorizontalAlignment = HorizontalAlignment.Left;
 
         var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         panel.Children.Add(_problem);
-        panel.Children.Add(new FieldLabel { Label = "Who records staff leave", Content = _by, Margin = new Thickness(0, 0, 0, 16) });
+        panel.Children.Add(new FieldLabel { Label = "Who records staff leave", Content = _by, Margin = new Thickness(0, 0, 0, 8) });
+        panel.Children.Add(_save);
+        _save.Margin = new Thickness(0, 0, 0, 16);
         panel.Children.Add(new FieldLabel { Label = "Staff member", Content = _staff, Margin = new Thickness(0, 0, 0, 4) });
         panel.Children.Add(_leave);
         Content = panel;
 
-        _by.SelectionChanged += async (_, _) => await SaveChoiceAsync();
+        _save.Click += async (_, _) => await SaveChoiceAsync();
         _staff.SelectionChanged += async (_, _) => await ShowLeaveAsync();
         Loaded += async (_, _) => await LoadAsync();
     }
 
     /// <summary>The choice box, for a check.</summary>
     public ComboBox ByBox => _by;
+
+    /// <summary>The Save button of the choice, for a check.</summary>
+    public Button SaveButton => _save;
 
     /// <summary>The staff box, for a check.</summary>
     public ComboBox StaffBox => _staff;
@@ -78,6 +87,7 @@ public sealed class LeaveSetupTab : UserControl
         _loading = true;
         MayRecord = rights.Value.MayRecord;
         _by.SelectedIndex = Array.FindIndex(Choices, choice => choice.Value == rights.Value.Choice);
+
         var people = shifts.Value.Staff.Where(row => !row.HasLeft).ToList();
         _staffIds = people.Select(row => row.Id).ToList();
         _staff.ItemsSource = people.Select(row => (object)row.FullName).ToList();
@@ -87,7 +97,7 @@ public sealed class LeaveSetupTab : UserControl
 
     private async Task SaveChoiceAsync()
     {
-        if (_loading || _by.SelectedIndex < 0)
+        if (_by.SelectedIndex < 0)
         {
             return;
         }
