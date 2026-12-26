@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-108
+**Last updated:** 26 December 2026, with DEC-109
 
 ## Confirmed answers: Batch 1
 
@@ -1151,7 +1151,7 @@ Decided by the Senior Developer, 26 December 2026, answering QA's notes on PR 91
 | Bug | What | Who |
 |---|---|---|
 | BUG-209 | The picture step in CI could hang for 30 minutes | Planner, done in this change: the step stops after 6 minutes, and the test school step after 10 |
-| BUG-211 | The plan says two things about the backup before an update | The Product Owner decides, Issue 94. Until then TEST-130 says "make a manual backup first" |
+| BUG-211 | The plan says two things about the backup before an update | Settled by the Product Owner in Issue 94: DEC-109. The code change is TASK-050 part 3 |
 | BUG-233 | No test checks which username is on the sheet after a reset | Coder B, in the Gallery, as QA described |
 | BUG-235 | The fees-start line does not follow the date while no section is chosen | A Coder, with BUG-237, in one small PR |
 | BUG-237 | From the school's second year, the fees-start line can name the wrong month | A Coder, with BUG-235: see the ruling below |
@@ -1164,6 +1164,22 @@ Decided by the Senior Developer, 26 December 2026, answering QA's notes on PR 91
 - **The reset sheet (RULE-41):** the sheet now holds the principal's username and the password reset code together (DEC-101). Whoever holds it can take over the principal's login, so the manual tells the principal to keep it locked away, as it already does for the Recovery Key.
 - **DEC-99 is corrected:** BUG-205 and BUG-207 are already fixed in `main` (PR 72).
 - **BUG-209 also:** the three new CI steps use `!cancelled()` instead of `always()`, so that a run stopped by a newer push really stops.
+
+### DEC-109: Every update makes a backup first (Issue 94, BUG-211)
+Decided by the Product Owner, 26 December 2026, answering Issue 94 with "Go with B".
+
+- **The rule is as in the brief (REQ-68, RULE-19, ARCHITECTURE.md section 6):** every update makes and checks a backup first, even when the data layout does not change. This replaces the sentence in DEC-99 that said the update backs up only when the layout changes.
+- **What an update is:** the first start of a program with a higher version than the one the school's data was last used with. A first start on new data, a restore, and a start with the same version are not updates.
+- **The backup:** the same PRE_UPDATE backup that a layout change makes today, checked by opening it. It is made before anything is changed.
+- **If the backup cannot be made or does not open (disk full, folder gone):** nothing is changed and the new program does not go on. The window says in plain words: "A backup could not be made before the update, so nothing was changed. Free some space or choose another backup folder, then start the program again." The school's data is exactly as it was. No password, key or path is shown.
+- **How an update is known (Coder B's second proposal, accepted):** the version of the program that last finished starting the data is kept in the data file's own header, as SQLite's `PRAGMA user_version`, written as `major * 1,000,000 + minor * 1,000 + patch`. Nothing else uses `user_version` today. It needs no setting, no table, no migration and no entry in SCHEMA.md or BUSINESS_RULES.md. It is in the file itself, so it comes back with a restored backup.
+  - **Stored number lower than the running program, or 0 on data that already exists** (every school before this change): it is an update. Make the backup, upgrade, then write the new number. Each existing school gets one backup at its first start after this change.
+  - **Equal:** a normal start. **Higher** (an older program opens data that a newer one used and that it can still read): no backup, and the number is left as it is. If the data layout is newer than the program, the start stops as today (ARCHITECTURE.md section 6).
+  - **A new school** only writes the number. **A restore** only writes the running version's number: the restored data was just backed up by the restore itself, and the layout upgrade still makes its own backup when the layout changes.
+  - **A test must show that the number is kept in a backup and comes back from a restore.** If a backup way does not keep it, that way writes it again afterwards.
+- **A failed start that is tried again** on data that has not changed makes no second backup, and keeps the first one (DEC-80).
+- **Who builds it:** Coder B, as TASK-050 part 3, after PR 96. It is a small change next to `MigrationRunner.Upgrade` and its caller. TEST-130 says again "a backup was made first". There are still 256 tests.
+- **RULE-19, ARCHITECTURE.md section 6 and REQ-68 are right as they are.**
 
 ## Fee rules requested in the Batch 2 review
 

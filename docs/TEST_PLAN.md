@@ -311,7 +311,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-127 | TASK-048 | Data | Work in practice, then compare the real file | The real file has not changed |
 | TEST-128 | TASK-048 | Print | Print from Practice mode | PRACTICE is on every page |
 | TEST-129 | TASK-049 | Data | Fill the sample school, force errors, make a report, and search it for every sample name and phone | None are found |
-| TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there. Make a manual backup first. Whether the update must also make its own backup is decided in Issue 94 (BUG-211) |
+| TEST-130 | TASK-050 | Windows | Install version 1, add data, update to a test version 2 | All data is there, and a backup was made first (DEC-109). Also make a manual backup yourself before you start |
 | TEST-131 | TASK-050 | Windows | Uninstall with the default answers, then install again | All data is still there |
 | TEST-253 | TASK-050 | Data | Start a newer app on older data in a finished school, in a school that stopped after step 4 of setup, and in a finished school whose backup fails. Make the upgrade itself fail once in the first two | The first is backed up and upgraded, and the second is copied and upgraded. The third is not changed. After a failed upgrade, the old data is back and whole |
 | TEST-197 | TASK-050 | Windows | Install as an administrator. Then sign in as a second, ordinary Windows user, enter the backup password, collect a fee, make a backup and change a printer setting that the first user saved. Sign back in as the first user | Both users can start, save, back up, change printer settings and write logs, and the second user is asked for the password only once |
