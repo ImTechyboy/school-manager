@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -254,7 +255,7 @@ internal static class SettingsCheck
         var (window, page) = Open(themes, new School(), 1366, 720, Role.Admin);
         var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
 
-        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing", "Users"]))
+        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing", "History", "Users"]))
         {
             yield return "An admin does not see just the sections with settings marked A";
         }
@@ -315,7 +316,7 @@ internal static class SettingsCheck
         var page = new SettingsPage(
             new SettingsParts(
                 school, school, office, office, office, office, office, fees ?? new FeeSetupCheck.Plans(),
-                percents ?? new AutoFillCheck.Percents(), new UsersCheck.People(), office),
+                percents ?? new AutoFillCheck.Percents(), new UsersCheck.People(), office, new StudentsCheck.Records()),
             new CurrentUser(1, "Test user", role));
 
         var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);
@@ -343,8 +344,11 @@ internal static class SettingsCheck
     internal static List<string> Words(FrameworkElement root) =>
         GalleryCheck.Elements(root).OfType<TextBlock>().Select(text => text.Text).ToList();
 
-    // The screens read and save in the background, so the check waits for them.
-    internal static void Until(Func<bool> done)
+    // The screens read and save in the background, so the check waits for them. If it never comes, the
+    // check stops there: going on would report something else, far from the cause (BUG-189).
+    internal static void Until(
+        Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "", [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
     {
         var until = DateTime.UtcNow.AddSeconds(10);
 
@@ -352,6 +356,11 @@ internal static class SettingsCheck
         {
             ShellCheck.Pump();
             Thread.Sleep(10);
+        }
+
+        if (!done())
+        {
+            throw new TimeoutException($"{Path.GetFileName(file)}, line {line}: 10 seconds passed, and this did not come: {what}");
         }
 
         ShellCheck.Pump();

@@ -169,7 +169,7 @@ public sealed partial class ReceiptRepository : IRefundStore
                 voucherNo = number,
                 receiptNo = record.Number,
                 totalPaise = total.Paise,
-                mode = Mode(refund.PaidBy),
+                paidBackBy = Mode(refund.PaidBy),
                 lines = lines.Select(line => new
                 {
                     fee = line.Of.Line.Fee,

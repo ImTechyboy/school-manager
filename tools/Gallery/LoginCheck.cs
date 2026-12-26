@@ -422,8 +422,6 @@ internal static class LoginCheck
 
         public long Add(CurrentUser user, HistoryEntry entry) => 1;
 
-        public long? FirstBadRow() => null;
-
         public T Get<T>(Setting<T> setting) => setting.TryRead("10", out var value) ? value : default!;
 
         public Result Set<T>(Setting<T> setting, T value, CurrentUser user) => Result.Success();

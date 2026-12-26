@@ -79,13 +79,15 @@ public sealed class RefundVoucherTests
     {
         var printing = new Printing();
         var paper = new ReceiptPrinter(printing);
+        var logo = ReceiptTests.Logo(colour: false);
 
-        Assert.True(paper.PrintRefund(new(Saved, null, Duplicate: true), ReceiptLayout.A4, "Office").Printed);
-        Assert.True(paper.PrintRefund(new(Saved, null, Duplicate: true), ReceiptLayout.Thermal, "Counter").Printed);
+        Assert.True(paper.PrintRefund(new(Saved, logo, Duplicate: true), ReceiptLayout.A4, "Office").Printed);
+        Assert.True(paper.PrintRefund(new(Saved, logo, Duplicate: true), ReceiptLayout.Thermal, "Counter").Printed);
 
         Assert.Contains("DUPLICATE", PdfText.Read(Assert.Single(printing.Documents).GeneratePdf()), StringComparison.Ordinal);
         Assert.Equal(
-            new ReceiptThermal(new RefundVoucher(Saved, Duplicate: true)).Draw().ToPng(203), Assert.Single(printing.Strips).ToPng(203));
+            new ReceiptThermal(new RefundVoucher(Saved, logo, Duplicate: true)).Draw().ToPng(203), Assert.Single(printing.Strips).ToPng(203));
+        Assert.NotEqual(new ReceiptThermal(new RefundVoucher(Saved, Duplicate: true)).Draw().ToPng(203), printing.Strips[0].ToPng(203));
     }
 
     [Fact]

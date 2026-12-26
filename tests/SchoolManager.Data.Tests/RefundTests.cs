@@ -48,7 +48,7 @@ public sealed class RefundTests : FeeTests
         Assert.Equal(before, Rows("SELECT quote(id) || status || total_paise || balance_after_paise || print_snapshot_json || ifnull(status_at, '-') FROM receipt;"));
         Assert.Equal(lines, Rows("SELECT id || ' ' || charge_id || ' ' || amount_paise || ' ' || gst_part_paise FROM receipt_line ORDER BY id;"));
         Assert.Equal(1, Number($"SELECT count(*) FROM refund WHERE voucher_no = '2026-27/R-0001' AND receipt_id = {receipt.Id} AND refund_date = '2026-04-12' AND total_paise = 50000 AND mode = 'CASH' AND reference IS NULL AND reason = 'Left the bus' AND approved_by = 72 AND created_by = 72;"));
-        Assert.Equal(1, Number($"SELECT count(*) FROM audit_log WHERE entity = 'refund' AND entity_id = {saved.Value.Id} AND action = 'ADD' AND user_id = 72 AND reason = 'Left the bus' AND json_extract(new_json, '$.voucherNo') = '2026-27/R-0001' AND json_extract(new_json, '$.lines[0].amountPaise') = 50000;"));
+        Assert.Equal(1, Number($"SELECT count(*) FROM audit_log WHERE entity = 'refund' AND entity_id = {saved.Value.Id} AND action = 'ADD' AND user_id = 72 AND reason = 'Left the bus' AND json_extract(new_json, '$.voucherNo') = '2026-27/R-0001' AND json_extract(new_json, '$.lines[0].amountPaise') = 50000 AND json_extract(new_json, '$.lines[0].effect') = '{(effect == RefundEffect.DueAgain ? "DUE_AGAIN" : "FEE_CANCELLED")}';"));
 
         // What is owed is what the next payment asks for.
         var plan = await new PreviewPaymentAction(_receipts).RunAsync(Accountant, new Payment(student, Money.Zero, _clock.Today));
@@ -183,6 +183,8 @@ public sealed class RefundTests : FeeTests
         Assert.Equal(RefundAction.UsedRequest, (await action.RunAsync(Head, refund with { Lines = [new(line, Rupees(100))] })).Error!.Message);
         Assert.Equal(RefundAction.UsedRequest, (await action.RunAsync(Head, refund with { Lines = [new(line, Rupees(400), RefundEffect.DueAgain)] })).Error!.Message);
         Assert.Equal(RefundAction.UsedRequest, (await action.RunAsync(Head, refund with { PaidBy = PaymentMode.Bank })).Error!.Message);
+        Assert.Equal(RefundAction.UsedRequest, (await action.RunAsync(Head, refund with { Reason = "Moved" })).Error!.Message);
+        Assert.Equal(RefundAction.UsedRequest, (await action.RunAsync(Head, refund with { Reference = "UPI 78" })).Error!.Message);
         Assert.Equal(1, Number($"SELECT count(*) FROM refund WHERE receipt_id = {receipt.Id};"));
     }
 
@@ -213,6 +215,7 @@ public sealed class RefundTests : FeeTests
     {
         var student = await Student(("Tuition", 1000));
         _pc.Execute("UPDATE app_setting SET value = 'ON' WHERE key = 'print.receipt_hindi';");
+        _pc.Execute("UPDATE fee_head SET name_hindi = 'शिक्षण शुल्क' WHERE name = 'Tuition';");
         On("2027-03-30");
         var receipt = await Collect(student, 1000);
         Assert.Equal("2026-27/R-0001", (await Refund(receipt.Id, [100])).Value.Number);
@@ -224,7 +227,7 @@ public sealed class RefundTests : FeeTests
         Assert.Equal((receipt.Number, Date("2027-03-30")), (print.ReceiptNumber, print.ReceiptDate));
         Assert.Equal(("Asha Rao", "Head", "Left the bus", 20000L), (print.Student.Name, print.ApprovedBy, print.Reason, print.TotalPaise));
         Assert.True(print.Hindi);
-        Assert.Equal([new RefundSnapshotLine("Tuition", null, "April", 20000, RefundEffect.DueAgain)], print.Lines);
+        Assert.Equal([new RefundSnapshotLine("Tuition", "शिक्षण शुल्क", "April", 20000, RefundEffect.DueAgain)], print.Lines);
     }
 
     // A fine that was paid in full, and then given back.

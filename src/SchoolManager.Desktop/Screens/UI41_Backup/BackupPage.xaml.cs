@@ -13,7 +13,7 @@ namespace SchoolManager.Desktop.Screens.UI41_Backup;
 /// <summary>What UI-41 needs from the app. The questions to the user can be answered by checks.</summary>
 public sealed record BackupParts(
     CurrentUser User, IDailyData Data, IBackupPlace Place, IBackups Backups, IUnitOfWorkFactory Units,
-    IRecoveryKeys Keys, BackupRunner Runner, BackupWork Work, IClock Clock)
+    IHistoryRecords History, IRecoveryKeys Keys, BackupRunner Runner, BackupWork Work, IClock Clock)
 {
     /// <summary>Opens the restore window, with the chosen backup if there is one.</summary>
     public required Action<string?> Restore { get; init; }
@@ -169,7 +169,7 @@ public partial class BackupPage : UserControl, IPageFooter
 
         return WorkAsync("Checking the history. Please wait.", History, async () =>
         {
-            var bad = await new CheckHistoryAction(_parts.Units).RunAsync(_parts.User);
+            var bad = await new CheckHistoryAction(_parts.History).RunAsync(_parts.User);
 
             if (!bad.IsSuccess)
             {

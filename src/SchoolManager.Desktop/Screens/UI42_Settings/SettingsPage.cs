@@ -7,6 +7,7 @@ using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 using SchoolManager.Desktop.Screens.UI43_Users;
+using SchoolManager.Desktop.Screens.UI44_History;
 using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
@@ -23,7 +24,8 @@ public sealed record SettingsParts(
     IFeeSetupStore Fees,
     IFeePercents Percents,
     IClock Clock,
-    ILicenceStore Licence)
+    ILicenceStore Licence,
+    IHistoryRecords History)
 {
     /// <summary>What licence keys are checked with. Tests pass in their own.</summary>
     public string PublicKey { get; init; } = LicenceKey.AppPublicKey;
@@ -31,8 +33,8 @@ public sealed record SettingsParts(
 
 /// <summary>
 /// UI-42: the sections of TASK-020 and TASK-021, each with its own Save. The other sections belong to
-/// their own tickets. An admin sees only those holding settings marked A, and Users (UI-43), which opens
-/// here too. The accountant sees only Fees.
+/// their own tickets. An admin sees only those holding settings marked A, and History (UI-44) and Users
+/// (UI-43), which open here too. The accountant sees only Fees.
 /// </summary>
 public sealed class SettingsPage : UserControl, IPageFooter
 {
@@ -66,6 +68,10 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
         Section("Licence", all, () => new LicenceSection(parts.Licence, user, parts.PublicKey));
+        Section(
+            "History",
+            RolePermissions.For(user.Role, ReadHistoryAction.Permission) != Grant.No,
+            () => new HistoryView(parts.History, user));
         Section(
             "Users",
             RolePermissions.For(user.Role, ReadUsersAction.Permission) != Grant.No,
