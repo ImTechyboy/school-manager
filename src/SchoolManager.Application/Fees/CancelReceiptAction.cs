@@ -36,8 +36,18 @@ public sealed class CancelReceiptAction(IReceiptRecords records) : IAction
     }
 
     /// <summary>What the page says before the reason is asked.</summary>
-    public static string Warning(Money total) =>
-        $"{IndianFormat.Rupees(total)} will become unpaid again. The receipt stays on record.";
+    /// <param name="afterLeaving">The part of it for fees after the student left (DEC-81).</param>
+    public static string Warning(Money total, Money afterLeaving = default) => string.Join(' ', new[]
+    {
+        afterLeaving < total ? $"{IndianFormat.Rupees(total - afterLeaving)} will become unpaid again." : null,
+        afterLeaving > Money.Zero ? $"{IndianFormat.Rupees(afterLeaving)} was for fees after the student left, and is not owed." : null,
+        "The receipt stays on record.",
+    }.OfType<string>());
+
+    /// <summary>What the page says when it is done.</summary>
+    public static string Done(Money total, Money afterLeaving = default) => afterLeaving < total
+        ? $"The receipt is cancelled. {IndianFormat.Rupees(total - afterLeaving)} is unpaid again."
+        : "The receipt is cancelled.";
 
     /// <summary>Why this user cannot cancel the receipt, or null if they can.</summary>
     /// <param name="today">The PC's local date.</param>

@@ -93,8 +93,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-032 | Collect Fee screen | 1 | P0 | TASK-031, TASK-029, TASK-015 | Done |
 | TASK-033 | Principal changes a split | 1 | P1 | TASK-032 | Done |
 | TASK-034 | Receipt list, reprint and cancel | 1 | P0 | TASK-032 | Done |
-| TASK-035 | Cheques | 1 | P0 | TASK-034 | Doing |
-| TASK-036 | Refunds | 1 | P1 | TASK-035 | To do |
+| TASK-035 | Cheques | 1 | P0 | TASK-034 | Done |
+| TASK-036 | Refunds | 1 | P1 | TASK-035 | Doing |
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Done |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | To do |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
@@ -1344,7 +1344,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-035
 - **Objective:** Give money back with approval and a numbered voucher.
-- **Spec References:** DEC-76, UI-18, RULE-06, REQ-35, TBL-36, TBL-37
+- **Spec References:** DEC-76, DEC-83, UI-18, RULE-06, RULE-30, REQ-35, TBL-36, TBL-37
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Fees/RefundAction.cs
@@ -1354,6 +1354,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow RULE-06 and the refund steps in SCHEMA.md section 5.
 2. For each line, save "Fee cancelled" or "Due again".
+3. Follow DEC-83 for the date, the way in, printing, a wrong clock, a repeated press, the question before saving and a closed cash count.
+4. Fix BUG-132 and BUG-134 from the QA verdict on PR 50.
 
 **DO NOT Touch / Out of Scope**
 - The original receipt never changes.
@@ -1429,7 +1431,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-038
 - **Objective:** Compare the cash box with the book each day.
-- **Spec References:** UI-24, RULE-30, REQ-41, TBL-41
+- **Spec References:** DEC-83, UI-24, RULE-30, REQ-41, TBL-41
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/DailyBook/CloseDayAction.cs
@@ -1438,6 +1440,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build the note counter, show the gap, and require a note if there is one.
 2. Block new entries for a closed date. The principal can reopen it with a reason.
+3. On a day whose count is closed, refuse every new cash entry in its own action: receipts, refunds, expenses and cash to the bank (RULE-30, DEC-83).
 
 **DO NOT Touch / Out of Scope**
 - No automatic correction of gaps.

@@ -359,6 +359,13 @@ public sealed class HistoryTests : FeeTests
                 return collected;
             });
             await watch.Step(nameof(CancelReceiptAction), Ravi, () => new CancelReceiptAction(_receipts).RunAsync(Ravi, receipt.Id, "Paid twice"));
+            var cheque = (await Collecting(asha, 1000, PaymentMode.Cheque)).Value.Id;
+            await watch.Step(nameof(ClearChequeAction), Ravi, () => new ClearChequeAction(_receipts).RunAsync(Ravi, cheque));
+            await watch.Step(nameof(BounceChequeAction), Head, () => new BounceChequeAction(_receipts).RunAsync(Head, cheque, "No money"));
+            Assert.Equal(1, Number("SELECT count(*) FROM charge WHERE source = 'BOUNCE';"));
+            var bounced = (await Lines(Head, 0)).First(line => line.What == "Cheque bounced");
+            Assert.Contains(new HistoryValue("Cheque", "Cleared", "Bounced"), bounced.Values);
+            Assert.Contains(new HistoryValue("Charge for the bounced cheque", null, "₹100"), bounced.Values);
             await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
             On("2026-04-21");
             await watch.Step(nameof(TakeBackAction), Office, () => new TakeBackAction(_students, _clock).RunAsync(Office, new Returning(asha, version(), _clock.Today)));
@@ -508,12 +515,12 @@ public sealed class HistoryTests : FeeTests
         new AddDiscountAction(new DiscountRepository(_pc.Database, _clock)).RunAsync(
             by, new NewDiscount(student, Type("Tuition"), null, Rupees(20), Date("2026-04-01"), Date("2026-06-01"), "Staff child"));
 
-    private async Task<Result<SavedReceipt>> Collecting(long student, long rupees)
+    private async Task<Result<SavedReceipt>> Collecting(long student, long rupees, PaymentMode mode = PaymentMode.Cash)
     {
         var payment = new Payment(student, Rupees(rupees), _clock.Today);
         var preview = await new PreviewPaymentAction(_receipts).RunAsync(Ravi, payment);
         Assert.True(preview.IsSuccess, preview.Error?.Message);
-        return await new CollectFeeAction(_receipts).RunAsync(Ravi, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, PaymentMode.Cash));
+        return await new CollectFeeAction(_receipts).RunAsync(Ravi, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, mode));
     }
 
     private async Task Collect(long student, long rupees)

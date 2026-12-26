@@ -37,9 +37,11 @@ public static class HistoryText
         ["automaticSplit"] = "Automatic split",
         ["backOn"] = "Back on",
         ["bloodGroup"] = "Blood group",
+        ["bounceChargePaise"] = "Charge for the bounced cheque",
         ["board"] = "Board",
         ["category"] = "Category",
         ["changedSplit"] = "Changed split",
+        ["chequeStatus"] = "Cheque",
         ["childPosition"] = "Child number",
         ["classId"] = "Class",
         ["classSectionId"] = "Class and section",
@@ -131,7 +133,8 @@ public static class HistoryText
         ["relation"] = new() { ["FATHER"] = "Father", ["MOTHER"] = "Mother", ["GUARDIAN"] = "Guardian" },
         ["mode"] = new() { ["CASH"] = "Cash", ["UPI"] = "UPI", ["CHEQUE"] = "Cheque", ["CARD"] = "Card", ["BANK"] = "Bank" },
         ["status"] = new() { ["VALID"] = "Valid", ["CANCELLED"] = "Cancelled", ["BOUNCED"] = "Bounced" },
-        ["source"] = new() { ["PREVIOUS_DUES"] = "Previous dues", ["LATE_FINE"] = "Late fine" },
+        ["chequeStatus"] = new() { ["PENDING"] = "Pending", ["CLEARED"] = "Cleared", ["BOUNCED"] = "Bounced" },
+        ["source"] = new() { ["PREVIOUS_DUES"] = "Previous dues", ["LATE_FINE"] = "Late fine", ["BOUNCE"] = "Bounced cheque" },
         ["frequency"] = new() { ["MONTHLY"] = "Every month", ["TERM"] = "Every term", ["ONCE"] = "Once a year" },
         ["appliesTo"] = new()
         {
@@ -213,6 +216,8 @@ public static class HistoryText
 
         ("receipt", "ADD") => "Receipt saved",
         ("receipt", "CANCEL") => "Receipt cancelled",
+        ("receipt", "EDIT") => "Cheque cleared",
+        ("receipt", "BOUNCE") => "Cheque bounced",
         ("charge", "ADD") => "Fees made",
         ("charge", "EDIT") => "Fees changed",
         ("charge", "CANCEL") => "Fees cancelled",
