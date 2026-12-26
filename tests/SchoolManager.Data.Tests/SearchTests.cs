@@ -60,7 +60,7 @@ public sealed class SearchTests : IDisposable
     [Fact]
     public async Task The_exact_admission_number_comes_first()
     {
-        var name = Student("5th Avenue Asha", "A1");
+        var name = Student("5th Avenue Asha", "X-1");
         var longer = Student("Binu Shah", "51");
         var exact = Student("Zubin Zed", "5");
 
