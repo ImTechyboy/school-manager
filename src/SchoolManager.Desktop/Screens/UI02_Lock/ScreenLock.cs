@@ -81,6 +81,12 @@ public sealed class ScreenLock : IDisposable
         }
 
         Window = new LockWindow(_session);
+
+        if (_shell.IsPractice)
+        {
+            Window.PracticeNote.Visibility = System.Windows.Visibility.Visible;
+        }
+
         Window.Opened += (_, _) => Open();
         Window.SomeoneElseAsked += (_, _) => LogInAsSomeoneElse();
         Window.Show();

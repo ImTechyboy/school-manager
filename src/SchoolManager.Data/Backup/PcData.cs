@@ -492,46 +492,9 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         });
     }
 
-    public UserChoices Read(long userId)
-    {
-        var plain = new UserChoices(Dark: false, SidebarFolded: false);
+    public UserChoices Read(long userId) => UserChoiceRows.Read(_database, userId);
 
-        if (_database is null)
-        {
-            return plain;
-        }
-
-        var read = DatabaseGuard.Run(() =>
-        {
-            using var connection = _database.Open();
-            var row = connection.QuerySingleOrDefault<(string? Theme, long Folded)>(
-                "SELECT theme, sidebar_folded FROM app_user WHERE id = @userId;", new { userId });
-
-            return Result.Success(new UserChoices(row.Theme == "DARK", row.Folded == 1));
-        });
-
-        return read.IsSuccess ? read.Value : plain;
-    }
-
-    public Result Save(long userId, UserChoices choices)
-    {
-        ArgumentNullException.ThrowIfNull(choices);
-
-        if (_database is null)
-        {
-            return Result.Success();
-        }
-
-        return DatabaseGuard.Run(() =>
-        {
-            using var connection = _database.Open();
-            connection.Execute(
-                "UPDATE app_user SET theme = @theme, sidebar_folded = @folded WHERE id = @userId;",
-                new { theme = choices.Dark ? "DARK" : "LIGHT", folded = choices.SidebarFolded ? 1 : 0, userId });
-
-            return Result.Success(true);
-        });
-    }
+    public Result Save(long userId, UserChoices choices) => UserChoiceRows.Save(_database, userId, choices);
 
     // Named in full, because IDailyData has a Read of its own.
     Result<ReportData> IReportData.Read() => new ReportDataReader(Opened(_database)).Read();

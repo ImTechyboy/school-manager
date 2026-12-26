@@ -5,7 +5,7 @@ using SchoolManager.Printing.Common;
 namespace SchoolManager.Printing.Receipts;
 
 /// <summary>Prints a saved receipt or refund voucher in the layout chosen for this PC.</summary>
-public sealed class ReceiptPrinter(IPrinterService printing) : IReceiptPaper
+public sealed class ReceiptPrinter(IPrinterService printing, bool practice = false) : IReceiptPaper
 {
     public TestPrint Print(ReceiptPrint receipt, ReceiptLayout layout, string printer)
     {
@@ -14,7 +14,7 @@ public sealed class ReceiptPrinter(IPrinterService printing) : IReceiptPaper
         return Print(
             new ReceiptModel(
                 receipt.Saved, receipt.Logo, receipt.Duplicate, receipt.Status == ReceiptStatus.Cancelled,
-                Bounced: receipt.Status == ReceiptStatus.Bounced),
+                Practice: practice, Bounced: receipt.Status == ReceiptStatus.Bounced),
             layout,
             printer);
     }
@@ -23,7 +23,7 @@ public sealed class ReceiptPrinter(IPrinterService printing) : IReceiptPaper
     {
         ArgumentNullException.ThrowIfNull(refund);
 
-        return Print(new RefundVoucher(refund.Saved, refund.Logo, refund.Duplicate), layout, printer);
+        return Print(new RefundVoucher(refund.Saved, refund.Logo, refund.Duplicate) { Practice = practice }, layout, printer);
     }
 
     private TestPrint Print(ReceiptModel model, ReceiptLayout layout, string printer)

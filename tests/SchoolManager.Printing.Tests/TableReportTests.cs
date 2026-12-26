@@ -50,6 +50,31 @@ public sealed class TableReportTests : IDisposable
         Assert.Contains("₹30,00,000", pages[^1], StringComparison.Ordinal);
     }
 
+    // TEST-128: PRACTICE is on every page, and nowhere in the school's own prints.
+    [Fact]
+    public void In_Practice_mode_every_page_of_a_report_says_PRACTICE()
+    {
+        var pages = PdfText.Pages(new TableReport(Table(200), practice: true).GeneratePdf());
+
+        Assert.True(pages.Count > 1);
+        Assert.All(pages, page => Assert.Contains("PRACTICE", page, StringComparison.Ordinal));
+        Assert.DoesNotContain("PRACTICE", PdfText.Read(new TableReport(Table(3)).GeneratePdf()), StringComparison.Ordinal);
+    }
+
+    // TEST-128: the Excel file says so too, also on each printed page of the sheet.
+    [Fact]
+    public void In_Practice_mode_an_Excel_file_says_PRACTICE()
+    {
+        var path = Path.Combine(_folder, "practice.xlsx");
+
+        Assert.True(new ReportFiles(new Printer(), practice: true).SaveExcel(Table(3), path).IsSuccess);
+
+        using var book = new XLWorkbook(path);
+        var sheet = book.Worksheet(1);
+        Assert.StartsWith("PRACTICE", sheet.Cell(1, 1).GetString(), StringComparison.Ordinal);
+        Assert.Contains("PRACTICE", sheet.PageSetup.Header.Center.GetText(XLHFOccurrence.OddPages), StringComparison.Ordinal);
+    }
+
     // The acceptance of TASK-045: paper, PDF and Excel come from the same table.
     [Fact]
     public async Task Excel_has_the_same_rows_totals_sums_and_notes_as_the_paper()
