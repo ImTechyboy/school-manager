@@ -97,7 +97,7 @@ public partial class App : System.Windows.Application
             Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups"));
         var clock = new SystemClock();
         var protector = new DpapiProtector();
-        _data = new PcData(files, protector, Version(), clock);
+        _data = new PcData(files, protector, Version(), clock) { Waiting = ShowBackupWait };
         _practice = new PracticeSchool(files, protector, Version(), clock);
         var check = new StartupCheck(_data, clock);
 
@@ -125,7 +125,7 @@ public partial class App : System.Windows.Application
 
             // A new one, because the old one may hold the wrong key.
             _data.Dispose();
-            _data = new PcData(files, protector, Version(), clock);
+            _data = new PcData(files, protector, Version(), clock) { Waiting = ShowBackupWait };
             check = new StartupCheck(_data, clock);
             report = check.Run(() => false);
         }
@@ -295,7 +295,7 @@ public partial class App : System.Windows.Application
     // While no window is open. If the practice school cannot be made, the app says why and starts again.
     private async Task<bool> GetPracticeReadyAsync(Func<Task<Result>> get)
     {
-        var wait = WaitWindow(PracticeMode.GettingReady);
+        var wait = MessageWindow(PracticeMode.GettingReady);
         wait.Show();
         var ready = await get();
         wait.Close();
@@ -734,6 +734,23 @@ public partial class App : System.Windows.Application
         return entry;
     }
 
+    // The backup before an update is made on this thread, so a window says so first (DEC-109).
+    private WaitWindow? _backupWait;
+
+    private void ShowBackupWait(bool on)
+    {
+        if (on && _backupWait is null)
+        {
+            _backupWait = new WaitWindow(PcData.MakingBackup);
+            _backupWait.ShowNow();
+        }
+        else if (!on && _backupWait is not null)
+        {
+            _backupWait.Close();
+            _backupWait = null;
+        }
+    }
+
     private bool PrintCode(string school, string username, string code) => Printed(() => ResetSheet.Print(school, username, code));
 
     private bool Printed(Func<bool> print)
@@ -777,9 +794,9 @@ public partial class App : System.Windows.Application
         Shutdown();
     }
 
-    private static Window BackupWaitWindow() => WaitWindow("Making today's backup. Please wait.");
+    private static Window BackupWaitWindow() => MessageWindow("Making today's backup. Please wait.");
 
-    private static Window WaitWindow(string words)
+    private static Window MessageWindow(string words)
     {
         var text = new System.Windows.Controls.TextBlock
         {
