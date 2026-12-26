@@ -80,6 +80,12 @@ public sealed class DbConnectionFactory
         _pickedByUser = pickedByUser;
     }
 
+    /// <summary>
+    /// True only while a file is being made that is thrown away if anything goes wrong. It does not wait for the
+    /// disk after each save, so its maker does that once at the end.
+    /// </summary>
+    internal bool IsDraft { get; init; }
+
     /// <summary>Opens a database that already exists.</summary>
     public SqliteConnection Open() => Connect(mayCreate: false);
 
@@ -240,7 +246,7 @@ public sealed class DbConnectionFactory
         Execute(connection, "PRAGMA foreign_keys = ON;");
         Execute(connection, "PRAGMA busy_timeout = 5000;");
         Execute(connection, "PRAGMA journal_mode = WAL;");
-        Execute(connection, "PRAGMA synchronous = FULL;");
+        Execute(connection, $"PRAGMA synchronous = {(IsDraft ? "OFF" : "FULL")};");
 
         // Reading once makes a wrong key fail now and not at the first real query.
         Read(connection, "SELECT count(*) FROM sqlite_master;");
@@ -266,11 +272,11 @@ public sealed class DbConnectionFactory
             ? $"PRAGMA key = \"x'{hex}'\";"
             : throw new InvalidOperationException("The data key is not 64 hex digits.");
 
-    private static void CheckSettings(SqliteConnection connection)
+    private void CheckSettings(SqliteConnection connection)
     {
         if (Read(connection, "PRAGMA foreign_keys;") != "1"
             || !string.Equals(Read(connection, "PRAGMA journal_mode;"), "wal", StringComparison.OrdinalIgnoreCase)
-            || Read(connection, "PRAGMA synchronous;") != "2")
+            || Read(connection, "PRAGMA synchronous;") != (IsDraft ? "0" : "2"))
         {
             throw new InvalidOperationException("The database did not accept its safety settings.");
         }
