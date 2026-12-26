@@ -22,6 +22,7 @@ using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
+using SchoolManager.Desktop.Screens.UI22_DailyBook;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
@@ -554,6 +555,7 @@ public partial class App : System.Windows.Application
             PageId.Home => HomeScreen(database, user, clock),
             PageId.Students => StudentScreen(database, user, clock),
             PageId.Fees when StudentsPage.MayCollect(user) => FeesScreen(database, user, clock),
+            PageId.DailyBook => new DailyBookView(new DailyBookRepository(database, clock), user, clock),
             PageId.Reports => new ReportsPage(ReportsFor(database, clock), user),
             PageId.Settings => SettingsScreen(database, user, clock),
             _ => null,

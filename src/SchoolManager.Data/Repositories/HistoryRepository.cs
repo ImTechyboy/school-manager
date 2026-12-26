@@ -129,6 +129,7 @@ public sealed class HistoryRepository(DbConnectionFactory database) : IHistoryRe
                 (SELECT r.receipt_no || ', ' || s.full_name FROM receipt r JOIN student s ON s.id = r.student_id WHERE r.id = entity_id)
             WHEN 'refund' THEN (SELECT f.voucher_no || ', ' || s.full_name FROM refund f JOIN receipt r ON r.id = f.receipt_id
                 JOIN student s ON s.id = r.student_id WHERE f.id = entity_id)
+            WHEN 'expense' THEN (SELECT voucher_no FROM expense WHERE id = entity_id)
             WHEN 'charge' THEN (SELECT full_name FROM student WHERE id = ifnull(
                 (SELECT student_id FROM charge WHERE id = entity_id), json_extract(ifnull(new_json, old_json), '$.studentId')))
             WHEN 'charge_adjustment' THEN (SELECT s.full_name FROM charge_adjustment a JOIN charge c ON c.id = a.charge_id
