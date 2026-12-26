@@ -523,7 +523,8 @@ public partial class App : System.Windows.Application
         _data is not { Database: { } database } data || _backups is not { } runner
             ? null
             : new BackupPage(new BackupParts(
-                user, data, data, data, new UnitOfWorkFactory(database, parts.Clock), data, runner, _backupWork, parts.Clock)
+                user, data, data, data, new UnitOfWorkFactory(database, parts.Clock),
+                new HistoryRepository(database), data, runner, _backupWork, parts.Clock)
             {
                 Restore = file => RestoreFromPage(user, file),
                 PrintKey = key => Printed(() => ResetSheet.PrintRecoveryKey(_login!.SchoolName(), key)),
@@ -702,7 +703,8 @@ public partial class App : System.Windows.Application
             new FeeSetupStore(database, clock),
             new FeePercents(clock),
             clock,
-            new SetupStore(database, clock));
+            new SetupStore(database, clock),
+            new HistoryRepository(database));
     }
 
     private bool AnotherCopyRunning(SingleInstance instance)

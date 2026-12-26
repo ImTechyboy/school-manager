@@ -13,8 +13,16 @@ public enum SettingOwner
 /// <summary>Reads a stored value. False if it is outside the allowed range.</summary>
 public delegate bool SettingReader<T>(string text, out T value);
 
+/// <summary>What every setting has, whatever its value is.</summary>
+public interface ISetting
+{
+    string Key { get; }
+
+    SettingOwner Owner { get; }
+}
+
 /// <summary>One setting: its key, who changes it, and how its text is read and written.</summary>
-public sealed class Setting<T>(string key, SettingOwner owner, SettingReader<T> read, Func<T, string> write)
+public sealed class Setting<T>(string key, SettingOwner owner, SettingReader<T> read, Func<T, string> write) : ISetting
 {
     public string Key { get; } = key;
 
@@ -160,6 +168,10 @@ public static class Settings
     public static readonly Setting<int> ExamPassPercent = Number("exam.pass_percent", P, 0, 100);
 
     public static readonly Setting<bool> ReceiptHindi = OnOff("print.receipt_hindi", A);
+
+    /// <summary>Every setting above. It must stay below them.</summary>
+    public static readonly IReadOnlyList<ISetting> All =
+        typeof(Settings).GetFields().Select(field => field.GetValue(null)).OfType<ISetting>().ToList();
 
     private static Setting<int> Number(string key, SettingOwner owner, int minimum, int maximum) => new(
         key,

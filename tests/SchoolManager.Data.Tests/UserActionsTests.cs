@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Students;
 using Xunit;
 
@@ -278,7 +279,7 @@ public sealed class UserActionsTests : IDisposable
         Assert.Contains("Receptionist", _school.Read<string>("SELECT old_json FROM audit_log WHERE action = 'EDIT' ORDER BY id LIMIT 1;"));
         Assert.Contains("Accountant", _school.Read<string>("SELECT new_json FROM audit_log WHERE action = 'EDIT' ORDER BY id LIMIT 1;"));
         Assert.Equal(0, _school.Read<long>($"SELECT count(*) FROM audit_log WHERE coalesce(new_json, '') LIKE '%{password}%';"));
-        Assert.Null(_school.Data.Run(unit => Result.Success(unit.History.FirstBadRow())).Value);
+        Assert.Null(new HistoryRepository(_school.Database()).FirstBadRow().Value);
     }
 
     // TEST-238

@@ -1,0 +1,546 @@
+using System.Text.Json;
+using Dapper;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Security;
+using SchoolManager.Application.Students;
+using SchoolManager.Data.Backup;
+using SchoolManager.Data.Connection;
+using SchoolManager.Data.Repositories;
+using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Fees;
+using SchoolManager.Domain.Students;
+using Xunit;
+
+namespace SchoolManager.Data.Tests;
+
+/// <summary>Runs saving actions and looks at the history rows each one adds.</summary>
+internal sealed class HistoryWatch(Func<DbConnectionFactory> database)
+{
+    private readonly HashSet<string> _ran = [];
+
+    public IEnumerable<string> Ran => _ran.Order(StringComparer.Ordinal);
+
+    /// <summary>It must work, and add at least one row. All its rows are by this user and have plain words.</summary>
+    public async Task<T> Step<T>(string action, CurrentUser by, Func<Task<T>> run)
+    {
+        // By their hashes, because a restore brings back an older history and adds to that.
+        var before = Read<string>("SELECT row_hash FROM audit_log;").ToHashSet();
+        var result = await run();
+
+        if (result is Result { IsSuccess: false } failed)
+        {
+            Assert.Fail($"{action}: {failed.Error!.Message}");
+        }
+
+        var rows = Read<Row>("SELECT user_id AS User, action AS Action, entity AS Entity, old_json AS Old, new_json AS New, row_hash AS Hash FROM audit_log;")
+            .Where(row => !before.Contains(row.Hash)).ToList();
+        Assert.True(rows.Count > 0, $"{action} adds no history row.");
+        Assert.All(rows, row =>
+        {
+            Assert.Equal((action, by.Id), (action, row.User));
+            Assert.True(HistoryAccess.IsKnown(row.Entity), $"{action}: \"{row.Entity}\" is not in HistoryAccess.");
+            Assert.True(HistoryText.What(row.Action, row.Entity, row.New) != HistoryText.Unknown, $"{action}: {row.Entity} {row.Action} has no words.");
+
+            foreach (var name in Names(row.Old).Concat(Names(row.New)))
+            {
+                Assert.True(HistoryText.Knows(name), $"{action}: the value \"{name}\" of {row.Entity} has no words.");
+            }
+        });
+        _ran.Add(action);
+        return result;
+    }
+
+    private static IEnumerable<string> Names(string? json) => json is null
+        ? []
+        : JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!.SelectMany(pair => pair.Value.ValueKind == JsonValueKind.Object
+            ? pair.Value.EnumerateObject().Select(inner => inner.Name).ToArray()
+            : [pair.Key]);
+
+    private List<T> Read<T>(string sql)
+    {
+        using var connection = database().Open();
+        return connection.Query<T>(sql).ToList();
+    }
+
+    private sealed class Row
+    {
+        public long User { get; set; }
+
+        public string Action { get; set; } = "";
+
+        public string Entity { get; set; } = "";
+
+        public string Hash { get; set; } = "";
+
+        public string? Old { get; set; }
+
+        public string? New { get; set; }
+    }
+}
+
+/// <summary>TASK-046: what the history keeps, who reads what of it, and its check (UI-44, RULE-42, DEC-82).</summary>
+public sealed class HistoryTests : FeeTests
+{
+    /// <summary>These run in SetupTests, on a PC that has no school yet.</summary>
+    internal static readonly string[] OfSetup =
+    [
+        nameof(AddFirstPrincipalAction), nameof(FinishSetupAction), nameof(RecordStepAction), nameof(SaveLicenceAction),
+        nameof(SaveSafetyAction), nameof(SaveYearsAction), nameof(StartSchoolAction),
+    ];
+
+    /// <summary>These run in BackupPageTests, on a PC with keys and a backup folder.</summary>
+    internal static readonly string[] OfBackups =
+    [
+        nameof(Application.Backup.ChooseBackupFolderAction), nameof(Application.Backup.CopyBackupToUsbAction),
+        nameof(Application.Backup.MakeBackupAction), nameof(Application.Backup.NewRecoveryKeyAction),
+        nameof(Application.Backup.RestoreBackupAction),
+    ];
+
+    // They only read, check, print or write a file for the user. The data stays as it was.
+    private static readonly string[] SaveNothing =
+    [
+        nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
+        nameof(CheckImportAction), nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
+        nameof(PrintReceiptAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction), nameof(SaveStudentSheetAction),
+        nameof(SearchQuery),
+        // It puts away the half-made data of a setup that never finished, with its history.
+        nameof(StartSetupAgainAction),
+    ];
+
+    private static readonly CurrentUser Ravi = new(71, "Ravi", Role.Accountant);
+    private static readonly CurrentUser Head = new(72, "Head", Role.Principal);
+    private static readonly CurrentUser Office = new(73, "Office", Role.Admin);
+
+    private readonly HistoryRepository _history;
+    private readonly ReceiptRepository _receipts;
+    private readonly UnitOfWorkFactory _work;
+
+    public HistoryTests()
+    {
+        _pc.Execute($"INSERT INTO app_user (id, username, display_name, role, password_hash, created_at, created_by) VALUES (71, 'ravi', 'Ravi', 'ACCOUNTANT', 'x', {By}), (72, 'head', 'Head', 'PRINCIPAL', 'x', {By}), (73, 'office', 'Office', 'ADMIN', 'x', {By});");
+        _history = new HistoryRepository(_pc.Database);
+        _receipts = new ReceiptRepository(_pc.Database, _clock);
+        _work = new UnitOfWorkFactory(_pc.Database, _clock);
+    }
+
+    // TEST-256
+    [Fact]
+    public async Task An_admin_sees_who_and_when_but_not_the_values_of_money_and_settings_of_the_principal()
+    {
+        var student = await StudentWithFees();
+        var from = Last();
+        await Collect(student, 300);
+        Assert.True((await Discount(Head, student)).IsSuccess);
+        Assert.True((await new SaveSecurityAction(_work).RunAsync(Head, new SecuritySettings(5, false, 7))).IsSuccess);
+        Assert.True((await new SaveWeeklyOffAction(_work).RunAsync(Head, [6, 7])).IsSuccess);
+        await AdmitAs(Head, "Usha Rao");
+
+        var principal = await Lines(Head, from);
+        var admin = await Lines(Office, from);
+
+        // The same rows, with the same people and times.
+        Assert.Equal(principal.Select(line => (line.Id, line.At, line.User)), admin.Select(line => (line.Id, line.At, line.User)));
+        Assert.All(principal, line => Assert.False(line.IsHidden));
+        Assert.All(admin.Where(line => line.IsHidden), line => Assert.True(
+            line is { About: null, Reason: null, Values.Count: 0 }, line.ToString()));
+
+        var hidden = new[] { "Receipt saved", "Discount given", "Setting changed" };
+        Assert.All(hidden, what => Assert.Contains(principal, line => line.What == what && line.Values.Count > 0));
+
+        foreach (var line in admin.Where(line => line.What is "Receipt saved" or "Discount given" or "Fees made" or "Fees changed"))
+        {
+            Assert.True(line is { IsHidden: true, About: null, Reason: null, Values.Count: 0 }, line.ToString());
+        }
+
+        var settings = admin.Where(line => line.What == "Setting changed").ToList();
+        Assert.Equal([false, true], settings.Select(line => line.IsHidden).Order());
+        var open = settings.Single(line => !line.IsHidden);
+        Assert.Equal(("Weekly off days", new HistoryValue("Weekly off days", "Sunday", "Saturday, Sunday")), (open.About, open.Values.Single()));
+        var lockTime = principal.Single(line => line.About == "Minutes before the screen locks");
+        Assert.Equal(new HistoryValue("Minutes before the screen locks", "10", "5"), lockTime.Values.Single());
+
+        var admitted = admin.Single(line => line.What == "Student admitted");
+        Assert.Equal((false, "Usha Rao"), (admitted.IsHidden, admitted.About));
+        Assert.Contains(new HistoryValue("Name", null, "Usha Rao"), admitted.Values);
+    }
+
+    // DEC-82: the query leaves the values out, not only the screen.
+    [Fact]
+    public void Only_what_is_named_is_open_to_an_admin()
+    {
+        var access = HistoryAccess.For(Role.Admin);
+
+        Assert.True(HistoryAccess.For(Role.Principal).Everything);
+        Assert.False(access.Everything);
+        Assert.Empty(access.Entities.Intersect(HistoryAccess.Of(HistoryKind.Fees)).Except(["financial_year"]));
+        Assert.Equal(
+            Settings.All.Where(setting => setting.Owner == SettingOwner.PrincipalOrAdmin).Select(setting => setting.Key),
+            access.Settings);
+        Assert.Contains("student", access.Entities);
+
+        // A kind of record that nobody has thought of yet.
+        Add(Head, new HistoryEntry("ADD", "payslip", 5, "Raise", NewValues: new { netPaise = 5000 }));
+        Assert.True(Page(access).Lines[0] is { IsHidden: true, Reason: null });
+        Assert.False(Page(HistoryAccess.For(Role.Principal)).Lines[0].IsHidden);
+    }
+
+    [Theory]
+    [InlineData(Role.Accountant)]
+    [InlineData(Role.AdmissionClerk)]
+    [InlineData(Role.Receptionist)]
+    [InlineData(Role.Teacher)]
+    public async Task Nobody_else_opens_the_history(Role role)
+    {
+        var user = new CurrentUser(1, "Other", role);
+
+        Assert.Equal(AppErrorKind.Permission, (await new ReadHistoryAction(_history).RunAsync(user, new(), 1)).Error!.Kind);
+        Assert.Equal(AppErrorKind.Permission, (await new ReadHistoryAction(_history).UsersAsync(user)).Error!.Kind);
+        Assert.Equal(AppErrorKind.Permission, (await new CheckHistoryAction(_history).RunAsync(user)).Error!.Kind);
+    }
+
+    [Fact]
+    public void The_filters_and_the_pages_follow_each_other()
+    {
+        var first = Last();
+
+        foreach (var day in Enumerable.Range(1, 60))
+        {
+            _clock.Today = Date("2030-01-01").AddDays(day - 1);
+            Add(day % 2 == 0 ? Ravi : Head, new HistoryEntry("LOGIN", day % 3 == 0 ? "backup_log" : "app_user", 71));
+        }
+
+        var filter = new HistoryFilter(Date("2030-01-01"), Date("2030-03-01"));
+        Assert.Equal((60, 50, true), (Page(filter: filter).Count, Page(filter: filter).Lines.Count, Page(filter: filter).Any));
+        Assert.Equal([first + 60, first + 59], Page(filter: filter).Lines.Take(2).Select(line => line.Id));
+        Assert.Equal((2, first + 10, 10), (Page(filter: filter, page: 2).Page, Page(filter: filter, page: 2).Lines[0].Id, Page(filter: filter, page: 2).Lines.Count));
+        Assert.Equal(2, Page(filter: filter, page: 99).Page);
+        Assert.Equal(first + 1, Page(filter: filter with { OldestFirst = true }).Lines[0].Id);
+
+        // Both days are in, and a day is counted in the time of this PC.
+        Assert.Equal(3, Page(filter: new HistoryFilter(Date("2030-01-10"), Date("2030-01-12"))).Count);
+        Assert.Equal(30, Page(filter: filter with { UserId = 71 }).Count);
+        Assert.Equal(20, Page(filter: filter with { Kind = HistoryKind.Backups }).Count);
+        Assert.Equal(10, Page(filter: filter with { Kind = HistoryKind.Backups, UserId = 71 }).Count);
+        // The first and the last day there are (BUG-138).
+        Assert.Equal(Page().Count, Page(filter: new HistoryFilter(DateOnly.MinValue, DateOnly.MaxValue)).Count);
+
+        var none = Page(filter: new HistoryFilter(Date("2031-01-01")));
+        Assert.Equal((0, 1, true), (none.Count, none.Page, none.Any));
+
+        Assert.Equal(["Head", "Office", "Ravi", "System"], _history.Users().Value.Select(user => user.Name));
+    }
+
+    // TEST-123. SetupTests and BackupPageTests run the rest.
+    [Fact]
+    public async Task Every_saving_action_adds_a_history_row_with_its_user()
+    {
+        var watch = new HistoryWatch(() => _pc.Database);
+        var (discounts, fines, classes) = (new DiscountRepository(_pc.Database, _clock), new LateFineRepository(_pc.Database, _clock), new ClassStore(_pc.Database, _clock));
+
+        await watch.Step(nameof(ConfirmClockAction), Head,
+            () => new ConfirmClockAction(new DailyData(_pc.Database, _pc.Reader(), _clock)).RunAsync(Head));
+        await Setting();
+        await People();
+        await Classes();
+        await Fees();
+        await Students();
+
+        var all = typeof(IAction).Assembly.GetTypes().Where(type => type is { IsClass: true } && type.IsAssignableTo(typeof(IAction)))
+            .Select(type => type.Name).Where(name => !name.StartsWith("Read", StringComparison.Ordinal));
+        Assert.Equal(all.Except(SaveNothing).Except(OfSetup).Except(OfBackups).Order(StringComparer.Ordinal), watch.Ran);
+        return;
+
+        async Task Setting()
+        {
+            var school = new SchoolStore(_pc.Database, _clock);
+            var page = school.Read().Value;
+            await watch.Step(nameof(SaveSchoolAction), Head,
+                () => new SaveSchoolAction(school).RunAsync(Head, page.Profile with { Phone = "0141-222" }, page.Version, null, false));
+            await watch.Step(nameof(SaveSecurityAction), Head, () => new SaveSecurityAction(_work).RunAsync(Head, new(5, true, 3)));
+            await watch.Step(nameof(SaveWeeklyOffAction), Office, () => new SaveWeeklyOffAction(_work).RunAsync(Office, [6, 7]));
+            await watch.Step(nameof(SavePrintingAction), Office,
+                () => new SavePrintingAction(_work, new Pc()).RunAsync(Office, new PcSettings("Office", ReceiptLayout.Thermal), true));
+            await watch.Step(nameof(SaveLateFineAction), Head,
+                () => new SaveLateFineAction(_work).RunAsync(Head, new(FineType.Fixed, Rupees(50), 0, Money.Zero)));
+            await watch.Step(nameof(SaveOtherFeeRulesAction), Head,
+                () => new SaveOtherFeeRulesAction(_work).RunAsync(Head, new(MidYearJoiner.FullYear, Rupees(500), Rupees(100))));
+            var percents = new FeePercents(_clock);
+            var fill = (await new ReadAutoFillAction(_work, percents).RunAsync(Head)).Value;
+            await watch.Step(nameof(SaveAutoFillAction), Head,
+                () => new SaveAutoFillAction(_work, percents).RunAsync(Head, fill with { Mode = SplitMode.Proportional }));
+
+            var holidays = new HolidayStore(_pc.Database, _clock);
+            var diwali = new NewHoliday("Diwali", new(2026, 11, 8), new(2026, 11, 9), HolidayFor.Both);
+            await watch.Step(nameof(AddHolidayAction), Office, () => new AddHolidayAction(holidays).RunAsync(Office, diwali, true));
+            var saved = holidays.Read().Value.Single(one => one.Name == "Diwali");
+            await watch.Step(nameof(ChangeHolidayAction), Office,
+                () => new ChangeHolidayAction(holidays).RunAsync(Office, saved.Id, saved.Version, diwali with { Name = "Deepavali" }, true));
+            await watch.Step(nameof(RemoveHolidayAction), Office,
+                () => new RemoveHolidayAction(holidays).RunAsync(Office, saved.Id, saved.Version + 1));
+        }
+
+        async Task People()
+        {
+            var details = new UserDetails("meena", "Meena", Role.Receptionist, null);
+            await watch.Step(nameof(AddUserAction), Office, () => new AddUserAction(_work).RunAsync(Office, details));
+            (long Id, long Version) Meena() => (Number("SELECT id FROM app_user WHERE username = 'meena';"), Number("SELECT row_version FROM app_user WHERE username = 'meena';"));
+            await watch.Step(nameof(EditUserAction), Office,
+                () => new EditUserAction(_work, _clock).RunAsync(Office, Meena().Id, Meena().Version, details with { DisplayName = "Meena Rao" }));
+            await watch.Step(nameof(ResetPasswordAction), Office, () => new ResetPasswordAction(_work, _clock).RunAsync(Office, Meena().Id, Meena().Version));
+            await watch.Step(nameof(SwitchOffUserAction), Office, () => new SwitchOffUserAction(_work, _clock).RunAsync(Office, Meena().Id, Meena().Version));
+            await watch.Step(nameof(SwitchOnUserAction), Office, () => new SwitchOnUserAction(_work, _clock).RunAsync(Office, Meena().Id, Meena().Version));
+        }
+
+        async Task Classes()
+        {
+            var level = Number("SELECT id FROM class_level WHERE name = 'Class 3';");
+            await watch.Step(nameof(SaveClassesAction), Head,
+                () => new SaveClassesAction(classes).RunAsync(Head, new ClassChanges([1, 2, level], [new SectionRow(level, null, "A")])));
+            await watch.Step(nameof(SaveSubjectsAction), Head, () => new SaveSubjectsAction(classes).RunAsync(Head, new SubjectChanges(
+                level, null, [new NewSubject("Yoga", null, true)], [new StudiedSubject("Yoga", true)])));
+            await watch.Step(nameof(SaveSubjectsAction), Head,
+                () => new SaveSubjectsAction(classes).RunAsync(Head, new SubjectChanges(level, null, [new NewSubject("Chess", null, true)], [])
+                {
+                    ReadVersions = classes.ReadSubjects(level, null).Value.ReadVersions,
+                }));
+            var yoga = classes.ReadSubjects(null, null).Value.Subjects.Single(one => one.Name == "Chess");
+            await watch.Step(nameof(RenameSubjectAction), Head, () => new RenameSubjectAction(classes).RunAsync(Head, yoga.Id, yoga.Version, "Chess club", null));
+            await watch.Step(nameof(RemoveSubjectAction), Head, () => new RemoveSubjectAction(classes).RunAsync(Head, yoga.Id, yoga.Version + 1));
+            var section = classes.ReadClasses().Value.Sections.Single(one => one.ClassId == level);
+            await watch.Step(nameof(RenameSectionAction), Head, () => new RenameSectionAction(classes).RunAsync(Head, section.Id, section.Version, "B"));
+            await watch.Step(nameof(RemoveSectionAction), Head, () => new RemoveSectionAction(classes).RunAsync(Head, section.Id, section.Version + 1));
+        }
+
+        async Task Fees()
+        {
+            _ = (Type("Computer"), Type("Tuition"));
+            var types = _setup.ReadTypes().Value.Where(type => type.CanChange).ToList();
+            await watch.Step(nameof(SaveFeeTypesAction), Head, () => new SaveFeeTypesAction(_setup).RunAsync(
+                Head, [.. types.Select(type => type.Name == "Computer" ? type with { SiblingDiscount = !type.SiblingDiscount } : type)]));
+            await watch.Step(nameof(SaveFeeAmountsAction), Head, () => new SaveFeeAmountsAction(_setup).RunAsync(
+                Head, new FeeAmountChanges([Plan(1, "Tuition", 1000), Plan(1, "Computer", 200), Plan(2, "Tuition", 1200)], _setup.ReadAmounts().Value.Plans)));
+            var sibling = _setup.ReadSiblingDiscount().Value;
+            await watch.Step(nameof(SaveSiblingDiscountAction), Head, () => new SaveSiblingDiscountAction(_setup).RunAsync(
+                Head, sibling with { SecondChild = 1000, LaterChildren = 2000, OlderChildLeaves = SiblingLeaves.StopNextMonth }));
+        }
+
+        async Task Students()
+        {
+            var asha = 0L;
+            await watch.Step(nameof(AdmitStudentAction), Office, async () =>
+            {
+                var admitted = await Admitting(Office, "Asha Rao", "2016-05-01");
+                asha = admitted.Value.StudentId!.Value;
+                return admitted;
+            });
+            var older = await AdmitAs(Head, "Dev Rao", "2012-05-01");
+            var version = () => Number($"SELECT row_version FROM student WHERE id = {asha};");
+            var saved = _students.Read(asha).Value;
+            await watch.Step(nameof(EditStudentAction), Office, () => new EditStudentAction(_students, new NoPhotos(), _clock).RunAsync(
+                Office, new StudentChange(asha, saved.RowVersion, saved.Student with { Address = "12 Station Road", BloodGroup = "B+" },
+                    [saved.Parents[0] with { Phone = "9876500001" }])));
+            await watch.Step(nameof(LinkSiblingAction), Office, () => new LinkSiblingAction(_students).RunAsync(Office, asha, older));
+            await watch.Step(nameof(RemoveSiblingAction), Office, () => new RemoveSiblingAction(_students).RunAsync(Office, asha, older));
+            await watch.Step(nameof(ChangeSectionAction), Office, () => new ChangeSectionAction(_students).RunAsync(Office, new SectionChange(asha, version(), 12)));
+            await watch.Step(nameof(ChangeSectionAction), Office, () => new ChangeSectionAction(_students).RunAsync(Office, new SectionChange(asha, version(), 11)));
+            await watch.Step(nameof(PreviousDuesAction), Head, () => new PreviousDuesAction(_charges).RunAsync(Head, asha, Rupees(700)));
+
+            await watch.Step(nameof(OptOutAction), Head, () => new OptOutAction(_charges).RunAsync(Head, asha, Type("Computer"), "Has one"));
+            await watch.Step(nameof(OptOutAction), Head, () => new OptOutAction(_charges).UndoAsync(Head, asha, Type("Computer")));
+            await watch.Step(nameof(AddDiscountAction), Ravi, () => Discount(Ravi, asha));
+            await watch.Step(nameof(AddDiscountAction), Head, () => Discount(Head, asha));
+            var given = (await new ReadDiscountsAction(discounts).RunAsync(Head, asha)).Value;
+            await watch.Step(nameof(EndDiscountAction), Head, () => new EndDiscountAction(discounts).RunAsync(Head, given[0].Id, "Job found"));
+            await watch.Step(nameof(CancelDiscountAction), Head, () => new CancelDiscountAction(discounts).RunAsync(Head, given[1].Id, "Wrong child"));
+
+            On("2026-04-20");
+            await watch.Step(nameof(RemoveFineAction), Head, () => new RemoveFineAction(fines).RunAsync(Head, asha, Date("2026-04-10"), Rupees(10), "Was ill"));
+            SavedReceipt receipt = null!;
+            await watch.Step(nameof(CollectFeeAction), Ravi, async () =>
+            {
+                var collected = await Collecting(asha, 1000);
+                receipt = collected.Value;
+                return collected;
+            });
+            await watch.Step(nameof(CancelReceiptAction), Ravi, () => new CancelReceiptAction(_receipts).RunAsync(Ravi, receipt.Id, "Paid twice"));
+            var cheque = (await Collecting(asha, 1000, PaymentMode.Cheque)).Value.Id;
+            await watch.Step(nameof(ClearChequeAction), Ravi, () => new ClearChequeAction(_receipts).RunAsync(Ravi, cheque));
+            await watch.Step(nameof(BounceChequeAction), Head, () => new BounceChequeAction(_receipts).RunAsync(Head, cheque, "No money"));
+            Assert.Equal(1, Number("SELECT count(*) FROM charge WHERE source = 'BOUNCE';"));
+            var bounced = (await Lines(Head, 0)).First(line => line.What == "Cheque bounced");
+            Assert.Contains(new HistoryValue("Cheque", "Cleared", "Bounced"), bounced.Values);
+            Assert.Contains(new HistoryValue("Charge for the bounced cheque", null, "₹100"), bounced.Values);
+            await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
+            On("2026-04-21");
+            await watch.Step(nameof(TakeBackAction), Office, () => new TakeBackAction(_students, _clock).RunAsync(Office, new Returning(asha, version(), _clock.Today)));
+
+            // Fees that were never made, as after an older version of the app.
+            _pc.Execute($"INSERT INTO student (id, admission_no, full_name, date_of_birth, gender, admission_date, search_text, created_at, created_by) VALUES (900, 'X900', 'Ila Rao', '2016-05-01', 'FEMALE', '2026-04-01', 'ila rao', {By});");
+            _pc.Execute($"INSERT INTO enrolment (student_id, academic_year_id, class_section_id, joined_on, created_at, created_by) VALUES (900, 1, 11, '2026-04-01', {By});");
+            await watch.Step(nameof(CreateChargesAction), Head, () => new CreateChargesAction(_charges).RunAsync(Head));
+
+            var group = Rows("SELECT name FROM class_level WHERE id = 1;").Single();
+            var file = new StudentFile("students.xlsx", "abc", [new SheetRow(2, new Dictionary<StudentColumn, SheetCell>
+            {
+                [StudentColumn.AdmissionNo] = new("7001"),
+                [StudentColumn.FullName] = new("Esha Shah"),
+                [StudentColumn.BirthDate] = new("01/05/2016"),
+                [StudentColumn.Gender] = new("Female"),
+                [StudentColumn.Class] = new(group),
+                [StudentColumn.Section] = new("Q"),
+                [StudentColumn.AdmissionDate] = new("01/04/2024"),
+                [StudentColumn.FatherName] = new("Ajay Shah"),
+                [StudentColumn.FatherPhone] = new("9000000001"),
+            })], []);
+            var check = ImportCheck.Run(file, _students.ReadFacts().Value, _clock.Today);
+            Assert.Empty(check.Problems);
+            await watch.Step(nameof(ImportStudentsAction), Office,
+                () => new ImportStudentsAction(_students, _clock).RunAsync(Office, check, true, stop: TestContext.Current.CancellationToken));
+        }
+    }
+
+    // A login is not an action with a permission, so it is not in the list above.
+    [Fact]
+    public void Every_setting_has_a_plain_name() =>
+        Assert.All(Settings.All, setting => Assert.NotNull(HistoryText.SettingName(setting.Key)));
+
+    // TEST-124
+    [Fact]
+    public async Task A_row_removed_from_the_middle_is_reported()
+    {
+        EmptyHistory();
+
+        foreach (var name in new[] { "One", "Two", "Three" })
+        {
+            Add(Head, new HistoryEntry("ADD", "family", NewValues: new { label = name }));
+        }
+
+        var check = new CheckHistoryAction(_history);
+        Assert.True((await check.RunAsync(Office)) is { IsSuccess: true, Value: null });
+        var last = Last();
+
+        _pc.Execute($"DELETE FROM audit_log WHERE id = {last - 1};");
+
+        Assert.Equal(last, (await check.RunAsync(Head)).Value);
+    }
+
+    // DEC-34: a check that takes long must not stop the clerks.
+    [Fact]
+    public void Others_save_while_the_history_is_read()
+    {
+        EmptyHistory();
+        Add(Head, new HistoryEntry("ADD", "family", NewValues: new { label = "One" }));
+        using var connection = _pc.Database.Open();
+        using var saving = connection.BeginTransaction(deferred: false);
+
+        Assert.Null(_history.FirstBadRow().Value);
+        Assert.NotEmpty(Page().Lines);
+        saving.Rollback();
+    }
+
+    [Fact]
+    public async Task Values_are_shown_in_plain_words()
+    {
+        var student = await StudentWithFees();
+        var from = Last();
+        await Collect(student, 300);
+        var receipt = (await Lines(Head, from)).Single(line => line.What == "Receipt saved");
+
+        Assert.Matches("^2026-27/[0-9]+, Asha Rao$", receipt.About);
+        Assert.Contains(new HistoryValue("Total", null, "₹300"), receipt.Values);
+        Assert.Contains(new HistoryValue("Paid by", null, "Cash"), receipt.Values);
+        Assert.Contains(new HistoryValue("Receipt date", null, IndianFormat.Date(_clock.Today)), receipt.Values);
+        Assert.Contains(new HistoryValue("Student", null, "Asha Rao"), receipt.Values);
+
+        Assert.Equal(
+            [new HistoryValue("Late fine amount", "₹50", "₹100")],
+            HistoryText.Values("""{"setting":"fees.fine_amount_paise","value":"5000"}""", """{"setting":"fees.fine_amount_paise","value":"10000"}""", (_, _) => null));
+        Assert.Equal(
+            [new HistoryValue("Automatic split", null, "Tuition, April 2026: ₹300\nExam, April 2026: ₹0")],
+            HistoryText.Values(null, """{"automaticSplit":[{"fee":"Tuition","period":"April 2026","amountPaise":30000},{"fee":"Exam","period":"April 2026","amountPaise":0}]}""", (_, _) => null));
+        Assert.Equal(
+            [new HistoryValue("Phone", "1", "2"), new HistoryValue("Logo", null, "Picture 4")],
+            HistoryText.Values("""{"school":{"Phone":"1","Email":null},"logoId":null}""", """{"school":{"Phone":"2","Email":null},"logoId":4}""", (_, _) => null));
+    }
+
+    private long Last() => Number("SELECT ifnull(max(id), 0) FROM audit_log;");
+
+    // The test school comes with a made-up row that the app did not write. Its guard stays off after this.
+    private void EmptyHistory() => _pc.Execute("DROP TRIGGER tr_audit_log_no_delete; DELETE FROM audit_log;");
+
+    private void Add(CurrentUser user, HistoryEntry entry) => Assert.True(_work.Run(unit =>
+    {
+        unit.History.Add(user, entry);
+        unit.Commit();
+        return Result.Success(true);
+    }).IsSuccess);
+
+    private HistoryPage Page(HistoryAccess? access = null, HistoryFilter? filter = null, int page = 1)
+    {
+        var read = _history.Read(filter ?? new HistoryFilter(), page, access ?? HistoryAccess.For(Role.Principal));
+        Assert.True(read.IsSuccess, read.Error?.Message);
+        return read.Value;
+    }
+
+    private async Task<List<HistoryLine>> Lines(CurrentUser user, long after)
+    {
+        var read = await new ReadHistoryAction(_history).RunAsync(user, new HistoryFilter(), 1);
+        Assert.True(read.IsSuccess, read.Error?.Message);
+        return read.Value.Lines.Where(line => line.Id > after).ToList();
+    }
+
+    private async Task<long> StudentWithFees()
+    {
+        // The test school has records of December 2026, and these tests start in April.
+        Assert.True(new DailyData(_pc.Database, _pc.Reader(), _clock).ConfirmClock(Principal).Value);
+        await Save(Plan(1, "Tuition", 1000));
+        var student = await Admit("2026-04-01");
+        On("2026-04-10");
+        return student;
+    }
+
+    private Task<Result<AdmitOutcome>> Admitting(CurrentUser by, string name, string born = "2016-05-01") =>
+        new AdmitStudentAction(_students, new NoPhotos(), _clock).RunAsync(
+            by,
+            new Admission(
+                new StudentDetails(name, null, Date(born), Gender.Female, Date("2026-04-01")),
+                [new ParentDetails(ParentRelation.Father, "Mohan", "9876500000")],
+                11),
+            continueAnyway: true);
+
+    private async Task<long> AdmitAs(CurrentUser by, string name, string born = "2016-05-01")
+    {
+        var admitted = await Admitting(by, name, born);
+        Assert.True(admitted.IsSuccess, admitted.Error?.Message);
+        return admitted.Value.StudentId!.Value;
+    }
+
+    private Task<Result<DiscountResult>> Discount(CurrentUser by, long student) =>
+        new AddDiscountAction(new DiscountRepository(_pc.Database, _clock)).RunAsync(
+            by, new NewDiscount(student, Type("Tuition"), null, Rupees(20), Date("2026-04-01"), Date("2026-06-01"), "Staff child"));
+
+    private async Task<Result<SavedReceipt>> Collecting(long student, long rupees, PaymentMode mode = PaymentMode.Cash)
+    {
+        var payment = new Payment(student, Rupees(rupees), _clock.Today);
+        var preview = await new PreviewPaymentAction(_receipts).RunAsync(Ravi, payment);
+        Assert.True(preview.IsSuccess, preview.Error?.Message);
+        return await new CollectFeeAction(_receipts).RunAsync(Ravi, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, mode));
+    }
+
+    private async Task Collect(long student, long rupees)
+    {
+        var saved = await Collecting(student, rupees);
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+    }
+
+    private static Money Rupees(long rupees) => Money.FromRupees(rupees);
+
+    private sealed class Pc : IPcSettings
+    {
+        public PcSettings Read() => new(null, ReceiptLayout.A4);
+
+        public Result Save(PcSettings settings) => Result.Success();
+    }
+}

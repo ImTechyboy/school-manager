@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -357,18 +358,9 @@ internal static class UsersCheck
         ShellCheck.Pump();
     }
 
-    private static void Until(Func<bool> done)
-    {
-        var until = DateTime.UtcNow.AddSeconds(10);
-
-        while (!done() && DateTime.UtcNow < until)
-        {
-            ShellCheck.Pump();
-            Thread.Sleep(10);
-        }
-
-        ShellCheck.Pump();
-    }
+    private static void Until(
+        Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "", [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0) => SettingsCheck.Until(done, what, file, line);
 
     private static T Part<T>(FrameworkElement section, string name) => (T)section.FindName(name);
 
@@ -484,8 +476,6 @@ internal static class UsersCheck
         public void AddResetCode(string hash, DateTimeOffset at) => throw new NotSupportedException();
 
         public long Add(CurrentUser user, HistoryEntry entry) => 1;
-
-        public long? FirstBadRow() => null;
 
         private void Put(long id, Func<UserRow, UserRow> change)
         {

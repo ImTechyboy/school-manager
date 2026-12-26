@@ -146,7 +146,34 @@ public sealed class SetupTests : IDisposable
         Assert.True((await new FinishSetupAction(Store).RunAsync(user)).IsSuccess);
         await GoesOn(null, hasPrincipal: true);
         Assert.Empty(Progress.Skipped);
-        Assert.Null(Work.Run(unit => Result.Success(unit.History.FirstBadRow())).Value);
+        Assert.Null(new HistoryRepository(_data.Database!).FirstBadRow().Value);
+    }
+
+    // TEST-123, the part of HistoryTests that needs a PC with no school yet.
+    [Fact]
+    public async Task Every_step_of_setup_adds_a_history_row_with_its_user()
+    {
+        var watch = new HistoryWatch(() => _data.Database!);
+
+        // The first rows of all come with the new data itself.
+        await StartedSchool();
+        Assert.Equal(1, Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'setup' AND user_id = 1;"));
+        await watch.Step(nameof(RecordStepAction), Setup.FirstUser, () => Record(Setup.FirstUser, SetupStep.School));
+        await watch.Step(nameof(SaveYearsAction), Setup.FirstUser, () => Years());
+        await watch.Step(nameof(AddFirstPrincipalAction), Setup.FirstUser, () => Principal());
+        var user = LogIn();
+        await watch.Step(nameof(SaveSafetyAction), user, async () => (await Safety(user)).Saved);
+        await watch.Step(nameof(SaveLicenceAction), user,
+            () => new SaveLicenceAction(Store, PublicKey).RunAsync(user, "New Name", Key("New Name")));
+
+        for (var step = SetupStep.Classes; step <= SetupStep.Printing; step++)
+        {
+            await Record(user, step, skipped: true);
+        }
+
+        await watch.Step(nameof(FinishSetupAction), user, () => new FinishSetupAction(Store).RunAsync(user));
+
+        Assert.Equal(HistoryTests.OfSetup.Except([nameof(StartSchoolAction)]).Order(StringComparer.Ordinal), watch.Ran);
     }
 
     private Task GoesOn(SetupStep? step, bool hasPrincipal = false)

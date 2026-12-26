@@ -605,8 +605,6 @@ internal static class SectionsCheck
 
         public long Add(CurrentUser user, HistoryEntry entry) => 1;
 
-        public long? FirstBadRow() => null;
-
         PcSettings IPcSettings.Read() => Here;
 
         public Result Save(PcSettings settings)
