@@ -98,7 +98,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Done |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | Done |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | Done |
-| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
+| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Doing |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Done |
@@ -109,7 +109,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Doing |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
-| TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049 | To do |
+| TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
 | TASK-052 | Staff records | 2 | P0 | TASK-051 | To do |
 | TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | To do |
 | TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | To do |
@@ -1471,6 +1471,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Add Edit, Change section, Mark as left and Opt out of a fee. Only the principal can opt a student out or undo it, and undoing follows DEC-64. A change of class follows DEC-61 and DEC-64.
 3. On the Fees tab, open the drawer of UI-19 with **Add discount**, and give each discount **End discount** and **Cancel discount** (DEC-67). This part needs TASK-026 to be merged first.
 4. Mark as left shows unpaid fees first, and cancels later fees by RULE-24 and DEC-68. **Take back** undoes it, or lets a student who left come back (DEC-68).
+5. **Part 2 (DEC-102).** Two finished actions have no screen yet. On the Fees tab add **Previous dues** (BUG-218): the principal enters or corrects the one amount with `PreviousDuesAction`, until money is paid towards it (RULE-26). And add **Remove fine** (BUG-220) on an unpaid late fine, with an amount and a reason, using `RemoveFineAction`: the accountant up to the limit in Settings, the principal at any time (RULE-03). Add their lines to UI-11 as written there. Use existing tests TEST-110 and TEST-111 for them, with no new test IDs.
 
 **DO NOT Touch / Out of Scope**
 - Attendance, Results and Certificates tabs show "Coming in a later stage" and are hidden from schools.
@@ -1791,7 +1792,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 ### TASK-051 — Stage 1 check and release
 
 - **Phase / Milestone & Priority:** Stage 1, P0
-- **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049
+- **Depends On:** TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049
 - **Objective:** Prove that a school can safely collect fees with the app.
 - **Spec References:** DEC-04, DEC-25, DEC-27, DEC-42, DEC-50, DEC-58, DEC-74, REQ-03, REQ-08, REQ-71, REQ-72, REQ-74, TEST_PLAN.md
 

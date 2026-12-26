@@ -95,6 +95,9 @@ public sealed class LoginService(
     /// <summary>For the top of the login card. Empty if it cannot be read.</summary>
     public string SchoolName() => Look(unit => unit.Users.SchoolName() ?? string.Empty, string.Empty);
 
+    /// <summary>For the reset sheets, so a school that forgot it can still log in. Empty if it cannot be read.</summary>
+    public string PrincipalUsername() => Look(unit => unit.Users.PrincipalUsername() ?? string.Empty, string.Empty);
+
     /// <summary>The login screen uses the theme of the last person on this PC (UI_GUIDE.md section 4).</summary>
     public bool StartsDark() => Look(unit => unit.Users.LastLoginWasDark(), false);
 

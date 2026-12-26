@@ -292,6 +292,29 @@ public sealed class LoginTests : IDisposable
     }
 
     [Fact]
+    public void The_principals_username_can_be_read_for_the_reset_sheet()
+    {
+        Assert.Equal("principal", _school.Login.PrincipalUsername());
+    }
+
+    // BUG-231: a switched-off principal must not be the name printed for the one who can reset.
+    [Fact]
+    public void A_switched_off_principal_is_not_the_name_on_the_reset_sheet()
+    {
+        _school.Execute("UPDATE app_user SET is_active = 0 WHERE role = 'PRINCIPAL';");
+        _school.Execute(
+            "INSERT INTO app_user (username, display_name, role, password_hash, must_change_password, is_active, created_at, created_by) "
+            + "SELECT 'second.principal', 'Second', 'PRINCIPAL', password_hash, 0, 1, created_at, id "
+            + "FROM app_user WHERE role = 'PRINCIPAL' LIMIT 1;");
+
+        Assert.Equal("second.principal", _school.Login.PrincipalUsername());
+
+        _school.Execute("UPDATE app_user SET is_active = 0 WHERE role = 'PRINCIPAL';");
+
+        Assert.Equal(string.Empty, _school.Login.PrincipalUsername());
+    }
+
+    [Fact]
     public void A_reset_code_works_once_and_gives_the_next_one()
     {
         var codes = new RecoveryCodeService(_school.Data, _school.Clock);
