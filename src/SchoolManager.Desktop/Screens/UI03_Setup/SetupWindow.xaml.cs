@@ -95,6 +95,12 @@ public partial class SetupWindow : Window
     /// <summary>Asked before a page is left with changes not saved. Screen checks answer here.</summary>
     public Func<bool>? AskToLeave { get; set; }
 
+    /// <summary>
+    /// Asked, with the question, before step 1 is left for Practice mode or a restore with something typed (DEC-103).
+    /// True is Go on. Screen checks answer here.
+    /// </summary>
+    public Func<string, bool>? AskToGo { get; set; }
+
     private bool HasUnsaved => Forms.Any(form => form.HasUnsavedWork);
 
     private bool IsLastStep => _step + 1 == _steps.Count;
@@ -451,7 +457,8 @@ public partial class SetupWindow : Window
 
     // Asks first only when something is typed (DEC-103).
     private bool MayLeaveTyped(string question) =>
-        !_newSchool.HasTyped || ConfirmBox.Ask(this, question, string.Empty, "Go on", "Stay");
+        !_newSchool.HasTyped
+        || (AskToGo?.Invoke(question) ?? ConfirmBox.Ask(this, question, string.Empty, "Go on", "Stay"));
 
     // Above the button, so that it is seen where the button was pressed (BUG-223). Made anew with each page.
     private TextBlock _practiceWait = new();

@@ -37,6 +37,7 @@ internal static class LoginCheck
         problems.AddRange(ToldOfReset());
         problems.AddRange(WrongCode());
         problems.AddRange(PrintFails());
+        problems.AddRange(SheetAfterReset());
         problems.AddRange(AfterSleep(themes));
         problems.AddRange(Lock(themes, folder));
         return problems;
@@ -216,6 +217,53 @@ internal static class LoginCheck
         {
             yield return "A print error does not keep the new code on the screen";
         }
+    }
+
+    // BUG-233: the sheet after a reset names the principal who reset, as typed on the forgotten password page.
+    private static IEnumerable<string> SheetAfterReset()
+    {
+        const string Code = "AAAA-BBBB-CCCC";
+        var school = new FakeSchool { ResetHash = RecoveryCodeService.HashOf(Code) };
+        var printed = new List<(string School, string User, string Code)>();
+        var window = EntryWindow.ForLogin(
+            new LoginService(school, school), new RecoveryCodeService(school, school),
+            (name, user, code) =>
+            {
+                printed.Add((name, user, code));
+                return true;
+            });
+        Show(window);
+
+        // The wrong name is typed on the login, and put right on the next page.
+        Box((LoginView)window.View!, "Username").Text = "someone else";
+        ShellCheck.Click(FeeSetupCheck.Named<Button>((LoginView)window.View!, "Forgot"));
+        ShellCheck.Pump();
+
+        if (((ContentControl)window.FindName("Card")).Content is not ForgotView view)
+        {
+            yield return "Forgot password does not open the page for it";
+            window.Close();
+            yield break;
+        }
+
+        Box(view, "Username").Text = " principal ";
+        Box(view, "Code").Text = Code;
+        Secret(view, "Password").Type("a new password");
+        Wait(view.ChangeAsync());
+        var next = ((TextBlock)view.FindName("NewCode")).Text;
+        ((Button)view.FindName("Print")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        if (next.Length == 0 || printed.Count != 1)
+        {
+            yield return $"After a reset, the sheet was sent {printed.Count} times, with the new code \"{next}\"";
+        }
+        else if (printed[0] != ("Test School (made up)", "principal", next))
+        {
+            yield return $"The sheet after a reset has the school \"{printed[0].School}\", the username \"{printed[0].User}\" "
+                + "and a code that is not the new one";
+        }
+
+        window.Close();
     }
 
     // BUG-119: after sleep the first key locks the screen. BUG-121: Ctrl+L locks too.
@@ -445,7 +493,9 @@ internal static class LoginCheck
             long id, string passwordHash, string? pinHash, bool mustChangePassword, long by, DateTimeOffset at) =>
             _user = _user with { PasswordHash = passwordHash, PinHash = pinHash, MustChangePassword = mustChangePassword };
 
-        public string? ResetCodeHash() => null;
+        public string? ResetHash { get; init; }
+
+        public string? ResetCodeHash() => ResetHash;
 
         public void UseResetCode(string newHash, DateTimeOffset at)
         {
