@@ -563,7 +563,7 @@ internal static class BackupCheck
         ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false)
     {
         var parts = new BackupParts(
-            new CurrentUser(2, "Test user", role), school, school, school, school, school,
+            new CurrentUser(2, "Test user", role), school, school, school, school, new Rows(school), school,
             new BackupRunner(new BackupSchedule(school, school, school), school, school), new BackupWork(), school)
         {
             Restore = file => school.RestoreAsked = file,
@@ -717,6 +717,16 @@ internal static class BackupCheck
         }
     }
 
+    // Only the check of the history is used here.
+    private sealed class Rows(School school) : IHistoryRecords
+    {
+        public Result<long?> FirstBadRow() => Result.Success(school.BadRow);
+
+        public Result<HistoryPage> Read(HistoryFilter filter, int page, HistoryAccess access) => throw new NotSupportedException();
+
+        public Result<IReadOnlyList<HistoryUser>> Users() => throw new NotSupportedException();
+    }
+
     // The data, the backups and the clock of a made-up school.
     private sealed class School(string folder) : IDailyData, IBackupPlace, IBackups, IUnitOfWorkFactory, IUnitOfWork,
         IHistory, ISettings, IRecoveryKeys, IClock
@@ -781,8 +791,6 @@ internal static class BackupCheck
         }
 
         public Result<T> Run<T>(Func<IUnitOfWork, Result<T>> work) => work(this);
-
-        public long? FirstBadRow() => BadRow;
 
         public long Add(CurrentUser user, HistoryEntry entry) => 1;
 

@@ -6,7 +6,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Dapper;
+using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
 using SchoolManager.Data.Connection;
 
 namespace SchoolManager.Data.Repositories;
@@ -58,15 +60,12 @@ internal sealed partial class AuditRepository(UnitOfWork unit, IClock clock) : I
         return row.id;
     }
 
-    public long? FirstBadRow()
+    /// <summary>See <see cref="IHistoryRecords.FirstBadRow"/>. One row at a time is kept in memory.</summary>
+    internal static long? FirstBadRow(SqliteConnection connection, SqliteTransaction transaction)
     {
-        unit.EnsureOpen();
         var previous = "";
 
-        foreach (var row in unit.Connection.Query<Row>(
-            "SELECT * FROM audit_log ORDER BY id;",
-            transaction: unit.Transaction,
-            buffered: false))
+        foreach (var row in connection.Query<Row>("SELECT * FROM audit_log ORDER BY id;", transaction: transaction, buffered: false))
         {
             if (row.prev_hash != previous || row.row_hash != Hash(row))
             {

@@ -41,9 +41,6 @@ public interface IHistory
 {
     /// <summary>Adds a row, linked to the one before it. Returns its id.</summary>
     long Add(CurrentUser user, HistoryEntry entry);
-
-    /// <summary>The id of the first row that was changed, or follows a removed one. Null if all are good.</summary>
-    long? FirstBadRow();
 }
 
 /// <summary>A number taken from a series (SCHEMA.md section 4).</summary>
