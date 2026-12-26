@@ -5,7 +5,7 @@ param([Parameter(Mandatory)] [string] $Folder, [string] $Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 
-$more = $(if ($Version) { @("-p:Version=$Version") } else { @() })
+[string[]] $more = @(); if ($Version) { $more = @("-p:Version=$Version") }
 dotnet publish (Join-Path $root 'src/SchoolManager.Desktop') -c Release -r win-x64 --self-contained -o $Folder -v quiet -nologo @more
 if ($LASTEXITCODE -ne 0) { throw 'The app could not be published.' }
 
