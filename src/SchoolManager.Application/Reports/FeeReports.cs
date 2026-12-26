@@ -32,6 +32,7 @@ public sealed class FeeReportsAction(
             ReportKind.UnpaidFees => ReportSteps.With(unpaid.ReadUnpaid(), list => Unpaid(head, list, request.ClassId)),
             ReportKind.CancelledReceipts => ReportSteps.With(
                 store.Cancelled(request.Period), rows => Cancelled(head, request.Period, rows)),
+            ReportKind.Refunds => ReportSteps.With(store.Refunds(request.Period), rows => Refunds(head, request.Period, rows)),
             ReportKind.Cheques => ReportSteps.With(
                 cheques.List(new ChequeFilter(request.Cheque)), list => Cheques(head, request, list.Rows)),
             _ => throw new ArgumentException($"{request.Kind} is not a fee report.", nameof(request)),
@@ -170,6 +171,20 @@ public sealed class FeeReportsAction(
         [
             .. rows.Select(row => new ReportRow(
                 [row.CancelledOn, row.Number, row.Date, row.Student, row.Class, row.Total, row.By, row.Reason])),
+        ],
+        Permission);
+
+    private static ReportTable Refunds(ReportHead head, ReportPeriod period, IReadOnlyList<PaidBack> rows) => new(
+        "Refunds",
+        $"Paid back {(period.From == period.To ? "on" : "in")} {period.Words}",
+        head,
+        [
+            new("Date", 11), new("Voucher no.", 12), new("Receipt no.", 12), new("Student", 18), new("Class", 12), new("Paid by", 8),
+            new("Approved by", 12), new("Reason", 20), new("Amount", 11, true, true),
+        ],
+        [
+            .. rows.Select(row => new ReportRow(
+                [row.Date, row.Number, row.Receipt, row.Student, row.Class, NameOf(row.PaidBy), row.By, row.Reason, row.Total])),
         ],
         Permission);
 

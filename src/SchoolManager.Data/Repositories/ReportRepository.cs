@@ -4,6 +4,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
 using SchoolManager.Data.Connection;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Application.Fees;
 
 namespace SchoolManager.Data.Repositories;
 
@@ -89,6 +90,32 @@ public sealed class ReportRepository(DbConnectionFactory database, IClock clock)
         Dates(period),
         (CancelledRow row) => new CancelledReceipt(
             row.Number, Day(row.Date), row.Student, row.Class, new(row.Total), Day(row.CancelledOn), row.By, row.Reason));
+
+    public Result<IReadOnlyList<PaidBack>> Refunds(ReportPeriod period) => List(
+        """
+        SELECT f.refund_date AS Date, f.voucher_no AS Number, r.receipt_no AS Receipt, s.full_name AS Student,
+            ifnull(json_extract(r.print_snapshot_json, '$.Student.Class'), '') AS Class, f.mode AS Mode,
+            u.display_name AS By, f.reason AS Reason, f.total_paise AS Total
+        FROM refund f JOIN receipt r ON r.id = f.receipt_id JOIN student s ON s.id = r.student_id
+        JOIN app_user u ON u.id = f.created_by
+        WHERE f.refund_date BETWEEN @from AND @to
+        ORDER BY f.refund_date, f.id;
+        """,
+        Dates(period),
+        (RefundRow row) => new PaidBack(
+            Day(row.Date), row.Number, row.Receipt, row.Student, row.Class, ModeOf(row.Mode), row.By, row.Reason, new(row.Total)));
+
+    public Result<IReadOnlyList<ExpenseLine>> Expenses(ReportPeriod period) => List(
+        """
+        SELECT e.expense_date AS Date, e.voucher_no AS Number, c.name AS Category, e.paid_to AS PaidTo, e.mode AS Mode,
+            e.note AS Note, e.amount_paise AS Total, e.cancelled_at AS CancelledAt
+        FROM expense e JOIN expense_category c ON c.id = e.category_id
+        WHERE e.expense_date BETWEEN @from AND @to
+        ORDER BY e.expense_date, e.id;
+        """,
+        Dates(period),
+        (ExpenseRow row) => new ExpenseLine(
+            Day(row.Date), row.Number, row.Category, row.PaidTo, ModeOf(row.Mode), row.Note, new(row.Total), row.CancelledAt is not null));
 
     public Result<IReadOnlyList<StudentMove>> Admitted(ReportPeriod period) => Moves("admission_date", period);
 
@@ -179,6 +206,48 @@ public sealed class ReportRepository(DbConnectionFactory database, IClock clock)
         public string By { get; init; } = "";
 
         public string Reason { get; init; } = "";
+    }
+
+    private static PaymentMode ModeOf(string code) => Enum.Parse<PaymentMode>(code, ignoreCase: true);
+
+    private sealed class RefundRow
+    {
+        public string Date { get; init; } = "";
+
+        public string Number { get; init; } = "";
+
+        public string Receipt { get; init; } = "";
+
+        public string Student { get; init; } = "";
+
+        public string Class { get; init; } = "";
+
+        public string Mode { get; init; } = "";
+
+        public string By { get; init; } = "";
+
+        public string Reason { get; init; } = "";
+
+        public long Total { get; init; }
+    }
+
+    private sealed class ExpenseRow
+    {
+        public string Date { get; init; } = "";
+
+        public string Number { get; init; } = "";
+
+        public string Category { get; init; } = "";
+
+        public string PaidTo { get; init; } = "";
+
+        public string Mode { get; init; } = "";
+
+        public string? Note { get; init; }
+
+        public long Total { get; init; }
+
+        public string? CancelledAt { get; init; }
     }
 
     private sealed class StudentLine

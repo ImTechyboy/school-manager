@@ -4,7 +4,7 @@ using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Application.Reports;
 
-/// <summary>The reports of UI-40 that are built. Refunds and the Money group come with TASK-036 and TASK-039.</summary>
+/// <summary>The reports of UI-40 that are built.</summary>
 public enum ReportKind
 {
     DailyCollection,
@@ -12,7 +12,10 @@ public enum ReportKind
     UnpaidFees,
     Discounts,
     CancelledReceipts,
+    Refunds,
     Cheques,
+    DailyBook,
+    Expenses,
     ClassList,
     Admissions,
     Left,
@@ -73,6 +76,7 @@ public sealed record ReportRequest(
 public static class ReportList
 {
     public const string Fees = "Fees";
+    public const string Money = "Money";
     public const string Students = "Students";
 
     private static readonly ReportInfo[] All =
@@ -87,8 +91,14 @@ public static class ReportList
             ReportChoice.Period, DiscountReportAction.Permission),
         new(ReportKind.CancelledReceipts, Fees, "Cancelled receipts", "Who cancelled them, when and why",
             ReportChoice.Period, FeeReportsAction.Permission),
+        new(ReportKind.Refunds, Fees, "Refunds", "Money paid back, to whom and why",
+            ReportChoice.Period, FeeReportsAction.Permission),
         new(ReportKind.Cheques, Fees, "Cheques", "Pending, cleared and bounced",
             ReportChoice.PeriodAndCheque, FeeReportsAction.Permission, FirstPeriod.SchoolYear),
+        new(ReportKind.DailyBook, Money, "Daily book", "Cash, UPI, card and bank, in and out",
+            ReportChoice.Period, MoneyReportsAction.Permission, FirstPeriod.Today),
+        new(ReportKind.Expenses, Money, "Expenses by category", "Every expense, with a total for each category",
+            ReportChoice.Period, MoneyReportsAction.Permission),
         new(ReportKind.ClassList, Students, "Class list", "The students of a class, by roll number",
             ReportChoice.ClassAndSection, StudentReportsAction.Permission),
         new(ReportKind.Admissions, Students, "Admissions", "Students admitted in a period",

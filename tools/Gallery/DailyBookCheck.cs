@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
@@ -30,6 +31,7 @@ internal static partial class StudentsCheck
         problems.AddRange(BookRefused(themes));
         problems.AddRange(BookCount(themes, folder));
         problems.AddRange(BookReopen(themes));
+        problems.AddRange(BookPrint(themes));
         return problems;
     }
 
@@ -366,13 +368,42 @@ internal static partial class StudentsCheck
         window.Close();
     }
 
+    // Print on UI-22 prints the day on the screen.
+    private static IEnumerable<string> BookPrint(ThemeService themes)
+    {
+        var books = new Books(new School());
+        var (window, view) = OpenBook(themes, new Book(), Role.Accountant, reports: books.Parts);
+        window.Shortcut(Key.P, ModifierKeys.Control);
+        Until(() => view.IsReady && view.Export!.IsOpen);
+        Settle(window);
+
+        if (view.PrintButton != view.Export!.PrintNow)
+        {
+            yield return "Print of the drawer is not the page's Print while it is open";
+        }
+
+        ShellCheck.Click(view.PrintButton!);
+        Until(() => view.IsReady && !view.Export.IsOpen);
+        Settle(window);
+
+        if (books.Printed is not (_, { Title: "Daily book", About: "24 Dec 2026", Rows.Count: 10 })
+            || !SettingsCheck.Words(view).Contains("Sent to the printer: Daily book.")
+            || !IsOn(window, Named<Button>(view, "PrintBook")))
+        {
+            yield return $"The day is not printed: {books.Printed?.Table.Title}, {books.Printed?.Table.Rows.Count} rows";
+        }
+
+        window.Close();
+    }
+
     private static List<Button> CancelButtons(DailyBookView view) =>
         [.. GalleryCheck.Elements(view).OfType<Button>().Where(button => Equals(button.Content, "Cancel") && button.IsVisible)];
 
     private static (ShellWindow Window, DailyBookView View) OpenBook(
-        ThemeService themes, Book book, Role role, int width = 1366, int height = 720, bool dark = false)
+        ThemeService themes, Book book, Role role, int width = 1366, int height = 720, bool dark = false,
+        ReportParts? reports = null)
     {
-        var view = new DailyBookView(book, User(role), book);
+        var view = new DailyBookView(book, User(role), book, reports ?? new Books(new School()).Parts);
         var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.DailyBook ? view : null);
         window.Go(PageId.DailyBook);
         Until(() => view.IsReady && SettingsCheck.Words(view).Contains("Expected cash"));
@@ -436,6 +467,9 @@ internal static partial class StudentsCheck
                 R(7000), R(6300), R(10700), new ModeTotals(R(1500), R(300)), None, None, R(2500), R(3000),
                 Counted is { } count ? new CashCount(count.Counted, count.Counted - R(10700), count.Note) : null));
         }
+
+        public Result<IReadOnlyList<DailyBookDay>> ReadDays(DateOnly from, DateOnly to, CurrentUser user) =>
+            Result.Success<IReadOnlyList<DailyBookDay>>([Read(from, user).Value]);
 
         public Result<IReadOnlyList<ExpenseCategory>> Categories() =>
             Result.Success<IReadOnlyList<ExpenseCategory>>([new(1, "Electricity"), new(2, "Repairs"), new(3, "Stationery")]);

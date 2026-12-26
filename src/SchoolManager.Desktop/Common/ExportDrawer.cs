@@ -64,6 +64,9 @@ public sealed class ExportDrawer : Grid
 
     public Button PrintNow { get; }
 
+    /// <summary>Closes the drawer, unless it is printing or saving.</summary>
+    public bool RequestClose() => !_busy && _side.RequestClose();
+
     public bool IsReady => !_busy;
 
     /// <summary>Asks where to save a file, given its name and its kind. Replaced only by checks.</summary>

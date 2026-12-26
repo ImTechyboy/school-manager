@@ -30,6 +30,19 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
         return _work.Run(work => Result.Success(Day((UnitOfWork)work, date, user)));
     }
 
+    public Result<IReadOnlyList<DailyBookDay>> ReadDays(DateOnly from, DateOnly to, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var dates = from == to ? [from] : BusyDays(unit, from, to);
+
+            return Result.Success<IReadOnlyList<DailyBookDay>>([.. dates.Select(date => Day(unit, date, user))]);
+        });
+    }
+
     public Result<IReadOnlyList<ExpenseCategory>> Categories() => _work.Run(work => Result.Success<IReadOnlyList<ExpenseCategory>>(
         [.. Query<(long Id, string Name)>(
                 (UnitOfWork)work, "SELECT id, name FROM expense_category WHERE is_active = 1 ORDER BY id;")
@@ -268,6 +281,27 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
             return Result.Success(true);
         });
     }
+
+    // The dates of a period with anything in their book, so that a long period is not read day by day.
+    private static List<DateOnly> BusyDays(UnitOfWork unit, DateOnly from, DateOnly to) =>
+    [
+        .. Query<string>(
+            unit,
+            """
+            SELECT day FROM (
+                SELECT receipt_date AS day FROM receipt
+                UNION SELECT refund_date FROM refund
+                UNION SELECT expense_date FROM expense
+                UNION SELECT movement_date FROM cash_movement
+                UNION SELECT event_date FROM cheque_event WHERE to_status = 'CLEARED' OR from_status = 'CLEARED'
+                UNION SELECT date(status_at, 'localtime') FROM receipt WHERE status = 'CANCELLED'
+                UNION SELECT date(cancelled_at, 'localtime') FROM expense WHERE cancelled_at IS NOT NULL
+                UNION SELECT date(cancelled_at, 'localtime') FROM cash_movement WHERE cancelled_at IS NOT NULL
+                UNION SELECT business_date FROM cash_day WHERE reopened_at IS NULL)
+            WHERE day BETWEEN @from AND @to ORDER BY day;
+            """,
+            new { from = Text(from), to = Text(to) }).Select(Date),
+    ];
 
     // ---- One day ----
 

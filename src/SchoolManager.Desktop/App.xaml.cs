@@ -555,7 +555,8 @@ public partial class App : System.Windows.Application
             PageId.Home => HomeScreen(database, user, clock),
             PageId.Students => StudentScreen(database, user, clock),
             PageId.Fees when StudentsPage.MayCollect(user) => FeesScreen(database, user, clock),
-            PageId.DailyBook => new DailyBookView(new DailyBookRepository(database, clock), user, clock),
+            PageId.DailyBook => new DailyBookView(
+                new DailyBookRepository(database, clock), user, clock, ReportsFor(database, clock)),
             PageId.Reports => new ReportsPage(ReportsFor(database, clock), user),
             PageId.Settings => SettingsScreen(database, user, clock),
             _ => null,
@@ -678,7 +679,8 @@ public partial class App : System.Windows.Application
         return new(
             new ReportMaker(
                 store, new FeeReportsAction(store, receipts, students, receipts), new DiscountReportAction(store),
-                new StudentReportsAction(store, students)),
+                new StudentReportsAction(store, students),
+                new MoneyReportsAction(store, new DailyBookRepository(database, clock))),
             new ReportOutput(new ReportFiles(new PrinterService()), new PcSettingsFile(PcFile)));
     }
 

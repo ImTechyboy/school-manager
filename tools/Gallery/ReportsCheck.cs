@@ -79,8 +79,8 @@ internal static partial class StudentsCheck
     {
         foreach (var (role, links) in new (Role, string)[]
         {
-            (Role.Principal, "DailyCollection FeeTypes UnpaidFees Discounts CancelledReceipts Cheques ClassList Admissions Left Birthdays"),
-            (Role.Accountant, "DailyCollection FeeTypes UnpaidFees CancelledReceipts Cheques ClassList Admissions Left Birthdays"),
+            (Role.Principal, "DailyCollection FeeTypes UnpaidFees Discounts CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays"),
+            (Role.Accountant, "DailyCollection FeeTypes UnpaidFees CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays"),
             (Role.AdmissionClerk, "ClassList Admissions Left Birthdays"),
         })
         {
@@ -489,6 +489,18 @@ internal static partial class StudentsCheck
             yield return "The students' filters stay off after the Print drawer has closed";
         }
 
+        // BUG-203: Ctrl+P at once after a name that nobody has, before the list has changed.
+        Named<TextBox>(page, "NameBox").Focus();
+        Named<TextBox>(page, "NameBox").Text = "nobody";
+        window.Shortcut(Key.P, ModifierKeys.Control);
+        Until(() => page.List.Export.IsReady && !Named<Button>(page, "PART_Print").IsVisible);
+        Settle(window);
+
+        if (!IsOn(window, Named<TextBox>(page, "NameBox")))
+        {
+            yield return "The keyboard is lost when Print finds no rows";
+        }
+
         window.Close();
         (window, page) = Open(themes, new School(), Role.Receptionist);
 
@@ -575,7 +587,7 @@ internal static partial class StudentsCheck
         public Books(School school, IReceiptRecords? receipts = null) => Parts = new(
             new ReportMaker(
                 this, new FeeReportsAction(this, receipts ?? new Counter(), new Owing(), new ChequeBox()), new DiscountReportAction(this),
-                new StudentReportsAction(this, school)),
+                new StudentReportsAction(this, school), new MoneyReportsAction(this, new Book())),
             new ReportOutput(this, this));
 
         public ReportParts Parts { get; }
@@ -644,6 +656,12 @@ internal static partial class StudentsCheck
             Ready<IReadOnlyList<GivenBy>>(() => [new("Test user", Rupees(200), Rupees(50))]);
 
         public Result<IReadOnlyList<CancelledReceipt>> Cancelled(ReportPeriod period) => Ready<IReadOnlyList<CancelledReceipt>>(() => []);
+
+        public Result<IReadOnlyList<PaidBack>> Refunds(ReportPeriod period) => Ready<IReadOnlyList<PaidBack>>(() =>
+            [new(Today, "2026-27/R-0001", "2026-27/0001", "Asha Rao", "Class 1 A", PaymentMode.Cash, "Test user", "Left the bus", Rupees(500))]);
+
+        public Result<IReadOnlyList<ExpenseLine>> Expenses(ReportPeriod period) => Ready<IReadOnlyList<ExpenseLine>>(() =>
+            [new(Today, "2026-27/E-0001", "Electricity", "Power company", PaymentMode.Cash, null, Rupees(800), false)]);
 
         public Result<IReadOnlyList<StudentMove>> Admitted(ReportPeriod period) => Ready<IReadOnlyList<StudentMove>>(() =>
             [.. Enumerable.Range(1, Moves).Select(at => new StudentMove(
