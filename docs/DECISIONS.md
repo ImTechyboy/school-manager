@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-91
+**Last updated:** 26 December 2026, with DEC-92
 
 ## Confirmed answers: Batch 1
 
@@ -1001,6 +1001,14 @@ Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR
 - **Resetting another user's password** is refused without a key. It changes who can use the school's data. The user who forgot their own password still resets it with the code (DEC-90).
 - **Printing a saved receipt or refund voucher again** works without a key (BUG-158). It saves nothing.
 - **BUG-154 (P1), BUG-156 (P2), BUG-158 (P2) and BUG-160 (P2)** are fixed in PR 60, with the QA Tester's tests: every action is run once without a key and the database must not change. **BUG-162 (P3)** is fixed there too, with a read that failed not being kept.
+- There are still 256 tests.
+
+### DEC-92: The daily book (PR 58)
+Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR 58.
+
+- **Expense dates (BUG-174):** an expense date can be no earlier than the start of the previous financial year, and the day box stops at the year 2000. No rule sets this. It keeps a mistyped year out of the records.
+- **Opening cash after a day that was never counted,** and **what the UPI, card and bank totals include,** change RULE-30 and how the school's money is shown. They wait for the Product Owner (Issues 63 and 64). PR 58 follows RULE-30 as it is written. Only TASK-039 follows the answer to the first.
+- **BUG-170** must be fixed before TASK-039 is Done, and the code of PR 58 already refuses to cancel a cash entry after the day is counted.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
