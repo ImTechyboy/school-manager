@@ -56,8 +56,38 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./.github/scripts/test-second-user.ps1
+      # The Gallery test deletes its pictures. This run keeps them for three days, so a
+      # Coder can look at the screens. They show only made-up data. It never fails the build.
+      - name: Keep the Gallery pictures
+        if: runner.os == 'Windows' && always()
+        continue-on-error: true
+        shell: pwsh
+        # It is a window program, so PowerShell must be told to wait for it.
+        run: |
+          New-Item -ItemType Directory -Force gallery-pictures | Out-Null
+          Start-Process -Wait -FilePath ./tools/Gallery/bin/Debug/net10.0-windows/SchoolManager.Gallery.exe -ArgumentList '--check', "$PWD/gallery-pictures"
+      - name: Upload the Gallery pictures
+        if: runner.os == 'Windows' && always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-pictures
+          path: gallery-pictures
+          retention-days: 3
+          if-no-files-found: ignore
       # Skipped on branches that do not have the script yet (DEC-77).
       - name: Test the setup program (TASK-050)
         if: runner.os == 'Windows' && hashFiles('.github/scripts/test-installer.ps1') != ''
         shell: pwsh
         run: ./.github/scripts/test-installer.ps1
+      # The setup file for the Product Owner's tests on real PCs (TEST-130, TEST-131, TEST-197).
+      # It holds only the public key and the program. It is kept for a week.
+      - name: Keep the setup file
+        if: runner.os == 'Windows' && always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: setup-file
+          path: artifacts/*.exe
+          retention-days: 7
+          if-no-files-found: ignore
