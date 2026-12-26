@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
@@ -74,6 +75,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly StackPanel _leavePart = new() { Visibility = Visibility.Collapsed };
     private readonly StackPanel _backPart = new() { Visibility = Visibility.Collapsed };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal };
+    private readonly LeaveTab _leaveTab;
     private readonly Dictionary<string, FieldLabel> _fields = [];
     private readonly Button _save = new() { Content = "Save" };
     private readonly Button _leave = new() { Content = "Mark as left", Margin = new Thickness(0, 0, 8, 0) };
@@ -102,6 +104,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _leave.SetResourceReference(StyleProperty, "SecondButton");
         _rejoin.SetResourceReference(StyleProperty, "SecondButton");
         _cancel.SetResourceReference(StyleProperty, "SecondButton");
+        _leaveTab = new LeaveTab(work, clock, user) { Visibility = Visibility.Collapsed };
         _name.Name = "StaffName";
         _add.Name = "AddStaff";
 
@@ -171,6 +174,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         form.Children.Add(_details);
         form.Children.Add(_leavePart);
         form.Children.Add(_backPart);
+        form.Children.Add(_leaveTab);
         _side.Content = form;
 
         var top = new DockPanel();
@@ -301,6 +305,13 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _switchOff.IsChecked = true;
         _side.Title = row is null ? "Add staff" : $"{row.FullName} ({row.StaffNo})";
         ShowPart(_details);
+        _leaveTab.Visibility = Shown(row is not null && _leaveTab.MayView);
+
+        if (row is not null)
+        {
+            await _leaveTab.ShowAsync(row.Id, RolePermissions.For(_user.Role, AddLeaveAction.Permission) == Grant.Yes && !row.HasLeft);
+        }
+
         _asOpened = Snapshot();
         _filling = false;
         _side.HasChanges = false;
@@ -324,6 +335,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _details.Visibility = Shown(part == _details);
         _leavePart.Visibility = Shown(part == _leavePart);
         _backPart.Visibility = Shown(part == _backPart);
+        _leaveTab.Visibility = Shown(part == _details && _editing is not null && _leaveTab.MayView);
         _buttons.Visibility = Shown(part == _details);
         _shownButtons!.Visibility = Shown(part != _details);
         _confirm.Visibility = Shown(part == _leavePart);
