@@ -549,7 +549,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Reset password** is off on a principal's own row, with "Use the Password reset code to change your own password." (DEC-33)
 
 #### UI-44 History
-- **Who:** P and AD. **Pattern:** List, read-only. **Filters:** dates, user, type. A row opens the old and new values side by side. For money, salaries and settings marked P, an admin does not see the values (DEC-82).
+- **Who:** P and AD. **Pattern:** List, read-only. A tab in Settings, just before Users. **Filters:** dates, user, type. A row opens the old and new values side by side. For money, salaries and settings marked P, an admin does not see the values (DEC-82).
 
 #### UI-45 Start a new school year
 - **Who:** P. **Steps:** dates, copy classes and sections, copy fee amounts, moving up (UI-32), check, start.
