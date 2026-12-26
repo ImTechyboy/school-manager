@@ -15,6 +15,8 @@ namespace SchoolManager.Desktop.Screens.UI06_HomePrincipal;
 /// </summary>
 public sealed class DayBars : StackPanel
 {
+    public const string Nothing = "No money was collected in these 14 days.";
+
     private const double Tallest = 140;
 
     public DayBars(IReadOnlyList<DayMoney> days)
@@ -61,6 +63,12 @@ public sealed class DayBars : StackPanel
         show.HorizontalAlignment = HorizontalAlignment.Left;
 
         Children.Add(bars);
+
+        if (days.All(day => day.Received == Money.Zero))
+        {
+            Children.Add(FormParts.Text(Nothing, below: 8));
+        }
+
         Children.Add(show);
         Children.Add(table);
     }

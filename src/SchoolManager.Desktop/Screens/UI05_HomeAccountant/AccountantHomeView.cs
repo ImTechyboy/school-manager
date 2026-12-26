@@ -64,14 +64,14 @@ public sealed class AccountantHomeView : HomeView
         }
         else
         {
-            list.Children.Add(Table(
+            list.Children.Add(Wrapping(Table(
                 ["No.", "Time", "Student", "Class", "Amount", "Paid by", "Status"],
                 home.Receipts.Take(10).Select(row => (IReadOnlyList<string>)
                 [
                     row.Number, TimeOfDay(row.MadeAt), row.Student, row.Class, IndianFormat.Rupees(row.Total), CollectFeeView.NameOf(row.PaidBy),
                     ReceiptWords.Of(row.Status),
                 ]),
-                4));
+                4), 2));
         }
 
         var all = FormParts.Button("See all", "SecondButton", () => Ask(HomeAsk.Receipts));

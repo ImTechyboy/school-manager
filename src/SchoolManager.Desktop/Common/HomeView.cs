@@ -168,6 +168,24 @@ public abstract class HomeView : UserControl
         }
     }
 
+    /// <summary>
+    /// Lets these columns of a <see cref="Table"/> give up room, so that their words wrap instead of pushing
+    /// the last columns off a narrow window.
+    /// </summary>
+    public static Grid Wrapping(Grid table, params int[] columns)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(columns);
+
+        foreach (var column in columns)
+        {
+            table.ColumnDefinitions[column].Width = new GridLength(1, GridUnitType.Star);
+            table.ColumnDefinitions[column].MaxWidth = 304;
+        }
+
+        return table;
+    }
+
     private async void OnFirstLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnFirstLoaded;
