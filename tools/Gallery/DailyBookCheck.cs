@@ -32,6 +32,7 @@ internal static partial class StudentsCheck
         problems.AddRange(BookCount(themes, folder));
         problems.AddRange(BookReopen(themes));
         problems.AddRange(BookPrint(themes));
+        problems.AddRange(BookBusy(themes));
         return problems;
     }
 
@@ -380,6 +381,30 @@ internal static partial class StudentsCheck
         window.Close();
     }
 
+    // A day that could not be read can be tried again, and the keyboard is not lost.
+    private static IEnumerable<string> BookBusy(ThemeService themes)
+    {
+        var book = new Book { Fails = true };
+        var view = new DailyBookView(book, User(Role.Accountant), book, new Books(new School()).Parts);
+        var window = ShellCheck.Open(themes, Role.Accountant, 1366, 720, false, at => at == PageId.DailyBook ? view : null);
+        window.Go(PageId.DailyBook);
+        Until(() => view.IsReady);
+        Settle(window);
+        book.Fails = false;
+        var again = Named<Button>(view, "TryAgain");
+        again.Focus();
+        ShellCheck.Click(again);
+        Until(() => view.IsReady && SettingsCheck.Words(view).Contains("Expected cash"));
+        Settle(window);
+
+        if (!IsOn(window, Named<Button>(view, "DayBefore")))
+        {
+            yield return "After Try again on the daily book the keyboard is lost";
+        }
+
+        window.Close();
+    }
+
     // Print on UI-22 prints the day on the screen.
     private static IEnumerable<string> BookPrint(ThemeService themes)
     {
@@ -450,8 +475,16 @@ internal static partial class StudentsCheck
         public Result<IReadOnlyList<CashDayFlag>> CashDays(DateOnly from, CurrentUser user) =>
             Result.Success<IReadOnlyList<CashDayFlag>>([]);
 
+        /// <summary>The data is busy, so no day can be read.</summary>
+        public bool Fails { get; set; }
+
         public Result<DailyBookDay> Read(DateOnly date, CurrentUser user)
         {
+            if (Fails)
+            {
+                return Result.Failure<DailyBookDay>(new AppError(AppErrorKind.Outside, "The data is busy."));
+            }
+
             if (date != Today)
             {
                 return Result.Success(new DailyBookDay(

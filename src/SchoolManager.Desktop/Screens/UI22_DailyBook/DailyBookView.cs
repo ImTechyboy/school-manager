@@ -334,7 +334,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
         {
             _message.Kind = MessageKind.Problem;
             _message.Text = read.Error!.Message;
-            _body.Content = null;
+            _body.Content = TryAgain();
             return;
         }
 
@@ -343,6 +343,19 @@ public sealed class DailyBookView : UserControl, IPageFooter
         ShowCountButtons(read.Value);
         Status = ExpectedNote(read.Value);
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private Button TryAgain()
+    {
+        var again = FormParts.Button("Try again", "SecondButton", () =>
+        {
+            // The button goes away, so the keyboard moves first (DEC-48).
+            (_before.IsEnabled ? _before : _after).Focus();
+            Show(_date);
+        });
+        again.Name = "TryAgain";
+        again.HorizontalAlignment = HorizontalAlignment.Left;
+        return again;
     }
 
     // What was done stays in the message bar, until the next change.

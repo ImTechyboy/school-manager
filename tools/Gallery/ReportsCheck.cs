@@ -34,6 +34,7 @@ internal static partial class StudentsCheck
         problems.AddRange(ReportStates(themes));
         problems.AddRange(ReportExports(themes));
         problems.AddRange(LongReport(themes));
+        problems.AddRange(WholeWords(themes));
         problems.AddRange(StudentExports(themes, folder));
         problems.AddRange(ReceiptExports(themes));
         return problems;
@@ -373,6 +374,34 @@ internal static partial class StudentsCheck
         {
             Until(() => view.IsReady);
             Settle(window);
+        }
+    }
+
+    // On the smallest window a phone, a number or an amount stays in one piece (UI_GUIDE section 12).
+    private static IEnumerable<string> WholeWords(ThemeService themes)
+    {
+        foreach (var kind in new[] { ReportKind.UnpaidFees, ReportKind.DailyCollection, ReportKind.Refunds })
+        {
+            var (window, page) = OpenReports(themes, new Books(new School()), Role.Principal, 1080, 560);
+            var view = OpenReport(window, page, kind);
+
+            foreach (var text in Below(Named<ListBox>(view, "PaperLines")).OfType<TextBlock>())
+            {
+                if (text.Text.Length is 0 or > 14 || text.Text.Contains(' ', StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var one = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+                one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                if (one.DesiredSize.Width > text.ActualWidth + 0.5)
+                {
+                    yield return $"{kind} at 1080 x 560 breaks {text.Text} in two";
+                }
+            }
+
+            window.Close();
         }
     }
 
