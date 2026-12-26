@@ -13,9 +13,13 @@ public sealed class PreviousDuesAction(IChargeStore store) : IAction
     public static Permission Permission => new(Area.FeeSetup, Verb.Edit);
 
     /// <param name="amount">Zero removes the previous dues.</param>
-    public async Task<Result> RunAsync(CurrentUser user, long studentId, Money amount) =>
+    /// <param name="shown">
+    /// What the user saw before changing it, zero for none. If another amount is saved by now, nothing is
+    /// changed (TEST-111).
+    /// </param>
+    public async Task<Result> RunAsync(CurrentUser user, long studentId, Money amount, Money shown) =>
         await FeeSetupAccess.IfAllowedAsync(user, Permission, () =>
             amount < Money.Zero || amount.Paise % Money.PaisePerRupee != 0
                 ? FeeSetupAccess.Wrong<bool>(IndianFormat.WholeRupeesMessage)
-                : FeeSetupAccess.Done(store.SavePreviousDues(studentId, amount, user)));
+                : FeeSetupAccess.Done(store.SavePreviousDues(studentId, amount, shown, user)));
 }
