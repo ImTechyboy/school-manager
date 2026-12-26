@@ -36,6 +36,58 @@ public sealed class BackupWriter(
         }
     }
 
+    /// <summary>
+    /// True if the last thing saved in this data is its own PRE_UPDATE backup in the folder, and that backup is
+    /// still whole. An upgrade that failed and is tried again then needs no second one (DEC-80).
+    /// </summary>
+    public bool HasBackupBeforeUpdate(SqliteConnection source, string folder)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+
+        // A backup writes its own two rows after it is made. Anything saved later adds another history row.
+        var last = source.QuerySingleOrDefault<(string? Path, string? Sha256)>(
+            """
+            SELECT b.file_path, b.sha256 FROM audit_log a JOIN backup_log b ON b.id = a.entity_id
+            WHERE a.id = (SELECT max(id) FROM audit_log) AND a.entity = 'backup_log' AND b.kind = 'PRE_UPDATE' AND b.succeeded = 1;
+            """);
+
+        if (last is not { Path: { } path, Sha256: { } sha256 }
+            || !string.Equals(Path.GetDirectoryName(path), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(path))
+        {
+            return false;
+        }
+
+        var check = Path.Combine(Path.GetFullPath(folder), $"{WorkingName}{Guid.NewGuid():N}.check");
+
+        try
+        {
+            // Read back as when it was made. A file that was damaged since is not relied on.
+            var (copies, about) = BackupFile.ReadTexts(path);
+
+            // An upgrade that worked adds no history row, so its backup is still the last thing. That one holds
+            // the data from before the upgrade, and the next upgrade needs its own (BUG-202).
+            var version = source.ExecuteScalar<long>("SELECT max(version) FROM schema_version;");
+
+            if (about.Sha256 != sha256 || about.DatabaseVersion != version || copies != keys.ReadProtectedCopies())
+            {
+                return false;
+            }
+
+            Verify(path, check, copies, about);
+            return true;
+        }
+        catch (Exception error) when (Explain(error) is not null || error is InvalidDataException)
+        {
+            return false;
+        }
+        finally
+        {
+            Remove(check, check + "-wal", check + "-shm");
+        }
+    }
+
     /// <summary>The PRE_UPDATE backup for <see cref="MigrationRunner.Upgrade"/>. It throws if it cannot.</summary>
     public Action<SqliteConnection> BeforeUpdate(string folder) =>
         source => WriteOrThrow(source, BackupKind.PreUpdate, folder, CurrentUser.System);
