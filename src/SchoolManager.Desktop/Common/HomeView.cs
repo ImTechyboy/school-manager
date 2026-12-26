@@ -3,6 +3,8 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Common;
 
@@ -20,6 +22,9 @@ public enum HomeAsk
     NewAdmission,
     ImportStudents,
     Search,
+    CountCash,
+    CashInHand,
+    CashDay,
 }
 
 /// <summary>
@@ -28,6 +33,8 @@ public enum HomeAsk
 /// </summary>
 public abstract class HomeView : UserControl
 {
+    private const int DaysListed = 3;
+
     private readonly StackPanel _numbers = new() { Name = "HomeNumbers" };
 
     protected HomeView(string name, IClock clock)
@@ -49,6 +56,9 @@ public abstract class HomeView : UserControl
     /// <summary>The numbers, or why there are none, are on the screen.</summary>
     public bool IsReady { get; private set; }
 
+    /// <summary>The day of the last <see cref="HomeAsk.CashDay"/>.</summary>
+    public DateOnly AskedDay { get; private set; }
+
     protected StackPanel Page { get; } = new();
 
     protected WrapPanel Buttons { get; } = new() { Margin = new Thickness(0, 0, 0, 12) };
@@ -57,6 +67,42 @@ public abstract class HomeView : UserControl
     protected abstract Task<string?> ShowNumbersAsync(Panel into);
 
     protected void Ask(HomeAsk what) => Asked?.Invoke(this, what);
+
+    /// <summary>
+    /// The newest three of these days, each with a button that opens it in the daily book, and how many more.
+    /// </summary>
+    protected void AddCashDays(Panel into, IReadOnlyList<CashDayFlag> days, Func<CashDayFlag, string> words)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        ArgumentNullException.ThrowIfNull(days);
+        ArgumentNullException.ThrowIfNull(words);
+
+        foreach (var flag in days.Take(DaysListed))
+        {
+            var open = FormParts.Button("Open daily book", "SecondButton", () =>
+            {
+                AskedDay = flag.Day;
+                Ask(HomeAsk.CashDay);
+            });
+            open.Name = $"CashDay{flag.Day:yyyyMMdd}";
+            open.HorizontalAlignment = HorizontalAlignment.Left;
+            open.Margin = new Thickness(0, 0, 0, 12);
+            AutomationProperties.SetName(open, $"Open daily book, {IndianFormat.Date(flag.Day)}");
+            into.Children.Add(FormParts.Text(words(flag), below: 4));
+            into.Children.Add(open);
+        }
+
+        if (days.Count - DaysListed is var more and > 0)
+        {
+            into.Children.Add(FormParts.Text(more == 1 ? "And 1 more day before these." : $"And {more} more days before these.", below: 8));
+        }
+    }
+
+    protected static string NotCounted(CashDayFlag flag)
+    {
+        ArgumentNullException.ThrowIfNull(flag);
+        return $"The cash of {IndianFormat.Date(flag.Day)} was not counted.";
+    }
 
     protected void AddButton(string text, HomeAsk what, bool isMain = false)
     {
@@ -152,9 +198,12 @@ public abstract class HomeView : UserControl
             _numbers.Children.Add(again);
         }
 
-        if (hadKeyboard)
+        _numbers.UpdateLayout();
+
+        // Not if the user has moved on to something else while it was reading, such as the search.
+        if (hadKeyboard
+            && !(Window.GetWindow(this) is { } window && FocusManager.GetFocusedElement(window) is UIElement { IsVisible: true }))
         {
-            _numbers.UpdateLayout();
             _numbers.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         }
 

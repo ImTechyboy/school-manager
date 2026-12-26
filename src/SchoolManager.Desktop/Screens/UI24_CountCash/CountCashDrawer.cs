@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
@@ -136,6 +137,7 @@ public sealed class CountCashDrawer : Grid
         {
             Problem(read.IsSuccess ? CountCashRules.AlreadyClosed : read.Error!.Message);
             _side.Content = DrawerParts.Holding(_state);
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, _side.FocusClose);
             return;
         }
 

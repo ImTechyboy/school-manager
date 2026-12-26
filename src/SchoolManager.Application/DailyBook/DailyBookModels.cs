@@ -82,9 +82,19 @@ public sealed record SavedExpense(long Id, string Voucher);
 /// <summary>One press of Save in the cash drawer. Its date is always today.</summary>
 public sealed record NewCashMovement(MovementKind Kind, Money Amount, string? Note = null);
 
+/// <summary>A day whose cash someone should look at (UI-05, UI-06).</summary>
+/// <param name="Gap">How far the count was from the book. Null for a day that was not counted.</param>
+public sealed record CashDayFlag(DateOnly Day, Money? Gap);
+
 /// <summary>Reading the daily book, and adding and cancelling its entries (RULE-30, RULE-31).</summary>
 public interface IDailyBookStore
 {
+    /// <summary>
+    /// The days from <paramref name="from"/> with a count that had a gap, and the days before today on which cash
+    /// moved after the latest count. The newest first.
+    /// </summary>
+    Result<IReadOnlyList<CashDayFlag>> CashDays(DateOnly from, CurrentUser user);
+
     Result<DailyBookDay> Read(DateOnly date, CurrentUser user);
 
     /// <summary>
