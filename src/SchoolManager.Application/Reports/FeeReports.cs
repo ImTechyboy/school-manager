@@ -149,12 +149,12 @@ public sealed class FeeReportsAction(
             $"{(classId is null ? "All classes" : name ?? "One class")}, on {IndianFormat.Date(list.Today)}",
             head,
             [
-                new("Admission no.", 11), new("Student", 20), new("Class", 14), new("Parent", 18), new("Phone", 12),
+                new("Admission no.", 11), new("Student", 20), new("Class", 14), new("Left on", 11), new("Parent", 18), new("Phone", 12),
                 new("Oldest due", 12), new("Days late", 7, true), new("Total due", 12, true, true),
             ],
             [
                 .. list.Rows.Where(row => new UnpaidFilter(classId).Fits(row)).Select(row => new ReportRow(
-                    [row.AdmissionNo, row.Name, row.ClassName, row.Parent, row.Phone, row.OldestDue, row.DaysLate, row.Total])),
+                    [row.AdmissionNo, row.Name, row.ClassName, row.LeftOn, row.Parent, row.Phone, row.OldestDue, row.DaysLate, row.Total])),
             ],
             Permission);
     }

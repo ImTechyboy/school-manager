@@ -37,6 +37,7 @@ public sealed class ReportView : UserControl
     private readonly ComboBox _cheque = FormParts.List([]);
     private readonly DispatcherTimer _wait = new() { Interval = ListPage.WaitBeforeLoadingText };
     private readonly Button _back;
+    private readonly StackPanel _choices;
 
     private ReportStart? _start;
     private bool _filling;
@@ -73,7 +74,8 @@ public sealed class ReportView : UserControl
         preview.Children.Add(_instead);
         preview.Children.Add(_paper);
         _page.Preview = preview;
-        _page.Choices = Choices();
+        _choices = Choices();
+        _page.Choices = _choices;
         Say(string.Empty);
 
         Export = new ExportDrawer(parts.Output, user);
@@ -82,14 +84,19 @@ public sealed class ReportView : UserControl
             _message.Kind = news.IsGood ? MessageKind.Success : MessageKind.Problem;
             _message.Text = news.Text;
         };
-        Export.Closed += (_, _) => _page.PrintButton?.Focus();
+        Export.Closed += (_, _) =>
+        {
+            _choices.IsEnabled = true;
+            _page.PrintButton?.Focus();
+        };
         _page.PrintClicked += async (_, _) => await ExportAsync(Export.AskPrinterAsync, () => _page.PrintButton);
         _page.PdfClicked += async (_, _) => await ExportAsync(Export.SavePdfAsync, () => _page.PdfButton);
         _page.ExcelClicked += async (_, _) => await ExportAsync(Export.SaveExcelAsync, () => _page.ExcelButton);
 
         _back = FormParts.Button("Back to all reports", "QuietButton", () => BackAsked?.Invoke(this, EventArgs.Empty));
         _back.Name = "Back";
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        // The space above is for the outline of Back, which the line above would cut off.
+        var head = new DockPanel { Margin = new Thickness(0, 3, 0, 8) };
         DockPanel.SetDock(_back, Dock.Left);
         var title = FormParts.Text(report.Title, "SectionTitle");
         title.VerticalAlignment = VerticalAlignment.Center;
@@ -344,6 +351,8 @@ public sealed class ReportView : UserControl
         _message.Text = string.Empty;
         _busy = true;
         _page.IsExportOn = false;
+        // The drawer prints the table it was opened with, so the choices stay still while it is open.
+        _choices.IsEnabled = false;
 
         try
         {
@@ -352,6 +361,7 @@ public sealed class ReportView : UserControl
         finally
         {
             _busy = false;
+            _choices.IsEnabled = !Export.IsOpen;
             _page.IsExportOn = !_reading && Table is not null;
         }
 
