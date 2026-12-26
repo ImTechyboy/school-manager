@@ -415,4 +415,26 @@ public sealed class StaffActionsTests : IDisposable
 
         Assert.Equal(StaffRules.JoinedAfterLeaving, refused.Error!.Message);
     }
+
+    // TEST-135: the bank numbers of a staff member who left can still be corrected, by the Principal only.
+    [Fact]
+    public async Task A_staff_member_who_left_can_have_the_bank_corrected_by_the_principal_only()
+    {
+        var id = await Added(bank: Bank());
+        await Leave("principal", id, false);
+        var row = Row(id);
+        var edit = new EditStaffAction(_school.Data, _school.Clock);
+
+        Assert.False((await edit.RunAsync(Who("admin"), id, row.Version, row.Details, Bank() with { BankAccount = "999999999999" })).IsSuccess);
+        Assert.False((await edit.RunAsync(Who("accountant"), id, row.Version, row.Details)).IsSuccess);
+        Assert.Equal(
+            StaffRules.LeftOnlyBank,
+            (await edit.RunAsync(Who("principal"), id, row.Version, row.Details with { Designation = "Cook" })).Error!.Message);
+
+        Assert.True((await edit.RunAsync(Who("principal"), id, row.Version, row.Details, Bank() with { BankAccount = "999999999999" })).IsSuccess);
+
+        var profile = await new ReadStaffProfileAction(_school.Data).RunAsync(Who("accountant"), id);
+        Assert.Equal("999999999999", profile.Value.Bank!.BankAccount);
+        Assert.Equal("Teacher", profile.Value.Staff.Details.Designation);
+    }
 }

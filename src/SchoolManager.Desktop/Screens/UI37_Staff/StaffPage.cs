@@ -300,7 +300,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
         foreach (var box in new[] { _bankName, _account, _ifsc, _pan, _uan, _esi })
         {
-            box.IsEnabled = mayEditBank && row?.HasLeft != true;
+            box.IsEnabled = mayEditBank;
         }
 
         foreach (var box in new Control[] { _name, _hindi, _job, _phone, _address, _born, _joined, _login })
@@ -308,7 +308,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             box.IsEnabled = mayEdit && row?.HasLeft != true;
         }
 
-        _save.Visibility = Shown(mayEdit && row?.HasLeft != true);
+        // Someone who left keeps their bank boxes, so the final salary can be right.
+        _save.Visibility = Shown(mayEdit && (row?.HasLeft != true || mayEditBank));
         _leave.Visibility = Shown(mayEdit && row is { HasLeft: false });
         _rejoin.Visibility = Shown(mayEdit && row is { HasLeft: true });
         _leftOn.SelectedDate = Today.ToDateTime(TimeOnly.MinValue);
