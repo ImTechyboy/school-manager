@@ -46,7 +46,8 @@
                         <ContentPresenter DockPanel.Dock="Top" ContentSource="Filters" Margin="0,0,0,8" />
                         <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" MinHeight="42">
                             <ContentPresenter DockPanel.Dock="Right" ContentSource="Actions" Margin="8,0,0,0" />
-                            <StackPanel x:Name="Export" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed">
+                            <StackPanel x:Name="Export" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed"
+                                        IsEnabled="{TemplateBinding IsExportOn}">
                                 <Button x:Name="PART_Excel" Style="{DynamicResource SecondButton}" Content="Excel" />
                                 <Button x:Name="PART_Print" Style="{DynamicResource SecondButton}" Content="Print" Margin="8,0,0,0" />
                             </StackPanel>
@@ -106,6 +107,45 @@
         </Setter>
     </Style>
 
+    <Style x:Key="PaperLineItem" TargetType="ListBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="Transparent">
+                        <Border BorderBrush="{DynamicResource PaperText}" BorderThickness="0,0,0,1" Margin="3,0" Opacity="0.2" />
+                        <ContentPresenter Margin="3,0" />
+                        <Border x:Name="Outline" BorderBrush="{DynamicResource PaperText}" BorderThickness="2" CornerRadius="4"
+                                Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Outline" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The lines of a report. The arrow keys, Page Up and Page Down move through them. -->
+    <Style x:Key="PaperList" TargetType="ListBox">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource PaperLineItem}" />
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer Focusable="False" CanContentScroll="True" VerticalScrollBarVisibility="Visible"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="common:ReportPage">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="IsTabStop" Value="False" />
@@ -123,7 +163,8 @@
                         </ScrollViewer>
                         <DockPanel Grid.Column="2">
                             <StackPanel x:Name="Export" DockPanel.Dock="Bottom" Orientation="Horizontal"
-                                        HorizontalAlignment="Right" Margin="0,8,0,0" Visibility="Collapsed">
+                                        HorizontalAlignment="Right" Margin="0,8,0,0" Visibility="Collapsed"
+                                        IsEnabled="{TemplateBinding IsExportOn}">
                                 <Button x:Name="PART_Print" Style="{DynamicResource MainButton}" Content="Print" />
                                 <Button x:Name="PART_Pdf" Style="{DynamicResource SecondButton}" Content="PDF" Margin="8,0,0,0" />
                                 <Button x:Name="PART_Excel" Style="{DynamicResource SecondButton}" Content="Excel" Margin="8,0,0,0" />
@@ -131,9 +172,8 @@
                             <!-- Paper is always white, in both themes. -->
                             <Border Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                                     TextElement.Foreground="{DynamicResource PaperText}">
-                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                                    <ContentPresenter ContentSource="Preview" />
-                                </ScrollViewer>
+                                <!-- The preview scrolls by itself, so that it draws only what is in view. -->
+                                <ContentPresenter ContentSource="Preview" />
                             </Border>
                         </DockPanel>
                     </Grid>

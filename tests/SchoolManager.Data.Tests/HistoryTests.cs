@@ -103,9 +103,10 @@ public sealed class HistoryTests : FeeTests
     private static readonly string[] SaveNothing =
     [
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
-        nameof(CheckImportAction), nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
+        nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
+        nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
         nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
-        nameof(SaveStudentSheetAction), nameof(SearchQuery),
+        nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
         // It puts away the half-made data of a setup that never finished, with its history.
         nameof(StartSetupAgainAction),
     ];

@@ -10,7 +10,7 @@ namespace SchoolManager.Data.Repositories;
 public sealed partial class StudentRepository : IStudentQueries
 {
     // The latest school year the student was in.
-    private const string LatestEnrolment = """
+    internal const string LatestEnrolment = """
         LEFT JOIN enrolment e ON e.id = (
             SELECT n.id FROM enrolment n JOIN academic_year m ON m.id = n.academic_year_id
             WHERE n.student_id = s.id ORDER BY m.start_date DESC LIMIT 1)
@@ -20,7 +20,7 @@ public sealed partial class StudentRepository : IStudentQueries
         LEFT JOIN stream t ON t.id = c.stream_id
         """;
 
-    private const string GroupName = "l.name || ifnull(' ' || t.name, '')";
+    internal const string GroupName = "l.name || ifnull(' ' || t.name, '')";
 
     private const string ListOrder = """
         l.sort_order IS NULL, l.sort_order, ifnull(c.stream_id, 0), c.name, c.id, e.roll_no IS NULL, e.roll_no,

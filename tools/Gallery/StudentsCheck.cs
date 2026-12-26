@@ -51,6 +51,7 @@ internal static partial class StudentsCheck
         problems.AddRange(Imports(themes, folder));
         problems.AddRange(Siblings(themes, folder));
         problems.AddRange(UnpaidFees(themes, folder));
+        problems.AddRange(Reports(themes, folder));
         problems.AddRange(History(themes, folder));
         problems.AddRange(FromSetup(themes));
         themes.Apply(AppTheme.Light);
@@ -775,7 +776,10 @@ internal static partial class StudentsCheck
     private static CurrentUser User(Role role) => new(2, "Test user", role);
 
     private static StudentParts Parts(School school) => new(
-        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school, school, school, school);
+        school, school, school, school, school, new PrincipalApproval(new Nobody()), new PhotoShrinker(), school, school, school, school)
+    {
+        Reports = new Books(school).Parts,
+    };
 
     private static (ShellWindow Window, StudentsPage Page) Open(
         ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false, string wait = "Asha Rao")
