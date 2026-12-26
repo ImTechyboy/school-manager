@@ -11,6 +11,7 @@ using SchoolManager.Data.Backup;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
 using SchoolManager.Data.Repositories;
+using SchoolManager.Data.SampleSchools;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens;
 using SchoolManager.Desktop.Screens.UI01_Login;
@@ -67,6 +68,10 @@ public partial class App : System.Windows.Application
     private bool _startAgain;
     private Task _weekly = Task.CompletedTask;
 
+    // Practice mode (RULE-43). Once it is on, it stays on until the app starts again.
+    private PracticeSchool? _practice;
+    private PracticeData? _practiceData;
+
     public App() => DisplayCulture.Use();
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -88,6 +93,7 @@ public partial class App : System.Windows.Application
         var clock = new SystemClock();
         var protector = new DpapiProtector();
         _data = new PcData(files, protector, Version(), clock);
+        _practice = new PracticeSchool(files, protector, Version(), clock);
         var check = new StartupCheck(_data, clock);
 
         // Another copy is asked about first, so no file is touched while it runs.
@@ -145,7 +151,13 @@ public partial class App : System.Windows.Application
 
         if (_data.IsNewPc())
         {
-            session = SetUpNewPc(check, clock);
+            session = SetUpNewPc(check, clock, out var practiceAsked);
+
+            if (practiceAsked)
+            {
+                StartPractice(themes, root);
+                return;
+            }
 
             if (session is null)
             {
@@ -218,19 +230,90 @@ public partial class App : System.Windows.Application
 
     private sealed record Parts(ThemeService Themes, IClock Clock, string Root, RecoveryCodeService Codes);
 
-    // UI-03 on a PC with no school. Null if it was closed before its end, or a backup was restored.
-    private Session? SetUpNewPc(StartupCheck check, IClock clock)
+    // UI-03 on a PC with no school. Null if it was closed before its end, a backup was restored or
+    // Practice mode was chosen.
+    private Session? SetUpNewPc(StartupCheck check, IClock clock, out bool practiceAsked)
     {
         Session? session = null;
+        var practice = false;
         OfferRestore(
             () =>
             {
-                var setup = SetupWindow.ForNewPc(_data!, LicenceKey.AppPublicKey, () => OpenNewSchool(check, clock));
+                var setup = SetupWindow.ForNewPc(
+                    _data!, LicenceKey.AppPublicKey, () => OpenNewSchool(check, clock), _practice!.OpenAsync);
                 session = RunSetup(setup);
+                practice = setup.PracticeAsked;
                 return setup.RestoreAsked;
             },
             check.MayRestoreBeforeLogin);
+        practiceAsked = practice;
         return session;
+    }
+
+    private bool InPractice => _practiceData is not null;
+
+    // The data that the screens show: the school's, or the practice school's.
+    private DbConnectionFactory? Data => InPractice ? _practice!.Database : _data?.Database;
+
+    // The practice school has its own data, date and logins, and no licence key limits it (DEC-35).
+    // The school's own runner of backups is kept, for work done there before.
+    private void StartPractice(ThemeService themes, string root)
+    {
+        var database = _practice!.Database!;
+        var units = new UnitOfWorkFactory(database, _practice.Clock);
+        _practiceData = new PracticeData(database, _practice.Clock);
+        _login = new LoginService(units, _practice.Clock);
+        _warning = null;
+        SignIn(new Parts(themes, _practice.Clock, root, new RecoveryCodeService(units, _practice.Clock)), null);
+    }
+
+    // The app starts again, in the school's own data.
+    private void LeavePractice()
+    {
+        if (!_window!.MayLeave())
+        {
+            return;
+        }
+
+        CloseForSwitch();
+        _startAgain = true;
+        EndFromLogin();
+    }
+
+    private async void ResetPractice(Parts parts)
+    {
+        var shell = _window!;
+
+        if (!shell.MayLeave() || !ConfirmBox.Ask(
+            shell, "Reset practice data?",
+            "Everything done in Practice mode is undone. The school's real data is not touched.", "Reset", "Keep it"))
+        {
+            return;
+        }
+
+        CloseForSwitch();
+        var wait = WaitWindow("Getting the practice school ready. Please wait.");
+        wait.Show();
+        var reset = await _practice!.ResetAsync();
+        wait.Close();
+
+        if (reset.IsSuccess)
+        {
+            StartPractice(parts.Themes, parts.Root);
+            return;
+        }
+
+        new NoticeWindow(reset.Error!.Message, "Close").ShowDialog();
+        _startAgain = true;
+        EndFromLogin();
+    }
+
+    private void CloseForSwitch()
+    {
+        _switching = true;
+        _window!.CloseForSwitch();
+        _window = null;
+        _switching = false;
     }
 
     private Session? RunSetup(SetupWindow setup)
@@ -289,7 +372,7 @@ public partial class App : System.Windows.Application
     // Steps that were skipped are shown on the principal's Home until they are done.
     private FinishSetupCard? SkippedSteps(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
-        if (user.Role != Role.Principal
+        if (InPractice || user.Role != Role.Principal
             || new SetupStore(database, clock).ReadProgress() is not { IsSuccess: true, Value: { Next: null, Skipped.Count: > 0 } progress })
         {
             return null;
@@ -325,7 +408,7 @@ public partial class App : System.Windows.Application
             Role.Accountant => new AccountantHomeView(user.Name, clock, money),
             Role.Principal => new PrincipalHomeView(
                 user.Name, clock, money,
-                () => _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
+                () => !InPractice && _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
                 SkippedSteps(database, user, clock)),
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
@@ -497,25 +580,43 @@ public partial class App : System.Windows.Application
     private ShellWindow? SignIn(Parts parts, BackupStatus? backups, Session? already = null)
     {
         var login = _login!;
+        var practiceAsked = false;
+        var session = already;
 
-        if ((already ?? LogIn(parts)) is not { } session)
+        if (session is null)
+        {
+            session = InPractice ? LogInToPractice(parts) : LogIn(parts, out practiceAsked);
+        }
+
+        if (practiceAsked)
+        {
+            StartPractice(parts.Themes, parts.Root);
+            return null;
+        }
+
+        if (session is null)
         {
             EndFromLogin();
             return null;
         }
 
-        _someoneLoggedIn = true;
+        // Work in Practice mode needs no backup.
+        _someoneLoggedIn |= !InPractice;
 
         var user = session.User;
-        var window = new ShellWindow(new ShellServices(user, parts.Themes, _data!, _backups, error => _log?.Problem(error))
+        var window = new ShellWindow(new ShellServices(
+            user, parts.Themes, InPractice ? _practiceData! : _data!, InPractice ? null : _backups,
+            error => _log?.Problem(error))
         {
             Pages = page => page == PageId.Backup ? BackupScreen(user, parts) : Screen(page, user, parts.Clock),
-            Search = _data?.Database is { } database ? new SearchRepository(database, parts.Clock) : null,
-            Report = new ProblemReport(_data!, Path.Combine(parts.Root, "logs"), Version(), PcFacts, parts.Clock),
+            Search = Data is { } database ? new SearchRepository(database, parts.Clock) : null,
+            Report = new ProblemReport(
+                InPractice ? _practiceData! : _data!, Path.Combine(parts.Root, "logs"), Version(), PcFacts, parts.Clock),
+            Practice = InPractice ? new PracticeActions(() => ResetPractice(parts), LeavePractice) : null,
         });
         window.SearchChosen += (_, hit) => OpenFound(window, hit);
         ScreenFit.Attach(window);
-        window.ShowBackups(backups);
+        window.ShowBackups(InPractice ? null : backups);
         var locked = new SessionLock(login);
         locked.Start(session);
         var screen = new ScreenLock(window, locked, login.LockMinutes);
@@ -524,7 +625,17 @@ public partial class App : System.Windows.Application
         {
             screen.Dispose();
 
-            if (!_switching)
+            if (_switching)
+            {
+                return;
+            }
+
+            // Work done in the school's own data before Practice mode still gets its backup.
+            if (InPractice)
+            {
+                EndFromLogin();
+            }
+            else
             {
                 Shutdown();
             }
@@ -546,17 +657,34 @@ public partial class App : System.Windows.Application
     private Session? LogInToSetup(Parts parts)
     {
         var may = _data!.MayStartAgain();
-        return LogIn(parts, may is { IsSuccess: true, Value: true } ? new StartSetupAgainAction(_data).RunAsync : null);
+        return ShowLogin(parts, EntryWindow.ForLogin(
+            _login!, parts.Codes, PrintCode,
+            may is { IsSuccess: true, Value: true } ? new StartSetupAgainAction(_data).RunAsync : null)).Session;
     }
 
-    private Session? LogIn(Parts parts, Func<Task<Result>>? startAgain = null)
+    private Session? LogIn(Parts parts, out bool practiceAsked)
+    {
+        var entry = ShowLogin(
+            parts, EntryWindow.ForLogin(_login!, parts.Codes, PrintCode, openPractice: _practice!.OpenAsync));
+        practiceAsked = entry.PracticeAsked;
+        return entry.Session;
+    }
+
+    // "Leave Practice mode" on its login ends the app, which then starts again.
+    private Session? LogInToPractice(Parts parts)
+    {
+        var entry = ShowLogin(parts, EntryWindow.ForLogin(_login!, parts.Codes, PrintCode, practice: true));
+        _startAgain |= entry.LeftPractice;
+        return entry.Session;
+    }
+
+    private EntryWindow ShowLogin(Parts parts, EntryWindow entry)
     {
         parts.Themes.Apply(_login!.StartsDark() ? AppTheme.Dark : AppTheme.Light);
-        var entry = EntryWindow.ForLogin(_login, parts.Codes, PrintCode, startAgain);
         MainWindow = entry;
         entry.ShowDialog();
         _startAgain |= entry.StartedAgain;
-        return entry.Session;
+        return entry;
     }
 
     private bool PrintCode(string school, string code) => Printed(() => ResetSheet.Print(school, code));
@@ -602,11 +730,13 @@ public partial class App : System.Windows.Application
         Shutdown();
     }
 
-    private static Window BackupWaitWindow()
+    private static Window BackupWaitWindow() => WaitWindow("Making today's backup. Please wait.");
+
+    private static Window WaitWindow(string words)
     {
         var text = new System.Windows.Controls.TextBlock
         {
-            Text = "Making today's backup. Please wait.",
+            Text = words,
             Margin = new Thickness(32),
         };
         text.SetResourceReference(FrameworkElement.StyleProperty, "SectionTitle");
@@ -624,10 +754,7 @@ public partial class App : System.Windows.Application
 
     private async void SwitchUser(Parts parts)
     {
-        _switching = true;
-        _window!.CloseForSwitch();
-        _window = null;
-        _switching = false;
+        CloseForSwitch();
 
         if (SignIn(parts, null) is { } window)
         {
@@ -635,8 +762,10 @@ public partial class App : System.Windows.Application
         }
     }
 
-    private BackupPage? BackupScreen(CurrentUser user, Parts parts) =>
-        _data is not { Database: { } database } data || _backups is not { } runner
+    private FrameworkElement? BackupScreen(CurrentUser user, Parts parts) =>
+        InPractice
+            ? FormParts.Text("Practice data is not backed up. Backups are made only of the school's real data.")
+            : _data is not { Database: { } database } data || _backups is not { } runner
             ? null
             : new BackupPage(new BackupParts(
                 user, data, data, data, new UnitOfWorkFactory(database, parts.Clock),
@@ -650,7 +779,7 @@ public partial class App : System.Windows.Application
     // The screens built so far. The others say that they are not built yet.
     private FrameworkElement? Screen(PageId page, CurrentUser user, IClock clock)
     {
-        if (_data?.Database is not { } database)
+        if (Data is not { } database)
         {
             return null;
         }
@@ -790,7 +919,7 @@ public partial class App : System.Windows.Application
         var receipts = new ReceiptRepository(database, clock);
         return new(
             new ReceiptParts(
-                receipts, receipts, receipts, new PcSettingsFile(PcFile), new ReceiptPrinter(new PrinterService()), clock,
+                receipts, receipts, receipts, new PcSettingsFile(PcFile), new ReceiptPrinter(new PrinterService(), InPractice), clock,
                 error => _log?.Problem(error))
             {
                 Reports = ReportsFor(database, clock),
@@ -798,7 +927,7 @@ public partial class App : System.Windows.Application
             user);
     }
 
-    private static ReportParts ReportsFor(DbConnectionFactory database, IClock clock)
+    private ReportParts ReportsFor(DbConnectionFactory database, IClock clock)
     {
         var store = new ReportRepository(database, clock);
         var receipts = new ReceiptRepository(database, clock);
@@ -808,31 +937,33 @@ public partial class App : System.Windows.Application
                 store, new FeeReportsAction(store, receipts, students, receipts), new DiscountReportAction(store),
                 new StudentReportsAction(store, students),
                 new MoneyReportsAction(store, new DailyBookRepository(database, clock))),
-            new ReportOutput(new ReportFiles(new PrinterService()), new PcSettingsFile(PcFile)));
+            new ReportOutput(new ReportFiles(new PrinterService(), InPractice), new PcSettingsFile(PcFile)));
     }
 
-    private static UnpaidView UnpaidScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
+    private UnpaidView UnpaidScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
         new(
             new UnpaidParts(
-                new StudentRepository(database, clock), new ReminderSlipsPrinter(new PrinterService()), new PhoneListFile(),
+                new StudentRepository(database, clock), new ReminderSlipsPrinter(new PrinterService(), InPractice),
+                new PhoneListFile(InPractice),
                 new PcSettingsFile(PcFile)),
             user);
 
     private CollectFeeView CollectScreen(DbConnectionFactory database, CurrentUser user, IClock clock, long? student) =>
         new(
             new CollectFeeParts(
-                new StudentRepository(database, clock), new ReceiptRepository(database, clock), _data!, new PcSettingsFile(PcFile),
-                new ReceiptPrinter(new PrinterService()), new PrincipalApproval(_login!), clock, _login!.SchoolName(),
+                new StudentRepository(database, clock), new ReceiptRepository(database, clock),
+                InPractice ? _practiceData! : _data!, new PcSettingsFile(PcFile),
+                new ReceiptPrinter(new PrinterService(), InPractice), new PrincipalApproval(_login!), clock, _login!.SchoolName(),
                 error => _log?.Problem(error)),
             user, student);
 
     private static string PcFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
 
-    private static SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
+    private SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
         new(SettingsFor(database, clock), user);
 
-    private static SettingsParts SettingsFor(DbConnectionFactory database, IClock clock)
+    private SettingsParts SettingsFor(DbConnectionFactory database, IClock clock)
     {
         var store = new ClassStore(database, clock);
 
@@ -840,7 +971,7 @@ public partial class App : System.Windows.Application
             store, store, new SchoolStore(database, clock), new HolidayStore(database, clock),
             new UnitOfWorkFactory(database, clock),
             new PcSettingsFile(PcFile),
-            new TestPagePrinter(new PrinterService()),
+            new TestPagePrinter(new PrinterService(), InPractice),
             new FeeSetupStore(database, clock),
             new FeePercents(clock),
             clock,
@@ -865,6 +996,7 @@ public partial class App : System.Windows.Application
     {
         _instance?.Dispose();
         _backups?.Dispose();
+        _practice?.Dispose();
         _data?.Dispose();
 
         // Only now, because one copy may run at a time and this one has just let go.

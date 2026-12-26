@@ -30,6 +30,9 @@ public sealed record ShellServices(
 
     /// <summary>For "Save problem report". Without it the button is off.</summary>
     public ProblemReport? Report { get; init; }
+
+    /// <summary>Set in Practice mode, for the PRACTICE bar (RULE-43).</summary>
+    public PracticeActions? Practice { get; init; }
 }
 
 /// <summary>The frame around every screen (UI_GUIDE.md section 2).</summary>
@@ -63,6 +66,11 @@ public partial class ShellWindow : Window
         _services = services;
         _choices = services.Choices.Read(services.User.Id);
         InitializeComponent();
+
+        if (services.Practice is { } practice)
+        {
+            AddPracticeBar(practice);
+        }
 
         Bar.UserName.Text = services.User.Name;
         Bar.MenuButton.Click += (_, _) =>
@@ -127,6 +135,24 @@ public partial class ShellWindow : Window
     public event EventHandler<SearchHit>? SearchChosen;
 
     public PageId Current { get; private set; }
+
+    public bool IsPractice => _services.Practice is not null;
+
+    // Under everything, so that it stays on every page and the top bar is still the title bar.
+    private void AddPracticeBar(PracticeActions actions)
+    {
+        var layout = new Grid();
+        layout.RowDefinitions.Add(new RowDefinition());
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var bar = new PracticeBar(actions);
+        Grid.SetRow(bar, 1);
+        Content = null;
+
+        // After the page, so that Tab comes to its buttons last.
+        layout.Children.Add(Root);
+        layout.Children.Add(bar);
+        Content = layout;
+    }
 
     /// <summary>True if something on the page would be lost.</summary>
     public bool HoldsUnsavedWork => Page.Content is DependencyObject page && HasUnsaved(page);
@@ -272,7 +298,8 @@ public partial class ShellWindow : Window
         }
     }
 
-    private bool MayLeave() =>
+    /// <summary>Asks first if the page holds unsaved work. False if the user stays.</summary>
+    public bool MayLeave() =>
         Page.Content is not DependencyObject page || !HasUnsaved(page) || (AskToLeave ?? AskWithBox)();
 
     private static bool HasUnsaved(DependencyObject page) => UnsavedWork.In(page);

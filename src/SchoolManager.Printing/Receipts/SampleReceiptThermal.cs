@@ -45,6 +45,9 @@ public sealed class SampleReceiptThermal : IDocument
         _student = student;
     }
 
+    /// <summary>True in Practice mode (RULE-43).</summary>
+    public bool Practice { get; init; }
+
     public DocumentMetadata GetMetadata() => new()
     {
         Title = "Fee receipt, 80mm (sample)",
@@ -99,6 +102,11 @@ public sealed class SampleReceiptThermal : IDocument
 
     private void Receipt(ColumnDescriptor receipt)
     {
+        if (Practice)
+        {
+            receipt.Item().AlignCenter().Text(t => t.Span(PrintTheme.Practice).FontSize(13).Bold());
+        }
+
         receipt.Item().AlignCenter().Text(t => t.Span("Vidya Public School").FontSize(13).Bold());
         Centred(receipt, "विद्या पब्लिक स्कूल");
         Centred(receipt, "12 Station Road, Jaipur • Phone 0141-000000");

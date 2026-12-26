@@ -19,12 +19,15 @@ public sealed class TableReport : IDocument
     public const int MostUpright = 7;
 
     private readonly ReportTable _table;
+    private readonly bool _practice;
 
-    public TableReport(ReportTable table)
+    /// <param name="practice">True in Practice mode: every page says so (RULE-43).</param>
+    public TableReport(ReportTable table, bool practice = false)
     {
         ArgumentNullException.ThrowIfNull(table);
         PrintFonts.Register();
         _table = table;
+        _practice = practice;
     }
 
     public DocumentMetadata GetMetadata() => new() { Title = _table.Title };
@@ -59,6 +62,11 @@ public sealed class TableReport : IDocument
 
     private void Top(ColumnDescriptor top)
     {
+        if (_practice)
+        {
+            top.Item().Text(PrintTheme.Practice).FontSize(13).Bold();
+        }
+
         top.Item().Text(_table.Head.School).FontSize(13).Bold();
         top.Item().Text(text =>
         {
@@ -138,7 +146,7 @@ public sealed class TableReport : IDocument
 }
 
 /// <summary>Prints any report, or saves it as a PDF or an Excel file.</summary>
-public sealed class ReportFiles(IPrinterService printing) : IReportPaper
+public sealed class ReportFiles(IPrinterService printing, bool practice = false) : IReportPaper
 {
     public const string NotSaved = "The PDF could not be saved. If it is open, close it, then try again.";
 
@@ -146,7 +154,7 @@ public sealed class ReportFiles(IPrinterService printing) : IReportPaper
 
     public TestPrint Print(ReportTable table, string printer)
     {
-        var result = printing.Print(new TableReport(table), printer);
+        var result = printing.Print(new TableReport(table, practice), printer);
         return new(result.Printed, result.Message);
     }
 
@@ -154,7 +162,7 @@ public sealed class ReportFiles(IPrinterService printing) : IReportPaper
     {
         try
         {
-            File.WriteAllBytes(path, new TableReport(table).GeneratePdf());
+            File.WriteAllBytes(path, new TableReport(table, practice).GeneratePdf());
             return Result.Success();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -163,5 +171,5 @@ public sealed class ReportFiles(IPrinterService printing) : IReportPaper
         }
     }
 
-    public Result SaveExcel(ReportTable table, string path) => ExcelExport.Save(path, table);
+    public Result SaveExcel(ReportTable table, string path) => ExcelExport.Save(path, table, practice);
 }

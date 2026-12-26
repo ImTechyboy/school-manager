@@ -66,7 +66,7 @@ internal static class SetupCheck
     private static IEnumerable<string> OnlyDefaults(ThemeService themes, Pc pc, string folder)
     {
         var problems = new List<string>();
-        var setup = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open);
+        var setup = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open, () => Task.FromResult(Result.Success()));
         Show(setup);
         Type(setup, "LicenceName", SchoolName);
         Type(setup, "LicenceKey", LicenceKey.Create("Another School", pc.Signer));
@@ -331,6 +331,17 @@ internal static class SetupCheck
         if (first.IsVisible || !first.RestoreAsked || first.Finished)
         {
             problems.Add("Restore a backup on step 1 does the wrong thing");
+        }
+
+        // TASK-048: it ends setup without writing anything to the school.
+        first = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open, () => Task.FromResult(Result.Success()));
+        Show(first);
+        ShellCheck.Click(FeeSetupCheck.Named<Button>(Body(first), "Practice"));
+        ShellCheck.Pump();
+
+        if (first.IsVisible || !first.PracticeAsked || first.Finished || !pc.Data.IsNewPc())
+        {
+            problems.Add("Try Practice mode on step 1 does the wrong thing");
         }
 
         first = SetupWindow.ForNewPc(pc.Data, pc.PublicKey, pc.Open);

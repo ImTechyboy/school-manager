@@ -52,7 +52,8 @@ internal static class LoginCheck
         var unlock = EntryWindow.ForUnlock(new UnlockData(new FakeSteps()), "This data could not be unlocked.");
         var cards = new (string Name, EntryWindow Window, Action? Change)[]
         {
-            ("login", EntryWindow.ForLogin(login, codes, (_, _) => true), null),
+            ("login", EntryWindow.ForLogin(login, codes, (_, _) => true, openPractice: () => Task.FromResult(Result.Success())), null),
+            ("practice-login", EntryWindow.ForLogin(login, codes, (_, _) => true, practice: true), null),
             ("first-login", choose, () => ((ContentControl)choose.FindName("Card")).Content = new ChooseSecretsView(login, session)),
             ("unlock", unlock, null),
             ("forgot", forgot, () => ((ContentControl)forgot.FindName("Card")).Content = new ForgotView(codes, "principal", _ => true)),
