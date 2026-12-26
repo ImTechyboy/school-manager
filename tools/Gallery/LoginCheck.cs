@@ -400,6 +400,8 @@ internal static class LoginCheck
 
         public string? SchoolName() => "Test School (made up)";
 
+        public string? PrincipalUsername() => "principal";
+
         public bool LastLoginWasDark() => false;
 
         public void SetSecrets(
