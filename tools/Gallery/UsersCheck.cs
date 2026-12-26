@@ -461,6 +461,8 @@ internal static class UsersCheck
 
         public string? SchoolName() => throw new NotSupportedException();
 
+        public string? PrincipalUsername() => throw new NotSupportedException();
+
         public bool LastLoginWasDark() => throw new NotSupportedException();
 
         public IReadOnlyList<PasswordReset> ResetsToTell(long id) => [];

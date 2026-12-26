@@ -9,8 +9,13 @@ namespace SchoolManager.Desktop.Screens.UI04_Forgot;
 public static class ResetSheet
 {
     /// <summary>Asks for a printer and prints. False if the user closed the printer box.</summary>
-    public static bool Print(string school, string code) =>
-        Print(Page(school, "Password reset code", code, 32, "Keep this safe. It works once."), "Password reset code");
+    public static bool Print(string school, string username, string code) =>
+        Print(ResetCodePage(school, username, code), "Password reset code");
+
+    /// <summary>The principal's username is on it, so forgetting it never locks a school out.</summary>
+    public static FrameworkElement ResetCodePage(string school, string username, string code) => Page(
+        school, "Password reset code", code, 32,
+        (username.Length > 0 ? "Principal username: " + username + "\n" : string.Empty) + "Keep this safe. It works once.");
 
     /// <summary>The same for a new Recovery Key (UI-41).</summary>
     public static bool PrintRecoveryKey(string school, string key) => Print(RecoveryKeyPage(school, key), "Recovery Key");

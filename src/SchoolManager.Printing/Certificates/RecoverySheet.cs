@@ -52,6 +52,7 @@ public sealed class RecoverySheet : IDocument
                 .LineHorizontal(1).LineColor(PrintTheme.Ink).LineDashPattern([2, 3]);
             Code(sheet, "Password reset code", _codes.ResetCode, 26,
                 "It lets the principal choose a new password when the old one is forgotten.",
+                _codes.Username.Length > 0 ? "Principal username: " + _codes.Username : "",
                 "It works once. A new one is shown after it is used.",
                 "Keep it safe, where only the principal can get it.");
         });
@@ -65,7 +66,7 @@ public sealed class RecoverySheet : IDocument
         sheet.Item().PaddingVertical(6, Unit.Millimetre).Border(1).BorderColor(PrintTheme.Ink)
             .Padding(5, Unit.Millimetre).AlignCenter().Text(code).FontSize(size).Bold();
 
-        foreach (var note in notes)
+        foreach (var note in notes.Where(note => note.Length > 0))
         {
             sheet.Item().PaddingBottom(2, Unit.Millimetre).Text(note);
         }
