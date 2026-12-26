@@ -196,7 +196,7 @@ internal static class MachinesCheck
     }
 
     /// <summary>Only the leave choice, set to Principal only.</summary>
-    private sealed class LeaveSettings : ISettings
+    internal sealed class LeaveSettings : ISettings
     {
         public T Get<T>(Setting<T> setting) =>
             setting.Key == Settings.StaffLeaveBy.Key && setting.TryRead("PRINCIPAL", out var value) ? value : throw new NotSupportedException();

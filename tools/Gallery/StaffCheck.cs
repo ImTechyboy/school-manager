@@ -271,7 +271,7 @@ internal static class StaffCheck
 
         public IHistory History => this;
 
-        public ISettings Settings => throw new NotSupportedException();
+        public ISettings Settings { get; } = new MachinesCheck.LeaveSettings();
 
         public IUsers Users => _people;
 
