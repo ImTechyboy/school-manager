@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-96
+**Last updated:** 26 December 2026, with DEC-97
 
 ## Confirmed answers: Batch 1
 
@@ -1041,6 +1041,13 @@ Decided by the Senior Developer, 26 December 2026, answering the Coder of TASK-0
 
 - **Cancelling a cash receipt while today is counted is refused, also for the principal.** RULE-28 says the cancelling shows on today's cash book, and RULE-30 and DEC-83 refuse every new cash entry on a counted day. So the principal reopens today first, with a reason. A receipt from an earlier counted day can still be cancelled by the principal, because its reversal lands on today. The two rules fit together, and RULE-28 does not change.
 - **Back-dated cash entries:** a new cash entry is refused for any date on or before the latest closed count, not only for the counted date itself. Otherwise the money is in no expected total. The principal reopens the latest count to enter it. This goes in PR 67 or a small pull request after it.
+- There are still 256 tests.
+
+### DEC-97: Reports part 1 follow-up, and the home screens
+Decided by the Senior Developer, 26 December 2026.
+
+- **PR 65 is merged.** BUG-148, BUG-150, BUG-152 and BUG-201 are fixed, and the "Left on" column is in Unpaid fees (DEC-93). **BUG-203 (P3),** the keyboard lost when Print finds no rows, goes in TASK-045 part 2.
+- **TASK-044 part 1 (PR 68):** today's receipts show a Time column, as UI-05 draws it. The time comes from the receipt's `created_at`, shown in the PC's time. The admin's Home stays as it is, because UI-05 to UI-08 name no home for the admin. Nothing is built for it in this ticket.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
