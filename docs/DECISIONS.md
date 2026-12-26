@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-103
+**Last updated:** 26 December 2026, with DEC-104
 
 ## Confirmed answers: Batch 1
 
@@ -1110,6 +1110,12 @@ Decided by the Senior Developer, 26 December 2026, answering the QA Tester and C
 - **Step 1 of setup asks before it clears typed work.** When a school name or licence key is already typed and the person chooses Practice mode, the app asks first: "Going to Practice mode clears what you typed. Go on?" with **Go on** and **Stay**. It asks only when something is typed. "Restore a backup" on the same page does the same, with its own words: "Restoring a backup clears what you typed. Go on?" and the same two buttons, **Go on** and **Stay**. **Stay** closes the box and changes nothing. **Go on** clears the typed name and key and then opens Practice mode or the restore as before. Leaving Practice mode starts the app again, so nothing typed is kept.
 - **Who builds it:** one small Coder change, a P3, after PR 81 and PR 85 are merged, because all three change `EntryWindow.xaml.cs`. It is added to TASK-048 and uses the existing practice tests. There are still 256 tests.
 - **Real PCs:** going in and out of Practice mode on a real Windows PC stays on the Product Owner's checklist (TEST_PLAN section 6).
+
+### DEC-104: TASK-048 is Done (PR 81, PR 89)
+Recorded by the Planner, 26 December 2026.
+
+- **TASK-048 (Practice mode) is Done.** Part 2 (PR 81) and part 3 (PR 89, the question before clearing typed setup work) passed QA and are merged. Going in and out of Practice mode on a real Windows PC stays on the Product Owner's checklist (TEST_PLAN section 6).
+- **TASK-051 now waits only for TASK-040 part 2** (PR 90) and the Product Owner's Windows 10 test of TASK-050.
 
 ## Fee rules requested in the Batch 2 review
 

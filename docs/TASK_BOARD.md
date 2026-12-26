@@ -106,7 +106,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | Done |
 | TASK-046 | History page | 1 | P1 | TASK-034 | Done |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
-| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Doing |
+| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Done |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
