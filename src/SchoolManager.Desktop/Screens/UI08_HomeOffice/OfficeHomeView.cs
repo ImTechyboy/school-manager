@@ -50,13 +50,15 @@ public sealed class OfficeHomeView : HomeView
 
         var list = read.Value.Count == 0
             ? (System.Windows.UIElement)FormParts.Text(NoAdmissions)
-            : Table(
-                ["Admitted", "Admission no.", "Student", "Class", "Parent", "Phone"],
-                read.Value.Select(row => (IReadOnlyList<string>)
-                [
-                    IndianFormat.Date(row.On), row.AdmissionNo, row.Name, row.ClassName, row.Parent ?? string.Empty,
-                    row.Phone ?? string.Empty,
-                ]));
+            : Wrapping(
+                Table(
+                    ["Admitted", "Admission no.", "Student", "Class", "Parent", "Phone"],
+                    read.Value.Select(row => (IReadOnlyList<string>)
+                    [
+                        IndianFormat.Date(row.On), row.AdmissionNo, row.Name, row.ClassName, row.Parent ?? string.Empty,
+                        row.Phone ?? string.Empty,
+                    ])),
+                2, 4);
         into.Children.Add(FormParts.Card("Last admissions", list));
         return null;
     }
