@@ -58,6 +58,15 @@ public sealed class ReportsPage : UserControl, IPageFooter
 
     public Button? PrintButton => Report?.PrintButton;
 
+    /// <summary>Opens a report of this role on a period, as a number on Home does.</summary>
+    public void Open(ReportKind kind, FirstPeriod first)
+    {
+        if (ReportList.For(_user.Role).FirstOrDefault(report => report.Kind == kind) is { } report)
+        {
+            Open(report with { First = first });
+        }
+    }
+
     private Button Link(ReportInfo report)
     {
         var words = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };

@@ -391,6 +391,81 @@ public sealed class ReportTests : FeeTests
         Assert.Equal(ReadReceiptsAction.WrongDates, made.Error?.Message);
     }
 
+    // TEST-119: a number on Home is the number of the list it opens. A pending cheque is not received.
+    [Fact]
+    public async Task Home_adds_up_to_the_lists_it_opens()
+    {
+        var student = await Student(("Tuition", 1000), ("Exam", 500));
+        On("2026-04-10");
+        await Collect(student, 100);
+        On("2026-04-11");
+        await Collect(student, 300);
+        await Collect(student, 250, PaymentMode.Cheque);
+        var wrong = await Collect(student, 100);
+        Assert.True(_receipts.Cancel(wrong.Id, "Typed twice", Head).IsSuccess);
+        var home = new ReadMoneyHomeAction(_receipts, _receipts, _students, _clock);
+
+        var seen = (await home.RunAsync(Accountant)).Value;
+
+        Assert.Equal((Rupees(300), Rupees(400)), (seen.Collected, seen.Month));
+        Assert.Equal((14, Rupees(100), Rupees(300)), (seen.Days.Count, seen.Days[^2].Received, seen.Days[^1].Received));
+        var today = await Make(ReportKind.DailyCollection, Day("2026-04-11"));
+        Assert.Equal(seen.Collected, Assert.Single(today.Sums, sum => sum.Label == "Received").Amount);
+        var waiting = _receipts.List(new ChequeFilter(ChequeStatus.Pending)).Value.Rows;
+        Assert.Equal(
+            (waiting.Count, waiting.Aggregate(Money.Zero, (sum, row) => sum + row.Amount)), (seen.ChequesWaiting, seen.ChequesValue));
+        Assert.Contains(waiting, row => row.Amount == Rupees(250));
+        Assert.Equal(_students.ReadUnpaid().Value.Rows.Aggregate(Money.Zero, (sum, row) => sum + row.Total), seen.Unpaid);
+        Assert.Equal(3, seen.Receipts.Count);
+        // UI-05 shows the time of day of each receipt.
+        Assert.All(seen.Receipts, row => Assert.Equal(_clock.UtcNow, row.MadeAt));
+        var teacher = new CurrentUser(73, "Tara", Role.Teacher);
+        Assert.Equal(AppErrorKind.Permission, (await home.RunAsync(teacher)).Error!.Kind);
+    }
+
+    // UI-08: the last admissions, the newest first.
+    [Fact]
+    public async Task The_clerk_sees_the_last_ten_admissions()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+
+        for (var day = 1; day <= 11; day++)
+        {
+            await Admit($"2026-04-{day:00}");
+        }
+
+        On("2026-04-20");
+        var home = new ReadAdmissionsHomeAction(_store);
+
+        var seen = (await home.RunAsync(new CurrentUser(74, "Cara", Role.AdmissionClerk))).Value;
+
+        Assert.Equal((10, Date("2026-04-11"), Date("2026-04-02")), (seen.Count, seen[0].On, seen[^1].On));
+        Assert.Equal(AppErrorKind.Permission, (await home.RunAsync(Accountant)).Error!.Kind);
+
+        // BUG-196: saved data can be viewed without a licence key (RULE-16).
+        var noKey = new CurrentUser(74, "Cara", Role.AdmissionClerk) { Licence = new LicenceGate(() => false) };
+        Assert.Equal(10, (await home.RunAsync(noKey)).Value.Count);
+    }
+
+    // BUG-192: on a busy day the last ones entered are shown, not the last names of the alphabet.
+    [Fact]
+    public async Task The_clerk_sees_the_students_admitted_last_on_one_day()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+
+        for (var at = 0; at < 15; at++)
+        {
+            var student = await Admit("2026-04-01");
+            _pc.Execute($"UPDATE student SET full_name = '{(char)('Z' - at)} Child' WHERE id = {student};");
+        }
+
+        On("2026-04-20");
+
+        var seen = (await new ReadAdmissionsHomeAction(_store).RunAsync(Head)).Value;
+
+        Assert.Equal(Enumerable.Range(0, 10).Select(back => $"{(char)('L' + back)} Child"), seen.Select(row => row.Name));
+    }
+
     private async Task<ReportTable> Make(ReportKind kind, ReportPeriod period)
     {
         var made = await _reports.MakeAsync(Accountant, new ReportRequest(kind, period));
