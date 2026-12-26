@@ -77,6 +77,7 @@ public static class HistoryText
         ["lastDue"] = "Last due date",
         ["lastRecordAt"] = "Last record before",
         ["leftOn"] = "Left on",
+        ["login"] = "Login",
         ["loginSwitchedOff"] = "Login switched off",
         ["lines"] = "Paid back for",
         ["logoId"] = "Logo",
