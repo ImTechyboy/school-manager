@@ -292,6 +292,12 @@ public sealed class LoginTests : IDisposable
     }
 
     [Fact]
+    public void The_principals_username_can_be_read_for_the_reset_sheet()
+    {
+        Assert.Equal("principal", _school.Login.PrincipalUsername());
+    }
+
+    [Fact]
     public void A_reset_code_works_once_and_gives_the_next_one()
     {
         var codes = new RecoveryCodeService(_school.Data, _school.Clock);

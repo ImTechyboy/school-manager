@@ -36,6 +36,24 @@ public sealed class RecoverySheetTests
         }
     }
 
+    // BUG: a school remembered the password but not the username.
+    [Fact]
+    public void The_principals_username_is_on_the_sheet()
+    {
+        var sheet = new RecoverySheet(School, new SafetyCodes(Key, Code, new(2026, 12, 25, 6, 0, 0, TimeSpan.Zero)) { Username = "principal.vidya" });
+        var words = string.Concat(PdfText.Read(sheet.GeneratePdf()).Where(letter => !char.IsWhiteSpace(letter)));
+
+        Assert.Contains("Principalusername:principal.vidya", words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_sheet_without_a_username_has_no_empty_line()
+    {
+        var words = string.Concat(PdfText.Read(new RecoverySheet(School, Codes()).GeneratePdf()).Where(letter => !char.IsWhiteSpace(letter)));
+
+        Assert.DoesNotContain("Principalusername", words, StringComparison.Ordinal);
+    }
+
     // What can be seen of a file without opening it.
     [Fact]
     public void The_title_holds_neither_code()

@@ -15,7 +15,8 @@ namespace SchoolManager.Desktop.Screens.UI03_Setup;
 /// <param name="SheetMayExist">The step was shown before, so an earlier sheet may be on paper.</param>
 public sealed record SafetyParts(
     ISafetyStore Store, IRecoveryKeys Keys, IRecoverySheet Sheet, IClock Clock, string School, string BackupFolder,
-    bool IsDone, bool SheetMayExist);
+    bool IsDone, bool SheetMayExist,
+    string PrincipalUsername = "");
 
 /// <summary>
 /// Step 5: the backup password and folder, and the two codes of RULE-41. The codes are shown once
@@ -143,7 +144,7 @@ public sealed class SafetyStep : SettingsSection
             return Result.Success();
         }
 
-        var made = _action.Make(_user);
+        var made = _action.Make(_user, _parts.PrincipalUsername);
 
         if (!made.IsSuccess)
         {

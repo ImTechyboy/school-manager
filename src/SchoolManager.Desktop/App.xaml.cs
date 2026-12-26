@@ -559,7 +559,7 @@ public partial class App : System.Windows.Application
         return entry.Session;
     }
 
-    private bool PrintCode(string school, string code) => Printed(() => ResetSheet.Print(school, code));
+    private bool PrintCode(string school, string code) => Printed(() => ResetSheet.Print(school, _login!.PrincipalUsername(), code));
 
     private bool Printed(Func<bool> print)
     {

@@ -395,7 +395,7 @@ public partial class SetupWindow : Window
         var page = new SafetyStep(
             new SafetyParts(
                 _parts!.Safety, _parts.Keys, _parts.Sheet, _parts.Settings.Clock, _parts.Login.SchoolName(),
-                _parts.BackupFolder, _saved.Contains(SetupStep.Safety), _sheetMayExist),
+                _parts.BackupFolder, _saved.Contains(SetupStep.Safety), _sheetMayExist, _parts.Login.PrincipalUsername()),
             _user);
         _sheetMayExist = true;
         return page;
