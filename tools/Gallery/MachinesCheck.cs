@@ -120,6 +120,7 @@ internal static class MachinesCheck
         var user = new CurrentUser(2, "Test user", Role.Principal);
         var section = new MachinesSection(hub, hub, user);
         var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, dark, at => at == PageId.Settings ? new Holder(section) : null);
+        window.AskToLeave = () => true;
         window.Go(PageId.Settings);
         Until(() => section.Shown is not null);
         Settle(window);
