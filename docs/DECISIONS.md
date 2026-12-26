@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-90
+**Last updated:** 26 December 2026, with DEC-91
 
 ## Confirmed answers: Batch 1
 
@@ -991,6 +991,16 @@ Decided by the Senior Developer, 26 December 2026, answering the Coder of PR 60 
 
 - **Password reset without a valid licence key works.** RULE-16 lets logging in work without a key. A user who forgot the password cannot log in without a reset, so the reset is part of logging in. The reset code is still needed, and it is still a single-use code. This is a reading of RULE-16, not a new rule, and RULE-16 does not change.
 - **BUG-197 (P2, PR 55)** is fixed in the code. The regression check is one more Linux step in `ci.yml` that runs only the sample school tests with `TZ=America/Los_Angeles`, because a test cannot change the PC's time zone. The Planner adds it after PR 55 is merged, and it is skipped on branches without that test file.
+- There are still 256 tests.
+
+### DEC-91: What works without a licence key (PR 60)
+Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR 60. RULE-16 and DEC-90 do not change.
+
+- **A new Recovery Key** works without a key. It keeps backups usable, and it saves no school record.
+- **Choosing the backup folder** works without a key. RULE-16 says backing up always works, and a school whose old folder is gone could not back up otherwise. Only the backup folder setting is allowed. Every other setting is still refused.
+- **Resetting another user's password** is refused without a key. It changes who can use the school's data. The user who forgot their own password still resets it with the code (DEC-90).
+- **Printing a saved receipt or refund voucher again** works without a key (BUG-158). It saves nothing.
+- **BUG-154 (P1), BUG-156 (P2), BUG-158 (P2) and BUG-160 (P2)** are fixed in PR 60, with the QA Tester's tests: every action is run once without a key and the database must not change. **BUG-162 (P3)** is fixed there too, with a read that failed not being kept.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
