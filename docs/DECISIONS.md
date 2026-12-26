@@ -1140,6 +1140,7 @@ Decided by the Senior Developer, 26 December 2026, after QA's pass on PR 90. QA 
 - **BUG-230 (P3):** when the school uses a **daily** fine and the fee is still unpaid, the Remove fine drawer says one line: "The fee is still unpaid, so the fine starts to grow again tomorrow." The money is right (RULE-25). The manual says the same in one sentence in the chapter on removing a late fine.
 - **BUG-228 (P3):** `PreviousDuesAction` is given the amount that the drawer showed. If another amount is saved by then, it refuses with `ConcurrentChange.Message` ("Someone else changed this"), as TEST-111 expects. Checked by the existing TEST-111.
 - **Edit is gone without a word:** when money has been paid towards previous dues, the line that explains it is shown in place of **Edit**, using the words of `PreviousDuesAction.AlreadyPaid`.
+- **TASK-040 is Done.** Part 2 (PR 90) is merged. The three follow-ups above are in PR 93, and PR 93 must be merged before TASK-051 is passed.
 - **Not changed:** the History tab line for a removed fine stays as it is. The Fees tab already shows the reason and the name.
 
 ## Fee rules requested in the Batch 2 review

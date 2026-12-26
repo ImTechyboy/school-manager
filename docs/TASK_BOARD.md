@@ -98,7 +98,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Done |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | Done |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | Done |
-| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Doing |
+| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Done |
