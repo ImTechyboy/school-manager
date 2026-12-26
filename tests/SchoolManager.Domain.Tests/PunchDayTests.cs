@@ -1,0 +1,148 @@
+using SchoolManager.Domain.Attendance;
+using Xunit;
+
+namespace SchoolManager.Domain.Tests;
+
+/// <summary>TEST-143 to TEST-145 and the edge cases of TASK-057, as pure logic.</summary>
+public sealed class PunchDayTests
+{
+    private static readonly DayShift Teachers = new(new TimeOnly(8, 0), new TimeOnly(14, 0), 10, 240, 2);
+
+    // Monday 15 March 2027.
+    private static readonly DateOnly Monday = new(2027, 3, 15);
+
+    private static TimeOnly T(string time) => TimeOnly.Parse(time, System.Globalization.CultureInfo.InvariantCulture);
+
+    private static DayFacts Day(
+        DateOnly? day = null, bool holiday = false, LeaveOnDay leave = LeaveOnDay.None, DayStatus? byHand = null,
+        DayShift? shift = null, bool noShift = false, params string[] punches) => new(
+            day ?? Monday, new HashSet<int> { 7 }, holiday, leave, byHand, noShift ? null : shift ?? Teachers, [.. punches.Select(T)]);
+
+    // TEST-143
+    [Theory]
+    [InlineData("08:10", "14:00", DayStatus.Present)]
+    [InlineData("08:11", "14:00", DayStatus.Late)]
+    [InlineData("08:00", "14:00", DayStatus.Present)]
+    public void The_grace_limit_is_the_last_minute_that_is_still_on_time(string first, string last, DayStatus expected)
+    {
+        var result = PunchDay.WorkOut(Day(punches: [first, last]));
+
+        Assert.Equal(expected, result.Status);
+        Assert.Equal(DaySource.Machine, result.Source);
+        Assert.Null(result.ReviewReason);
+    }
+
+    // TEST-144
+    [Fact]
+    public void A_double_tap_is_skipped_and_the_first_and_last_are_kept()
+    {
+        var result = PunchDay.WorkOut(Day(punches: ["08:00", "08:01", "14:00"]));
+
+        Assert.Equal((T("08:00"), T("14:00"), 360, DayStatus.Present), (result.FirstIn!.Value, result.LastOut!.Value, result.WorkedMinutes!.Value, result.Status));
+    }
+
+    [Fact]
+    public void A_tap_exactly_at_the_double_tap_time_is_skipped_and_one_minute_more_is_kept()
+    {
+        Assert.Equal([T("08:00")], PunchDay.WithoutDoubleTaps([T("08:00"), T("08:02")], 2));
+        Assert.Equal([T("08:00"), T("08:03")], PunchDay.WithoutDoubleTaps([T("08:00"), T("08:03")], 2));
+        // Each tap is compared with the last one kept, not with the one skipped.
+        Assert.Equal([T("08:00"), T("08:03")], PunchDay.WithoutDoubleTaps([T("08:00"), T("08:02"), T("08:03")], 2));
+    }
+
+    [Fact]
+    public void Punches_out_of_order_are_sorted_first()
+    {
+        var result = PunchDay.WorkOut(Day(punches: ["14:00", "08:05", "08:00"]));
+
+        Assert.Equal((T("08:00"), T("14:00")), (result.FirstIn!.Value, result.LastOut!.Value));
+    }
+
+    // TEST-145
+    [Fact]
+    public void One_punch_is_sent_for_review_as_missing_out()
+    {
+        var result = PunchDay.WorkOut(Day(punches: ["08:00"]));
+
+        Assert.Equal((PunchDay.MissingOut, T("08:00"), (TimeOnly?)null), (result.ReviewReason, result.FirstIn!.Value, result.LastOut));
+    }
+
+    [Fact]
+    public void Two_taps_that_are_one_double_tap_count_as_one_punch()
+    {
+        Assert.Equal(PunchDay.MissingOut, PunchDay.WorkOut(Day(punches: ["08:00", "08:01"])).ReviewReason);
+    }
+
+    [Theory]
+    [InlineData("08:00", "11:59", DayStatus.HalfDay)]
+    [InlineData("08:00", "12:00", DayStatus.Present)]
+    [InlineData("09:00", "12:30", DayStatus.HalfDay)]
+    public void Worked_time_below_the_half_day_limit_is_a_half_day_even_if_late(string first, string last, DayStatus expected)
+    {
+        Assert.Equal(expected, PunchDay.WorkOut(Day(punches: [first, last])).Status);
+    }
+
+    [Fact]
+    public void No_punches_is_absent()
+    {
+        var result = PunchDay.WorkOut(Day());
+
+        Assert.Equal((DayStatus.Absent, (string?)null), (result.Status, result.ReviewReason));
+    }
+
+    // The acceptance criterion: never Absent on a holiday, weekly day off or approved leave.
+    [Fact]
+    public void Nobody_is_absent_on_a_holiday_a_weekly_off_or_leave_even_with_a_punch()
+    {
+        var sunday = new DateOnly(2027, 3, 14);
+
+        Assert.Equal(DayStatus.Holiday, PunchDay.WorkOut(Day(holiday: true, punches: ["08:00", "14:00"])).Status);
+        Assert.Equal(DayStatus.WeeklyOff, PunchDay.WorkOut(Day(sunday)).Status);
+        Assert.Equal(DayStatus.WeeklyOff, PunchDay.WorkOut(Day(sunday, punches: ["08:00"])).Status);
+        Assert.Equal(DayStatus.PaidLeave, PunchDay.WorkOut(Day(leave: LeaveOnDay.Paid)).Status);
+        Assert.Equal(DayStatus.UnpaidLeave, PunchDay.WorkOut(Day(leave: LeaveOnDay.Unpaid, punches: ["08:00"])).Status);
+        Assert.All(
+            new[] { Day(holiday: true), Day(sunday), Day(leave: LeaveOnDay.Paid) },
+            facts => Assert.Equal(DaySource.Calendar, PunchDay.WorkOut(facts).Source));
+    }
+
+    [Fact]
+    public void The_steps_come_in_order_holiday_then_leave_then_hand_mark_then_punches()
+    {
+        Assert.Equal(DayStatus.Holiday, PunchDay.WorkOut(Day(holiday: true, leave: LeaveOnDay.Paid, byHand: DayStatus.Present)).Status);
+        Assert.Equal(DayStatus.PaidLeave, PunchDay.WorkOut(Day(leave: LeaveOnDay.Paid, byHand: DayStatus.Present)).Status);
+
+        var marked = PunchDay.WorkOut(Day(byHand: DayStatus.HalfDay, punches: ["08:00", "14:00"]));
+        Assert.Equal((DayStatus.HalfDay, DaySource.Manual), (marked.Status, marked.Source));
+    }
+
+    [Fact]
+    public void A_staff_member_with_no_shift_is_sent_for_review_unless_the_day_is_off()
+    {
+        Assert.Equal(PunchDay.NoShift, PunchDay.WorkOut(Day(noShift: true, punches: ["08:00", "14:00"])).ReviewReason);
+        Assert.Equal(PunchDay.NoShift, PunchDay.WorkOut(Day(noShift: true)).ReviewReason);
+        Assert.Equal(DayStatus.Holiday, PunchDay.WorkOut(Day(noShift: true, holiday: true)).Status);
+        Assert.Equal(DayStatus.Present, PunchDay.WorkOut(Day(noShift: true, byHand: DayStatus.Present)).Status);
+    }
+
+    // TEST-146: working out again never changes a hand mark or a final day.
+    [Theory]
+    [InlineData(false, DaySource.Machine, true)]
+    [InlineData(false, DaySource.Calendar, true)]
+    [InlineData(false, DaySource.Manual, false)]
+    [InlineData(true, DaySource.Machine, false)]
+    [InlineData(true, DaySource.Manual, false)]
+    public void Working_out_again_keeps_hand_marks_and_final_days(bool isFinal, DaySource existing, bool replaced)
+    {
+        Assert.Equal(replaced, PunchDay.MayReplace(isFinal, existing));
+    }
+
+    [Theory]
+    [InlineData(2027, 3, 15, 1)]
+    [InlineData(2027, 3, 20, 6)]
+    [InlineData(2027, 3, 21, 7)]
+    public void Days_are_numbered_from_Monday_as_1_to_Sunday_as_7(int year, int month, int day, int expected)
+    {
+        Assert.Equal(expected, PunchDay.IsoDay(new DateOnly(year, month, day)));
+    }
+}
