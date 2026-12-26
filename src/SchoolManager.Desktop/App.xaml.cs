@@ -326,7 +326,7 @@ public partial class App : System.Windows.Application
                 SkippedSteps(database, user, clock)),
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
-                () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock), clock).RunAsync(user)),
+                () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
             Role.Receptionist => new OfficeHomeView(user.Name, clock, null),
             _ => null,
         };

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
@@ -72,16 +73,28 @@ internal static class HomeCheck
 
         window.Close();
 
-        // A read that failed can be tried again.
-        var failed = Accountant(Result.Failure<MoneyHome>(new AppError(AppErrorKind.Outside, "The data is busy.")));
-        window = Open(themes, Role.Accountant, failed, dark: false);
+        // A read that failed can be tried again, and the keyboard stays on the page (BUG-194).
+        var busy = Result.Failure<MoneyHome>(new AppError(AppErrorKind.Outside, "The data is busy."));
 
-        if (!GalleryCheck.Elements(failed).OfType<Button>().Any(button => button.Name == "TryAgain"))
+        foreach (var (second, expected) in new[] { (Ok(Money()), "NumberCollectedToday"), (busy, "TryAgain") })
         {
-            yield return "A Home that could not be read offers no second try";
-        }
+            var reads = 0;
+            var tried = new AccountantHomeView("Anita", new Morning(), () => Task.FromResult(reads++ == 0 ? busy : second));
+            window = Open(themes, Role.Accountant, tried, dark: false);
+            var again = Part<Button>(tried, "TryAgain");
+            again.Focus();
+            ShellCheck.Click(again);
+            SettingsCheck.Until(() => tried.IsReady && reads == 2);
+            window.UpdateLayout();
+            ShellCheck.Pump();
 
-        window.Close();
+            if (FocusManager.GetFocusedElement(window) is not Button { Name: var name } || name != expected)
+            {
+                yield return $"After Try again the keyboard is not on {expected}: {FocusManager.GetFocusedElement(window)}";
+            }
+
+            window.Close();
+        }
     }
 
     private static ShellWindow Open(ThemeService themes, Role role, HomeView view, bool dark)

@@ -435,12 +435,35 @@ public sealed class ReportTests : FeeTests
         }
 
         On("2026-04-20");
-        var home = new ReadAdmissionsHomeAction(_store, _clock);
+        var home = new ReadAdmissionsHomeAction(_store);
 
         var seen = (await home.RunAsync(new CurrentUser(74, "Cara", Role.AdmissionClerk))).Value;
 
         Assert.Equal((10, Date("2026-04-11"), Date("2026-04-02")), (seen.Count, seen[0].On, seen[^1].On));
         Assert.Equal(AppErrorKind.Permission, (await home.RunAsync(Accountant)).Error!.Kind);
+
+        // BUG-196: saved data can be viewed without a licence key (RULE-16).
+        var noKey = new CurrentUser(74, "Cara", Role.AdmissionClerk) { Licence = new LicenceGate(() => false) };
+        Assert.Equal(10, (await home.RunAsync(noKey)).Value.Count);
+    }
+
+    // BUG-192: on a busy day the last ones entered are shown, not the last names of the alphabet.
+    [Fact]
+    public async Task The_clerk_sees_the_students_admitted_last_on_one_day()
+    {
+        await Save(Plan(1, "Tuition", 1000));
+
+        for (var at = 0; at < 15; at++)
+        {
+            var student = await Admit("2026-04-01");
+            _pc.Execute($"UPDATE student SET full_name = '{(char)('Z' - at)} Child' WHERE id = {student};");
+        }
+
+        On("2026-04-20");
+
+        var seen = (await new ReadAdmissionsHomeAction(_store).RunAsync(Head)).Value;
+
+        Assert.Equal(Enumerable.Range(0, 10).Select(back => $"{(char)('L' + back)} Child"), seen.Select(row => row.Name));
     }
 
     private async Task<ReportTable> Make(ReportKind kind, ReportPeriod period)

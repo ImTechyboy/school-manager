@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 
 namespace SchoolManager.Desktop.Common;
@@ -130,6 +131,8 @@ public abstract class HomeView : UserControl
     private async Task ReadAsync()
     {
         IsReady = false;
+        // "Try again" goes away when it is pressed, so the keyboard is given on afterwards (DEC-48).
+        var hadKeyboard = _numbers.IsKeyboardFocusWithin;
         _numbers.Children.Clear();
         _numbers.Children.Add(FormParts.Text("Loading..."));
         var found = new StackPanel();
@@ -147,6 +150,12 @@ public abstract class HomeView : UserControl
             again.Name = "TryAgain";
             again.HorizontalAlignment = HorizontalAlignment.Left;
             _numbers.Children.Add(again);
+        }
+
+        if (hadKeyboard)
+        {
+            _numbers.UpdateLayout();
+            _numbers.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         }
 
         IsReady = true;

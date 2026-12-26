@@ -2,6 +2,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.Reports;
 
@@ -63,14 +64,13 @@ public sealed class ReadMoneyHomeAction(
 }
 
 /// <summary>Home of the admission clerk (UI-08): the last students admitted.</summary>
-public sealed class ReadAdmissionsHomeAction(IReportStore store, IClock clock) : IAction
+public sealed class ReadAdmissionsHomeAction(IReportStore store) : IAction
 {
     public const int Shown = 10;
 
     public static Permission Permission => new(Area.StudentDetails, Verb.Create);
 
+    // Reading only, although the permission is to admit: without a licence key it is still shown (RULE-16).
     public Task<Result<IReadOnlyList<StudentMove>>> RunAsync(CurrentUser user) =>
-        FeeSetupAccess.IfAllowedAsync(user, Permission, () => ReportSteps.With(
-            store.Admitted(new ReportPeriod(DateOnly.MinValue, clock.Today)),
-            rows => Result.Success<IReadOnlyList<StudentMove>>([.. rows.Reverse().Take(Shown)])));
+        FeeSetupAccess.IfAllowedAsync(user, Permission, () => store.LastAdmitted(Shown), LicenceUse.ViewSchoolData);
 }
