@@ -32,9 +32,10 @@ public static class LicenceKey
 {
     /// <summary>
     /// The Product Owner's public key, as Base64 of its SubjectPublicKeyInfo. Printed by
-    /// <c>LicenceMaker new-keys</c>. While it is empty every licence key is refused.
+    /// <c>LicenceMaker new-keys</c>.
     /// </summary>
-    public const string AppPublicKey = "";
+    public const string AppPublicKey =
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmlJ3tMz9CUpfY8Wyk9LUKtSW9Ew6fovH3ZlcS6qy7tz0nCSdjVzra6Cy/lZtn206U8XOeoC4KgM52riYujkY2Q==";
 
     private const byte Version = 1;
 

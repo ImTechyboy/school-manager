@@ -125,7 +125,11 @@ public sealed class SaveSchoolAction(ISchoolStore store, string publicKey = Lice
             }
         }
 
-        return store.Save(profile, version, logo, user);
+        var saved = store.Save(profile, version, logo, user);
+        // A new name may no longer match the key, so it is checked again at once (RULE-16).
+        user.Licence?.Reset();
+
+        return saved;
     }
 
     private static string? Optional(string? text) => TextCleaner.Clean(text) is { Length: > 0 } clean ? clean : null;

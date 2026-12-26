@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Application.SchoolSettings;
 
@@ -9,13 +10,16 @@ namespace SchoolManager.Application.SchoolSettings;
 /// </summary>
 public static class SettingsAccess
 {
-    public static Result Check(CurrentUser user, Permission permission, SettingOwner owner)
+    public static Result Check(CurrentUser user, Permission permission, SettingOwner owner, LicenceUse? use = null)
     {
-        var allowed = RolePermissions.Check(user, permission);
+        var allowed = RolePermissions.Check(user, permission, use);
 
-        return allowed.IsSuccess
-            && (allowed.Value == Grant.Yes
-                || (allowed.Value == Grant.ItemsMarkedA && owner == SettingOwner.PrincipalOrAdmin))
+        if (!allowed.IsSuccess)
+        {
+            return Result.Failure(allowed.Error!);
+        }
+
+        return allowed.Value == Grant.Yes || (allowed.Value == Grant.ItemsMarkedA && owner == SettingOwner.PrincipalOrAdmin)
             ? Result.Success()
             : Result.Failure(new AppError(AppErrorKind.Permission, "You are not allowed to do this."));
     }

@@ -183,7 +183,13 @@ internal static class StudentRules
     {
         var allowed = RolePermissions.Check(user, permission);
 
-        return allowed is { IsSuccess: true, Value: Grant.Yes }
+        if (!allowed.IsSuccess)
+        {
+            // The check's own words, which say when it is the licence that is missing.
+            return Result.Failure(allowed.Error!);
+        }
+
+        return allowed.Value == Grant.Yes
             ? Result.Success()
             : Result.Failure(new AppError(AppErrorKind.Permission, "You are not allowed to do this."));
     }

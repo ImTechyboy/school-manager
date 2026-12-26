@@ -1,5 +1,5 @@
 # TASK-050 part 1: install, update and uninstall with setup files that are made for this check only and
-# deleted afterwards (DEC-76). No licence key works in them, because the app has no public key yet.
+# deleted afterwards (DEC-76). The real setup file is TASK-050 part 2.
 # It installs the app and makes a Windows user, so run it only on GitHub's throw-away machines.
 if (-not $env:GITHUB_ACTIONS) { throw 'Run this only on GitHub Actions.' }
 $ErrorActionPreference = 'Stop'
@@ -90,11 +90,16 @@ function Answer([string] $what, [uint32] $message, [int] $button) {
 New-Item -ItemType Directory $work | Out-Null
 
 try {
-  # The real script stops, because the key is empty.
+  # A copy of the script, with a source file that has an empty key, stops. The real app has its key now,
+  # and this check must never make the real setup file.
+  $copy = "$work\empty"
+  New-Item -ItemType Directory "$copy\build", "$copy\src\SchoolManager.Domain\Licence" | Out-Null
+  Copy-Item ./build/build-installer.ps1 "$copy\build"
+  Set-Content "$copy\src\SchoolManager.Domain\Licence\LicenceKey.cs" 'public const string AppPublicKey = "";'
   $refused = ''
-  try { & ./build/build-installer.ps1 } catch { $refused = $_.Exception.Message }
+  try { & "$copy\build\build-installer.ps1" } catch { $refused = $_.Exception.Message }
   Check ($refused -like 'LicenceKey.AppPublicKey is empty*') 'the build script stops while the key is empty'
-  Check (-not (Test-Path artifacts/SchoolManagerSetup.exe)) 'no setup file was made'
+  Check (-not (Test-Path "$copy\artifacts\SchoolManagerSetup.exe")) 'no setup file was made'
 
   & ./build/publish-app.ps1 -Folder "$work\app"
   $compiler = & ./build/get-inno-setup.ps1

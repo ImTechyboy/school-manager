@@ -277,6 +277,9 @@ public sealed class BackupPageTests : IDisposable
 
         Assert.True((await new ShowBackupsAction(data, data, _school.Clock).RunAsync(_admin)).IsSuccess);
         Assert.True((await new ChooseBackupFolderAction(units).RunAsync(_admin, _newPc)).IsSuccess);
+        // Without a licence key too, as backing up always works (DEC-91).
+        var noKey = _admin with { Licence = new LicenceGate(() => false) };
+        Assert.True((await new ChooseBackupFolderAction(units).RunAsync(noKey, _newPc)).IsSuccess);
         Assert.True((await new CheckHistoryAction(new HistoryRepository(data.Database!)).RunAsync(_admin)).IsSuccess);
         Assert.Equal(NotAllowed, new NewRecoveryKeyAction(data).Make(_admin).Error?.Message);
         Assert.Equal(NotAllowed, (await new NewRecoveryKeyAction(data)
