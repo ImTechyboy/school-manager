@@ -68,6 +68,10 @@ internal static class LargeSet
             return null;
         }
 
+        // Said only now, when the folder is known to hold nothing but what this run is making.
+        progress?.Invoke($"Do not close this window. If it is stopped, delete the folder {root} and start again. "
+            + "Do this only on a test PC.");
+
         using var key = new KeyStore(Path.Combine(root, "keys"), protector).OpenForWindowsUser();
         var database = new DbConnectionFactory(Path.Combine(root, "data", "school.db"), key);
         await FillAsync(database, pc, clock, students, progress);
