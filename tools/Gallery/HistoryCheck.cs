@@ -51,6 +51,11 @@ internal static partial class StudentsCheck
             problems.Add($"{name}: the drawer cannot be scrolled with the keyboard");
         }
 
+        if (Named<StackPanel>(view, "Details").FocusVisualStyle != window.FindResource("FocusOutline"))
+        {
+            problems.Add($"{name}: the text of the drawer has no clear outline");
+        }
+
         window.Close();
         return problems;
 
@@ -103,6 +108,44 @@ internal static partial class StudentsCheck
         {
             yield return $"Next asks for page {records.Asked.Page}";
         }
+
+        // A slow page hides Next while it loads (BUG-136).
+        records.Wait = TimeSpan.FromSeconds(1);
+        var next = Button("Next");
+        next.Focus();
+        ShellCheck.Click(next);
+        Until(() => SettingsCheck.Words(view).Contains("Loading the history..."));
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (records.Asked.Page != 3 || !IsOn(window, Button("Next")))
+        {
+            yield return $"After a slow page {records.Asked.Page} the keyboard is on {FocusManager.GetFocusedElement(window)}";
+        }
+
+        // On the last page Next is off. The user may also have gone elsewhere meanwhile.
+        GalleryCheck.Elements(view).OfType<ListTable>().Single().Source!.Page = 2400;
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (!GalleryCheck.Elements(Named<DatePicker>(view, "From")).Any(part => IsOn(window, (part as IInputElement)!))
+            && !IsOn(window, Named<DatePicker>(view, "From")))
+        {
+            yield return $"After the last page the keyboard is on {FocusManager.GetFocusedElement(window)}";
+        }
+
+        ShellCheck.Click(Button("Previous"));
+        Until(() => SettingsCheck.Words(view).Contains("Loading the history..."));
+        Named<ComboBox>(view, "TypeFilter").Focus();
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (!IsOn(window, Named<ComboBox>(view, "TypeFilter")))
+        {
+            yield return "A slow page takes the keyboard from the filter the user went to";
+        }
+
+        records.Wait = TimeSpan.Zero;
 
         Pick(Named<ComboBox>(view, "TypeFilter"), "Fees and receipts");
         Pick(Named<ComboBox>(view, "UserFilter"), "Ravi");
@@ -190,11 +233,14 @@ internal static partial class StudentsCheck
     {
         public bool Fails { get; set; }
 
+        public TimeSpan Wait { get; set; }
+
         public (int Page, HistoryFilter Filter) Asked { get; private set; }
 
         public Result<HistoryPage> Read(HistoryFilter filter, int page, HistoryAccess access)
         {
             Asked = (page, filter);
+            Thread.Sleep(Wait);
             return Fails
                 ? Result.Failure<HistoryPage>(new AppError(AppErrorKind.Outside, "The data is busy."))
                 : Result.Success(new HistoryPage([.. Enumerable.Range(0, 50).Select(at => Line(at, access))], 120_000, page, true));

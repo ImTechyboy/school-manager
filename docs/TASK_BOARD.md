@@ -1693,7 +1693,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-044, TASK-042
 - **Objective:** Let staff learn with made-up data that can never mix with real records.
-- **Spec References:** DEC-75, DEC-84, UI-03, REQ-12, RULE-43, TEST_PLAN.md section 4
+- **Spec References:** DEC-75, DEC-84, DEC-85, UI-03, REQ-12, RULE-43, TEST_PLAN.md section 4
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Settings/PracticeMode.cs

@@ -109,7 +109,8 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         }
     }
 
-    private void OpenProfile(long studentId)
+    /// <summary>The profile of one student, in place of the list.</summary>
+    public void OpenProfile(long studentId)
     {
         var profile = _admission is null
             ? new ProfileView(_parts, _user, studentId)

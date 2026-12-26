@@ -30,10 +30,19 @@
                 <RowDefinition Height="60" />
             </Grid.RowDefinitions>
             <Border Padding="16,0">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" />
-                    <ContentControl x:Name="TitlePart" IsTabStop="False" VerticalAlignment="Center" Margin="22,0,0,0" />
-                </StackPanel>
+                <DockPanel>
+                    <Button x:Name="SearchButton" DockPanel.Dock="Right" Style="{DynamicResource SecondButton}" Width="200" Height="36"
+                            HorizontalContentAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Search, Ctrl+K">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Label}" Text="Ctrl K" />
+                            <TextBlock Style="{DynamicResource Label}" Text="Search..." />
+                        </DockPanel>
+                    </Button>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" />
+                        <ContentControl x:Name="TitlePart" IsTabStop="False" VerticalAlignment="Center" Margin="22,0,0,0" />
+                    </StackPanel>
+                </DockPanel>
             </Border>
             <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
                 <DockPanel Margin="16,0,16,16">
@@ -59,6 +68,8 @@
             <shell:Sidebar x:Name="Menu" HorizontalAlignment="Left" KeyboardNavigation.TabNavigation="Cycle"
                            KeyboardNavigation.ControlTabNavigation="Cycle" />
         </Grid>
+
+        <shell:QuickSearch x:Name="Finder" Grid.Row="1" Grid.ColumnSpan="2" Visibility="Collapsed" />
 
         <Border x:Name="Wait" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="{DynamicResource Background}"
                 Visibility="Collapsed">

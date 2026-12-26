@@ -24,4 +24,7 @@ public interface IPageFooter
     /// shown and on (DEC-74).
     /// </summary>
     Button? NewButton => null;
+
+    /// <summary>The page's Print button, or null while it has none. Ctrl+P presses it when it is shown and on.</summary>
+    Button? PrintButton => null;
 }
