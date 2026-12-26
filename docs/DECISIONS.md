@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-92
+**Last updated:** 26 December 2026, with DEC-93
 
 ## Confirmed answers: Batch 1
 
@@ -1009,6 +1009,15 @@ Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR
 - **Expense dates (BUG-174):** an expense date can be no earlier than the start of the previous financial year, and the day box stops at the year 2000. No rule sets this. It keeps a mistyped year out of the records.
 - **Opening cash after a day that was never counted,** and **what the UPI, card and bank totals include,** change RULE-30 and how the school's money is shown. They wait for the Product Owner (Issues 63 and 64). PR 58 follows RULE-30 as it is written. Only TASK-039 follows the answer to the first.
 - **BUG-170** must be fixed before TASK-039 is Done, and the code of PR 58 already refuses to cancel a cash entry after the day is counted.
+- There are still 256 tests.
+
+### DEC-93: Reports, part 1 merged
+Decided by the Senior Developer, 26 December 2026, after the reviews of PR 54.
+
+- **TASK-045 part 1 is merged** (PR 54, QA PASS on 6bf83f3). TASK-045 is Done only after part 2. **BUG-146 (P2),** the keyboard lost after a save, is fixed in `KeyboardPlace.Return`. BUG-191 and BUG-193 are fixed too.
+- The 9 choices of PR 54 are accepted. The discounts and removed fines report is for the principal only, because it is about the staff.
+- **Unpaid fees says when a student left.** The report shows a "Left on" column with the leaving date, on the screen, in Print and in Excel, for the same reason as the phone list in DEC-82. The reminder slip does not say it. This goes in TASK-045 part 2.
+- **BUG-148, BUG-150 and BUG-152 (all P3)** go in TASK-045 part 2, before the stage gate. They may be fixed earlier in a small pull request.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
