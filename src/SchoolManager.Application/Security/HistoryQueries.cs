@@ -80,6 +80,7 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["holiday"] = (HistoryKind.School, null),
         ["setup"] = (HistoryKind.School, null),
         ["app_user"] = (HistoryKind.Users, null),
+        ["staff"] = (HistoryKind.Users, Area.StaffDetails),
         ["backup_log"] = (HistoryKind.Backups, null),
         ["recovery_copy"] = (HistoryKind.Backups, null),
         ["clock"] = (HistoryKind.Backups, null),

@@ -773,6 +773,8 @@ internal static class BackupCheck
 
         public IUsers Users => throw new NotSupportedException();
 
+        public SchoolManager.Application.Payroll.IStaff Staff => throw new NotSupportedException();
+
         public Result<BackupFacts> Read()
         {
             var last = new DateTimeOffset(new DateTime(2026, 12, 24, 13, 0, 0));

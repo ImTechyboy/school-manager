@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
@@ -27,6 +28,7 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
+using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
@@ -837,6 +839,8 @@ public partial class App : System.Windows.Application
             PageId.DailyBook => DailyBookScreen(database, user, clock),
             PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
+            PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
+                new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
             _ => null,
         };
     }

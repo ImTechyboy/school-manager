@@ -535,6 +535,8 @@ internal static class SectionsCheck
 
         public IUsers Users { get; } = new UsersCheck.People();
 
+        public SchoolManager.Application.Payroll.IStaff Staff => throw new NotSupportedException();
+
         Result<SchoolPage> ISchoolStore.Read() => Result.Success(new SchoolPage(School, 1, null));
 
         // The check's own key pair is not the app's, so the warning is raised from the store instead.
