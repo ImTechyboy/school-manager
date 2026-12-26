@@ -99,6 +99,25 @@ public sealed class SampleSchoolTests(PracticePc shared) : IClassFixture<Practic
             "SELECT count(family_id) FROM student WHERE full_name IN ('Riya Das', 'Siya Das');"));
     }
 
+    // BUG-197: the app asks this PC which day a time was on, so a day starts at 9:00 in this PC's zone.
+    [Theory]
+    [InlineData("Pacific Standard Time", -8)]
+    [InlineData("Eastern Standard Time", -5)]
+    [InlineData("India Standard Time", 5.5)]
+    [InlineData("Line Islands Time", 14)]
+    public void The_practice_day_is_on_the_same_date_in_any_time_zone(string name, double hours)
+    {
+        var zone = TimeZoneInfo.CreateCustomTimeZone(name, TimeSpan.FromHours(hours), name, name);
+        var day = new DateOnly(2026, 4, 1);
+
+        for (var step = 0; step < 400; step++, day = day.AddDays(1))
+        {
+            var at = SampleSchool.NineOClock(day, zone);
+
+            Assert.Equal(day, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime));
+        }
+    }
+
     [Theory]
     [InlineData("Dev Patel", "SELECT status || ' ' || left_on FROM student WHERE id = @id;", "LEFT 2026-12-15")]
     [InlineData("Sana Ali", "SELECT admission_date FROM student WHERE id = @id;", "2026-08-17")]

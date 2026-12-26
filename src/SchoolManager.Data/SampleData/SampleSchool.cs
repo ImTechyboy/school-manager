@@ -18,11 +18,12 @@ namespace SchoolManager.Data.SampleSchools;
 /// day after the other, so its fees, receipts and history are as a real school's. The same every time.
 /// </summary>
 /// <param name="database">A new, upgraded database with nothing in it.</param>
-internal sealed class SampleSchool(DbConnectionFactory database)
+/// <param name="zone">The time zone of the office day. Leave out for this PC's own, which is the one the app asks (BUG-197).</param>
+internal sealed class SampleSchool(DbConnectionFactory database, TimeZoneInfo? zone = null)
 {
     private const string Now = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
-    private readonly SampleClock _clock = new();
+    private readonly SampleClock _clock = new(zone ?? TimeZoneInfo.Local);
     private readonly SamplePeople _people = new();
     private readonly Dictionary<string, CurrentUser> _users = [];
 
@@ -364,11 +365,17 @@ internal sealed class SampleSchool(DbConnectionFactory database)
         ? new IOException(outside.Message)
         : new InvalidOperationException(result.Error!.Message);
 
-    // An office day in India, a few minutes for each step.
-    private sealed class SampleClock : IClock
+    /// <summary>9:00 on a day, in the zone. The app asks this PC which day a time was on, so the zone is this PC's own (BUG-197).</summary>
+    internal static DateTimeOffset NineOClock(DateOnly day, TimeZoneInfo zone)
     {
-        private static readonly TimeSpan India = new(5, 30, 0);
+        var at = day.ToDateTime(new TimeOnly(9, 0));
 
+        return new DateTimeOffset(at, zone.GetUtcOffset(at)).ToUniversalTime();
+    }
+
+    // An office day on this PC, a few minutes for each step.
+    private sealed class SampleClock(TimeZoneInfo zone) : IClock
+    {
         public DateOnly Today { get; private set; }
 
         public DateTimeOffset UtcNow { get; private set; }
@@ -376,7 +383,7 @@ internal sealed class SampleSchool(DbConnectionFactory database)
         public void Start(DateOnly day)
         {
             Today = day;
-            UtcNow = new DateTimeOffset(day.ToDateTime(new TimeOnly(9, 0)), India).ToUniversalTime();
+            UtcNow = NineOClock(day, zone);
         }
 
         public void GoOn() => UtcNow = UtcNow.AddMinutes(1).AddSeconds(47);
