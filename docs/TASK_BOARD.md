@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 79 tickets and 256 tests, in 4 stages.
+**Size:** 80 tickets and 256 tests, in 4 stages (TASK-080 is a small tool ticket added by the Product Owner, DEC-105).
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
 | Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 176 | TASK-051 is passed |
-| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
+| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070, and TASK-080 | 20 | 39 | TASK-070 is passed (TASK-080 does not hold up the gate) |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
 
 A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed.
@@ -98,7 +98,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Done |
 | TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | Done |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | Done |
-| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Doing |
+| TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
 | TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Done |
@@ -106,7 +106,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | Done |
 | TASK-046 | History page | 1 | P1 | TASK-034 | Done |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
-| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Doing |
+| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Done |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
@@ -129,6 +129,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
+| TASK-080 | Licence maker window | 2 | P2 | TASK-051 | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -2333,6 +2334,44 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - A school that used Stage 1 for months before updating.
 
 **Required Tests / Verification for Tester Agent:** TEST-172, TEST-173
+
+### TASK-080 — Licence maker window
+
+- **Phase / Milestone & Priority:** Stage 2, P2. Start it right after TASK-051 is passed. It is **not** in the Depends On of TASK-070 and never holds up Stage 1 or Stage 2 (DEC-105).
+- **Depends On:** TASK-051
+- **Objective:** Let the Product Owner make licence keys by double-clicking a small window, without the command line.
+- **Spec References:** DEC-35, DEC-105, RULE-16, TASK-019, ARCHITECTURE.md section 7
+
+**Files to Create / Modify**
+- tools/LicenceMakerWindow/ (new Windows program, one window; it uses `Maker` from tools/LicenceMaker)
+- tools/LicenceMaker/ (only if `Maker` needs to be made public to share it; the commands stay the same)
+- tests/ : add examples to the existing licence tests (TEST-054, TEST-055)
+
+**Detailed Implementation Instructions**
+1. The command line stays exactly as it is: `LicenceMaker new-keys <file>` and `LicenceMaker make <file> "<school name>"`. A test runs both as before.
+2. The window opens on a double-click and has four parts:
+   1. **Private key file:** a **Browse...** button and the chosen path. The window may remember the path of the last file, in a small file under the user's own folder. It never stores, copies, logs or uploads the key itself.
+   2. **School name:** one text box. A Hindi name works.
+   3. **Make licence key:** shows the key in a box whose text can be selected, with a **Copy** button that copies only the licence key.
+   4. **Create a new key pair:** a section that is closed at first. Opening it shows a red warning in plain words: "A new key pair means every licence key made before stops working, and the program must be built again with the new public key. Only do this if you are sure." The button stays off until the person ticks "I understand". It refuses to overwrite a file that already exists, saves the private key in the file the person picks, and shows the public key with a **Copy** button.
+3. Use the same cleaning of the school name as `Maker.MakeKey`, so a key made in the window and a key made on the command line are the same for the same name. Show the cleaned name under the box.
+4. Messages are plain words, for example "Choose the private key file first", "Type the school name", "That file is not a private key". Never show a stack trace.
+5. Add the project to the solution, so that CI builds it. It is never added to the installer, and `build-installer.ps1` must still refuse to include anything from tools/ (DEC-35).
+
+**DO NOT Touch / Out of Scope**
+- No private key in the repository, in logs, in the clipboard, or sent anywhere. No internet. No expiry date and no PC lock (TASK-019).
+- Nothing in `src/` changes. The school program does not know this tool exists.
+
+**Acceptance Criteria**
+- [ ] The command line gives the same keys as before for the same inputs.
+- [ ] A key made in the window opens a school of that name in the app, and a key for another name does not (the same checks as TEST-055).
+- [ ] "Create a new key pair" cannot be used by accident and cannot overwrite a file.
+- [ ] The installer does not contain the tool, and a test searches for it.
+
+**Edge Cases to Handle**
+- A private key file that is empty or not a key, a path with Hindi letters or spaces, a school name with extra spaces or capital letters, a file that cannot be written, and Copy used twice.
+
+**Required Tests / Verification for Tester Agent:** TEST-054, TEST-055 (with the examples above; no new test IDs, so there are still 256 tests)
 
 ## Stage 3: Transport, salaries and direct T-52 link
 
