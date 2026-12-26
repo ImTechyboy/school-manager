@@ -1710,6 +1710,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
 5. Add **Reset practice data**.
 6. Switch on **Try Practice mode** in step 1 of the setup wizard (DEC-75).
+7. **Part 3 (DEC-103, a small P3 after PR 81 and PR 85 are merged):** in step 1 of the setup wizard, ask "Going to Practice mode clears what you typed. Go on?" before clearing a typed school name or licence key, and the same for "Restore a backup". It asks only when something is typed. The Home button for Practice mode stays. Use the existing tests; no new test IDs.
 
 **DO NOT Touch / Out of Scope**
 - Nothing is copied between practice and real data.
