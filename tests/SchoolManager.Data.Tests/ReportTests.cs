@@ -689,7 +689,7 @@ public sealed class ReportTests : FeeTests
         Assert.True((await new ClearChequeAction(_receipts).RunAsync(Accountant, cheque.Id)).IsSuccess);
         On("2026-04-16");
         var expected = book.Read(_clock.Today, Head).Value.Expected;
-        Assert.True((await new CloseDayAction(book, _clock).RunAsync(Accountant, new NewCount(_clock.Today, expected))).IsSuccess);
+        Assert.True((await new CloseDayAction(book, _clock).RunAsync(Accountant, new NewCount(_clock.Today, expected - Rupees(10), "Counted twice"))).IsSuccess);
         On("2026-04-18");
         await Collect(student, 50);
         On("2026-04-20");
@@ -713,7 +713,17 @@ public sealed class ReportTests : FeeTests
         Assert.Equal((Rupees(1000), null), (first.Rows[^1].Cells[3], first.Rows[^1].Cells[4]));
         Assert.Equal((Rupees(500), Rupees(300), Rupees(200)), (Sum(first, "UPI received"), Sum(first, "UPI paid out"), Sum(first, "UPI net")));
         var counted = await Make(ReportKind.DailyBook, Day("2026-04-16"));
-        Assert.DoesNotContain(counted.Sums, sum => sum.Label is "Short" or "Extra");
+        Assert.Equal(Rupees(10), Sum(counted, "Short"));
+        Assert.Equal(["Note on the count: Counted twice"], counted.Notes);
+
+        // The rows of the period report itself: a short count, and the next day opens with the cash that was counted.
+        var period = await Make(ReportKind.DailyBook, Period("2026-04-01", "2026-04-20"));
+        Assert.Equal(5, period.Rows.Count);
+        Assert.Equal([Date("2026-04-10"), Money.Zero, Rupees(1700), Rupees(120), Rupees(1580), null, null, Rupees(200), Money.Zero, Money.Zero], period.Rows[0].Cells);
+        Assert.Equal([Date("2026-04-12"), Rupees(1580), Money.Zero, Rupees(700), Rupees(880), null, null, Money.Zero, Money.Zero, Money.Zero], period.Rows[1].Cells);
+        Assert.Equal([Date("2026-04-14"), Rupees(880), Money.Zero, Money.Zero, Rupees(880), null, null, Money.Zero, Money.Zero, Money.Zero], period.Rows[2].Cells);
+        Assert.Equal([Date("2026-04-16"), Rupees(880), Money.Zero, Money.Zero, Rupees(880), Rupees(870), Rupees(-10), Money.Zero, Money.Zero, Money.Zero], period.Rows[3].Cells);
+        Assert.Equal([Date("2026-04-18"), Rupees(870), Rupees(50), Money.Zero, Rupees(920), null, null, Money.Zero, Money.Zero, Money.Zero], period.Rows[4].Cells);
     }
 
     [Theory]
