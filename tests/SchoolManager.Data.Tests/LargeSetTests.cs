@@ -1,0 +1,75 @@
+using Dapper;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.Security;
+using SchoolManager.Data.Connection;
+using SchoolManager.Data.Keys;
+using SchoolManager.Data.Repositories;
+using SchoolManager.Domain.Amounts;
+using SchoolManager.TestSchool;
+using Xunit;
+
+namespace SchoolManager.Data.Tests;
+
+/// <summary>TASK-051: the large set for TEST-203, made here with few students.</summary>
+public sealed class LargeSetTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("large-set-test-").FullName;
+    private readonly TestPc.TestProtector _protector = new();
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    // The first days of a school year, before April's fee is late, and its last day.
+    [Theory]
+    [InlineData("2026-04-01")]
+    [InlineData("2026-12-26")]
+    [InlineData("2027-03-31")]
+    public async Task Each_student_has_48_fees_and_8_receipts_and_the_app_can_go_on_collecting(string today)
+    {
+        const int students = 60;
+        var pc = new LoginSchool.Hands { UtcNow = DateTimeOffset.Parse($"{today}T09:00:00Z", System.Globalization.CultureInfo.InvariantCulture) };
+
+        Assert.NotNull(await LargeSet.MakeAsync(_root, _protector, pc, "1.0.0", students));
+
+        using var key = new KeyStore(Path.Combine(_root, "keys"), _protector).OpenForWindowsUser();
+        var database = new DbConnectionFactory(Path.Combine(_root, "data", "school.db"), key);
+        using (var connection = database.Open())
+        {
+            Assert.Equal(students, connection.ExecuteScalar<long>("SELECT count(*) FROM student;"));
+            Assert.Equal(students * LargeSet.FeesPerStudent, connection.ExecuteScalar<long>("SELECT count(*) FROM charge;"));
+            Assert.Equal(students * LargeSet.ReceiptsPerStudent, connection.ExecuteScalar<long>("SELECT count(*) FROM receipt;"));
+            Assert.Equal(
+                [(long)LargeSet.ReceiptsPerStudent],
+                connection.Query<long>("SELECT DISTINCT count(*) FROM receipt GROUP BY student_id;"));
+            Assert.Equal(LargeSet.SchoolName, connection.ExecuteScalar<string>("SELECT name FROM school_profile;"));
+            Assert.Equal(0, connection.ExecuteScalar<long>("SELECT count(*) FROM receipt WHERE receipt_date > @today;", new { today }));
+        }
+
+        // Nothing is dated after now, so the app does not take the PC's clock for wrong.
+        var receipts = new ReceiptRepository(database, pc);
+        Assert.Equal(students * LargeSet.ReceiptsPerStudent, receipts.List(new ReceiptFilter(null, null)).Value.Rows.Count);
+        using var again = database.Open();
+        var payment = new Payment(again.ExecuteScalar<long>("SELECT min(id) FROM student;"), Money.Zero, pc.Today);
+        var principal = new CurrentUser(again.ExecuteScalar<long>("SELECT id FROM app_user WHERE username = 'principal';"), "Test principal", Role.Principal);
+        var dues = (await new PreviewPaymentAction(receipts).RunAsync(principal, payment)).Value;
+        payment = payment with
+        {
+            Amount = Money.FromRupees(1500), Ahead = dues.Due > Money.Zero ? [] : [dues.Ahead[0].DueOn],
+        };
+        var preview = await new PreviewPaymentAction(receipts).RunAsync(principal, payment);
+        Assert.True(preview.IsSuccess, preview.Error?.Message);
+        Assert.False(preview.Value.ClockWrong);
+        var saved = await new CollectFeeAction(receipts).RunAsync(
+            principal, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, PaymentMode.Cash));
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+    }
+
+    [Fact]
+    public async Task It_is_never_made_over_data()
+    {
+        var pc = new LoginSchool.Hands { UtcNow = new(2026, 12, 26, 9, 0, 0, TimeSpan.Zero) };
+        Assert.NotNull(SchoolMaker.Make(_root, _protector, pc, "1.0.0"));
+
+        Assert.Null(await LargeSet.MakeAsync(_root, _protector, pc, "1.0.0", 1));
+    }
+}

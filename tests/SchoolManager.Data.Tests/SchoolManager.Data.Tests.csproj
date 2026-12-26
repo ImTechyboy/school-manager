@@ -15,7 +15,7 @@
   </ItemGroup>
   <!-- TEST-227: the maker of the test school, without its console program. -->
   <ItemGroup>
-    <Compile Include="..\..\tools\TestSchool\SchoolMaker.cs" LinkBase="TestSchool" />
+    <Compile Include="..\..\tools\TestSchool\SchoolMaker.cs;..\..\tools\TestSchool\LargeSet.cs" LinkBase="TestSchool" />
   </ItemGroup>
   <!-- The Stage 0 checks that need no screen are tested here, so that they run on Linux too. -->
   <ItemGroup>

@@ -31,8 +31,10 @@ internal static class SchoolMaker
     private const string BackupPassword = "test-backup-1";
 
     /// <param name="root">The School Manager folder, which holds data, keys and backups.</param>
+    /// <param name="schoolName">The large set has a name of its own.</param>
     /// <returns>Null if any data or key file is already there.</returns>
-    public static MadeSchool? Make(string root, IKeyProtector protector, IClock clock, string appVersion)
+    public static MadeSchool? Make(
+        string root, IKeyProtector protector, IClock clock, string appVersion, string schoolName = SchoolName)
     {
         var data = Path.Combine(root, "data");
         var keysFolder = Path.Combine(root, "keys");
@@ -57,8 +59,8 @@ internal static class SchoolMaker
         {
             new MigrationRunner(appVersion).Upgrade(connection, _ => { });
             connection.Execute(
-                "INSERT INTO school_profile (id, name, created_at, created_by) VALUES (1, @SchoolName, @now, 1);",
-                new { SchoolName, now = clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture) });
+                "INSERT INTO school_profile (id, name, created_at, created_by) VALUES (1, @schoolName, @now, 1);",
+                new { schoolName, now = clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture) });
         }
 
         var resetCode = RecoveryCodeService.NewCode();
