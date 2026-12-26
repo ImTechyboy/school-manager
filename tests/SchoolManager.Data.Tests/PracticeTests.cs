@@ -112,7 +112,7 @@ public sealed class SampleSchoolTests(PracticePc shared) : IClassFixture<Practic
 
         for (var step = 0; step < 400; step++, day = day.AddDays(1))
         {
-            var at = SampleSchool.NineOClock(day, zone);
+            var at = PracticeSchool.OfficeStart(day, zone);
 
             Assert.Equal(day, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, zone).DateTime));
         }

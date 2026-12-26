@@ -47,6 +47,9 @@ public sealed class PracticeSchool : IPracticeSchool, IDisposable
     /// <summary>The upgrade scripts this app knows. Tests add one.</summary>
     public IReadOnlyList<Migration> Migrations { get; init; } = MigrationRunner.Embedded();
 
+    /// <summary>When the practice school's day starts: 9:00 in the zone. The zone is this PC's, as the app asks it (BUG-197).</summary>
+    public static DateTimeOffset OfficeStart(DateOnly day, TimeZoneInfo zone) => SampleSchool.NineOClock(day, zone);
+
     /// <summary>Puts the sample school in the new file. Tests use a smaller one.</summary>
     public Func<DbConnectionFactory, Task> Fill { get; init; } = database => new SampleSchool(database).FillAsync();
 
