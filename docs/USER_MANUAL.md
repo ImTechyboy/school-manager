@@ -6,7 +6,7 @@ This guide is for the people in the school office. It uses plain words. A word i
 
 ## 1. What School Manager does
 
-School Manager keeps your school's students, fees, receipts and daily cash in one program on your office PC. It works with no internet. Everything is saved on this PC, and it is locked with a password so that a stolen PC cannot be read.
+School Manager keeps your school's students, fees, receipts and daily cash in one program on your office PC. It works with no internet. Everything is saved on this PC in a locked file. Keep a Windows login password switched on for this PC: without it, a stolen PC can be opened.
 
 ## 2. Installing it
 
@@ -21,7 +21,7 @@ To **update**, run the newer setup file in the same way. Close the program first
 
 The wizard saves after every step, so a power cut loses nothing. Have these ready: your licence key, the school's details, and a printer.
 
-**Before you start, take a pen and paper.** You will choose a **username, a password and a PIN** for the principal. **Write all three down and keep the paper safe.** If you forget the username, nobody can log in.
+**Before you start, take a pen and paper.** You will choose a **username, a password and a PIN** for the principal. **Write the username down, and keep the paper locked away.** If you forget the username, nobody can log in. The password reset code printed at the end of the wizard helps with a forgotten password, but it is the username you must never lose.
 
 | Step | What you do |
 |---|---|
@@ -55,8 +55,8 @@ A small school can use only the principal login. Each person should have their o
 ## 5. Moving from a paper fee book (mid-year start)
 
 1. In step 3 of the wizard, choose the month you start using the program as **Fees start from**. This cannot be changed after any student has a fee.
-2. Add your students with **Import students** from Excel: press **Download the sheet**, fill it, then choose the file. The check page says how many rows are ready and shows the rows that need fixing, with the reason. **Save problem rows to Excel** lets you fix only those.
-3. For each student who owes money from before, enter **one amount as previous dues**. It is due on the day before your start month. It never earns a late fine. You can correct it until money is paid towards it.
+2. Add your students with **Import students** from Excel: press **Save the sheet**, fill it, then choose the file. The check page says how many rows are ready and shows the rows that need fixing, with the reason. **Save problem rows to Excel** lets you fix only those.
+3. For each student who owes money from before, enter **one amount as previous dues**: put it in the **Previous dues** column of the Excel sheet. It is due on the day before your start month. It never earns a late fine. Later, the principal can add or correct it on the student's **Fees** tab, until money is paid towards it.
 4. Example: you start on 14 December and keep December. A student owes ₹3,000 up to November. Enter ₹3,000 as previous dues. December's fee is made as usual, and April to November are not made.
 5. A student's fees start from the later of the admission month and your start month. If the admission date is earlier than your start month, fees start from the start month, and anything owed before it is a previous dues amount. If the admission date is later, the fees of the months from the admission month up to now are made, and they are overdue.
 
@@ -71,6 +71,8 @@ A small school can use only the principal login. Each person should have their o
 **Cheques.** A cheque receipt says "Subject to cheque clearance". Mark it cleared or bounced when the bank tells you. A bounced cheque makes the same fees unpaid again.
 
 **Refunds.** Only the principal gives a refund, from the receipt. It has its own voucher number. For each line choose **Fee cancelled** or **Due again**.
+
+**Remove a late fine.** On the student's **Fees** tab, an unpaid late fine has a button to remove it. Give the amount and a reason. The accountant can do this up to the limit the principal set in Settings, and the principal at any time. The report **Discounts and removed fines** shows who did it.
 
 **Unpaid fees.** The **Unpaid fees** page lists who owes what, with phone numbers, and prints reminder slips. A student who left is marked.
 
@@ -94,7 +96,7 @@ Open the **Backup** page. The program makes a daily backup by itself. When you c
 - **Copy to USB** puts a copy on a USB stick. Keep one in a different place from the PC.
 - **Restore** is for the principal. Choose the file, type the backup password or the Recovery Key, check the school name and date, then type RESTORE. The current data is saved first.
 - **Check history** checks that nothing was changed behind the program's back.
-- **New Recovery Key** makes a new one. Print it and keep it safe.
+- **New Recovery Key** makes a new one. Print it and keep it safe. **Backups already made still need the old Recovery Key or their backup password, so keep the old paper too.**
 
 If both the backup password and the Recovery Key are lost, nobody can open the backups.
 
@@ -104,16 +106,16 @@ Press **Try Practice mode** (in the wizard, or on the login page) to learn with 
 
 ## 10. Troubleshooting
 
-**I forgot the username.** It is on the sheet you printed in the wizard, or ask whoever set up the school. Without it nobody can log in, so always keep it written down.
+**I forgot the username.** From the final Stage 1 build, the principal's username is printed on the reset sheet. A sheet printed earlier does not have it, so ask whoever set up the school. Without it nobody can log in, so always keep it written down.
 
 **I forgot the password.** The principal uses **Forgot password** and the password reset code from the printed sheet. Everybody else asks the principal. A new code is printed after each use.
 
-**The app says the date looks wrong.** The PC's clock is wrong. Fix the Windows date, then start the program again.
+**The app says the date looks wrong.** The PC's clock is wrong. Fix the Windows date, then start the program again. If the date is right, the principal can say so on **Collect fee** with **The date is right**.
 
 **It says "This needs a valid licence key".** The licence key is missing or the school name was changed. You can still view, back up and export your data. Enter the key under **Settings**.
 
 **A student is missing.** Use the search (Ctrl+K), and check that the student is not marked as left.
 
-**The program will not open after a power cut.** Start it again. It checks the data on start. If it shows a red message, do not delete anything: use **Restore** with your latest backup, or report the problem with the **About** page.
+**The program will not open after a power cut.** Start it again. It checks the data on start. If it shows a red message, do not delete anything: use **Restore** with your latest backup, or report the problem with the **i** button in the top bar.
 
-**Report a problem.** Open **About**, then **Report a problem**. It makes a file with no personal details. Send that file to your supplier.
+**Report a problem.** Press the **i** button in the top bar, then **Save problem report**. It makes a file with no personal details. Send that file to your supplier.
