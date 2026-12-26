@@ -1954,6 +1954,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build the three tabs of UI-29 and the Leave tab of UI-37.
 2. Match Machine User IDs to staff.
 3. The three starter shifts say "Check these times" until the school saves them once. Staff cannot be put on a shift that is not confirmed (SCHEMA.md section 11, DEC-30).
+4. Add the Settings choice `staff.leave_by` (DEC-112): who may add and cancel leave. The default is the Principal only. The action checks it, not only the screen. Add examples to TEST-142.
 
 **DO NOT Touch / Out of Scope**
 - **Test connection** appears in Stage 3. No night shifts.
@@ -1980,6 +1981,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow the 5 steps of RULE-33 in order.
 2. Run again when punches, leave, holidays or shifts change, but never over a hand mark or a final day.
+3. Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
+4. One punch only: save ABSENT with the review reason "Missing OUT", keep the IN time, no worked minutes. "Within the double-tap time" includes exactly that many minutes: with 2 minutes, a tap 2 minutes later is skipped and one 3 minutes later is kept (DEC-112).
 
 **DO NOT Touch / Out of Scope**
 - Never change `raw_punches`.
@@ -2445,7 +2448,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-38 and the Salary tab.
 2. Every rate starts at 0 and is typed in by the school.
-3. Before starting, the Senior Developer checks with the Product Owner how the school works out ESI. The starter part is a percentage of Basic, and some schools may need a different base (DEC-30).
+3. A rejoined staff member's join day is the new day, so do not use it to find old salaries or days (DEC-112).
+4. Before starting, the Senior Developer checks with the Product Owner how the school works out ESI. The starter part is a percentage of Basic, and some schools may need a different base (DEC-30).
 
 **DO NOT Touch / Out of Scope**
 - No built-in PF, ESI or tax rates.
