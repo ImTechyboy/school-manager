@@ -80,7 +80,7 @@ internal static class StaffCheck
             yield return $"{name}: the drawer's Save is out of view";
         }
 
-        if (!Words(page).Contains("Bank") || page.Fields["account"].Content is not TextBox { Text: "123456789012" })
+        if (!page.Fields["bankName"].IsVisible || page.Fields["account"].Content is not TextBox { Text: "123456789012" })
         {
             yield return $"{name}: the principal does not see the bank numbers";
         }
@@ -211,7 +211,7 @@ internal static class StaffCheck
 
         OpenRow(page, "Sunita Verma");
 
-        if (page.SaveButton.IsVisible || !Words(page).Contains("Bank"))
+        if (page.SaveButton.IsVisible || !page.Fields["bankName"].IsVisible)
         {
             yield return "The accountant does not see the bank numbers read-only";
         }
