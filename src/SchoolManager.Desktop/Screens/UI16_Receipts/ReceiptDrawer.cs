@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Media;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
@@ -102,7 +101,7 @@ public sealed class ReceiptDrawer : Grid
         if (!read.IsSuccess)
         {
             Say(MessageKind.Problem, read.Error!.Message);
-            _side.Content = Holding(_state);
+            _side.Content = DrawerParts.Holding(_state);
             return;
         }
 
@@ -123,7 +122,7 @@ public sealed class ReceiptDrawer : Grid
     private void ShowReceipt()
     {
         var receipt = _receipt!;
-        var page = Holding(_state);
+        var page = DrawerParts.Holding(_state);
         page.Children.Add(new StatusPill
         {
             Content = ReceiptWords.Of(receipt.Row.Status),
@@ -150,28 +149,23 @@ public sealed class ReceiptDrawer : Grid
                 page.Children.Add(FormParts.Text(month, "TableHeading"));
             }
 
-            page.Children.Add(Pair(line.Fee, new Money(line.AmountPaise), "Body"));
+            page.Children.Add(DrawerParts.Pair(line.Fee, new Money(line.AmountPaise), "Body"));
         }
 
-        var total = Pair("Total", new Money(saved.TotalPaise), "SectionTitle");
+        var total = DrawerParts.Pair("Total", new Money(saved.TotalPaise), "SectionTitle");
         total.Margin = new Thickness(0, 8, 0, 0);
         page.Children.Add(total);
 
         if (receipt.Row.Refunded > Money.Zero)
         {
-            page.Children.Add(Pair("Paid back", receipt.Row.Refunded, "Body"));
+            page.Children.Add(DrawerParts.Pair("Paid back", receipt.Row.Refunded, "Body"));
         }
 
-        page.Children.Add(Pair("Balance on that day", new Money(saved.BalancePaise), "Label"));
+        page.Children.Add(DrawerParts.Pair("Balance on that day", new Money(saved.BalancePaise), "Label"));
         page.Children.Add(new Border { Height = 12 });
         page.Children.Add(FormParts.Text("What happened", "SectionTitle", 4));
 
-        foreach (var step in receipt.History)
-        {
-            page.Children.Add(FormParts.Text($"{step.What} by {step.By}"));
-            page.Children.Add(FormParts.Text(
-                string.Join(". ", new[] { FormParts.Moment(step.At), step.Reason }.Where(part => !string.IsNullOrEmpty(part))), "Label", 8));
-        }
+        DrawerParts.History(page, receipt.History);
 
         var mayAsk = receipt.Row.Status is ReceiptStatus.Valid or ReceiptStatus.Pending;
         _ask.IsEnabled = receipt.CancelRefusal is null;
@@ -192,29 +186,6 @@ public sealed class ReceiptDrawer : Grid
         _side.Buttons = mayAsk ? FormParts.Row(_ask, _print) : FormParts.Row(_print);
     }
 
-    // The same bar moves from one content of the drawer to the next.
-    private static StackPanel Holding(UIElement first)
-    {
-        ((Panel?)LogicalTreeHelper.GetParent(first))?.Children.Remove(first);
-        var page = new StackPanel();
-        page.Children.Add(first);
-        return page;
-    }
-
-    private static DockPanel Pair(string left, Money right, string style)
-    {
-        var amount = FormParts.Text(IndianFormat.Rupees(right), style);
-        amount.TextWrapping = TextWrapping.NoWrap;
-        amount.VerticalAlignment = VerticalAlignment.Top;
-        amount.Margin = new Thickness(12, 0, 0, 0);
-        System.Windows.Documents.Typography.SetNumeralAlignment(amount, FontNumeralAlignment.Tabular);
-        DockPanel.SetDock(amount, Dock.Right);
-        var row = new DockPanel();
-        row.Children.Add(amount);
-        row.Children.Add(FormParts.Text(left, style));
-        return row;
-    }
-
     // ---- Print again ----
 
     private async Task PrintAsync()
@@ -231,7 +202,7 @@ public sealed class ReceiptDrawer : Grid
         try
         {
             var printed = await new PrintReceiptAction(_parts.Receipts, _parts.Pc, _parts.Paper).RunAsync(
-                _user, receipt.Saved, duplicate: true, cancelled: receipt.Row.Status == ReceiptStatus.Cancelled);
+                _user, receipt.Saved, duplicate: true, status: receipt.Row.Status);
             problem = printed.IsSuccess ? printed.Value.Printed ? null : printed.Value.Message : printed.Error!.Message;
         }
         catch (Exception error)
@@ -267,10 +238,10 @@ public sealed class ReceiptDrawer : Grid
         _state.Text = string.Empty;
         _reason.Text = string.Empty;
         _reasonField.Error = string.Empty;
-        var page = Holding(_state);
+        var page = DrawerParts.Holding(_state);
         page.Children.Add(FormParts.Text("Cancel this receipt?", "SectionTitle", 8));
         page.Children.Add(FormParts.Text(
-            CancelReceiptAction.Warning(receipt.Row.Total), below: 12));
+            CancelReceiptAction.Warning(receipt.Row.Total, receipt.AfterLeaving), below: 12));
         ((Panel?)_reasonField.Parent)?.Children.Remove(_reasonField);
         page.Children.Add(_reasonField);
         _side.Content = page;
@@ -331,7 +302,7 @@ public sealed class ReceiptDrawer : Grid
             ? read.Value
             : receipt with { Row = cancelled.Value, CancelRefusal = CancelReceiptAction.AlreadyCancelled };
         Work(false);
-        Say(MessageKind.Success, $"The receipt is cancelled. {IndianFormat.Rupees(receipt.Row.Total)} is unpaid again.");
+        Say(MessageKind.Success, CancelReceiptAction.Done(receipt.Row.Total, receipt.AfterLeaving));
         Back(_print);
         Cancelled?.Invoke(this, EventArgs.Empty);
     }

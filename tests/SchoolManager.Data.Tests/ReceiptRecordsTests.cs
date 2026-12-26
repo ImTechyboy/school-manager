@@ -111,6 +111,44 @@ public sealed class ReceiptRecordsTests : FeeTests
         Assert.True((await Cancel(Accountant, two.Id)).IsSuccess);
     }
 
+    // BUG-187: only the count of the printed date is closed, not that of the day it was made.
+    [Fact]
+    public async Task The_closed_count_of_an_earlier_receipt_date_counts()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-20");
+        var fee = await Fee(new Payment(student, Rupees(300), Date("2026-04-15")));
+        var saved = (await new CollectFeeAction(_receipts).RunAsync(
+            Accountant, fee with { DateApproval = new Approval(Head, "Paid on the 15th") })).Value;
+        _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-15', 0, 0, 0, '2026-04-15T12:00:00Z', 1);");
+
+        Assert.Equal(CancelReceiptAction.CountClosed, (await Read(Accountant, saved.Id)).CancelRefusal);
+        Assert.Equal(CancelReceiptAction.CountClosed, (await Cancel(Accountant, saved.Id)).Error!.Message);
+        Assert.True((await Cancel(Head, saved.Id)).IsSuccess);
+    }
+
+    // BUG-185: the class on the paper, in the school's order.
+    [Fact]
+    public async Task The_list_knows_the_order_of_the_classes()
+    {
+        var first = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        await Collect(first, 100);
+        await Collect(first, 100);
+        await Collect(first, 100);
+        _pc.Execute("DROP TRIGGER tr_receipt_fixed;");
+        string[] classes = ["Class 10 A", "Class 2 A", "Nursery A"];
+
+        for (var i = 0; i < classes.Length; i++)
+        {
+            _pc.Execute($"UPDATE receipt SET print_snapshot_json = json_set(print_snapshot_json, '$.Student.Class', '{classes[i]}') WHERE id = (SELECT id FROM receipt WHERE student_id = {first} ORDER BY id LIMIT 1 OFFSET {i});");
+        }
+
+        var rows = (await List(new ReceiptFilter(_clock.Today, _clock.Today))).Rows;
+        Assert.Equal(["Nursery A", "Class 2 A", "Class 10 A"], rows.OrderBy(row => row.ClassOrder).Select(row => row.Class));
+        Assert.Equal(3, rows.Select(row => row.ClassOrder).Distinct().Count());
+    }
+
     // What counts is the day it was made, not the earlier date on the paper.
     [Fact]
     public async Task A_receipt_with_an_earlier_date_is_cancelled_on_the_day_it_was_made()

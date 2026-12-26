@@ -41,6 +41,28 @@ public sealed class CancelReceiptTests
         "₹1,04,000 will become unpaid again. The receipt stays on record.",
         CancelReceiptAction.Warning(Money.FromRupees(104000)));
 
+    // DEC-81: fees after the student left are not owed again.
+    [Theory]
+    [InlineData(1000, "₹2,000 will become unpaid again. ₹1,000 was for fees after the student left, and is not owed. The receipt stays on record.", "The receipt is cancelled. ₹2,000 is unpaid again.")]
+    [InlineData(3000, "₹3,000 was for fees after the student left, and is not owed. The receipt stays on record.", "The receipt is cancelled.")]
+    public void The_warning_knows_a_student_who_left(long after, string warning, string done)
+    {
+        Assert.Equal(warning, CancelReceiptAction.Warning(Money.FromRupees(3000), Money.FromRupees(after)));
+        Assert.Equal(done, CancelReceiptAction.Done(Money.FromRupees(3000), Money.FromRupees(after)));
+    }
+
+    // BUG-185
+    [Fact]
+    public void Receipt_numbers_sort_by_year_and_then_by_number()
+    {
+        string[] numbers = ["2026-27/10000", "2027-28/0001", "2026-27/0002", "2026-27/9999"];
+
+        Assert.Equal(
+            ["2026-27/0002", "2026-27/9999", "2026-27/10000", "2027-28/0001"], numbers.OrderBy(ReceiptNumber.Order));
+        Assert.Equal(
+            ["2027-28/0001", "2026-27/10000", "2026-27/9999", "2026-27/0002"], numbers.OrderByDescending(ReceiptNumber.Order));
+    }
+
     private static CancelFacts Made(string at) => new(
         ReceiptStatus.Valid, IsRefunded: false,
         DateTimeOffset.Parse(at, System.Globalization.CultureInfo.InvariantCulture), DayClosed: false);
