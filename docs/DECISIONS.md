@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-94
+**Last updated:** 26 December 2026, with DEC-95
 
 ## Confirmed answers: Batch 1
 
@@ -1027,6 +1027,13 @@ Decided by the Product Owner on 26 December 2026 (Issues 63 and 64), and recorde
 - **Opening cash carries forward.** Opening is the last counted amount plus all cash in and out on the days since that count. A day that was never counted loses nothing. RULE-30 says so now. Counts made every day give the same result as before.
 - **UPI, card and bank show three lines:** received, paid out (refunds and expenses paid that way) and net. Cash keeps its one expected-cash figure. RULE-30 says so now.
 - **Both changes go in TASK-039,** which can start now. PR 58 followed the old words. TASK-045 part 2 uses the same three lines in the daily collection against the daily book (TEST-121).
+- There are still 256 tests.
+
+### DEC-95: Home screens in two parts
+Decided by the Senior Developer, 26 December 2026.
+
+- **TASK-044 is done in two pull requests,** because the three home screens mostly need nothing from the cash count. Part 1 can start now: the screens, `HomeQueries`, the 14-day bars, "Needs you", and every number that does not need the cash count of TASK-039. Part 2 comes after TASK-039: the counted cash and the "day not counted" lines. TASK-044 is Done after part 2.
+- **TASK-048 part 2** still waits for TASK-044 to be Done.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review

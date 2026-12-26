@@ -1587,9 +1587,10 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Application/Reports/HomeQueries.cs
 
 **Detailed Implementation Instructions**
-1. Build the three home screens. Load the numbers in the background.
-2. Draw the 14-day bars with plain WPF shapes. Do not add a chart package.
-3. "Needs you" lists only things that exist in this stage.
+1. **Two pull requests (DEC-95).** Part 1, now: everything except the numbers and links that need the cash count of TASK-039 (counted cash, "day not counted"). Part 2, after TASK-039: those. TASK-044 is Done after part 2.
+2. Build the three home screens. Load the numbers in the background.
+3. Draw the 14-day bars with plain WPF shapes. Do not add a chart package.
+4. "Needs you" lists only things that exist in this stage.
 
 **DO NOT Touch / Out of Scope**
 - The attendance numbers come in Stage 2. Hide them until then.
