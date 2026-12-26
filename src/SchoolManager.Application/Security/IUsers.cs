@@ -71,7 +71,7 @@ public interface IUsers
 
     string? SchoolName();
 
-    /// <summary>The username of the principal, who is the only one a reset code is for. Null if there is none.</summary>
+    /// <summary>The username of the active principal, who is the only one a reset code is for. Null if there is none.</summary>
     string? PrincipalUsername();
 
     bool LastLoginWasDark();
