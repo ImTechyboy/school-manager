@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 25 December 2026, with DEC-87 and the future v2 ideas
+**Last updated:** 26 December 2026, with DEC-88
 
 ## Confirmed answers: Batch 1
 
@@ -964,6 +964,14 @@ Decided by the Senior Developer, 26 December 2026, after the reviews of PR 52 an
 - **TASK-036:** the 6 choices of PR 53 are accepted. BUG-195 (missing tests) is fixed in PR 53.
 - **Late fine after "Due again":** it is worked out from the old due date, as if the fee was never paid. A bounced cheque and a cancelled receipt already work this way. If the school does not want the fine, the principal can remove it.
 - **The refund page says so:** when a line is set to **Due again** and the school has a late fine, one line of text says "This fee will be unpaid from its old due date, so a late fine can be added."
+- There are still 256 tests.
+
+### DEC-88: Refunds merged, and the order of the next tickets
+Decided by the Senior Developer, 26 December 2026, after the merge of PR 53.
+
+- TASK-036 is Done. PR 53 passed QA on its latest commit and was merged.
+- **Next in line:** TASK-038 (daily book and expenses) can start now. TASK-039 waits for TASK-038, and TASK-044 and TASK-045 part 2 wait for TASK-039. TASK-048 part 2 waits for TASK-044.
+- **TASK-023 part 2 and TASK-050 part 2** still wait for the Product Owner's public key and test licence key (DEC-35, DEC-73, DEC-76).
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
