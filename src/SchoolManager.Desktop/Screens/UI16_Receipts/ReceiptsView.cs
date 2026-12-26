@@ -72,10 +72,10 @@ public sealed class ReceiptsView : UserControl, IPageFooter
     private readonly TextBox _text = FormParts.Box();
     private readonly DispatcherTimer _typing = new() { Interval = WaitWhileTyping };
     private readonly PagedRows<ReceiptListLine> _rows = new PagedRows<ReceiptListLine>([])
-        .SortBy(nameof(ReceiptListLine.Number), line => line.Number)
+        .SortBy(nameof(ReceiptListLine.Number), line => ReceiptNumber.Order(line.Number))
         .SortBy(nameof(ReceiptListLine.Date), line => (line.Row.Date, line.Row.Id))
         .SortBy(nameof(ReceiptListLine.Student), line => line.Student)
-        .SortBy(nameof(ReceiptListLine.Class), line => line.Class)
+        .SortBy(nameof(ReceiptListLine.Class), line => (line.Row.ClassOrder, line.Class))
         .SortBy(nameof(ReceiptListLine.Amount), line => line.Row.Total.Paise)
         .SortBy(nameof(ReceiptListLine.PaidBy), line => line.PaidBy)
         .SortBy(nameof(ReceiptListLine.Status), line => line.Status)

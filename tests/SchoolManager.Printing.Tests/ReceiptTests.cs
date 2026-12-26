@@ -131,6 +131,29 @@ public sealed class ReceiptTests
         Assert.NotEqual(new ReceiptThermal(new(Plain, logo, !duplicate)).Draw().ToPng(203), strip);
     }
 
+    // BUG-187 and DEC-76: the status of the receipt reaches the paper in both layouts.
+    [Theory]
+    [InlineData(ReceiptStatus.Valid, null)]
+    [InlineData(ReceiptStatus.Pending, null)]
+    [InlineData(ReceiptStatus.Cancelled, "CANCELLED")]
+    [InlineData(ReceiptStatus.Bounced, "BOUNCED")]
+    public void A_reprint_says_when_the_receipt_no_longer_counts(ReceiptStatus status, string? stamp)
+    {
+        var printing = new Printing();
+        var paper = new ReceiptPrinter(printing);
+
+        paper.Print(new(Cheque, null, Duplicate: true, status), ReceiptLayout.A4, "Office");
+        paper.Print(new(Cheque, null, Duplicate: true, status), ReceiptLayout.Thermal, "Counter");
+
+        var a4 = PdfText.Read(Assert.Single(printing.Documents).GeneratePdf());
+        Assert.All(new[] { "CANCELLED", "BOUNCED" }, word => Assert.Equal(word == stamp ? 2 : 0, Regex.Count(a4, word)));
+        var expected = new ReceiptThermal(new(
+            Cheque, Duplicate: true, Cancelled: status == ReceiptStatus.Cancelled, Bounced: status == ReceiptStatus.Bounced));
+        Assert.Equal(expected.Draw().ToPng(203), Assert.Single(printing.Strips).ToPng(203));
+        Assert.All(new[] { "CANCELLED", "BOUNCED" }, word => Assert.Equal(
+            word == stamp, PdfText.Read(expected.GeneratePdf()).Contains(word, StringComparison.Ordinal)));
+    }
+
     private sealed class Printing : IPrinterService
     {
         public List<IDocument> Documents { get; } = [];

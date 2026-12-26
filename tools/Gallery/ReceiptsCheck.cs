@@ -9,6 +9,7 @@ using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
+using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Domain.Amounts;
@@ -153,6 +154,26 @@ internal static partial class StudentsCheck
             yield return $"Clear filters does not show every receipt: {Numbers(view)}";
         }
 
+        // BUG-185: 9999 before 10000, and Class 2 before Class 10, in both directions.
+        till.Grow();
+        Named<TextBox>(view, "NumberOrName").Text = "sorted";
+        Wait();
+
+        foreach (var (column, down, expected) in new[]
+        {
+            (nameof(ReceiptListLine.Number), false, "9999 0000"), (nameof(ReceiptListLine.Number), true, "0000 9999"),
+            (nameof(ReceiptListLine.Class), false, "0000 9999"), (nameof(ReceiptListLine.Class), true, "9999 0000"),
+        })
+        {
+            var source = GalleryCheck.Elements(view).OfType<ListTable>().Single().Source!;
+            source.Sort(column, down);
+
+            if (Numbers(view) != expected)
+            {
+                yield return $"Receipts sorted by {column}, down {down}, are {Numbers(view)}";
+            }
+        }
+
         window.Close();
     }
 
@@ -284,8 +305,8 @@ internal static partial class StudentsCheck
             Settle(window);
         }
 
-        if (!till.Desk.Prints.Select(print => (print.Saved.Number, print.Duplicate, print.Cancelled))
-                .SequenceEqual([("2026-27/0004", true, false), ("2026-27/0002", true, true)])
+        if (!till.Desk.Prints.Select(print => (print.Saved.Number, print.Duplicate, print.Status))
+                .SequenceEqual([("2026-27/0004", true, ReceiptStatus.Valid), ("2026-27/0002", true, ReceiptStatus.Cancelled)])
             || !SettingsCheck.Words(view).Contains(CollectFeeView.Printed))
         {
             yield return "Print again does not print the saved receipt as a duplicate, and as cancelled if it is";
@@ -345,7 +366,7 @@ internal static partial class StudentsCheck
         var footer = ShellCheck.Part<ContentControl>(window, "Footer");
 
         if (page.Screen is not CollectFeeView collect || tabs.SelectedIndex != 0
-            || !tabs.Items.Cast<string>().SequenceEqual(["Collect fee", "Receipts"]) || footer.Content != collect.MainButton)
+            || !tabs.Items.Cast<string>().SequenceEqual(["Collect fee", "Receipts", "Cheques"]) || footer.Content != collect.MainButton)
         {
             yield return "Fees does not open on Collect fee";
             window.Close();
@@ -430,7 +451,7 @@ internal static partial class StudentsCheck
         window.Close();
     }
 
-    private static FeesPage Fees(Till till, Role role)
+    private static FeesPage Fees(Till till, Role role, ChequeBox? cheques = null)
     {
         FeesPage page = null!;
         page = new FeesPage(
@@ -447,6 +468,7 @@ internal static partial class StudentsCheck
                 receipts.CollectAsked += (_, _) => page.Open("Collect fee");
                 return receipts;
             }),
+            new("Cheques", () => new ChequesView(cheques ?? new ChequeBox(), User(role))),
         ]);
         return page;
     }
@@ -500,6 +522,13 @@ internal static partial class StudentsCheck
         ];
 
         public Desk Desk { get; } = new();
+
+        /// <summary>Two more, for sorting: 10000 of Class 2, and 9999 of Class 10.</summary>
+        public void Grow() => _rows.AddRange(
+        [
+            new(6, "2026-27/10000", Today, "Sorted One", "Class 2 A", Rupees(100), PaymentMode.Cash, ReceiptStatus.Valid, "Test user", Money.Zero, 5),
+            new(5, "2026-27/9999", Today, "Sorted Two", "Class 10 A", Rupees(100), PaymentMode.Cash, ReceiptStatus.Valid, "Test user", Money.Zero, 13),
+        ]);
 
         public bool IsEmpty { get; init; }
 

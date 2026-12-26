@@ -165,6 +165,8 @@ internal static class SearchCheck
             (Role.Teacher, "new", []),
             (Role.AdmissionClerk, "new adm", ["New admission"]),
             (Role.Accountant, "FEE", ["Fees", "Collect fee", "Unpaid fees"]),
+            (Role.Accountant, "chequ", ["Cheques"]),
+            (Role.Teacher, "chequ", []),
             (Role.Accountant, "admission", []),
             (Role.Receptionist, "abo", ["About and problem report"]),
             (Role.Principal, "%", []),

@@ -38,6 +38,7 @@ public static class Navigation
     public const string ImportStudents = "Import students";
     public const string CollectFee = "Collect fee";
     public const string Receipts = "Receipts";
+    public const string Cheques = "Cheques";
     public const string UnpaidFees = "Unpaid fees";
 
     private static readonly MenuItem[] All =
@@ -85,7 +86,7 @@ public static class Navigation
 
         if (May(role, Verb.Create, Area.FeeCollection))
         {
-            parts.AddRange(new[] { CollectFee, Receipts, UnpaidFees }.Select(tab => new SearchPlace(tab, PageId.Fees, IsPart: true)));
+            parts.AddRange(new[] { CollectFee, Receipts, Cheques, UnpaidFees }.Select(tab => new SearchPlace(tab, PageId.Fees, IsPart: true)));
         }
 
         return For(role).Append(About).Select(item => new SearchPlace(item.Title, item.Page)).Concat(parts);

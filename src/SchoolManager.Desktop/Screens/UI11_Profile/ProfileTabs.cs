@@ -255,7 +255,7 @@ internal sealed class FeesTab : UserControl
             FormParts.PillColumn("Status", nameof(FeeLine.Status), nameof(FeeLine.Kind), 140));
 
         var receipts = new PagedRows<ReceiptLine>(money.Receipts.Select(receipt => new ReceiptLine(receipt)))
-            .SortBy(nameof(ReceiptLine.Number), line => line.Number)
+            .SortBy(nameof(ReceiptLine.Number), line => ReceiptNumber.Order(line.Number))
             .SortBy(nameof(ReceiptLine.Date), line => line.Receipt.Date)
             .SortBy(nameof(ReceiptLine.Total), line => line.Receipt.Total.Paise)
             .SortBy(nameof(ReceiptLine.Mode), line => line.Mode)

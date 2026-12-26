@@ -110,9 +110,9 @@ public sealed class ReceiptA4 : IDocument
     {
         Prepare(page);
 
-        if (_receipt.Cancelled)
+        if (_receipt.Stamp is { } stamp)
         {
-            page.Background().Element(Stamp);
+            page.Background().Element(part => Stamp(part, stamp));
         }
 
         // A page header is repeated on every page.
@@ -131,12 +131,12 @@ public sealed class ReceiptA4 : IDocument
         }
     }
 
-    // As high as its text, so that CANCELLED goes across the words and not below them.
+    // As high as its text, so that the stamp goes across the words and not below them.
     private void Half(IContainer container, string copy) => container.AlignTop().Layers(layers =>
     {
-        if (_receipt.Cancelled)
+        if (_receipt.Stamp is { } stamp)
         {
-            layers.Layer().Element(Stamp);
+            layers.Layer().Element(part => Stamp(part, stamp));
         }
 
         layers.PrimaryLayer().PaddingVertical(1, Unit.Millimetre).Column(column =>
@@ -146,9 +146,10 @@ public sealed class ReceiptA4 : IDocument
         });
     });
 
-    private static void Stamp(IContainer container) => container.AlignCenter().AlignMiddle().Unconstrained()
-        .OffsetX(-75, Unit.Millimetre).OffsetY(-13, Unit.Millimetre).Rotate(-12)
-        .Text(ReceiptModel.CancelledWord).FontSize(72).Bold().FontColor(PrintTheme.Stamp);
+    // Half of the word's width to the left. CANCELLED is 150 mm wide.
+    private static void Stamp(IContainer container, string word) => container.AlignCenter().AlignMiddle().Unconstrained()
+        .OffsetX(-75f * word.Length / 9, Unit.Millimetre).OffsetY(-13, Unit.Millimetre).Rotate(-12)
+        .Text(word).FontSize(72).Bold().FontColor(PrintTheme.Stamp);
 
     private void Heading(ColumnDescriptor column, string copy)
     {
