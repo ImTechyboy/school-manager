@@ -13,6 +13,9 @@ public enum BackupProblem
     CouldNotRead,
     CouldNotRestore,
     NotPutBack,
+
+    /// <summary>Practice data is never backed up, and never becomes a school (RULE-43).</summary>
+    Practice,
 }
 
 /// <summary>A backup problem the user can be told about. It carries only the plain message, never a path.</summary>
@@ -29,6 +32,7 @@ public sealed class BackupException(BackupProblem problem) : Exception(MessageFo
         BackupProblem.CouldNotRestore => "The backup could not be restored. Your current data has not changed.",
         BackupProblem.NotPutBack => "The last restore did not finish, and your earlier data could not be put back yet. "
             + "Do not delete any files. Restart the PC and open School Manager again. If this keeps happening, ask for help.",
+        BackupProblem.Practice => "This is practice data. It cannot be backed up or restored as a school.",
         _ => throw new ArgumentOutOfRangeException(nameof(problem)),
     };
 }

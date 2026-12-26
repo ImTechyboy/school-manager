@@ -471,6 +471,7 @@ public sealed class BackupReader(
                 throw new NewerDatabaseException();
             }
 
+            BackupWriter.RefusePractice(connection);
             return BackupWriter.SchoolName(connection);
         }
         catch (Exception error) when (error is SqliteException or DatabaseException)

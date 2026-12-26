@@ -36,7 +36,7 @@ public sealed partial class ReceiptRepository(DbConnectionFactory connections, I
             }
 
             var unit = (UnitOfWork)work;
-            var plan = PaymentPlan.WorkOut(Unpaid(unit, payment, out _), payment);
+            var plan = Preview(unit, payment);
 
             return plan.IsSuccess ? Result.Success(plan.Value with { ClockWrong = IsClockWrong(unit) }) : plan;
         });
@@ -83,7 +83,13 @@ public sealed partial class ReceiptRepository(DbConnectionFactory connections, I
         });
     }
 
-    private Result<SavedReceipt> Save(UnitOfWork unit, CollectFee fee, Approval? date, CurrentUser user)
+    internal static Result<PaymentPreview> Preview(UnitOfWork unit, Payment payment) =>
+        PaymentPlan.WorkOut(Unpaid(unit, payment, out _), payment);
+
+    /// <summary>
+    /// Saves inside a transaction that is already open. The caller has checked the date and that the request is new.
+    /// </summary>
+    internal Result<SavedReceipt> Save(UnitOfWork unit, CollectFee fee, Approval? date, CurrentUser user)
     {
         var payment = fee.Payment;
 
