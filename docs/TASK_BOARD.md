@@ -101,12 +101,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
 | TASK-042 | Import students from Excel | 1 | P1 | TASK-041 | Done |
-| TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Doing |
+| TASK-043 | Quick search | 1 | P1 | TASK-034, TASK-040 | Done |
 | TASK-044 | Home screens for the office | 1 | P1 | TASK-037, TASK-039, TASK-041 | To do |
-| TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | To do |
+| TASK-045 | Fee and money reports | 1 | P1 | TASK-039, TASK-037 | Doing |
 | TASK-046 | History page | 1 | P1 | TASK-034 | Doing |
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
-| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | To do |
+| TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Doing |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-018, TASK-033, TASK-049 | To do |
@@ -1605,7 +1605,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-039, TASK-037
 - **Objective:** Build the report page and the first group of reports.
-- **Spec References:** DEC-71, UI-10, UI-16, UI-40, REQ-31, REQ-42, REQ-75, RULE-03, DEC-05, RULE-20
+- **Spec References:** DEC-71, DEC-84, UI-10, UI-16, UI-40, REQ-31, REQ-42, REQ-75, RULE-03, DEC-05, RULE-20
 
 **Files to Create / Modify**
 - src/SchoolManager.Desktop/Screens/UI40_Reports
@@ -1613,10 +1613,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Printing/Reports/TableReport.cs
 
 **Detailed Implementation Instructions**
-1. Build one table report layout and use it for all lists, with repeated headings, page numbers and totals.
-2. Add every report in the Fees, Money and Students groups of UI-40.
-3. Let money reports use the financial year or the school year, and print which one was used.
-4. Add **Excel** and **Print** to the Students, Receipts and Expenses lists, for roles that may export (DEC-71).
+1. **Two pull requests (DEC-84).** Part 1, now: the page, the layout, the Fees reports without refunds, the Students reports, and the Students and Receipts lists. Fix BUG-191 and BUG-193 from the QA verdict on PR 51 there too. Part 2, after TASK-036 and TASK-039: refunds, the Money reports and the Expenses list.
+2. Build one table report layout and use it for all lists, with repeated headings, page numbers and totals.
+3. Add every report in the Fees, Money and Students groups of UI-40.
+4. Let money reports use the financial year or the school year, and print which one was used.
+5. Add **Excel** and **Print** to the Students, Receipts and Expenses lists, for roles that may export (DEC-71).
 
 **DO NOT Touch / Out of Scope**
 - No custom report builder.
@@ -1692,17 +1693,18 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-044, TASK-042
 - **Objective:** Let staff learn with made-up data that can never mix with real records.
-- **Spec References:** DEC-75, UI-03, REQ-12, RULE-43, TEST_PLAN.md section 4
+- **Spec References:** DEC-75, DEC-84, DEC-85, UI-03, REQ-12, RULE-43, TEST_PLAN.md section 4
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Settings/PracticeMode.cs
 - src/SchoolManager.Data/SampleData/SampleSchool.cs
 
 **Detailed Implementation Instructions**
-1. Build the sample school in TEST_PLAN.md section 4 from code, with a fixed seed so it is always the same.
-2. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
-3. Add **Reset practice data**.
-4. Switch on **Try Practice mode** in step 1 of the setup wizard (DEC-75).
+1. **Two pull requests (DEC-84).** Part 1: the sample school and `practice.db` with its own key. Part 2, after TASK-044: the way in, the PRACTICE bar, the reset and the button in the setup wizard.
+2. Build the sample school in TEST_PLAN.md section 4 from code, with a fixed seed so it is always the same.
+3. Keep it in `practice.db`, with its own key. Show the PRACTICE bar on every screen, and PRACTICE on every print.
+4. Add **Reset practice data**.
+5. Switch on **Try Practice mode** in step 1 of the setup wizard (DEC-75).
 
 **DO NOT Touch / Out of Scope**
 - Nothing is copied between practice and real data.
@@ -2558,7 +2560,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Fix the bugs the QA Tester finds. Add no new features.
 2. Run every test, and update filled Stage 1 and Stage 2 schools to the final version.
-3. Write short help pages for F1, one for each main page.
+3. Write short help pages for F1, one for each main page, and set the F1 key (DEC-84).
 
 **DO NOT Touch / Out of Scope**
 - No new modules.

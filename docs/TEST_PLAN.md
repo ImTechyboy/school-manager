@@ -70,9 +70,9 @@ Any one of these blocks the release.
 Made by code with a fixed seed, so it is the same every time. Every person is made up. It is also used for Practice mode.
 
 **School:** Sunrise Public School (सनराइज पब्लिक स्कूल). School year 2026-27, starting in April. "Today" is 24 December 2026.
-**Size:** Nursery to Class 12, 2 sections each, 400 students, 30 staff. The **large set** has 5,000 students, 240,000 fee rows and 40,000 receipts, for speed tests.
+**Size:** Nursery to Class 12, 2 sections each (Class 2 has a third, C), 400 students, 30 staff. The **large set** has 5,000 students, 240,000 fee rows and 40,000 receipts, for speed tests.
 
-**Fees used:** monthly, due on the 10th. Tuition, Transport, Computer. Exam in June, September and December. Mode A. Late fine ₹10 a day after 5 days, at most ₹200.
+**Fees used:** monthly, due on the 10th. Tuition, Transport, Computer. Exam in three terms, due in April, August and December. Mode A. Late fine ₹10 a day after 5 days, at most ₹200.
 
 | Student | Why they are there |
 |---|---|

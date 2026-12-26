@@ -268,7 +268,13 @@ internal static partial class StudentsCheck
 
         // Nothing came out, so the next print is still the first.
         till.Desk.PrintProblem = null;
-        ShellCheck.Click(Named<Button>(refund, "PrintVoucherAgain"));
+        Settle(window);
+
+        if (!window.Shortcut(Key.P, ModifierKeys.Control))
+        {
+            yield return "Ctrl+P does not print the voucher again";
+        }
+
         Until(() => refund.IsReady);
 
         if (till.Desk.Vouchers is not [_, _, _, { Duplicate: false }])

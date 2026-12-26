@@ -124,6 +124,9 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
     /// <summary>Null once the refund is saved, so the same money cannot be sent twice.</summary>
     public Button? MainButton => _saved is null ? _save : null;
 
+    /// <summary>Shown only after the refund is saved.</summary>
+    public Button? PrintButton => _printAgain;
+
     /// <summary>The receipt as it was read last, or null.</summary>
     public ReceiptRow? Receipt => _details?.Receipt;
 
