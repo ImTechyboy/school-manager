@@ -54,6 +54,14 @@ public enum SiblingLeaves
     StopNextMonth,
 }
 
+/// <summary>Who may record or cancel staff leave (Issue 107, DEC-112). The Principal always may.</summary>
+public enum LeaveBy
+{
+    Principal,
+    PrincipalAdmin,
+    AllOffice,
+}
+
 /// <summary>Every setting kept in the database. <c>print.receipt_layout</c> is kept for each PC instead.</summary>
 public static class Settings
 {
@@ -166,6 +174,9 @@ public static class Settings
         value => string.Join(',', value));
 
     public static readonly Setting<int> ExamPassPercent = Number("exam.pass_percent", P, 0, 100);
+
+    public static readonly Setting<LeaveBy> StaffLeaveBy = Choice("staff.leave_by", P,
+        ("PRINCIPAL", LeaveBy.Principal), ("PRINCIPAL_ADMIN", LeaveBy.PrincipalAdmin), ("ALL_OFFICE", LeaveBy.AllOffice));
 
     public static readonly Setting<bool> ReceiptHindi = OnOff("print.receipt_hindi", A);
 

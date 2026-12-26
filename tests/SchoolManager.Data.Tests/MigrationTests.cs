@@ -113,7 +113,7 @@ public sealed class MigrationTests : IDisposable
                 "fees.fine_grace_days=0", "fees.fine_max_paise=0", "fees.fine_type=NONE",
                 "fees.mid_year_joiner=FROM_JOINING_MONTH", "fees.sibling_leaves=KEEP_TO_YEAR_END", "fees.split_mode=A",
                 "fees.split_others_percent=10", "fees.start_date=", "print.receipt_hindi=OFF", "security.attendance_edit_days=7",
-                "security.auto_lock_minutes=10", "security.teacher_logins=OFF",
+                "security.auto_lock_minutes=10", "security.teacher_logins=OFF", "staff.leave_by=PRINCIPAL",
             ],
             Names(connection, "SELECT key || '=' || value FROM app_setting ORDER BY key;"));
     }

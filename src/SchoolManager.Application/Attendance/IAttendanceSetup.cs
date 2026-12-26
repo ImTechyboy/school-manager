@@ -1,0 +1,86 @@
+namespace SchoolManager.Application.Attendance;
+
+/// <summary>What is typed for a shift (TBL-45). Shifts cannot pass midnight (N-10).</summary>
+/// <param name="WeeklyOffDays">1 is Monday, 7 is Sunday.</param>
+public sealed record ShiftDetails(
+    string Name,
+    TimeOnly Start,
+    TimeOnly End,
+    int GraceMinutes,
+    int HalfDayBelowMinutes,
+    int DoubleTapMinutes,
+    IReadOnlyList<int> WeeklyOffDays);
+
+/// <param name="IsConfirmed">False until the school has saved it once (DEC-30). It is not used before.</param>
+public sealed record ShiftRow(long Id, ShiftDetails Details, bool IsActive, bool IsConfirmed, long Version)
+{
+    public string Name => Details.Name;
+}
+
+/// <summary>A staff member follows this shift from this day, until a later row says otherwise (TBL-46).</summary>
+public sealed record StaffShiftRow(long Id, long StaffId, long ShiftId, DateOnly FromDate);
+
+/// <summary>What is typed for a machine (TBL-47).</summary>
+public sealed record MachineDetails(string Name, string? IpAddress, int? Port);
+
+public sealed record MachineRow(
+    long Id, MachineDetails Details, string AdapterCode, bool IsActive, DateTimeOffset? LastSyncAt, long Version)
+{
+    public string Name => Details.Name;
+}
+
+/// <summary>A Machine User ID on one machine, matched to a staff member (TBL-48).</summary>
+public sealed record MachineUserRow(long Id, long MachineId, string MachineUserId, long StaffId, long Version);
+
+/// <summary>An ID that has punched but is not matched yet.</summary>
+public sealed record UnmatchedId(long MachineId, string MachineUserId, int Punches);
+
+/// <summary>One approved leave (TBL-51).</summary>
+public sealed record LeaveRow(
+    long Id, long StaffId, DateOnly From, DateOnly To, bool IsPaid, string Reason, string ApprovedBy, bool IsCancelled);
+
+/// <summary>Shifts, machines and leave (TBL-45 to TBL-48 and TBL-51), inside one transaction.</summary>
+public interface IAttendanceSetup
+{
+    IReadOnlyList<ShiftRow> Shifts();
+
+    /// <summary>Saves a new shift (id null) or changes one. Either way the shift is confirmed from now on.</summary>
+    long SaveShift(long? id, ShiftDetails details, long by, DateTimeOffset at);
+
+    void SetShiftActive(long id, bool active, long by, DateTimeOffset at);
+
+    IReadOnlyList<StaffShiftRow> StaffShifts();
+
+    /// <summary>Puts a staff member on a shift from a day. A row for the same day is replaced.</summary>
+    void AssignShift(long staffId, long shiftId, DateOnly from, long by, DateTimeOffset at);
+
+    /// <summary>The shift a staff member follows on a day, or null if they have none yet.</summary>
+    ShiftRow? ShiftOn(long staffId, DateOnly day);
+
+    IReadOnlyList<MachineRow> Machines();
+
+    long AddMachine(MachineDetails details, long by, DateTimeOffset at);
+
+    void ChangeMachine(long id, MachineDetails details, long by, DateTimeOffset at);
+
+    void SetMachineActive(long id, bool active, long by, DateTimeOffset at);
+
+    IReadOnlyList<MachineUserRow> MachineUsers();
+
+    long AddMachineUser(long machineId, string machineUserId, long staffId, long by, DateTimeOffset at);
+
+    void ChangeMachineUser(long id, long staffId, long by, DateTimeOffset at);
+
+    void RemoveMachineUser(long id);
+
+    IReadOnlyList<UnmatchedId> UnmatchedIds();
+
+    IReadOnlyList<LeaveRow> Leaves(long? staffId);
+
+    long AddLeave(long staffId, DateOnly from, DateOnly to, bool paid, string reason, long by, DateTimeOffset at);
+
+    void CancelLeave(long id, DateTimeOffset at);
+
+    /// <summary>A leave that is not cancelled and covers a day between the two.</summary>
+    LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to);
+}
