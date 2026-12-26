@@ -127,7 +127,7 @@ public sealed class BackupPageTests : IDisposable
     public void Any_update_makes_a_backup_first_and_only_a_higher_program_is_an_update()
     {
         var folder = Path.Combine(_school.Root, "backups");
-        string[] Made() => Directory.GetFiles(folder, "*PRE_UPDATE*");
+        string[] Made() => Directory.Exists(folder) ? Directory.GetFiles(folder, "*PRE_UPDATE*") : [];
 
         // New data starts with the number of the program that made it, and the same program is no update.
         Assert.Equal(1_000_000, DataNumber());
