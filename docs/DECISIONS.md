@@ -1099,7 +1099,7 @@ Decided by the Senior Developer, 26 December 2026, answering the Product Owner's
 Decided by the Senior Developer, 26 December 2026, answering the QA Tester on PR 84.
 
 - **BUG-218 (P2):** `PreviousDuesAction` has no screen, so a student added by New admission can never get previous dues, and a wrong amount from the import cannot be corrected (RULE-26). **BUG-220 (P2):** `RemoveFineAction` has no screen either, so RULE-03 and the report of removed fines cannot be used. Both go on the Fees tab of the profile, as part 2 of TASK-040, which is Doing again. TASK-051 depends on TASK-040 for this. The lines are in UI-11. They do not add tests, and they use TEST-110 and TEST-111.
-- **Who:** the principal enters or corrects previous dues, until money is paid towards them. The accountant removes a fine up to the limit in Settings, and the principal at any time, as RULE-03 says. Nothing is left for a later stage.
+- **Who:** the principal enters or corrects previous dues, until money is paid towards them. The accountant removes a fine up to the limit in Settings. Above the limit the principal enters their password in the same drawer, as RULE-03 says (BUG-226, fixed in DEC-103). The limit counts discounts and removed fines together, for each student and school year. Nothing is left for a later stage.
 - **The manual (BUG-222, BUG-224):** it now says that backups already made need the old Recovery Key or their backup password. It uses the real button names, says that a Windows login password is needed, and says to write down the username. The reset sheet shows the username only after the Coder's change, and the manual says so.
 - There are still 256 tests.
 
