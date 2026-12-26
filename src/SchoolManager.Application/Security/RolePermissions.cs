@@ -16,6 +16,15 @@ public static class RolePermissions
 
     private static readonly Dictionary<(Role, Permission), Grant> Grants = Build();
 
+    /// <summary>
+    /// Bank, PAN, UAN and ESI numbers of staff. Section 8 has no row for them, so this is the one place that
+    /// decides (open point for the Product Owner): those who may see salaries see them, and only the
+    /// Principal changes them.
+    /// </summary>
+    public static bool SeesStaffBank(Role role) => role is Role.Principal or Role.Accountant;
+
+    public static bool ChangesStaffBank(Role role) => role == Role.Principal;
+
     public static Grant For(Role role, Permission permission) => Grants.GetValueOrDefault((role, permission), Grant.No);
 
     public const string NeedsLicence = "This needs a valid licence key. You can still view, back up and export your data.";
