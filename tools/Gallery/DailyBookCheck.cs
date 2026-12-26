@@ -252,7 +252,7 @@ internal static partial class StudentsCheck
         Until(() => view.IsReady);
         Settle(window);
 
-        if (!SettingsCheck.Words(view).Contains(DailyBookRules.CountClosed) || !IsOn(window, Named<Button>(view, "SaveBookEntry")))
+        if (!SettingsCheck.Words(view).Contains(DailyBookRules.MoveClosed) || !IsOn(window, Named<Button>(view, "SaveBookEntry")))
         {
             yield return "A refused save is not said, or the keyboard is lost";
         }
@@ -450,7 +450,7 @@ internal static partial class StudentsCheck
         {
             if (Closed)
             {
-                return Result.Failure<long>(new AppError(AppErrorKind.Rule, DailyBookRules.CountClosed));
+                return Result.Failure<long>(new AppError(AppErrorKind.Rule, DailyBookRules.MoveClosed));
             }
 
             Movements.Add(movement);

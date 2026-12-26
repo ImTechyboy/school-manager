@@ -353,7 +353,7 @@ public sealed class DailyBookTests : FeeTests
         Assert.Equal(CollectFeeAction.CountClosed, (await Take(PaymentMode.Cash)).Error!.Message);
         Assert.Equal(RefundAction.CountClosed, (await new RefundAction(_receipts).RunAsync(Head, refund)).Error!.Message);
         Assert.Equal(DailyBookRules.CountClosed, (await Expense(Accountant, 100)).Error!.Message);
-        Assert.Equal(DailyBookRules.CountClosed, (await Move(Accountant, MovementKind.ToBank, 100)).Error!.Message);
+        Assert.Equal(DailyBookRules.MoveClosed, (await Move(Accountant, MovementKind.ToBank, 100)).Error!.Message);
         Assert.Equal(CancelReceiptAction.TodayCounted, (await new CancelReceiptAction(_receipts).RunAsync(Head, receipt.Id, "Wrong")).Error!.Message);
         Assert.True((await Take(PaymentMode.Upi)).IsSuccess);
 
@@ -453,6 +453,71 @@ public sealed class DailyBookTests : FeeTests
         Assert.Equal(1, Number("SELECT count(*) FROM cash_day;"));
     }
 
+    // BUG-205: an earlier day would still take no cash, so it is not reopened before the later ones.
+    [Fact]
+    public async Task A_day_is_reopened_only_after_every_later_count()
+    {
+        On("2026-05-12");
+        await Close("2026-05-10", 0);
+        await Close("2026-05-11", 0);
+        await Close("2026-05-12", 0);
+        var reopen = new ReopenDayAction(_book);
+
+        var refused = await reopen.RunAsync(Head, Date("2026-05-10"), "A late bill");
+
+        Assert.Equal("Days up to 12 May 2026 are counted too. Reopen those first, starting with the latest.", refused.Error!.Message);
+        Assert.Equal(3, Number("SELECT count(*) FROM cash_day WHERE reopened_at IS NULL;"));
+
+        foreach (var day in new[] { "2026-05-12", "2026-05-11", "2026-05-10" })
+        {
+            Assert.True((await reopen.RunAsync(Head, Date(day), "A late bill")).IsSuccess);
+        }
+    }
+
+    // BUG-207
+    [Fact]
+    public async Task A_reopened_day_is_not_the_last_count_of_the_next_opening()
+    {
+        On("2026-04-11");
+        await Move(Accountant, MovementKind.Added, 100);
+        await Close("2026-04-11", 90, "Short");
+        Assert.True((await new ReopenDayAction(_book).RunAsync(Head, Date("2026-04-11"), "Counted wrong")).IsSuccess);
+
+        Assert.Equal(Rupees(100), (await Day(Accountant, "2026-04-12")).Opening);
+    }
+
+    // BUG-207: only cash is held back by the count.
+    [Fact]
+    public async Task A_UPI_receipt_is_cancelled_while_today_is_counted()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-11");
+        var receipt = await Collect(student, 700, PaymentMode.Upi);
+        await Close("2026-04-11", 0);
+
+        var cancelled = await new CancelReceiptAction(_receipts).RunAsync(Head, receipt.Id, "Wrong student");
+
+        Assert.True(cancelled.IsSuccess, cancelled.Error?.Message);
+    }
+
+    // BUG-207
+    [Fact]
+    public async Task UPI_paid_out_has_the_refunds_and_loses_a_cancelled_expense()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-11");
+        var receipt = await Collect(student, 1000, PaymentMode.Upi);
+        var line = (await new ReadRefundAction(_receipts).RunAsync(Head, receipt.Id)).Value.Lines.Single().ReceiptLineId;
+        Assert.True((await new RefundAction(_receipts).RunAsync(
+            Head, new RefundMoney(Guid.NewGuid(), receipt.Id, [new(line, Rupees(400))], PaymentMode.Upi, "Left the bus"))).IsSuccess);
+        var expense = (await Expense(Accountant, 300, PaymentMode.Upi)).Value;
+        Assert.Equal(Totals(1000, 700), (await Day(Accountant, "2026-04-11")).Upi);
+
+        Assert.True((await new CancelExpenseAction(_book).RunAsync(Head, expense.Id, "Wrong")).IsSuccess);
+
+        Assert.Equal(Totals(1000, 400), (await Day(Accountant, "2026-04-11")).Upi);
+    }
+
     [Fact]
     public async Task What_is_counted_is_checked_and_only_some_may_count()
     {
@@ -492,7 +557,7 @@ public sealed class DailyBookTests : FeeTests
         _pc.Execute("INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by) VALUES ('2026-04-11', 0, 0, 0, '2026-04-11T12:00:00Z', 1);");
 
         Assert.Equal(DailyBookRules.CountClosed, (await Expense(Accountant, 100)).Error!.Message);
-        Assert.Equal(DailyBookRules.CountClosed, (await Move(Accountant, MovementKind.ToBank, 100)).Error!.Message);
+        Assert.Equal(DailyBookRules.MoveClosed, (await Move(Accountant, MovementKind.ToBank, 100)).Error!.Message);
         Assert.True((await Expense(Accountant, 100, PaymentMode.Upi)).IsSuccess);
 
         _pc.Execute("UPDATE cash_day SET reopened_at = '2026-04-11T13:00:00Z';");

@@ -24,6 +24,7 @@ public static class DailyBookRules
     public const string AlreadyCancelled = "This entry is already cancelled.";
     public const string OnlyToday = "This entry was made on an earlier day. Only the principal can cancel it.";
     public const string CountClosed = "The cash is counted for that date or a later one, so no cash can be added. The principal can reopen the count, or choose UPI, card, bank or cheque.";
+    public const string MoveClosed = "Today's cash is counted, so no cash can be moved. The principal can reopen the count.";
     public const string TooLong = "That is too long. Please shorten it.";
 
     public const int LongestName = 120;
