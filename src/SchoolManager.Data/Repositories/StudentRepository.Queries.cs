@@ -225,7 +225,7 @@ public sealed partial class StudentRepository : IStudentQueries
                     c.sibling_discount_paise + c.adjusted_paise AS Discount, ifnull(b.paid_paise, 0) AS Paid,
                     c.cancel_reason AS Reason,
                     c.source IN ('PLAN', 'TRANSPORT') AND ifnull(y.is_current, 0) = 1 AND NOT {ChargeRepository.PaidTowards} AS Ends,
-                    d.due_date AS PlannedOn
+                    d.due_date AS PlannedOn, c.source = 'LATE_FINE' AS Fine
                 FROM charge c JOIN fee_head h ON h.id = c.fee_head_id LEFT JOIN fee_plan_due d ON d.id = c.fee_plan_due_id
                 LEFT JOIN v_charge_balance b ON b.charge_id = c.id
                 LEFT JOIN enrolment e ON e.id = c.enrolment_id LEFT JOIN academic_year y ON y.id = e.academic_year_id
@@ -234,7 +234,7 @@ public sealed partial class StudentRepository : IStudentQueries
                 new { studentId })
             .Select(row => new StudentFeeLine(
                 row.Id, row.Type, row.Period, Day(row.DueOn), new Money(row.Net), new Money(row.Discount), new Money(row.Paid),
-                row.Reason, row.Ends == 1, DayOrNull(row.PlannedOn)))
+                row.Reason, row.Ends == 1, DayOrNull(row.PlannedOn)) { IsLateFine = row.Fine == 1 })
             .ToList();
         AddFines(unit, studentId, fees);
         var receipts = Query<ReceiptRow>(
@@ -288,7 +288,17 @@ public sealed partial class StudentRepository : IStudentQueries
             .Select(row => new FeeChoice(row.Id, row.Name))
             .ToList();
 
-        return new StudentMoney(fees, receipts, discounts, optOuts, choices);
+        var previous = Query<(long Gross, long Paid)>(
+                unit,
+                $"""
+                SELECT c.gross_paise, {ChargeRepository.PaidTowards} FROM charge c
+                WHERE c.student_id = @studentId AND c.source = 'PREVIOUS_DUES' AND c.cancelled_at IS NULL;
+                """,
+                new { studentId })
+            .Select(row => new PreviousDues(new Money(row.Gross), row.Paid == 1))
+            .SingleOrDefault() ?? new PreviousDues(Money.Zero, false);
+
+        return new StudentMoney(fees, receipts, discounts, optOuts, choices) { Previous = previous };
     }
 
     // A late fine grows each day and is saved only with a receipt (RULE-25). So the saved ones get their amount
@@ -317,7 +327,7 @@ public sealed partial class StudentRepository : IStudentQueries
                     fees.FindLastIndex(fee => fee.DueOn <= fine.DueOn) + 1,
                     new StudentFeeLine(
                         0, LateFineName(unit), $"Due {IndianFormat.Date(fine.DueOn)}", fine.DueOn, fine.Amount, Money.Zero,
-                        Money.Zero, null, EndsWithLeaving: false));
+                        Money.Zero, null, EndsWithLeaving: false) { IsLateFine = true });
             }
         }
     }
@@ -468,6 +478,8 @@ public sealed partial class StudentRepository : IStudentQueries
         public string? Reason { get; set; }
 
         public long Ends { get; set; }
+
+        public long Fine { get; set; }
 
         public string? PlannedOn { get; set; }
     }

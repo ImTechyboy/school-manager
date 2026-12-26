@@ -465,6 +465,36 @@ public sealed class StudentProfileTests : IDisposable
         Assert.Equal(Money.Zero, after.Fees[^1].Unpaid);
     }
 
+    // TEST-110, DEC-102: what the Previous dues and Remove fine buttons need.
+    [Fact]
+    public async Task The_fees_tab_shows_previous_dues_and_marks_late_fines()
+    {
+        await Fees();
+        var id = await Admit("Asha Rao");
+        Assert.Equal(new PreviousDues(Money.Zero, false), MoneyOf(id).Previous);
+
+        Assert.True((await new PreviousDuesAction(_charges).RunAsync(Principal, id, Money.FromRupees(3000))).IsSuccess);
+        _pc.Execute("UPDATE app_setting SET value = 'FIXED' WHERE key = 'fees.fine_type';");
+        _pc.Execute("UPDATE app_setting SET value = '5000' WHERE key = 'fees.fine_amount_paise';");
+        _clock.Today = new DateOnly(2026, 5, 1);
+        var money = MoneyOf(id);
+
+        Assert.Equal(new PreviousDues(Money.FromRupees(3000), false), money.Previous);
+        var fine = Assert.Single(money.Fees, fee => fee.IsLateFine);
+        Assert.Equal((new DateOnly(2026, 4, 10), Money.FromRupees(50)), (fine.DueOn, fine.Unpaid));
+
+        var removed = await new RemoveFineAction(new LateFineRepository(_pc.Database, _clock))
+            .RunAsync(Principal, id, fine.DueOn, Money.FromRupees(20), "Was ill");
+        Assert.True(removed.IsSuccess, removed.Error?.Message);
+        Assert.Equal(Money.FromRupees(30), Assert.Single(MoneyOf(id).Fees, fee => fee.IsLateFine).Unpaid);
+
+        _pc.Execute($"UPDATE charge SET adjusted_paise = 100 WHERE student_id = {id} AND source = 'PREVIOUS_DUES';");
+        Assert.False(MoneyOf(id).Previous.IsPaidTowards);
+        Receipt(1, id, "2026-05-10", 1000);
+        _pc.Execute($"INSERT INTO receipt_line (receipt_id, line_no, charge_id, head_name, period_label, amount_paise) SELECT 701, 2, id, 'Previous dues', period_label, 100 FROM charge WHERE student_id = {id} AND source = 'PREVIOUS_DUES';");
+        Assert.True(MoneyOf(id).Previous.IsPaidTowards);
+    }
+
     [Fact]
     public async Task The_history_is_in_plain_words()
     {

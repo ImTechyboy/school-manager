@@ -17,6 +17,7 @@ public sealed record StudentParts(
     IStudentMoves Moves,
     IChargeStore Charges,
     IDiscountStore Discounts,
+    ILateFineStore Fines,
     PrincipalApproval Approval,
     IPhotoShrinker Photos,
     IImportStore Imports,
