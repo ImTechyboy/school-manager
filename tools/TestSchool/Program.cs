@@ -4,6 +4,15 @@ using SchoolManager.Data.Keys;
 using SchoolManager.TestSchool;
 
 // Makes a made-up school in the normal data folder, for testers. Never given to schools.
+// With --large it is the large set for the speed and memory check (TEST-203), which takes a while.
+var large = args is ["--large"];
+
+if (args.Length > 0 && !large)
+{
+    Console.WriteLine("Use no words for the small test school, or --large for the large set.");
+    return 1;
+}
+
 if (!OperatingSystem.IsWindows())
 {
     Console.WriteLine("This needs Windows.");
@@ -14,7 +23,9 @@ var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Comm
 
 try
 {
-    var made = SchoolMaker.Make(root, new DpapiProtector(), new SystemClock(), "1.0.0");
+    var made = large
+        ? await LargeSet.MakeAsync(root, new DpapiProtector(), new SystemClock(), "1.0.0", progress: Console.WriteLine)
+        : SchoolMaker.Make(root, new DpapiProtector(), new SystemClock(), "1.0.0");
 
     if (made is null)
     {
@@ -22,7 +33,7 @@ try
         return 1;
     }
 
-    Console.WriteLine($"Made \"{SchoolMaker.SchoolName}\" in {root}.");
+    Console.WriteLine($"Made \"{(large ? LargeSet.SchoolName : SchoolMaker.SchoolName)}\" in {root}.");
     Console.WriteLine();
 
     foreach (var user in made.Users)
@@ -37,7 +48,8 @@ try
     Console.WriteLine($"Password reset code: {made.ResetCode}");
     return 0;
 }
-catch (Exception error) when (error is IOException or UnauthorizedAccessException or KeyException or DatabaseException)
+catch (Exception error) when (error is IOException or UnauthorizedAccessException or KeyException or DatabaseException
+    or InvalidOperationException)
 {
     Console.WriteLine($"The test school could not be made. {error.Message}");
     return 1;
