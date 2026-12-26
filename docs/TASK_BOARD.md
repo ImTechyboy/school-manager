@@ -1777,7 +1777,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 4. On uninstall, keep the data unless the box is ticked and DELETE is typed.
 5. `build-installer.ps1` stops with an error if `LicenceKey.AppPublicKey` is empty. The installer never contains LicenceMaker (DEC-35).
 6. Fix BUG-133 on the Backup page and add the missing test for BUG-135, both as in the first QA verdict on PR 29 (DEC-57). Add the test for BUG-137 from the last verdict there (DEC-58).
-7. **Part 2 also:** add the test of BUG-183 from the QA verdict on PR 45, and make no second backup when a failed upgrade is tried again on unchanged data (DEC-80).
+7. **Part 3 (DEC-109, a small change by Coder B):** every update makes and checks a backup first, not only an update that changes the data layout. See DEC-109 for what happens when the backup fails. Use TEST-130 and the existing backup tests; no new test IDs.
+8. **Part 2 also:** add the test of BUG-183 from the QA verdict on PR 45, and make no second backup when a failed upgrade is tried again on unchanged data (DEC-80).
 
 **DO NOT Touch / Out of Scope**
 - No automatic internet updates.
