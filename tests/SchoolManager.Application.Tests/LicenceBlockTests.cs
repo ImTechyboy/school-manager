@@ -54,7 +54,7 @@ public sealed class LicenceBlockTests
     }
 
     [Fact]
-    public void Entering_a_key_still_works_without_one_and_then_everything_does()
+    public async Task Entering_a_key_still_works_without_one_and_then_everything_does()
     {
         var store = new Store();
         var gate = new LicenceGate(() => store.Saved);
@@ -69,7 +69,7 @@ public sealed class LicenceBlockTests
         var publicKey = Convert.ToBase64String(signer.ExportSubjectPublicKeyInfo());
         var key = LicenceKey.Create("St. Mary's Public School", signer);
 
-        var saved = new SaveLicenceAction(store, publicKey).RunAsync(user, "St. Mary's Public School", key).GetAwaiter().GetResult();
+        var saved = await new SaveLicenceAction(store, publicKey).RunAsync(user, "St. Mary's Public School", key);
 
         Assert.True(saved.IsSuccess);
         Assert.True(gate.IsValid);

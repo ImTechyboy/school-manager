@@ -153,7 +153,7 @@ public partial class App : System.Windows.Application
         }
 
         var units = new UnitOfWorkFactory(_data.Database!, clock);
-        LoginFor(_data!.Database!, units, clock);
+        _login = LoginFor(_data!.Database!, units, clock);
         var codes = new RecoveryCodeService(units, clock);
         var services = new Parts(themes, clock, root, codes);
 
@@ -270,7 +270,7 @@ public partial class App : System.Windows.Application
 
     private SetupParts SetupFor(DbConnectionFactory database, IClock clock)
     {
-        LoginFor(database, new UnitOfWorkFactory(database, clock), clock);
+        _login = LoginFor(database, new UnitOfWorkFactory(database, clock), clock);
 
         return new SetupParts(
             new SetupStore(database, clock), _data!, _data!, new RecoverySheetPrinter(new PrinterService()),
