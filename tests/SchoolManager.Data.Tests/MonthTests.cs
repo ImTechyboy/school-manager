@@ -47,7 +47,7 @@ public sealed class MonthTests : FeeTests
         var store = new ReportRepository(_pc.Database, _clock);
         _reports = new ReportMaker(
             store, new FeeReportsAction(store, _receipts, _students, _receipts), new DiscountReportAction(store),
-            new StudentReportsAction(store, _students));
+            new StudentReportsAction(store, _students), new MoneyReportsAction(store, _book));
 
         // The test school has records of December 2026, and this month is before them.
         Assert.True(new DailyData(_pc.Database, _pc.Reader(), _clock).ConfirmClock(Principal).Value);

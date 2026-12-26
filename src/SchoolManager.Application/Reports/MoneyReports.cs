@@ -46,7 +46,12 @@ public sealed class MoneyReportsAction(IReportStore store, IDailyBookStore book)
         if (day.Count is { } count)
         {
             sums.Add(new("Counted cash", count.Counted));
-            sums.Add(count.Gap < Money.Zero ? new("Short", Money.Zero - count.Gap) : new("Extra", count.Gap));
+
+            // A right count has no line for a gap (BUG-217).
+            if (count.Gap != Money.Zero)
+            {
+                sums.Add(count.Gap < Money.Zero ? new("Short", Money.Zero - count.Gap) : new("Extra", count.Gap));
+            }
         }
 
         foreach (var (name, totals) in new[] { ("UPI", day.Upi), ("Card", day.Card), ("Bank", day.Bank) })

@@ -10,7 +10,10 @@ public sealed class UnitOfWork : IUnitOfWork
 {
     private bool _committed;
 
-    public UnitOfWork(DbConnectionFactory connections, IClock clock)
+    /// <param name="reading">
+    /// For a long read that saves nothing. It sees the data of one moment, and others can save while it goes on (DEC-34).
+    /// </param>
+    public UnitOfWork(DbConnectionFactory connections, IClock clock, bool reading = false)
     {
         ArgumentNullException.ThrowIfNull(connections);
         ArgumentNullException.ThrowIfNull(clock);
@@ -20,7 +23,7 @@ public sealed class UnitOfWork : IUnitOfWork
         try
         {
             // BEGIN IMMEDIATE, so that nobody else can save at the same moment.
-            Transaction = Connection.BeginTransaction(deferred: false);
+            Transaction = Connection.BeginTransaction(deferred: reading);
         }
         catch
         {

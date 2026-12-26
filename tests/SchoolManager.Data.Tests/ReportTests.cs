@@ -1,3 +1,4 @@
+using System.Globalization;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
@@ -5,6 +6,7 @@ using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Backup;
+using SchoolManager.Data.Connection;
 using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Amounts;
 using Xunit;
@@ -499,7 +501,6 @@ public sealed class ReportTests : FeeTests
         var collection = await Make(ReportKind.DailyCollection, Day("2026-04-10"));
         var book = await Make(ReportKind.DailyBook, Day("2026-04-10"));
 
-        Money Sum(ReportTable table, string label) => table.Sums.Single(sum => sum.Label == label).Amount;
         Assert.Equal(Sum(collection, "Cash"), Sum(book, "Cash in"));
         Assert.Equal(Sum(collection, "UPI"), Sum(book, "UPI received"));
         Assert.Equal(Sum(collection, "Card"), Sum(book, "Card received"));
@@ -535,6 +536,120 @@ public sealed class ReportTests : FeeTests
         var quiet = await Make(ReportKind.DailyBook, Day("2026-04-15"));
         Assert.Empty(quiet.Rows);
         Assert.Contains(new ReportSum("Opening cash", Rupees(650)), quiet.Sums);
+    }
+
+    // DEC-100: the daily book never changes a day that has passed, so a later cancelling leaves them apart (RULE-28).
+    [Fact]
+    public async Task A_receipt_cancelled_later_stays_in_the_daily_book_of_its_day()
+    {
+        var student = await Student(("Tuition", 20000));
+        On("2026-04-10");
+        await Collect(student, 4000);
+        var later = await Collect(student, 90, PaymentMode.Upi);
+        On("2026-04-11");
+        Assert.True(_receipts.Cancel(later.Id, "Mistake", Head).IsSuccess);
+
+        var collection = await Make(ReportKind.DailyCollection, Day("2026-04-10"));
+        var book = await Make(ReportKind.DailyBook, Day("2026-04-10"));
+
+        Assert.DoesNotContain(collection.Sums, sum => sum.Label == "UPI" && sum.Amount != Money.Zero);
+        Assert.Equal(Rupees(90), Sum(book, "UPI received"));
+    }
+
+    // BUG-215: a period shows every day that the one-day report has something for, with the same numbers.
+    [Fact]
+    public async Task A_period_is_the_same_as_its_days_one_by_one()
+    {
+        var student = await Student(("Tuition", 20000));
+        var book = new DailyBookRepository(_pc.Database, _clock);
+        On("2026-04-10");
+        var cancelled = await Collect(student, 700);
+        var cheque = await Collect(student, 400, PaymentMode.Cheque);
+        await Collect(student, 500, PaymentMode.Upi);
+        await Spend(Rupees(300), PaymentMode.Upi);
+        await Spend(Rupees(120), PaymentMode.Cash);
+        Assert.True((await new AddCashMovementAction(book).RunAsync(Accountant, new NewCashMovement(MovementKind.Added, Rupees(1000)))).IsSuccess);
+
+        // A day with only a cancelled receipt, one with only a cleared cheque and one that was only counted.
+        On("2026-04-12");
+        Assert.True(_receipts.Cancel(cancelled.Id, "Mistake", Head).IsSuccess);
+        On("2026-04-14");
+        Assert.True((await new ClearChequeAction(_receipts).RunAsync(Accountant, cheque.Id)).IsSuccess);
+        On("2026-04-16");
+        var expected = book.Read(_clock.Today, Head).Value.Expected;
+        Assert.True((await new CloseDayAction(book, _clock).RunAsync(Accountant, new NewCount(_clock.Today, expected))).IsSuccess);
+        On("2026-04-18");
+        await Collect(student, 50);
+        On("2026-04-20");
+
+        var days = book.ReadDays(Date("2026-04-01"), Date("2026-04-20"), Head).Value;
+
+        Assert.Equal(
+            ["2026-04-10", "2026-04-12", "2026-04-14", "2026-04-16", "2026-04-18"],
+            days.Select(day => day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        Assert.All(days, day =>
+        {
+            var alone = book.Read(day.Date, Head).Value;
+            Assert.Equal(
+                (alone.Opening, alone.CashIn, alone.CashOut, alone.Expected, alone.Upi, alone.ClearedCheques, alone.Count),
+                (day.Opening, day.CashIn, day.CashOut, day.Expected, day.Upi, day.ClearedCheques, day.Count));
+            Assert.Equal(alone.Entries, day.Entries);
+        });
+
+        // The columns and lines of one day (BUG-215), and no line for a gap that is not there (BUG-217).
+        var first = await Make(ReportKind.DailyBook, Day("2026-04-10"));
+        Assert.Equal((Rupees(1000), null), (first.Rows[^1].Cells[3], first.Rows[^1].Cells[4]));
+        Assert.Equal((Rupees(500), Rupees(300), Rupees(200)), (Sum(first, "UPI received"), Sum(first, "UPI paid out"), Sum(first, "UPI net")));
+        var counted = await Make(ReportKind.DailyBook, Day("2026-04-16"));
+        Assert.DoesNotContain(counted.Sums, sum => sum.Label is "Short" or "Extra");
+    }
+
+    [Theory]
+    [InlineData(-10, "Short")]
+    [InlineData(10, "Extra")]
+    public async Task A_count_with_a_gap_says_which_way_it_is(long gap, string label)
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        await Collect(student, 100);
+        Assert.True((await new CloseDayAction(new DailyBookRepository(_pc.Database, _clock), _clock)
+            .RunAsync(Accountant, new NewCount(_clock.Today, Rupees(100 + gap), "Counted twice"))).IsSuccess);
+
+        var table = await Make(ReportKind.DailyBook, Day("2026-04-10"));
+
+        Assert.Equal(Rupees(10), Sum(table, label));
+        Assert.Single(table.Sums, sum => sum.Label is "Short" or "Extra");
+    }
+
+    // BUG-213: a year of a large school is ready quickly, and it does not wait for, or hold up, a save.
+    [Fact]
+    public async Task The_daily_book_of_a_year_is_quick_and_does_not_block_saving()
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        var receipt = await Collect(student, 100);
+        _pc.Execute($"""
+            WITH RECURSIVE n(at) AS (SELECT 1 UNION ALL SELECT at + 1 FROM n WHERE at < 40000)
+            INSERT INTO receipt (receipt_no, financial_year_id, academic_year_id, student_id, receipt_date, total_paise,
+                balance_after_paise, mode, split_mode, print_snapshot_json, request_id, created_at, created_by)
+            SELECT 'BULK-' || at, financial_year_id, academic_year_id, student_id, date('2027-03-31', '-' || (at % 300) || ' days'),
+                total_paise, balance_after_paise, mode, split_mode, print_snapshot_json, 'bulk-' || at, created_at, created_by
+            FROM receipt, n WHERE id = {receipt.Id};
+            """);
+        On("2027-03-31");
+
+        // Somebody is in the middle of saving.
+        using var saving = new UnitOfWork(_pc.Database, _clock);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        var days = new DailyBookRepository(_pc.Database, _clock).ReadDays(Date("2026-04-01"), Date("2027-03-31"), Head);
+
+        Assert.True(days.IsSuccess, days.Error?.Message);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"It took {watch.Elapsed.TotalSeconds:0.0} seconds.");
+        Assert.Equal(301, days.Value.Count);
+        saving.Dispose();
+        // The same as for that day alone, which adds up the whole year for its opening.
+        Assert.Equal(new DailyBookRepository(_pc.Database, _clock).Read(Date("2027-03-31"), Head).Value.Expected, days.Value[^1].Expected);
     }
 
     [Fact]
@@ -609,6 +724,8 @@ public sealed class ReportTests : FeeTests
         _pc.Execute($$"""INSERT INTO refund (id, voucher_no, financial_year_id, receipt_id, refund_date, total_paise, mode, reason, approved_by, print_snapshot_json, request_id, created_at, created_by) SELECT 900, 'R-1', financial_year_id, id, receipt_date, {{rupees * 100}}, 'CASH', 'Left the bus', 72, '{}', 'refund-900', '2026-04-10T06:00:00Z', 72 FROM receipt WHERE id = {{receipt}};""");
         _pc.Execute($"INSERT INTO refund_line (refund_id, receipt_line_id, amount_paise, effect) SELECT 900, id, {rupees * 100}, 'DUE_AGAIN' FROM receipt_line WHERE receipt_id = {receipt} LIMIT 1;");
     }
+
+    private static Money Sum(ReportTable table, string label) => table.Sums.Single(sum => sum.Label == label).Amount;
 
     private static ReportPeriod Day(string day) => new(Date(day), Date(day));
 
