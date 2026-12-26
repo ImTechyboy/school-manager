@@ -168,6 +168,14 @@ public sealed class ChequesView : UserControl, IPageFooter
         };
     }
 
+    /// <summary>Only the cheques that still wait, as Home counts them. Called before the page is shown.</summary>
+    public void ShowWaiting()
+    {
+        _filling = true;
+        _status.SelectedIndex = 1 + (int)ChequeStatus.Pending;
+        _filling = false;
+    }
+
     private void OnFirstLoaded(object sender, RoutedEventArgs e)
     {
         Loaded -= OnFirstLoaded;

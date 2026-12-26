@@ -1,0 +1,63 @@
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Desktop.Screens.UI08_HomeOffice;
+
+/// <summary>
+/// UI-08: the admission clerk's admissions, or the receptionist's search. Certificates, attendance and absent
+/// students come in Stage 2.
+/// </summary>
+public sealed class OfficeHomeView : HomeView
+{
+    public const string NoAdmissions = "No students have been admitted yet.";
+
+    private readonly Func<Task<Result<IReadOnlyList<StudentMove>>>>? _read;
+
+    /// <param name="read">Null for a receptionist, who admits nobody.</param>
+    public OfficeHomeView(string name, IClock clock, Func<Task<Result<IReadOnlyList<StudentMove>>>>? read)
+        : base(name, clock)
+    {
+        _read = read;
+
+        if (read is null)
+        {
+            AddButton("Search students (Ctrl+K)", HomeAsk.Search, isMain: true);
+            return;
+        }
+
+        AddButton("New admission", HomeAsk.NewAdmission, isMain: true);
+        AddButton("Import students", HomeAsk.ImportStudents);
+    }
+
+    protected override async Task<string?> ShowNumbersAsync(Panel into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+
+        if (_read is null)
+        {
+            return null;
+        }
+
+        var read = await _read();
+
+        if (!read.IsSuccess)
+        {
+            return read.Error!.Message;
+        }
+
+        var list = read.Value.Count == 0
+            ? (System.Windows.UIElement)FormParts.Text(NoAdmissions)
+            : Table(
+                ["Admitted", "Admission no.", "Student", "Class", "Parent", "Phone"],
+                read.Value.Select(row => (IReadOnlyList<string>)
+                [
+                    IndianFormat.Date(row.On), row.AdmissionNo, row.Name, row.ClassName, row.Parent ?? string.Empty,
+                    row.Phone ?? string.Empty,
+                ]));
+        into.Children.Add(FormParts.Card("Last admissions", list));
+        return null;
+    }
+}

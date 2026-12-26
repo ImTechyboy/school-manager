@@ -1,0 +1,72 @@
+using System.Windows;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI14_CollectFee;
+using SchoolManager.Desktop.Screens.UI16_Receipts;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Desktop.Screens.UI05_HomeAccountant;
+
+/// <summary>UI-05. The cash in hand and "Count cash" come with the cash count (DEC-95).</summary>
+public sealed class AccountantHomeView : HomeView
+{
+    public const string NoReceipts = "No receipts today.";
+
+    private readonly Func<Task<Result<MoneyHome>>> _read;
+
+    public AccountantHomeView(string name, IClock clock, Func<Task<Result<MoneyHome>>> read)
+        : base(name, clock)
+    {
+        _read = read;
+        AddButton("Collect fee", HomeAsk.CollectFee, isMain: true);
+        AddButton("Unpaid fees", HomeAsk.UnpaidFees);
+        AddButton("Add expense", HomeAsk.AddExpense);
+    }
+
+    protected override async Task<string?> ShowNumbersAsync(Panel into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        var read = await _read();
+
+        if (!read.IsSuccess)
+        {
+            return read.Error!.Message;
+        }
+
+        var home = read.Value;
+        var numbers = new WrapPanel();
+        numbers.Children.Add(Number("Collected today", IndianFormat.Rupees(home.Collected), HomeAsk.CollectedToday));
+        numbers.Children.Add(Number(
+            "Cheques waiting", $"{IndianFormat.Count(home.ChequesWaiting)} ({IndianFormat.Rupees(home.ChequesValue)})",
+            HomeAsk.ChequesWaiting));
+        numbers.Children.Add(Number("Unpaid now", IndianFormat.Rupees(home.Unpaid), HomeAsk.UnpaidFees));
+        into.Children.Add(numbers);
+
+        var list = new StackPanel();
+
+        if (home.Receipts.Count == 0)
+        {
+            list.Children.Add(FormParts.Text(NoReceipts, below: 8));
+        }
+        else
+        {
+            list.Children.Add(Table(
+                ["No.", "Student", "Class", "Amount", "Paid by", "Status"],
+                home.Receipts.Take(10).Select(row => (IReadOnlyList<string>)
+                [
+                    row.Number, row.Student, row.Class, IndianFormat.Rupees(row.Total), CollectFeeView.NameOf(row.PaidBy),
+                    ReceiptWords.Of(row.Status),
+                ]),
+                3));
+        }
+
+        var all = FormParts.Button("See all", "SecondButton", () => Ask(HomeAsk.Receipts));
+        all.Name = "HomeReceipts";
+        all.HorizontalAlignment = HorizontalAlignment.Left;
+        list.Children.Add(all);
+        into.Children.Add(FormParts.Card("Today's receipts", list));
+        return null;
+    }
+}
