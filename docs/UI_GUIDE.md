@@ -318,6 +318,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 | Fees | The year's fees for this class, brothers and sisters found by phone, bus stop, first due date |
 
 - **Possible duplicate:** a warning bar with the matching student and **Open** or **Continue anyway**.
+- **Fees start line (DEC-101):** under the Fees card, one line: "Fees start from <month>, the month this school began using the program. Anything owed before that is entered as previous dues." It shows even when the admission date is earlier.
 - **Messages:** "Enter the student's name", "Date of birth cannot be in the future", "Enter a 10-digit phone number".
 - **Save:** goes to a success page with **Collect fee**, **Add another** and **Open profile**.
 

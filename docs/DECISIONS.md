@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-100
+**Last updated:** 26 December 2026, with DEC-101
 
 ## Confirmed answers: Batch 1
 
@@ -1084,6 +1084,15 @@ Decided by the Senior Developer, 26 December 2026, answering the QA Tester.
 - **BUG-186, BUG-188 and BUG-190 (P3)** are fixed in the documents: the examples added to TEST-106 and TEST-109 (no new tests), the daily book lines in UI-22, and RULE-28. UI-01 now names the Try Practice mode button.
 - **BUG-208 (P1)** (the solution does not build with the newest main) is fixed in PR 74 by taking main in. **BUG-213 (P2), BUG-215 and BUG-217 (P3)** are fixed in PR 73, the P2 first.
 - **TASK-044 is Done.** PR 74 passed QA and was merged. The way into Practice mode from Home is not needed (DEC-100), so TASK-048 part 2 has nothing left to wait for.
+- There are still 256 tests.
+
+### DEC-101: Notes from the Product Owner's tests on a real PC, and the user manual
+Decided by the Senior Developer, 26 December 2026, answering the Product Owner's notes.
+
+- **TASK-050, real PCs (Issue 76, closed):** Windows 11 on an ARM virtual machine passed TEST-130, TEST-131 and TEST-197. **Windows 10 22H2 is not tested yet.** TASK-050 stays Doing until it is, and it goes on the final checklist.
+- **New admission, the fee line:** fees start from the school's start month (`fees.start_date`, DEC-32), also when the admission date is earlier. This is what RULE-12 and RULE-26 already say. Earlier months are covered by previous dues, which the school enters once. So there is no question for the Product Owner. UI-12 gets one helper line under the Fees card that says so. A Coder builds it in a small pull request.
+- **The reset sheet shows the principal's username,** so that a school is never locked out by forgetting it. The Product Owner asked for this, and a Coder builds it.
+- **The user manual** is `docs/USER_MANUAL.md`, in plain words, written by the Planner. Its Stage 1 draft exists now and is checked against the finished build. Stage 2 and Stage 3 chapters are added when those stages are done. It can be saved as a PDF.
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
