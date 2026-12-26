@@ -97,6 +97,23 @@ public sealed class BackupPageTests : IDisposable
         Assert.Equal(3, Made().Length);
     }
 
+    // BUG-202: two updates in a row, with nothing saved between them, make a backup each.
+    [Fact]
+    public void A_later_update_makes_its_own_backup()
+    {
+        var folder = Path.Combine(_school.Root, "backups");
+        Migration[] second = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", "CREATE TABLE two (id INTEGER) STRICT;")];
+        Migration[] third = [.. second, new(3, "0003_test.sql", "CREATE TABLE three (id INTEGER) STRICT;")];
+
+        foreach (var migrations in new[] { second, third })
+        {
+            using var data = new PcData(Files(_school.Root), _school.Protector, "2.0.0", _school.Clock) { Migrations = migrations };
+            Assert.Equal(StartState.Ready, new StartupCheck(data, _school.Clock).Run(() => false).State);
+        }
+
+        Assert.Equal(2, Directory.GetFiles(folder, "*PRE_UPDATE*").Length);
+    }
+
     [Fact]
     public async Task A_PC_with_no_data_restores_before_login_with_the_Recovery_Key()
     {

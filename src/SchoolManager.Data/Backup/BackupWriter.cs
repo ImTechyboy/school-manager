@@ -66,7 +66,11 @@ public sealed class BackupWriter(
             // Read back as when it was made. A file that was damaged since is not relied on.
             var (copies, about) = BackupFile.ReadTexts(path);
 
-            if (about.Sha256 != sha256 || copies != keys.ReadProtectedCopies())
+            // An upgrade that worked adds no history row, so its backup is still the last thing. That one holds
+            // the data from before the upgrade, and the next upgrade needs its own (BUG-202).
+            var version = source.ExecuteScalar<long>("SELECT max(version) FROM schema_version;");
+
+            if (about.Sha256 != sha256 || about.DatabaseVersion != version || copies != keys.ReadProtectedCopies())
             {
                 return false;
             }
