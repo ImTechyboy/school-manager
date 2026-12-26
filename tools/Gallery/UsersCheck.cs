@@ -110,7 +110,7 @@ internal static class UsersCheck
 
         var roles = Part<ComboBox>(section, "RoleBox");
 
-        if (string.Join(", ", roles.Items.Cast<object>()) != "Principal, Admin, Accountant, Admission Clerk, Receptionist")
+        if (string.Join(", ", roles.Items.Cast<object>()) != "Principal, Admin, Accountant, Admission Clerk, Receptionist, Teacher")
         {
             yield return $"A principal can give the roles {string.Join(", ", roles.Items.Cast<object>())}";
         }
