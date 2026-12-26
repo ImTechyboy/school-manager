@@ -689,7 +689,8 @@ public sealed class ReportTests : FeeTests
         Assert.True((await new ClearChequeAction(_receipts).RunAsync(Accountant, cheque.Id)).IsSuccess);
         On("2026-04-16");
         var expected = book.Read(_clock.Today, Head).Value.Expected;
-        Assert.True((await new CloseDayAction(book, _clock).RunAsync(Accountant, new NewCount(_clock.Today, expected))).IsSuccess);
+        Assert.True((await new CloseDayAction(book, _clock)
+            .RunAsync(Accountant, new NewCount(_clock.Today, expected - Rupees(10), "Short"))).IsSuccess);
         On("2026-04-18");
         await Collect(student, 50);
         On("2026-04-20");
@@ -708,11 +709,31 @@ public sealed class ReportTests : FeeTests
             Assert.Equal(alone.Entries, day.Entries);
         });
 
+        // The rows of the period report, also after a count that was short (BUG-219).
+        var period = await Make(ReportKind.DailyBook, Period("2026-04-01", "2026-04-20"));
+        Assert.Equal(days.Count, period.Rows.Count);
+        Assert.All(period.Rows.Zip(days), pair => Assert.Equal(
+            [pair.Second.Date, pair.Second.Opening, pair.Second.Upi.Net],
+            new[] { pair.First.Cells[0], pair.First.Cells[1], pair.First.Cells[7] }));
+        Assert.Equal((object)(expected - Rupees(10)), period.Rows[^1].Cells[1]);
+        Assert.Equal((object)Rupees(200), period.Rows[0].Cells[7]);
+
         // The columns and lines of one day (BUG-215), and no line for a gap that is not there (BUG-217).
         var first = await Make(ReportKind.DailyBook, Day("2026-04-10"));
         Assert.Equal((Rupees(1000), null), (first.Rows[^1].Cells[3], first.Rows[^1].Cells[4]));
         Assert.Equal((Rupees(500), Rupees(300), Rupees(200)), (Sum(first, "UPI received"), Sum(first, "UPI paid out"), Sum(first, "UPI net")));
-        var counted = await Make(ReportKind.DailyBook, Day("2026-04-16"));
+        await RightCountHasNoGapLine(student, book);
+    }
+
+    private async Task RightCountHasNoGapLine(long student, DailyBookRepository book)
+    {
+        On("2026-04-21");
+        await Collect(student, 25);
+        var expected = book.Read(_clock.Today, Head).Value.Expected;
+        Assert.True((await new CloseDayAction(book, _clock).RunAsync(Accountant, new NewCount(_clock.Today, expected))).IsSuccess);
+
+        var counted = await Make(ReportKind.DailyBook, Day("2026-04-21"));
+
         Assert.DoesNotContain(counted.Sums, sum => sum.Label is "Short" or "Extra");
     }
 
