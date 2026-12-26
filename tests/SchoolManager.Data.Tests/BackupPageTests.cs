@@ -61,6 +61,59 @@ public sealed class BackupPageTests : IDisposable
         }
     }
 
+    // DEC-80: an upgrade that fails and is tried again keeps the backup it already made.
+    [Fact]
+    public void An_upgrade_tried_again_on_unchanged_data_makes_no_second_backup()
+    {
+        var folder = Path.Combine(_school.Root, "backups");
+        string[] Made() => Directory.GetFiles(folder, "*PRE_UPDATE*");
+
+        void FailToUpgrade()
+        {
+            using var data = new PcData(Files(_school.Root), _school.Protector, "2.0.0", _school.Clock)
+            {
+                Migrations = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", "INSERT INTO missing VALUES (1);")],
+            };
+            Assert.Equal(StartState.DataProblem, new StartupCheck(data, _school.Clock).Run(() => false).State);
+        }
+
+        FailToUpgrade();
+        var first = Assert.Single(Made());
+        FailToUpgrade();
+        Assert.Equal(first, Assert.Single(Made()));
+
+        // Something is saved with the old app, so the old backup no longer holds everything.
+        BackUp();
+        FailToUpgrade();
+        Assert.Equal(2, Made().Length);
+
+        // A backup that was damaged since it was made is not relied on.
+        foreach (var file in Made())
+        {
+            File.WriteAllText(file, "damaged");
+        }
+
+        FailToUpgrade();
+        Assert.Equal(3, Made().Length);
+    }
+
+    // BUG-202: two updates in a row, with nothing saved between them, make a backup each.
+    [Fact]
+    public void A_later_update_makes_its_own_backup()
+    {
+        var folder = Path.Combine(_school.Root, "backups");
+        Migration[] second = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", "CREATE TABLE two (id INTEGER) STRICT;")];
+        Migration[] third = [.. second, new(3, "0003_test.sql", "CREATE TABLE three (id INTEGER) STRICT;")];
+
+        foreach (var migrations in new[] { second, third })
+        {
+            using var data = new PcData(Files(_school.Root), _school.Protector, "2.0.0", _school.Clock) { Migrations = migrations };
+            Assert.Equal(StartState.Ready, new StartupCheck(data, _school.Clock).Run(() => false).State);
+        }
+
+        Assert.Equal(2, Directory.GetFiles(folder, "*PRE_UPDATE*").Length);
+    }
+
     [Fact]
     public async Task A_PC_with_no_data_restores_before_login_with_the_Recovery_Key()
     {
