@@ -439,6 +439,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] I installed a newer version, and all my data was still there.
 - [ ] A clerk who had never seen the app collected a fee within 15 minutes of starting.
 - [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
+- [ ] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044).
 - [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133).
 
 ### Stage 2 (TASK-070)
