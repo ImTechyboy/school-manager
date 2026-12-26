@@ -18,6 +18,7 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
     public const string Printed = "The voucher was sent to the printer.";
     public const string NotPrinted = "Refund saved, but the voucher did not print.";
     public const string Effects = "Fee cancelled: the student no longer owes it. Due again: the student has to pay it again.";
+    public const string CanGetFine = "This fee will be unpaid from its old due date, so a late fine can be added.";
     public const string NoUndo = "A refund cannot be undone.";
 
     private readonly ReceiptParts _parts;
@@ -37,6 +38,7 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
     private readonly TextBlock _problem = FormParts.Text(string.Empty);
     private readonly SegmentedChoice _paidBy = new() { Name = "RefundBy", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _reference = FormParts.Box(longest: 50);
+    private readonly TextBlock _fine = FormParts.Text(CanGetFine);
     private readonly FieldLabel _referenceField;
     private readonly TextBox _reason = FormParts.Box(longest: 200);
     private readonly FieldLabel _reasonField;
@@ -187,6 +189,10 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
         _problem.MinHeight = 20;
         lines.Children.Add(_problem);
         lines.Children.Add(FormParts.Text(Effects, "Label"));
+        _fine.Name = "FineWarning";
+        _fine.Margin = new Thickness(0, 4, 0, 0);
+        AutomationProperties.SetLiveSetting(_fine, AutomationLiveSetting.Polite);
+        lines.Children.Add(_fine);
 
         var how = new StackPanel();
         how.Children.Add(FormParts.Text("Pay back by", "Label", 4));
@@ -231,6 +237,7 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
     {
         var total = Total;
         _problem.Text = _table.Problem;
+        _fine.Visibility = _details is { HasLateFine: true } && _table.HasDueAgain ? Visibility.Visible : Visibility.Collapsed;
         _reference.IsEnabled = Mode != PaymentMode.Cash;
         _referenceField.Label = Mode switch
         {

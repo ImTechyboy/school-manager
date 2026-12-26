@@ -16,7 +16,8 @@ public sealed record RefundableLine(long ReceiptLineId, string Fee, string Perio
 
 /// <summary>One receipt for UI-18.</summary>
 /// <param name="Refusal">Why this user cannot refund it now, or null if they can.</param>
-public sealed record RefundDetails(ReceiptRow Receipt, IReadOnlyList<RefundableLine> Lines, string? Refusal);
+/// <param name="HasLateFine">The school asks a late fine, so a fee that is due again can get one (DEC-87).</param>
+public sealed record RefundDetails(ReceiptRow Receipt, IReadOnlyList<RefundableLine> Lines, string? Refusal, bool HasLateFine);
 
 /// <summary>What is given back of one line.</summary>
 public sealed record RefundLine(long ReceiptLineId, Money Amount, RefundEffect Effect = RefundEffect.FeeCancelled);

@@ -6,6 +6,7 @@ using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Connection;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Fees;
 using SchoolManager.Domain.Time;
 
 namespace SchoolManager.Data.Repositories;
@@ -24,7 +25,8 @@ public sealed partial class ReceiptRepository : IRefundStore
             return Record(unit, receiptId) is not { } record
                 ? Refuse<RefundDetails>(RefundAction.NotFound)
                 : Result.Success(new RefundDetails(
-                    Row(record), [.. RefundLines(unit, receiptId).Select(row => row.Line)], RefundRefusal(record, user)));
+                    Row(record), [.. RefundLines(unit, receiptId).Select(row => row.Line)], RefundRefusal(record, user),
+                    unit.Settings.Get(Settings.FineType) != FineType.None));
         });
     }
 

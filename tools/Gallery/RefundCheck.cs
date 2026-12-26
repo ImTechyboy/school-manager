@@ -24,6 +24,7 @@ internal static partial class StudentsCheck
         problems.AddRange(WhoSeesRefund(themes));
         problems.AddRange(RefundOne(themes, folder));
         problems.AddRange(RefundRefused(themes));
+        problems.AddRange(RefundFine(themes));
         return problems;
     }
 
@@ -56,6 +57,7 @@ internal static partial class StudentsCheck
         Picture("page");
         boxes[0].Text = "2600";
         boxes[1].Text = "500";
+        Pick(Effects(refund)[1], "Due again");
         Named<TextBox>(refund, "RefundReason").Text = "Left the bus";
         Picture("filled");
         window.AskToLeave = () => true;
@@ -154,7 +156,7 @@ internal static partial class StudentsCheck
         ShellCheck.Press(boxes[1], Key.Enter);
         var third = IsOn(window, boxes[2]);
         boxes[2].Text = "300";
-        Pick(GalleryCheck.Elements(refund).OfType<ComboBox>().Where(box => box.Name == "Effect").ElementAt(2), "Due again");
+        Pick(Effects(refund)[2], "Due again");
         mode.SelectedIndex = 1;
         Settle(window);
         ShellCheck.Press(boxes[2], Key.Enter);
@@ -343,6 +345,34 @@ internal static partial class StudentsCheck
 
         window.Close();
     }
+
+    // DEC-87: a fee that is due again can get a late fine, if the school asks one.
+    private static IEnumerable<string> RefundFine(ThemeService themes)
+    {
+        foreach (var hasFine in new[] { true, false })
+        {
+            var (window, _, refund) = OpenRefund(themes, new Till { HasLateFine = hasFine }, "2026-27/0004");
+            var warning = Named<TextBlock>(refund, "FineWarning");
+            var shown = new List<bool> { warning.IsVisible };
+
+            foreach (var effect in new[] { "Due again", "Fee cancelled" })
+            {
+                Pick(Effects(refund)[1], effect);
+                Settle(window);
+                shown.Add(warning.IsVisible);
+            }
+
+            if (!shown.SequenceEqual([false, hasFine, false]) || warning.Text != RefundView.CanGetFine)
+            {
+                yield return $"The late fine of a fee that is due again: {string.Join(", ", shown)}, for a school that asks one: {hasFine}";
+            }
+
+            window.Close();
+        }
+    }
+
+    private static List<ComboBox> Effects(RefundView refund) =>
+        [.. GalleryCheck.Elements(refund).OfType<ComboBox>().Where(box => box.Name == "Effect")];
 
     private static List<MoneyBox> RefundBoxes(RefundView refund) =>
         [.. GalleryCheck.Elements(refund).OfType<MoneyBox>().Where(box => box.Name == "RefundBox")];

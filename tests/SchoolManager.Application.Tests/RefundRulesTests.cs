@@ -47,7 +47,7 @@ public sealed class RefundRulesTests
             Calls++;
             return Result.Success(new RefundDetails(
                 new ReceiptRow(5, "2026-27/0005", new(2026, 12, 24), "Asha", "", Money.Zero, PaymentMode.Cash, ReceiptStatus.Valid, "Ravi", Money.Zero),
-                [], null));
+                [], null, false));
         }
 
         public Result<SavedRefund> Save(RefundMoney refund, CurrentUser user)

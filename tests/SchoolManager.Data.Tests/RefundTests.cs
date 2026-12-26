@@ -55,6 +55,7 @@ public sealed class RefundTests : FeeTests
         Assert.Equal(Rupees(balance), plan.Value.Due);
 
         // The drawer.
+        Assert.False((await Read(receipt.Id)).HasLateFine);
         var read = (await new ReadReceiptAction(_receipts).RunAsync(Head, receipt.Id)).Value;
         Assert.Equal((Rupees(500), null), (read.Row.Refunded, read.RefundRefusal));
         Assert.Equal(saved.Value.Print.Write(), Assert.Single(read.Refunds!).Print.Write());
@@ -242,6 +243,7 @@ public sealed class RefundTests : FeeTests
         On("2026-04-20");
         var receipt = await Collect(student, 1050);
         Assert.Equal(["Tuition", "Late fine"], (await Read(receipt.Id)).Lines.Select(line => line.Fee));
+        Assert.True((await Read(receipt.Id)).HasLateFine);
 
         Assert.True((await Refund(receipt.Id, [0, 50], effect)).IsSuccess);
 

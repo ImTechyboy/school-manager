@@ -49,6 +49,9 @@ public sealed class RefundTable : Border
             .Select(line => new RefundLine(line.Of.ReceiptLineId, line.Box.Amount!.Value, line.Effect)),
     ];
 
+    /// <summary>A fee is set to be owed again.</summary>
+    public bool HasDueAgain => _lines.Any(line => line.Effect == RefundEffect.DueAgain);
+
     public bool HasText => _lines.Any(line => line.Box.Text.Length > 0);
 
     /// <summary>The first thing wrong in the boxes, or empty.</summary>

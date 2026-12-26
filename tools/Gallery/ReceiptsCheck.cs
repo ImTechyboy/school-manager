@@ -523,6 +523,9 @@ internal static partial class StudentsCheck
 
         public Desk Desk { get; } = new();
 
+        /// <summary>The school asks a late fine.</summary>
+        public bool HasLateFine { get; init; } = true;
+
         /// <summary>Two more, for sorting: 10000 of Class 2, and 9999 of Class 10.</summary>
         public void Grow() => _rows.AddRange(
         [
@@ -598,7 +601,8 @@ internal static partial class StudentsCheck
                     (receiptId * 10) + i, line.Fee, line.Period, new Money(line.AmountPaise),
                     Refunds.SelectMany(refund => refund.Asked.Lines).Where(back => back.ReceiptLineId == (receiptId * 10) + i)
                         .Aggregate(Money.Zero, (sum, back) => sum + back.Amount)))],
-                RefundRules.Refusal(user, row.Status, row.Total - row.Refunded)));
+                RefundRules.Refusal(user, row.Status, row.Total - row.Refunded),
+                HasLateFine));
         }
 
         public Result<SavedRefund> Save(RefundMoney refund, CurrentUser user)
