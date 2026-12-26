@@ -95,7 +95,7 @@ public partial class App : System.Windows.Application
             Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups"));
         var clock = new SystemClock();
         var protector = new DpapiProtector();
-        _data = new PcData(files, protector, Version(), clock);
+        _data = new PcData(files, protector, Version(), clock) { Waiting = ShowBackupWait };
         _practice = new PracticeSchool(files, protector, Version(), clock);
         var check = new StartupCheck(_data, clock);
 
@@ -123,7 +123,7 @@ public partial class App : System.Windows.Application
 
             // A new one, because the old one may hold the wrong key.
             _data.Dispose();
-            _data = new PcData(files, protector, Version(), clock);
+            _data = new PcData(files, protector, Version(), clock) { Waiting = ShowBackupWait };
             check = new StartupCheck(_data, clock);
             report = check.Run(() => false);
         }
@@ -730,6 +730,23 @@ public partial class App : System.Windows.Application
         entry.ShowDialog();
         _startAgain |= entry.StartedAgain;
         return entry;
+    }
+
+    // The backup before an update is made on this thread, so a window says so first (DEC-109).
+    private WaitWindow? _backupWait;
+
+    private void ShowBackupWait(bool on)
+    {
+        if (on && _backupWait is null)
+        {
+            _backupWait = new WaitWindow(PcData.MakingBackup);
+            _backupWait.ShowNow();
+        }
+        else if (!on && _backupWait is not null)
+        {
+            _backupWait.Close();
+            _backupWait = null;
+        }
     }
 
     private bool PrintCode(string school, string username, string code) => Printed(() => ResetSheet.Print(school, username, code));

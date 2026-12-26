@@ -156,6 +156,25 @@ public sealed class BackupPageTests : IDisposable
         Assert.Equal(1_001_001, DataNumber());
     }
 
+    // DEC-109: the window says that a backup is being made, only while one is.
+    [Fact]
+    public void The_window_says_when_the_backup_before_an_update_is_made()
+    {
+        var calls = new List<bool>();
+
+        StartState StartWith(string version)
+        {
+            using var data = new PcData(Files(_school.Root), _school.Protector, version, _school.Clock) { Waiting = calls.Add };
+            return new StartupCheck(data, _school.Clock).Run(() => false).State;
+        }
+
+        Assert.Equal(StartState.Ready, StartWith("1.0.0"));
+        Assert.Empty(calls);
+        Assert.Equal(StartState.Ready, StartWith("1.0.1"));
+        Assert.Equal([true, false], calls);
+        Assert.Equal("Please wait. Making a backup before the update.", PcData.MakingBackup);
+    }
+
     [Fact]
     public void An_update_that_cannot_back_up_changes_nothing_and_says_so()
     {
@@ -175,7 +194,7 @@ public sealed class BackupPageTests : IDisposable
         Assert.Equal(StartState.DataProblem, report.State);
         Assert.StartsWith(
             "A backup could not be made before the update, so nothing was changed. "
-            + "Free some space or choose another backup folder, then start the program again.",
+            + "Free some space on this PC, then start the program again. If this keeps happening, ask for help.",
             report.Message,
             StringComparison.Ordinal);
         Assert.Equal(1_000_000, DataNumber());
