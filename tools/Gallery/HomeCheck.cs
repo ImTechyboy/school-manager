@@ -35,6 +35,7 @@ internal static class HomeCheck
             problems.AddRange(Look(themes, Role.AdmissionClerk, Office(), dark, folder, $"home-clerk-{theme}"));
         }
 
+        problems.AddRange(Narrow(themes));
         problems.AddRange(Asks(themes));
         return problems;
     }
@@ -46,6 +47,39 @@ internal static class HomeCheck
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}.png"));
         window.Close();
         return problems;
+    }
+
+    // Long names wrap, so that nothing is pushed off the smallest window (UI_GUIDE section 12).
+    private static IEnumerable<string> Narrow(ThemeService themes)
+    {
+        const string Long = "Venkatanarasimharajuvaripeta Subrahmanyeswara";
+        const string Hindi = "श्रीकृष्ण प्रियंका द्विवेदी";
+        var money = Money();
+        var views = new (Role Role, HomeView View)[]
+        {
+            (Role.Accountant, Accountant(Ok(money with
+            {
+                Receipts = [money.Receipts[0] with { Student = Hindi, Class = "Class 11 Science A" }, money.Receipts[1] with { Student = Long }],
+            }))),
+            (Role.AdmissionClerk, new OfficeHomeView("Cara", new Morning(), () => Task.FromResult(
+                Result.Success<IReadOnlyList<StudentMove>>(
+                    [new StudentMove(Today, "2026-27/A-101", Long, null, "Class 11 Science A", Hindi, "98765 43210", false, null)])))),
+        };
+
+        foreach (var (role, view) in views)
+        {
+            var window = ShellCheck.Open(themes, role, 1080, 560, dark: false, at => at == PageId.Home ? view : null);
+            SettingsCheck.Until(() => view.IsReady);
+            window.UpdateLayout();
+            ShellCheck.Pump();
+
+            foreach (var problem in GalleryCheck.Cut(view))
+            {
+                yield return $"{role} at 1080 x 560: {problem}";
+            }
+
+            window.Close();
+        }
     }
 
     // Each button and number asks for its own list.

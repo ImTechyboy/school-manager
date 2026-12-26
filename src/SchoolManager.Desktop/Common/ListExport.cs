@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
 
@@ -68,6 +69,7 @@ public sealed class ListExport
         }
 
         _message.Text = string.Empty;
+        var had = Keyboard.FocusedElement as FrameworkElement;
         _busy = true;
         _list.IsExportOn = false;
         // The drawer prints the rows it was opened with, so the filters stay as they are while it is open.
@@ -93,9 +95,23 @@ public sealed class ListExport
             KeepFilters(Drawer.IsOpen);
         }
 
-        if (!Drawer.IsOpen)
+        if (Drawer.IsOpen)
         {
-            pressed()?.Focus();
+            return;
+        }
+
+        // BUG-203: with no rows the button goes, so the keyboard goes back to where it was.
+        if (_list.State == ListState.Rows && pressed() is { IsVisible: true } button)
+        {
+            button.Focus();
+        }
+        else if (had is { IsVisible: true })
+        {
+            had.Focus();
+        }
+        else
+        {
+            _filters?.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         }
     }
 

@@ -20,11 +20,14 @@ public interface IReportPaper
 
 /// <summary>Makes any report of the page. Each group checks its own permission.</summary>
 public sealed class ReportMaker(
-    IReportStore store, FeeReportsAction fees, DiscountReportAction discounts, StudentReportsAction students)
+    IReportStore store, FeeReportsAction fees, DiscountReportAction discounts, StudentReportsAction students,
+    MoneyReportsAction money)
 {
     public FeeReportsAction Fees => fees;
 
     public StudentReportsAction Students => students;
+
+    public MoneyReportsAction Money => money;
 
     /// <summary>The years and classes to choose from, for a role that has any report.</summary>
     public async Task<Result<ReportStart>> StartAsync(CurrentUser user)
@@ -44,6 +47,7 @@ public sealed class ReportMaker(
         return request.Kind switch
         {
             ReportKind.Discounts => discounts.RunAsync(user, request),
+            ReportKind.DailyBook or ReportKind.Expenses => money.RunAsync(user, request),
             ReportKind.ClassList or ReportKind.Admissions or ReportKind.Left or ReportKind.Birthdays => students.RunAsync(user, request),
             _ => fees.RunAsync(user, request),
         };

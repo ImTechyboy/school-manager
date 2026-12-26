@@ -277,10 +277,10 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-103 | TASK-036 | Auto | Refund as every role | Only the principal succeeds |
 | TEST-104 | TASK-037 | Data | Compare the list total with each student's balance | Equal to the rupee |
 | TEST-105 | TASK-037 | Auto | Export a name that starts with = | Excel shows it as text |
-| TEST-106 | TASK-038 | Data | A day with every kind of entry | Expected cash matches the hand-worked example in TEST_PLAN.md |
+| TEST-106 | TASK-038 | Data | A day with every kind of entry, with a UPI receipt, a UPI expense and a bank refund. Then count ₹10,000 on 10 May and receive ₹500 cash on 12 May and ₹200 on 13 May with no count between (DEC-94) | Expected cash matches the hand-worked example in TEST_PLAN.md. UPI and bank each show received, paid out and net. Opening on 13 May is ₹10,500 and expected cash is ₹10,700 |
 | TEST-107 | TASK-038 | Data | Cancel yesterday's cash receipt after closing | Today's book shows the reversal, and yesterday is unchanged |
 | TEST-108 | TASK-039 | Data | Close with a ₹50 gap and no note, then with a note | Refused, then saved |
-| TEST-109 | TASK-039 | Data | Add cash entries to a closed day | Refused until the principal reopens it |
+| TEST-109 | TASK-039 | Data | Add cash entries to a closed day. With today counted, cancel a cash receipt of today as the principal. Add a cash entry dated before the latest count (DEC-96) | All refused until the principal reopens the latest count |
 | TEST-110 | TASK-040 | Auto | Ask for a profile as each role | Fee details are missing for roles without access |
 | TEST-111 | TASK-040 | Data | Two people save the same student | The second sees "Someone else changed this" |
 | TEST-243 | TASK-040 | Data | On 15 September correct an admission date to 1 June. Mark the student as left on 5 September, then take them back on 6 September. For another student, change the class after September was billed, and do the same. A third one really leaves on 5 September after the same correction | The first two owe exactly the same fees and amounts as before. The third still owes June to August, and nothing later |
@@ -438,6 +438,9 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] As an Admin, I could not collect, cancel or approve any money.
 - [ ] I installed a newer version, and all my data was still there.
 - [ ] A clerk who had never seen the app collected a fee within 15 minutes of starting.
+- [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
+- [ ] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044).
+- [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133).
 
 ### Stage 2 (TASK-070)
 - [ ] A teacher saw only their own classes, and no fees.

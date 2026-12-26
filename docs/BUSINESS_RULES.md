@@ -166,6 +166,7 @@ All of this is one transaction. Everything is saved, or nothing is.
 - A reason is required. The receipt stays on record, marked CANCELLED, and its dues become unpaid.
 - A refunded receipt cannot be cancelled.
 - If the daily cash count for that date is closed, only the principal can cancel. The cash book shows the reversal on today's date. **[NEW]**
+- If today's count is closed, a cash receipt cannot be cancelled by anyone until the principal reopens today (DEC-96).
 
 ### RULE-06: Refunds
 - Only the principal approves, with a reason. Each refund has its own voucher number, such as `2026-27/R-0001`.

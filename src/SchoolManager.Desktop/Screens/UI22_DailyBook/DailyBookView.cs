@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
@@ -37,6 +38,10 @@ public sealed class DailyBookView : UserControl, IPageFooter
     private readonly CountCashDrawer _counting;
     private readonly Button _count;
     private readonly Button _reopen;
+    private readonly ReportParts? _reports;
+    private readonly Button _print;
+    private readonly StackPanel _head;
+    private bool _printing;
     private readonly MessageBar _message = new() { Name = "BookMessage", Margin = new Thickness(0, 0, 0, 8) };
     private readonly ContentControl _body = new() { Name = "BookBody", IsTabStop = false };
     private DateOnly _date;
@@ -44,7 +49,8 @@ public sealed class DailyBookView : UserControl, IPageFooter
     private bool _filling;
     private Task _latest = Task.CompletedTask;
 
-    public DailyBookView(IDailyBookStore store, CurrentUser user, IClock clock)
+    /// <param name="reports">What prints the day. Null where there is no printing, as in checks of other things.</param>
+    public DailyBookView(IDailyBookStore store, CurrentUser user, IClock clock, ReportParts? reports = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(user);
@@ -53,6 +59,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
         _user = user;
         _clock = clock;
         _date = clock.Today;
+        _reports = reports;
         Focusable = false;
         _day = FormParts.Date(_date);
         _day.DisplayDateStart = FirstDay.ToDateTime(TimeOnly.MinValue);
@@ -77,7 +84,10 @@ public sealed class DailyBookView : UserControl, IPageFooter
         _reopen = FormParts.Button("Reopen day", "SecondButton", Reopen);
         _reopen.Name = "ReopenDay";
         _count.Visibility = _reopen.Visibility = Visibility.Collapsed;
-        _count.Margin = _reopen.Margin = new Thickness(16, 0, 0, 0);
+        _print = FormParts.Button("Print", "SecondButton", async () => await PrintAsync());
+        _print.Name = "PrintBook";
+        _print.Visibility = Visibility.Collapsed;
+        _count.Margin = _reopen.Margin = _print.Margin = new Thickness(16, 0, 0, 0);
         _day.SelectedDateChanged += (_, _) =>
         {
             if (!_filling && _day.SelectedDate is { } chosen)
@@ -86,7 +96,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
             }
         };
 
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var head = _head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         _before.Margin = new Thickness(0, 0, 8, 0);
         _day.Margin = new Thickness(0, 0, 8, 0);
         head.Children.Add(_before);
@@ -94,6 +104,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
         head.Children.Add(_after);
         head.Children.Add(_count);
         head.Children.Add(_reopen);
+        head.Children.Add(_print);
 
         var page = new Grid();
         var column = new DockPanel();
@@ -105,6 +116,24 @@ public sealed class DailyBookView : UserControl, IPageFooter
         page.Children.Add(column);
         page.Children.Add(_drawer);
         page.Children.Add(_counting);
+
+        if (reports is not null)
+        {
+            Export = new ExportDrawer(reports.Output, user);
+            Export.Said += (_, news) =>
+            {
+                _message.Kind = news.IsGood ? MessageKind.Success : MessageKind.Problem;
+                _message.Text = news.Text;
+            };
+            // The day stays as it is while its drawer is open, because the drawer prints what it was opened with.
+            Export.Closed += (_, _) =>
+            {
+                _head.IsEnabled = true;
+                _print.Focus();
+                MainButtonChanged?.Invoke(this, EventArgs.Empty);
+            };
+            page.Children.Add(Export);
+        }
         Content = page;
         PageRoom.Fill(this);
         Loaded += OnFirstLoaded;
@@ -125,11 +154,18 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
     public CountCashDrawer Counting => _counting;
 
+    /// <summary>Prints the day. Null where there is no printing.</summary>
+    public ExportDrawer? Export { get; }
+
+    /// <summary>Print of the page, or of its drawer while that is open. Ctrl+P presses it.</summary>
+    public Button? PrintButton => Export is { IsOpen: true } open ? open.PrintNow
+        : _print.Visibility == Visibility.Visible ? _print : null;
+
     /// <summary>The day on the screen.</summary>
     public DateOnly Date => _date;
 
     /// <summary>What was asked for is on the screen.</summary>
-    public bool IsReady => _latest.IsCompleted && _drawer.IsReady && _counting.IsReady;
+    public bool IsReady => _latest.IsCompleted && !_printing && _drawer.IsReady && _counting.IsReady && Export?.IsReady != false;
 
     private bool MayAdd => RolePermissions.For(_user.Role, DailyBookRules.Create) != Grant.No;
 
@@ -148,7 +184,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
     // One drawer at a time.
     private async Task OpenExpenseAsync()
     {
-        if (_counting.RequestClose())
+        if (CloseExport() && _counting.RequestClose())
         {
             await _drawer.OpenExpenseAsync();
         }
@@ -156,7 +192,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
     private void OpenMovement()
     {
-        if (_counting.RequestClose())
+        if (CloseExport() && _counting.RequestClose())
         {
             _drawer.OpenMovement();
         }
@@ -164,7 +200,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
     private void Cancel(BookEntry entry)
     {
-        if (_counting.RequestClose())
+        if (CloseExport() && _counting.RequestClose())
         {
             _drawer.OpenCancel(entry);
         }
@@ -172,7 +208,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
     private async Task CountAsync()
     {
-        if (_drawer.RequestClose())
+        if (CloseExport() && _drawer.RequestClose())
         {
             await _counting.OpenCountAsync(_date);
         }
@@ -180,10 +216,51 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
     private void Reopen()
     {
-        if (_drawer.RequestClose())
+        if (CloseExport() && _drawer.RequestClose())
         {
             _counting.OpenReopen(_date);
         }
+    }
+
+    private bool CloseExport() => Export is not { IsOpen: true } open || open.RequestClose();
+
+    private async Task PrintAsync()
+    {
+        if (_printing || Export is null || !_drawer.RequestClose() || !_counting.RequestClose())
+        {
+            return;
+        }
+
+        _printing = true;
+        _head.IsEnabled = false;
+        _message.Text = string.Empty;
+
+        try
+        {
+            var made = await _reports!.Maker.MakeAsync(_user, new ReportRequest(ReportKind.DailyBook, new(_date, _date)));
+
+            if (made.IsSuccess)
+            {
+                await Export.AskPrinterAsync(made.Value);
+            }
+            else
+            {
+                _message.Kind = MessageKind.Problem;
+                _message.Text = made.Error!.Message;
+            }
+        }
+        finally
+        {
+            _printing = false;
+            _head.IsEnabled = !Export.IsOpen;
+        }
+
+        if (!Export.IsOpen)
+        {
+            _print.Focus();
+        }
+
+        MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Count cash on a day that is open, Reopen on one that is counted, each for who may (RULE-30).
@@ -194,6 +271,10 @@ public sealed class DailyBookView : UserControl, IPageFooter
         var reopen = day?.Count is not null && RolePermissions.For(_user.Role, CountCashRules.Reopen) != Grant.No;
         _count.Visibility = count ? Visibility.Visible : Visibility.Collapsed;
         _reopen.Visibility = reopen ? Visibility.Visible : Visibility.Collapsed;
+        _print.Visibility = day is not null && _reports is not null
+            && RolePermissions.For(_user.Role, MoneyReportsAction.Permission) == Grant.Yes
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     /// <summary>The day to open on, instead of today. Called before the page is shown.</summary>
@@ -323,7 +404,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
             cancel.Height = 32;
             cancel.Margin = new Thickness(8, 0, 0, 0);
             cancel.VerticalAlignment = VerticalAlignment.Center;
-            AutomationProperties.SetName(cancel, $"Cancel {Words(entry)}");
+            AutomationProperties.SetName(cancel, $"Cancel {DailyBookRules.Words(entry)}");
             DockPanel.SetDock(cancel, Dock.Right);
             row.Children.Add(cancel);
         }
@@ -336,7 +417,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
         row.Children.Add(amount);
 
         var words = new StackPanel();
-        words.Children.Add(FormParts.Text(Words(entry)));
+        words.Children.Add(FormParts.Text(DailyBookRules.Words(entry)));
         words.Children.Add(FormParts.Text(Detail(entry), "Label"));
         row.Children.Add(words);
 
@@ -355,14 +436,6 @@ public sealed class DailyBookView : UserControl, IPageFooter
 
         return row;
     }
-
-    private static string Words(BookEntry entry) => entry.Source switch
-    {
-        BookSource.Receipt => entry.IsReversal ? $"Receipt {entry.Number}, cancelled" : $"Receipt {entry.Number}",
-        BookSource.Refund => $"Refund {entry.Number}",
-        BookSource.Expense => entry.IsReversal ? $"Expense {entry.Number}, cancelled" : $"Expense {entry.Number}",
-        _ => entry.IsReversal ? $"{entry.About}, cancelled" : entry.About,
-    };
 
     // Who, and how it was paid. Money that did not touch the box says so.
     private static string Detail(BookEntry entry) => string.Join(

@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Students;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Application.Fees;
 
 namespace SchoolManager.Application.Reports;
 
@@ -25,6 +26,13 @@ public sealed record GivenBy(string Staff, Money Discounts, Money Fines);
 public sealed record CancelledReceipt(
     string Number, DateOnly Date, string Student, string Class, Money Total, DateOnly CancelledOn, string By, string Reason);
 
+public sealed record PaidBack(
+    DateOnly Date, string Number, string Receipt, string Student, string Class, PaymentMode PaidBy, string By, string Reason,
+    Money Total);
+
+public sealed record ExpenseLine(
+    DateOnly Date, string Number, string Category, string PaidTo, PaymentMode PaidBy, string? Note, Money Amount, bool IsCancelled);
+
 /// <summary>A student who joined or left.</summary>
 /// <param name="ClassName">The latest class. Empty if the student was never in one.</param>
 public sealed record StudentMove(
@@ -48,6 +56,12 @@ public interface IReportStore
 
     /// <summary>By the day of the cancelling, the newest first.</summary>
     Result<IReadOnlyList<CancelledReceipt>> Cancelled(ReportPeriod period);
+
+    /// <summary>By the day of the refund, the oldest first.</summary>
+    Result<IReadOnlyList<PaidBack>> Refunds(ReportPeriod period);
+
+    /// <summary>By the date of the expense, the oldest first. Cancelled ones are in it, and marked.</summary>
+    Result<IReadOnlyList<ExpenseLine>> Expenses(ReportPeriod period);
 
     Result<IReadOnlyList<StudentMove>> Admitted(ReportPeriod period);
 
