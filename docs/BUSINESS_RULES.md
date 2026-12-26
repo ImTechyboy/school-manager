@@ -184,8 +184,8 @@ All of this is one transaction. Everything is saved, or nothing is.
 
 ### RULE-30: Cash count (Q-48)
 - Expected cash = opening + cash receipts - cash refunds - cash expenses - cash salaries and advances - cash taken to the bank or by the owner + cash added.
-- Opening is the last counted amount.
-- UPI, card, bank and cleared cheques are shown in their own totals. Pending cheques are shown separately and are not counted as received.
+- Opening is the last counted amount plus all cash in and out on the days since that count, so a day that was never counted loses nothing (DEC-94).
+- UPI, card, bank and cleared cheques are shown in their own totals. Each of UPI, card and bank shows three lines: received, paid out (refunds and expenses paid that way) and net (DEC-94). Pending cheques are shown separately and are not counted as received.
 - If the counted cash differs, a note is required.
 - After the count, new entries for that date are blocked. The principal can reopen it, with a reason.
 - Recording cash taken to the bank is needed, or the count would be wrong after every deposit. **[NEW]**
