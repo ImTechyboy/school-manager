@@ -370,7 +370,8 @@ public partial class App : System.Windows.Application
 
     private DailyBookView DailyBookScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
-        var book = new DailyBookView(new DailyBookRepository(database, clock), user, clock);
+        var book = new DailyBookView(
+            new DailyBookRepository(database, clock), user, clock, ReportsFor(database, clock));
 
         if (_homeAsked == HomeAsk.CashDay)
         {
@@ -805,7 +806,8 @@ public partial class App : System.Windows.Application
         return new(
             new ReportMaker(
                 store, new FeeReportsAction(store, receipts, students, receipts), new DiscountReportAction(store),
-                new StudentReportsAction(store, students)),
+                new StudentReportsAction(store, students),
+                new MoneyReportsAction(store, new DailyBookRepository(database, clock))),
             new ReportOutput(new ReportFiles(new PrinterService()), new PcSettingsFile(PcFile)));
     }
 

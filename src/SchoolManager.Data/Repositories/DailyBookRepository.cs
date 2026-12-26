@@ -30,6 +30,32 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
         return _work.Run(work => Result.Success(Day((UnitOfWork)work, date, user)));
     }
 
+    public Result<IReadOnlyList<DailyBookDay>> ReadDays(DateOnly from, DateOnly to, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        // Not the lock that saves wait for: a year takes a moment, and fees go on being collected (BUG-213).
+        return DatabaseGuard.Run(() =>
+        {
+            using var unit = new UnitOfWork(connections, clock, reading: true);
+            var receiptsCancelled = CancelledDays(
+                unit, "SELECT status_at FROM receipt WHERE status = 'CANCELLED' AND status_at IS NOT NULL;");
+            var dates = from == to ? [from] : BusyDays(unit, from, to, receiptsCancelled);
+            var days = new List<DailyBookDay>(dates.Count);
+            Money? carried = null;
+
+            // Every day with cash in or out is in the list, so each one starts where the day before it ended.
+            foreach (var date in dates)
+            {
+                var day = Day(unit, date, user, carried, receiptsCancelled.Contains(date));
+                carried = day.Count?.Counted ?? day.Expected;
+                days.Add(day);
+            }
+
+            return Result.Success<IReadOnlyList<DailyBookDay>>(days);
+        });
+    }
+
     public Result<IReadOnlyList<ExpenseCategory>> Categories() => _work.Run(work => Result.Success<IReadOnlyList<ExpenseCategory>>(
         [.. Query<(long Id, string Name)>(
                 (UnitOfWork)work, "SELECT id, name FROM expense_category WHERE is_active = 1 ORDER BY id;")
@@ -269,9 +295,47 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
         });
     }
 
+    // The dates of a period with anything in their book, so that a long period is not read day by day.
+    private static List<DateOnly> BusyDays(UnitOfWork unit, DateOnly from, DateOnly to, HashSet<DateOnly> receiptsCancelled)
+    {
+        var days = Query<string>(
+                unit,
+                """
+                SELECT day FROM (
+                    SELECT receipt_date AS day FROM receipt
+                    UNION SELECT refund_date FROM refund
+                    UNION SELECT expense_date FROM expense
+                    UNION SELECT movement_date FROM cash_movement
+                    UNION SELECT event_date FROM cheque_event WHERE to_status = 'CLEARED' OR from_status = 'CLEARED'
+                    UNION SELECT business_date FROM cash_day WHERE reopened_at IS NULL)
+                WHERE day BETWEEN @from AND @to;
+                """,
+                new { from = Text(from), to = Text(to) })
+            .Select(Date)
+            .ToHashSet();
+
+        // The PC's date of a cancelling, worked out as for the book of one day.
+        days.UnionWith(receiptsCancelled
+            .Concat(CancelledDays(
+                unit,
+                """
+                SELECT cancelled_at FROM expense WHERE cancelled_at IS NOT NULL
+                UNION ALL SELECT cancelled_at FROM cash_movement WHERE cancelled_at IS NOT NULL;
+                """))
+            .Where(day => day >= from && day <= to));
+
+        return [.. days.Order()];
+    }
+
+    private static HashSet<DateOnly> CancelledDays(UnitOfWork unit, string sql) =>
+        Query<string>(unit, sql).Select(Local).ToHashSet();
+
     // ---- One day ----
 
-    private DailyBookDay Day(UnitOfWork unit, DateOnly date, CurrentUser user)
+    /// <param name="carried">The opening cash, if the day before is already worked out.</param>
+    /// <param name="receiptsCancelled">False if no receipt was cancelled on this day, so none has to be looked for.</param>
+    private DailyBookDay Day(
+        UnitOfWork unit, DateOnly date, CurrentUser user, Money? carried = null, bool receiptsCancelled = true)
     {
         var on = Text(date);
         var lines = new List<(BookEntry Entry, CashKind? Cash)>();
@@ -284,7 +348,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
             .SingleOrDefault();
 
         // A closed day keeps the opening it was counted with. An open one carries the last count forward.
-        var opening = closed is { } saved ? new Money(saved.Opening) : Carried(unit, date);
+        var opening = closed is { } saved ? new Money(saved.Opening) : carried ?? Carried(unit, date);
         var upi = new ModeTotals(Money.Zero, Money.Zero);
         var card = upi;
         var bank = upi;
@@ -431,7 +495,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
         }
 
         // What was cancelled today, whenever it was made: its money comes back or goes out again today.
-        foreach (var row in Query<(long Id, string Number, string Mode, long Paise, string Student, string StatusAt, long Cleared)>(
+        var cancelled = !receiptsCancelled ? [] : Query<(long Id, string Number, string Mode, long Paise, string Student, string StatusAt, long Cleared)>(
             unit,
             """
             SELECT r.id, r.receipt_no, r.mode, r.total_paise, s.full_name, r.status_at,
@@ -439,7 +503,9 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
             FROM receipt r JOIN student s ON s.id = r.student_id
             WHERE r.status = 'CANCELLED' AND r.status_at >= @from AND r.status_at < @to ORDER BY r.status_at, r.id;
             """,
-            new { on, from, to }).Where(row => Local(row.StatusAt) == date))
+            new { on, from, to }).Where(row => Local(row.StatusAt) == date);
+
+        foreach (var row in cancelled)
         {
             var mode = ModeOf(row.Mode);
             var amount = new Money(row.Paise);

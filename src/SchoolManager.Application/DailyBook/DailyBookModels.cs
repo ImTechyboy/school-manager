@@ -97,6 +97,11 @@ public interface IDailyBookStore
 
     Result<DailyBookDay> Read(DateOnly date, CurrentUser user);
 
+    /// <summary>
+    /// The days of a period that have an entry or a count, the oldest first. A period of one day is always given.
+    /// </summary>
+    Result<IReadOnlyList<DailyBookDay>> ReadDays(DateOnly from, DateOnly to, CurrentUser user);
+
     Result<IReadOnlyList<ExpenseCategory>> Categories();
 
     Result<SavedExpense> AddExpense(NewExpense expense, CurrentUser user);

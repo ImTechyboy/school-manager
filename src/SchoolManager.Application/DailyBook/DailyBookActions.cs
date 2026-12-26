@@ -46,6 +46,22 @@ public static class DailyBookRules
     /// <summary>What is said of a date before <see cref="Earliest"/>.</summary>
     public static string TooOldFor(DateOnly today) => $"{TooOld} Choose {IndianFormat.Date(Earliest(today))} or later.";
 
+    /// <summary>What a line of the book is called, on the screen and on paper.</summary>
+    public static string Words(BookEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        var words = entry.Source switch
+        {
+            BookSource.Receipt => $"Receipt {entry.Number}",
+            BookSource.Refund => $"Refund {entry.Number}",
+            BookSource.Expense => $"Expense {entry.Number}",
+            _ => entry.About,
+        };
+
+        return entry.IsReversal ? $"{words}, cancelled" : words;
+    }
+
     /// <summary>The words for a kind of cash movement.</summary>
     public static string Name(MovementKind kind) => kind switch
     {
