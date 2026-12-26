@@ -96,7 +96,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-035 | Cheques | 1 | P0 | TASK-034 | Done |
 | TASK-036 | Refunds | 1 | P1 | TASK-035 | Done |
 | TASK-037 | Unpaid fees and reminders | 1 | P1 | TASK-032 | Done |
-| TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | Doing |
+| TASK-038 | Daily book and expenses | 1 | P1 | TASK-036 | Done |
 | TASK-039 | Count cash | 1 | P1 | TASK-038 | To do |
 | TASK-040 | Student list and profile | 1 | P0 | TASK-025, TASK-015 | Done |
 | TASK-041 | New admission | 1 | P0 | TASK-040, TASK-026 | Done |
@@ -1431,7 +1431,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Phase / Milestone & Priority:** Stage 1, P1
 - **Depends On:** TASK-038
 - **Objective:** Compare the cash box with the book each day.
-- **Spec References:** DEC-83, UI-24, RULE-30, REQ-41, TBL-41
+- **Spec References:** DEC-83, DEC-94, UI-24, RULE-30, REQ-41, TBL-41
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/DailyBook/CloseDayAction.cs
@@ -1440,7 +1440,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build the note counter, show the gap, and require a note if there is one.
 2. Block new entries for a closed date. The principal can reopen it with a reason.
-3. On a day whose count is closed, refuse every new cash entry in its own action: receipts, refunds, expenses and cash to the bank (RULE-30, DEC-83).
+3. **Opening cash carries forward (DEC-94).** Change the opening of a day to the last counted amount plus all cash in and out since that count. Also change the daily book page so that UPI, card and bank each show received, paid out and net.
+4. Before this ticket is Done, make sure a cash entry cannot be cancelled after the day is counted (BUG-170).
+5. On a day whose count is closed, refuse every new cash entry in its own action: receipts, refunds, expenses and cash to the bank (RULE-30, DEC-83).
 
 **DO NOT Touch / Out of Scope**
 - No automatic correction of gaps.

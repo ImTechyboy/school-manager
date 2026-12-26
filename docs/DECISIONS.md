@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 26 December 2026, with DEC-93
+**Last updated:** 26 December 2026, with DEC-94
 
 ## Confirmed answers: Batch 1
 
@@ -1018,6 +1018,15 @@ Decided by the Senior Developer, 26 December 2026, after the reviews of PR 54.
 - The 9 choices of PR 54 are accepted. The discounts and removed fines report is for the principal only, because it is about the staff.
 - **Unpaid fees says when a student left.** The report shows a "Left on" column with the leaving date, on the screen, in Print and in Excel, for the same reason as the phone list in DEC-82. The reminder slip does not say it. This goes in TASK-045 part 2.
 - **BUG-148, BUG-150 and BUG-152 (all P3)** go in TASK-045 part 2, before the stage gate. They may be fixed earlier in a small pull request.
+- There are still 256 tests.
+
+### DEC-94: The daily book merged, and two choices of the Product Owner
+Decided by the Product Owner on 26 December 2026 (Issues 63 and 64), and recorded by the Senior Developer.
+
+- TASK-038 is Done. PR 58 passed QA and was merged.
+- **Opening cash carries forward.** Opening is the last counted amount plus all cash in and out on the days since that count. A day that was never counted loses nothing. RULE-30 says so now. Counts made every day give the same result as before.
+- **UPI, card and bank show three lines:** received, paid out (refunds and expenses paid that way) and net. Cash keeps its one expected-cash figure. RULE-30 says so now.
+- **Both changes go in TASK-039,** which can start now. PR 58 followed the old words. TASK-045 part 2 uses the same three lines in the daily collection against the daily book (TEST-121).
 - There are still 256 tests.
 
 ## Fee rules requested in the Batch 2 review
