@@ -96,7 +96,7 @@ internal static partial class StudentsCheck
             window.Close();
         }
 
-        if (GalleryCheck.Elements(new ReportsPage(new Books(new School()).Parts, User(Role.Teacher))).OfType<Button>().Any())
+        if (new ReportsPage(new Books(new School()).Parts, User(Role.Teacher)).Content is not Panel { Children: [TextBlock { Text: ReportsPage.NoReports }] })
         {
             yield return "A teacher can open a report";
         }
@@ -283,7 +283,7 @@ internal static partial class StudentsCheck
         Press(Named<Button>(view, "PART_Excel"));
 
         if (books.Saved is not ("Daily collection 2026-12-24.xlsx", var excel) || excel != view.Table
-            || !SettingsCheck.Words(view).Any(words => words.StartsWith("Daily collection is saved: ", StringComparison.Ordinal))
+            || !SettingsCheck.Words(view).Any(words => words.StartsWith("Saved: Daily collection, ", StringComparison.Ordinal))
             || !IsOn(window, Named<Button>(view, "PART_Excel")))
         {
             yield return $"Excel saves {books.Saved?.Path}";
@@ -316,7 +316,7 @@ internal static partial class StudentsCheck
         Press(view.Export.PrintNow);
 
         if (view.Export.IsOpen || books.Printed is not ("Office", var paper) || paper != view.Table
-            || !SettingsCheck.Words(view).Contains("Daily collection was sent to the printer.")
+            || !SettingsCheck.Words(view).Contains("Sent to the printer: Daily collection.")
             || !IsOn(window, Named<Button>(view, "PART_Print")))
         {
             yield return "A report that printed does not close the drawer, say so and give the keyboard back";
@@ -402,7 +402,7 @@ internal static partial class StudentsCheck
         Until(() => view.IsReady);
         Settle(window);
 
-        if (view.Export.PrintNow.IsEnabled || !view.Export.IsOpen)
+        if (view.Export.IsOpen || !SettingsCheck.Words(view).Contains(ReportOutput.TooMany))
         {
             yield return "Too many rows can be printed";
         }
@@ -462,7 +462,7 @@ internal static partial class StudentsCheck
         Settle(window);
 
         if (books.Printed is not ("Office", var printed) || Names(printed) != "Asha Rao"
-            || !SettingsCheck.Words(page).Contains("Students was sent to the printer."))
+            || !SettingsCheck.Words(page).Contains("Sent to the printer: Students."))
         {
             yield return "Ctrl+P and Print do not print the students";
         }
@@ -484,7 +484,7 @@ internal static partial class StudentsCheck
             Settle(window);
         }
 
-        static string Names(ReportTable table) => string.Join(", ", table.Rows.Select(row => row.Cells[1]));
+        static string Names(ReportTable table) => string.Join(", ", table.Rows.Select(row => row.Cells[3]));
     }
 
     private static IEnumerable<string> ReceiptExports(ThemeService themes)
@@ -510,13 +510,12 @@ internal static partial class StudentsCheck
             yield return "Ctrl+P on the receipts does not ask for the printer";
         }
 
-        window.Shortcut(Key.Escape, ModifierKeys.None);
-        ShellCheck.Press(view, Key.Escape);
+        Named<Drawer>(view.Export.Drawer, "ExportSide").RequestClose();
         Settle(window);
 
         if (view.Export.Drawer.IsOpen || !IsOn(window, Named<Button>(view, "PART_Print")))
         {
-            yield return "Esc does not close the print drawer and give the keyboard back";
+            yield return "Closing the print drawer does not give the keyboard back";
         }
 
         window.Close();

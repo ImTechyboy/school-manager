@@ -77,19 +77,18 @@ public sealed class ExportDrawer : Grid
     public async Task AskPrinterAsync(ReportTable table)
     {
         ArgumentNullException.ThrowIfNull(table);
+
+        if (!ReportOutput.FitsPaper(table))
+        {
+            Said?.Invoke(this, new(false, ReportOutput.TooMany));
+            return;
+        }
+
         _table = table;
         _message.Text = string.Empty;
         _about.Text = $"{table.Title}, {table.About}: {Rows(table)} on A4.";
         PrintNow.IsEnabled = false;
-        _pdf.IsEnabled = ReportOutput.FitsPaper(table);
         _side.IsOpen = true;
-
-        if (!ReportOutput.FitsPaper(table))
-        {
-            Tell(ReportOutput.TooMany);
-            return;
-        }
-
         SetBusy(true);
         var printers = await _output.PrintersAsync(_user, table);
         SetBusy(false);
@@ -148,7 +147,7 @@ public sealed class ExportDrawer : Grid
         if (saved.IsSuccess)
         {
             _side.IsOpen = false;
-            Said?.Invoke(this, new(true, $"{table.Title} is saved: {Rows(table)}."));
+            Said?.Invoke(this, new(true, $"Saved: {table.Title}, {Rows(table)}."));
         }
         else if (_side.IsOpen)
         {
@@ -170,7 +169,7 @@ public sealed class ExportDrawer : Grid
         if (printed is { IsSuccess: true, Value.Printed: true })
         {
             _side.IsOpen = false;
-            Said?.Invoke(this, new(true, $"{_table!.Title} was sent to the printer."));
+            Said?.Invoke(this, new(true, $"Sent to the printer: {_table!.Title}."));
             return;
         }
 

@@ -145,7 +145,16 @@ public sealed class ReportView : UserControl
         await StartAsync();
     }
 
-    private Task RetryAsync() => _start is null ? StartAsync() : MakeAsync();
+    private async Task RetryAsync()
+    {
+        await (_start is null ? StartAsync() : MakeAsync());
+
+        // The button is gone when it helped.
+        if (!_retry.IsVisible)
+        {
+            _back.Focus();
+        }
+    }
 
     // The years and the classes are read first.
     private async Task StartAsync()

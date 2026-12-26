@@ -131,7 +131,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         var collect = FormParts.Button("Collect fee", "MainButton", () => CollectAsked?.Invoke(this, EventArgs.Empty));
         collect.Name = "FirstReceipt";
         _list.EmptyActions = collect;
-        _list.Filters = Filters();
+        var filters = Filters();
         _list.Table = _table;
         _list.Source = _rows;
         _list.RetryClicked += (_, _) => Search();
@@ -150,9 +150,10 @@ public sealed class ReceiptsView : UserControl, IPageFooter
                 await LatestAsync();
                 return await reports.Maker.Fees.ReceiptsAsync(_user, _filter, [.. _rows.All.Select(line => line.Row.Id)]);
             });
-            _list.Filters = _export.Under(Filters());
             page.Children.Add(_export.Drawer);
         }
+
+        _list.Filters = _export?.Under(filters) ?? (UIElement)filters;
 
         Content = page;
         PageRoom.Fill(this);

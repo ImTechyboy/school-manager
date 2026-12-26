@@ -101,7 +101,7 @@ public sealed class StudentListView : UserControl
         FillClasses();
         _filling = false;
 
-        _list.Filters = Filters();
+        var filters = Filters();
         _list.Table = _table;
         _list.Source = _rows;
         _list.RetryClicked += async (_, _) => await LoadAsync();
@@ -149,9 +149,10 @@ public sealed class StudentListView : UserControl
                 await LatestAsync();
                 return await reports.Maker.Students.ListAsync(_user, _filter, [.. _rows.All.Select(line => line.Row.Id)]);
             });
-            _list.Filters = _export.Under(Filters());
             page.Children.Add(_export.Drawer);
         }
+
+        _list.Filters = _export?.Under(filters) ?? (UIElement)filters;
 
         Content = page;
 
