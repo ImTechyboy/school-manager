@@ -58,7 +58,7 @@ A small school can use only the principal login. Each person should have their o
 2. Add your students with **Import students** from Excel: press **Save the sheet**, fill it, then choose the file. The check page says how many rows are ready and shows the rows that need fixing, with the reason. **Save problem rows to Excel** lets you fix only those.
 3. For each student who owes money from before, enter **one amount as previous dues**: put it in the **Previous dues** column of the Excel sheet. It is due on the day before your start month. It never earns a late fine. Later, the principal can add or correct it on the student's **Fees** tab, until money is paid towards it.
 4. Example: you start on 14 December and keep December. A student owes ₹3,000 up to November. Enter ₹3,000 as previous dues. December's fee is made as usual, and April to November are not made.
-5. A student's fees start from the later of the admission month and your start month. If the admission date is earlier than your start month, fees start from the start month, and anything owed before it is a previous dues amount. If the admission date is later, the fees of the months from the admission month up to now are made, and they are overdue.
+5. A student's fees start from the later of the admission month, your start month, and the first month of the current school year. If that month is later than the admission month, anything owed before it is a previous dues amount. If the admission date is later, the fees of the months from the admission month up to now are made, and they are overdue.
 
 ## 6. Everyday work
 
