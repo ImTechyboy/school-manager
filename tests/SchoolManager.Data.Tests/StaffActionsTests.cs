@@ -293,6 +293,21 @@ public sealed class StaffActionsTests : IDisposable
         Assert.NotNull(Row(id).LeftOn);
     }
 
+    // DEC-114: a principal who has left but still has a login does not count as a working principal.
+    [Fact]
+    public async Task A_principal_who_has_left_does_not_count_as_another_working_principal()
+    {
+        var id = await Added();
+        await LoginFor(id, Role.Principal, "heads");
+        Assert.True((await Leave("principal", id, switchOff: false)).IsSuccess);
+
+        var first = _school.Data.Run(unit => Result.Success(unit.Users.List().First(user => user.Username == "principal"))).Value;
+        var refused = await new SwitchOffUserAction(_school.Data, _school.Clock).RunAsync(Who("principal"), first.Id, first.Version);
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(UserRules.LastPrincipal, refused.Error!.Message);
+    }
+
     [Fact]
     public async Task An_admin_cannot_switch_off_a_principals_login_by_marking_them_left()
     {
