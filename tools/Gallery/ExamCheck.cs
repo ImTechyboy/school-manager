@@ -152,6 +152,8 @@ internal static class ExamCheck
             return false;
         };
         page.AskToLeave = () => true;
+        list.SelectedIndex = 0;
+        Settle(window);
         ShellCheck.Click(Named<Button>(page, "RemoveExamClass"));
         Settle(window);
 
