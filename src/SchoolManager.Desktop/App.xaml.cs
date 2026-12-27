@@ -891,6 +891,9 @@ public partial class App : System.Windows.Application
                 students, new StudentTemplate(), students, clock)
             {
                 Reports = ReportsFor(database, clock),
+                Certificates = students,
+                CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
+                Pc = new PcSettingsFile(PcFile),
             },
             user);
         page.CollectAsked += (_, id) =>

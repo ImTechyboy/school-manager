@@ -4,6 +4,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Licence;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Certificates;
@@ -99,6 +100,9 @@ public interface ICertificateStore
     /// <summary>Every certificate, newest first. Of one student, or of all of them if no student is given.</summary>
     Result<IReadOnlyList<IssuedCertificate>> List(long? studentId, CurrentUser user);
 
+    /// <summary>The school's picture for the top of a certificate. Null if there is none.</summary>
+    Result<byte[]?> Logo(long logoId);
+
     /// <summary>The number is never used again. A student who left is not taken back by this.</summary>
     Result Cancel(long certificateId, string reason, CurrentUser user);
 }
@@ -152,9 +156,10 @@ public static class CertificateRules
 
 internal static class CertificateAccess
 {
-    public static async Task<Result<T>> IfAllowedAsync<T>(CurrentUser user, Permission permission, Func<Result<T>> work)
+    public static async Task<Result<T>> IfAllowedAsync<T>(
+        CurrentUser user, Permission permission, Func<Result<T>> work, LicenceUse? use = null)
     {
-        var allowed = RolePermissions.Check(user, permission);
+        var allowed = RolePermissions.Check(user, permission, use);
 
         return allowed.IsSuccess ? await Task.Run(work) : Result.Failure<T>(allowed.Error!);
     }

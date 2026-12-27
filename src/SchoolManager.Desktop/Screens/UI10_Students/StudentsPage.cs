@@ -1,7 +1,9 @@
 using System.Windows.Controls;
+using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI11_Profile;
@@ -27,6 +29,15 @@ public sealed record StudentParts(
 {
     /// <summary>For Excel and Print of the list.</summary>
     public ReportParts? Reports { get; init; }
+
+    /// <summary>Certificates (UI-34, TASK-067). The tab is not shown without all three.</summary>
+    public ICertificateStore? Certificates { get; init; }
+
+    public ICertificatePaper? CertificatePaper { get; init; }
+
+    public IPcSettings? Pc { get; init; }
+
+    public bool HasCertificates => Certificates is not null && CertificatePaper is not null && Pc is not null;
 }
 
 /// <summary>What the last step of setup can open on the Students page (UI-03).</summary>

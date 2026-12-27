@@ -43,6 +43,7 @@ internal static partial class StudentsCheck
         problems.AddRange(Discounts(themes, folder));
         problems.AddRange(PreviousDuesAndFines(themes));
         problems.AddRange(Documents(themes, folder));
+        problems.AddRange(CertificatesTab(themes));
         problems.AddRange(Admissions(themes, folder));
         problems.AddRange(CollectFees(themes, folder));
         problems.AddRange(Receipts(themes, folder));
@@ -292,7 +293,7 @@ internal static partial class StudentsCheck
         all.SelectedItem = "Attendance";
         Settle(later);
 
-        if (string.Join(", ", all.Items.Cast<string>()) != "Details, Fees, Attendance, Results, Documents, Certificates, History"
+        if (string.Join(", ", all.Items.Cast<string>()) != "Details, Fees, Attendance, Results, Documents, History"
             || !SettingsCheck.Words(profile).Contains("Coming in a later stage"))
         {
             yield return "The tabs of later stages do not say that they are coming";
@@ -881,9 +882,10 @@ internal static partial class StudentsCheck
     };
 
     private static (ShellWindow Window, StudentsPage Page) Open(
-        ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false, string wait = "Asha Rao")
+        ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false, string wait = "Asha Rao",
+        StudentParts? parts = null)
     {
-        var page = new StudentsPage(Parts(school), User(role));
+        var page = new StudentsPage(parts ?? Parts(school), User(role));
         var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Students ? page : null);
         window.Go(PageId.Students);
         Until(() => SettingsCheck.Words(page).Contains(wait));
