@@ -4,12 +4,14 @@ using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
+using SchoolManager.Desktop.Screens.UI28_ImportPunches;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
+using SchoolManager.Printing.Reports;
 
 namespace SchoolManager.Gallery;
 
-/// <summary>The checks of TASK-058: UI-27, Staff attendance, on made-up staff. Writes 2 pictures.</summary>
+/// <summary>The checks of TASK-058: UI-27, Staff attendance, and TASK-059: UI-28, Import punches, on made-up staff. Writes 3 pictures.</summary>
 internal static class StaffAttendanceCheck
 {
     public static IEnumerable<string> Run(ThemeService themes, string folder)
@@ -22,6 +24,7 @@ internal static class StaffAttendanceCheck
         }
 
         problems.AddRange(Receptionist(themes));
+        problems.AddRange(NoMachine(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -85,11 +88,35 @@ internal static class StaffAttendanceCheck
         window.Close();
     }
 
+    // UI-28 with no machine that is on says what to do, and nothing can be imported.
+    private static IEnumerable<string> NoMachine(ThemeService themes, string folder)
+    {
+        var office = new StaffCheck.Office();
+        var page = new ImportPunchesPage(office, office, new CurrentUser(2, "Test user", Role.Principal), new PunchSheets());
+        var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, false, at => at == PageId.Attendance ? page : null);
+        window.Go(PageId.Attendance);
+        SettingsCheck.Until(() => page.Problem.Text.Length > 0);
+        ShellCheck.Pump();
+
+        if (!page.Problem.Text.Contains("no machine", StringComparison.Ordinal))
+        {
+            yield return $"UI-28 with no machine says: {page.Problem.Text}";
+        }
+
+        if (page.ImportButton.IsEnabled)
+        {
+            yield return "UI-28 can import with no file";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "import-punches-no-machine.png"));
+        window.Close();
+    }
+
     private static (ShellWindow Window, StaffAttendancePage Page) Open(ThemeService themes, Role role, bool dark)
     {
         var office = new StaffCheck.Office();
         var user = new CurrentUser(role == Role.Principal ? 2 : 4, "Test user", role);
-        var page = new StaffAttendancePage(office, office, user);
+        var page = new StaffAttendancePage(office, office, user, new PunchSheets());
         var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Attendance ? page : null);
         window.Go(PageId.Attendance);
         SettingsCheck.Until(() => page.EveryoneTable.Items.Count == 1);

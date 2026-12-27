@@ -861,7 +861,7 @@ public partial class App : System.Windows.Application
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
             PageId.Attendance when RolePermissions.For(user.Role, ReadStaffDayAction.Permission) != Grant.No =>
-                new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user),
+                new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user, new SchoolManager.Printing.Reports.PunchSheets()),
             _ => null,
         };
     }

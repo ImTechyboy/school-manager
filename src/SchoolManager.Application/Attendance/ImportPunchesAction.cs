@@ -169,3 +169,36 @@ public sealed class ImportPunchesAction(IUnitOfWorkFactory data, IClock clock) :
         }));
     }
 }
+
+/// <summary>What UI-28 offers: the machines that are on, the column map each saved, and who the IDs can be matched to.</summary>
+/// <param name="Staff">Empty unless the user may match IDs (the right to edit machines and shifts).</param>
+public sealed record ImportChoices(
+    IReadOnlyList<MachineRow> Machines, IReadOnlyDictionary<long, ColumnMap> Maps, IReadOnlyList<Payroll.StaffRow> Staff, bool MayMatch);
+
+public sealed class ReadImportChoicesAction(IUnitOfWorkFactory data) : IAction
+{
+    public static Permission Permission => PunchImportRules.Permission;
+
+    public async Task<Result<ImportChoices>> RunAsync(CurrentUser user)
+    {
+        var allowed = AttendanceRules.Allowed<ImportChoices>(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        var mayMatch = RolePermissions.For(user.Role, MatchMachineUserAction.Permission) == Grant.Yes;
+
+        return await Task.Run(() => data.Run(unit =>
+        {
+            var machines = unit.Attendance.Machines().Where(machine => machine.IsActive).ToList();
+            var maps = machines
+                .Select(machine => (machine.Id, Map: ColumnMap.FromJson(unit.Attendance.ColumnMapJson(machine.Id))))
+                .Where(pair => pair.Map is not null)
+                .ToDictionary(pair => pair.Id, pair => pair.Map!);
+
+            return Result.Success(new ImportChoices(machines, maps, mayMatch ? [.. unit.Staff.List().Where(person => !person.HasLeft)] : [], mayMatch));
+        }));
+    }
+}
