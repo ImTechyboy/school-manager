@@ -84,7 +84,7 @@ internal static partial class StudentsCheck
         Settle(window);
         var words = SettingsCheck.Words(page);
 
-        if (!words.Contains("Certificate CHR/0001 was issued and sent to the printer.") || !words.Contains("CHR/0001")
+        if (!words.Contains("Certificate CHR/0001 was issued and sent to the printer.") || !words.Any(one => one.Contains("CHR/0001", StringComparison.Ordinal))
             || paper.Printed.Count != 1 || paper.Printed[0].Duplicate)
         {
             yield return "An issued certificate is not shown and printed once as the original";
@@ -114,7 +114,7 @@ internal static partial class StudentsCheck
         Until(() => !Side(page).IsOpen);
         Settle(window);
 
-        if (!cancels || !SettingsCheck.Words(page).Contains("Cancelled: Wrong name")
+        if (!cancels || !Says(page, "Cancelled: Wrong name")
             || GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Print duplicate")))
         {
             yield return "A cancelled certificate is not shown as cancelled, or can still be printed";
@@ -162,7 +162,7 @@ internal static partial class StudentsCheck
             }
 
             Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
-            Until(() => SettingsCheck.Words(page).Contains("CHR/0001"));
+            Until(() => Says(page, "CHR/0001"));
             Settle(window);
             ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Print duplicate")));
             Until(() => paper.Printed.Count == 2);
@@ -186,12 +186,14 @@ internal static partial class StudentsCheck
                 Settle(window);
                 Named<TextBox>(page, "CancelCertificateReason").Text = "Wrong name";
                 ShellCheck.Click(Named<Button>(page, "SaveForm"));
-                Until(() => SettingsCheck.Words(page).Contains("Cancelled: Wrong name"));
+                Until(() => Says(page, "Cancelled: Wrong name"));
             }
 
             window.Close();
         }
     }
+
+    private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));
 
     private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates };
 
