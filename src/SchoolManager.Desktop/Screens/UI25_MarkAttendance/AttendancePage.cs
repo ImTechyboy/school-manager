@@ -220,8 +220,21 @@ public sealed class AttendancePage : UserControl, IUnsavedWork
 
         if (at >= 0 && at + 1 < _lines.Count)
         {
-            _lines[at + 1].Choice.Focus();
+            FocusOn(_lines[at + 1].Choice);
         }
+    }
+
+    // A list box may not take the focus itself, so the line that is chosen does.
+    private static void FocusOn(SegmentedChoice choice)
+    {
+        choice.UpdateLayout();
+
+        if (choice.ItemContainerGenerator.ContainerFromIndex(Math.Max(0, choice.SelectedIndex)) is ListBoxItem item && item.Focus())
+        {
+            return;
+        }
+
+        choice.Focus();
     }
 
     private static char? KeyChar(Key key) => key switch

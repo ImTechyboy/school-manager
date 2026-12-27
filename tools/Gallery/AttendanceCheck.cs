@@ -75,7 +75,7 @@ internal static class AttendanceCheck
             yield return $"Keyboard: the footer says \"{Footer(page)}\"";
         }
 
-        if (!second.IsKeyboardFocusWithin && !IsFocusMoved(window, Named<ListBox>(page, "Mark2")))
+        if (!IsFocusIn(window, second))
         {
             yield return "Keyboard: the focus did not go to the next student";
         }
@@ -96,7 +96,7 @@ internal static class AttendanceCheck
             yield return $"Keyboard: pressing Save twice saved {store.Saves} times, or the page still holds unsaved marks";
         }
 
-        if (store.Marks.Count != 3 || store.Marks[1] != AttendanceStatus.Absent || store.Marks[2] != AttendanceStatus.HalfDay)
+        if (store.Marks.Count != 3 || store.Marks[0] != AttendanceStatus.Absent || store.Marks[1] != AttendanceStatus.HalfDay)
         {
             yield return "Keyboard: the saved marks are not the ones chosen";
         }
@@ -133,9 +133,10 @@ internal static class AttendanceCheck
         window.Close();
     }
 
-    private static bool IsFocusMoved(Window window, FrameworkElement expected) =>
+    // The logical focus is a line of the second student's choice, or the choice itself.
+    private static bool IsFocusIn(Window window, ListBox choice) =>
         System.Windows.Input.FocusManager.GetFocusedElement(window) is DependencyObject now
-        && (now == expected || GalleryCheck.Elements(expected).Contains(now));
+        && (now == choice || (now is ListBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) == choice));
 
     private static string Footer(FrameworkElement page) => Named<TextBlock>(page, "AttendanceFooter").Text;
 
