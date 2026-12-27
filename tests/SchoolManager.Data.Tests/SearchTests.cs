@@ -19,6 +19,7 @@ public sealed class SearchTests : IDisposable
     public SearchTests()
     {
         _pc.Execute("UPDATE academic_year SET is_current = 1, start_date = '2026-04-01', end_date = '2027-03-31'; UPDATE student SET search_text = '-';");
+        _pc.Execute("UPDATE app_setting SET value = 'ON' WHERE key = 'security.teacher_logins';");
         _pc.Execute($"""
             INSERT INTO staff (id, staff_no, full_name, designation, joined_on, created_at, created_by)
             VALUES (81, 'E81', 'Tara', 'Teacher', '2026-04-01', {By});
