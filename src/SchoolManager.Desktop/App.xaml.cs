@@ -35,6 +35,7 @@ using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
 using SchoolManager.Desktop.Screens.UI30_ExamSetup;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
+using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
 using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
@@ -507,7 +508,7 @@ public partial class App : System.Windows.Application
             HomeAsk.Backup => PageId.Backup,
             HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
-            HomeAsk.MarkAttendance => PageId.Attendance,
+            HomeAsk.MarkAttendance or HomeAsk.StaffAttendance => PageId.Attendance,
             HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
             _ => PageId.Fees,
         });
@@ -878,8 +879,7 @@ public partial class App : System.Windows.Application
                 new CertificatesPage(StudentPartsFor(database, clock, new StudentRepository(database, clock)), user),
             PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No =>
                 new ExamSetupPage(new ExamStore(database, clock), user),
-            PageId.Attendance when RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No =>
-                new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection),
+            PageId.Attendance when MayMarkStudents(user) || MayReadStaffDays(user) => AttendanceScreen(database, user, clock),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
             _ => null,
@@ -912,6 +912,16 @@ public partial class App : System.Windows.Application
             CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
             Pc = new PcSettingsFile(PcFile),
         };
+
+    private static bool MayMarkStudents(CurrentUser user) => RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No;
+
+    private static bool MayReadStaffDays(CurrentUser user) => RolePermissions.For(user.Role, ReadStaffDayAction.Permission) != Grant.No;
+
+    // Students and staff, each for those who have the right to it. The Receptionist's Home button opens the staff tab.
+    private AttendancePages AttendanceScreen(DbConnectionFactory database, CurrentUser user, IClock clock) => new(
+        MayMarkStudents(user) ? new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection) : null,
+        MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user) : null,
+        _homeAsked == HomeAsk.StaffAttendance);
 
     private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
