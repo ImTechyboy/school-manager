@@ -874,7 +874,7 @@ public partial class App : System.Windows.Application
             PageId.Settings => SettingsScreen(database, user, clock),
             PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No
                 || RolePermissions.For(user.Role, ReadMarkChoicesAction.Permission) != Grant.No =>
-                new ExamsPage(new MarksStore(database, clock), new ExamStore(database, clock), clock, user),
+                new ExamsPage(new MarksStore(database, clock), new ExamStore(database, clock), clock, user, new ResultsStore(database, clock)),
             PageId.Attendance when RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No =>
                 new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>

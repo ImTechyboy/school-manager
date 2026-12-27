@@ -6,11 +6,11 @@ using SchoolManager.Domain.Students;
 namespace SchoolManager.Application.Exams;
 
 /// <summary>One line of UI-32. <paramref name="Result"/> is the working out of today unless the class is finalised, when it is what was saved.</summary>
-public sealed record ResultLine(
+public sealed record StudentResult(
     long EnrolmentId, int? RollNo, string Name, ResultOutput Result, string? Decision, string? DecisionReason, long UnpaidPaise);
 
 public sealed record ResultsSheet(
-    string Section, bool Finalised, string? SharesProblem, IReadOnlyList<ResultLine> Lines, IReadOnlyList<string> NotReady);
+    string Section, bool Finalised, string? SharesProblem, IReadOnlyList<StudentResult> Lines, IReadOnlyList<string> NotReady);
 
 internal static class ResultsAccess
 {
@@ -69,7 +69,7 @@ public sealed class ReadResultsAction(IResultsStore store) : IAction
                 notReady.AddRange(own?.Decision is null && item.Output.Outcome == ResultOutcome.NoResult && item.Output.Missing.Count == 0
                     ? [$"{item.Name}: has no result. Choose Promote or Repeat."] : []);
 
-                return new ResultLine(student.EnrolmentId, student.RollNo, student.Name, item.Output, own?.Decision, own?.Reason, own?.UnpaidPaise ?? 0);
+                return new StudentResult(student.EnrolmentId, student.RollNo, student.Name, item.Output, own?.Decision, own?.Reason, own?.UnpaidPaise ?? 0);
             }).ToList();
 
             return Result.Success(new ResultsSheet(read.Value.Section, saved.Value.Finalised, saved.Value.SharesProblem, lines, notReady));
