@@ -26,7 +26,10 @@ public sealed class MigrationTests : IDisposable
 
     private readonly TestDatabase _database = new();
 
-    private static Migration Second(string sql) => new(2, "0002_test.sql", sql);
+    // The scripts the app has now. A test of a later upgrade adds one more.
+    private static long Last => MigrationRunner.Embedded().Count;
+
+    private static Migration Second(string sql) => new(MigrationRunner.Embedded().Count + 1, "9999_test.sql", sql);
 
     public void Dispose() => _database.Dispose();
 
@@ -48,7 +51,7 @@ public sealed class MigrationTests : IDisposable
     [Fact]
     public void The_built_in_script_is_the_approved_one_unchanged()
     {
-        var script = Assert.Single(MigrationRunner.Embedded());
+        var script = MigrationRunner.Embedded()[0];
 
         using var stream = typeof(MigrationTests).Assembly.GetManifestResourceStream("0001_initial.sql")!;
         using var reader = new StreamReader(stream);
@@ -65,10 +68,12 @@ public sealed class MigrationTests : IDisposable
 
         new MigrationRunner(AppVersion, clock).Upgrade(connection, _ => Assert.Fail("There is nothing to back up."));
 
-        var row = Assert.Single(connection.Query<(long, string, string, string)>(
-            "SELECT version, name, app_version, applied_at FROM schema_version;"));
-        Assert.Equal((1L, "0001_initial.sql", AppVersion, "2026-12-25T09:00:05Z"), row);
-        Assert.Equal(64, connection.ExecuteScalar<string>("SELECT script_sha256 FROM schema_version;")!.Length);
+        var rows = connection.Query<(long, string, string, string)>(
+            "SELECT version, name, app_version, applied_at FROM schema_version ORDER BY version;").ToList();
+        Assert.Equal(
+            [(1L, "0001_initial.sql", AppVersion, "2026-12-25T09:00:05Z"), (2L, "0002_staff_leave_by.sql", AppVersion, "2026-12-25T09:00:05Z")],
+            rows);
+        Assert.All(connection.Query<string>("SELECT script_sha256 FROM schema_version;"), sha => Assert.Equal(64, sha.Length));
     }
 
     [Fact]
@@ -113,9 +118,37 @@ public sealed class MigrationTests : IDisposable
                 "fees.fine_grace_days=0", "fees.fine_max_paise=0", "fees.fine_type=NONE",
                 "fees.mid_year_joiner=FROM_JOINING_MONTH", "fees.sibling_leaves=KEEP_TO_YEAR_END", "fees.split_mode=A",
                 "fees.split_others_percent=10", "fees.start_date=", "print.receipt_hindi=OFF", "security.attendance_edit_days=7",
-                "security.auto_lock_minutes=10", "security.teacher_logins=OFF",
+                "security.auto_lock_minutes=10", "security.teacher_logins=OFF", "staff.leave_by=PRINCIPAL",
             ],
             Names(connection, "SELECT key || '=' || value FROM app_setting ORDER BY key;"));
+    }
+
+    // BUG-266, SCHEMA.md section 12, point 6: a school made by the version before has data, and must have
+    // every setting after the update. A setting that is missing stops the program that reads it.
+    [Fact]
+    public void A_school_from_the_version_before_gets_every_setting_and_keeps_its_own()
+    {
+        using var connection = _database.Factory.OpenOrCreate();
+        new MigrationRunner([MigrationRunner.Embedded()[0]], AppVersion).Upgrade(connection, _ => { });
+        connection.Execute("DELETE FROM app_setting WHERE key = 'staff.leave_by';");
+        connection.Execute("UPDATE app_setting SET value = 'B' WHERE key = 'fees.split_mode';");
+        connection.Execute(
+            "INSERT INTO staff (staff_no, full_name, designation, joined_on, created_at, created_by) VALUES ('S0001', 'Sunita Verma', 'Teacher', '2020-04-01', '2026-12-01T00:00:00Z', 1);");
+        var backedUp = 0L;
+
+        new MigrationRunner(AppVersion).Upgrade(connection, open => backedUp = Count(open, "SELECT count(*) FROM app_setting WHERE key = 'staff.leave_by';"));
+
+        Assert.Equal(0, backedUp);
+        var kept = connection.Query<(string, string)>("SELECT key, value FROM app_setting;").ToDictionary(row => row.Item1, row => row.Item2);
+
+        foreach (var setting in SchoolManager.Application.Common.Settings.All)
+        {
+            Assert.True(kept.ContainsKey(setting.Key) || setting.Key == "print.receipt_layout", $"{setting.Key} is missing after the update");
+        }
+
+        Assert.Equal("PRINCIPAL", kept["staff.leave_by"]);
+        Assert.Equal("B", kept["fees.split_mode"]);
+        Assert.Equal(1, Count(connection, "SELECT count(*) FROM staff;"));
     }
 
     [Fact]
@@ -126,7 +159,7 @@ public sealed class MigrationTests : IDisposable
 
         new MigrationRunner("2.0.0").Upgrade(connection, _ => Assert.Fail("Nothing changes, so no backup."));
 
-        Assert.Equal(1, Count(connection, "SELECT count(*) FROM schema_version;"));
+        Assert.Equal(Last, Count(connection, "SELECT count(*) FROM schema_version;"));
         Assert.Equal(15, Count(connection, "SELECT count(*) FROM class_level;"));
     }
 
@@ -142,8 +175,8 @@ public sealed class MigrationTests : IDisposable
             connection,
             open => versionsAtBackup = Count(open, "SELECT count(*) FROM schema_version;"));
 
-        Assert.Equal(1, versionsAtBackup);
-        Assert.Equal(2, Count(connection, "SELECT max(version) FROM schema_version;"));
+        Assert.Equal(Last, versionsAtBackup);
+        Assert.Equal(Last + 1, Count(connection, "SELECT max(version) FROM schema_version;"));
         Assert.Equal("B", connection.ExecuteScalar<string>("SELECT value FROM app_setting WHERE key = 'fees.split_mode';"));
         Assert.Equal(15, Count(connection, "SELECT count(*) FROM class_level;"));
     }
@@ -201,7 +234,7 @@ public sealed class MigrationTests : IDisposable
 
         Assert.Equal(0, Count(connection, "SELECT count(*) FROM sqlite_master;"));
         new MigrationRunner(AppVersion).Upgrade(connection, _ => { });
-        Assert.Equal(1, Count(connection, "SELECT count(*) FROM schema_version;"));
+        Assert.Equal(Last, Count(connection, "SELECT count(*) FROM schema_version;"));
     }
 
     [Fact]
@@ -214,7 +247,7 @@ public sealed class MigrationTests : IDisposable
             new MigrationRunner(AppVersion).Upgrade(connection, _ => Assert.Fail("Nothing changes, so no backup.")));
 
         Assert.Equal("This data was saved by a newer version. Please update the app.", error.Message);
-        Assert.Equal(2, Count(connection, "SELECT count(*) FROM schema_version;"));
+        Assert.Equal(Last + 1, Count(connection, "SELECT count(*) FROM schema_version;"));
     }
 
     [Fact]
@@ -240,7 +273,7 @@ public sealed class MigrationTests : IDisposable
 
         Runner(Second(Rebuild(connection))).Upgrade(connection, _ => { });
 
-        Assert.Equal(2, Count(connection, "SELECT max(version) FROM schema_version;"));
+        Assert.Equal(Last + 1, Count(connection, "SELECT max(version) FROM schema_version;"));
         Assert.Equal(parts, Schema(connection));
         Assert.Equal(rows, Rows(connection));
         Assert.Empty(connection.Query("PRAGMA foreign_key_check;"));
@@ -262,7 +295,7 @@ public sealed class MigrationTests : IDisposable
 
         Assert.ThrowsAny<Exception>(() => Runner(Second(Rebuild(connection) + mistake)).Upgrade(connection, _ => { }));
 
-        Assert.Equal(1, Count(connection, "SELECT max(version) FROM schema_version;"));
+        Assert.Equal(Last, Count(connection, "SELECT max(version) FROM schema_version;"));
         Assert.Equal(parts, Schema(connection));
         Assert.Equal(rows, Rows(connection));
         Assert.Equal(1, Count(connection, "PRAGMA foreign_keys;"));
@@ -361,7 +394,7 @@ public sealed class MigrationTests : IDisposable
             using var database = new TestDatabase();
             using var connection = database.Factory.OpenOrCreate();
             Runner(Second(sql)).Upgrade(connection, _ => { });
-            return connection.ExecuteScalar<string>("SELECT script_sha256 FROM schema_version WHERE version = 2;")!;
+            return connection.ExecuteScalar<string>($"SELECT script_sha256 FROM schema_version WHERE version = {Last + 1};")!;
         }
 
         const string Unix = "CREATE TABLE extra (\n  id INTEGER PRIMARY KEY\n) STRICT;\n";
@@ -384,7 +417,7 @@ public sealed class MigrationTests : IDisposable
 
     private static void AssertStillOnVersionOne(SqliteConnection connection)
     {
-        Assert.Equal(1, Count(connection, "SELECT max(version) FROM schema_version;"));
+        Assert.Equal(Last, Count(connection, "SELECT max(version) FROM schema_version;"));
         Assert.Equal(0, Count(connection, "SELECT count(*) FROM sqlite_master WHERE name = 'extra';"));
         Assert.Equal(3, Count(connection, "SELECT count(*) FROM stream;"));
     }

@@ -29,6 +29,7 @@ internal static class SettingsCheck
         problems.AddRange(UsersCheck.Run(themes, folder));
         problems.AddRange(StaffCheck.Run(themes, folder));
         problems.AddRange(TeacherCheck.Run(themes, folder));
+        problems.AddRange(MachinesCheck.Run(themes, folder));
         problems.AddRange(FeeSetupCheck.Run(themes, folder));
         problems.AddRange(AutoFillCheck.Run(themes, folder));
         problems.AddRange(StudentsCheck.Run(themes, folder));
@@ -257,9 +258,9 @@ internal static class SettingsCheck
         var (window, page) = Open(themes, new School(), 1366, 720, Role.Admin);
         var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
 
-        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing", "History", "Users"]))
+        if (!tabs.Items.Cast<string>().SequenceEqual(["Calendar and holidays", "Printing", "Staff attendance", "History", "Users"]))
         {
-            yield return "An admin does not see just the sections with settings marked A";
+            yield return "An admin does not see just the sections with settings marked A, and Staff attendance";
         }
 
         window.UpdateLayout();

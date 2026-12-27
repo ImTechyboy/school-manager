@@ -242,8 +242,8 @@ public sealed class StaffActionsTests : IDisposable
         var left = await Leave("principal", id, switchOff: true);
         var unlinked = await new LinkStaffLoginAction(_school.Data, _school.Clock).RunAsync(principal, id, null);
 
-        Assert.Equal(UserRules.LastPrincipal, left.Error!.Message);
-        Assert.Equal(UserRules.LastPrincipal, unlinked.Error!.Message);
+        Assert.Equal(StaffRules.OnlyPrincipalLeft, left.Error!.Message);
+        Assert.Equal(StaffRules.LastPrincipalLinked, unlinked.Error!.Message);
         Assert.Null(Row(id).LeftOn);
         Assert.Equal(principal.Id, Row(id).UserId);
     }
@@ -257,8 +257,55 @@ public sealed class StaffActionsTests : IDisposable
 
         var refused = await Leave("principal", id, switchOff: true);
 
-        Assert.Equal(UserRules.LastPrincipal, refused.Error!.Message);
+        Assert.Equal(StaffRules.OnlyPrincipalLeft, refused.Error!.Message);
         Assert.Null(Row(id).LeftOn);
+    }
+
+    // BUG-273, TEST-135: the only principal is never marked as left, whoever does it and whatever is done
+    // with the login. With two active principals, one of them can still be marked as left.
+    [Theory]
+    [InlineData("principal", true)]
+    [InlineData("principal", false)]
+    [InlineData("admin", true)]
+    [InlineData("admin", false)]
+    public async Task The_only_principal_cannot_be_marked_as_left_with_or_without_the_login_switched_off(string by, bool switchOff)
+    {
+        var id = await Added();
+        var principal = Who("principal");
+        _school.Execute($"UPDATE app_user SET staff_id = {id} WHERE id = {principal.Id};");
+
+        var refused = await Leave(by, id, switchOff);
+
+        Assert.False(refused.IsSuccess);
+        Assert.Null(Row(id).LeftOn);
+        Assert.Equal(principal.Id, Row(id).UserId);
+    }
+
+    [Fact]
+    public async Task With_two_active_principals_one_of_them_can_be_marked_as_left()
+    {
+        var id = await Added();
+        await LoginFor(id, Role.Principal, "heads");
+
+        var left = await Leave("principal", id, switchOff: false);
+
+        Assert.True(left.IsSuccess, left.Error?.Message);
+        Assert.NotNull(Row(id).LeftOn);
+    }
+
+    // DEC-114: a principal who has left but still has a login does not count as a working principal.
+    [Fact]
+    public async Task A_principal_who_has_left_does_not_count_as_another_working_principal()
+    {
+        var id = await Added();
+        await LoginFor(id, Role.Principal, "heads");
+        Assert.True((await Leave("principal", id, switchOff: false)).IsSuccess);
+
+        var first = _school.Data.Run(unit => Result.Success(unit.Users.List().First(user => user.Username == "principal"))).Value;
+        var refused = await new SwitchOffUserAction(_school.Data, _school.Clock).RunAsync(Who("principal"), first.Id, first.Version);
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(UserRules.LastPrincipal, refused.Error!.Message);
     }
 
     [Fact]
@@ -346,7 +393,7 @@ public sealed class StaffActionsTests : IDisposable
         var admin = Who("admin");
         var refused = await Add.RunAsync(admin, Details("Another"), null, new LoginSet(Who("principal").Id));
 
-        Assert.Equal("You are not allowed to do this.", refused.Error!.Message);
+        Assert.Equal(StaffRules.NotYourLogin, refused.Error!.Message);
         Assert.Equal(0, _school.Read<long>("SELECT count(*) FROM staff;"));
 
         var saved = await Add.RunAsync(admin, Details("Another"), null, new LoginSet(Who("accountant").Id));
@@ -389,7 +436,7 @@ public sealed class StaffActionsTests : IDisposable
     // BUG-251: nobody is offered, or shown, a login they may not see in Users.
     [Theory]
     [InlineData("principal", 5, true)]
-    [InlineData("admin", 3, true)]
+    [InlineData("admin", 3, false)]
     [InlineData("accountant", 0, false)]
     public async Task The_list_gives_only_the_logins_the_role_may_see(string username, int logins, bool seesPrincipalLogin)
     {
@@ -400,6 +447,28 @@ public sealed class StaffActionsTests : IDisposable
 
         Assert.Equal(logins, list.Value.Logins.Count);
         Assert.Equal(seesPrincipalLogin, list.Value.Staff.Single().Username is not null);
+    }
+
+    // BUG-269, TEST-135: an admin does not see a principal's login and does not change it, but may still
+    // save the details of that staff member. The link stays as it was.
+    [Fact]
+    public async Task An_admin_can_save_a_staff_member_whose_login_is_a_principals_and_the_link_stays()
+    {
+        var id = await Added();
+        await new LinkStaffLoginAction(_school.Data, _school.Clock).RunAsync(Who("principal"), id, Who("principal").Id);
+        var row = Row(id);
+
+        var saved = await new EditStaffAction(_school.Data, _school.Clock).RunAsync(
+            Who("admin"), id, row.Version, row.Details with { Designation = "Clerk" });
+
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.Equal(("Clerk", Who("principal").Id), (Row(id).Details.Designation, Row(id).UserId));
+
+        // Choosing another login for them is still refused: the principal's link is not the admin's to change.
+        var swapped = await new EditStaffAction(_school.Data, _school.Clock).RunAsync(
+            Who("admin"), id, Row(id).Version, row.Details, null, new LoginSet(Who("accountant").Id));
+        Assert.False(swapped.IsSuccess);
+        Assert.Equal(Who("principal").Id, Row(id).UserId);
     }
 
     // BUG-259
