@@ -38,6 +38,9 @@ public static partial class StaffRules
     public const string BackBeforeLeaving = "They cannot rejoin before the day they left.";
     public const string NotFound = "This staff member was not found.";
     public const string NoLogin = "Choose the login.";
+    public const string OnlyPrincipalLeft = "The only principal cannot be marked as left.";
+    public const string NotYourLogin = "You are not allowed to change this person's login.";
+    public const string LastPrincipalLinked = "The last active principal's login must stay linked to this person.";
     public const string LoginUsed = "This login is linked to another staff member. Unlink it there first.";
     public const string StaffUsed = UserRules.StaffUsed;
     public const string LeftCannotLink = "A staff member who left cannot be linked to a new login.";
@@ -443,9 +446,17 @@ public sealed class MarkStaffLeftAction(IUnitOfWorkFactory data, IClock clock) :
                 return StaffRules.Wrong<bool>(StaffRules.LeftBeforeJoining);
             }
 
-            var login = switchOffLogin && staff is { UserId: not null, LoginActive: true }
+            // The only principal is never marked as left, with their login switched off or not (BUG-273).
+            var linked = staff is { UserId: not null, LoginActive: true }
                 ? unit.Users.List().FirstOrDefault(row => row.Id == staff.UserId)
                 : null;
+
+            if (linked is not null && UserRules.IsLastPrincipal(unit, linked))
+            {
+                return StaffRules.Refuse<bool>(AppErrorKind.Rule, StaffRules.OnlyPrincipalLeft);
+            }
+
+            var login = switchOffLogin ? linked : null;
 
             if (login is not null)
             {
@@ -616,18 +627,19 @@ internal static class StaffLogins
             return new AppError(AppErrorKind.Rule, StaffRules.LoginUsed);
         }
 
-        // The last principal's login must stay linked.
-        if (current is not null && UserRules.IsLastPrincipal(unit, current))
-        {
-            return new AppError(AppErrorKind.Rule, UserRules.LastPrincipal);
-        }
-
+        // Who may change this login comes first, so that nobody reads a rule about something they did not try (BUG-275).
         foreach (var row in new[] { current, target }.OfType<UserRow>())
         {
             if (RolePermissions.For(user.Role, UsersEdit) == Grant.No || !UserRules.MayManage(user, UsersEdit, row.Role))
             {
-                return new AppError(AppErrorKind.Permission, "You are not allowed to do this.");
+                return new AppError(AppErrorKind.Permission, StaffRules.NotYourLogin);
             }
+        }
+
+        // The last principal's login must stay linked.
+        if (current is not null && UserRules.IsLastPrincipal(unit, current))
+        {
+            return new AppError(AppErrorKind.Rule, StaffRules.LastPrincipalLinked);
         }
 
         if (current is not null)
