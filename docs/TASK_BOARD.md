@@ -2532,6 +2532,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Give payslip numbers only when finalising. Save the snapshot.
 3. Cash salaries go into the daily book on the day they are paid.
 4. Add the Staff group of UI-40.
+5. Before a run is prepared, list every paid staff member with a day that has no row or is not finalised, and start the run only when the list is empty (DEC-120). Days before a person first joined, after they left, and between leaving and coming back are never in the list. Add examples to TEST-183: a person without a shift, and a person who joined on the 16th.
 
 **DO NOT Touch / Out of Scope**
 - No bank file for salary transfers.

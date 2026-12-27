@@ -219,7 +219,7 @@ For each staff member and day, in this order:
 5. **No punches:** ABSENT.
 
 - **Seconds are dropped** from every machine time (cut to the minute) before any rule, so a punch at 08:20:30 is 08:20 (DEC-119).
-- **No shift:** a staff member with no shift, or a day before their first shift, gets no automatic row. A row exists only for a day with a punch, an approved leave or a hand mark. A day with punches and no shift is ABSENT, sent for review with the reason "No shift", unless steps 1 to 3 apply first (holiday, weekly day off, approved leave or a hand mark). No day before the joining date has a row (DEC-119).
+- **No shift:** a staff member with no shift, or a day before their first shift, gets no automatic row. A row exists only for a day with a punch, an approved leave or a hand mark. A day with punches and no shift is ABSENT, sent for review with the reason "No shift", unless steps 1 to 3 apply first (holiday, weekly day off, approved leave or a hand mark). No day before a person first joined, and no day between leaving and coming back, has a row (DEC-112, DEC-119).
 
 - A day that needs review cannot be finalised until the office fixes it.
 - Finalised days are used by payroll. Only the principal can change one, with a reason, and never after that month's payroll is final.
@@ -286,7 +286,7 @@ For each staff member and day, in this order:
 
 ### RULE-39 (stage 3)
 - One run for each month. It needs every day of that month finalised for every staff member.
-- **Days without a row (DEC-120):** a staff member with no shift has no row for a day without punches, leave or a hand mark (RULE-33). Before a run is prepared, the app lists every paid staff member who has such days (and any day not finalised). The office gives them a shift or marks the days by hand. The run is not started until the list is empty, so nobody is paid for days nobody checked.
+- **Days without a row (DEC-120):** a staff member with no shift has no row for a day without punches, leave or a hand mark (RULE-33). Before a run is prepared, the app lists every paid staff member who has such days (and any day not finalised). The office gives them a shift or marks the days by hand. The run is not started until the list is empty, so nobody is paid for days nobody checked. **Days before joining, after leaving, and between leaving and coming back are not counted and are never in this list.**
 - **Payable days** = days in the month - Absent - Unpaid leave - half of each Half day. Late does not reduce pay. **[NEW]**
 - Payable days are counted in half days, so nothing is lost to decimals.
 - Parts marked "reduces with absence": monthly amount x payable half days / (2 x days in the month), rounded by RULE-13. **[NEW]**
