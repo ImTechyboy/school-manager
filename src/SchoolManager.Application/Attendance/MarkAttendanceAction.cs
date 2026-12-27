@@ -6,7 +6,11 @@ using SchoolManager.Domain.Students;
 namespace SchoolManager.Application.Attendance;
 
 /// <summary>One student on the register of a day. A student who is not marked yet is Present (RULE-09).</summary>
-public sealed record AttendanceStudent(long EnrolmentId, string Name, int? RollNo, AttendanceStatus Status);
+public sealed record AttendanceStudent(long EnrolmentId, string Name, int? RollNo, AttendanceStatus Status)
+{
+    /// <summary>False for a student who joined after the register was saved: shown Present, but nothing is stored yet.</summary>
+    public bool Stored { get; init; } = true;
+}
 
 /// <param name="Marked">False if nobody has saved this day yet, so every status is the default.</param>
 /// <param name="Version">The register's version, so two people saving the same day are not mixed up.</param>

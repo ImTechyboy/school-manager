@@ -302,4 +302,19 @@ public sealed class AttendanceTests : IDisposable
         Assert.False((await new ReadAbsentTodayAction(_store, _clock).RunAsync(Tara)).IsSuccess);
         Assert.False((await new ReadAbsentTodayAction(_store, _clock).RunAsync(new CurrentUser(71, "Acc", Role.Accountant))).IsSuccess);
     }
+
+    [Fact]
+    public async Task A_student_who_joins_after_the_class_was_marked_is_stored_on_the_next_save()
+    {
+        Assert.True((await Mark(Principal, Today, AttendanceStatus.Present)).IsSuccess);
+        var before = _pc.Read<long>("SELECT count(*) FROM student_attendance;");
+        var late = Student("Esha", 31, joined: "2026-06-17");
+
+        var sheet = (await Read(Principal, Today)).Value;
+        Assert.False(sheet.Students.Single(one => one.EnrolmentId == late).Stored);
+        Assert.True((await Mark(Principal, Today, AttendanceStatus.Present)).IsSuccess);
+
+        Assert.Equal(before + 1, _pc.Read<long>("SELECT count(*) FROM student_attendance;"));
+        Assert.All((await Read(Principal, Today)).Value.Students, one => Assert.True(one.Stored));
+    }
 }

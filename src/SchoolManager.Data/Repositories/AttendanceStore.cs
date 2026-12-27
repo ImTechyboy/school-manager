@@ -186,7 +186,7 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
                 .ToList();
 
             // Saving what is already saved changes nothing, so it adds nothing to the history.
-            if (sheet.Marked && sheet.Students.Zip(after).All(pair => pair.First.Status == pair.Second.Status))
+            if (sheet.Marked && sheet.Students.Zip(after).All(pair => pair.First.Stored && pair.First.Status == pair.Second.Status))
             {
                 return Result.Success(true);
             }
@@ -329,7 +329,10 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
                 new { sectionId, day, register = register?.Item1 ?? 0L })
             .Select(row => new AttendanceStudent(
                 row.Id, row.Name, row.Roll is { } roll ? (int)roll : null,
-                row.Status is null ? AttendanceStatus.Present : AttendanceStatusText.FromCode(row.Status)))
+                row.Status is null ? AttendanceStatus.Present : AttendanceStatusText.FromCode(row.Status))
+            {
+                Stored = register is null || row.Status is not null,
+            })
             .ToList();
 
         return new AttendanceSheet(sectionId, name, date, register is not null, register?.Item2 ?? 0, students);
