@@ -1,0 +1,490 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using SchoolManager.Application.Attendance;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Attendance;
+using SchoolManager.Desktop.Screens.UI37_Staff;
+
+namespace SchoolManager.Desktop.Screens.UI27_StaffAttendance;
+
+/// <summary>
+/// UI-27 Staff attendance (TASK-058): one day at a time with "Needs review" at the top, each row fixed by a hand mark, and
+/// "Finalise day". A school with no machine marks everyone present in one step and fixes the few who were not (REQ-47).
+/// A second tab shows the month for each staff member. The rules are in the actions.
+/// </summary>
+public sealed class StaffAttendancePage : UserControl
+{
+    private static readonly DayStatus[] Markable = [DayStatus.Present, DayStatus.Late, DayStatus.HalfDay, DayStatus.Absent];
+
+    private readonly IUnitOfWorkFactory _work;
+    private readonly IClock _clock;
+    private readonly CurrentUser _user;
+    private readonly bool _mayEdit;
+    private readonly PagedRows<object> _review = new([], 500);
+    private readonly PagedRows<object> _everyone = new([], 500);
+    private readonly PagedRows<object> _month = new([], 500);
+    private readonly ListTable _reviewTable;
+    private readonly ListTable _everyoneTable;
+    private readonly ListTable _monthTable;
+    private readonly TextBlock _reviewTitle = FormParts.Text("Needs review", "SectionTitle", 4);
+    private readonly TextBlock _everyoneTitle = FormParts.Text("Everyone", "SectionTitle", 4);
+    private readonly TextBlock _selected = FormParts.Text("Choose a row to mark it.", "Label", 8);
+    private readonly DatePicker _day = FormParts.Date();
+    private readonly ComboBox _status = FormParts.List(Markable.Select(MarkRules.Words));
+    private readonly TextBox _reason = FormParts.Box(longest: 200);
+    private readonly FieldLabel _reasonField;
+    private readonly ComboBox _monthName = FormParts.List(CultureInfo.InvariantCulture.DateTimeFormat.MonthNames.Where(name => name.Length > 0));
+    private readonly ComboBox _year = FormParts.List([]);
+    private readonly TabControl _tabs = new();
+    private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly MessageBar _problem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly Button _markOne = new() { Content = "Mark selected", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _markAll = new() { Content = "Mark everyone present", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _finalise = new() { Content = "Finalise day", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _leave = new() { Content = "Leave for selected" };
+    private readonly Button _previous = new() { Content = "Previous day", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _next = new() { Content = "Next day", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _today = new() { Content = "Today" };
+    private StaffDayPage? _page;
+    private StaffDayLine? _chosen;
+    private bool _busy;
+    private bool _loading;
+    private bool _again;
+
+    public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    {
+        _work = work;
+        _clock = clock;
+        _user = user;
+        Focusable = false;
+        _mayEdit = RolePermissions.For(user.Role, MarkStaffDayAction.Permission) == Grant.Yes;
+
+        foreach (var main in new[] { _markOne, _markAll, _finalise })
+        {
+            main.SetResourceReference(StyleProperty, "MainButton");
+        }
+
+        foreach (var second in new[] { _leave, _previous, _next, _today })
+        {
+            second.SetResourceReference(StyleProperty, "SecondButton");
+        }
+
+        _reviewTable = SmallTable.Make(
+            _review, 220, ("Staff", nameof(Row.Name), 3), ("Reason", nameof(Row.Reason), 3), ("First in", nameof(Row.FirstIn), 1.4));
+        _everyoneTable = SmallTable.Make(
+            _everyone, 420, ("Staff", nameof(Row.Name), 3), ("First in", nameof(Row.FirstIn), 1.4), ("Last out", nameof(Row.LastOut), 1.4),
+            ("Hours", nameof(Row.Hours), 1.2), ("Status", nameof(Row.Status), 2), ("Source", nameof(Row.Source), 1.6));
+        _monthTable = SmallTable.Make(
+            _month, 480, ("Staff", nameof(MonthRow.Name), 3), ("Present", nameof(MonthRow.Present), 1.2), ("Late", nameof(MonthRow.Late), 1),
+            ("Half day", nameof(MonthRow.HalfDay), 1.2), ("Absent", nameof(MonthRow.Absent), 1.2), ("Paid leave", nameof(MonthRow.PaidLeave), 1.3),
+            ("Unpaid leave", nameof(MonthRow.UnpaidLeave), 1.5), ("Holidays", nameof(MonthRow.Holidays), 1.3),
+            ("Days off", nameof(MonthRow.DaysOff), 1.2), ("Hours", nameof(MonthRow.Hours), 1.2), ("To review", nameof(MonthRow.ToReview), 1.3));
+
+        _done.KeepInView();
+        _problem.KeepInView();
+        _reasonField = new FieldLabel { Label = "Reason for changing a final day", Content = _reason, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
+        Content = BuildPage();
+
+        var today = clock.Today;
+        _day.SelectedDate = today.ToDateTime(TimeOnly.MinValue);
+        _status.SelectedIndex = 0;
+        _monthName.SelectedIndex = today.Month - 1;
+
+        _year.ItemsSource = Enumerable.Range(today.Year - 1, 3).Select(year => year.ToString(CultureInfo.InvariantCulture)).ToList();
+
+        _year.SelectedItem = today.Year.ToString(CultureInfo.InvariantCulture);
+        _day.SelectedDateChanged += async (_, _) => await LoadDayAsync();
+        _previous.Click += (_, _) => Step(-1);
+        _next.Click += (_, _) => Step(1);
+        _today.Click += (_, _) => _day.SelectedDate = _clock.Today.ToDateTime(TimeOnly.MinValue);
+        _reviewTable.SelectionChanged += (_, _) => Chosen(_reviewTable, _everyoneTable);
+        _everyoneTable.SelectionChanged += (_, _) => Chosen(_everyoneTable, _reviewTable);
+        _markOne.Click += async (_, _) => await MarkOneAsync();
+        _markAll.Click += async (_, _) => await MarkAllAsync();
+        _finalise.Click += async (_, _) => await FinaliseAsync();
+        _leave.Click += (_, _) => OpenLeave();
+        _monthName.SelectionChanged += async (_, _) => await LoadMonthAsync();
+        _year.SelectionChanged += async (_, _) => await LoadMonthAsync();
+        _tabs.SelectionChanged += async (_, e) =>
+        {
+            if (e.OriginalSource == _tabs && _tabs.SelectedIndex == 1)
+            {
+                await LoadMonthAsync();
+            }
+        };
+        PageRoom.Fill(this);
+        Loaded += async (_, _) => await LoadDayAsync();
+    }
+
+    /// <summary>The parts a check needs to reach, as this page is made in code.</summary>
+    public DatePicker DayBox => _day;
+
+    public ListTable ReviewTable => _reviewTable;
+
+    public ListTable EveryoneTable => _everyoneTable;
+
+    public ListTable MonthTable => _monthTable;
+
+    public ComboBox StatusBox => _status;
+
+    public TextBox ReasonBox => _reason;
+
+    public Button MarkButton => _markOne;
+
+    public Button MarkAllButton => _markAll;
+
+    public Button FinaliseButton => _finalise;
+
+    public Button LeaveButton => _leave;
+
+    public MessageBar Done => _done;
+
+    public MessageBar Problem => _problem;
+
+    public TabControl Tabs => _tabs;
+
+    public TextBlock ReviewTitle => _reviewTitle;
+
+    /// <summary>Asks before a day is made final. Replaced only by checks.</summary>
+    public Func<string, string, bool>? Ask { get; set; }
+
+    /// <summary>Whether the day page is loaded, for a check.</summary>
+    public Task Loading { get; private set; } = Task.CompletedTask;
+
+    private UIElement BuildPage()
+    {
+        var dayTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        dayTab.Children.Add(FormParts.Row(_previous, _day, new FrameworkElement { Width = 8 }, _next, _today));
+        dayTab.Children.Add(new FrameworkElement { Height = 8 });
+        dayTab.Children.Add(_done);
+        dayTab.Children.Add(_problem);
+        dayTab.Children.Add(_reviewTitle);
+        dayTab.Children.Add(_reviewTable);
+        dayTab.Children.Add(new FrameworkElement { Height = 12 });
+        dayTab.Children.Add(_everyoneTitle);
+        dayTab.Children.Add(_everyoneTable);
+        dayTab.Children.Add(new FrameworkElement { Height = 12 });
+        dayTab.Children.Add(_selected);
+        dayTab.Children.Add(new FieldLabel { Label = "Mark as", Content = _status, Margin = new Thickness(0, 0, 0, 8) });
+        dayTab.Children.Add(_reasonField);
+        dayTab.Children.Add(FormParts.Row(_markOne, _markAll, _finalise, _leave));
+
+        var monthTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        monthTab.Children.Add(FormParts.Row(_monthName, new FrameworkElement { Width = 8 }, _year));
+        monthTab.Children.Add(new FrameworkElement { Height = 8 });
+        monthTab.Children.Add(_monthTable);
+
+        _tabs.Items.Add(new TabItem { Header = "Day", Content = dayTab });
+        _tabs.Items.Add(new TabItem { Header = "Month", Content = monthTab });
+        var page = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+        page.Children.Add(FormParts.Text("Staff attendance", "SectionTitle", 8));
+        page.Children.Add(_tabs);
+
+        return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    private DateOnly? Day => _day.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
+
+    private void Step(int by)
+    {
+        if (Day is { } day)
+        {
+            _day.SelectedDate = day.AddDays(by).ToDateTime(TimeOnly.MinValue);
+        }
+    }
+
+    private Task LoadDayAsync()
+    {
+        // What was said about another day is not left on the page (BUG-345).
+        _done.Text = _problem.Text = string.Empty;
+        return Loading = ReadDayAsync();
+    }
+
+    private async Task ReadDayAsync()
+    {
+        // A day asked for while another is loading is loaded when that one is done, so the list is always of the day in the box.
+        if (_loading)
+        {
+            _again = true;
+            return;
+        }
+
+        _loading = true;
+
+        try
+        {
+            do
+            {
+                _again = false;
+
+                if (Day is not { } day)
+                {
+                    return;
+                }
+
+                var read = await new ReadStaffDayAction(_work, _clock).RunAsync(_user, day);
+
+                if (_again)
+                {
+                    continue;
+                }
+
+                if (!read.IsSuccess)
+                {
+                    _problem.Text = read.Error!.Message;
+                    _page = null;
+                    _review.Replace([]);
+                    _everyone.Replace([]);
+                    _reviewTitle.Text = "Needs review";
+                    _chosen = null;
+                    Buttons();
+                    return;
+                }
+
+                _page = read.Value;
+                _review.Replace(_page.NeedsReview.Select(line => new Row(line)));
+                _everyone.Replace(_page.Others.Select(line => new Row(line)));
+                _reviewTitle.Text = _page.NeedsReview.Count == 0 ? "Needs review: nothing" : $"Needs review ({_page.NeedsReview.Count})";
+                _chosen = null;
+                _selected.Text = "Choose a row to mark it.";
+                _reasonField.Visibility = Visibility.Collapsed;
+                Buttons();
+            }
+            while (_again);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void Buttons()
+    {
+        var past = Day is { } day && day <= _clock.Today;
+        var final = _chosen is { IsFinal: true };
+        var mayChange = _chosen is not null && (!final || _user.Role == Role.Principal);
+        _markOne.Visibility = _status.Visibility = _mayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _markAll.Visibility = _mayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _finalise.Visibility = _mayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _markOne.IsEnabled = _mayEdit && past && mayChange && _page is { PayrollFinal: false };
+        _markAll.IsEnabled = _mayEdit && past && _page is { PayrollFinal: false };
+        _finalise.IsEnabled = _mayEdit && _page is { CanFinalise: true };
+        _reasonField.Visibility = final && _user.Role == Role.Principal ? Visibility.Visible : Visibility.Collapsed;
+        _leave.Visibility = _chosen is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void Chosen(ListTable from, ListTable other)
+    {
+        if (from.SelectedItem is not Row row)
+        {
+            return;
+        }
+
+        other.SelectedItem = null;
+        _chosen = row.Line;
+        _selected.Text = row.Line.IsFinal
+            ? _user.Role == Role.Principal
+                ? $"{row.Name} is final for this day. Give the reason to change it."
+                : $"{row.Name} is final for this day. Only the Principal can change it."
+            : $"{row.Name}: {row.Status}.";
+        _reason.Text = string.Empty;
+        Buttons();
+    }
+
+    private async Task MarkOneAsync()
+    {
+        if (_chosen is not { } line || _page is not { } page || _status.SelectedIndex < 0)
+        {
+            _problem.Text = "Choose the staff member to mark.";
+            return;
+        }
+
+        await RunAsync(
+            () => new MarkStaffDayAction(_work, _clock).RunAsync(_user, line.StaffId, page.Day, Markable[_status.SelectedIndex], _reason.Text),
+            () => $"{line.Name} was marked {MarkRules.Words(Markable[_status.SelectedIndex]).ToLowerInvariant()} on {IndianFormat.Date(page.Day)}.");
+    }
+
+    private async Task MarkAllAsync()
+    {
+        if (Day is not { } day)
+        {
+            return;
+        }
+
+        var marked = 0;
+        await RunAsync(async () =>
+        {
+            var done = await new MarkEveryonePresentAction(_work, _clock).RunAsync(_user, day);
+            marked = done.IsSuccess ? done.Value : 0;
+
+            return done.IsSuccess
+                ? Result.Success(true)
+                : Result.Failure<bool>(done.Error!);
+        }, () => marked == 0
+            ? "Nobody needed marking. Rows that need review, days off and holidays are left as they are."
+            : $"{marked} marked present. Rows that need review are left as they are.");
+    }
+
+    private async Task FinaliseAsync()
+    {
+        if (Day is not { } day)
+        {
+            return;
+        }
+
+        var sure = (Ask ?? ((heading, message) => ConfirmBox.Ask(Window.GetWindow(this), heading, message, "Finalise day", "Not yet")))(
+            "Finalise this day?", $"{IndianFormat.Date(day)} will be used by payroll. Only the Principal can change it after that.");
+
+        if (sure)
+        {
+            await RunAsync(async () =>
+            {
+                var done = await new FinaliseDateAction(_work, _clock).RunAsync(_user, day);
+
+                return done.IsSuccess ? Result.Success(true) : Result.Failure<bool>(done.Error!);
+            }, () => _page?.All.Count(one => !one.IsFinal) is > 0 and var left
+                ? $"Made final. {left} still not final, as they have no result yet."
+                : "The day is final.");
+        }
+    }
+
+    private async Task RunAsync(Func<Task<Result>> work, Func<string> saved)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _done.Text = _problem.Text = string.Empty;
+
+        try
+        {
+            var result = await work();
+
+            if (!result.IsSuccess)
+            {
+                _problem.Text = result.Error!.Message;
+                return;
+            }
+
+            await ReadDayAsync();
+            _done.Text = saved();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // A person who may add leave (the school's choice, DEC-112) reaches it from here. A Receptionist cannot open UI-37.
+    private async void OpenLeave()
+    {
+        if (_chosen is not { } line)
+        {
+            return;
+        }
+
+        var rights = await new ReadLeaveRightsAction(_work).RunAsync(_user);
+
+        if (!rights.IsSuccess || !rights.Value.MayRecord)
+        {
+            _problem.Text = rights.IsSuccess ? AttendanceRules.LeaveNotYours : rights.Error!.Message;
+            return;
+        }
+
+        var tab = new LeaveTab(_work, _clock, _user);
+        await tab.ShowAsync(line.StaffId, true, true);
+        var window = new Window
+        {
+            Title = $"Leave: {line.Name}",
+            Content = new ScrollViewer { Content = tab, Margin = new Thickness(16) },
+            Width = 520,
+            Height = 560,
+            Owner = Window.GetWindow(this),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        window.SetResourceReference(Control.BackgroundProperty, "Surface");
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                window.Close();
+            }
+        };
+        window.ShowDialog();
+        await ReadDayAsync();
+    }
+
+    private async Task LoadMonthAsync()
+    {
+        if (_monthName.SelectedIndex < 0 || _year.SelectedItem is not string year)
+        {
+            return;
+        }
+
+        var read = await new ReadStaffMonthAction(_work).RunAsync(_user, int.Parse(year, CultureInfo.InvariantCulture), _monthName.SelectedIndex + 1);
+
+        if (!read.IsSuccess)
+        {
+            _problem.Text = read.Error!.Message;
+            return;
+        }
+
+        _month.Replace(read.Value.Select(line => new MonthRow(line)));
+    }
+
+    private sealed record Row(StaffDayLine Line)
+    {
+        public string Name => $"{Line.Name} ({Line.StaffNo})";
+
+        public string Reason => Line.ReviewReason ?? string.Empty;
+
+        public string FirstIn => Line.FirstIn is { } time ? time.ToString("h:mm tt", CultureInfo.InvariantCulture) : "-";
+
+        public string LastOut => Line.LastOut is { } time ? time.ToString("h:mm tt", CultureInfo.InvariantCulture) : "-";
+
+        public string Hours => Line.WorkedMinutes is { } minutes ? $"{minutes / 60}:{minutes % 60:00}" : "-";
+
+        public string Status => (Line.Status is { } status ? MarkRules.Words(status) : "Not marked") + (Line.IsFinal ? " (final)" : string.Empty);
+
+        public string Source => Line.Source switch
+        {
+            DaySource.Machine => "Machine",
+            DaySource.Manual => "By hand",
+            DaySource.Calendar => "Calendar",
+            _ => "-",
+        };
+    }
+
+    private sealed record MonthRow(StaffMonthLine Line)
+    {
+        public string Name => $"{Line.Name} ({Line.StaffNo})";
+
+        public int Present => Line.Present;
+
+        public int Late => Line.Late;
+
+        public int HalfDay => Line.HalfDay;
+
+        public int Absent => Line.Absent;
+
+        public int PaidLeave => Line.PaidLeave;
+
+        public int UnpaidLeave => Line.UnpaidLeave;
+
+        public int Holidays => Line.Holidays;
+
+        public int DaysOff => Line.WeeklyOff;
+
+        public string Hours => $"{Line.WorkedMinutes / 60}:{Line.WorkedMinutes % 60:00}";
+
+        public int ToReview => Line.NeedsReview;
+    }
+}

@@ -84,35 +84,38 @@ public sealed partial class StudentRepository : IStudentMoves
         ArgumentNullException.ThrowIfNull(leaving);
         ArgumentNullException.ThrowIfNull(user);
 
-        return Move(leaving.StudentId, leaving.RowVersion, user, (unit, student, now) =>
+        return Move(leaving.StudentId, leaving.RowVersion, user, (unit, student, now) => Depart(unit, user, student, leaving, now));
+    }
+
+    // The student's own row and class are closed on the day. The fees follow in Move.
+    private static string? Depart(UnitOfWork unit, CurrentUser user, Standing student, Leaving leaving, string now)
+    {
+        if (student.Status != "ACTIVE")
         {
-            if (student.Status != "ACTIVE")
-            {
-                return "This student has already left.";
-            }
+            return "This student has already left.";
+        }
 
-            var day = leaving.LeftOn!.Value;
-            var enrolment = CurrentEnrolment(unit, leaving.StudentId);
+        var day = leaving.LeftOn!.Value;
+        var enrolment = CurrentEnrolment(unit, leaving.StudentId);
 
-            if (day < Day(enrolment?.JoinedOn ?? student.Admitted))
-            {
-                return MarkLeftAction.TooEarly;
-            }
+        if (day < Day(enrolment?.JoinedOn ?? student.Admitted))
+        {
+            return MarkLeftAction.TooEarly;
+        }
 
-            Execute(
-                unit,
-                "UPDATE student SET status = 'LEFT', left_on = @day, left_reason = @Reason WHERE id = @StudentId;",
-                new { day = Date(day), leaving.Reason, leaving.StudentId });
+        Execute(
+            unit,
+            "UPDATE student SET status = 'LEFT', left_on = @day, left_reason = @Reason WHERE id = @StudentId;",
+            new { day = Date(day), leaving.Reason, leaving.StudentId });
 
-            if (enrolment is not null)
-            {
-                Leave(unit, user, enrolment.Id, Date(day), now);
-            }
+        if (enrolment is not null)
+        {
+            Leave(unit, user, enrolment.Id, Date(day), now);
+        }
 
-            unit.History.Add(user, new HistoryEntry(
-                "LEFT", "student", leaving.StudentId, leaving.Reason, NewValues: new { leftOn = Date(day) }));
-            return null;
-        });
+        unit.History.Add(user, new HistoryEntry(
+            "LEFT", "student", leaving.StudentId, leaving.Reason, NewValues: new { leftOn = Date(day) }));
+        return null;
     }
 
     public Result TakeBack(Returning returning, CurrentUser user)
@@ -174,7 +177,21 @@ public sealed partial class StudentRepository : IStudentMoves
         long studentId, long rowVersion, CurrentUser user, Func<UnitOfWork, Standing, string, string?> step,
         DateOnly? back = null) => _work.Run(work =>
     {
-        var unit = (UnitOfWork)work;
+        var done = MoveIn((UnitOfWork)work, studentId, rowVersion, user, step, back);
+
+        if (done.IsSuccess)
+        {
+            work.Commit();
+        }
+
+        return done;
+    });
+
+    // The same, inside a save that someone else commits, so that more can be saved with it.
+    private Result<bool> MoveIn(
+        UnitOfWork unit, long studentId, long rowVersion, CurrentUser user,
+        Func<UnitOfWork, Standing, string, string?> step, DateOnly? back = null)
+    {
         var now = Now();
         var found = Query<Standing>(
                 unit,
@@ -209,14 +226,8 @@ public sealed partial class StudentRepository : IStudentMoves
             ? ChargeRepository.FitAfterReturn(unit, clock, user, studentId, Day(student.LeftOn!), day)
             : ChargeRepository.Fit(unit, clock, user, studentId);
 
-        if (!fees.IsSuccess)
-        {
-            return Result.Failure<bool>(fees.Error!);
-        }
-
-        work.Commit();
-        return Result.Success(true);
-    });
+        return fees.IsSuccess ? Result.Success(true) : Result.Failure<bool>(fees.Error!);
+    }
 
     private static void Leave(UnitOfWork unit, CurrentUser user, long enrolmentId, string? leftOn, string now) => Execute(
         unit,

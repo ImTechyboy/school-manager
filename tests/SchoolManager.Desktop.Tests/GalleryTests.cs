@@ -33,8 +33,8 @@ public sealed class GalleryTests
             // 13 of collecting a fee, 6 of unpaid fees, 7 of the history, 8 of receipts, 12 of cheques, 8 of refunds,
             // 8 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
             // home screens, 4 of the staff, 4 of machines, shifts and leave, 4 of the teacher home and the teachers of a section,
-            // 2 of the attendance page, 4 of the exam setup and the grades, 2 of entering marks and 2 of the results.
-            Assert.Equal(253, Directory.GetFiles(folder, "*.png").Length);
+            // 2 of the attendance page, 2 of the staff attendance page, 4 of the exam setup and the grades, 2 of entering marks and 2 of the results.
+            Assert.Equal(255, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
