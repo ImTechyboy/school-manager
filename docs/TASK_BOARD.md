@@ -2396,7 +2396,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - tests/ : add examples to TEST-168 and TEST-169 (no new test IDs)
 
 **Detailed Implementation Instructions**
-1. **Settings** (BUSINESS_RULES section 12; the Principal only):
+1. **Settings** (listed under the table in BUSINESS_RULES section 12; the Principal only). TEST-210 compares that table with the code, so the code and the four table rows must arrive in the same pull request: the coder asks the Planner to add the rows to the coder's branch:
    - `certificates.design`: STANDARD (default; the design of the three approved pictures), CLASSIC, MODERN, or LETTERHEAD. CLASSIC and MODERN are two more ready designs with the same details and wording, only a different border and font weight. Each ready design has a picture in the repository, approved by the Product Owner before it is merged.
    - `certificates.letterhead_id`: the attachment of the school's picture. Empty until one is uploaded.
    - `certificates.letterhead_top_mm` (default 40) and `certificates.letterhead_bottom_mm` (default 25): the empty space the school's header and footer need. Whole millimetres from 0 to 100.
