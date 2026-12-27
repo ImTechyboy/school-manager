@@ -27,6 +27,7 @@ internal static class AttendanceCheck
 
         problems.AddRange(Keyboard(themes));
         problems.AddRange(Closed(themes));
+        problems.AddRange(Changing(themes));
         problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -38,12 +39,17 @@ internal static class AttendanceCheck
         var (window, page, _) = Open(themes, new Store(), Role.Principal, theme == AppTheme.Dark);
         var words = SettingsCheck.Words(page);
 
-        foreach (var word in new[] { "Mark attendance", "Asha Verma", "Bina Rao", "Chetan Das", "3 present, 0 absent" })
+        foreach (var word in new[] { "Mark attendance", "Asha Verma", "Bina Rao", "Chetan Das" })
         {
             if (!words.Contains(word))
             {
                 yield return $"{name}: the page does not show \"{word}\"";
             }
+        }
+
+        if (page.Status != "3 present, 0 absent")
+        {
+            yield return $"{name}: the footer says \"{page.Status}\"";
         }
 
         foreach (var problem in GalleryCheck.Cut(page))
@@ -55,14 +61,21 @@ internal static class AttendanceCheck
         window.Close();
     }
 
-    // P, A, L, H and V mark the student and go to the next one. Nothing is saved until Save, and a second press saves once.
+    // P, A, L, H and V mark the student and go to the next one, Up and Down only move. Nothing is saved until Save, and a
+    // second press saves once. Nothing can be marked while it saves.
     private static IEnumerable<string> Keyboard(ThemeService themes)
     {
         var store = new Store();
         var (window, page, _) = Open(themes, store, Role.Principal, false);
         var first = Named<ListBox>(page, "Mark1");
         var second = Named<ListBox>(page, "Mark2");
-        first.Focus();
+        var third = Named<ListBox>(page, "Mark3");
+
+        if (!IsFocusIn(window, first))
+        {
+            yield return "Keyboard: the keyboard is not on the first student when the page opens";
+        }
+
         ShellCheck.Press(first, Key.A);
         ShellCheck.Press(second, Key.H);
         Settle(window);
@@ -72,14 +85,33 @@ internal static class AttendanceCheck
             yield return $"Keyboard: A and H marked {first.SelectedIndex} and {second.SelectedIndex}, not 1 and 3";
         }
 
-        if (Footer(page) != "1 present, 1 absent, 1 half day")
+        if (page.Status != "1 present, 1 absent, 1 half day")
         {
-            yield return $"Keyboard: the footer says \"{Footer(page)}\"";
+            yield return $"Keyboard: the footer says \"{page.Status}\"";
         }
 
-        if (!IsFocusIn(window, Named<ListBox>(page, "Mark3")))
+        if (!IsFocusIn(window, third))
         {
-            yield return "Keyboard: the focus did not go on to the third student after the second was marked";
+            yield return "Keyboard: the keyboard did not go on to the third student after the second was marked";
+        }
+
+        // Up and Down move and change nothing, also on the last student (BUG-292).
+        ShellCheck.Press(third, Key.Up);
+        Settle(window);
+
+        if (!IsFocusIn(window, second) || second.SelectedIndex != 3)
+        {
+            yield return "Keyboard: Up did not move to the student above, or changed a mark";
+        }
+
+        ShellCheck.Press(second, Key.Down);
+        ShellCheck.Press(third, Key.Down);
+        ShellCheck.Press(third, Key.P);
+        Settle(window);
+
+        if (!IsFocusIn(window, third) || third.SelectedIndex != 0)
+        {
+            yield return "Keyboard: on the last student the keyboard moved away or the mark changed wrongly";
         }
 
         if (!page.HasUnsavedWork || store.Saves != 0)
@@ -87,9 +119,15 @@ internal static class AttendanceCheck
             yield return "Keyboard: marks were saved before Save was pressed, or not counted as unsaved";
         }
 
-        var save = Named<Button>(page, "SaveAttendance");
+        var save = page.MainButton!;
         ShellCheck.Click(save);
         ShellCheck.Click(save);
+
+        if (third.IsEnabled)
+        {
+            yield return "Keyboard: a student can still be marked while the page saves";
+        }
+
         SettingsCheck.Until(() => store.Saves > 0 && page.Problem == AttendancePage.Saved);
         Settle(window);
 
@@ -106,7 +144,7 @@ internal static class AttendanceCheck
         window.Close();
     }
 
-    // A holiday and a day too old for a teacher show why, and nothing can be saved.
+    // A holiday and a day too old for a teacher show why, nothing can be saved, and an empty Day box asks for a day.
     private static IEnumerable<string> Closed(ThemeService themes)
     {
         var (window, page, _) = Open(themes, new Store { Holiday = "Founders Day" }, Role.Principal, false, wait: false);
@@ -117,7 +155,7 @@ internal static class AttendanceCheck
             yield return $"Closed: a holiday says \"{page.Problem}\"";
         }
 
-        if (Named<Button>(page, "SaveAttendance").IsEnabled)
+        if (page.MainButton!.IsEnabled)
         {
             yield return "Closed: Save is offered on a holiday";
         }
@@ -127,15 +165,81 @@ internal static class AttendanceCheck
         Named<DatePicker>(page, "AttendanceDay").SelectedDate = new DateTime(2026, 12, 16);
         SettingsCheck.Until(() => page.Problem.Length > 0);
 
-        if (page.Problem != "This date is more than 7 days old. Ask the principal." || Named<Button>(page, "SaveAttendance").IsEnabled)
+        if (page.Problem != "This date is more than 7 days old. Ask the principal." || page.MainButton!.IsEnabled)
         {
             yield return $"Closed: a teacher on an old day sees \"{page.Problem}\"";
         }
 
         window.Close();
+        (window, page, _) = Open(themes, new Store(), Role.Principal, false);
+        Named<DatePicker>(page, "AttendanceDay").SelectedDate = null;
+        SettingsCheck.Until(() => page.Problem == AttendancePage.NoDay);
+
+        if (page.MainButton!.IsEnabled)
+        {
+            yield return "Closed: Save is on while the Day box is empty";
+        }
+
+        window.Close();
     }
 
-    // The logical focus is a line of the choice of the student after the last one marked, or the choice itself.
+    // The class or the day cannot be changed away from marks that are not saved without asking, and the answer of a slow
+    // day that comes late is not shown (BUG-286, BUG-288).
+    private static IEnumerable<string> Changing(ThemeService themes)
+    {
+        var store = new Store { SlowDay = new DateOnly(2026, 12, 22) };
+        var (window, page, _) = Open(themes, store, Role.Principal, false);
+        var day = Named<DatePicker>(page, "AttendanceDay");
+        var asked = 0;
+        var stay = true;
+        page.AskToLeave = () =>
+        {
+            asked++;
+            return !stay;
+        };
+        ShellCheck.Press(Named<ListBox>(page, "Mark1"), Key.A);
+        day.SelectedDate = new DateTime(2026, 12, 23);
+        Settle(window);
+
+        if (asked != 1 || day.SelectedDate != new DateTime(2026, 12, 24) || Named<ListBox>(page, "Mark1").SelectedIndex != 1)
+        {
+            yield return $"Changing: a day chosen over unsaved marks asked {asked} times and left the day {day.SelectedDate}";
+        }
+
+        stay = false;
+
+        // 22 Dec answers late. 23 Dec is chosen before it is there, and its marks are saved on 23 Dec.
+        day.SelectedDate = new DateTime(2026, 12, 22);
+        day.SelectedDate = new DateTime(2026, 12, 23);
+        SettingsCheck.Until(() => store.ReadsOf(new DateOnly(2026, 12, 22)) > 0);
+        Thread.Sleep(900);
+        Settle(window);
+        ShellCheck.Press(Named<ListBox>(page, "Mark1"), Key.A);
+        ShellCheck.Click(page.MainButton!);
+        SettingsCheck.Until(() => store.Saves > 0);
+
+        if (store.LastDay != new DateOnly(2026, 12, 23))
+        {
+            yield return $"Changing: the marks were saved for {store.LastDay}, not for the day on the screen";
+        }
+
+        window.Close();
+        var failing = new Store { Unreadable = true };
+        (window, page, _) = Open(themes, failing, Role.Principal, false, wait: false);
+        SettingsCheck.Until(() => page.Problem.Length > 0);
+        var retry = Named<Button>(page, "RetryAttendance");
+
+        if (retry.Visibility != Visibility.Visible)
+        {
+            yield return "Changing: there is no Try again when the classes cannot be read";
+        }
+
+        failing.Unreadable = false;
+        ShellCheck.Click(retry);
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Contains("Asha Verma"));
+        window.Close();
+    }
+
     // Each class card of a teacher's Home says whether today is marked, and has a button that opens that class.
     private static IEnumerable<string> TeacherCards(ThemeService themes)
     {
@@ -169,7 +273,6 @@ internal static class AttendanceCheck
         System.Windows.Input.FocusManager.GetFocusedElement(window) is DependencyObject now
         && (now == choice || (now is ListBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) == choice));
 
-    private static string Footer(FrameworkElement page) => Named<TextBlock>(page, "AttendanceFooter").Text;
 
     private static (Window Window, AttendancePage Page, Store Store) Open(
         ThemeService themes, Store store, Role role, bool dark, bool wait = true)
@@ -206,7 +309,17 @@ internal static class AttendanceCheck
     /// <summary>One section of three students in memory.</summary>
     private sealed class Store : IAttendanceStore
     {
+        private readonly Dictionary<DateOnly, int> _reads = [];
+
         public int Saves { get; private set; }
+
+        public DateOnly LastDay { get; private set; }
+
+        public DateOnly? SlowDay { get; init; }
+
+        public bool Unreadable { get; set; }
+
+        public int ReadsOf(DateOnly day) => _reads.GetValueOrDefault(day);
 
         public string? Holiday { get; init; }
 
@@ -223,22 +336,40 @@ internal static class AttendanceCheck
         public Result<IReadOnlyList<long>> NotMarked(DateOnly today, long? teacherId) =>
             Result.Success<IReadOnlyList<long>>(Saves > 0 ? [] : [31]);
 
-        public Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId) =>
-            Result.Success<IReadOnlyList<AttendanceSection>>([new AttendanceSection(31, "Class 8 A")]);
+        public Result<AttendanceCounts> Counts(DateOnly day) => Result.Success(new AttendanceCounts(0, 0));
 
-        public Result<AttendanceSheet> Read(long sectionId, DateOnly date, long? teacherId) => Result.Success(new AttendanceSheet(
+        public Result<IReadOnlyList<AbsentStudent>> Absent(DateOnly day) => Result.Success<IReadOnlyList<AbsentStudent>>([]);
+
+        public Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId) => Unreadable
+            ? Result.Failure<IReadOnlyList<AttendanceSection>>(new AppError(AppErrorKind.Rule, "The classes could not be read."))
+            : Result.Success<IReadOnlyList<AttendanceSection>>([new AttendanceSection(31, "Class 8 A")]);
+
+        public Result<AttendanceSheet> Read(long sectionId, DateOnly date, long? teacherId)
+        {
+            _reads[date] = _reads.GetValueOrDefault(date) + 1;
+
+            if (date == SlowDay)
+            {
+                Thread.Sleep(700);
+            }
+
+            return Result.Success(Sheet(sectionId, date));
+        }
+
+        private AttendanceSheet Sheet(long sectionId, DateOnly date) => new(
             sectionId, "Class 8 A", date, Saves > 0, Saves + 1,
             [
                 new AttendanceStudent(1, "Asha Verma", 1, Marks[0]),
                 new AttendanceStudent(2, "Bina Rao", 2, Marks[1]),
                 new AttendanceStudent(3, "Chetan Das", 3, Marks[2]),
-            ]));
+            ]);
 
         public Result Save(
             long sectionId, DateOnly date, long version, IReadOnlyList<AttendanceMark> marks, string? reason, long? teacherId, CurrentUser user)
         {
             Thread.Sleep(150);
             Saves++;
+            LastDay = date;
             Marks = [.. marks.OrderBy(one => one.EnrolmentId).Select(one => one.Status)];
             return Result.Success();
         }

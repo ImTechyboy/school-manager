@@ -12,6 +12,9 @@ namespace SchoolManager.Data.Repositories;
 /// <summary>The registers of the sections, one for each section and day (TBL-43, TBL-44).</summary>
 public sealed class AttendanceStore(DbConnectionFactory connections, IClock clock) : IAttendanceStore
 {
+    public const string NoStudents = "There are no students in this class on this day.";
+    public const string BeforeYear = "That day is before this school year began.";
+
     private const string Dates = "yyyy-MM-dd";
 
     private readonly UnitOfWorkFactory _work = new(connections, clock);
@@ -72,11 +75,56 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
             var marked = Query<long>(
                     unit, "SELECT class_section_id FROM attendance_register WHERE attendance_date = @day;", new { day = Text(today) })
                 .ToHashSet();
-            IReadOnlyList<long> open = sections.Value.Select(one => one.Id).Where(id => !marked.Contains(id)).ToList();
+            var withStudents = Query<long>(
+                    unit,
+                    """
+                    SELECT DISTINCT class_section_id FROM enrolment WHERE joined_on <= @day AND (left_on IS NULL OR left_on >= @day);
+                    """,
+                    new { day = Text(today) })
+                .ToHashSet();
+
+            // A section without a student that day cannot be marked, so nothing is asked of it (BUG-310).
+            IReadOnlyList<long> open = sections.Value.Select(one => one.Id).Where(id => !marked.Contains(id) && withStudents.Contains(id)).ToList();
 
             return Result.Success(open);
         });
     }
+
+    public Result<AttendanceCounts> Counts(DateOnly day) => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+        var (present, marked) = Query<(long Present, long Marked)>(
+                unit,
+                """
+                SELECT ifnull(sum(a.status IN ('PRESENT', 'LATE', 'HALF_DAY')), 0), count(*) FROM student_attendance a
+                JOIN attendance_register g ON g.id = a.register_id WHERE g.attendance_date = @day;
+                """,
+                new { day = Text(day) })
+            .First();
+
+        return Result.Success(new AttendanceCounts((int)present, (int)marked));
+    });
+
+    public Result<IReadOnlyList<AbsentStudent>> Absent(DateOnly day) => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+        IReadOnlyList<AbsentStudent> absent = Query<(string Name, string Class, string? Parent, string? Phone)>(
+                unit,
+                """
+                SELECT s.full_name, l.name || ifnull(' ' || t.name, '') || ' ' || o.name, p.full_name, p.phone
+                FROM student_attendance a JOIN attendance_register g ON g.id = a.register_id AND g.attendance_date = @day
+                JOIN enrolment e ON e.id = a.enrolment_id JOIN student s ON s.id = e.student_id
+                JOIN class_section o ON o.id = g.class_section_id JOIN class_level l ON l.id = o.class_level_id
+                LEFT JOIN stream t ON t.id = o.stream_id
+                LEFT JOIN guardian p ON p.id = (SELECT x.id FROM guardian x WHERE x.student_id = s.id ORDER BY x.is_primary DESC, x.id LIMIT 1)
+                WHERE a.status = 'ABSENT' ORDER BY l.sort_order, ifnull(o.stream_id, 0), o.name, e.roll_no IS NULL, e.roll_no, s.full_name COLLATE NOCASE;
+                """,
+                new { day = Text(day) })
+            .Select(row => new AbsentStudent(row.Name, row.Class, row.Parent, row.Phone))
+            .ToList();
+
+        return Result.Success(absent);
+    });
 
     public Result<AttendanceSheet> Read(long sectionId, DateOnly date, long? teacherId) => _work.Run(work =>
     {
@@ -122,9 +170,26 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
                 }
             }
 
+            if (sheet.Students.Count == 0)
+            {
+                return Refuse(NoStudents);
+            }
+
+            if (Query<string>(unit, "SELECT start_date FROM academic_year WHERE is_current = 1;").FirstOrDefault() is { } start
+                && string.CompareOrdinal(Text(date), start) < 0)
+            {
+                return Refuse(BeforeYear);
+            }
+
             var after = sheet.Students
                 .Select(one => one with { Status = chosen.GetValueOrDefault(one.EnrolmentId, one.Status) })
                 .ToList();
+
+            // Saving what is already saved changes nothing, so it adds nothing to the history.
+            if (sheet.Marked && sheet.Students.Zip(after).All(pair => pair.First.Status == pair.Second.Status))
+            {
+                return Result.Success(true);
+            }
             var now = Now();
             long register;
 
@@ -246,13 +311,19 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
                 new { sectionId, day })
             .Select(row => ((long, long)?)row)
             .FirstOrDefault();
+        // A student with a mark in this register stays on it, also after moving to another section or after the joining or
+        // leaving date was corrected, so saving never drops that mark (BUG-284). A student with a mark in another register
+        // of the same day is not listed again.
         var students = Query<(long Id, string Name, long? Roll, string? Status)>(
                 unit,
                 """
                 SELECT e.id, s.full_name, e.roll_no, a.status FROM enrolment e
                 JOIN student s ON s.id = e.student_id
                 LEFT JOIN student_attendance a ON a.enrolment_id = e.id AND a.register_id = @register
-                WHERE e.class_section_id = @sectionId AND e.joined_on <= @day AND (e.left_on IS NULL OR e.left_on >= @day)
+                WHERE a.register_id IS NOT NULL OR (e.class_section_id = @sectionId AND e.joined_on <= @day
+                    AND (e.left_on IS NULL OR e.left_on >= @day)
+                    AND NOT EXISTS (SELECT 1 FROM student_attendance b JOIN attendance_register g ON g.id = b.register_id
+                        WHERE b.enrolment_id = e.id AND g.attendance_date = @day))
                 ORDER BY e.roll_no IS NULL, e.roll_no, s.full_name COLLATE NOCASE, e.id;
                 """,
                 new { sectionId, day, register = register?.Item1 ?? 0L })

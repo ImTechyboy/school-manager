@@ -57,7 +57,6 @@ public partial class App : System.Windows.Application
 
     // Set only while a button or a number of Home opens its page.
     private HomeAsk? _homeAsked;
-    private static readonly Permission AttendanceView = ReadAttendanceAction.Permission;
 
     private DateOnly _homeDay;
     private long? _homeSection;
@@ -455,7 +454,9 @@ public partial class App : System.Windows.Application
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
-            Role.Receptionist => new OfficeHomeView(user.Name, clock, null),
+            Role.Receptionist => new OfficeHomeView(
+                user.Name, clock, null,
+                () => new ReadAbsentTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
             Role.Teacher => new TeacherHomeView(
                 user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user),
                 () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
@@ -869,7 +870,7 @@ public partial class App : System.Windows.Application
             PageId.DailyBook => DailyBookScreen(database, user, clock),
             PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
-            PageId.Attendance when RolePermissions.For(user.Role, AttendanceView) != Grant.No =>
+            PageId.Attendance when RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No =>
                 new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),

@@ -229,4 +229,77 @@ public sealed class AttendanceTests : IDisposable
         Assert.Empty(closed.NotMarked);
         Assert.False((await today.RunAsync(new CurrentUser(70, "Other", Role.Accountant))).IsSuccess);
     }
+
+    // BUG-284
+    [Fact]
+    public async Task A_student_who_changes_section_keeps_the_old_marks_and_never_has_two_marks_on_a_day()
+    {
+        var action = new MarkAttendanceAction(_store, _clock);
+        var first = (await Read(Principal, Today)).Value;
+        Assert.True((await action.RunAsync(
+            Principal, 31, Today, first.Version,
+            [new AttendanceMark(_asha, AttendanceStatus.Absent), new AttendanceMark(_bina, AttendanceStatus.Present)])).IsSuccess);
+
+        _pc.Execute($"UPDATE enrolment SET class_section_id = 32 WHERE id = {_asha};");
+
+        // Asha is still on the register where she was marked, and is not offered again in her new section that day.
+        var old = (await Read(Principal, Today)).Value;
+        Assert.Equal(["Asha", "Bina"], old.Students.Select(one => one.Name));
+        Assert.DoesNotContain("Asha", (await Read(Principal, Today, section: 32)).Value.Students.Select(one => one.Name));
+
+        // Only Bina is corrected. Asha's mark stays.
+        Assert.True((await action.RunAsync(Principal, 31, Today, old.Version, [new AttendanceMark(_bina, AttendanceStatus.Late)])).IsSuccess);
+        Assert.Equal([AttendanceStatus.Absent, AttendanceStatus.Late], (await Read(Principal, Today)).Value.Students.Select(one => one.Status));
+        Assert.Equal(0, _pc.Read<long>("SELECT count(*) FROM (SELECT enrolment_id FROM student_attendance a JOIN attendance_register g ON g.id = a.register_id GROUP BY enrolment_id, g.attendance_date HAVING count(*) > 1);"));
+
+        // The same when the joining date is corrected after marking.
+        _pc.Execute($"UPDATE enrolment SET joined_on = '2026-06-18' WHERE id = {_bina};");
+        Assert.Equal(["Asha", "Bina"], (await Read(Principal, Today)).Value.Students.Select(one => one.Name));
+    }
+
+    // BUG-310
+    [Fact]
+    public async Task A_class_without_students_is_not_asked_for_and_cannot_be_saved()
+    {
+        _pc.Execute($"INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (33, 1, 1, 'Empty', {By});");
+
+        var notMarked = _store.NotMarked(Today, null).Value;
+        Assert.DoesNotContain(33L, notMarked);
+        Assert.Contains(31L, notMarked);
+
+        var sheet = (await Read(Principal, Today, section: 33)).Value;
+        Assert.Empty(sheet.Students);
+        Assert.Equal(AttendanceStore.NoStudents, (await new MarkAttendanceAction(_store, _clock).RunAsync(Principal, 33, Today, sheet.Version, [])).Error!.Message);
+        Assert.Equal(0, _pc.Read<long>("SELECT count(*) FROM attendance_register WHERE class_section_id = 33;"));
+    }
+
+    [Fact]
+    public async Task A_day_before_the_school_year_is_refused_and_saving_nothing_new_adds_no_history()
+    {
+        _pc.Execute("UPDATE academic_year SET start_date = '2026-06-16' WHERE is_current = 1;");
+        Assert.Equal(AttendanceStore.BeforeYear, (await Mark(Principal, new DateOnly(2026, 6, 15), AttendanceStatus.Present)).Error!.Message);
+
+        Assert.True((await Mark(Principal, Today, AttendanceStatus.Absent)).IsSuccess);
+        Assert.True((await Mark(Principal, Today, AttendanceStatus.Absent)).IsSuccess);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'attendance_register';"));
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM attendance_register;"));
+    }
+
+    [Fact]
+    public async Task The_principal_sees_how_many_are_present_and_the_receptionist_who_is_absent_with_the_parent_to_call()
+    {
+        _pc.Execute($"INSERT INTO guardian (student_id, relation, full_name, phone, phone_digits, is_primary, created_at, created_by) VALUES ({_asha}, 'MOTHER', 'Meena', '98765 43210', '9876543210', 1, {By});");
+        var action = new MarkAttendanceAction(_store, _clock);
+        var sheet = (await Read(Principal, Today)).Value;
+        Assert.True((await action.RunAsync(Principal, 31, Today, sheet.Version, [new AttendanceMark(_asha, AttendanceStatus.Absent), new AttendanceMark(_bina, AttendanceStatus.HalfDay)])).IsSuccess);
+
+        var today = (await new ReadAttendanceTodayAction(_store, _clock).RunAsync(Principal)).Value;
+        Assert.Equal((1, 2), (today.PresentToday, today.MarkedToday));
+
+        var receptionist = new CurrentUser(70, "Rita", Role.Receptionist);
+        var absent = (await new ReadAbsentTodayAction(_store, _clock).RunAsync(receptionist)).Value.Single();
+        Assert.Equal(("Asha", "Meena", "98765 43210"), (absent.Name, absent.Parent, absent.Phone));
+        Assert.False((await new ReadAbsentTodayAction(_store, _clock).RunAsync(Tara)).IsSuccess);
+        Assert.False((await new ReadAbsentTodayAction(_store, _clock).RunAsync(new CurrentUser(71, "Acc", Role.Accountant))).IsSuccess);
+    }
 }

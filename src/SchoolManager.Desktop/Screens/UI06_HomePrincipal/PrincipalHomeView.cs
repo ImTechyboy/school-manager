@@ -20,6 +20,8 @@ public sealed class PrincipalHomeView : HomeView
     public const string FailedBackup = "The last backup did not work.";
     public const string AllMarked = "Attendance is marked in every class today.";
 
+    public const string AttendanceUnread = "Today's attendance could not be read.";
+
     public const string Nothing = "Nothing needs you now.";
 
     private readonly Func<Task<Result<MoneyHome>>> _read;
@@ -56,8 +58,18 @@ public sealed class PrincipalHomeView : HomeView
         var home = read.Value;
         var status = await _backup();
         var numbers = new WrapPanel();
+        var attendance = _attendance is null ? null : await _attendance();
         numbers.Children.Add(Number("Collected today", IndianFormat.Rupees(home.Collected), HomeAsk.CollectedToday));
         numbers.Children.Add(Number("Collected this month", IndianFormat.Rupees(home.Month), HomeAsk.CollectedMonth));
+
+        if (attendance is { IsSuccess: true, Value: { Closed: null, MarkedToday: > 0 } marked })
+        {
+            numbers.Children.Add(Number(
+                "Students present today",
+                $"{IndianFormat.Count(marked.PresentToday)} of {IndianFormat.Count(marked.MarkedToday)}",
+                HomeAsk.MarkAttendance));
+        }
+
         into.Children.Add(numbers);
         into.Children.Add(FormParts.Card("Collected in the last 14 days", new DayBars(home.Days)));
 
@@ -73,16 +85,27 @@ public sealed class PrincipalHomeView : HomeView
             needs.Children.Add(open);
         }
 
-        if (_attendance is not null && await _attendance() is { IsSuccess: true } today && today.Value is { Closed: null, NotMarked.Count: > 0 } waiting)
+        if (attendance is { IsSuccess: false })
         {
-            needs.Children.Add(FormParts.Text(
-                waiting.NotMarked.Count == 1 ? "Attendance is not marked in 1 class today." : $"Attendance is not marked in {IndianFormat.Count(waiting.NotMarked.Count)} classes today.",
-                below: 8));
-            var mark = FormParts.Button("Mark attendance", "SecondButton", () => Ask(HomeAsk.MarkAttendance));
-            mark.Name = "HomeMarkAttendance";
-            mark.HorizontalAlignment = HorizontalAlignment.Left;
-            mark.Margin = new Thickness(0, 0, 0, 12);
-            needs.Children.Add(mark);
+            needs.Children.Add(FormParts.Text(AttendanceUnread, below: 8));
+        }
+        else if (attendance is { Value: { Closed: null } today })
+        {
+            if (today.NotMarked.Count > 0)
+            {
+                needs.Children.Add(FormParts.Text(
+                    today.NotMarked.Count == 1 ? "Attendance is not marked in 1 class today." : $"Attendance is not marked in {IndianFormat.Count(today.NotMarked.Count)} classes today.",
+                    below: 8));
+                var mark = FormParts.Button("Mark attendance", "SecondButton", () => Ask(HomeAsk.MarkAttendance, today.NotMarked[0]));
+                mark.Name = "HomeMarkAttendance";
+                mark.HorizontalAlignment = HorizontalAlignment.Left;
+                mark.Margin = new Thickness(0, 0, 0, 12);
+                needs.Children.Add(mark);
+            }
+            else if (today.Sections > 0)
+            {
+                needs.Children.Add(FormParts.Text(AllMarked, below: 8));
+            }
         }
 
         AddCashDays(needs, home.CashDays, flag => flag.Gap is { } gap

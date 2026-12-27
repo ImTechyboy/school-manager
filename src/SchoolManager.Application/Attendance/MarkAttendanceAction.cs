@@ -29,7 +29,19 @@ public sealed record AttendanceSection(long Id, string Name);
 /// <param name="Sections">How many sections the person has.</param>
 /// <param name="NotMarked">The sections that have no register for today. Empty on a day off.</param>
 /// <param name="Closed">"Today is a holiday: Diwali." or null on a school day.</param>
-public sealed record AttendanceToday(int Sections, IReadOnlyList<long> NotMarked, string? Closed);
+public sealed record AttendanceToday(int Sections, IReadOnlyList<long> NotMarked, string? Closed)
+{
+    /// <summary>Students marked Present, Late or Half day today, in the sections already marked.</summary>
+    public int PresentToday { get; init; }
+
+    /// <summary>Students on today's registers, so "380 of 410".</summary>
+    public int MarkedToday { get; init; }
+}
+
+public sealed record AttendanceCounts(int Present, int Marked);
+
+/// <summary>A student marked Absent today, with the parent to call (UI-08).</summary>
+public sealed record AbsentStudent(string Name, string ClassName, string? Parent, string? Phone);
 
 public sealed record AttendanceMark(long EnrolmentId, AttendanceStatus Status);
 
@@ -39,6 +51,12 @@ public sealed record AttendanceDayRules(SchoolCalendar Calendar, int EditDays);
 public interface IAttendanceStore
 {
     Result<AttendanceDayRules> Rules();
+
+    /// <summary>How many students were present and how many were marked on all registers of this day.</summary>
+    Result<AttendanceCounts> Counts(DateOnly day);
+
+    /// <summary>The students marked Absent on this day, in class order.</summary>
+    Result<IReadOnlyList<AbsentStudent>> Absent(DateOnly day);
 
     /// <summary>The sections of this school year that have no register for <paramref name="today"/>.</summary>
     Result<IReadOnlyList<long>> NotMarked(DateOnly today, long? teacherId);
@@ -82,7 +100,7 @@ public static class AttendanceDay
     public static int Age(DateOnly date, DateOnly today) => today.DayNumber - date.DayNumber;
 
     public static string TooOldFor(int editDays) =>
-        editDays == 7 ? TooOld : $"This date is more than {editDays} days old. Ask the principal.";
+        editDays == 7 ? TooOld : $"This date is more than {editDays} {(editDays == 1 ? "day" : "days")} old. Ask the principal.";
 }
 
 /// <summary>UI-25: the students of a section on a day, for the person who may mark them.</summary>
@@ -240,10 +258,34 @@ public sealed class ReadAttendanceTodayAction(IAttendanceStore store, IClock clo
             }
 
             var open = store.NotMarked(clock.Today, teacherId);
+            var counts = teacherId is null ? store.Counts(clock.Today) : Result.Success(new AttendanceCounts(0, 0));
 
-            return open.IsSuccess
-                ? Result.Success(new AttendanceToday(sections.Value.Count, open.Value, null))
-                : Result.Failure<AttendanceToday>(open.Error!);
+            return !open.IsSuccess ? Result.Failure<AttendanceToday>(open.Error!)
+                : !counts.IsSuccess ? Result.Failure<AttendanceToday>(counts.Error!)
+                : Result.Success(new AttendanceToday(sections.Value.Count, open.Value, null)
+                {
+                    PresentToday = counts.Value.Present,
+                    MarkedToday = counts.Value.Marked,
+                });
         });
+    }
+}
+
+
+/// <summary>"Absent today" for the receptionist: who to phone. Not for a teacher, who sees only their own classes.</summary>
+public sealed class ReadAbsentTodayAction(IAttendanceStore store, IClock clock) : IAction
+{
+    public static Permission Permission => new(Area.StudentAttendance, Verb.View);
+
+    public async Task<Result<IReadOnlyList<AbsentStudent>>> RunAsync(CurrentUser user)
+    {
+        var allowed = RolePermissions.Check(user, Permission);
+
+        if (!allowed.IsSuccess || TeacherScope.Id(user, allowed.Value) is not null)
+        {
+            return Result.Failure<IReadOnlyList<AbsentStudent>>(allowed.Error ?? new AppError(AppErrorKind.Permission, "You are not allowed to do this."));
+        }
+
+        return await Task.Run(() => store.Absent(clock.Today));
     }
 }
