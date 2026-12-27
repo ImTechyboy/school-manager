@@ -273,6 +273,7 @@ For each staff member and day, in this order:
 - **Transfer Certificate:** unpaid fees show a warning. Only the principal can allow it, with a reason. Issuing it marks the student LEFT from that date. A student can have only one live TC.
 - A second print says DUPLICATE. The details printed are the saved ones.
 - Bonafide needs an active student. Character certificates can also be given to past students.
+- **Look (DEC-121, TASK-081):** a school may choose one of the ready designs or its own letterhead picture. The saved details are printed only in the space between the school's header and footer space. A duplicate prints in the look the original used.
 
 ## 8. Transport
 
@@ -377,6 +378,10 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `fees.sibling_leaves` | KEEP_TO_YEAR_END | P | Or STOP_NEXT_MONTH |
 | `security.auto_lock_minutes` | 10 | P | 1 to 60 |
 | `security.teacher_logins` | OFF | P | ON or OFF |
+| `certificates.design` | STANDARD | P | STANDARD, CLASSIC, MODERN or LETTERHEAD (DEC-121) |
+| `certificates.letterhead_id` | empty | P | The attachment of the school's letterhead picture (JPEG or PNG, A4 portrait, 2 MB at most) |
+| `certificates.letterhead_top_mm` | 40 | P | Header space kept empty on a letterhead, 0 to 100 mm |
+| `certificates.letterhead_bottom_mm` | 25 | P | Footer space kept empty on a letterhead, 0 to 100 mm |
 | `staff.leave_by` | PRINCIPAL | P | Who may add and cancel staff leave: PRINCIPAL, PRINCIPAL_ADMIN, or ALL_OFFICE (Principal, Admin, Accountant and Receptionist) (DEC-112) |
 | `security.attendance_edit_days` | 7 | P | Days a teacher can go back |
 | `backup.daily_time` | 13:00 | A | When the daily backup is made |

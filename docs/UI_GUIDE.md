@@ -491,6 +491,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Who:** P, AD, AM. **Pattern:** Report. Choose the kind and student, then fill in the reason, conduct and date.
 - **Transfer Certificate with unpaid fees:** "Asha Verma owes ₹2,300. Only the principal can continue."
 - **Issued tab:** a list with **Print duplicate** and **Cancel**.
+- **Look tab (P only, stage 3, TASK-081):** four choices with a small picture each: the standard design, two more ready designs, or the school's own letterhead (**Choose picture...** and the space kept empty at the top and bottom, shown in grey). **Preview** and **Print test page** use made-up details (DEC-121).
 
 #### UI-35 Student ID cards
 - **Pattern:** Report. Choose a class or students. 10 cards on each A4 page, 85.6 x 54 mm. Students with no photo are listed first.

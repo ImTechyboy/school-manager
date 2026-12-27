@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-120
+**Last updated:** 27 December 2026, with DEC-121
 
 ## Confirmed answers: Batch 1
 
@@ -1280,6 +1280,15 @@ Planner rulings of 27 December, from QA's note on PR 110 and Coder A's questions
 ### DEC-120: Staff days without a row and the salary run (QA BUG-329)
 
 Planner ruling of 27 December. A staff member with no shift has no row for a day without a punch, leave or hand mark (DEC-119). RULE-39 needs every day finalised, so before a salary run is prepared the app lists every paid staff member with such days or with a day not finalised. The office gives a shift or marks the days by hand, and the run starts only when the list is empty. Nobody is paid for days nobody checked. **Days before a person first joined, after they left, and between leaving and coming back are not counted and are never in the list** (QA BUG-408; someone who joins on the 16th is paid for the days in between, RULE-39). Coming back changes the joining date, which must not decide which old days exist (DEC-112, BUG-410). This is built with TASK-075 and TASK-076 (Stage 3).
+
+### DEC-121: Certificate look: ready designs or the school's own letterhead (TASK-081)
+
+Requested by the Product Owner on 27 December 2026: "Keep 1 and 3 as a choice. Either they can choose or they can upload their own letterhead and the app prints on top."
+- **In:** a school chooses one of the ready designs (the standard one is the default) or uploads its own A4 letterhead picture, and the app prints the details on top of it.
+- **Out:** a logo and wording editor, show or hide of lines, and Word or PDF templates. They are risky for official certificates and each school would need help.
+- **Print area:** the school sets the space its header and footer need (defaults 40 mm and 25 mm). Nothing is printed in that space. If the details do not fit, the app refuses to issue and says why (TASK-081 step 4).
+- **Separate ticket:** TASK-081, Stage 3, P2, holds up no gate. TASK-067 is not delayed. It is built after TASK-067 is merged.
+- **Counts:** 81 tickets. There are still 256 tests, because the examples go into TEST-168 and TEST-169.
 
 ## Fee rules requested in the Batch 2 review
 
