@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Security;
@@ -17,6 +18,7 @@ public static class UserRules
     public const string NoUsername = "Enter a username.";
     public const string UsernameUsed = "This username is already used. Choose another.";
     public const string NoRole = "Choose a role.";
+    public const string TeacherNeedsStaff = "A teacher login must be linked to a staff member, so the classes can be found.";
     public const string StaffUsed = "This staff member already has a login.";
     public const string LastPrincipal = "The last active principal cannot be switched off.";
     public const string LastPrincipalRole = "The last active principal must stay a principal.";
@@ -31,9 +33,9 @@ public static class UserRules
     private const string Alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
     private const int PasswordLength = 10;
 
-    /// <summary>The roles that can be given, as far as this user may give them. Teachers come in stage 2.</summary>
+    /// <summary>The roles that can be given, as far as this user may give them. A teacher is made here too: the login is linked to a staff member, and their classes come from that link.</summary>
     public static IReadOnlyList<Role> RolesFor(CurrentUser user) =>
-        new[] { Role.Principal, Role.Admin, Role.Accountant, Role.AdmissionClerk, Role.Receptionist }
+        new[] { Role.Principal, Role.Admin, Role.Accountant, Role.AdmissionClerk, Role.Receptionist, Role.Teacher }
             .Where(role => MayManage(user, AddUserAction.Permission, role))
             .ToList();
 
@@ -93,9 +95,14 @@ public static class UserRules
             return new(AppErrorKind.Input, UsernameUsed);
         }
 
-        if (details.Role != old?.Role && (details.Role is Role.System or Role.Teacher || !Enum.IsDefined(details.Role)))
+        if (details.Role != old?.Role && (details.Role is Role.System || !Enum.IsDefined(details.Role)))
         {
             return new(AppErrorKind.Input, NoRole);
+        }
+
+        if (details.Role == Role.Teacher && details.StaffId is null)
+        {
+            return new(AppErrorKind.Input, TeacherNeedsStaff);
         }
 
         // A link that is already there stays, also after the staff member has left.
@@ -248,6 +255,12 @@ public sealed class EditUserAction(IUnitOfWorkFactory data, IClock clock) : IAct
             if (UserRules.Problem(unit, clean, old) is { } problem)
             {
                 return Result.Failure<bool>(problem);
+            }
+
+            // The last working principal stays linked to their staff member, so that they cannot be marked as left afterwards (BUG-279).
+            if (old.StaffId is not null && clean.StaffId != old.StaffId && UserRules.IsLastPrincipal(unit, old))
+            {
+                return UserRules.Refuse<bool>(AppErrorKind.Rule, StaffRules.LastPrincipalLinked);
             }
 
             if (clean.Role != old.Role)

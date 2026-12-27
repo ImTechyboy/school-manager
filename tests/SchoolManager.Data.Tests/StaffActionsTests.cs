@@ -302,10 +302,39 @@ public sealed class StaffActionsTests : IDisposable
         Assert.True((await Leave("principal", id, switchOff: false)).IsSuccess);
 
         var first = _school.Data.Run(unit => Result.Success(unit.Users.List().First(user => user.Username == "principal"))).Value;
-        var refused = await new SwitchOffUserAction(_school.Data, _school.Clock).RunAsync(Who("principal"), first.Id, first.Version);
+        var refused = await new SwitchOffUserAction(_school.Data, _school.Clock).RunAsync(Who("heads"), first.Id, first.Version);
 
         Assert.False(refused.IsSuccess);
         Assert.Equal(UserRules.LastPrincipal, refused.Error!.Message);
+    }
+
+    // BUG-279, TEST-135: the only working principal cannot be unlinked from the user screen and then be marked as left.
+    [Fact]
+    public async Task The_only_working_principal_cannot_be_unlinked_from_the_user_screen()
+    {
+        var id = await Added();
+        await LoginFor(id, Role.Principal, "heads");
+        var users = _school.Data.Run(unit => Result.Success(unit.Users.List())).Value;
+        var first = users.First(user => user.Username == "principal");
+        var heads = users.First(user => user.Username == "heads");
+
+        // With two working principals, the link can be changed. It is put back here.
+        var edit = new EditUserAction(_school.Data, _school.Clock);
+        var changed = await edit.RunAsync(Who("principal"), heads.Id, heads.Version, new UserDetails(heads.Username, heads.DisplayName, heads.Role, null));
+        Assert.True(changed.IsSuccess, changed.Error?.Message);
+        heads = _school.Data.Run(unit => Result.Success(unit.Users.List())).Value.First(user => user.Username == "heads");
+        var relinked = await edit.RunAsync(Who("principal"), heads.Id, heads.Version, new UserDetails(heads.Username, heads.DisplayName, heads.Role, id));
+        Assert.True(relinked.IsSuccess, relinked.Error?.Message);
+
+        // Now the other principal is switched off, and "heads" is the only working one.
+        var off = await new SwitchOffUserAction(_school.Data, _school.Clock).RunAsync(Who("heads"), first.Id, first.Version);
+        Assert.True(off.IsSuccess, off.Error?.Message);
+        heads = _school.Data.Run(unit => Result.Success(unit.Users.List())).Value.First(user => user.Username == "heads");
+        var refused = await edit.RunAsync(Who("heads"), heads.Id, heads.Version, new UserDetails(heads.Username, heads.DisplayName, heads.Role, null));
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(StaffRules.LastPrincipalLinked, refused.Error!.Message);
+        Assert.Equal(id, _school.Data.Run(unit => Result.Success(unit.Users.List())).Value.First(user => user.Username == "heads").StaffId);
     }
 
     [Fact]

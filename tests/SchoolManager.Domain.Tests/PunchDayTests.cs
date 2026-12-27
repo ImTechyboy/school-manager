@@ -125,16 +125,45 @@ public sealed class PunchDayTests
         Assert.Equal(DayStatus.Present, PunchDay.WorkOut(Day(noShift: true, byHand: DayStatus.Present)).Status);
     }
 
-    // TEST-146: working out again never changes a hand mark or a final day.
+    // TEST-146: working out again never changes a final day. A hand mark gives way only to what comes before it.
     [Theory]
     [InlineData(false, DaySource.Machine, true)]
     [InlineData(false, DaySource.Calendar, true)]
-    [InlineData(false, DaySource.Manual, false)]
+    [InlineData(false, DaySource.Manual, true)]
     [InlineData(true, DaySource.Machine, false)]
     [InlineData(true, DaySource.Manual, false)]
-    public void Working_out_again_keeps_hand_marks_and_final_days(bool isFinal, DaySource existing, bool replaced)
+    public void Working_out_again_never_changes_a_final_day(bool isFinal, DaySource existing, bool replaced)
     {
         Assert.Equal(replaced, PunchDay.MayReplace(isFinal, existing));
+    }
+
+    // TEST-146, DEC-115: a hand mark of Absent gives way to a holiday, a day off and leave, and comes back, and punches never change it.
+    [Fact]
+    public void A_hand_mark_gives_way_to_a_holiday_a_day_off_or_leave_and_comes_back_and_punches_do_not_change_it()
+    {
+        Assert.Equal(DayStatus.Holiday, PunchDay.WorkOut(Day(holiday: true, byHand: DayStatus.Absent)).Status);
+        Assert.Equal(DayStatus.WeeklyOff, PunchDay.WorkOut(Day(day: new DateOnly(2027, 3, 21), byHand: DayStatus.Absent)).Status);
+        Assert.Equal(DayStatus.PaidLeave, PunchDay.WorkOut(Day(leave: LeaveOnDay.Paid, byHand: DayStatus.Absent)).Status);
+        Assert.Equal((DayStatus.Absent, DaySource.Manual), (PunchDay.WorkOut(Day(byHand: DayStatus.Absent)).Status, PunchDay.WorkOut(Day(byHand: DayStatus.Absent)).Source));
+        Assert.Equal(DayStatus.Absent, PunchDay.WorkOut(Day(byHand: DayStatus.Absent, punches: ["08:00", "14:00"])).Status);
+    }
+
+    // BUG-263: a very long grace time never makes the first punch late by wrapping past midnight.
+    [Fact]
+    public void A_very_long_grace_time_never_makes_anyone_late()
+    {
+        var shift = new DayShift(new TimeOnly(8, 0), new TimeOnly(23, 0), 1000, 240, 2);
+
+        Assert.Equal(DayStatus.Present, PunchDay.WorkOut(Day(shift: shift, punches: ["09:00", "14:00"])).Status);
+    }
+
+    // BUG-265: a double tap when leaving is skipped too, and the last punch kept is the first of the two.
+    [Fact]
+    public void A_double_tap_when_leaving_is_skipped()
+    {
+        var result = PunchDay.WorkOut(Day(punches: ["08:00", "14:00", "14:01"]));
+
+        Assert.Equal((new TimeOnly(8, 0), new TimeOnly(14, 0), 360), (result.FirstIn, result.LastOut, result.WorkedMinutes));
     }
 
     [Theory]
