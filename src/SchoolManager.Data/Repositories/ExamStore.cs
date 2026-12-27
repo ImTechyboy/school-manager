@@ -15,6 +15,7 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
     public const string NoYear = "The school year is not set up yet.";
     public const string HasMarks = "Marks are already entered for this. Nothing was changed.";
     public const string Finalised = "The results of this class are finalised. They must be unlocked first.";
+    public const string OutsideYear = "Choose a date in this school year.";
     public const string LowerThanMark = "A mark already entered is higher than the new maximum. Nothing was changed.";
 
     private readonly UnitOfWorkFactory _work = new(connections, clock);
@@ -164,12 +165,17 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
                 unit,
                 """
                 SELECT (SELECT count(*) FROM mark m JOIN exam_subject s ON s.id = m.exam_subject_id JOIN exam_class k ON k.id = s.exam_class_id WHERE k.exam_id = @id)
-                    + (SELECT count(*) FROM exam_class WHERE exam_id = @id AND is_locked = 1)
-                    + (SELECT count(*) FROM activity_grade WHERE exam_id = @id);
+                    + (SELECT count(*) FROM activity_grade WHERE exam_id = @id)
+                    + (SELECT count(*) FROM report_remark WHERE exam_id = @id);
                 """,
                 new { id }) > 0)
             {
                 return Refuse(HasMarks);
+            }
+
+            if (Count(unit, "SELECT count(*) FROM exam_class WHERE exam_id = @id AND is_locked = 1;", new { id }) > 0)
+            {
+                return Refuse(Finalised);
             }
 
             Execute(unit, "DELETE FROM exam_subject WHERE exam_class_id IN (SELECT id FROM exam_class WHERE exam_id = @id);", new { id });
@@ -218,6 +224,13 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
                 return Refuse("Choose only the main subjects of this class.");
             }
 
+            var span = Query<(string Start, string End)>(unit, "SELECT start_date, end_date FROM academic_year WHERE id = @year;", new { year }).First();
+
+            if (change.Subjects.Any(one => Text(one.Date) is { } day && (string.CompareOrdinal(day, span.Start) < 0 || string.CompareOrdinal(day, span.End) > 0)))
+            {
+                return Refuse(OutsideYear);
+            }
+
             var existing = Query<(long Id, long Version, long Locked, long Share)>(
                     unit,
                     "SELECT id, row_version, is_locked, share_percent FROM exam_class WHERE exam_id = @exam AND class_level_id = @level AND ifnull(stream_id, 0) = ifnull(@stream, 0);",
@@ -235,7 +248,14 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
                 return Refuse(ConcurrentChange.Message);
             }
 
-            if (existing is { Item3: 1 })
+            // One finalised exam of the class is enough: a new paper would have no marks (BUG-322).
+            if (existing is { Item3: 1 } || (existing is null && Count(
+                unit,
+                """
+                SELECT count(*) FROM exam_class k JOIN exam e ON e.id = k.exam_id
+                WHERE e.academic_year_id = @year AND k.class_level_id = @level AND ifnull(k.stream_id, 0) = ifnull(@stream, 0) AND k.is_locked = 1;
+                """,
+                new { year, level = change.ClassLevelId, stream = change.StreamId }) > 0))
             {
                 return Refuse(Finalised);
             }
@@ -424,9 +444,9 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
                 return Refuse(ConcurrentChange.Message);
             }
 
-            var before = GradesText(Query<(string Grade, long Minimum)>(
-                unit, "SELECT grade, min_percent_x100 FROM grade_band WHERE grade_scale_id = @scale ORDER BY min_percent_x100 DESC;", new { scale })
-                .Select(row => new GradeBand(row.Grade, (int)row.Minimum)));
+            var before = GradesText(Query<(string Grade, long Minimum, string? Remark)>(
+                unit, "SELECT grade, min_percent_x100, remark FROM grade_band WHERE grade_scale_id = @scale ORDER BY min_percent_x100 DESC;", new { scale })
+                .Select(row => new GradeBand(row.Grade, (int)row.Minimum, row.Remark)));
             var after = GradesText(bands);
 
             if (before == after)
@@ -457,20 +477,20 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
     private const string ClassName = "l.name || ifnull(' ' || t.name, '')";
 
     private static string GradesText(IEnumerable<GradeBand> bands) => string.Join(
-        ", ", bands.OrderByDescending(band => band.MinimumX100).Select(band => $"{band.Grade} from {Percent(band.MinimumX100)}%"));
+        ", ", bands.OrderByDescending(band => band.MinimumX100).Select(band => $"{band.Grade} from {Percent(band.MinimumX100)}%{(string.IsNullOrEmpty(band.Remark) ? string.Empty : $" ({band.Remark})")}"));
 
     private static string Percent(int x100) => (x100 / 100m).ToString("0.##", CultureInfo.InvariantCulture);
 
     private static string SubjectsText(UnitOfWork unit, long examClass) => string.Join(
         ", ",
-        Query<(string Name, long Max, long Pass)>(
+        Query<(string Name, long Max, long Pass, string? Date)>(
                 unit,
                 """
-                SELECT b.name, s.max_marks_x100, s.pass_marks_x100 FROM exam_subject s JOIN class_subject c ON c.id = s.class_subject_id
+                SELECT b.name, s.max_marks_x100, s.pass_marks_x100, s.exam_date FROM exam_subject s JOIN class_subject c ON c.id = s.class_subject_id
                 JOIN subject b ON b.id = c.subject_id WHERE s.exam_class_id = @examClass ORDER BY c.sort_order, b.name;
                 """,
                 new { examClass })
-            .Select(row => $"{row.Name} {Percent((int)row.Max)} (pass {Percent((int)row.Pass)})"));
+            .Select(row => $"{row.Name} {Percent((int)row.Max)} (pass {Percent((int)row.Pass)}){(row.Date is null ? string.Empty : $" on {row.Date}")}"));
 
     private static void AddSubject(UnitOfWork unit, long examClass, ExamSubjectRow one, string now, long user) => Execute(
         unit,

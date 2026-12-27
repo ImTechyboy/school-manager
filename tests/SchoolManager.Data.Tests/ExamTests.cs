@@ -179,4 +179,50 @@ public sealed class ExamTests : IDisposable
         Assert.True((await save.RunAsync(Admin, [new("Pass", 3300, "Good work"), new("Fail", 0)])).IsSuccess);
         Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'grade_scale';"));
     }
+
+    [Fact]
+    public async Task A_changed_remark_or_date_is_saved_and_shown_in_the_history()
+    {
+        var save = new SaveGradeScaleAction(_store);
+        var bands = (await new ReadGradeScaleAction(_store).RunAsync(Principal)).Value;
+        Assert.True((await save.RunAsync(Principal, [.. bands.Select(band => band.Grade == "A1" ? band with { Remark = "Excellent" } : band)])).IsSuccess);
+        Assert.Equal("Excellent", (await new ReadGradeScaleAction(_store).RunAsync(Principal)).Value.Single(band => band.Grade == "A1").Remark);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'grade_scale' AND new_json LIKE '%Excellent%';"));
+
+        Assert.True((await Add("Final")).IsSuccess);
+        var exam = Setup().Exams.Single();
+        ExamSubjectRow Row(DateOnly day) => new(_maths, "", 8000, 3300, day);
+        Task<Result> Put(long version, DateOnly day) => new SaveExamClassAction(_store).RunAsync(Principal, new SaveExamClass(exam.Id, _level, null, 50, version, [Row(day)]));
+        Assert.True((await Put(0, new DateOnly(2026, 9, 10))).IsSuccess);
+        Assert.True((await Put(Setup().Exams.Single().Classes.Single().Version, new DateOnly(2026, 9, 20))).IsSuccess);
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'exam_class' AND action = 'EDIT' AND old_json LIKE '%2026-09-10%' AND new_json LIKE '%2026-09-20%';"));
+
+        foreach (var day in new[] { new DateOnly(1, 1, 1), new DateOnly(2019, 1, 1), new DateOnly(2028, 1, 1) })
+        {
+            Assert.Equal(ExamStore.OutsideYear, (await Put(Setup().Exams.Single().Classes.Single().Version, day)).Error!.Message);
+        }
+    }
+
+    [Fact]
+    public async Task A_class_with_a_finalised_exam_gets_no_new_exam_and_an_exam_with_a_remark_is_refused_with_words()
+    {
+        Assert.True((await Add("Half-yearly")).IsSuccess);
+        Assert.True((await Add("Final")).IsSuccess);
+        var exams = Setup().Exams;
+        Assert.True((await Save(exams[0].Id, 50)).IsSuccess);
+        _pc.Execute("UPDATE exam_class SET is_locked = 1;");
+        Assert.Equal(ExamStore.Finalised, (await Save(exams[1].Id, 0)).Error!.Message);
+        Assert.Equal(ExamStore.Finalised, (await new RemoveExamAction(_store).RunAsync(Principal, exams[0].Id, exams[0].Version)).Error!.Message);
+        _pc.Execute("UPDATE exam_class SET is_locked = 0;");
+
+        _pc.Execute($"""
+            INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+            VALUES (990, 'R990', 'Ila', 'ila', '2015-01-01', 'FEMALE', '2026-04-01', 'ACTIVE', {By});
+            INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, joined_on, created_at, created_by)
+            VALUES (990, 990, 1, (SELECT min(id) FROM class_section), '2026-04-01', {By});
+            INSERT INTO report_remark (exam_id, enrolment_id, remark, created_at, created_by) VALUES ({exams[1].Id}, 990, 'Good', {By});
+            """);
+        Assert.Equal(ExamStore.HasMarks, (await new RemoveExamAction(_store).RunAsync(Principal, exams[1].Id, exams[1].Version)).Error!.Message);
+        Assert.Equal(AddExamAction.LongName, (await Add(new string('x', 61))).Error!.Message);
+    }
 }

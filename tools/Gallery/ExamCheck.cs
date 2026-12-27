@@ -114,10 +114,67 @@ internal static class ExamCheck
             yield return "Exam setup: the page stays locked after a refusal";
         }
 
+        if (Named<TextBox>(page, "ExamShare").Text != "60")
+        {
+            yield return $"Exam setup: after a refusal the share is \"{Named<TextBox>(page, "ExamShare").Text}\", not what was typed (BUG-342)";
+        }
+
+        // Another exam over typed work asks first, and the choice goes back if the user stays (BUG-344).
+        var asked = 0;
+        page.AskToLeave = () =>
+        {
+            asked++;
+            return false;
+        };
+        var list = Named<ListBox>(page, "ExamList");
+        var was = list.SelectedIndex;
+        list.SelectedIndex = was == 0 ? 1 : 0;
+        Settle(window);
+
+        if (asked != 1 || list.SelectedIndex != was || Named<TextBox>(page, "ExamShare").Text != "60")
+        {
+            yield return $"Exam setup: another exam over typed work asked {asked} times and left the choice on {list.SelectedIndex}";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "AddExam"));
+        Settle(window);
+
+        if (asked != 2 || store.Added != 1)
+        {
+            yield return "Exam setup: Add exam did not ask before it dropped typed work";
+        }
+
+        // Taking a class out asks first (BUG-346).
+        var questions = new List<string>();
+        page.Confirmer = heading =>
+        {
+            questions.Add(heading);
+            return false;
+        };
+        page.AskToLeave = () => true;
+        ShellCheck.Click(Named<Button>(page, "RemoveExamClass"));
+        Settle(window);
+
+        if (questions.Count != 1 || store.ClassRemoves != 0)
+        {
+            yield return $"Exam setup: Take this class out asked {questions.Count} times and removed {store.ClassRemoves}";
+        }
+
+        // Choosing another exam and agreeing to drop the typed work leaves nothing unsaved for the window to ask about.
+        page.AskToLeave = () => true;
+        list.SelectedIndex = list.SelectedIndex == 0 ? 1 : 0;
+        Settle(window);
         window.Close();
         var failing = new Store { ReadFails = true };
         (window, page, _) = OpenSetup(themes, failing, false, wait: false);
         SettingsCheck.Until(() => page.Problem.Length > 0);
+        var retry = Named<Button>(page, "RetryExams");
+
+        if (retry.Visibility != Visibility.Visible || Named<Button>(page, "AddExam").IsEnabled)
+        {
+            yield return "Exam setup: when the exams cannot be read, Try again is missing or Add exam stays on (BUG-354)";
+        }
+
         window.Close();
     }
 
@@ -144,6 +201,34 @@ internal static class ExamCheck
         {
             yield return "Grades: the saved percentage is not the one typed";
         }
+
+        // A grade can be taken away, and a refusal puts the keyboard on the wrong line (BUG-352).
+        ShellCheck.Click(Named<Button>(section, "AddGrade"));
+        Settle(window);
+        ShellCheck.Click(Named<Button>(section, "RemoveGrade9"));
+        Settle(window);
+
+        if (section.Typed.Count != 8)
+        {
+            yield return $"Grades: Remove left {section.Typed.Count} grades, not 8";
+        }
+
+        ShellCheck.Click(Named<Button>(section, "RemoveGrade8"));
+        Settle(window);
+        _ = section.SaveAsync();
+        SettingsCheck.Until(() => section.Problem == GradeScale.NoZero);
+        Settle(window);
+
+        if (section.Typed.Count != 7 || !SchoolManager.Desktop.Common.KeyboardPlace.IsOn(Named<TextBox>(section, "GradeFrom7")))
+        {
+            yield return "Grades: the refusal left the keyboard on the wrong line, or a line is missing";
+        }
+
+        // Putting the line right saves, so nothing is left unsaved when the window closes.
+        Named<TextBox>(section, "GradeFrom7").Text = "0";
+        var saves = store.GradeSaves;
+        _ = section.SaveAsync();
+        SettingsCheck.Until(() => store.GradeSaves > saves && section.Message == SettingsSection.Saved);
 
         window.Close();
     }
@@ -194,6 +279,8 @@ internal static class ExamCheck
 
         public int ClassSaves { get; private set; }
 
+        public int ClassRemoves { get; private set; }
+
         public int LastShare { get; private set; }
 
         public int GradeSaves { get; private set; }
@@ -238,7 +325,11 @@ internal static class ExamCheck
             return Result.Success();
         }
 
-        public Result RemoveClass(long id, long version, CurrentUser user) => Result.Success();
+        public Result RemoveClass(long id, long version, CurrentUser user)
+        {
+            ClassRemoves++;
+            return Result.Success();
+        }
 
         public Result<ClassShare> ShareOf(long classLevelId, long? streamId) => Result.Success(new ClassShare(8, null, "Class 8", 90));
 

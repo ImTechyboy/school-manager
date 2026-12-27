@@ -95,6 +95,7 @@ public sealed class ReadExamSetupAction(IExamStore store) : IAction
 public sealed class AddExamAction(IExamStore store) : IAction
 {
     public const string NoName = "Give the exam a name.";
+    public const string LongName = "The exam name can have up to 60 letters.";
 
     public static Permission Permission => new(Area.ExamSetup, Verb.Edit);
 
@@ -105,6 +106,7 @@ public sealed class AddExamAction(IExamStore store) : IAction
 
         return !allowed.IsSuccess ? allowed
             : clean.Length == 0 ? ExamAccess.Rule(NoName)
+            : clean.Length > 60 ? ExamAccess.Rule(LongName)
             : await Task.Run(() => store.AddExam(clean, user));
     }
 }
@@ -120,6 +122,7 @@ public sealed class RenameExamAction(IExamStore store) : IAction
 
         return !allowed.IsSuccess ? allowed
             : clean.Length == 0 ? ExamAccess.Rule(AddExamAction.NoName)
+            : clean.Length > 60 ? ExamAccess.Rule(AddExamAction.LongName)
             : await Task.Run(() => store.RenameExam(id, version, clean, user));
     }
 }

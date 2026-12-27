@@ -23,13 +23,19 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
 
     private readonly IExamStore _store;
     private readonly CurrentUser _user;
-    private readonly ListBox _exams = new() { Name = "ExamList", MinHeight = 120, MaxHeight = 260 };
+    private readonly ListBox _exams = new ListBox { Name = "ExamList", MinHeight = 120, MaxHeight = 260 }.With("ChoiceList");
     private readonly TextBox _name = FormParts.Box(longest: 60);
     private readonly ComboBox _class = FormParts.List([]);
     private readonly TextBox _share = FormParts.Box(longest: 3);
     private readonly StackPanel _subjects = new();
     private readonly StackPanel _totals = new() { Name = "ShareTotals" };
-    private readonly MessageBar _message = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly MessageBar _message = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
+    private readonly Button _retry = new() { Content = "Try again", Name = "RetryExams", Visibility = Visibility.Collapsed };
+    private readonly Button _reload = new() { Content = "Reload", Name = "ReloadExams", Visibility = Visibility.Collapsed };
+    private readonly StackPanel _body = new() { Orientation = Orientation.Horizontal };
+    private Pick<long>? _shownExam;
+    private object? _shownClass;
+    private bool _programmatic;
     private readonly StackPanel _right = new() { Margin = new Thickness(24, 0, 0, 0) };
     private readonly Button _saveClass = new() { Content = "Save this class", Name = "SaveExamClass" };
     private readonly Button _removeClass = new() { Content = "Take this class out", Name = "RemoveExamClass" };
@@ -52,6 +58,9 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         AutomationProperties.SetName(_share, "Share of the class in this exam, percent");
         _saveClass.SetResourceReference(StyleProperty, "MainButton");
         _removeClass.SetResourceReference(StyleProperty, "QuietButton");
+        _retry.SetResourceReference(StyleProperty, "SecondButton");
+        _reload.SetResourceReference(StyleProperty, "SecondButton");
+        _retry.Margin = _reload.Margin = new Thickness(0, 0, 8, 8);
 
         var add = FormParts.Button("Add exam", "SecondButton", async () => await AddAsync());
         var rename = FormParts.Button("Rename", "SecondButton", async () => await RenameAsync());
@@ -89,22 +98,30 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         _removeClass.Margin = new Thickness(0, 8, 0, 8);
         _right.Children.Add(classButtons);
 
-        var body = new StackPanel { Orientation = Orientation.Horizontal };
-        body.Children.Add(left);
-        body.Children.Add(_right);
+        _body.Children.Add(left);
+        _body.Children.Add(_right);
         var page = new StackPanel();
         page.Children.Add(_message);
-        page.Children.Add(body);
+        page.Children.Add(FormParts.Row(_retry, _reload));
+        page.Children.Add(_body);
         page.Children.Add(FormParts.Text("Shares of each class", "SectionTitle", 8));
         page.Children.Add(_totals);
         ((StackPanel)_totals).Margin = new Thickness(0, 0, 0, 12);
         Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page };
 
-        _exams.SelectionChanged += (_, _) => ShowExam();
-        _class.SelectionChanged += (_, _) => ShowClass();
+        _exams.SelectionChanged += (_, _) => ExamChosen();
+        _class.SelectionChanged += (_, _) => ClassChosen();
+        _retry.Click += async (_, _) => await LoadAsync(Exam?.Id, null, false, focusFirst: true);
+        _reload.Click += async (_, _) => await ReloadAsync();
         _saveClass.Click += async (_, _) => await SaveClassAsync();
         _removeClass.Click += async (_, _) => await RemoveClassAsync();
-        _share.TextChanged += (_, _) => Say(string.Empty);
+        _share.TextChanged += (_, _) =>
+        {
+            if (!_programmatic)
+            {
+                Say(string.Empty);
+            }
+        };
         Loaded += async (_, _) => await LoadAsync();
     }
 
@@ -115,23 +132,41 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
     public bool IsReady => _setup is not null;
 
     /// <summary>The share, subjects and marks of the class on the screen were typed and not saved.</summary>
-    public bool HasUnsavedWork => _setup is not null && _kept.Length > 0 && Snapshot() != _kept;
+    public bool HasUnsavedWork => ClassWork || (_setup is not null && _name.Text.Trim() != (Exam?.Name ?? string.Empty));
 
-    public async Task LoadAsync(long? keepExam = null, string? keepClass = null)
+    /// <summary>Asks before typed work is dropped. False if the user stays. Set by the checks.</summary>
+    public Func<bool>? AskToLeave { get; set; }
+
+    /// <summary>Answers a question that must be confirmed, by its heading. Set by the checks.</summary>
+    public Func<string, bool>? Confirmer { get; set; }
+
+    private bool Confirm(string heading, string message, string act) =>
+        Confirmer?.Invoke(heading) ?? ConfirmBox.Ask(Window.GetWindow(this), heading, message, act, "Keep it");
+
+    private bool ClassWork => _setup is not null && Snapshot() != _kept;
+
+    private bool Leave(bool any) => !(any ? HasUnsavedWork : ClassWork) || (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
+
+    public async Task LoadAsync(long? keepExam = null, string? keepClass = null, bool newest = false, bool focusFirst = false)
     {
         var read = await new ReadExamSetupAction(_store).RunAsync(_user);
+        _retry.Visibility = Visibility.Collapsed;
 
         if (!read.IsSuccess)
         {
+            _body.IsEnabled = false;
+            _retry.Visibility = Visibility.Visible;
             Say(read.Error!.Message);
             return;
         }
 
+        _body.IsEnabled = true;
         _setup = read.Value;
         _filling = true;
         _exams.ItemsSource = _setup.Exams.Select(one => new Pick<long>(one.Id, one.Name)).ToList();
-        _exams.SelectedItem = ((IEnumerable<Pick<long>>)_exams.ItemsSource).FirstOrDefault(one => one.Value == keepExam)
-            ?? ((IEnumerable<Pick<long>>)_exams.ItemsSource).FirstOrDefault();
+        var picks = (IEnumerable<Pick<long>>)_exams.ItemsSource;
+        _exams.SelectedItem = (newest ? picks.LastOrDefault() : picks.FirstOrDefault(one => one.Value == keepExam)) ?? picks.FirstOrDefault();
+        _shownExam = _exams.SelectedItem as Pick<long>;
         _filling = false;
         ShowTotals();
         ShowExam(keepClass);
@@ -144,6 +179,63 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         {
             Say(NoExams, MessageKind.Success);
         }
+
+        if (focusFirst)
+        {
+            _exams.Focus();
+        }
+    }
+
+    // Another exam or class over typed work asks first, and goes back if the user stays (BUG-344).
+    private void ExamChosen()
+    {
+        if (_filling)
+        {
+            return;
+        }
+
+        if (!Leave(any: true))
+        {
+            _filling = true;
+            _exams.SelectedItem = _shownExam;
+            _filling = false;
+            return;
+        }
+
+        _shownExam = _exams.SelectedItem as Pick<long>;
+        ShowExam();
+    }
+
+    private void ClassChosen()
+    {
+        if (_filling)
+        {
+            return;
+        }
+
+        if (!Leave(any: false))
+        {
+            _filling = true;
+            _class.SelectedItem = _shownClass;
+            _filling = false;
+            return;
+        }
+
+        _shownClass = _class.SelectedItem;
+        ShowClass();
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (!Leave(any: true))
+        {
+            return;
+        }
+
+        _reload.Visibility = Visibility.Collapsed;
+        await LoadAsync(Exam?.Id, (_class.SelectedItem as Pick<(long, long?)>)?.Name);
+        Say(string.Empty);
+        _exams.Focus();
     }
 
     private ExamRow? Exam => _exams.SelectedItem is Pick<long> chosen ? _setup?.Exams.FirstOrDefault(one => one.Id == chosen.Value) : null;
@@ -171,6 +263,7 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
             (one.ClassLevelId, one.StreamId), Exam?.Classes.Any(row => row.ClassLevelId == one.ClassLevelId && row.StreamId == one.StreamId) == true ? $"{one.Name} (set)" : one.Name)).ToList();
         _class.ItemsSource = picks;
         _class.SelectedItem = picks.FirstOrDefault(one => one.Name == keep || one.Name == $"{keep} (set)") ?? picks.FirstOrDefault();
+        _shownClass = _class.SelectedItem;
         _filling = false;
         ShowClass();
 
@@ -190,13 +283,20 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         _subjects.Children.Clear();
         _lines.Clear();
         var row = Row;
+        _programmatic = true;
         _share.Text = row is null ? string.Empty : row.Share.ToString(CultureInfo.InvariantCulture);
+        _programmatic = false;
         _removeClass.IsEnabled = row is not null;
 
         foreach (var subject in Choice?.Subjects ?? [])
         {
             var saved = row?.Subjects.FirstOrDefault(one => one.ClassSubjectId == subject.ClassSubjectId);
-            var on = new CheckBox { Content = subject.Name, IsChecked = row is null || saved is not null, Width = 160, VerticalAlignment = VerticalAlignment.Center };
+            var on = new CheckBox
+            {
+                Content = new TextBlock { Text = subject.Name, TextWrapping = TextWrapping.Wrap },
+                IsChecked = row is null || saved is not null, Width = 300, VerticalAlignment = VerticalAlignment.Center,
+            };
+            AutomationProperties.SetName(on, subject.Name);
             on.SetResourceReference(StyleProperty, "Tick");
             var max = FormParts.Box(Marks(saved?.MaxX100 ?? 10000), 7);
             var pass = FormParts.Box(Marks(saved?.PassX100 ?? 3300), 7);
@@ -210,9 +310,27 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
             max.Margin = pass.Margin = date.Margin = new Thickness(0, 0, 8, 4);
             _subjects.Children.Add(FormParts.Row(on, FormParts.Text("Maximum", "Label"), max, FormParts.Text("Pass", "Label"), pass, FormParts.Text("Date", "Label"), date));
             _lines[subject.ClassSubjectId] = (on, max, pass, date);
+
+            // A subject that is not ticked cannot be given marks or a date. A new maximum moves the pass marks along if they
+            // were the usual third of the old maximum (BUG-356).
+            void Tick() => (max.IsEnabled, pass.IsEnabled, date.IsEnabled) = (on.IsChecked == true, on.IsChecked == true, on.IsChecked == true);
+            on.Checked += (_, _) => Tick();
+            on.Unchecked += (_, _) => Tick();
+            Tick();
+            var lastMax = max.Text;
+            max.LostFocus += (_, _) =>
+            {
+                if (X100(lastMax) is { } old && X100(max.Text) is { } now && X100(pass.Text) == old * 33 / 100 && now != old)
+                {
+                    pass.Text = Marks(now * 33 / 100);
+                }
+
+                lastMax = max.Text;
+            };
         }
 
         _kept = Snapshot();
+        _programmatic = false;
     }
 
     private void ShowTotals()
@@ -231,27 +349,17 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
 
     private async Task AddAsync()
     {
-        var saved = await Run(_name, null, () => new AddExamAction(_store).RunAsync(_user, _name.Text));
-
-        if (saved)
+        if (!Leave(any: false))
         {
-            await SelectNewestAsync();
-        }
-    }
-
-    private async Task SelectNewestAsync()
-    {
-        if (_setup is { Exams.Count: > 0 } setup)
-        {
-            _exams.SelectedItem = ((IEnumerable<Pick<long>>)_exams.ItemsSource).FirstOrDefault(one => one.Value == setup.Exams[^1].Id);
+            return;
         }
 
-        await Task.CompletedTask;
+        await Run(_name, null, () => new AddExamAction(_store).RunAsync(_user, _name.Text), newest: true);
     }
 
     private async Task RenameAsync()
     {
-        if (Exam is { } exam)
+        if (Exam is { } exam && Leave(any: false))
         {
             await Run(_name, exam.Id, () => new RenameExamAction(_store).RunAsync(_user, exam.Id, exam.Version, _name.Text));
         }
@@ -259,7 +367,7 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
 
     private async Task RemoveExamAsync()
     {
-        if (Exam is { } exam && ConfirmBox.Ask(Window.GetWindow(this), $"Remove {exam.Name}?", "The exam and the shares and subjects set for it are removed. This cannot be undone.", "Remove exam", "Keep it"))
+        if (Exam is { } exam && Confirm($"Remove {exam.Name}?", "The exam and the shares and subjects set for it are removed. This cannot be undone.", "Remove exam"))
         {
             await Run(_name, null, () => new RemoveExamAction(_store).RunAsync(_user, exam.Id, exam.Version));
         }
@@ -305,7 +413,8 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
 
     private async Task RemoveClassAsync()
     {
-        if (Row is { } row && Exam is { } exam)
+        if (Row is { } row && Exam is { } exam
+            && Confirm($"Take {row.ClassName} out of {exam.Name}?", "Its share and the subjects, marks and dates set for this class in the exam are removed. This cannot be undone.", "Take it out"))
         {
             await Run(_class, exam.Id, () => new RemoveExamClassAction(_store).RunAsync(_user, row.Id, row.Version));
         }
@@ -327,7 +436,7 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
 
     // One change at a time: a second press while it saves does nothing, and nothing can be typed meanwhile. The keyboard
     // comes back to the box that was used (DEC-48).
-    private async Task<bool> Run(Control back, long? keepExam, Func<Task<Result>> save, string? keepClass = null)
+    private async Task<bool> Run(Control back, long? keepExam, Func<Task<Result>> save, string? keepClass = null, bool newest = false)
     {
         if (_busy)
         {
@@ -340,7 +449,16 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         try
         {
             var saved = await save();
-            await LoadAsync(keepExam, keepClass);
+
+            // A refused save keeps what was typed, so it can be corrected. Only "Someone else changed this" offers Reload (BUG-342).
+            if (saved.IsSuccess)
+            {
+                await LoadAsync(keepExam, keepClass, newest);
+            }
+
+            _reload.Visibility = !saved.IsSuccess && saved.Error!.Message == SchoolManager.Application.SchoolSettings.ConcurrentChange.Message
+                ? Visibility.Visible
+                : Visibility.Collapsed;
             Say(saved.IsSuccess ? Saved : saved.Error!.Message, saved.IsSuccess ? MessageKind.Success : MessageKind.Problem);
             return saved.IsSuccess;
         }
