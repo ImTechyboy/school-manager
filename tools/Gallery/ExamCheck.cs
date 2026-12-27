@@ -27,6 +27,7 @@ internal static class ExamCheck
 
         problems.AddRange(SetupChanges(themes));
         problems.AddRange(GradesChanges(themes));
+        problems.AddRange(LongNames(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -154,6 +155,12 @@ internal static class ExamCheck
         page.AskToLeave = () => true;
         list.SelectedIndex = 0;
         Settle(window);
+
+        if (page.Problem.Length > 0)
+        {
+            yield return $"Exam setup: the old message \"{page.Problem}\" stays over another exam (BUG-386)";
+        }
+
         ShellCheck.Click(Named<Button>(page, "RemoveExamClass"));
         Settle(window);
 
@@ -175,6 +182,28 @@ internal static class ExamCheck
         if (retry.Visibility != Visibility.Visible || Named<Button>(page, "AddExam").IsEnabled)
         {
             yield return "Exam setup: when the exams cannot be read, Try again is missing or Add exam stays on (BUG-354)";
+        }
+
+        window.Close();
+    }
+
+    // A long subject name wraps and its date stays inside the page, at 1080 wide (BUG-350).
+    private static IEnumerable<string> LongNames(ThemeService themes)
+    {
+        var (window, page, _) = OpenSetup(themes, new Store { LongName = true }, false, height: 560);
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"Long subject name: {problem}";
+        }
+
+        var tick = Named<CheckBox>(page, "Subject2");
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+        var corner = Named<DatePicker>(page, "Date2").TranslatePoint(new Point(Named<DatePicker>(page, "Date2").ActualWidth, 0), scroll);
+
+        if (corner.X > scroll.ActualWidth || ((TextBlock)tick.Content).ActualHeight < 30)
+        {
+            yield return $"Long subject name: the date ends at {corner.X:0} of {scroll.ActualWidth:0}, or the name does not wrap";
         }
 
         window.Close();
@@ -235,10 +264,11 @@ internal static class ExamCheck
         window.Close();
     }
 
-    private static (Window Window, ExamSetupPage Page, Store Store) OpenSetup(ThemeService themes, Store store, bool dark, bool wait = true)
+    private static (Window Window, ExamSetupPage Page, Store Store) OpenSetup(
+        ThemeService themes, Store store, bool dark, bool wait = true, int height = 720)
     {
         var page = new ExamSetupPage(store, new CurrentUser(1, "Test user", Role.Principal));
-        var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, Role.Principal, height == 720 ? 1366 : 1080, height, dark, at => at == PageId.Home ? page : null);
 
         if (wait)
         {
@@ -273,7 +303,7 @@ internal static class ExamCheck
     {
         private readonly List<ExamRow> _exams =
         [
-            new(1, "Half-yearly", 1, [new(11, 8, null, "Class 8", 40, 1, false, [new(1, "Maths", 8000, 3300, null)])]),
+            new(1, "Half-yearly", 1, [new(11, 8, null, "Class 8", 40, 1, false, [new(1, "Maths", 8000, 3300, null), new(2, "Environmental Studies and Social Science", 8000, 3300, new DateOnly(2026, 9, 10))])]),
             new(2, "Final", 1, [new(12, 8, null, "Class 8", 50, 1, false, [new(1, "Maths", 10000, 3300, null)])]),
         ];
 
@@ -289,6 +319,8 @@ internal static class ExamCheck
 
         public bool ReadFails { get; init; }
 
+        public bool LongName { get; init; }
+
         public string? Refuse { get; set; }
 
         public IReadOnlyList<GradeBand> Grades { get; private set; } = GradeScale.Starter;
@@ -298,7 +330,7 @@ internal static class ExamCheck
             : Result.Success(new ExamSetup(
                 "2026-27",
                 _exams,
-                [new ExamClassChoice(8, null, "Class 8", [new(1, "Maths"), new(2, "Science")])],
+                [new ExamClassChoice(8, null, "Class 8", [new(1, "Maths"), new(2, LongName ? "Environmental Studies and Social Science" : "Science")])],
                 [new ClassShare(8, null, "Class 8", _exams.SelectMany(one => one.Classes).Sum(one => one.Share))]));
 
         public Result AddExam(string name, CurrentUser user)

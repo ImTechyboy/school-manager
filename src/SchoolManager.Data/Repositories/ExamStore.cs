@@ -490,7 +490,7 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
                 JOIN subject b ON b.id = c.subject_id WHERE s.exam_class_id = @examClass ORDER BY c.sort_order, b.name;
                 """,
                 new { examClass })
-            .Select(row => $"{row.Name} {Percent((int)row.Max)} (pass {Percent((int)row.Pass)}){(row.Date is null ? string.Empty : $" on {row.Date}")}"));
+            .Select(row => $"{row.Name} {Percent((int)row.Max)} (pass {Percent((int)row.Pass)}){(row.Date is null ? string.Empty : $" on {DateOnly.ParseExact(row.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}")}"));
 
     private static void AddSubject(UnitOfWork unit, long examClass, ExamSubjectRow one, string now, long user) => Execute(
         unit,

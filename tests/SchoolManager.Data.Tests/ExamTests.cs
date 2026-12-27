@@ -195,7 +195,7 @@ public sealed class ExamTests : IDisposable
         Task<Result> Put(long version, DateOnly day) => new SaveExamClassAction(_store).RunAsync(Principal, new SaveExamClass(exam.Id, _level, null, 50, version, [Row(day)]));
         Assert.True((await Put(0, new DateOnly(2026, 9, 10))).IsSuccess);
         Assert.True((await Put(Setup().Exams.Single().Classes.Single().Version, new DateOnly(2026, 9, 20))).IsSuccess);
-        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'exam_class' AND action = 'EDIT' AND old_json LIKE '%2026-09-10%' AND new_json LIKE '%2026-09-20%';"));
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'exam_class' AND action = 'EDIT' AND old_json LIKE '%10/09/2026%' AND new_json LIKE '%20/09/2026%';"));
 
         foreach (var day in new[] { new DateOnly(1, 1, 1), new DateOnly(2019, 1, 1), new DateOnly(2028, 1, 1) })
         {

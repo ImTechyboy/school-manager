@@ -111,7 +111,15 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
 
         _exams.SelectionChanged += (_, _) => ExamChosen();
         _class.SelectionChanged += (_, _) => ClassChosen();
-        _retry.Click += async (_, _) => await LoadAsync(Exam?.Id, null, false, focusFirst: true);
+        _retry.Click += async (_, _) =>
+        {
+            await LoadAsync(Exam?.Id, null, false, focusFirst: true);
+
+            if (_setup is not null)
+            {
+                Say(string.Empty);
+            }
+        };
         _reload.Click += async (_, _) => await ReloadAsync();
         _saveClass.Click += async (_, _) => await SaveClassAsync();
         _removeClass.Click += async (_, _) => await RemoveClassAsync();
@@ -186,6 +194,18 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         }
     }
 
+    // An old message is not about what is on the screen now (BUG-386).
+    private void ClearNote()
+    {
+        if (_programmatic || _filling)
+        {
+            return;
+        }
+
+        _reload.Visibility = Visibility.Collapsed;
+        Say(string.Empty);
+    }
+
     // Another exam or class over typed work asks first, and goes back if the user stays (BUG-344).
     private void ExamChosen()
     {
@@ -199,10 +219,13 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
             _filling = true;
             _exams.SelectedItem = _shownExam;
             _filling = false;
+            _exams.Focus();
+            (_exams.ItemContainerGenerator.ContainerFromItem(_shownExam) as ListBoxItem)?.Focus();
             return;
         }
 
         _shownExam = _exams.SelectedItem as Pick<long>;
+        ClearNote();
         ShowExam();
     }
 
@@ -222,6 +245,7 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         }
 
         _shownClass = _class.SelectedItem;
+        ClearNote();
         ShowClass();
     }
 
@@ -293,8 +317,8 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
             var saved = row?.Subjects.FirstOrDefault(one => one.ClassSubjectId == subject.ClassSubjectId);
             var on = new CheckBox
             {
-                Content = new TextBlock { Text = subject.Name, TextWrapping = TextWrapping.Wrap },
-                IsChecked = row is null || saved is not null, Width = 300, VerticalAlignment = VerticalAlignment.Center,
+                Content = new TextBlock { Text = subject.Name, TextWrapping = TextWrapping.Wrap, MaxWidth = 170 },
+                IsChecked = row is null || saved is not null, Width = 210, VerticalAlignment = VerticalAlignment.Center,
             };
             AutomationProperties.SetName(on, subject.Name);
             on.SetResourceReference(StyleProperty, "Tick");
@@ -314,8 +338,19 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
             // A subject that is not ticked cannot be given marks or a date. A new maximum moves the pass marks along if they
             // were the usual third of the old maximum (BUG-356).
             void Tick() => (max.IsEnabled, pass.IsEnabled, date.IsEnabled) = (on.IsChecked == true, on.IsChecked == true, on.IsChecked == true);
-            on.Checked += (_, _) => Tick();
-            on.Unchecked += (_, _) => Tick();
+            on.Checked += (_, _) =>
+            {
+                Tick();
+                ClearNote();
+            };
+            on.Unchecked += (_, _) =>
+            {
+                Tick();
+                ClearNote();
+            };
+            max.TextChanged += (_, _) => ClearNote();
+            pass.TextChanged += (_, _) => ClearNote();
+            date.SelectedDateChanged += (_, _) => ClearNote();
             Tick();
             var lastMax = max.Text;
             max.LostFocus += (_, _) =>
