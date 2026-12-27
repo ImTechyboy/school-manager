@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-119
+**Last updated:** 27 December 2026, with DEC-120
 
 ## Confirmed answers: Batch 1
 
@@ -1276,6 +1276,10 @@ Planner rulings of 27 December, from QA's note on PR 110 and Coder A's questions
 - **Seconds (RULE-33):** the seconds of a machine punch are cut off before any rule, so 08:20:30 counts as 08:20. Late, double tap and half-day limits all use whole minutes.
 - **Staff with no shift (RULE-33):** no automatic row for a day without a punch, leave or hand mark, and none before the first shift or before the joining date. A day with punches but no shift is ABSENT with the review reason "No shift", and it cannot be finalised until the office gives a shift.
 - **Licence maker window (TASK-080):** PR 117 is merged. CI keeps it as the artifact `licence-maker` (LicenceMakerWindow.exe, 7 days). TEST-214 uses it. Choosing the same key file again does not clear a shown key (BUG-313, P3, accepted).
+
+### DEC-120: Staff days without a row and the salary run (QA BUG-329)
+
+Planner ruling of 27 December. A staff member with no shift has no row for a day without a punch, leave or hand mark (DEC-119). RULE-39 needs every day finalised, so before a salary run is prepared the app lists every paid staff member with such days or with a day not finalised. The office gives a shift or marks the days by hand, and the run starts only when the list is empty. Nobody is paid for days nobody checked. This is built with TASK-075 and TASK-076 (Stage 3).
 
 ## Fee rules requested in the Batch 2 review
 

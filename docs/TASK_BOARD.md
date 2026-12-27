@@ -1898,7 +1898,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow RULE-32 and the keyboard rules in UI-25.
 2. `SchoolCalendar` decides if a date is a school day. Reuse it for staff.
-3. Every past edit saves the old value, new value, user, time and reason.
+3. Every past edit saves the old value, new value, user and time. The reason is asked for only after the 7 days (DEC-119).
 4. Add today's attendance to the home screens.
 
 **DO NOT Touch / Out of Scope**
