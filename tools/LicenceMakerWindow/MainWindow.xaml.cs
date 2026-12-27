@@ -11,6 +11,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height;
         KeyFile.Text = MakerSteps.Recall();
     }
 
@@ -25,12 +26,21 @@ public partial class MainWindow : Window
         }
     }
 
+    // A key on the screen belongs to the file and name it was made with, so changing either clears it.
+    private void ClearKey()
+    {
+        LicenceKey.Text = "";
+        CopyKey.IsEnabled = false;
+        Message.Text = "";
+    }
+
+    private void OnKeyFileChanged(object sender, TextChangedEventArgs e) => ClearKey();
+
     private void OnNameChanged(object sender, TextChangedEventArgs e)
     {
         var cleaned = MakerSteps.CleanName(SchoolName.Text);
         CleanedName.Text = cleaned.Length == 0 ? "" : "The key will be for: " + cleaned;
-        LicenceKey.Text = "";
-        CopyKey.IsEnabled = false;
+        ClearKey();
     }
 
     private void OnMake(object sender, RoutedEventArgs e)
@@ -59,13 +69,11 @@ public partial class MainWindow : Window
         PublicKey.Text = result.Worked ? result.Text : "";
         CopyPublic.IsEnabled = result.Worked;
         PairMessage.Text = result.Worked
-            ? "New private key saved. Keep a safe copy of that file and never share it. Copy the public key for the program."
+            ? "New private key saved. Keep a safe copy of that file and never share it. Copy the public key for the program. Part 1 still uses the private key file chosen there, not this new one."
             : result.Text;
 
         if (result.Worked)
         {
-            KeyFile.Text = dialog.FileName;
-            MakerSteps.Remember(dialog.FileName);
             Understand.IsChecked = false;
         }
     }
