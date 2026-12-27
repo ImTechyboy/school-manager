@@ -75,9 +75,9 @@ internal static class AttendanceCheck
             yield return $"Keyboard: the footer says \"{Footer(page)}\"";
         }
 
-        if (!IsFocusIn(window, second))
+        if (!IsFocusIn(window, Named<ListBox>(page, "Mark3")))
         {
-            yield return "Keyboard: the focus did not go to the next student";
+            yield return "Keyboard: the focus did not go on to the third student after the second was marked";
         }
 
         if (!page.HasUnsavedWork || store.Saves != 0)
@@ -133,7 +133,7 @@ internal static class AttendanceCheck
         window.Close();
     }
 
-    // The logical focus is a line of the second student's choice, or the choice itself.
+    // The logical focus is a line of the choice of the student after the last one marked, or the choice itself.
     private static bool IsFocusIn(Window window, ListBox choice) =>
         System.Windows.Input.FocusManager.GetFocusedElement(window) is DependencyObject now
         && (now == choice || (now is ListBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) == choice));
