@@ -98,7 +98,11 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
                     break;
                 }
 
-                if (existing.TryGetValue((person.Id, day), out var old) && !PunchDay.MayReplace(old.IsFinal, old.Source))
+                existing.TryGetValue((person.Id, day), out var old);
+
+                // A final day never changes. A hand mark is not changed by punches, but a holiday, a weekly day off or approved
+                // leave comes before it (RULE-33), so it is worked out like the others.
+                if (old is { IsFinal: true })
                 {
                     kept++;
                     continue;
@@ -111,12 +115,18 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
                     shift is null ? calendarOff.ToHashSet() : shift.Details.WeeklyOffDays.ToHashSet(),
                     holidays.Contains(day),
                     leave is null ? LeaveOnDay.None : leave.IsPaid ? LeaveOnDay.Paid : LeaveOnDay.Unpaid,
-                    null,
+                    old is { Source: DaySource.Manual } ? old.Status : null,
                     shift is null ? null : new DayShift(
                         shift.Details.Start, shift.Details.End, shift.Details.GraceMinutes, shift.Details.HalfDayBelowMinutes,
                         shift.Details.DoubleTapMinutes),
                     [.. punches[(person.Id, day)]]);
                 var result = PunchDay.WorkOut(facts);
+
+                if (old is not null && result.Source == DaySource.Manual)
+                {
+                    kept++;
+                    continue;
+                }
 
                 if (result.ReviewReason is not null)
                 {

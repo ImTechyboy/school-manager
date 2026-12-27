@@ -103,7 +103,7 @@ public interface IAttendanceSetup
     /// <summary>The days a holiday for staff covers, between two days, both included.</summary>
     IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to);
 
-    /// <summary>Saves a worked-out day. A new day is added. A day that is there is replaced, but never one that is final or marked by hand.</summary>
+    /// <summary>Saves a worked-out day. A new day is added. A day that is there is replaced, but never one that is final. The caller keeps a hand mark unless a holiday, a day off or leave comes before it.</summary>
     void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at);
 
     /// <summary>Makes a day final. Only a day without a review reason can be.</summary>

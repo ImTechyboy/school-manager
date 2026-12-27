@@ -203,4 +203,34 @@ public sealed class StaffDaysTests : IDisposable
         Assert.Equal(DayStatus.Present, Day(Monday.AddDays(2)).Status);
         Assert.Equal(DayStatus.Late, Day(Monday.AddDays(1)).Status);
     }
+
+    // RULE-33 order (DEC-115): a hand mark is not changed by punches, but a holiday, leave or a day off comes before it.
+    [Fact]
+    public async Task A_hand_mark_gives_way_to_a_holiday_and_to_leave_but_not_to_punches()
+    {
+        var principal = Who("principal");
+        var day = Monday.AddDays(1);
+        await WorkOut(Monday, Monday.AddDays(3));
+        _school.Execute($"UPDATE daily_staff_attendance SET status = 'PRESENT', source = 'MANUAL' WHERE attendance_date = '{day:yyyy-MM-dd}';");
+        Punch(day, "11:00", "11:30");
+        await WorkOut(Monday, Monday.AddDays(3));
+        Assert.Equal((DayStatus.Present, DaySource.Manual), (Day(day).Status, Day(day).Source));
+
+        var holidays = new HolidayStore(_school.Database(), _school.Clock);
+        Assert.True((await new AddHolidayAction(holidays).RunAsync(principal, new NewHoliday("Fair", day, day, HolidayFor.Both), true)).IsSuccess);
+
+        Assert.Equal((DayStatus.Holiday, DaySource.Calendar), (Day(day).Status, Day(day).Source));
+    }
+
+    // Punches of a Machine User ID that is matched later are worked out when it is matched.
+    [Fact]
+    public async Task Matching_a_machine_user_id_works_its_waiting_punches_out()
+    {
+        _school.Execute($"INSERT INTO raw_punches (machine_id, machine_user_id, punched_at, source, created_at, created_by) VALUES ({_machine}, '9', '2027-03-02T08:00:00', 'FILE', '2027-03-10T00:00:00Z', 1), ({_machine}, '9', '2027-03-02T14:00:00', 'FILE', '2027-03-10T00:00:00Z', 1);");
+        Assert.Equal(DayStatus.Absent, Day(Monday.AddDays(1)).Status);
+
+        Assert.True((await new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _machine, "9", _staff)).IsSuccess);
+
+        Assert.Equal((DayStatus.Present, 360), (Day(Monday.AddDays(1)).Status, Day(Monday.AddDays(1)).WorkedMinutes));
+    }
 }

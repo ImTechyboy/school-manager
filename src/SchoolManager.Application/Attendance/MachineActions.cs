@@ -185,6 +185,13 @@ public sealed class MatchMachineUserAction(IUnitOfWorkFactory data, IClock clock
                     machineUserId = number,
                     staff = AttendanceRules.StaffText(staff),
                 }));
+
+            // The punches of this ID were waiting for a name. Those days are worked out again.
+            if (unit.Attendance.StaffPunches(DateOnly.MinValue, DateOnly.MaxValue).Where(punch => punch.StaffId == staffId).Select(punch => punch.Day).ToList() is { Count: > 0 } days)
+            {
+                WorkOutDaysAction.Refresh(unit, user, clock, days.Min(), clock.Today, new HashSet<long> { staffId });
+            }
+
             unit.Commit();
             return Result.Success(id);
         }));
