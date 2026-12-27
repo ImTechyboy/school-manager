@@ -154,6 +154,9 @@ public sealed class IssueCertificateForm : StudentForm
 
                 // The refusal is shown once: above the form for a clerk, at the reason box for the principal.
                 _owes.Visibility = Visibility.Collapsed;
+
+                // The preview follows: the dues are now "Not paid" (BUG-428).
+                Typed();
             }
 
             return Result.Failure(issued.Error!);
