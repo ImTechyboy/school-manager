@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Exams;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
@@ -30,6 +31,7 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
+using SchoolManager.Desktop.Screens.UI30_ExamSetup;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
 using SchoolManager.Desktop.Screens.UI37_Staff;
@@ -871,6 +873,8 @@ public partial class App : System.Windows.Application
             PageId.DailyBook => DailyBookScreen(database, user, clock),
             PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
+            PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No =>
+                new ExamSetupPage(new ExamStore(database, clock), user),
             PageId.Attendance when MayMarkStudents(user) || MayReadStaffDays(user) => AttendanceScreen(database, user, clock),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
@@ -1077,6 +1081,7 @@ public partial class App : System.Windows.Application
             new HistoryRepository(database))
         {
             Teachers = new TeacherStore(database, clock),
+            Exams = new ExamStore(database, clock),
         };
     }
 

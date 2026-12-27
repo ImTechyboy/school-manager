@@ -367,8 +367,8 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-165 | TASK-066 | Data | Move 5,000 students up | Every student has one new enrolment, or is marked as left or passed out |
 | TEST-166 | TASK-066 | Data | Compare all old balances before and after | Equal to the rupee |
 | TEST-167 | TASK-066 | Data | Stop during the last step | Nothing has changed |
-| TEST-168 | TASK-067 | Data | Issue a TC with ₹2,300 unpaid as Admission Clerk, then as principal | Refused, then allowed with a reason |
-| TEST-169 | TASK-067 | Print | Compare the 3 certificates with approved pictures | They match |
+| TEST-168 | TASK-067, TASK-081 | Data | Issue a TC with ₹2,300 unpaid as Admission Clerk, then as principal | Refused, then allowed with a reason. For TASK-081: a design change by anyone but the principal is refused, and a picture that is too big or not A4 is refused |
+| TEST-169 | TASK-067, TASK-081 | Print | Compare the 3 certificates with approved pictures. For TASK-081: also the two other ready designs, and a sample letterhead with a short and a very long Hindi address | They match, nothing prints in the header or footer space, and a duplicate keeps its look |
 | TEST-170 | TASK-068 | Print | Print 11 cards | 2 pages, with true size and nothing cut off |
 | TEST-171 | TASK-069 | Data | Compare a class result sheet with its report cards | Equal |
 | TEST-172 | TASK-070 | Windows | Update a filled Stage 1 school | All fees and receipts are the same, and new pages work |

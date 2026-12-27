@@ -131,6 +131,14 @@ public sealed class MarkDaysTests : IDisposable
         await all.RunAsync(Principal, wednesday);
         Assert.NotNull(Day(wednesday, _staff).ReviewReason);
         Assert.NotEqual(DaySource.Manual, Day(wednesday, _staff).Source);
+
+        // A weekly day off that was never worked out shows after Mark everyone present, so the day can be made final (BUG-341).
+        var sunday = Monday.AddDays(6);
+        _school.Execute($"DELETE FROM daily_staff_attendance WHERE attendance_date = '{sunday:yyyy-MM-dd}';");
+        await all.RunAsync(Principal, sunday);
+        Assert.Equal(DayStatus.WeeklyOff, Day(sunday, _staff).Status);
+        Assert.Equal(DayStatus.WeeklyOff, Day(sunday, _second).Status);
+        Assert.True((await new FinaliseDateAction(_school.Data, _school.Clock).RunAsync(Principal, sunday)).IsSuccess);
     }
 
     // UI-27: who needs review is first, a hand mark gives way to a holiday on the page, and Finalise day lists the names.

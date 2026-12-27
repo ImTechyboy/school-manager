@@ -118,6 +118,7 @@ public sealed class MarkStaffDayAction(IUnitOfWorkFactory data, IClock clock) : 
             }
 
             unit.Attendance.MarkStaffDay(staffId, day, status, user.Id, clock.UtcNow);
+            WorkOutDaysAction.Refresh(unit, user, clock, day, day, new HashSet<long> { staffId });
             unit.History.Add(user, new HistoryEntry(
                 old is { IsFinal: true } ? "CHANGE_FINAL" : "MARK", "staff_attendance", old?.Id,
                 OldValues: old is null ? null : new { status = MarkRules.Words(old.Status) },
@@ -166,6 +167,8 @@ public sealed class MarkEveryonePresentAction(IUnitOfWorkFactory data, IClock cl
                 return AttendanceRules.Rule<int>(MarkRules.PayrollFinal);
             }
 
+            // A weekly day off or a holiday is worked out first, so it shows and the day can be made final (RULE-33, DEC-115).
+            WorkOutDaysAction.Refresh(unit, user, clock, day, day);
             var rows = unit.Attendance.StaffDays(day, day).ToDictionary(row => row.StaffId);
             var marked = 0;
 
