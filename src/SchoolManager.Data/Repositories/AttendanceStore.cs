@@ -57,6 +57,27 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
         return Result.Success(sections);
     });
 
+    public Result<IReadOnlyList<long>> NotMarked(DateOnly today, long? teacherId)
+    {
+        var sections = Sections(teacherId);
+
+        if (!sections.IsSuccess)
+        {
+            return Result.Failure<IReadOnlyList<long>>(sections.Error!);
+        }
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var marked = Query<long>(
+                    unit, "SELECT class_section_id FROM attendance_register WHERE attendance_date = @day;", new { day = Text(today) })
+                .ToHashSet();
+            IReadOnlyList<long> open = sections.Value.Select(one => one.Id).Where(id => !marked.Contains(id)).ToList();
+
+            return Result.Success(open);
+        });
+    }
+
     public Result<AttendanceSheet> Read(long sectionId, DateOnly date, long? teacherId) => _work.Run(work =>
     {
         var unit = (UnitOfWork)work;

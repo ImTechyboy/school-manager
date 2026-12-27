@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -14,13 +15,19 @@ public sealed class TeacherHomeView : HomeView
 {
     public const string NoClasses = "You have no classes yet. Ask the principal to give you one.";
 
-    private readonly Func<Task<Result<IReadOnlyList<TeacherClass>>>> _read;
+    public const string NotMarked = "Attendance not marked today";
+    public const string Marked = "Attendance marked today";
 
-    public TeacherHomeView(string name, IClock clock, Func<Task<Result<IReadOnlyList<TeacherClass>>>> read)
+    private readonly Func<Task<Result<IReadOnlyList<TeacherClass>>>> _read;
+    private readonly Func<Task<Result<AttendanceToday>>>? _today;
+
+    public TeacherHomeView(
+        string name, IClock clock, Func<Task<Result<IReadOnlyList<TeacherClass>>>> read,
+        Func<Task<Result<AttendanceToday>>>? today = null)
         : base(name, clock)
     {
         ArgumentNullException.ThrowIfNull(read);
-        _read = read;
+        (_read, _today) = (read, today);
         AddButton("My students", HomeAsk.OpenStudents, isMain: true);
         AddButton("Search students (Ctrl+K)", HomeAsk.Search);
     }
@@ -61,12 +68,20 @@ public sealed class TeacherHomeView : HomeView
             return null;
         }
 
+        var today = _today is null ? null : await _today();
         var cards = new WrapPanel();
 
         foreach (var one in read.Value)
         {
             var inside = new StackPanel();
             inside.Children.Add(FormParts.Text(Describe(one), "Body", 8));
+
+            // On a day off nobody marks, so nothing is said.
+            if (today is { IsSuccess: true, Value: { Closed: null } now })
+            {
+                inside.Children.Add(FormParts.Text(now.NotMarked.Contains(one.SectionId) ? NotMarked : Marked, "Label", 8));
+            }
+
             var open = FormParts.Button("Open students", "SecondButton", () => Ask(HomeAsk.OpenStudents, one.SectionId));
             var mark = FormParts.Button("Mark attendance", "MainButton", () => Ask(HomeAsk.MarkAttendance, one.SectionId));
             open.Margin = new Thickness(8, 0, 0, 0);

@@ -450,13 +450,15 @@ public partial class App : System.Windows.Application
             Role.Principal => new PrincipalHomeView(
                 user.Name, clock, money,
                 () => !InPractice && _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
-                SkippedSteps(database, user, clock)),
+                SkippedSteps(database, user, clock),
+                () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
             Role.Receptionist => new OfficeHomeView(user.Name, clock, null),
             Role.Teacher => new TeacherHomeView(
-                user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user)),
+                user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user),
+                () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
             _ => null,
         };
 

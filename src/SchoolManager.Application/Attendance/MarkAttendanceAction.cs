@@ -25,6 +25,12 @@ public sealed record AttendanceSheet(
 
 public sealed record AttendanceSection(long Id, string Name);
 
+/// <summary>How today stands for the sections of a person: the ones without a register yet, and why nobody marks today, if so.</summary>
+/// <param name="Sections">How many sections the person has.</param>
+/// <param name="NotMarked">The sections that have no register for today. Empty on a day off.</param>
+/// <param name="Closed">"Today is a holiday: Diwali." or null on a school day.</param>
+public sealed record AttendanceToday(int Sections, IReadOnlyList<long> NotMarked, string? Closed);
+
 public sealed record AttendanceMark(long EnrolmentId, AttendanceStatus Status);
 
 /// <summary>The school's days off and how many days back a teacher may correct a day.</summary>
@@ -33,6 +39,9 @@ public sealed record AttendanceDayRules(SchoolCalendar Calendar, int EditDays);
 public interface IAttendanceStore
 {
     Result<AttendanceDayRules> Rules();
+
+    /// <summary>The sections of this school year that have no register for <paramref name="today"/>.</summary>
+    Result<IReadOnlyList<long>> NotMarked(DateOnly today, long? teacherId);
 
     /// <summary>The sections of this school year, in class order. For a teacher: their own only.</summary>
     Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId);
@@ -194,4 +203,47 @@ public sealed class MarkAttendanceAction(IAttendanceStore store, IClock clock) :
     }
 
     private static Result Rule(string message) => Result.Failure(new AppError(AppErrorKind.Rule, message));
+}
+
+
+/// <summary>"Attendance not marked" on the home screens: today, for the sections of the person.</summary>
+public sealed class ReadAttendanceTodayAction(IAttendanceStore store, IClock clock) : IAction
+{
+    public static Permission Permission => new(Area.StudentAttendance, Verb.View);
+
+    public async Task<Result<AttendanceToday>> RunAsync(CurrentUser user)
+    {
+        var allowed = RolePermissions.Check(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return Result.Failure<AttendanceToday>(allowed.Error!);
+        }
+
+        var teacherId = TeacherScope.Id(user, allowed.Value);
+
+        return await Task.Run(() =>
+        {
+            var sections = store.Sections(teacherId);
+            var rules = store.Rules();
+
+            if (!sections.IsSuccess || !rules.IsSuccess)
+            {
+                return Result.Failure<AttendanceToday>((sections.Error ?? rules.Error)!);
+            }
+
+            var closed = AttendanceDay.Closed(clock.Today, clock.Today, rules.Value.Calendar);
+
+            if (closed is not null)
+            {
+                return Result.Success(new AttendanceToday(sections.Value.Count, [], closed));
+            }
+
+            var open = store.NotMarked(clock.Today, teacherId);
+
+            return open.IsSuccess
+                ? Result.Success(new AttendanceToday(sections.Value.Count, open.Value, null))
+                : Result.Failure<AttendanceToday>(open.Error!);
+        });
+    }
 }

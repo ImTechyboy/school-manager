@@ -5,6 +5,7 @@ using System.Windows.Input;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -26,6 +27,7 @@ internal static class AttendanceCheck
 
         problems.AddRange(Keyboard(themes));
         problems.AddRange(Closed(themes));
+        problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -134,6 +136,35 @@ internal static class AttendanceCheck
     }
 
     // The logical focus is a line of the choice of the student after the last one marked, or the choice itself.
+    // Each class card of a teacher's Home says whether today is marked, and has a button that opens that class.
+    private static IEnumerable<string> TeacherCards(ThemeService themes)
+    {
+        IReadOnlyList<TeacherClass> classes = [new(31, "Class 8 A", 3, true, []), new(32, "Class 9 A", 2, false, ["Maths"])];
+        var view = new SchoolManager.Desktop.Screens.UI07_HomeTeacher.TeacherHomeView(
+            "Tara", new Morning(), () => Task.FromResult(Result.Success(classes)),
+            () => Task.FromResult(Result.Success(new AttendanceToday(2, [31], null))));
+        var window = ShellCheck.Open(themes, Role.Teacher, 1366, 720, false, at => at == PageId.Home ? view : null);
+        SettingsCheck.Until(() => view.IsReady);
+        Settle(window);
+        var words = SettingsCheck.Words(view);
+
+        if (!words.Contains("Attendance not marked today") || !words.Contains("Attendance marked today"))
+        {
+            yield return "Teacher cards: the cards do not say which class is marked today";
+        }
+
+        var asked = new List<(HomeAsk What, long? Section)>();
+        view.Asked += (_, what) => asked.Add((what, view.AskedSection));
+        ShellCheck.Click(GalleryCheck.Elements(view).OfType<Button>().First(one => one.Content is "Mark attendance"));
+
+        if (asked.Count != 1 || asked[0] != (HomeAsk.MarkAttendance, 31L))
+        {
+            yield return "Teacher cards: Mark attendance on the first card does not ask for its class";
+        }
+
+        window.Close();
+    }
+
     private static bool IsFocusIn(Window window, ListBox choice) =>
         System.Windows.Input.FocusManager.GetFocusedElement(window) is DependencyObject now
         && (now == choice || (now is ListBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) == choice));
@@ -188,6 +219,9 @@ internal static class AttendanceCheck
 
             return Result.Success(new AttendanceDayRules(new SchoolCalendar([7], holidays), 7));
         }
+
+        public Result<IReadOnlyList<long>> NotMarked(DateOnly today, long? teacherId) =>
+            Result.Success<IReadOnlyList<long>>(Saves > 0 ? [] : [31]);
 
         public Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId) =>
             Result.Success<IReadOnlyList<AttendanceSection>>([new AttendanceSection(31, "Class 8 A")]);

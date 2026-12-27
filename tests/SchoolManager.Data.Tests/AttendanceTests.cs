@@ -209,4 +209,24 @@ public sealed class AttendanceTests : IDisposable
         Assert.True((await Read(Principal, old)).Value.NeedsReason);
         Assert.False((await Read(Tara, Today)).Value.NeedsReason);
     }
+
+    [Fact]
+    public async Task Today_lists_the_classes_not_marked_and_says_nothing_on_a_day_off()
+    {
+        var today = new ReadAttendanceTodayAction(_store, _clock);
+
+        Assert.Equal(1, (await today.RunAsync(Tara)).Value.Sections);
+        Assert.Equal([31L], (await today.RunAsync(Tara)).Value.NotMarked);
+        Assert.Contains(32L, (await today.RunAsync(Principal)).Value.NotMarked);
+
+        Assert.True((await Mark(Tara, Today, AttendanceStatus.Present)).IsSuccess);
+        Assert.Empty((await today.RunAsync(Tara)).Value.NotMarked);
+        Assert.DoesNotContain(31L, (await today.RunAsync(Principal)).Value.NotMarked);
+
+        _pc.Execute($"INSERT INTO holiday (name, from_date, to_date, applies_to, created_at, created_by) VALUES ('Christmas', '2026-06-17', '2026-06-17', 'BOTH', {By});");
+        var closed = (await today.RunAsync(Principal)).Value;
+        Assert.Equal("Today is a holiday: Christmas.", closed.Closed);
+        Assert.Empty(closed.NotMarked);
+        Assert.False((await today.RunAsync(new CurrentUser(70, "Other", Role.Accountant))).IsSuccess);
+    }
 }
