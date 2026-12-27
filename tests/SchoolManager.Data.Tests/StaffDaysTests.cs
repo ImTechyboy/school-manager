@@ -385,4 +385,83 @@ public sealed class StaffDaysTests : IDisposable
         Assert.Equal(DayStatus.Present, Day(Monday.AddDays(1)).Status);
         Assert.Equal(DayStatus.Holiday, Day(Monday.AddDays(2)).Status);
     }
+
+    private async Task Left(long staff, DateOnly day)
+    {
+        var version = _school.Read<long>($"SELECT row_version FROM staff WHERE id = {staff};");
+        Assert.True((await new MarkStaffLeftAction(_school.Data, _school.Clock).RunAsync(Who("principal"), staff, version, day, "Moved", false)).IsSuccess);
+    }
+
+    private async Task Back(long staff, DateOnly day)
+    {
+        var version = _school.Read<long>($"SELECT row_version FROM staff WHERE id = {staff};");
+        var done = await new RejoinStaffAction(_school.Data, _school.Clock).RunAsync(Who("principal"), staff, version, day);
+        Assert.True(done.IsSuccess, done.Error?.Message);
+    }
+
+    // BUG-390: coming back changes the joining day, which must not decide which old days there are (DEC-112).
+    [Fact]
+    public async Task The_days_before_somebody_left_still_follow_leave_holidays_and_punches_after_they_come_back()
+    {
+        var principal = Who("principal");
+        var leave = (await new AddLeaveAction(_school.Data, _school.Clock).RunAsync(principal, _staff, Monday.AddDays(1), Monday.AddDays(1), true, "Family")).Value;
+        await Left(_staff, Monday.AddDays(2));
+        await Back(_staff, Monday.AddDays(7));
+        Assert.Equal(DayStatus.PaidLeave, Day(Monday.AddDays(1)).Status);
+
+        Assert.True((await new CancelLeaveAction(_school.Data, _school.Clock).RunAsync(principal, _staff, leave)).IsSuccess);
+        Punch(Monday.AddDays(2), "08:00", "14:00");
+        await WorkOut(Monday, Monday.AddDays(8));
+
+        Assert.Equal(DayStatus.Absent, Day(Monday.AddDays(1)).Status);
+        Assert.Equal(DayStatus.Present, Day(Monday.AddDays(2)).Status);
+        Assert.Null(DayOf(_staff, Monday.AddDays(3)));
+        Assert.NotNull(DayOf(_staff, Monday.AddDays(7)));
+    }
+
+    [Fact]
+    public async Task A_person_who_left_twice_has_no_days_in_either_time_away_and_one_marked_left_by_mistake_gets_the_days_back()
+    {
+        await WorkOut(Monday, Monday.AddDays(9));
+        await Left(_staff, Monday);
+        await Back(_staff, Monday.AddDays(3));
+        await Left(_staff, Monday.AddDays(4));
+        await Back(_staff, Monday.AddDays(8));
+        await WorkOut(Monday, Monday.AddDays(9));
+
+        Assert.NotNull(DayOf(_staff, Monday));
+        Assert.Equal([1, 2, 5, 6, 7], Enumerable.Range(1, 8).Where(offset => DayOf(_staff, Monday.AddDays(offset)) is null).Select(offset => offset));
+        Assert.NotNull(DayOf(_staff, Monday.AddDays(3)));
+        Assert.NotNull(DayOf(_staff, Monday.AddDays(8)));
+
+        // Marked as left by mistake, and taken back the next day: the days come back by themselves.
+        var other = AddPerson("Ravi Kumar");
+        Assert.True((await new AssignShiftAction(_school.Data, _school.Clock).RunAsync(Who("principal"), other, _shift, Monday)).IsSuccess);
+        await Left(other, Monday.AddDays(2));
+        Assert.Null(DayOf(other, Monday.AddDays(4)));
+        await Back(other, Monday.AddDays(3));
+        Assert.NotNull(DayOf(other, Monday.AddDays(4)));
+    }
+
+    // BUG-392: without a shift, a day goes when its reason goes.
+    [Fact]
+    public async Task Without_a_shift_a_day_goes_when_the_leave_is_cancelled_or_the_match_is_taken_away()
+    {
+        var ravi = AddPerson("Ravi Kumar");
+        var principal = Who("principal");
+        var leave = (await new AddLeaveAction(_school.Data, _school.Clock).RunAsync(principal, ravi, Monday, Monday.AddDays(1), false, "Away")).Value;
+        Assert.Equal(DayStatus.UnpaidLeave, DayOf(ravi, Monday)!.Status);
+        Assert.True((await new CancelLeaveAction(_school.Data, _school.Clock).RunAsync(principal, ravi, leave)).IsSuccess);
+        Assert.Null(DayOf(ravi, Monday));
+        Assert.Null(DayOf(ravi, Monday.AddDays(1)));
+
+        Assert.True((await new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(principal, _machine, "9", ravi)).IsSuccess);
+        _school.Execute($"INSERT INTO raw_punches (machine_id, machine_user_id, punched_at, source, created_at, created_by) VALUES ({_machine}, '9', '{Monday.AddDays(3):yyyy-MM-dd}T08:00:00', 'FILE', '2027-03-10T00:00:00Z', 1);");
+        await WorkOut(Monday, Monday.AddDays(5));
+        Assert.NotNull(DayOf(ravi, Monday.AddDays(3)));
+
+        var match = _school.Read<long>($"SELECT id FROM machine_user WHERE staff_id = {ravi};");
+        Assert.True((await new UnmatchMachineUserAction(_school.Data, _school.Clock).RunAsync(principal, match)).IsSuccess);
+        Assert.Null(DayOf(ravi, Monday.AddDays(3)));
+    }
 }

@@ -117,4 +117,7 @@ public interface IAttendanceSetup
 
     /// <summary>Removes the worked-out days after a day, except final days and days marked by hand. Used when someone is marked as left.</summary>
     void RemoveOpenStaffDays(long staffId, DateOnly after);
+
+    /// <summary>Removes the worked-out row of one day, unless it is final or marked by hand.</summary>
+    void RemoveOpenStaffDay(long staffId, DateOnly day);
 }

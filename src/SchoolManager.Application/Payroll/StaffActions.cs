@@ -549,6 +549,9 @@ public sealed class RejoinStaffAction(IUnitOfWorkFactory data, IClock clock) : I
                 "BACK", "staff", id,
                 OldValues: new { leftOn = left.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
                 NewValues: new { joinedSchool = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
+
+            // The days that were taken away when they left come back if they were not away (for instance after a mistake).
+            SchoolManager.Application.Attendance.WorkOutDaysAction.Refresh(unit, user, clock, left.AddDays(1), clock.Today, new HashSet<long> { id });
             unit.Commit();
             return Result.Success(true);
         }));

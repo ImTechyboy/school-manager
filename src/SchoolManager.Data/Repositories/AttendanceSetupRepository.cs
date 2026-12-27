@@ -294,6 +294,10 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         return ranges;
     }
 
+    public void RemoveOpenStaffDay(long staffId, DateOnly day) => Run(
+        "DELETE FROM daily_staff_attendance WHERE staff_id = @staffId AND attendance_date = @day AND is_final = 0 AND source <> 'MANUAL';",
+        new { staffId, day = Text(day) });
+
     public void RemoveOpenStaffDays(long staffId, DateOnly after) => Run(
         "DELETE FROM daily_staff_attendance WHERE staff_id = @staffId AND attendance_date > @after AND is_final = 0 AND source <> 'MANUAL';",
         new { staffId, after = Text(after) });

@@ -94,12 +94,6 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
 
             for (var day = from; day <= last; day = day.AddDays(1))
             {
-                // Nothing is worked out for the days when somebody was not at the school: after they left, and until they came back (DEC-112).
-                if ((person.LeftOn is { } left && day > left) || away.Any(range => day >= range.From && day <= range.To))
-                {
-                    continue;
-                }
-
                 existing.TryGetValue((person.Id, day), out var old);
 
                 // A final day never changes, and a hand mark is kept as it is (DEC-115). RULE-33 puts a holiday, a weekly day off
@@ -111,14 +105,23 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
                     continue;
                 }
 
-                // A day starts at the first shift row. Before it, and for staff who have no shift, a day is worked out only if
-                // there are punches on it. Those days need review with the reason "No shift", so that they are never missed.
                 var todays = punches[(person.Id, day)].ToList();
                 var leave = leaves[person.Id].FirstOrDefault(one => one.From <= day && one.To >= day);
 
-                // DEC-119: with no shift yet, a day has a row only if it has a punch or approved leave. Nobody has a day before joining.
-                if ((day < first && todays.Count == 0 && leave is null) || day < person.Details.JoinedOn)
+                // A day has no row when somebody was not at the school: after they left, until they came back, and before they first
+                // joined (DEC-112; the joining day is used only for somebody who never left, as coming back changes it). With no shift
+                // yet, a day has a row only with a punch or approved leave (DEC-119). A row that is there for another reason is removed.
+                var notThere = (person.LeftOn is { } left && day > left) || away.Any(range => day >= range.From && day <= range.To)
+                    || (away.Count == 0 && day < person.Details.JoinedOn);
+
+                if (notThere || (day < first && todays.Count == 0 && leave is null))
                 {
+                    if (old is not null)
+                    {
+                        unit.Attendance.RemoveOpenStaffDay(person.Id, day);
+                        saved++;
+                    }
+
                     continue;
                 }
 

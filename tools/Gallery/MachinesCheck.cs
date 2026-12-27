@@ -380,6 +380,10 @@ internal static class MachinesCheck
 
         public IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId) => [];
 
+        public void RemoveOpenStaffDay(long staffId, DateOnly day)
+        {
+        }
+
         public void RemoveOpenStaffDays(long staffId, DateOnly after)
         {
         }
