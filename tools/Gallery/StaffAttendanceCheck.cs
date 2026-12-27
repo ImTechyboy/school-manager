@@ -1,0 +1,101 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>The checks of TASK-058: UI-27, Staff attendance, on made-up staff. Writes 2 pictures.</summary>
+internal static class StaffAttendanceCheck
+{
+    public static IEnumerable<string> Run(ThemeService themes, string folder)
+    {
+        var problems = new List<string>();
+
+        foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+        {
+            problems.AddRange(Look(themes, theme, folder));
+        }
+
+        problems.AddRange(Receptionist(themes));
+        themes.Apply(AppTheme.Light);
+        return problems;
+    }
+
+    // The day page: the staff who work are listed, review is on top, and nothing can be made final with nothing to make final.
+    private static IEnumerable<string> Look(ThemeService themes, AppTheme theme, string folder)
+    {
+        var (window, page) = Open(themes, Role.Principal, theme == AppTheme.Dark);
+        var name = $"staff-attendance-{theme}";
+        var words = GalleryCheck.Elements(page).OfType<TextBlock>().Select(text => text.Text).ToList();
+
+        foreach (var word in new[] { "Staff attendance", "Needs review: nothing", "Everyone", "Sunita Verma (S0001)", "Not marked" })
+        {
+            if (!words.Contains(word))
+            {
+                yield return $"{name}: the page does not show {word}";
+            }
+        }
+
+        if (words.Any(text => text.Contains("Rakesh", StringComparison.Ordinal)))
+        {
+            yield return $"{name}: someone who left is listed";
+        }
+
+        if (page.FinaliseButton.IsEnabled)
+        {
+            yield return $"{name}: Finalise day is on with nothing to make final";
+        }
+
+        if (page.MarkButton.IsEnabled)
+        {
+            yield return $"{name}: Mark selected is on before a row is chosen";
+        }
+
+        page.EveryoneTable.SelectedItem = page.EveryoneTable.Items[0];
+        ShellCheck.Pump();
+
+        if (!page.MarkButton.IsEnabled)
+        {
+            yield return $"{name}: Mark selected is off after a row is chosen";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}.png"));
+        window.Close();
+    }
+
+    // The month tab lists the staff, and a receptionist (who cannot open UI-37) has the Mark and Leave buttons here.
+    private static IEnumerable<string> Receptionist(ThemeService themes)
+    {
+        var (window, page) = Open(themes, Role.Receptionist, false);
+        page.Tabs.SelectedIndex = 1;
+        SettingsCheck.Until(() => page.MonthTable.Items.Count == 1);
+        page.Tabs.SelectedIndex = 0;
+        ShellCheck.Pump();
+
+        if (page.MarkButton.Visibility != Visibility.Visible || page.MarkAllButton.Visibility != Visibility.Visible)
+        {
+            yield return "The receptionist does not have the mark buttons";
+        }
+
+        window.Close();
+    }
+
+    private static (ShellWindow Window, StaffAttendancePage Page) Open(ThemeService themes, Role role, bool dark)
+    {
+        var office = new StaffCheck.Office();
+        var user = new CurrentUser(role == Role.Principal ? 2 : 4, "Test user", role);
+        var page = new StaffAttendancePage(office, office, user);
+        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Attendance ? page : null);
+        window.Go(PageId.Attendance);
+        SettingsCheck.Until(() => page.EveryoneTable.Items.Count == 1);
+        ShellCheck.Pump();
+        window.UpdateLayout();
+        ShellCheck.Pump();
+        return (window, page);
+    }
+}
