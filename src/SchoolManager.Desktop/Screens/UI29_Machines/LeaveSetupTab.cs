@@ -64,6 +64,7 @@ public sealed class LeaveSetupTab : UserControl, IUnsavedWork
         _staff.SelectionChanged += async (_, _) => await StaffChosenAsync();
         _again.Click += async (_, _) => await LoadAsync();
         Loaded += async (_, _) => await LoadAsync();
+        Unloaded += (_, _) => _done.Text = string.Empty;
     }
 
     /// <summary>Asks "Leave without saving?" and gives true for Leave. Set by the section.</summary>
