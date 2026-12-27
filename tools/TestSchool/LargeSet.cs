@@ -99,6 +99,9 @@ internal static class LargeSet
         progress?.Invoke($"Adding {students:N0} students...");
         var ids = await AdmitAsync(database, clock, principal, [.. used.Select(one => one.Name)], students);
         await CollectAsync(database, pc, clock, principal, ids, today, progress);
+
+        // The last setup step, so the app opens at Home after the principal logs in, not at the wizard.
+        Done(new SetupStore(database, clock).Finish(principal));
     }
 
     private static async Task SaveFeesAsync(

@@ -108,7 +108,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-047 | Backup page | 1 | P0 | TASK-013, TASK-017 | Done |
 | TASK-048 | Practice mode | 1 | P1 | TASK-044, TASK-042 | Done |
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
-| TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
+| TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Done (Windows 11 and Windows 10 22H2 passed, Issue 76) |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
 | TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | Done (PR 103, PR 113) |
 | TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | Done (PR 108) |
@@ -125,11 +125,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-064 | Results and moving up | 2 | P0 | TASK-063 | To do |
 | TASK-065 | Report cards | 2 | P0 | TASK-064 | To do |
 | TASK-066 | Start a new school year | 2 | P0 | TASK-064 | To do |
-| TASK-067 | Certificates | 2 | P1 | TASK-054 | To do |
+| TASK-067 | Certificates | 2 | P1 | TASK-054 | To do (Coder C, after TASK-054 merges) |
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
-| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | To do |
+| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | In QA (PR 117, Coder C) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -1981,7 +1981,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow the 5 steps of RULE-33 in order.
 2. Run again when punches, leave, holidays, shifts or a Machine User ID match change (DEC-115). Punches never change a hand mark, and nothing changes a final day. As in RULE-33, a holiday, weekly day off or approved leave still comes before a hand mark. The hand mark is kept: if the holiday, day off or leave is removed, the hand mark comes back (DEC-115).
-3. Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
+3. **Finalise day** (FinaliseDayAction) writes the worked-out status into the row, and a final day is never worked out again, also not by a holiday that is added or removed later (DEC-115, BUG-328). Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
 4. One punch only: save ABSENT with the review reason "Missing OUT", keep the IN time, no worked minutes. "Within the double-tap time" includes exactly that many minutes: with 2 minutes, a tap 2 minutes later is skipped and one 3 minutes later is kept (DEC-112).
 
 **DO NOT Touch / Out of Scope**
@@ -2009,7 +2009,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-27 with "Needs review" at the top. Add the staff monthly report.
 2. **Finalise day** is off while any row needs review.
-3. Show a Leave entry on UI-27 for anyone allowed to add leave by `staff.leave_by` (DEC-112). When this ticket lands, Settings also offers the choice "all office staff" (DEC-114). A Receptionist cannot open UI-37, so this is how they reach the Leave part.
+3. A day marked by hand keeps its value and its source MANUAL, also when a holiday, weekly day off or leave comes later. Read every MANUAL day that is **not final** through `PunchDay.WorkOut` (RULE-33 order: holiday, weekly day off and approved leave first, then the hand mark), on this page and in the monthly report. A final day is read exactly as it is stored (DEC-115, BUG-328).
+4. Show a Leave entry on UI-27 for anyone allowed to add leave by `staff.leave_by` (DEC-112). When this ticket lands, Settings also offers the choice "all office staff" (DEC-114). A Receptionist cannot open UI-37, so this is how they reach the Leave part.
 
 **DO NOT Touch / Out of Scope**
 - **Get from machine** appears in Stage 3.
@@ -2500,6 +2501,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Follow RULE-39 with half days and whole-number math.
+2. Read each staff day that is **not final** through `PunchDay.WorkOut`, so a MANUAL day on a holiday, weekly day off or approved leave is paid as that, not as the hand mark. A final day is read exactly as it is stored (DEC-115, BUG-328).
 
 **DO NOT Touch / Out of Scope**
 - No screens and no saving.
