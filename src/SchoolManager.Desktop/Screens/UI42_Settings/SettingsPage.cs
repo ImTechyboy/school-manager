@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Exams;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Attendance;
@@ -34,6 +35,7 @@ public sealed record SettingsParts(
 
     /// <summary>Class teachers and subject teachers under Classes. Null leaves them out.</summary>
     public IClassTeacherStore? Teachers { get; init; }
+    public IExamStore? Exams { get; init; }
 }
 
 /// <summary>
@@ -72,6 +74,10 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
         Section("Calendar and holidays", marked, () => new CalendarSection(parts.Work, parts.Holidays, user));
         Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, parts.Percents, user));
+        Section(
+            "Grades",
+            RolePermissions.For(user.Role, ReadGradeScaleAction.Permission) != Grant.No && parts.Exams is not null,
+            () => new GradesSection(parts.Exams!, user));
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
         Section("Licence", all, () => new LicenceSection(parts.Licence, user, parts.PublicKey));
