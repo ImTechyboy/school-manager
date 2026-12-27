@@ -351,7 +351,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-149 | TASK-059 | Data | Import a file twice | The second import adds 0 rows |
 | TEST-150 | TASK-059 | Data | Import a file with a "Template" column | It is not read or saved |
 | TEST-151 | TASK-059 | Data | Import unknown ID 27, then match it | Its days are worked out |
-| TEST-152 | TASK-060 | Data | Import the real sample file | Every row matches a hand count |
+| TEST-152 | TASK-084 | Data | Import a file written by our own T-52 reader | Every row matches a hand count and no column matching is needed |
 | TEST-153 | TASK-061 | Data | Try to finalise with shares of 90 | Refused with the message in UI-30 |
 | TEST-154 | TASK-061 | Auto | Find the grade for 91, 90.99, 33 and 32.99 | A1, A2, D and E |
 | TEST-155 | TASK-062 | Data | Enter 80.5 out of 80, 79.25 and a blank | Refused, saved, and shown as Not entered. A class teacher with no listed subject is refused marks and allowed remarks (DEC-122) |
@@ -389,9 +389,9 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-182 | TASK-076 | Data | Prepare as accountant, and finalise as accountant, admin and principal | Only the principal can finalise |
 | TEST-183 | TASK-076 | Data | Finalise with 3 days not final. Also a person with no shift (days without a row are listed), and a person who joined on the 16th (days 1 to 15 are not listed) | Blocked, and the days are listed |
 | TEST-184 | TASK-076 | Print | Compare a payslip with the approved picture | It matches |
-| TEST-185 | TASK-077 | Auto | Run the 4 pretend machines | Good gives punches. The others give a plain message within 65 seconds |
-| TEST-186 | TASK-077 | Auto | Read what is sent to the helper | No database path, key or staff name |
-| TEST-187 | TASK-078 | Manual | Get punches from the real T-52, then import the file for the same week | 0 extra rows |
+| TEST-185 | TASK-077 | Auto | Run the pretend T-52: a good log, pieces of 1 byte, joined frames, a wrong checksum, a cut-off block, a wrong count, an empty log, a silent machine, a reply closed in the middle, a block that is late (no fallback) and one that never comes (fallback once) | The good log gives the punches. Every other case gives a plain message and saves nothing |
+| TEST-186 | TASK-077 | Auto | List every request the reader can send | Only the read requests. No delete, clear, clock or settings request, and no address, database path or key in any message |
+| TEST-187 | TASK-078, TASK-084 | Manual | Get punches from the real T-52, then import the file for the same week; read a large log; Fix Clock | 0 extra rows, the large log is read in full or not at all, and the next punch has the right time |
 | TEST-188 | TASK-078 | Manual | Pull the network cable during the read | A plain message, and the app keeps working |
 | TEST-189 | TASK-079 | Windows | Run a made-up year for the sample school, with fees, attendance, exams, transport and salaries | Every total matches the expected sheet |
 | TEST-190 | TASK-079 | Windows | Repeat the speed checks on the Windows 11 PC, and on a real 4 GB PC if one is available | The targets are met, or the numbers are given to the Product Owner |

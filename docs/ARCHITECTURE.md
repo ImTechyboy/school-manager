@@ -328,14 +328,15 @@ V view, C create, E edit, X cancel, A approve, O export or print. A dash means n
 - Printing starts only after the receipt is saved. A printing failure never affects the saved record.
 - Checked on 24 December 2026 on Linux: joined Hindi letters came out correctly in the PDF and in the 80mm picture.
 
-## 10. Attendance machines (DEC-06)
+## 10. Attendance machines (DEC-06, DEC-124)
 
 - File import is part of the main app and always works.
-- The direct T-52 link (stage 3) runs in `Attendance.Helper`, a separate program. The app starts it, sends one request and reads the reply as text.
-- If the helper crashes or takes more than 60 seconds, the app stops it and says "The machine did not answer". The main app is not affected.
-- The helper gets only the machine's address. It never gets the database or the data key.
-- It returns only Machine User IDs, times and directions.
-- The T-52 file format and SDK are still **unverified**. The preset is built only after a real sample file arrives.
+- All machines use one interface, `IAttendanceMachineAdapter` (in `SchoolManager.Attendance.Contracts`). A new machine is a new adapter. The attendance rules, the dashboard and payroll never change for it.
+- The **Realtime T-52** adapter is built into the app (`SchoolManager.Attendance.T52`). It uses plain TCP and no file or DLL of the maker, so no separate helper program is needed for it (DEC-124). It only reads. Each wait has a time limit and every reply a size limit, and it runs on its own task, so a machine that does not answer cannot freeze the app.
+- `SchoolManager.Attendance.Helper` is kept for a later machine whose maker gives only a DLL or a 32-bit file. The app would start it, send one request and read the reply as text. It would get only the machine's address, never the database or the data key.
+- A reader returns only machine user IDs, times and flags. Fingerprint and face data are never read or stored.
+- Reading and the two control actions (Fix Clock, Reset Admin) are separate code with separate permissions, and a control action never runs during a read.
+- The machine has no login and no encryption: use it only on a trusted school network and never expose its port to the internet.
 
 ## 11. Installing and updating
 

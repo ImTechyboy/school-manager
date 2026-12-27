@@ -227,6 +227,9 @@ For each staff member and day, in this order:
 - The database refuses the same machine, ID and time twice, so importing a file again adds nothing.
 - Shifts that pass midnight are not supported. **[NEW]**
 - Never store fingerprint or face data. If a file has such columns, they are not read.
+- **Bad dates (DEC-124, TASK-078):** a punch before the setting `attendance.first_valid_date`, or later than the PC time plus 5 minutes, is stored as BAD_DATE, listed for review, and left out of every day.
+- **Late first punch (DEC-124, TASK-086):** only when the setting `attendance.first_punch_cutoff_minutes` is set. After steps 1 to 3, if the first good punch is later than shift start plus that number of minutes, the day is ABSENT, needs review, and says "Late punch needs approval: first punch 11:42". Only the Principal can choose Late, Half day or Keep absent (a hand mark with a reason). The day cannot be finalised before that.
+- **Live view of today (DEC-124, TASK-085):** a display only. It never changes a stored day. The final day is worked out by steps 1 to 5.
 
 ## 6. Exams and results
 
@@ -390,12 +393,15 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `print.receipt_layout` | A4 | Any | A4 or THERMAL. Saved for each PC, not in the database |
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
 
-**Settings that TASK-081 adds (DEC-121).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
+**Settings that tickets add (DEC-121, DEC-124).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
 
 - `certificates.design`: default STANDARD, changed by P. STANDARD, CLASSIC, MODERN or LETTERHEAD (DEC-121)
 - `certificates.letterhead_id`: default empty, changed by P. The attachment of the school's letterhead picture (JPEG or PNG, A4 portrait, 2 MB at most)
 - `certificates.letterhead_top_mm`: default 40, changed by P. Header space kept empty on a letterhead, 0 to 100 mm
 - `certificates.letterhead_bottom_mm`: default 25, changed by P. Footer space kept empty on a letterhead, 0 to 100 mm
+- `attendance.first_valid_date`: default 2020-01-01, changed by P (TASK-078). Punches before it are BAD_DATE.
+- `attendance.first_punch_cutoff_minutes`: default empty (off), changed by P, 1 to 480 (TASK-086).
+- `home.staff_today_order`: default PROBLEMS_FIRST, changed by P: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085).
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
 
