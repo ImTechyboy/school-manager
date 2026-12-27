@@ -405,7 +405,8 @@ public sealed class HistoryTests : FeeTests
         {
             _clock.Today = Date("2026-04-21");
             var store = new AttendanceStore(_pc.Database, _clock);
-            var section = Number("SELECT min(class_section_id) FROM enrolment;");
+            var section = Number("SELECT class_section_id FROM enrolment WHERE left_on IS NULL ORDER BY joined_on DESC LIMIT 1;");
+            _clock.Today = Date(Rows("SELECT max(joined_on) FROM enrolment WHERE left_on IS NULL AND class_section_id = " + section + ";").Single());
 
             for (var round = 0; round < 2; round++)
             {
