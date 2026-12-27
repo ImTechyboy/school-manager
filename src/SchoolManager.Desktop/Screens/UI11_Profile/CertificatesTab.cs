@@ -16,7 +16,8 @@ internal sealed class CertificatesTab : UserControl
     private readonly long _studentId;
     private readonly Action<Button, IssuedCertificate>? _cancel;
     private readonly StackPanel _lines = new();
-    private readonly MessageBar _message = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
+    private bool _printing;
+    private readonly MessageBar _message = new() { KeepsInView = true, Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
 
     /// <param name="issue">Null for a role that may not issue certificates.</param>
     /// <param name="cancel">Null for a role that may not cancel them.</param>
@@ -115,6 +116,26 @@ internal sealed class CertificatesTab : UserControl
     }
 
     private async Task PrintAsync(IssuedCertificate certificate)
+    {
+        // Two presses print one paper (BUG-402).
+        if (_printing)
+        {
+            return;
+        }
+
+        _printing = true;
+
+        try
+        {
+            await PrintOnceAsync(certificate);
+        }
+        finally
+        {
+            _printing = false;
+        }
+    }
+
+    private async Task PrintOnceAsync(IssuedCertificate certificate)
     {
         var printed = await new PrintCertificateAction(_parts.Certificates!, _parts.Pc!, _parts.CertificatePaper!)
             .RunAsync(_user, certificate.Print, duplicate: true);

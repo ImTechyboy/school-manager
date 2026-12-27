@@ -44,8 +44,8 @@ public sealed class IssueCertificateForm : StudentForm
     private readonly StudentProfile _student;
     private readonly ComboBox _kind;
     private readonly DatePicker _day;
-    private readonly TextBox _reason = FormParts.Box(longest: 200);
-    private readonly TextBox _conduct = FormParts.Box("Good", longest: 100);
+    private readonly TextBox _reason = FormParts.Box(longest: CertificateRules.LongestText);
+    private readonly TextBox _conduct = FormParts.Box("Good", longest: CertificateRules.LongestText);
     private readonly TextBox _duesReason = FormParts.Box(longest: 200);
     private readonly TextBlock _owes = FormParts.Text(string.Empty, "Label", 8);
     private readonly FieldLabel _kindField;
@@ -53,10 +53,12 @@ public sealed class IssueCertificateForm : StudentForm
     private readonly FieldLabel _reasonField;
     private readonly FieldLabel _conductField;
     private readonly FieldLabel _duesField;
-    private readonly CertificateStudent? _read;
+    private CertificateStudent? _read;
+    private string? _duesMessage;
     private string _done = "The certificate was issued.";
 
-    public IssueCertificateForm(StudentParts parts, CurrentUser user, StudentProfile student)
+    /// <param name="read">What the store says about the student, if the page has read it already (off the screen's thread).</param>
+    public IssueCertificateForm(StudentParts parts, CurrentUser user, StudentProfile student, Result<CertificateStudent>? read = null)
         : base("Issue a certificate", "Issue and print")
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -64,7 +66,8 @@ public sealed class IssueCertificateForm : StudentForm
         _parts = parts;
         _user = user;
         _student = student;
-        _read = parts.Certificates!.ReadStudent(student.Id, user) is { IsSuccess: true } read ? read.Value : null;
+        var told = read ?? parts.Certificates!.ReadStudent(student.Id, user);
+        _read = told.IsSuccess ? told.Value : null;
 
         var active = student.Status == StudentStatus.Active;
         var kinds = new List<object>();
@@ -86,8 +89,22 @@ public sealed class IssueCertificateForm : StudentForm
         _day.Name = "CertificateLeavingDate";
         _day.IsEnabled = active;
         _reason.Name = "CertificateReason";
+
+        // A student who has left has a reason on record. The paper says the same (BUG-406).
+        if (!active && student.LeftReason is { Length: > 0 } recorded)
+        {
+            _reason.Text = recorded.Length > CertificateRules.LongestText ? recorded[..CertificateRules.LongestText] : recorded;
+            _reason.IsReadOnly = true;
+        }
+
         _conduct.Name = "CertificateConduct";
         _duesReason.Name = "CertificateDuesReason";
+
+        if (!told.IsSuccess)
+        {
+            // The fees could not be read. The store counts them again on saving, and it refuses if they are owed.
+            Fields.Children.Add(FormParts.Text($"{told.Error!.Message} The fees owed could not be checked now.", "Label", 8));
+        }
 
         if (_read?.LiveTransfer is { } live)
         {
@@ -113,7 +130,7 @@ public sealed class IssueCertificateForm : StudentForm
 
     private bool IsBonafide => Kind == CertificateKind.Bonafide;
 
-    private bool Owes => IsTransfer && _read is { DuesPaise: > 0 };
+    private bool Owes => IsTransfer && (_read is { DuesPaise: > 0 } || _duesMessage is not null);
 
     private bool MayAllow => RolePermissions.For(_user.Role, CertificateRules.AllowDues) != Grant.No;
 
@@ -123,10 +140,19 @@ public sealed class IssueCertificateForm : StudentForm
             _student.Id, _student.RowVersion, Kind, IsTransfer ? DayOf(_day) : null,
             IsBonafide && _reason.Text.Length == 0 ? null : _reason.Text, IsBonafide ? null : _conduct.Text,
             Owes ? _duesReason.Text : null);
-        var issued = await new IssueCertificateAction(_parts.Certificates!).RunAsync(_user, request);
+        var issued = await new IssueCertificateAction(_parts.Certificates!, _parts.Clock).RunAsync(_user, request);
 
         if (!issued.IsSuccess)
         {
+            // Fees can have fallen due since the page was read: read them again, so that the principal gets the reason box (BUG-394).
+            if (issued.Error!.Message.Contains(" owes ", StringComparison.Ordinal))
+            {
+                var again = await Task.Run(() => _parts.Certificates!.ReadStudent(_student.Id, _user));
+                _read = again.IsSuccess ? again.Value : _read;
+                _duesMessage = issued.Error.Message;
+                Show();
+            }
+
             return Result.Failure(issued.Error!);
         }
 
@@ -147,8 +173,37 @@ public sealed class IssueCertificateForm : StudentForm
         message == CertificateRules.NeedsLeavingDate ? _dayField
         : message == CertificateRules.NeedsReason ? _reasonField
         : message == CertificateRules.NeedsConduct ? _conductField
-        : message.Contains(" owes ", StringComparison.Ordinal) || message == CertificateRules.OnlyPrincipal ? _duesField
+        : (message.Contains(" owes ", StringComparison.Ordinal) || message == CertificateRules.OnlyPrincipal) && _duesField.Visibility == Visibility.Visible ? _duesField
         : null;
+
+    /// <summary>What the paper will say, as lines, for the preview of UI-34.</summary>
+    public IReadOnlyList<string> PreviewLines()
+    {
+        var name = _student.Student.FullName;
+        var lines = new List<string> { CertificateWords.Of(Kind).ToUpperInvariant(), string.Empty };
+        lines.Add($"Name: {name}");
+        lines.Add($"Admission no.: {_student.AdmissionNo}");
+
+        if (IsTransfer)
+        {
+            lines.Add($"Last day in this school: {(DayOf(_day) is { } day ? IndianFormat.Date(day) : "-")}");
+            lines.Add($"Reason for leaving: {Or(_reason.Text)}");
+            lines.Add($"Dues: {(Owes ? "Not paid" : "Paid")}");
+        }
+        else if (IsBonafide && _reason.Text.Trim().Length > 0)
+        {
+            lines.Add($"Given for: {_reason.Text.Trim()}");
+        }
+
+        if (!IsBonafide)
+        {
+            lines.Add($"Conduct: {Or(_conduct.Text)}");
+        }
+
+        return lines;
+    }
+
+    private static string Or(string text) => text.Trim().Length == 0 ? "-" : text.Trim();
 
     // Only what the chosen kind needs is shown.
     private void Show()
@@ -160,9 +215,9 @@ public sealed class IssueCertificateForm : StudentForm
         _conductField.Visibility = IsBonafide ? Visibility.Collapsed : Visibility.Visible;
         _duesField.Visibility = Owes && MayAllow ? Visibility.Visible : Visibility.Collapsed;
         _owes.Visibility = Owes ? Visibility.Visible : Visibility.Collapsed;
-        _owes.Text = Owes
-            ? CertificateRules.DuesRefusal(_user, _student.Student.FullName, _read!.DuesPaise, null) ?? string.Empty
-            : string.Empty;
+        _owes.Text = !Owes ? string.Empty
+            : _read is { DuesPaise: > 0 } ? CertificateRules.DuesRefusal(_user, _student.Student.FullName, _read.DuesPaise, null) ?? string.Empty
+            : _duesMessage ?? string.Empty;
     }
 
     private string? WrongDay() => !IsTransfer || !_day.IsEnabled ? null

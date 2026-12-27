@@ -146,13 +146,51 @@ internal static partial class StudentsCheck
             }
 
             Named<TextBox>(page, "FindStudent").Text = "Asha";
+
+            if (Named<TextBox>(page, "FindStudent").ActualWidth < 300)
+            {
+                yield return $"{role}: the search box is {Named<TextBox>(page, "FindStudent").ActualWidth:0} wide";
+            }
+
+            // Two presses show each student once (BUG-402).
+            ShellCheck.Click(Named<Button>(page, "FindButton"));
             ShellCheck.Click(Named<Button>(page, "FindButton"));
             Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Choose")));
+            Settle(window);
+
+            if (GalleryCheck.Elements(page).OfType<Button>().Count(one => Equals(one.Content, "Choose")) != 1)
+            {
+                yield return $"{role}: the student is found more than once";
+            }
+
             ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
             Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind"));
             Named<ComboBox>(page, "CertificateKind").SelectedItem = "Character certificate";
             Settle(window);
             Named<TextBox>(page, "CertificateConduct").Text = "Very good";
+
+            if (!Says(page, "Preview") || !Says(page, "Conduct: Very good"))
+            {
+                yield return $"{role}: the preview is missing or does not follow the form";
+            }
+
+            // Typed work is not lost without a question (BUG-396).
+            page.AskToLeave = _ => false;
+            ShellCheck.Click(Named<Button>(page, "BackFromForm"));
+            Settle(window);
+            var kept = GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "SaveForm");
+            page.AskToLeave = _ => true;
+
+            if (!kept)
+            {
+                yield return $"{role}: Back lost the typed work without asking";
+            }
+
+            // A refusal because of unpaid fees is seen, also by the clerk (BUG-394).
+            paper.Refuse = "Asha Rao owes ₹2,300. Only the principal can continue.";
+            ShellCheck.Click(Named<Button>(page, "SaveForm"));
+            Until(() => Says(page, "owes ₹2,300"));
+            paper.Refuse = null;
             ShellCheck.Click(Named<Button>(page, "SaveForm"));
             Until(() => SettingsCheck.Words(page).Contains("Certificate CHR/0001 was issued and sent to the printer."));
 
@@ -164,6 +202,14 @@ internal static partial class StudentsCheck
             Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
             Until(() => Says(page, "CHR/0001"));
             Settle(window);
+            Named<TextBox>(page, "FindIssued").Text = "ZZZ";
+
+            if (!Says(page, "No certificate matches."))
+            {
+                yield return $"{role}: the search of the issued certificates finds what is not there";
+            }
+
+            Named<TextBox>(page, "FindIssued").Text = string.Empty;
             ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Print duplicate")));
             Until(() => paper.Printed.Count == 2);
             Settle(window);
@@ -204,6 +250,8 @@ internal static partial class StudentsCheck
 
         public List<CertificatePrint> Printed { get; } = [];
 
+        public string? Refuse { get; set; }
+
         public PcSettings Read() => new("Office", ReceiptLayout.A4);
 
         public Result Save(PcSettings settings) => Result.Success();
@@ -219,6 +267,11 @@ internal static partial class StudentsCheck
 
         public Result<SavedCertificate> Issue(IssueCertificate request, CurrentUser user)
         {
+            if (Refuse is not null)
+            {
+                return Result.Failure<SavedCertificate>(new AppError(AppErrorKind.Rule, Refuse));
+            }
+
             var school = new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal");
             var person = new CertificatePerson("Asha Rao", null, "1001", "Class 1 A", "Mohan", new DateOnly(2016, 5, 1), new DateOnly(2026, 4, 1), "1 Road");
             var print = new CertificateSnapshot(
