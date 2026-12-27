@@ -360,7 +360,7 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(SetMachineActiveAction), Head, () => new SetMachineActiveAction(_work, _clock).RunAsync(Head, gate, false));
             await watch.Step(nameof(MatchMachineUserAction), Head, () => new MatchMachineUserAction(_work, _clock).RunAsync(Head, gate, "7", Sunita().Id));
             await watch.Step(nameof(UnmatchMachineUserAction), Head,
-                () => new UnmatchMachineUserAction(_work).RunAsync(Head, Number("SELECT id FROM machine_user;")));
+                () => new UnmatchMachineUserAction(_work, _clock).RunAsync(Head, Number("SELECT id FROM machine_user;")));
             await watch.Step(nameof(AddLeaveAction), Head,
                 () => new AddLeaveAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, _clock.Today, true, "Family"));
             await watch.Step(nameof(CancelLeaveAction), Head,

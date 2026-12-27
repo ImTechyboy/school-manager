@@ -108,4 +108,13 @@ public interface IAttendanceSetup
 
     /// <summary>Makes a day final with this status and source, which are written into the row. Only a day without a review reason can be.</summary>
     void FinaliseStaffDay(long id, DayStatus status, DaySource source, long by, DateTimeOffset at);
+
+    /// <summary>
+    /// The days when a staff member was not at the school, from the history of leaving and coming back (DEC-112): each from the day
+    /// after they left to the day before they came back, or to the end of time if they have not come back.
+    /// </summary>
+    IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId);
+
+    /// <summary>Removes the worked-out days after a day, except final days and days marked by hand. Used when someone is marked as left.</summary>
+    void RemoveOpenStaffDays(long staffId, DateOnly after);
 }

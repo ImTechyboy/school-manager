@@ -469,6 +469,9 @@ public sealed class MarkStaffLeftAction(IUnitOfWorkFactory data, IClock clock) :
             }
 
             unit.Staff.SetLeft(id, day, user.Id, clock.UtcNow);
+
+            // Nothing is worked out for the days after (DEC-112). What was worked out already goes, except final days and hand marks.
+            unit.Attendance.RemoveOpenStaffDays(id, day);
             unit.History.Add(user, new HistoryEntry(
                 "LEFT", "staff", id, Reason: why,
                 OldValues: new { leftOn = (string?)null },

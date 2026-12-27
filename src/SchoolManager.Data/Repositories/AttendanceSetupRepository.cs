@@ -262,6 +262,42 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         """,
         new { id, status = Names[status], source = source.ToString().ToUpperInvariant(), by, at = Text(at) });
 
+    public IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId)
+    {
+        var rows = Query<(string Action, string? Left, string? Back)>(
+            """
+            SELECT action, json_extract(new_json, '$.leftOn'), json_extract(new_json, '$.joinedSchool') FROM audit_log
+            WHERE entity = 'staff' AND entity_id = @staffId AND action IN ('LEFT', 'BACK') ORDER BY id;
+            """,
+            new { staffId });
+        var ranges = new List<(DateOnly, DateOnly)>();
+        DateOnly? open = null;
+
+        foreach (var (action, left, back) in rows)
+        {
+            if (action == "LEFT" && left is not null)
+            {
+                open = Day(left).AddDays(1);
+            }
+            else if (action == "BACK" && back is not null && open is { } from)
+            {
+                ranges.Add((from, Day(back).AddDays(-1)));
+                open = null;
+            }
+        }
+
+        if (open is { } still)
+        {
+            ranges.Add((still, DateOnly.MaxValue));
+        }
+
+        return ranges;
+    }
+
+    public void RemoveOpenStaffDays(long staffId, DateOnly after) => Run(
+        "DELETE FROM daily_staff_attendance WHERE staff_id = @staffId AND attendance_date > @after AND is_final = 0 AND source <> 'MANUAL';",
+        new { staffId, after = Text(after) });
+
     private static readonly Dictionary<DayStatus, string> Names = new()
     {
         [DayStatus.Present] = "PRESENT",

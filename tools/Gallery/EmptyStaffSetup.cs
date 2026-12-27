@@ -69,4 +69,10 @@ internal sealed class EmptyStaffSetup : IStaff, IAttendanceSetup
     public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at) => throw new NotSupportedException();
 
     public void FinaliseStaffDay(long id, SchoolManager.Domain.Attendance.DayStatus status, SchoolManager.Domain.Attendance.DaySource source, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId) => [];
+
+    public void RemoveOpenStaffDays(long staffId, DateOnly after)
+    {
+    }
 }

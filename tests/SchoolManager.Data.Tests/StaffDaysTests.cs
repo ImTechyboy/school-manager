@@ -138,7 +138,8 @@ public sealed class StaffDaysTests : IDisposable
 
         Assert.Equal(FinaliseDayAction.NeedsReview, (await finalise.RunAsync(principal, _staff, Monday.AddDays(1))).Error!.Message);
         Assert.Equal(FinaliseDayAction.NotWorkedOut, (await finalise.RunAsync(principal, _staff, Monday.AddDays(-5))).Error!.Message);
-        Assert.Equal(FinaliseDayAction.NotYet, (await finalise.RunAsync(principal, _staff, new DateOnly(2027, 3, 10))).Error!.Message);
+        Assert.Equal(FinaliseDayAction.Today, (await finalise.RunAsync(principal, _staff, new DateOnly(2027, 3, 10))).Error!.Message);
+        Assert.Equal(FinaliseDayAction.NotYet, (await finalise.RunAsync(principal, _staff, new DateOnly(2027, 3, 11))).Error!.Message);
         Assert.True((await finalise.RunAsync(principal, _staff, Monday)).IsSuccess);
         Assert.True((await finalise.RunAsync(principal, _staff, Monday)).IsSuccess);
         Assert.True(Day(Monday).IsFinal);
@@ -269,5 +270,117 @@ public sealed class StaffDaysTests : IDisposable
         var version = _school.Read<long>("SELECT row_version FROM holiday WHERE name = 'Rain';");
         Assert.True((await new RemoveHolidayAction(holidays).RunAsync(principal, rain, version)).IsSuccess);
         Assert.Equal((DayStatus.Holiday, true), (Day(second).Status, Day(second).IsFinal));
+    }
+
+    private long AddPerson(string name) => new AddStaffAction(_school.Data, _school.Clock).RunAsync(
+        Who("principal"), new StaffDetails(name, null, "Clerk", null, null, null, new DateOnly(2020, 4, 1))).GetAwaiter().GetResult().Value;
+
+    private StaffDayRow? DayOf(long staff, DateOnly day) =>
+        _school.Data.Run(unit => Result.Success(unit.Attendance.StaffDays(day, day))).Value.SingleOrDefault(row => row.StaffId == staff);
+
+    // BUG-378: an ID that was matched to the wrong person, taken away and matched to the right one.
+    [Fact]
+    public async Task A_wrong_match_that_is_taken_away_leaves_nobody_with_the_other_persons_days()
+    {
+        var ravi = AddPerson("Ravi Kumar");
+        var principal = Who("principal");
+        Assert.True((await new AssignShiftAction(_school.Data, _school.Clock).RunAsync(principal, ravi, _shift, Monday)).IsSuccess);
+        Punch(Monday, "08:00", "14:00");
+        await WorkOut(Monday, Monday.AddDays(1));
+        Assert.Equal(DayStatus.Present, DayOf(_staff, Monday)!.Status);
+        var match = _school.Read<long>("SELECT id FROM machine_user;");
+
+        Assert.True((await new UnmatchMachineUserAction(_school.Data, _school.Clock).RunAsync(principal, match)).IsSuccess);
+        Assert.Equal(DayStatus.Absent, DayOf(_staff, Monday)!.Status);
+        Assert.True((await new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(principal, _machine, "5", ravi)).IsSuccess);
+
+        Assert.Equal(DayStatus.Absent, DayOf(_staff, Monday)!.Status);
+        Assert.Equal(DayStatus.Present, DayOf(ravi, Monday)?.Status);
+    }
+
+    // BUG-380: nothing is worked out for the days after somebody left, or between leaving and coming back.
+    [Fact]
+    public async Task Nothing_is_kept_or_made_for_the_days_after_somebody_left_or_before_they_came_back()
+    {
+        var principal = Who("principal");
+        await WorkOut(Monday, Monday.AddDays(8));
+        Assert.NotNull(DayOf(_staff, Monday.AddDays(5)));
+        var holiday = new HolidayStore(_school.Database(), _school.Clock);
+        await new AddHolidayAction(holiday).RunAsync(principal, new NewHoliday("Fair", Monday.AddDays(4), Monday.AddDays(4), HolidayFor.Staff), true);
+        var version = _school.Read<long>($"SELECT row_version FROM staff WHERE id = {_staff};");
+
+        Assert.True((await new MarkStaffLeftAction(_school.Data, _school.Clock).RunAsync(principal, _staff, version, Monday.AddDays(1), "Moved", false)).IsSuccess);
+
+        Assert.NotNull(DayOf(_staff, Monday.AddDays(1)));
+        Assert.Null(DayOf(_staff, Monday.AddDays(2)));
+        Assert.Null(DayOf(_staff, Monday.AddDays(4)));
+        Assert.Equal(0, (await WorkOut(Monday, Monday.AddDays(8))).Value.Saved);
+
+        version = _school.Read<long>($"SELECT row_version FROM staff WHERE id = {_staff};");
+        Assert.True((await new RejoinStaffAction(_school.Data, _school.Clock).RunAsync(principal, _staff, version, Monday.AddDays(8))).IsSuccess);
+        Save(_shift, 10);
+
+        Assert.Null(DayOf(_staff, Monday.AddDays(2)));
+        Assert.Null(DayOf(_staff, Monday.AddDays(7)));
+        Assert.NotNull(DayOf(_staff, Monday.AddDays(8)));
+    }
+
+    // BUG-382: staff without a shift are not left out: a day with punches needs review with the reason "No shift".
+    [Fact]
+    public async Task Punches_of_a_person_without_a_shift_need_review_and_follow_the_weekly_day_off()
+    {
+        var ravi = AddPerson("Ravi Kumar");
+        var principal = Who("principal");
+        Assert.True((await new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(principal, _machine, "9", ravi)).IsSuccess);
+        _school.Execute($"INSERT INTO raw_punches (machine_id, machine_user_id, punched_at, source, created_at, created_by) VALUES ({_machine}, '9', '{Monday.AddDays(2):yyyy-MM-dd}T08:00:00', 'FILE', '2027-03-10T00:00:00Z', 1), ({_machine}, '9', '{Monday.AddDays(2):yyyy-MM-dd}T14:00:00', 'FILE', '2027-03-10T00:00:00Z', 1);");
+
+        var done = await WorkOut(Monday, Monday.AddDays(6));
+
+        Assert.Equal(1, done.Value.NeedReview);
+        Assert.Equal(PunchDay.NoShift, DayOf(ravi, Monday.AddDays(2))!.ReviewReason);
+        Assert.Null(DayOf(ravi, Monday));
+        Assert.Equal(FinaliseDayAction.NeedsReview, (await new FinaliseDayAction(_school.Data, _school.Clock).RunAsync(principal, ravi, Monday.AddDays(2))).Error!.Message);
+
+        // The school's weekly day off is used for the day, and the day is worked out again when it changes.
+        Assert.True((await new SaveWeeklyOffAction(_school.Data, _school.Clock).RunAsync(principal, [3, 7])).IsSuccess);
+        var wednesday = DayOf(ravi, Monday.AddDays(2))!;
+        Assert.Equal((DayStatus.WeeklyOff, null), (wednesday.Status, wednesday.ReviewReason));
+    }
+
+    // BUG-384: a machine gives seconds, and the day is not saved again when nothing changed.
+    [Fact]
+    public async Task A_day_with_seconds_in_its_punches_is_not_saved_again_when_nothing_changed()
+    {
+        foreach (var time in new[] { "08:10:30", "14:00:20" })
+        {
+            _school.Execute($"INSERT INTO raw_punches (machine_id, machine_user_id, punched_at, source, created_at, created_by) VALUES ({_machine}, '5', '{Monday:yyyy-MM-dd}T{time}', 'FILE', '2027-03-10T00:00:00Z', 1);");
+        }
+
+        var first = await WorkOut(Monday, Monday);
+
+        var version = Count($"SELECT row_version FROM daily_staff_attendance WHERE staff_id = {_staff} AND attendance_date = '{Monday:yyyy-MM-dd}';");
+
+        Assert.Equal(1, first.Value.Saved);
+        Assert.Equal(0, (await WorkOut(Monday, Monday)).Value.Saved);
+        Assert.Equal(version, Count($"SELECT row_version FROM daily_staff_attendance WHERE staff_id = {_staff} AND attendance_date = '{Monday:yyyy-MM-dd}';"));
+    }
+
+    // BUG-384: changing a holiday works the days of the old holiday out again too.
+    [Fact]
+    public async Task Moving_a_holiday_works_the_old_day_out_again()
+    {
+        var principal = Who("principal");
+        Punch(Monday.AddDays(1), "08:00", "14:00");
+        await WorkOut(Monday, Monday.AddDays(3));
+        var holidays = new HolidayStore(_school.Database(), _school.Clock);
+        await new AddHolidayAction(holidays).RunAsync(principal, new NewHoliday("Fair", Monday.AddDays(1), Monday.AddDays(1), HolidayFor.Staff), true);
+        Assert.Equal(DayStatus.Holiday, Day(Monday.AddDays(1)).Status);
+        var id = _school.Read<long>("SELECT id FROM holiday;");
+        var version = _school.Read<long>("SELECT row_version FROM holiday;");
+
+        Assert.True((await new ChangeHolidayAction(holidays).RunAsync(principal, id, version, new NewHoliday("Fair", Monday.AddDays(2), Monday.AddDays(2), HolidayFor.Staff), true)).IsSuccess);
+
+        Assert.Equal(DayStatus.Present, Day(Monday.AddDays(1)).Status);
+        Assert.Equal(DayStatus.Holiday, Day(Monday.AddDays(2)).Status);
     }
 }

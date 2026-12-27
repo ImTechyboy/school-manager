@@ -90,12 +90,14 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
         foreach (var person in staff.Where(one => only is null || only.Contains(one.Id)))
         {
             var first = shifts.Where(row => row.StaffId == person.Id).Select(row => row.FromDate).DefaultIfEmpty(DateOnly.MaxValue).Min();
+            var away = unit.Attendance.AwayRanges(person.Id);
 
-            for (var day = from > first ? from : first; day <= last; day = day.AddDays(1))
+            for (var day = from; day <= last; day = day.AddDays(1))
             {
-                if (person.LeftOn is { } left && day > left)
+                // Nothing is worked out for the days when somebody was not at the school: after they left, and until they came back (DEC-112).
+                if ((person.LeftOn is { } left && day > left) || away.Any(range => day >= range.From && day <= range.To))
                 {
-                    break;
+                    continue;
                 }
 
                 existing.TryGetValue((person.Id, day), out var old);
@@ -106,6 +108,15 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
                 if (old is { IsFinal: true } or { Source: DaySource.Manual })
                 {
                     kept++;
+                    continue;
+                }
+
+                // A day starts at the first shift row. Before it, and for staff who have no shift, a day is worked out only if
+                // there are punches on it. Those days need review with the reason "No shift", so that they are never missed.
+                var todays = punches[(person.Id, day)].ToList();
+
+                if (day < first && todays.Count == 0)
+                {
                     continue;
                 }
 
@@ -120,7 +131,7 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
                     shift is null ? null : new DayShift(
                         shift.Details.Start, shift.Details.End, shift.Details.GraceMinutes, shift.Details.HalfDayBelowMinutes,
                         shift.Details.DoubleTapMinutes),
-                    [.. punches[(person.Id, day)]]);
+                    todays);
                 var result = PunchDay.WorkOut(facts);
 
                 if (result.ReviewReason is not null)
@@ -164,7 +175,10 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
             []));
     }
 
+    // The day keeps the time to the minute, and a machine gives seconds, so they are not compared (BUG-384).
     private static bool Same(StaffDayRow old, StaffDayRow row) =>
-        (old.Status, old.FirstIn, old.LastOut, old.WorkedMinutes, old.Source, old.ReviewReason)
-        == (row.Status, row.FirstIn, row.LastOut, row.WorkedMinutes, row.Source, row.ReviewReason);
+        (old.Status, Minute(old.FirstIn), Minute(old.LastOut), old.WorkedMinutes, old.Source, old.ReviewReason)
+        == (row.Status, Minute(row.FirstIn), Minute(row.LastOut), row.WorkedMinutes, row.Source, row.ReviewReason);
+
+    private static TimeOnly? Minute(TimeOnly? time) => time is { } at ? new TimeOnly(at.Hour, at.Minute) : null;
 }

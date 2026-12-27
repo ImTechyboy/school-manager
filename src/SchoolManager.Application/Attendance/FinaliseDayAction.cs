@@ -13,6 +13,7 @@ public sealed class FinaliseDayAction(IUnitOfWorkFactory data, IClock clock) : I
     public const string NotWorkedOut = "This day is not worked out yet.";
     public const string NeedsReview = "This day needs review. Fix it before it is final.";
     public const string NotYet = "A day that has not come yet cannot be final.";
+    public const string Today = "Today can be made final from tomorrow.";
 
     public static Permission Permission => new(Area.StaffAttendance, Verb.Edit);
 
@@ -27,7 +28,7 @@ public sealed class FinaliseDayAction(IUnitOfWorkFactory data, IClock clock) : I
 
         if (day >= clock.Today)
         {
-            return AttendanceRules.Rule<bool>(NotYet);
+            return AttendanceRules.Rule<bool>(day == clock.Today ? Today : NotYet);
         }
 
         return await Task.Run(() => data.Run(unit =>
@@ -55,9 +56,23 @@ public sealed class FinaliseDayAction(IUnitOfWorkFactory data, IClock clock) : I
             unit.Attendance.FinaliseStaffDay(row.Id, shown?.Status ?? row.Status, shown?.Source ?? row.Source, user.Id, clock.UtcNow);
             unit.History.Add(user, new HistoryEntry(
                 "FINALISE", "staff_attendance", row.Id,
-                NewValues: new { staff = unit.Staff.Get(staffId) is { } who ? AttendanceRules.StaffText(who) : staffId.ToString(System.Globalization.CultureInfo.InvariantCulture), day = AttendanceRules.Text(day) }));
+                NewValues: new
+                {
+                    staff = unit.Staff.Get(staffId) is { } who ? AttendanceRules.StaffText(who) : staffId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    day = AttendanceRules.Text(day),
+                    status = StatusWords(shown?.Status ?? row.Status),
+                }));
             unit.Commit();
             return Result.Success(true);
         }));
     }
+
+    private static string StatusWords(DayStatus status) => status switch
+    {
+        DayStatus.HalfDay => "Half day",
+        DayStatus.PaidLeave => "Paid leave",
+        DayStatus.UnpaidLeave => "Unpaid leave",
+        DayStatus.WeeklyOff => "Weekly off",
+        _ => status.ToString(),
+    };
 }
