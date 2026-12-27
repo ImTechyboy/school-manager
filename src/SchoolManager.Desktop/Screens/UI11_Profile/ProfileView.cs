@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
@@ -21,7 +22,7 @@ namespace SchoolManager.Desktop.Screens.UI11_Profile;
 /// </summary>
 public sealed class ProfileView : UserControl, IUnsavedWork
 {
-    private static readonly string[] Later = ["Attendance", "Results", "Certificates"];
+    private static readonly string[] Later = ["Attendance", "Results"];
 
     private readonly StudentParts _parts;
     private readonly CurrentUser _user;
@@ -345,7 +346,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         tabs.AddRange(student.Money is null ? [] : ["Fees"]);
         tabs.AddRange(ShowsLaterTabs ? Later[..2] : []);
         tabs.AddRange(student.Documents is null ? [] : ["Documents"]);
-        tabs.AddRange(ShowsLaterTabs ? Later[2..] : []);
+        tabs.AddRange(_parts.HasCertificates && RolePermissions.For(_user.Role, CertificateRules.View) != Grant.No ? ["Certificates"] : []);
         tabs.AddRange(student.History is null ? [] : ["History"]);
         var chosen = _tabs.SelectedItem as string ?? tabs[0];
         _filling = true;
@@ -395,6 +396,12 @@ public sealed class ProfileView : UserControl, IUnsavedWork
                     : null,
                 async (button, document) => await ViewAsync(button, document),
                 async document => await CopyAsync(document)),
+            "Certificates" => new CertificatesTab(
+                _parts, _user, student.Id,
+                May(CertificateRules.Issue) ? button => Open(button, new IssueCertificateForm(_parts, _user, student)) : null,
+                May(CertificateRules.Cancel)
+                    ? (button, certificate) => Open(button, new CancelCertificateForm(_parts, _user, certificate))
+                    : null),
             "History" => new HistoryTab(student.History!),
             _ => FormParts.Text("Coming in a later stage"),
         };

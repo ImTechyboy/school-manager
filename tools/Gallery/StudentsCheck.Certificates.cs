@@ -1,0 +1,341 @@
+using System.Windows.Controls;
+using SchoolManager.Application.Certificates;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI10_Students;
+using SchoolManager.Desktop.Screens.UI34_Certificates;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>TASK-067: the Certificates tab of a student's profile (UI-34), on made-up certificates.</summary>
+internal static partial class StudentsCheck
+{
+    private static IEnumerable<string> CertificatesTab(ThemeService themes)
+    {
+        (Role Role, bool Tab, bool Issues, bool Cancels)[] expected =
+        [
+            (Role.Principal, true, true, true),
+            (Role.Admin, true, true, false),
+            (Role.AdmissionClerk, true, true, false),
+            (Role.Accountant, false, false, false),
+            (Role.Receptionist, false, false, false),
+            (Role.Teacher, false, false, false),
+        ];
+
+        foreach (var (role, tab, issues, cancels) in expected)
+        {
+            var paper = new Certificates();
+            var (window, page) = Open(themes, new School(), role, parts: PartsWith(paper));
+            OpenProfile(page, "Asha Rao");
+            var shown = Named<SegmentedChoice>(page, "Tabs").Items.Cast<string>().Contains("Certificates");
+
+            if (shown != tab)
+            {
+                yield return $"{role}: the Certificates tab is {(shown ? "shown" : "missing")}";
+                window.Close();
+                continue;
+            }
+
+            if (tab)
+            {
+                Choose(page, "Certificates");
+                Until(() => SettingsCheck.Words(page).Contains("No certificates have been issued to this student."));
+                var button = GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Issue a certificate"));
+
+                if (button != issues)
+                {
+                    yield return $"{role}: Issue a certificate is {(button ? "shown" : "missing")}";
+                }
+            }
+
+            if (role == Role.Principal)
+            {
+                foreach (var problem in PrincipalIssues(page, window, paper, cancels))
+                {
+                    yield return problem;
+                }
+            }
+
+            window.Close();
+        }
+    }
+
+    private static IEnumerable<string> PrincipalIssues(StudentsPage page, ShellWindow window, Certificates paper, bool cancels)
+    {
+        ShellCheck.Click(Named<Button>(page, "IssueCertificate"));
+        Settle(window);
+        var kinds = Named<ComboBox>(page, "CertificateKind").Items.Cast<object>().Select(item => item.ToString()).ToList();
+
+        if (!kinds.SequenceEqual(["Transfer Certificate", "Bonafide certificate", "Character certificate"]))
+        {
+            yield return $"The kinds of certificate are {string.Join(", ", kinds)}";
+        }
+
+        Named<ComboBox>(page, "CertificateKind").SelectedItem = "Character certificate";
+        Settle(window);
+        Named<TextBox>(page, "CertificateConduct").Text = "Very good";
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Until(() => !Side(page).IsOpen);
+        Settle(window);
+        var words = SettingsCheck.Words(page);
+
+        if (!words.Contains("Certificate CHR/0001 was issued and sent to the printer.") || !words.Any(one => one.Contains("CHR/0001", StringComparison.Ordinal))
+            || paper.Printed.Count != 1 || paper.Printed[0].Duplicate)
+        {
+            yield return "An issued certificate is not shown and printed once as the original";
+        }
+
+        ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Print duplicate")));
+        Until(() => paper.Printed.Count == 2);
+        Settle(window);
+
+        if (!paper.Printed[1].Duplicate || !SettingsCheck.Words(page).Contains("Duplicate of CHR/0001 was sent to the printer."))
+        {
+            yield return "Print duplicate does not print a duplicate";
+        }
+
+        ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Cancel")));
+        Settle(window);
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Settle(window);
+
+        if (!SettingsCheck.Words(page).Contains(CertificateRules.NoCancelReason))
+        {
+            yield return "A certificate can be cancelled without a reason";
+        }
+
+        Named<TextBox>(page, "CancelCertificateReason").Text = "Wrong name";
+        ShellCheck.Click(Named<Button>(page, "SaveForm"));
+        Until(() => !Side(page).IsOpen);
+        Settle(window);
+
+        if (!cancels || !Says(page, "Cancelled: Wrong name")
+            || GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Print duplicate")))
+        {
+            yield return "A cancelled certificate is not shown as cancelled, or can still be printed";
+        }
+    }
+
+    /// <summary>UI-34: the Certificates page of the menu. Issue a certificate for a found student, then print a duplicate and cancel it.</summary>
+    private static IEnumerable<string> CertificatesPageCheck(ThemeService themes)
+    {
+        (Role Role, string[] Tabs)[] expected =
+        [
+            (Role.Principal, ["Issue", "Issued"]),
+            (Role.Admin, ["Issue", "Issued"]),
+            (Role.AdmissionClerk, ["Issue", "Issued"]),
+        ];
+
+        foreach (var (role, tabs) in expected)
+        {
+            var paper = new Certificates();
+            var page = new CertificatesPage(PartsWith(paper), User(role));
+            var window = ShellCheck.Open(themes, role, 1366, 720, false, at => at == PageId.Certificates ? page : null);
+            window.Go(PageId.Certificates);
+            Settle(window);
+            var tabbed = Named<SegmentedChoice>(page, "CertificateTabs").Items.Cast<string>().ToList();
+
+            if (!tabbed.SequenceEqual(tabs))
+            {
+                yield return $"{role}: the tabs of the Certificates page are {string.Join(", ", tabbed)}";
+            }
+
+            Named<TextBox>(page, "FindStudent").Text = "Asha";
+
+            if (Named<TextBox>(page, "FindStudent").ActualWidth < 300)
+            {
+                yield return $"{role}: the search box is {Named<TextBox>(page, "FindStudent").ActualWidth:0} wide";
+            }
+
+            // Two presses show each student once (BUG-402).
+            ShellCheck.Click(Named<Button>(page, "FindButton"));
+            ShellCheck.Click(Named<Button>(page, "FindButton"));
+            Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Choose")));
+            Settle(window);
+
+            if (GalleryCheck.Elements(page).OfType<Button>().Count(one => Equals(one.Content, "Choose")) != 1)
+            {
+                yield return $"{role}: the student is found more than once";
+            }
+
+            ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
+            Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind"));
+            Named<ComboBox>(page, "CertificateKind").SelectedItem = "Character certificate";
+            Settle(window);
+            Named<TextBox>(page, "CertificateConduct").Text = "Very good";
+
+            if (!Says(page, "Preview") || !Says(page, "Conduct: Very good"))
+            {
+                yield return $"{role}: the preview is missing or does not follow the form";
+            }
+
+            // Typed work is not lost without a question (BUG-396).
+            page.AskToLeave = _ => false;
+            ShellCheck.Click(Named<Button>(page, "BackFromForm"));
+            Settle(window);
+            var kept = GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "SaveForm");
+            page.AskToLeave = _ => true;
+
+            if (!kept)
+            {
+                yield return $"{role}: Back lost the typed work without asking";
+            }
+
+            // A refusal because of unpaid fees is seen, also by the clerk (BUG-394).
+            paper.Refuse = "Asha Rao owes ₹2,300. Only the principal can continue.";
+            ShellCheck.Click(Named<Button>(page, "SaveForm"));
+            Until(() => Says(page, "owes ₹2,300"));
+            paper.Refuse = null;
+            ShellCheck.Click(Named<Button>(page, "SaveForm"));
+            Until(() => SettingsCheck.Words(page).Contains("Certificate CHR/0001 was issued and sent to the printer."));
+
+            if (paper.Printed.Count != 1 || paper.Printed[0].Duplicate)
+            {
+                yield return $"{role}: the certificate was not printed once as the original";
+            }
+
+            // A second certificate: Choose works again after the first form (BUG-416).
+            Named<TextBox>(page, "FindStudent").Text = "Asha";
+            ShellCheck.Click(Named<Button>(page, "FindButton"));
+            Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Choose")));
+            ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
+            Settle(window);
+
+            if (!GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind")
+                || !Says(page, "Class: "))
+            {
+                yield return $"{role}: Choose does not open the form a second time, or the preview has no class";
+            }
+
+            ShellCheck.Click(Named<Button>(page, "BackFromForm"));
+            Settle(window);
+            Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
+            Until(() => Says(page, "CHR/0001"));
+            Settle(window);
+            Named<TextBox>(page, "FindIssued").Text = "ZZZ";
+
+            if (!Says(page, "No certificate matches."))
+            {
+                yield return $"{role}: the search of the issued certificates finds what is not there";
+            }
+
+            Named<TextBox>(page, "FindIssued").Text = string.Empty;
+            ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Print duplicate")));
+            Until(() => paper.Printed.Count == 2);
+            Settle(window);
+
+            if (!paper.Printed[1].Duplicate)
+            {
+                yield return $"{role}: Print duplicate does not print a duplicate";
+            }
+
+            // The list cannot be read: nothing false is said, and Try again works (BUG-422).
+            if (role == Role.Principal)
+            {
+                paper.ListFails = true;
+                Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issue";
+                Settle(window);
+                Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
+                Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "TryAgain"));
+                Named<TextBox>(page, "FindIssued").Text = "C";
+
+                if (Says(page, "No certificates have been issued yet."))
+                {
+                    yield return "An unread list says that no certificates were issued";
+                }
+
+                paper.ListFails = false;
+                ShellCheck.Click(Named<Button>(page, "TryAgain"));
+                Until(() => Says(page, "CHR/0001"));
+
+                if (Says(page, "could not be read"))
+                {
+                    yield return "The message stays after Try again worked";
+                }
+
+                Named<TextBox>(page, "FindIssued").Text = string.Empty;
+            }
+
+            var cancel = GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Cancel"));
+
+            if (cancel != (role == Role.Principal))
+            {
+                yield return $"{role}: Cancel is {(cancel ? "shown" : "missing")}";
+            }
+
+            if (role == Role.Principal)
+            {
+                ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Cancel")));
+                Settle(window);
+                Named<TextBox>(page, "CancelCertificateReason").Text = "Wrong name";
+                ShellCheck.Click(Named<Button>(page, "SaveForm"));
+                Until(() => Says(page, "Cancelled: Wrong name"));
+            }
+
+            window.Close();
+        }
+    }
+
+    private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));
+
+    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates };
+
+    /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings
+    {
+        private readonly List<IssuedCertificate> _issued = [];
+
+        public List<CertificatePrint> Printed { get; } = [];
+
+        public string? Refuse { get; set; }
+
+        public bool ListFails { get; set; }
+
+        public PcSettings Read() => new("Office", ReceiptLayout.A4);
+
+        public Result Save(PcSettings settings) => Result.Success();
+
+        public TestPrint Print(CertificatePrint certificate, string printer)
+        {
+            Printed.Add(certificate);
+            return new(true, "Sent");
+        }
+
+        public Result<CertificateStudent> ReadStudent(long studentId, CurrentUser user) =>
+            Result.Success(new CertificateStudent(studentId, 1, "Asha Rao", "1001", true, 0, null));
+
+        public Result<SavedCertificate> Issue(IssueCertificate request, CurrentUser user)
+        {
+            if (Refuse is not null)
+            {
+                return Result.Failure<SavedCertificate>(new AppError(AppErrorKind.Rule, Refuse));
+            }
+
+            var school = new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal");
+            var person = new CertificatePerson("Asha Rao", null, "1001", "Class 1 A", "Mohan", new DateOnly(2016, 5, 1), new DateOnly(2026, 4, 1), "1 Road");
+            var print = new CertificateSnapshot(
+                $"CHR/{_issued.Count + 1:0000}", request.Kind, new DateOnly(2026, 12, 24), school, person, request.LeftOn, request.Reason, request.Conduct);
+            _issued.Insert(0, new IssuedCertificate(_issued.Count + 1, request.StudentId, print, 0, null, false));
+            return Result.Success(new SavedCertificate(_issued[0].Id, print));
+        }
+
+        public Result<IReadOnlyList<IssuedCertificate>> List(long? studentId, CurrentUser user) =>
+            ListFails
+                ? Result.Failure<IReadOnlyList<IssuedCertificate>>(new AppError(AppErrorKind.Outside, "The certificates could not be read."))
+                : Result.Success<IReadOnlyList<IssuedCertificate>>([.. _issued]);
+
+        public Result<byte[]?> Logo(long logoId) => Result.Success<byte[]?>(null);
+
+        public Result Cancel(long certificateId, string reason, CurrentUser user)
+        {
+            var at = _issued.FindIndex(one => one.Id == certificateId);
+            _issued[at] = _issued[at] with { IsCancelled = true, CancelReason = reason };
+            return Result.Success();
+        }
+    }
+}
