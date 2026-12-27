@@ -1981,7 +1981,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow the 5 steps of RULE-33 in order.
 2. Run again when punches, leave, holidays, shifts or a Machine User ID match change (DEC-115). Punches never change a hand mark, and nothing changes a final day. As in RULE-33, a holiday, weekly day off or approved leave still comes before a hand mark. The hand mark is kept: if the holiday, day off or leave is removed, the hand mark comes back (DEC-115).
-3. Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
+3. **Finalise day** (FinaliseDayAction) writes the worked-out status into the row, and a final day is never worked out again, also not by a holiday that is added or removed later (DEC-115, BUG-328). Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
 4. One punch only: save ABSENT with the review reason "Missing OUT", keep the IN time, no worked minutes. "Within the double-tap time" includes exactly that many minutes: with 2 minutes, a tap 2 minutes later is skipped and one 3 minutes later is kept (DEC-112).
 
 **DO NOT Touch / Out of Scope**
@@ -2009,7 +2009,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-27 with "Needs review" at the top. Add the staff monthly report.
 2. **Finalise day** is off while any row needs review.
-3. A day marked by hand keeps its value and its source MANUAL, also when a holiday, weekly day off or leave comes later. Read every MANUAL day through `PunchDay.WorkOut` (RULE-33 order: holiday, weekly day off and approved leave first, then the hand mark), on this page and in the monthly report (DEC-115).
+3. A day marked by hand keeps its value and its source MANUAL, also when a holiday, weekly day off or leave comes later. Read every MANUAL day that is **not final** through `PunchDay.WorkOut` (RULE-33 order: holiday, weekly day off and approved leave first, then the hand mark), on this page and in the monthly report. A final day is read exactly as it is stored (DEC-115, BUG-328).
 4. Show a Leave entry on UI-27 for anyone allowed to add leave by `staff.leave_by` (DEC-112). When this ticket lands, Settings also offers the choice "all office staff" (DEC-114). A Receptionist cannot open UI-37, so this is how they reach the Leave part.
 
 **DO NOT Touch / Out of Scope**
@@ -2501,7 +2501,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Follow RULE-39 with half days and whole-number math.
-2. Read each staff day through `PunchDay.WorkOut`, so a MANUAL day on a holiday, weekly day off or approved leave is paid as that, not as the hand mark (DEC-115).
+2. Read each staff day that is **not final** through `PunchDay.WorkOut`, so a MANUAL day on a holiday, weekly day off or approved leave is paid as that, not as the hand mark. A final day is read exactly as it is stored (DEC-115, BUG-328).
 
 **DO NOT Touch / Out of Scope**
 - No screens and no saving.

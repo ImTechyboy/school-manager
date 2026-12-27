@@ -345,7 +345,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-143 | TASK-057 | Auto | Shift 8:00 to 14:00, 10 minutes of grace, punches at 8:10 and 14:00, then 8:11 and 14:00 | Present, then Late |
 | TEST-144 | TASK-057 | Auto | Punches at 8:00, 8:01 and 14:00 with 2 double-tap minutes | IN 8:00 and OUT 14:00 |
 | TEST-145 | TASK-057 | Auto | One punch at 8:00 | Missing OUT, sent for review |
-| TEST-146 | TASK-057 | Data | Mark by hand, then import punches for that day | The hand mark stays |
+| TEST-146 | TASK-057 | Data | Mark by hand, then import punches for that day. Also: mark Absent by hand and finalise the day, then add a holiday or paid leave for it; and finalise a day as HOLIDAY, then remove the holiday | The hand mark stays against punches. A final day does not change in either case (BUG-328) |
 | TEST-147 | TASK-058 | Data | Finalise a day with a missing OUT | Refused, with the names listed |
 | TEST-148 | TASK-058 | Auto | Change a final day as every role | Only the principal succeeds, with a reason |
 | TEST-149 | TASK-059 | Data | Import a file twice | The second import adds 0 rows |
