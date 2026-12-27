@@ -28,6 +28,7 @@ internal static class AttendanceCheck
         problems.AddRange(Keyboard(themes));
         problems.AddRange(Closed(themes));
         problems.AddRange(Changing(themes));
+        problems.AddRange(LongClass(themes));
         problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -240,6 +241,49 @@ internal static class AttendanceCheck
         window.Close();
     }
 
+    // A class of 42 at 1080 x 560: after Save, "Saved." and the failure with its Reload stay in view (BUG-334), and Try again
+    // opens the class that was chosen (BUG-338).
+    private static IEnumerable<string> LongClass(ThemeService themes)
+    {
+        var store = new Store { Count = 42 };
+        var (window, page, _) = Open(themes, store, Role.Principal, false, height: 560);
+        var last = Named<ListBox>(page, "Mark42");
+        ShellCheck.Press(last, Key.A);
+        ShellCheck.Click(page.MainButton!);
+        SettingsCheck.Until(() => page.Problem == AttendancePage.Saved);
+        Settle(window);
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+        var message = GalleryCheck.Elements(page).OfType<MessageBar>().First();
+
+        if (!Within(scroll, message))
+        {
+            yield return "LongClass: \"Saved.\" is out of sight after saving 42 students";
+        }
+
+        window.Close();
+        var conflict = new Store { Count = 42, Conflict = true };
+        (window, page, _) = Open(themes, conflict, Role.Principal, false, height: 560);
+        ShellCheck.Press(Named<ListBox>(page, "Mark42"), Key.A);
+        ShellCheck.Click(page.MainButton!);
+        SettingsCheck.Until(() => page.Problem.Length > 0);
+        Settle(window);
+        scroll = (ScrollViewer)window.FindName("PageScroll");
+
+        if (!Within(scroll, Named<Button>(page, "ReloadAttendance")) || !Within(scroll, GalleryCheck.Elements(page).OfType<MessageBar>().First()))
+        {
+            yield return "LongClass: the failure and its Reload button are out of sight";
+        }
+
+        window.Close();
+    }
+
+    private static bool Within(ScrollViewer scroll, FrameworkElement part)
+    {
+        var top = part.TranslatePoint(new Point(0, 0), scroll);
+        var corner = part.TranslatePoint(new Point(part.ActualWidth, part.ActualHeight), scroll);
+        return top.Y >= 0 && corner.Y <= scroll.ActualHeight && top.X >= 0 && corner.X <= scroll.ActualWidth;
+    }
+
     // Each class card of a teacher's Home says whether today is marked, and has a button that opens that class.
     private static IEnumerable<string> TeacherCards(ThemeService themes)
     {
@@ -275,14 +319,14 @@ internal static class AttendanceCheck
 
 
     private static (Window Window, AttendancePage Page, Store Store) Open(
-        ThemeService themes, Store store, Role role, bool dark, bool wait = true)
+        ThemeService themes, Store store, Role role, bool dark, bool wait = true, int height = 720)
     {
         var page = new AttendancePage(store, new Morning(), new CurrentUser(role == Role.Teacher ? 81 : 1, "Test user", role));
-        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, role, height == 720 ? 1366 : 1080, height, dark, at => at == PageId.Home ? page : null);
 
         if (wait)
         {
-            SettingsCheck.Until(() => SettingsCheck.Words(page).Contains("Asha Verma"));
+            SettingsCheck.Until(() => SettingsCheck.Words(page).Contains(store.Count == 3 ? "Asha Verma" : "Student 1"));
         }
 
         Settle(window);
@@ -323,7 +367,11 @@ internal static class AttendanceCheck
 
         public string? Holiday { get; init; }
 
-        public List<AttendanceStatus> Marks { get; private set; } = [AttendanceStatus.Present, AttendanceStatus.Present, AttendanceStatus.Present];
+        public int Count { get; init; } = 3;
+
+        public bool Conflict { get; init; }
+
+        public List<AttendanceStatus> Marks { get; private set; } = [];
 
         public Result<AttendanceDayRules> Rules()
         {
@@ -358,11 +406,11 @@ internal static class AttendanceCheck
 
         private AttendanceSheet Sheet(long sectionId, DateOnly date) => new(
             sectionId, "Class 8 A", date, Saves > 0, Saves + 1,
-            [
-                new AttendanceStudent(1, "Asha Verma", 1, Marks[0]),
-                new AttendanceStudent(2, "Bina Rao", 2, Marks[1]),
-                new AttendanceStudent(3, "Chetan Das", 3, Marks[2]),
-            ]);
+            [.. Enumerable.Range(1, Count).Select(one => new AttendanceStudent(
+                one,
+                Count == 3 ? new[] { "Asha Verma", "Bina Rao", "Chetan Das" }[one - 1] : $"Student {one}",
+                one,
+                one <= Marks.Count ? Marks[one - 1] : AttendanceStatus.Present))]);
 
         public Result Save(
             long sectionId, DateOnly date, long version, IReadOnlyList<AttendanceMark> marks, string? reason, long? teacherId, CurrentUser user)
@@ -371,6 +419,12 @@ internal static class AttendanceCheck
             Saves++;
             LastDay = date;
             Marks = [.. marks.OrderBy(one => one.EnrolmentId).Select(one => one.Status)];
+
+            if (Conflict)
+            {
+                return Result.Failure(new AppError(AppErrorKind.Rule, SchoolManager.Application.SchoolSettings.ConcurrentChange.Message));
+            }
+
             return Result.Success();
         }
     }

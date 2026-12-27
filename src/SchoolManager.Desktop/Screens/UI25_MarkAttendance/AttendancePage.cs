@@ -33,7 +33,7 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
     private readonly CurrentUser _user;
     private readonly ComboBox _section = FormParts.List([]);
     private readonly DatePicker _day = FormParts.Date();
-    private readonly MessageBar _message = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly MessageBar _message = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
     private readonly StackPanel _rows = new() { Name = "AttendanceRows" };
     private readonly TextBox _reason = FormParts.Box(longest: 200);
     private readonly StackPanel _reasonPart = new() { Visibility = Visibility.Collapsed };
@@ -77,7 +77,7 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         top.Children.Add(Labelled("Day", _day));
         _reasonPart.Children.Add(FormParts.Text(Reasoning, "Label", 2));
         _reasonPart.Children.Add(_reason);
-        _reasonPart.Margin = new Thickness(0, 8, 0, 0);
+        _reasonPart.Margin = new Thickness(0, 0, 0, 8);
 
         var buttons = FormParts.Row(_retry, _reload);
         _retry.Margin = new Thickness(0, 0, 8, 8);
@@ -87,21 +87,18 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         var head = new StackPanel();
         head.Children.Add(FormParts.Text("Mark attendance", "SectionTitle", 8));
         head.Children.Add(top);
+        head.Children.Add(_reasonPart);
         head.Children.Add(_message);
         head.Children.Add(buttons);
         DockPanel.SetDock(head, Dock.Top);
-        var foot = new StackPanel();
-        foot.Children.Add(_reasonPart);
-        DockPanel.SetDock(foot, Dock.Bottom);
         page.Children.Add(head);
-        page.Children.Add(foot);
         page.Children.Add(scroll);
         Content = page;
 
         _section.SelectionChanged += async (_, _) => await ChosenAsync();
         _day.SelectedDateChanged += async (_, _) => await ChosenAsync();
         _save.Click += async (_, _) => await SaveAsync();
-        _retry.Click += async (_, _) => await LoadAsync();
+        _retry.Click += async (_, _) => await TryAgainAsync();
         _reload.Click += async (_, _) => await ReloadAsync();
         Loaded += async (_, _) => await LoadAsync();
     }
@@ -163,10 +160,23 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         await ShowAsync(focusFirst: true);
     }
 
+    // The classes may be read already: then only the day of the chosen class is asked for again (BUG-338).
+    private async Task TryAgainAsync()
+    {
+        if (_section.Items.Count > 0)
+        {
+            await ShowAsync();
+            return;
+        }
+
+        await LoadAsync();
+    }
+
     private void Fail(string text, bool retry)
     {
         Say(text, MessageKind.Problem);
         _retry.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
+        _rows.IsEnabled = true;
         _save.IsEnabled = false;
         IsReady = true;
         Changed();
@@ -213,18 +223,21 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         }
 
         _reload.Visibility = Visibility.Collapsed;
+        _retry.Visibility = Visibility.Collapsed;
+        var mine = ++_load;
 
         if (Day is not { } day)
         {
+            _loading = false;
             Clear();
             Fail(NoDay, retry: false);
             return;
         }
 
         // Only the answer to the last question is shown, and nothing can be saved while it is awaited (BUG-286).
-        var mine = ++_load;
         _loading = true;
         _save.IsEnabled = false;
+        _rows.IsEnabled = false;
         var read = await new ReadAttendanceAction(_store, _clock).RunAsync(_user, section.Value, day);
 
         if (mine != _load)
@@ -238,10 +251,11 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
 
         if (!read.IsSuccess)
         {
-            Fail(read.Error!.Message, retry: true);
+            Fail(read.Error!.Message, retry: read.Error.Kind != AppErrorKind.Rule);
             return;
         }
 
+        _rows.IsEnabled = true;
         _sheet = read.Value;
         var locked = _sheet.Closed ?? _sheet.Locked;
         Say(locked ?? string.Empty, MessageKind.Problem);
@@ -394,10 +408,10 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
 
             if (!saved.IsSuccess)
             {
-                Say(saved.Error!.Message, MessageKind.Problem);
-                _reload.Visibility = saved.Error.Message == SchoolManager.Application.SchoolSettings.ConcurrentChange.Message
+                _reload.Visibility = saved.Error!.Message == SchoolManager.Application.SchoolSettings.ConcurrentChange.Message
                     ? Visibility.Visible
                     : Visibility.Collapsed;
+                Say(saved.Error.Message, MessageKind.Problem);
                 return;
             }
 
@@ -423,6 +437,11 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         _message.Kind = kind;
         _message.Text = text;
         _message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        if (_reload.Visibility == Visibility.Visible)
+        {
+            _reload.BringIntoView();
+        }
     }
 
     private static StackPanel Labelled(string label, FrameworkElement box)

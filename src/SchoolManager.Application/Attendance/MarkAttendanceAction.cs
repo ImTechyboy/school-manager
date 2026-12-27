@@ -104,7 +104,9 @@ public static class AttendanceDay
     public static int Age(DateOnly date, DateOnly today) => today.DayNumber - date.DayNumber;
 
     public static string TooOldFor(int editDays) =>
-        editDays == 7 ? TooOld : $"This date is more than {editDays} {(editDays == 1 ? "day" : "days")} old. Ask the principal.";
+        editDays == 7 ? TooOld
+        : editDays == 0 ? "A teacher can mark today only. Ask the principal."
+        : $"This date is more than {editDays} {(editDays == 1 ? "day" : "days")} old. Ask the principal.";
 }
 
 /// <summary>UI-25: the students of a section on a day, for the person who may mark them.</summary>
