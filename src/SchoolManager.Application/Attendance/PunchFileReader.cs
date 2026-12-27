@@ -9,7 +9,11 @@ namespace SchoolManager.Application.Attendance;
 /// <param name="Headings">The headings, or "Column 1", "Column 2" if the file has none.</param>
 /// <param name="NotRead">Headings that suggest fingerprint, face or other body data. Those columns are blanked and never read.</param>
 public sealed record PunchTable(
-    string Name, string Sha256, bool HasHeadings, IReadOnlyList<string> Headings, IReadOnlyList<string[]> Rows, IReadOnlyList<string> NotRead);
+    string Name, string Sha256, bool HasHeadings, IReadOnlyList<string> Headings, IReadOnlyList<string[]> Rows, IReadOnlyList<string> NotRead)
+{
+    /// <summary>The line of the file that each row came from, counting blank lines. If empty, the rows are counted one by one.</summary>
+    public IReadOnlyList<int> Lines { get; init; } = [];
+}
 
 /// <summary>Reads an Excel file into cells. Made by the Printing project, which has the Excel library.</summary>
 public interface IPunchSheets
@@ -39,7 +43,7 @@ public static class PunchFileReader
     public const string NotSupported = "Choose a .csv, .txt, .dat or .xlsx file.";
     public const string NoRows = "This file has no rows to read.";
 
-    private static readonly string[] BodyWords = ["finger", "fp", "face", "palm", "iris", "template", "biometric", "bio", "photo"];
+    private static readonly string[] BodyWords = ["finger", "fp", "fpdata", "face", "facial", "palm", "iris", "template", "thumb", "biometric", "bio", "biodata", "photo"];
     private static readonly char[] Delimiters = ['\t', ',', ';', '|'];
 
     public static Result<PunchTable> Read(string name, byte[] content, IPunchSheets? sheets, bool? hasHeadings = null)
@@ -85,7 +89,8 @@ public static class PunchFileReader
             return Refuse(NotSupported);
         }
 
-        rows = [.. rows.Where(row => row.Any(cell => cell.Trim().Length > 0))];
+        var kept = rows.Select((row, at) => (Row: row, Line: at + 1)).Where(pair => pair.Row.Any(cell => cell.Trim().Length > 0)).ToList();
+        rows = [.. kept.Select(pair => pair.Row)];
 
         if (rows.Count == 0)
         {
@@ -119,7 +124,10 @@ public static class PunchFileReader
             .ToList();
 
         return Result.Success(new PunchTable(
-            Path.GetFileName(name), Convert.ToHexStringLower(SHA256.HashData(content)), headings, names, data, [.. body.Select(pair => pair.heading)]));
+            Path.GetFileName(name), Convert.ToHexStringLower(SHA256.HashData(content)), headings, names, data, [.. body.Select(pair => pair.heading)])
+        {
+            Lines = [.. kept.Skip(headings ? 1 : 0).Select(pair => pair.Line)],
+        });
     }
 
     /// <summary>Whether a heading suggests a fingerprint, a face or another body template, which is not read.</summary>
@@ -132,7 +140,17 @@ public static class PunchFileReader
 
     /// <summary>The first row is headings when none of its cells is a day, a time or a number.</summary>
     public static bool LooksLikeHeadings(string[] first) =>
-        first.Where(cell => cell.Trim().Length > 0).All(cell => !decimal.TryParse(cell, CultureInfo.InvariantCulture, out _) && Day(cell, DateOrder.DayFirst) is null);
+        first.Where(cell => cell.Trim().Length > 0).All(cell => !decimal.TryParse(cell, CultureInfo.InvariantCulture, out _)
+            && Day(cell, DateOrder.DayFirst) is null && Time(cell) is null
+            && Moment(cell, DateOrder.DayFirst) is null && Moment(cell, DateOrder.MonthFirst) is null);
+
+    /// <summary>Whether every filled cell is a time of day, so the column can be the time of a punch.</summary>
+    public static bool HoldsTimes(IEnumerable<string> cells)
+    {
+        var filled = cells.Take(200).Where(cell => cell.Trim().Length > 0).ToList();
+
+        return filled.Count > 0 && filled.All(cell => Time(cell) is not null);
+    }
 
     /// <summary>Guesses the order of day and month from the first rows. If every date could be read either way, the day comes first.</summary>
     public static DateOrder GuessOrder(IEnumerable<string> days)
@@ -181,10 +199,18 @@ public static class PunchFileReader
         var punches = new List<FilePunch>(table.Rows.Count);
         var bad = new List<BadPunchRow>();
         var line = table.HasHeadings ? 1 : 0;
+        var at = -1;
 
         foreach (var row in table.Rows)
         {
             line++;
+            at++;
+
+            if (at < table.Lines.Count)
+            {
+                line = table.Lines[at];
+            }
+
             var who = row[id].Trim();
 
             if (who.Length == 0)
@@ -193,24 +219,28 @@ public static class PunchFileReader
                 continue;
             }
 
-            var at = time < 0 ? Moment(row[day], map.Order) : Moment(row[day], row[time], map.Order);
+            var moment = time < 0 ? Moment(row[day], map.Order) : Moment(row[day], row[time], map.Order);
 
-            if (at is null)
+            if (moment is null)
             {
-                bad.Add(new BadPunchRow(line, $"The day or time could not be read: {row[day]}{(time < 0 ? string.Empty : " " + row[time])}."));
+                bad.Add(new BadPunchRow(line, $"The day or time could not be read, a day and a time are needed: {row[day]}{(time < 0 ? string.Empty : " " + row[time])}."));
                 continue;
             }
 
-            punches.Add(new FilePunch(who, at.Value, direction < 0 ? null : Way(row[direction]), line));
+            punches.Add(new FilePunch(who, moment.Value, direction < 0 ? null : Way(row[direction]), line));
         }
 
         return Result.Success(new ReadPunches(punches, bad));
     }
 
     /// <summary>A few different days of the file as the map reads them, written so that nobody can read them two ways (UI-28).</summary>
-    public static IReadOnlyList<string> Samples(ReadPunches read, int count = 3) =>
-        [.. read.Punches.Select(punch => punch.At.Date).Distinct().Order().Take(2).Concat(read.Punches.Select(punch => punch.At.Date).Distinct().OrderDescending().Take(1))
-            .Distinct().Take(count).Select(date => date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture))];
+    public static IReadOnlyList<string> Samples(ReadPunches read, int count = 3)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        var firsts = read.Punches.GroupBy(punch => punch.At.Date).OrderBy(group => group.Key).Select(group => group.Min(punch => punch.At)).ToList();
+
+        return [.. firsts.Take(2).Concat(firsts.TakeLast(1)).Distinct().Take(count).Select(at => at.ToString("d MMMM yyyy, h:mm tt", CultureInfo.InvariantCulture))];
+    }
 
     private static string? Way(string text) => text.Trim().ToUpperInvariant() switch
     {
@@ -223,7 +253,8 @@ public static class PunchFileReader
     {
         var text = both.Trim();
 
-        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var iso) && IsIso(text))
+        // A day without a time is not a punch: it would be saved at midnight and never be put right (BUG-365).
+        if (IsIso(text) && text.Length > 10 && DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out var iso))
         {
             return iso;
         }
@@ -246,8 +277,15 @@ public static class PunchFileReader
 
     private static bool IsIso(string text) => text.Length >= 10 && text[4] == '-' && text[7] == '-';
 
-    private static string[]? DateParts(string text) =>
-        text.Trim().Split(['/', '-', '.', ' '], StringSplitOptions.RemoveEmptyEntries) is { Length: 3 } parts ? parts : null;
+    // The day and month are looked at in the text before the first space, so that a time after them does not hide them (BUG-369).
+    private static string[]? DateParts(string text)
+    {
+        var clean = text.Trim();
+        var cut = clean.IndexOf(' ', StringComparison.Ordinal);
+        var head = cut > 0 && clean[..cut].IndexOfAny(['/', '-', '.']) >= 0 ? clean[..cut] : clean;
+
+        return head.Split(['/', '-', '.', ' '], StringSplitOptions.RemoveEmptyEntries) is { Length: 3 } parts ? parts : null;
+    }
 
     private static DateOnly? Day(string text, DateOrder order)
     {
@@ -314,12 +352,13 @@ public static class PunchFileReader
 
     private static List<string[]> Lines(string text)
     {
-        var lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Where(line => line.Trim().Length > 0).ToList();
-        var sample = lines.Take(50).ToList();
+        // Blank lines stay as empty rows here, so a row keeps the number of its line in the file (BUG-375).
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+        var sample = lines.Where(line => line.Trim().Length > 0).Take(50).ToList();
         var delimiter = Delimiters.OrderByDescending(one => sample.Count(line => line.Contains(one, StringComparison.Ordinal))).First();
         var spaces = sample.Count(line => line.Contains(delimiter, StringComparison.Ordinal)) == 0;
 
-        return [.. lines.Select(line => spaces ? [.. line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries)] : Split(line, delimiter))];
+        return [.. lines.Select(line => line.Trim().Length == 0 ? [] : spaces ? [.. line.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries)] : Split(line, delimiter))];
     }
 
     private static string[] Split(string line, char delimiter)

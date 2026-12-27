@@ -27,7 +27,7 @@ public sealed class PunchFileReaderTests
             read.Punches.Select(punch => (punch.MachineUserId, punch.At)));
         Assert.Equal(DateOrder.DayFirst, PunchFileReader.GuessOrder(table.Rows.Select(row => row[1])));
         Assert.Equal(new DateTime(2026, 3, 4, 8, 5, 0), PunchFileReader.Punches(table, Map(DateOrder.MonthFirst)).Value.Punches[0].At);
-        Assert.Equal(["3 April 2026", "27 April 2026"], PunchFileReader.Samples(read));
+        Assert.Equal(["3 April 2026, 8:05 AM", "27 April 2026, 8:00 AM"], PunchFileReader.Samples(read));
     }
 
     [Fact]
@@ -35,6 +35,9 @@ public sealed class PunchFileReaderTests
     {
         Assert.Equal(DateOrder.MonthFirst, PunchFileReader.GuessOrder(["03/04/2026", "04/25/2026"]));
         Assert.Equal(DateOrder.DayFirst, PunchFileReader.GuessOrder(["03/04/2026"]));
+
+        // A time after the day does not hide it (BUG-369).
+        Assert.Equal(DateOrder.MonthFirst, PunchFileReader.GuessOrder(["02/03/2027 08:05", "02/25/2027 08:05"]));
         var iso = Table("x.csv", "User ID,Date,Time\n1,2026-04-03,08:00\n");
 
         Assert.Equal(new DateTime(2026, 4, 3, 8, 0, 0), PunchFileReader.Punches(iso, Map(DateOrder.MonthFirst)).Value.Punches[0].At);
@@ -54,6 +57,20 @@ public sealed class PunchFileReaderTests
 
         Assert.False(dat.HasHeadings);
         Assert.Equal(["IN", "OUT"], read.Punches.Select(punch => punch.Direction));
+
+        // A day with no time is not a punch, whichever way the file is read (BUG-365).
+        var noTime = Table("att.dat", "007\t2027-03-01\t0\t1\n007\t2027-03-01\t1\t1\n");
+        var withoutTime = PunchFileReader.Punches(noTime, new ColumnMap(false, "Column 1", "Column 2", null, "Column 3", DateOrder.DayFirst)).Value;
+        Assert.Empty(withoutTime.Punches);
+        Assert.Equal(2, withoutTime.Bad.Count);
+        Assert.Empty(PunchFileReader.Punches(Table("b.csv", "User ID,Date,Punch\n7,2027-03-01,IN\n"), new ColumnMap(true, "User ID", "Date", null, "Punch", DateOrder.DayFirst)).Value.Punches);
+
+        // The time column is found by what it holds, and an ID with letters in a file with no headings keeps its first row (BUG-379).
+        Assert.True(PunchFileReader.HoldsTimes(["08:25:03", "14:00:10"]));
+        Assert.False(PunchFileReader.HoldsTimes(["2027-03-01", "14:00:10"]));
+        var letters = Table("e.dat", "E001\t2027-03-01 08:25:03\t0\nE001\t2027-03-01 14:00:10\t1\n");
+        Assert.False(letters.HasHeadings);
+        Assert.Equal(2, letters.Rows.Count);
     }
 
     [Fact]
@@ -65,6 +82,10 @@ public sealed class PunchFileReaderTests
 
         Assert.Equal(["1", "3"], read.Punches.Select(punch => punch.MachineUserId));
         Assert.Equal([3, 4], read.Bad.Select(row => row.Line));
+
+        // Blank lines above do not move the line number (BUG-375).
+        var blanks = PunchFileReader.Punches(Table("y.csv", "User ID,Date,Time\n\n\n1,27/12/2026,08:00\n2,someday,10:00\n"), Map()).Value;
+        Assert.Equal([5], blanks.Bad.Select(row => row.Line));
         Assert.False(PunchFileReader.Punches(table, Map() with { IdColumn = "Staff" }).IsSuccess);
     }
 
@@ -77,6 +98,7 @@ public sealed class PunchFileReaderTests
         Assert.Equal(["Fingerprint Template", "Face_Data"], table.NotRead);
         Assert.All(table.Rows, row => Assert.Equal(["", ""], row[3..]));
         Assert.False(PunchFileReader.Punches(table, Map() with { TimeColumn = "Fingerprint Template" }).IsSuccess);
+        Assert.True(PunchFileReader.IsBodyData("Thumb Impression") && PunchFileReader.IsBodyData("FPData") && PunchFileReader.IsBodyData("Facial"));
         Assert.True(PunchFileReader.IsBodyData("FP template") && PunchFileReader.IsBodyData("Palm") && !PunchFileReader.IsBodyData("Department"));
     }
 

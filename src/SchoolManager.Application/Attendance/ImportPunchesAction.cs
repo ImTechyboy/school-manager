@@ -146,12 +146,12 @@ public sealed class ImportPunchesAction(IUnitOfWorkFactory data, IClock clock) :
             var matched = unit.Attendance.MachineUsers().Where(one => one.MachineId == machineId).ToDictionary(one => one.MachineUserId, StringComparer.Ordinal);
             var days = 0;
 
-            if (done.Added > 0 && all.Any(punch => matched.ContainsKey(punch.MachineUserId)))
+            // Everyone is worked out for these days, so a person with no punch in the file shows Absent (RULE-33 step 5, BUG-367).
+            if (done.Added > 0 && matched.Count > 0)
             {
                 var first = DateOnly.FromDateTime(all.Min(punch => punch.At));
                 var last = DateOnly.FromDateTime(all.Max(punch => punch.At));
-                var who = all.Where(punch => matched.ContainsKey(punch.MachineUserId)).Select(punch => matched[punch.MachineUserId].StaffId).ToHashSet();
-                days = WorkOutDaysAction.Refresh(unit, user, clock, first, last, who).Saved;
+                days = WorkOutDaysAction.Refresh(unit, user, clock, first, last).Saved;
             }
 
             unit.History.Add(user, new HistoryEntry(

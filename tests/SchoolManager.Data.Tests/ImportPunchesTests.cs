@@ -19,14 +19,15 @@ public sealed class ImportPunchesTests : IDisposable
     private readonly LoginSchool _school = new();
     private readonly long _staff;
     private readonly long _machine;
+    private readonly long _shift;
 
     public ImportPunchesTests()
     {
         _staff = new AddStaffAction(_school.Data, _school.Clock).RunAsync(
             Head, new StaffDetails("Sunita Verma", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1))).GetAwaiter().GetResult().Value;
-        var shift = new SaveShiftAction(_school.Data, _school.Clock).RunAsync(
+        _shift = new SaveShiftAction(_school.Data, _school.Clock).RunAsync(
             Head, null, new ShiftDetails("Early", new TimeOnly(8, 0), new TimeOnly(14, 0), 20, 240, 2, [7])).GetAwaiter().GetResult().Value;
-        Assert.True(new AssignShiftAction(_school.Data, _school.Clock).RunAsync(Head, _staff, shift, Monday).GetAwaiter().GetResult().IsSuccess);
+        Assert.True(new AssignShiftAction(_school.Data, _school.Clock).RunAsync(Head, _staff, _shift, Monday).GetAwaiter().GetResult().IsSuccess);
         _machine = new SaveMachineAction(_school.Data, _school.Clock).RunAsync(Head, null, new MachineDetails("Gate", null, null)).GetAwaiter().GetResult().Value;
         Assert.True(new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(Head, _machine, "007", _staff).GetAwaiter().GetResult().IsSuccess);
     }
@@ -75,6 +76,16 @@ public sealed class ImportPunchesTests : IDisposable
         var longer = await Import(File("march2.csv", text + "007,02/03/2027,08:00\n007,02/03/2027,14:00\n"));
         Assert.Equal((2, 3), (longer.Value.Added, longer.Value.Skipped));
         Assert.Equal(DayStatus.Present, Day(Monday.AddDays(1))!.Status);
+
+        // Somebody else on the shift, matched on this machine, has no punch in the file and shows Absent (BUG-367).
+        var second = (await new AddStaffAction(_school.Data, _school.Clock).RunAsync(
+            Head, new StaffDetails("Ravi Kumar", null, "Clerk", null, null, null, new DateOnly(2020, 4, 1)))).Value;
+        Assert.True((await new AssignShiftAction(_school.Data, _school.Clock).RunAsync(Head, second, _shift, Monday)).IsSuccess);
+        Assert.True((await new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(Head, _machine, "9", second)).IsSuccess);
+        _school.Execute($"DELETE FROM daily_staff_attendance WHERE staff_id = {second};");
+        Assert.True((await Import(File("march3.csv", text + "007,03/03/2027,08:00\n007,03/03/2027,14:00\n"))).IsSuccess);
+        var wednesday = _school.Data.Run(unit => Result.Success(unit.Attendance.StaffDays(Monday.AddDays(2), Monday.AddDays(2)))).Value;
+        Assert.Equal(DayStatus.Absent, wednesday.Single(row => row.StaffId == second).Status);
     }
 
     [Fact]
@@ -107,6 +118,13 @@ public sealed class ImportPunchesTests : IDisposable
         Assert.Equal((1, 2), (result.Value.Added, result.Value.Unreadable));
         var none = await Import(File("b.csv", "User ID,Date,Time\n007,nonsense,09:00\n"));
         Assert.Equal(PunchImportRules.NothingToRead, none.Error!.Message);
+
+        // A day without a time is not saved at midnight, which could never be put right (BUG-365).
+        var before = _school.Read<long>("SELECT count(*) FROM raw_punches;");
+        var noTime = await new ImportPunchesAction(_school.Data, _school.Clock).RunAsync(
+            Head, _machine, File("c.dat", "007\t2027-03-02\t0\n007\t2027-03-02\t1\n"), new ColumnMap(false, "Column 1", "Column 2", null, "Column 3", DateOrder.DayFirst));
+        Assert.Equal(PunchImportRules.NothingToRead, noTime.Error!.Message);
+        Assert.Equal(before, _school.Read<long>("SELECT count(*) FROM raw_punches;"));
     }
 
     [Fact]

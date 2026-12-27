@@ -280,6 +280,10 @@ public sealed class ImportPunchesPage : UserControl
             var day = Pick(names, "date", "day", "time") ?? names.Skip(1).FirstOrDefault();
             _day.SelectedItem = day;
             var time = names.Where(name => name != day).FirstOrDefault(name => name.Contains("time", StringComparison.OrdinalIgnoreCase));
+            // A heading with "time" in it, else a column that holds only times of day.
+            var timeIndexes = names.Where(name => name != day && name != _id.SelectedItem as string)
+                .Where(name => PunchFileReader.HoldsTimes(table.Rows.Select(row => row[table.Headings.ToList().IndexOf(name)])));
+            time ??= timeIndexes.FirstOrDefault();
             _time.SelectedItem = time ?? BothInOne;
             _direction.SelectedItem = Pick(names.Where(name => name != day && name != time), "state", "status", "direction", "in/out", "punch type") ?? NoColumn;
             var dayIndex = day is null ? -1 : table.Headings.ToList().IndexOf(day);
@@ -380,10 +384,13 @@ public sealed class ImportPunchesPage : UserControl
                 return;
             }
 
-            _done.Text = $"{done.Value.Added} punches were added. {done.Value.Skipped} were there already."
+            var said = $"{done.Value.Added} punches were added. {done.Value.Skipped} were there already."
                 + (done.Value.Unknown.Count > 0 ? $" {done.Value.Unknown.Count} IDs are not matched to anyone yet." : string.Empty);
             Imported?.Invoke(this, EventArgs.Empty);
             await CheckAsync();
+
+            // The check clears the message, so it is written after it (BUG-371).
+            _done.Text = said;
         }
         finally
         {
@@ -415,9 +422,9 @@ public sealed class ImportPunchesPage : UserControl
         }
 
         _problem.Text = string.Empty;
-        _done.Text = $"ID {line.Id} is matched to {staff.FullName}.";
         Imported?.Invoke(this, EventArgs.Empty);
         await CheckAsync();
+        _done.Text = $"ID {line.Id} is matched to {staff.FullName}.";
     }
 
     private sealed record UnknownLine(UnknownId Row)
