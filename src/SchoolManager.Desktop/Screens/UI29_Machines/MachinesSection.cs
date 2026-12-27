@@ -174,20 +174,31 @@ public abstract class SetupTab : UserControl, IUnsavedWork
     /// <summary>Remembers how the form looks now, as the saved state.</summary>
     protected void Saved() => _baseline = Snapshot();
 
-    protected void Columns(params (string Heading, string Property, double Share)[] columns)
+    protected void Columns(params (string Heading, string Property, double Share)[] columns) => Columns(wrapLast: false, columns);
+
+    /// <param name="wrapLast">The last column may run over several lines, so that a long text is never cut off.</param>
+    protected void Columns(bool wrapLast, params (string Heading, string Property, double Share)[] columns)
     {
         foreach (var (heading, property, share) in columns)
         {
+            var wrap = wrapLast && property == columns[^1].Property;
             Table.Columns.Add(new DataGridTextColumn
             {
                 Header = heading,
                 Binding = new Binding(property) { Mode = BindingMode.OneWay },
                 CanUserSort = false,
-                ElementStyle = Look("CellText"),
+                ElementStyle = wrap ? Wrapping(Look("CellText")) : Look("CellText"),
                 HeaderStyle = Look("ColumnHeading"),
                 Width = new DataGridLength(share, DataGridLengthUnitType.Star),
             });
         }
+    }
+
+    private static Style Wrapping(Style basis)
+    {
+        var style = new Style(typeof(TextBlock), basis);
+        style.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+        return style;
     }
 
     protected void Fill<T>(IEnumerable<T> rows)
@@ -666,6 +677,7 @@ public sealed class StaffShiftsTab : SetupTab
         : base(work, clock, user)
     {
         Columns(
+            wrapLast: true,
             ("Staff member", nameof(StaffShiftLine.Staff), 2), ("Shift now", nameof(StaffShiftLine.Shift), 1.4),
             ("Since", nameof(StaffShiftLine.SinceText), 1.2), ("Next", nameof(StaffShiftLine.NextText), 3));
 

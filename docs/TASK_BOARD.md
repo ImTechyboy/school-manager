@@ -110,11 +110,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
-| TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | To do |
-| TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | To do |
+| TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | Done (PR 103, PR 113) |
+| TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | Done (PR 108) |
 | TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | To do |
 | TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
-| TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | To do |
+| TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | Done (PR 104) |
 | TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | To do |
 | TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | To do |
 | TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do |
@@ -1980,7 +1980,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Follow the 5 steps of RULE-33 in order.
-2. Run again when punches, leave, holidays or shifts change, but never over a hand mark or a final day.
+2. Run again when punches, leave, holidays, shifts or a Machine User ID match change (DEC-115). Punches never change a hand mark, and nothing changes a final day. As in RULE-33, a holiday, weekly day off or approved leave still comes before a hand mark. The hand mark is kept: if the holiday, day off or leave is removed, the hand mark comes back (DEC-115).
 3. Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
 4. One punch only: save ABSENT with the review reason "Missing OUT", keep the IN time, no worked minutes. "Within the double-tap time" includes exactly that many minutes: with 2 minutes, a tap 2 minutes later is skipped and one 3 minutes later is kept (DEC-112).
 
