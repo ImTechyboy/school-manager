@@ -2,7 +2,7 @@
 
 Build for all Stage 1 checks: the candidate of DEC-113 (main 2012b7e, CI run 51999946778, artifacts `setup-file` and `test-school`, kept until 2 Jan 2027). No Stage 1 bug has been fixed since, so there is no newer candidate. The open small P3 bugs (DEC-108) do not change these checks. If a Stage 1 bug is fixed later, a new candidate is recorded and only the affected check is repeated.
 
-Already covered, leave out: TEST-130, 131, 197 (Windows 11 on 26 Dec, Issue 76; Windows 10 on 27 Dec, awaiting the three answers).
+Already passed, leave out: TEST-130, 131, 197 (Windows 11 on 26 Dec, Issue 76; Windows 10 on 27 Dec), and TEST-192 and TEST-216 on Windows 10 (DEC-116). TEST-125 passed on Windows 10 with a stick pulled during the copy (see below).
 
 ## Set-up (once)
 - Windows 10 22H2 PC (the real one, 1366x768) with the candidate `setup-file` installed. School name "School Manager Test School" with the test licence key from DEC-89.
@@ -13,20 +13,18 @@ Already covered, leave out: TEST-130, 131, 197 (Windows 11 on 26 Dec, Issue 76; 
 ## Group A: Windows 10 PC, installed app
 | Test | Checks | Steps | Pass |
 |---|---|---|---|
-| TEST-192 | The window fits a small screen | Start the app at 1366x768 with Windows scaling 125% (Settings, Display) | Whole window above the taskbar, nothing cut off |
-| TEST-216 | Only one copy runs | App open: start it again as the same user, then as the second Windows user. End the app in Task Manager, start again | First comes to the front. Second shows the message and closes. Last start works normally |
-| TEST-221 | Closing when a backup is due | Close the app when today's backup is due. Repeat with the backup folder renamed | Message "please wait", one backup made, app closes. Second time it still closes, next start shows the red message |
+| TEST-221 | Closing when a backup is due | Close the app when today's backup is due. Repeat with a file named `backups` in place of the backup folder (see below) | Message "please wait", one backup made, app closes. Second time it still closes, next start shows the red message |
 | TEST-232 | Login on a real PC (8 steps of the Handoff Report of PR 27) | Use a made-up school from TestSchool.exe: first login, start switches, PC with no school, idle lock, another Windows user, reset code with printing, search the logs | Each step as the report says. No password, PIN or code in the logs |
 
 ## Group B: USB stick and two PCs
 | Test | Checks | Steps | Pass |
 |---|---|---|---|
-| TEST-125 | Backup to USB, pulled out halfway | Back up to the USB stick, pull it out halfway | A plain message, and no broken file is listed |
+| TEST-125 | Backup to USB, pulled out halfway | Back up to the USB stick, pull it out halfway | A plain message, and no broken file is listed. Passed on Windows 10 on 27 Dec (stick pulled during the copy, working files left on the stick, DEC-117) |
 | TEST-126 | Restore across PCs | Restore a backup made on the Windows 11 PC onto the Windows 10 PC | It opens with the Recovery Key |
 | TEST-217 | Restore before login | On a PC with no data, then one with a damaged `school.db` (rename or corrupt a copy), restore with the Recovery Key. On a PC with healthy data look for it | Both work, the damaged file is kept. With healthy data restore is not offered |
 | TEST-219 | A failed restore | Make a restore fail (see the test line in TEST_PLAN.md; QA can give the exact trick), then allow it and start again | Right message, app closes with nothing more saved. After the start the earlier data is whole |
 
-## Group C: Stage 0 leftovers (the Stage 0 test app, `build/publish-stage0.sh`; not a CI artifact yet, so it needs a build first)
+## Group C: Stage 0 leftovers (the Stage 0 test app: the Product Owner's Windows 10 PC already holds the folder `SchoolManagerStage0`, last changed on 25 Dec; copy that folder to the other PC by USB. It is not a CI download)
 | Test | Checks | Pass |
 |---|---|---|
 | TEST-020 | Print the 80mm sample at true size on A4, measure with a ruler | 72 mm wide, small Hindi readable |
@@ -49,12 +47,25 @@ The app also makes a due backup by itself a few seconds after login and then eve
 2. Day 2, before 1:00 PM (any hour in the morning). Start the app and log in. Go to the **Backup** page and check that "Last backup" still shows yesterday. If it already shows today, the app made it by itself, and this check can only be done on another morning. If it shows yesterday, close the app by clicking the **X** at the top right.
 3. **Expect the first time:** a message over the page, "Making today's backup. Please wait.", then the program closes by itself. Start the app again and look at the Backup page: there is one new DAILY file made at the closing time in `C:\ProgramData\SchoolManager\backups`.
 
-**The second try (folder gone), on day 3 or another day with the same start (the app open before 1:00 PM and yesterday's last DAILY backup made after 1:00 PM):**
-1. Close the app. In File Explorer open `C:\ProgramData\SchoolManager` and rename the folder `backups` to `backups-away`. (If the school chose another backup folder in setup, rename that one instead. The Backup page shows it.)
+**The second try (backup cannot be written), on another day with the same start (the app open before 1:00 PM and yesterday's last DAILY backup made after 1:00 PM):**
+Do not just rename the folder: the program then makes a new `backups` folder by itself and the backup works (BUG-358). Put a **file** with the name `backups` in its place instead.
+1. Close the app. Open Command Prompt (Windows key, type `cmd`, Enter) and run these three lines:
+```
+cd /d C:\ProgramData\SchoolManager
+ren backups backups-away
+echo x > backups
+```
+(If the school chose another backup folder in setup, the Backup page shows it. Use that path instead.)
 2. Start the app again, log in, then click the **X** to close.
 3. **Expect:** the program still closes, even though no backup could be made. It may show "Making today's backup. Please wait." for a moment first.
 4. Start the app and log in. **Expect:** on the Home page a red message "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again."
-5. Close the app. **Put the folder back:** rename `backups-away` to `backups`. Start the app again. The red message goes away after the next backup works.
+5. Close the app. **Put the folder back** in Command Prompt:
+```
+cd /d C:\ProgramData\SchoolManager
+del backups
+ren backups-away backups
+```
+Start the app again. The red message goes away after the next backup works.
 
 **Pass:** the first close made a backup and closed. The second close closed anyway, and the next start showed the red message. Write down which day you did each part.
 
@@ -62,18 +73,19 @@ If the "due" morning is not easy to get, tell the Planner. The same check can be
 
 ## TEST-232: the login on a real PC (8 steps of PR 27)
 
-**Where.** `TestSchool.exe` (artifact `test-school`) makes a made-up school in `C:\ProgramData\SchoolManager` and **refuses if that folder already holds data or a key**. So it cannot be used on the Windows 10 PC as it is, without moving the installed test school out of the way. Best choice: do TEST-232 on the **Windows 11 PC**, or any PC with no School Manager data. If it is the Windows 10 PC: close the app, open `C:\ProgramData\SchoolManager` as administrator, rename the whole `SchoolManager` folder to `SchoolManager-keep`, run TestSchool.exe, and when all steps are done, delete the new `SchoolManager` folder and rename `SchoolManager-keep` back. (Do not run both school folders at once.)
+**Where.** `TestSchool.exe` (artifact `test-school`) makes a made-up school in `C:\ProgramData\SchoolManager` and **refuses if that folder already holds data or a key**. So it cannot be used on the Windows 10 PC as it is, without moving the installed test school out of the way. Best choice: do TEST-232 on the **Windows 11 PC**, or any PC with no School Manager data. If it is the Windows 10 PC: close the app, open `C:\ProgramData\SchoolManager` as administrator, rename the whole `SchoolManager` folder to `SchoolManager-keep`, then **run the setup file again** (SchoolManagerSetup.exe, as administrator, defaults, and on the last page take away the tick from "Open School Manager now"), because only the setup program gives every Windows user the right to change files in the new `SchoolManager` folder (BUG-360), and only then run TestSchool.exe. When all steps are done, delete the new `SchoolManager` folder and rename `SchoolManager-keep` back.
 
-**Before the steps.** Install the `setup-file` (SchoolManagerSetup.exe, as administrator, defaults) on the PC. Download `TestSchool.exe` from the `test-school` artifact, but do not run it yet.
+**Before the steps.** Install the `setup-file` (SchoolManagerSetup.exe, as administrator, defaults) on the PC. **On the last page of the setup take away the tick from "Open School Manager now"**, which is ticked by default. Download `TestSchool.exe` from the `test-school` artifact, but do not run it yet.
 
 1. **Do not start School Manager before TestSchool.exe.** Starting it on a PC with no school opens the Setup wizard (licence key first), which is the first start of every school and was seen on every install. Step 3 of PR 27 ("a PC with no school says so") was replaced by the wizard in TASK-023, so it needs nothing more. Closing the wizard half-way may leave data behind, and then TestSchool.exe refuses to run.
 2. Run `TestSchool.exe` by double-click. Press Enter for the small school. It prints a username and password for each role, the backup password, the Recovery Key and the password reset code. Write them on paper or take a photo. Press Enter to close.
+2b. **The small school has no licence key,** so saving any setting (for example the lock time) says "This needs a valid licence key..." (RULE-16). Enter the test key first: Settings, Licence, School name `School Manager Test School`, the test licence key from DEC-89, Save. There is no name warning here: the Licence page enters a name and its key together. The name warning is on the School page (see TEST-214). After the key is saved, saving works.
 3. **Step 1, the whole start.** Start School Manager. Log in as `principal` with its printed password. **Expect:** the Home page. Close the app, start it, and log in as `admin` (printed password). **Expect:** it asks you to choose your own password and a PIN ("Choose your own password and PIN"), then "Save and continue". Close and start again, then log in with the new password. **Pass:** each login works and shows the right Home.
 4. **Step 2, start switches.** `--role Principal` and `--fail-page Students` were removed from the program (the PR says so). **Pass:** you cannot start the app as a role by a switch. Open Command Prompt in `C:\Program Files\SchoolManager` and run `SchoolManager.Desktop.exe --role Principal`. **Expect:** only the login card shows, never a page.
 5. **Step 4, the idle lock.** Log in as `principal`. Do nothing in the app for 10 minutes (Settings, Security, "Lock the screen after (minutes, 1 to 60)", 10 by default; only the principal can change it, so set it to 1 to save time and save). **Expect:** the lock screen with PIN dots. Enter the PIN printed for `principal` (the first one). **Expect:** the page you had comes back with anything unsaved. Try again with a file or print dialog open (for example, Back up, then **Copy to USB** without a stick). The app may lock behind it, which is known.
 6. **Step 5, "Log in as someone else".** Start typing something in a form (for example, the start of a new student's name), lock the screen with the **Lock / Out** button in the side menu, and choose **Log in as someone else**. **Expect:** a warning about unsaved work.
 7. **Step 6, forgot password.** On the login card choose **Forgot password?** (the quiet button below **Log in**). Type the printed reset code, choose a new password, then print the new code with **Print** to your printer or "Microsoft Print to PDF". **Expect:** a new code page, and it asks "Leave without printing?" if you try to leave first. If the print fails, the page says "The page could not be printed. Check the printer, then try again."
-8. **Step 7, "Unlock this PC".** Sign in to a **second Windows user** on the same PC and start School Manager. **Expect:** the same card with one box, "Backup password or Recovery Key" and **Unlock** (this Windows user has no key copy). Type the printed backup password. **Expect:** the login card. A wrong answer says "That password or Recovery Key..." and does not unlock.
+8. **Step 7, "Unlock this PC".** First close School Manager for the first user (otherwise the second user only sees the message of TEST-216). Sign in to a **second Windows user** on the same PC and start School Manager. **Expect:** the same card with one box, "Backup password or Recovery Key" and **Unlock** (this Windows user has no key copy). Type the printed backup password. **Expect:** the login card. A wrong answer says "That password or Recovery Key..." and does not unlock.
 9. **Step 8, no secrets in the logs.** Open `C:\ProgramData\SchoolManager\logs` and search all files (File Explorer search or Notepad Find) for each printed password, the PIN, the reset code and the Recovery Key. **Pass:** none of them is found anywhere in the logs (or in the problem report, Settings, "Check history").
 
 **Pass for TEST-232:** every step does what it says and nothing in step 8 is found. Report any step that fails with a photo.
@@ -99,7 +111,7 @@ Then the real check (pull it out):
 5. **Warning:** pulling a stick out is rough on the stick. Use a stick without important files. Do it only once.
 6. Click **Copy to USB** again and choose the stick. A small test school is copied in about a second, which is too fast to pull a stick out halfway. So, **pull the stick out at once after you press Copy**, or, easier, **pull the stick out while the Copy to USB window is still open and before you press Copy**, then press **Copy**. (If you need a longer copy, QA can tell you how to use the large test school. Ask the Planner.)
 7. **Expect:** a plain message on the Backup page, in red or normal text: "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again." The app does not crash and does not close.
-8. Look at the list "Backups on this PC" and plug the stick back in, then click **Copy to USB** and press **Look again**. **Expect:** the list shows no broken or tiny file, and the stick (File Explorer, `School Manager backups`) holds only the first good file plus, if the copy finished, a second whole file. A file that is smaller than the first one is a failure: write down its name and size.
+8. Look at the list "Backups on this PC" and plug the stick back in, then click **Copy to USB** and press **Look again**. **Expect:** the list shows no broken or tiny file, and the stick (File Explorer, `School Manager backups`) holds only the first good file plus, if the copy finished, a second whole file. Files whose names start with `.backup-` (a `.db` and a `.tmp`) may be left on the stick: they are not backups, and the program removes them at the first copy to this stick made **more than 24 hours** later. Only a small file whose name ends with `-USB.smbackup` is a failure: write down its name and size.
 9. Copy to USB once more, to be sure it still works after the pull.
 
 **Pass:** the message in step 7, no broken file in the list or on the stick, and the copy works again in step 9.
@@ -132,7 +144,7 @@ On the Windows 10 PC:
 ## Order that avoids trouble (important)
 1. **Windows 10 PC: TEST-221 first** (tomorrow morning, see above). Its "due" rules depend on the backup records in that PC's data, and TEST-126 replaces that data with the backup from the other PC (its backup records come with it), so the backup times would change.
 2. **Windows 10 PC: TEST-125 and TEST-126 after TEST-221.** TEST-125 (USB pulled out) can be done any time, as it changes nothing in the data. TEST-126 last on that PC, because it replaces the data. Restore the PRE_RESTORE backup afterwards if the Windows 10 test school is wanted back.
-3. **Windows 11 PC, in this order:** (a) TEST-025 (Stage 0 app, no school needed), (b) TEST-232 with a made-up school from `TestSchool.exe` (small school), then that same made-up school is what TEST-126 uses: do its **Copy to USB** and note the printed **Recovery Key** (TestSchool.exe prints it) before starting TEST-203. Because the made-up school name ("Test School (made up)") differs from the test school on the Windows 10 PC, step 6 of TEST-126 shows the warning "This backup has another school's name. Restoring it replaces the data of the school on this PC." This is expected. (c) **Then TEST-203**: TestSchool.exe refuses to run when data exists, so first remove the small school: uninstall School Manager and tick the box that deletes the data, type DELETE, then install again (or close the app and rename `C:\ProgramData\SchoolManager` to `SchoolManager-small`). Then make the large set.
+3. **Windows 11 PC, in this order:** (a) TEST-025 (Stage 0 app, no school needed), (b) TEST-232 with a made-up school from `TestSchool.exe` (small school), then that same made-up school is what TEST-126 uses: do its **Copy to USB** and note the printed **Recovery Key** (TestSchool.exe prints it) before starting TEST-203. Because the made-up school name ("Test School (made up)") differs from the test school on the Windows 10 PC, step 6 of TEST-126 shows the warning "This backup has another school's name. Restoring it replaces the data of the school on this PC." This is expected. (c) **Then TEST-203**: TestSchool.exe refuses to run when data exists, so first remove the small school: uninstall School Manager and tick the box that deletes the data, type DELETE, then install again (or close the app, rename `C:\ProgramData\SchoolManager` to `SchoolManager-small`, and run the setup file again as in TEST-232). On the last page of the setup take away the tick from "Open School Manager now". Then make the large set.
 4. TEST-214 last, on any PC that has the app (the Windows 11 PC after TEST-203 is best, because its school can be thrown away).
 
 ## TEST-203: speed and memory with the large set (Windows 11 PC)
@@ -150,8 +162,8 @@ On the Windows 10 PC:
 1. On any Windows PC, open Command Prompt in the folder with `LicenceMaker.exe` (type `cmd` in the folder's address bar). Run: `LicenceMaker make "E:\keys\private-key-file" "Your School Name"` (use the real path of your private key file, and the real name of your school in quotes). It prints "Licence key for Your School Name:" and a long key. **Do not post or send the key or the file.** Copy the key into Notepad.
 2. In School Manager, as the principal, open **Settings**, **Licence**. Type the **School name** exactly as in step 1 and paste the **Licence key**. Save.
 3. **Expect:** "✓ The licence key for Your School Name is entered and works."
-4. Now change one letter of the **School name** (for example, add an `s`) and press Save. **Expect:** the app asks or warns **before** it changes the name, and a key that does not belong to the new name does not unlock ("There is no working licence key for ..."). Cancel or undo, and put the real name back.
-5. **Pass:** the key unlocked the app, and the app warned before the name was changed. Report with a photo of the Licence page. (The exact warning words are not in the notes I have, so please write down what it says.)
+4. Now go to **Settings, School** (not Licence) and change one letter of the **School name** (for example, add an `s`), then Save. **Expect:** a question "Change the school's name?" with the text "The licence key was made for the old school name. With the new name it will not work until you get a new key." and two buttons **Change name** and **Keep the old name**. Press **Keep the old name**. (The warning appears only when the school has a working key that the new name would break. On a school with no working key it does not appear, by design.)
+5. **Pass:** the key unlocked the app, and the School page warned before the name was changed. Report with a photo of the Licence page. 
 
 ## TEST-134: a person who has never used the app collects a fee in 15 minutes
 **Checks:** that a new clerk can learn to collect a fee without help.
