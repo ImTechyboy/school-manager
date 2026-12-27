@@ -2,7 +2,9 @@ using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Printing.Certificates;
+using SchoolManager.Printing.Common;
 using Xunit;
 
 namespace SchoolManager.Printing.Tests;
@@ -76,6 +78,21 @@ public sealed class CertificateA4Tests
     public void A_date_is_written_in_words(int year, int month, int day, string words) =>
         Assert.Equal(words, DateWords.For(new DateOnly(year, month, day)));
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void It_goes_to_the_chosen_printer_with_its_marks(bool duplicate, bool practice)
+    {
+        var printing = new Printing();
+
+        var sent = new CertificatePrinter(printing, practice).Print(new(Saved(CertificateKind.Bonafide, "BON/0001"), null, duplicate), "Office");
+
+        Assert.True(sent.Printed);
+        var text = PdfText.Read(Assert.Single(printing.Documents).GeneratePdf());
+        Assert.Equal((duplicate, practice), (text.Contains("DUPLICATE", StringComparison.Ordinal), text.Contains("PRACTICE", StringComparison.Ordinal)));
+        Assert.Equal(["Office"], printing.Printers);
+    }
+
     [Fact]
     public void Hindi_names_print_only_when_the_school_chose_them()
     {
@@ -144,4 +161,22 @@ public sealed class CertificateA4Tests
     }
 
     private static string Joined(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+
+    private sealed class Printing : IPrinterService
+    {
+        public List<IDocument> Documents { get; } = [];
+
+        public List<string> Printers { get; } = [];
+
+        IReadOnlyList<string> IPrinterService.Printers() => throw new NotSupportedException();
+
+        public PrintResult Print(IDocument document, string printer)
+        {
+            Documents.Add(document);
+            Printers.Add(printer);
+            return new(true, "Sent", []);
+        }
+
+        public PrintResult PrintStrip(BlackWhite picture, string printer) => throw new NotSupportedException();
+    }
 }
