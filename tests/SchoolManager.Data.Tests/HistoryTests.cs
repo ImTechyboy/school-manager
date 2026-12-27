@@ -427,6 +427,31 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(SaveExamClassAction), Head,
                 () => new SaveExamClassAction(exams).RunAsync(Head, new SaveExamClass(exam.Id, level, null, 50, saved.Version, subjects)));
             saved = exams.Read().Value.Exams.Single().Classes.Single();
+
+            // Marks, an activity grade and a remark of one student.
+            _pc.Execute($"""
+                INSERT INTO subject (id, name, kind, created_at, created_by) VALUES (872, 'Art', 'ACTIVITY', {By});
+                INSERT INTO class_subject (id, academic_year_id, class_level_id, subject_id, created_at, created_by) VALUES (872, 1, {level}, 872, {By});
+                INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (8710, 1, {level}, 'M', {By});
+                INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+                VALUES (8710, 'MK8710', 'Mira', 'mira', '2015-01-01', 'FEMALE', '2026-04-01', 'ACTIVE', {By});
+                INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, roll_no, joined_on, created_at, created_by)
+                VALUES (8710, 8710, 1, 8710, 1, '2026-04-01', {By});
+                """);
+            var marks = new MarksStore(_pc.Database, _clock);
+            var paper = marks.Choices(null).Value.Exams.Single().Sections.Single(one => one.SectionId == 8710).Papers.Single().ExamSubjectId;
+            await watch.Step(nameof(SaveMarkAction), Head,
+                () => new SaveMarkAction(marks).RunAsync(Head, paper, 8710, 8710, 0, new MarkEntry(MarkStatus.Scored, 7200)));
+            await watch.Step(nameof(ActivityGradeAction), Head,
+                () => new ActivityGradeAction(marks).RunAsync(Head, exam.Id, 872, 8710, 8710, 0, "A1"));
+            await watch.Step(nameof(RemarkAction), Head,
+                () => new RemarkAction(marks).RunAsync(Head, exam.Id, 8710, 8710, 0, "Good work"));
+            await watch.Step(nameof(SaveMarkAction), Head,
+                () => new SaveMarkAction(marks).RunAsync(Head, paper, 8710, 8710, 1, new MarkEntry(MarkStatus.NotEntered, null)));
+            await watch.Step(nameof(ActivityGradeAction), Head,
+                () => new ActivityGradeAction(marks).RunAsync(Head, exam.Id, 872, 8710, 8710, 1, null));
+            await watch.Step(nameof(RemarkAction), Head,
+                () => new RemarkAction(marks).RunAsync(Head, exam.Id, 8710, 8710, 1, ""));
             await watch.Step(nameof(RemoveExamClassAction), Head, () => new RemoveExamClassAction(exams).RunAsync(Head, saved.Id, saved.Version));
             await watch.Step(nameof(SaveGradeScaleAction), Head,
                 () => new SaveGradeScaleAction(exams).RunAsync(Head, [new GradeBand("Pass", 3300), new GradeBand("Fail", 0)]));
