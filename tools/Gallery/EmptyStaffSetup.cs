@@ -69,4 +69,8 @@ internal sealed class EmptyStaffSetup : IStaff, IAttendanceSetup
     public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at) => throw new NotSupportedException();
 
     public void FinaliseStaffDay(long id, SchoolManager.Domain.Attendance.DayStatus status, SchoolManager.Domain.Attendance.DaySource source, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public void MarkStaffDay(long staffId, DateOnly day, SchoolManager.Domain.Attendance.DayStatus status, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public bool PayrollIsFinal(DateOnly day) => false;
 }

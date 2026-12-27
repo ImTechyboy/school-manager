@@ -108,4 +108,10 @@ public interface IAttendanceSetup
 
     /// <summary>Makes a day final with this status and source, which are written into the row. Only a day without a review reason can be.</summary>
     void FinaliseStaffDay(long id, DayStatus status, DaySource source, long by, DateTimeOffset at);
+
+    /// <summary>Marks a day by hand (source MANUAL): a new day is added, and a day that is there takes the status and has no review reason any more. A final day stays final. The caller decides whether it may.</summary>
+    void MarkStaffDay(long staffId, DateOnly day, DayStatus status, long by, DateTimeOffset at);
+
+    /// <summary>Whether the payroll of the month this day is in is final (TBL-52). After that its days cannot change.</summary>
+    bool PayrollIsFinal(DateOnly day);
 }
