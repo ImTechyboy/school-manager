@@ -66,7 +66,9 @@ internal sealed class EmptyStaffSetup : IStaff, IAttendanceSetup
 
     public IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to) => new HashSet<DateOnly>();
 
-    public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at) => throw new NotSupportedException();
+    public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at)
+    {
+    }
 
     public void FinaliseStaffDay(long id, SchoolManager.Domain.Attendance.DayStatus status, SchoolManager.Domain.Attendance.DaySource source, long by, DateTimeOffset at) => throw new NotSupportedException();
 
