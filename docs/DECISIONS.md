@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-119
+**Last updated:** 27 December 2026, with DEC-120
 
 ## Confirmed answers: Batch 1
 
@@ -1274,8 +1274,12 @@ Reported by the Product Owner, with photos, on a Windows 10 22H2 PC and a Window
 Planner rulings of 27 December, from QA's note on PR 110 and Coder A's questions on PR 122.
 - **Past attendance edits (RULE-09):** every edit of a day that is already marked records the old value, the new value, the user and the time. A **reason** is asked for only after the 7 days a teacher may edit. The code and TEST-138 already do this, and the rule text now says so.
 - **Seconds (RULE-33):** the seconds of a machine punch are cut off before any rule, so 08:20:30 counts as 08:20. Late, double tap and half-day limits all use whole minutes.
-- **Staff with no shift (RULE-33):** no automatic row for a day without a punch, leave or hand mark, and none before the first shift or before the joining date. A day with punches but no shift is ABSENT with the review reason "No shift", and it cannot be finalised until the office gives a shift.
+- **Staff with no shift (RULE-33):** no automatic row for a day without a punch, leave or hand mark, and none before the first shift, and none before a person first joined or between leaving and coming back. A day with punches but no shift is ABSENT with the review reason "No shift", and it cannot be finalised until the office gives a shift.
 - **Licence maker window (TASK-080):** PR 117 is merged. CI keeps it as the artifact `licence-maker` (LicenceMakerWindow.exe, 7 days). TEST-214 uses it. Choosing the same key file again does not clear a shown key (BUG-313, P3, accepted).
+
+### DEC-120: Staff days without a row and the salary run (QA BUG-329)
+
+Planner ruling of 27 December. A staff member with no shift has no row for a day without a punch, leave or hand mark (DEC-119). RULE-39 needs every day finalised, so before a salary run is prepared the app lists every paid staff member with such days or with a day not finalised. The office gives a shift or marks the days by hand, and the run starts only when the list is empty. Nobody is paid for days nobody checked. **Days before a person first joined, after they left, and between leaving and coming back are not counted and are never in the list** (QA BUG-408; someone who joins on the 16th is paid for the days in between, RULE-39). Coming back changes the joining date, which must not decide which old days exist (DEC-112, BUG-410). This is built with TASK-075 and TASK-076 (Stage 3).
 
 ## Fee rules requested in the Batch 2 review
 
@@ -1341,7 +1345,7 @@ Confirmed by the Product Owner after Gemini Helium's review, 24 December 2026.
 
 ### RULE-09: Correcting past attendance (Q-32)
 - After 7 days, only the principal or an admin can edit.
-- Every past edit records the old value, new value, user, date and time, and reason.
+- Every past edit records the old value, new value, user, date and time, and reason (the reason only after the 7 days, see DEC-119).
 
 ### RULE-10: Exam shares and missed exams (Q-35)
 - Exam shares must add up to 100% before results can be finalised.

@@ -1898,7 +1898,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow RULE-32 and the keyboard rules in UI-25.
 2. `SchoolCalendar` decides if a date is a school day. Reuse it for staff.
-3. Every past edit saves the old value, new value, user, time and reason.
+3. Every past edit saves the old value, new value, user and time. The reason is asked for only after the 7 days (DEC-119).
 4. Add today's attendance to the home screens.
 
 **DO NOT Touch / Out of Scope**
@@ -2532,6 +2532,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Give payslip numbers only when finalising. Save the snapshot.
 3. Cash salaries go into the daily book on the day they are paid.
 4. Add the Staff group of UI-40.
+5. Before a run is prepared, list every paid staff member with a day that has no row or is not finalised, and start the run only when the list is empty (DEC-120). Days before a person first joined, after they left, and between leaving and coming back are never in the list. Add examples to TEST-183: a person without a shift, and a person who joined on the 16th.
 
 **DO NOT Touch / Out of Scope**
 - No bank file for salary transfers.
