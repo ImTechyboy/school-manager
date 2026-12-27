@@ -448,6 +448,9 @@ public sealed class HistoryTests : FeeTests
                 () => new RemarkAction(marks).RunAsync(Head, exam.Id, 8710, 8710, 0, "Good work"));
             await watch.Step(nameof(SaveMarkAction), Head,
                 () => new SaveMarkAction(marks).RunAsync(Head, paper, 8710, 8710, 1, new MarkEntry(MarkStatus.NotEntered, null)));
+            var results = new ResultsStore(_pc.Database, _clock);
+            await watch.Step(nameof(WorkOutResultsAction), Head, () => new WorkOutResultsAction(results).RunAsync(Head, 8710));
+            _pc.Execute("DELETE FROM final_result WHERE enrolment_id = 8710;");
             await watch.Step(nameof(ActivityGradeAction), Head,
                 () => new ActivityGradeAction(marks).RunAsync(Head, exam.Id, 872, 8710, 8710, 1, null));
             await watch.Step(nameof(RemarkAction), Head,
