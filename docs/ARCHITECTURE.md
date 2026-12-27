@@ -296,7 +296,7 @@ V view, C create, E edit, X cancel, A approve, O export or print. A dash means n
 | Staff attendance | V C E A | V C E | V C E | - | V C E | - |
 | Machines and shifts | V E | V E | - | - | - | - |
 | Exam setup | V E | V E | - | - | - | - |
-| Marks and remarks | V C E O | V C E O | - | - | - | V C E marks for own subjects (a `section_teacher` row for that section and subject); remarks and activity grades for own classes (DEC-122) |
+| Marks and remarks | V C E O | V C E O | - | - | - | V C E own subjects |
 | Medical, grace marks, final results, moving up | V A | V | - | - | - | - |
 | Certificates and ID cards | V C X O | V C O | - | V C O | - | - |
 | Transfer Certificate with unpaid fees | A | - | - | - | - | - |
@@ -309,6 +309,8 @@ V view, C create, E edit, X cancel, A approve, O export or print. A dash means n
 | Restore, new Recovery Key | C | - | - | - | - | - |
 | History | V O | V | - | - | - | - |
 | Reset the principal's password | E | E | - | - | - | - |
+
+- **Marks (DEC-122):** a teacher enters marks only for a section and subject with their own `section_teacher` row. Remarks and activity grades can be typed by any teacher listed for that section, with or without a subject, and by its class teacher.
 
 - The table is code in `RolePermissions.cs`. Schools cannot edit it in the first version.
 - Every action checks it. A test runs each action as each role and compares the result with this table.
