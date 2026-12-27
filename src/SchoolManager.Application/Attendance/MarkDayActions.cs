@@ -13,7 +13,7 @@ public static class MarkRules
     public const string FinalForPrincipal = "This day is final. Only the Principal can change it.";
     public const string NeedsReason = "Enter the reason for changing a final day.";
     public const string PayrollFinal = "The payroll of this month is final, so its days cannot change.";
-    public const string AfterLeaving = "This staff member left before this day.";
+    public const string AfterLeaving = "This staff member was not at the school on this day.";
 
     /// <summary>A status as the office reads it.</summary>
     public static string Words(DayStatus status) => status switch
@@ -71,9 +71,17 @@ public sealed class MarkStaffDayAction(IUnitOfWorkFactory data, IClock clock) : 
                 return AttendanceRules.Rule<bool>(AttendanceRules.NotFound);
             }
 
-            if (person.LeftOn is { } left && day > left)
+            var away = unit.Attendance.AwayRanges(staffId);
+
+            if ((person.LeftOn is { } left && day > left) || away.Any(range => day >= range.From && day <= range.To))
             {
                 return AttendanceRules.Rule<bool>(MarkRules.AfterLeaving);
+            }
+
+            // The joining day is used only for somebody who never left, as coming back changes it (DEC-112).
+            if (away.Count == 0 && day < person.Details.JoinedOn)
+            {
+                return AttendanceRules.Rule<bool>(AttendanceRules.BeforeJoining);
             }
 
             var old = unit.Attendance.StaffDays(day, day).FirstOrDefault(row => row.StaffId == staffId);
@@ -230,7 +238,7 @@ public sealed class ReadStaffDayAction(IUnitOfWorkFactory data, IClock clock) : 
         {
             var rows = unit.Attendance.StaffDays(day, day).ToDictionary(row => row.StaffId);
             var lines = unit.Staff.List()
-                .Where(person => (person.LeftOn is null || person.LeftOn >= day) && (person.Details.JoinedOn is null || person.Details.JoinedOn <= day))
+                .Where(person => rows.ContainsKey(person.Id) || (StaffDayReader.Present(unit, person, day) && !unit.Attendance.AwayRanges(person.Id).Any(range => day >= range.From && day <= range.To)))
                 .Select(person =>
                 {
                     rows.TryGetValue(person.Id, out var row);
@@ -249,6 +257,11 @@ public sealed class ReadStaffDayAction(IUnitOfWorkFactory data, IClock clock) : 
 
 internal static class StaffDayReader
 {
+    /// <summary>Whether the person is at the school on a day: not left, and joined by then. Coming back changes the joining day, so somebody who left before is judged by their history (DEC-112).</summary>
+    internal static bool Present(IUnitOfWork unit, StaffRow person, DateOnly day) =>
+        (person.LeftOn is null || person.LeftOn >= day)
+        && (person.Details.JoinedOn is null || person.Details.JoinedOn <= day || unit.Attendance.AwayRanges(person.Id).Count > 0);
+
     internal static StaffDayLine Line(IUnitOfWork unit, StaffRow person, DateOnly day, StaffDayRow? row)
     {
         if (row is null)

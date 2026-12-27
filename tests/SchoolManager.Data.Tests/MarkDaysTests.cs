@@ -173,4 +173,22 @@ public sealed class MarkDaysTests : IDisposable
         Assert.Equal(1, report.Single(line => line.StaffId == _second).Late);
         Assert.False((await new ReadStaffMonthAction(_school.Data).RunAsync(As(Role.Teacher), 2027, 3)).IsSuccess);
     }
+
+    // DEC-112 and DEC-119: no day before somebody first joined, and none between leaving and coming back.
+    [Fact]
+    public async Task A_day_cannot_be_marked_before_joining_or_while_away_and_coming_back_does_not_hide_the_old_days()
+    {
+        var newcomer = (await new AddStaffAction(_school.Data, _school.Clock).RunAsync(
+            Principal, new StaffDetails("Meena Das", null, "Clerk", null, null, null, new DateOnly(2027, 2, 20)))).Value;
+        Assert.Equal(AttendanceRules.BeforeJoining, (await Mark(Principal, newcomer, new DateOnly(2027, 2, 10), DayStatus.Present)).Error!.Message);
+        var version = _school.Read<long>($"SELECT row_version FROM staff WHERE id = {_staff};");
+        Assert.True((await new MarkStaffLeftAction(_school.Data, _school.Clock).RunAsync(Principal, _staff, version, Monday.AddDays(2), "Moved", false)).IsSuccess);
+        version = _school.Read<long>($"SELECT row_version FROM staff WHERE id = {_staff};");
+        Assert.True((await new RejoinStaffAction(_school.Data, _school.Clock).RunAsync(Principal, _staff, version, Monday.AddDays(6))).IsSuccess);
+
+        Assert.Equal(MarkRules.AfterLeaving, (await Mark(Principal, _staff, Monday.AddDays(4), DayStatus.Present)).Error!.Message);
+        Assert.True((await Mark(Principal, _staff, Monday.AddDays(1), DayStatus.Late)).IsSuccess);
+        Assert.Contains((await new ReadStaffDayAction(_school.Data, _school.Clock).RunAsync(Principal, Monday.AddDays(1))).Value.All, line => line.StaffId == _staff);
+        Assert.DoesNotContain((await new ReadStaffDayAction(_school.Data, _school.Clock).RunAsync(Principal, Monday.AddDays(4))).Value.All, line => line.StaffId == _staff);
+    }
 }
