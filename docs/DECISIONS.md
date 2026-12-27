@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-115
+**Last updated:** 27 December 2026, with DEC-117
 
 ## Confirmed answers: Batch 1
 
@@ -1236,8 +1236,29 @@ Ruled by the Planner on 27 December 2026 from RULE-33, UI-27 and the role table 
 
 - **Finalising a day** uses the Edit right on staff attendance. That is the Principal, Admin, Accountant and Receptionist, the same people UI-27 is for. Nobody can finalise a day while any row needs review.
 - **Changing a final day** is the Principal only, with a reason, and never after that month's payroll is final.
-- **Re-running days:** `WorkOutDaysAction` takes a staff member (or all) and a date range. TASK-057 calls it when leave is saved or cancelled, when a shift's hours or a planned shift change are saved, and when a holiday or weekly day off is added or removed. TASK-057 also calls it when a Machine User ID is matched to a staff member (the matching comes from TASK-056), for the days of that person's raw punches. TASK-059 calls it after a punch import and TASK-058 after a hand mark. Punches never change a hand mark, and nothing changes a final day. RULE-33 keeps its order: a holiday, weekly day off or approved leave still comes before a hand mark, so a hand mark of Absent on a day that later becomes a holiday turns into HOLIDAY (BUG-277). **The hand mark is kept, not overwritten:** the day shows HOLIDAY while the holiday stands, and if the holiday, day off or leave is taken away again, the hand mark comes back (QA advice on PR 111). The program keeps the hand mark in its own place (the day's source stays MANUAL) and never loses it.
+- **Re-running days:** `WorkOutDaysAction` takes a staff member (or all) and a date range. TASK-057 calls it when leave is saved or cancelled, when a shift's hours or a planned shift change are saved, and when a holiday or weekly day off is added or removed. TASK-057 also calls it when a Machine User ID is matched to a staff member (the matching comes from TASK-056), for the days of that person's raw punches. TASK-059 calls it after a punch import and TASK-058 after a hand mark. Punches never change a hand mark, and nothing changes a final day. RULE-33 keeps its order: a holiday, weekly day off or approved leave still comes before a hand mark, so a hand mark of Absent on a day that later becomes a holiday turns into HOLIDAY (BUG-277). **The hand mark is kept, not overwritten:** the day shows HOLIDAY while the holiday stands, and if the holiday, day off or leave is taken away again, the hand mark comes back (QA advice on PR 111). There is **no new column** (BUG-285): the stored row of a hand-marked day is never rewritten. Its status stays the hand mark and its source stays MANUAL. Every reader (UI-27, the monthly report, payroll) works out the shown day with `PunchDay.WorkOut`, where the holiday, weekly day off or approved leave comes first. Coder A's `DayFacts.ByHand` is the way in. TASK-058 and TASK-075 say so. **A final day is not worked out again (BUG-328):** finalising a day writes the worked-out status into the row. A final day is read exactly as it is stored, and only days that are not final are worked out again. A holiday added or removed later never changes a final day. The hand mark is then no longer needed for that day.
 - Examples go inside TEST-143 to TEST-146. No new test IDs.
+
+### DEC-116: The Windows 10 test of the installer (TASK-050)
+
+Reported by the Product Owner on 27 December 2026, with photos, on a real Windows 10 PC with the Stage 1 candidate of DEC-113 (run 51999946778).
+
+- **TEST-130 (install, add data, update):** passed. The window "Making a backup before the update" showed for about a second before the program opened, then the login came, and all the data was there. The folder `C:\ProgramData\SchoolManager\backups` held a `PRE_UPDATE` backup (about 1 MB, made at the update time) next to the daily backup.
+- **TEST-131 (uninstall, then install again):** passed. The students and fee details were still there.
+- **TEST-197 (a second Windows user):** passed. Receipts saved by the second user showed for the first, settings changed by one user were the same for the other, and a backup made by the second user was seen by the first and is in the backups folder.
+- **The PC:** Windows 10 Pro, version 22H2, build 19045.6466 (from winver).
+- **Later the same day:** the second user saw the "Unlock this PC" card and entered the backup password once, so the "asked only once" point of TEST-197 passed on Windows 10 as well. TEST-192 passed (display at 125%, the whole Home window above the taskbar). TEST-216 passed (the same user starting again brought the same window back, another Windows user got "School Manager is already open for another Windows user on this PC. Close it there first.", and after End task the app started normally with the data).
+- **Not reported:** whether a manual backup was made before the update. It is not recorded as done.
+- **TASK-050 is Done.** Windows 11 passed on 26 December (Issue 76) and Windows 10 22H2 on 27 December. TASK-051 stays open for the other real-PC checks (the list with steps for the Product Owner is `docs/STAGE1_REAL_PC_CHECKS.md`).
+
+### DEC-117: Real-PC results of 27 December and what they showed
+
+Reported by the Product Owner, with photos, on a Windows 10 22H2 PC and a Windows 11 PC, with the Stage 1 candidate of DEC-113. The steps are in `docs/STAGE1_REAL_PC_CHECKS.md`.
+
+- **TEST-125 passed on Windows 10.** A USB stick was pulled out during the copy. The message was "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.", no broken backup was listed, and a later copy worked. Two working files stayed on the stick (`.backup-<guid>.db` of about 1 MB, locked with the data key, and an empty `.backup-<guid>.tmp`). They are not backups: the list and Restore ignore them, and the first copy to that stick made more than 24 hours later removes them. **Accepted as designed (BUG-060). No Stage 1 fix and no new candidate build.**
+- **The small made-up school of `TestSchool.exe` has no licence key,** so every save is refused until the tester enters the test key (RULE-16). It is accepted as it is. The large set has no licence key either, so TEST-203 and TEST-134 also say to enter the test key first. Neither made-up school has a student, and the small one has no school year, classes or fees, so a fee is collected in Practice mode or in the large set, and a changed address in Settings, School is the marker in TEST-126. The real-PC steps say to enter the test key first.
+- **The warning for a changed school name is on Settings, School,** and only when the school has a working key that the new name would break (RULE-16). The Licence page enters a name and key together and does not warn. TEST-214 is done on the School page.
+- **Corrections to the real-PC steps (QA's BUG-358, BUG-360, BUG-362):** a renamed backup folder is simply made again, so TEST-221 puts a file named `backups` in its place. The setup's last page has "Open School Manager now" ticked, which starts the app before `TestSchool.exe`. A renamed `SchoolManager` folder needs the setup run again, because only the setup gives every Windows user the right to change files there. The `.backup-` working files may stay on a pulled stick.
 
 ## Fee rules requested in the Batch 2 review
 
