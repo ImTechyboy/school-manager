@@ -28,7 +28,7 @@ public sealed class CertificateA4Tests
     // TEST-169: the words of each certificate. The pictures are compared by the Planner's approved set.
     [Theory]
     [InlineData(CertificateKind.Transfer, "TRANSFER CERTIFICATE", "TC/0007", new[] { "Name of the student", "Krishna Kshetrapal", "Admission no.", "1042", "Father's name", "Rakesh Kshetrapal", "Mother's name", "Sunita Kshetrapal", "1 May 2013", "First May Two Thousand Thirteen", "1 Apr 2019", "Class at leaving", "Class 8 A", "4 Jan 2027", "Dues", "Paid", "Qualified for promotion to class:", "Seal", "Reason for leaving", "Moved to Delhi", "Conduct", "Very good" })]
-    [InlineData(CertificateKind.Bonafide, "BONAFIDE CERTIFICATE", "BON/0003", new[] { "is a bonafide student of this school", "Krishna Kshetrapal", "child of Sunita Kshetrapal", "studies in Class 8 A", "This certificate is given for: Bank account opening", "Seal" })]
+    [InlineData(CertificateKind.Bonafide, "BONAFIDE CERTIFICATE", "BON/0003", new[] { "is a bonafide student of this school", "Krishna Kshetrapal", "child of Rakesh Kshetrapal and Sunita Kshetrapal", "studies in Class 8 A", "This certificate is given for: Bank account opening", "Seal" })]
     [InlineData(CertificateKind.Character, "CHARACTER CERTIFICATE", "CHR/0002", new[] { "This is to certify that", "was last in Class 8 A", "conduct and character of the student were very good.", "Seal" })]
     public void Each_certificate_says_what_was_saved(CertificateKind kind, string title, string number, string[] words)
     {
@@ -100,21 +100,53 @@ public sealed class CertificateA4Tests
         Assert.Contains("कृष्ण", PdfText.Read(new CertificateA4(Saved(CertificateKind.Transfer, "TC/0001") with { Hindi = true }).GeneratePdf()), StringComparison.Ordinal);
     }
 
-    // The longest address that can be typed and a long reason still fit on one page.
+    // The longest address, reason and conduct that can be typed, with a logo, Hindi names, DUPLICATE and PRACTICE (BUG-325).
+    private static readonly byte[] Logo = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==");
+
     [Theory]
-    [InlineData(CertificateKind.Transfer)]
-    [InlineData(CertificateKind.Bonafide)]
-    [InlineData(CertificateKind.Character)]
-    public void A_long_hindi_address_and_reason_stay_on_one_page(CertificateKind kind)
+    [InlineData(CertificateKind.Transfer, false)]
+    [InlineData(CertificateKind.Bonafide, false)]
+    [InlineData(CertificateKind.Character, false)]
+    [InlineData(CertificateKind.Character, true)]
+    public void The_longest_texts_with_everything_on_the_page_stay_on_one_page(CertificateKind kind, bool active)
     {
         var address = string.Concat(Enumerable.Repeat("१२, गांधी नगर, मालवीय नगर के पास, जयपुर, राजस्थान ", 5)).Trim();
         var saved = Saved(kind, "TC/0001") with
         {
             Student = Student with { Address = address },
-            Reason = string.Concat(Enumerable.Repeat("0123456789 reason ", 11)),
+            Reason = string.Concat(Enumerable.Repeat("0123456789 reason ", 12))[..200],
+            Conduct = string.Concat(Enumerable.Repeat("0123456789 conduct ", 12))[..200],
+            Hindi = true,
+            DuesPaise = 230000,
+            Active = active,
         };
+        var pdf = new CertificateA4(saved, Logo, duplicate: true, practice: true).GeneratePdf();
 
-        Assert.Single(PdfText.Pages(new CertificateA4(saved).GeneratePdf()));
+        Assert.Single(PdfText.Pages(pdf));
+
+        if (kind == CertificateKind.Character)
+        {
+            var text = Joined(PdfText.Read(pdf));
+            Assert.Contains(Joined(active ? "has studied in this school since" : "studied in this school from"), text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_guardian_is_never_called_a_parent()
+    {
+        var text = PdfText.Read(new CertificateA4(Saved(CertificateKind.Bonafide, "BON/0001") with
+        {
+            Student = Student with { Father = null, Mother = null, Parent = "Uncle Suresh" },
+        }).GeneratePdf());
+        var both = PdfText.Read(new CertificateA4(Saved(CertificateKind.Bonafide, "BON/0001") with
+        {
+            Student = Student with { Parent = "Uncle Suresh" },
+        }).GeneratePdf());
+
+        Assert.Contains(Joined("under the care of Uncle Suresh"), Joined(text), StringComparison.Ordinal);
+        Assert.DoesNotContain("child of", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Suresh", both, StringComparison.Ordinal);
     }
 
     // As in ReceiptTests: only when a person asks for the pictures, to be looked at and approved (TEST-169).

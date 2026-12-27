@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using SchoolManager.Application.Certificates;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
@@ -31,6 +32,7 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
+using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
@@ -57,7 +59,9 @@ public partial class App : System.Windows.Application
 
     // Set only while a button or a number of Home opens its page.
     private HomeAsk? _homeAsked;
+
     private DateOnly _homeDay;
+    private long? _homeSection;
     private ShellWindow? _window;
     private ScreenLock? _lock;
     private LoginService? _login;
@@ -447,19 +451,23 @@ public partial class App : System.Windows.Application
             Role.Principal => new PrincipalHomeView(
                 user.Name, clock, money,
                 () => !InPractice && _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
-                SkippedSteps(database, user, clock)),
+                SkippedSteps(database, user, clock),
+                () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
-            Role.Receptionist => new OfficeHomeView(user.Name, clock, null),
+            Role.Receptionist => new OfficeHomeView(
+                user.Name, clock, null,
+                () => new ReadAbsentTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
             Role.Teacher => new TeacherHomeView(
-                user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user)),
+                user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user),
+                () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
             _ => null,
         };
 
         if (home is not null)
         {
-            home.Asked += (_, what) => OpenFromHome(what, home.AskedDay);
+            home.Asked += (_, what) => OpenFromHome(what, home.AskedDay, home.AskedSection);
 
             if (!InPractice)
             {
@@ -470,7 +478,7 @@ public partial class App : System.Windows.Application
         return home;
     }
 
-    private void OpenFromHome(HomeAsk what, DateOnly day)
+    private void OpenFromHome(HomeAsk what, DateOnly day, long? section = null)
     {
         if (_window is not { } window)
         {
@@ -491,15 +499,18 @@ public partial class App : System.Windows.Application
 
         _homeAsked = what;
         _homeDay = day;
+        _homeSection = section;
         window.Go(what switch
         {
             HomeAsk.Backup => PageId.Backup,
             HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
+            HomeAsk.MarkAttendance => PageId.Attendance,
             HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
             _ => PageId.Fees,
         });
         _homeAsked = null;
+        _homeSection = null;
     }
 
     private DailyBookView DailyBookScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
@@ -863,6 +874,8 @@ public partial class App : System.Windows.Application
             PageId.Settings => SettingsScreen(database, user, clock),
             PageId.Certificates when RolePermissions.For(user.Role, CertificateRules.View) != Grant.No =>
                 new CertificatesPage(StudentPartsFor(database, clock, new StudentRepository(database, clock)), user),
+            PageId.Attendance when RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No =>
+                new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
             _ => null,
@@ -907,6 +920,11 @@ public partial class App : System.Windows.Application
             _window?.Go(PageId.Fees);
             _collectFrom = null;
         };
+
+        if (_homeAsked == HomeAsk.OpenStudents)
+        {
+            page.List.WantedSection = _homeSection;
+        }
 
         if (_homeAsked is HomeAsk.NewAdmission or HomeAsk.ImportStudents)
         {

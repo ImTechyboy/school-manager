@@ -155,7 +155,7 @@ public sealed class AttendanceSetupTests : IDisposable
         Assert.Equal(AttendanceRules.NoMachineUser, (await match.RunAsync(principal, gate, " ", second)).Error!.Message);
         Assert.Equal(3, Read(unit => unit.Attendance.MachineUsers()).Count);
 
-        var removed = await new UnmatchMachineUserAction(_school.Data).RunAsync(
+        var removed = await new UnmatchMachineUserAction(_school.Data, _school.Clock).RunAsync(
             principal, Read(unit => unit.Attendance.MachineUsers()).First().Id);
         Assert.True(removed.IsSuccess);
         Assert.Equal(2, Read(unit => unit.Attendance.MachineUsers()).Count);

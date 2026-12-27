@@ -3,6 +3,7 @@ using System.Text.Json;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.Students;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Licence;
 using SchoolManager.Domain.Students;
@@ -40,6 +41,7 @@ public sealed record CertificatePerson(
 /// <param name="LeftOn">Transfer Certificate only: the last day in this school.</param>
 /// <param name="Reason">Transfer Certificate: why the student leaves. Bonafide: what it is for.</param>
 /// <param name="Conduct">How the student behaved, in the school's words.</param>
+/// <param name="Active">True if the student still studies here, so that a Character certificate says so.</param>
 /// <param name="DuesPaise">What the student owed on the day the Transfer Certificate was issued. Zero means paid (RULE-14).</param>
 public sealed record CertificateSnapshot(
     string Number,
@@ -51,7 +53,8 @@ public sealed record CertificateSnapshot(
     string? Reason,
     string? Conduct,
     bool Hindi = false,
-    long DuesPaise = 0)
+    long DuesPaise = 0,
+    bool Active = false)
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -116,6 +119,9 @@ public static class CertificateRules
     public const string NeedsReason = "Enter the reason for leaving.";
     public const string NeedsConduct = "Enter the conduct.";
     public const string OnlyPrincipal = "Only the principal can allow a Transfer Certificate with unpaid fees.";
+    public const int LongestText = 200;
+    public const string ReasonTooLong = "The reason can have at most 200 letters.";
+    public const string ConductTooLong = "The conduct can have at most 200 letters.";
     public const string NoDuesReason = "Enter the reason for letting it go on.";
     public const string NoCancelReason = "Enter the reason for cancelling.";
     public const string CertificateNotFound = "This certificate was not found.";
@@ -175,7 +181,7 @@ public sealed class ReadCertificateStudentAction(ICertificateStore store) : IAct
         CertificateAccess.IfAllowedAsync(user, Permission, () => store.ReadStudent(studentId, user));
 }
 
-public sealed class IssueCertificateAction(ICertificateStore store) : IAction
+public sealed class IssueCertificateAction(ICertificateStore store, IClock clock) : IAction
 {
     public static Permission Permission => CertificateRules.Issue;
 
@@ -195,6 +201,9 @@ public sealed class IssueCertificateAction(ICertificateStore store) : IAction
             var problem = clean.Kind switch
             {
                 CertificateKind.Transfer when clean.LeftOn is null => CertificateRules.NeedsLeavingDate,
+                CertificateKind.Transfer when clean.LeftOn > clock.Today => MarkLeftAction.Future,
+                _ when clean.Reason?.Length > CertificateRules.LongestText => CertificateRules.ReasonTooLong,
+                _ when clean.Conduct?.Length > CertificateRules.LongestText => CertificateRules.ConductTooLong,
                 CertificateKind.Transfer when clean.Reason is null => CertificateRules.NeedsReason,
                 CertificateKind.Transfer or CertificateKind.Character when clean.Conduct is null => CertificateRules.NeedsConduct,
                 _ => null,

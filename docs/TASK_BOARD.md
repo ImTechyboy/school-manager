@@ -112,7 +112,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
 | TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | Done (PR 103, PR 113) |
 | TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | Done (PR 108) |
-| TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | To do |
+| TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | Done (PR 110) |
 | TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
 | TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | Done (PR 104) |
 | TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | To do |
@@ -129,7 +129,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
-| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | In QA (PR 117, Coder C) |
+| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | Done (PR 117) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -1898,7 +1898,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Follow RULE-32 and the keyboard rules in UI-25.
 2. `SchoolCalendar` decides if a date is a school day. Reuse it for staff.
-3. Every past edit saves the old value, new value, user, time and reason.
+3. Every past edit saves the old value, new value, user and time. The reason is asked for only after the 7 days (DEC-119).
 4. Add today's attendance to the home screens.
 
 **DO NOT Touch / Out of Scope**
@@ -2532,6 +2532,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 2. Give payslip numbers only when finalising. Save the snapshot.
 3. Cash salaries go into the daily book on the day they are paid.
 4. Add the Staff group of UI-40.
+5. Before a run is prepared, list every paid staff member with a day that has no row or is not finalised, and start the run only when the list is empty (DEC-120). Days before a person first joined, after they left, and between leaving and coming back are never in the list. Add examples to TEST-183: a person without a shift, and a person who joined on the 16th.
 
 **DO NOT Touch / Out of Scope**
 - No bank file for salary transfers.

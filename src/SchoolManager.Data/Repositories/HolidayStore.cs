@@ -1,5 +1,6 @@
 using System.Globalization;
 using Dapper;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Data.Connection;
@@ -52,6 +53,7 @@ public sealed class HolidayStore(DbConnectionFactory connections, IClock clock) 
                 values,
                 unit.Transaction);
             work.History.Add(user, new HistoryEntry("ADD", "holiday", id, NewValues: Recorded(values.Name, values.from, values.to, values.appliesTo)));
+            Refresh(work, user, values.appliesTo, holiday.From, holiday.To);
             work.Commit();
             return Result.Success(true);
         });
@@ -96,9 +98,20 @@ public sealed class HolidayStore(DbConnectionFactory connections, IClock clock) 
                 "EDIT", "holiday", id,
                 OldValues: Recorded(old.Name!, old.From, old.To, old.For),
                 NewValues: Recorded(values.Name, values.from, values.to, values.appliesTo)));
+            Refresh(work, user, old.For, Date(old.From), Date(old.To));
+            Refresh(work, user, values.appliesTo, holiday.From, holiday.To);
             work.Commit();
             return Result.Success(true);
         });
+    }
+
+    // Staff days on these days are worked out again, never a final day or a hand mark (TASK-057).
+    private void Refresh(IUnitOfWork work, CurrentUser user, string appliesTo, DateOnly from, DateOnly to)
+    {
+        if (appliesTo != "STUDENTS")
+        {
+            WorkOutDaysAction.Refresh(work, user, clock, from, to);
+        }
     }
 
     private Row Values(NewHoliday holiday, CurrentUser user) => new(
@@ -116,7 +129,8 @@ public sealed class HolidayStore(DbConnectionFactory connections, IClock clock) 
         """
         SELECT (@students AND EXISTS (SELECT 1 FROM attendance_register WHERE attendance_date BETWEEN @from AND @to))
             OR (@staff AND EXISTS (SELECT 1 FROM daily_staff_attendance
-                WHERE attendance_date BETWEEN @from AND @to AND status NOT IN ('HOLIDAY', 'WEEKLY_OFF')));
+                WHERE attendance_date BETWEEN @from AND @to AND status NOT IN ('HOLIDAY', 'WEEKLY_OFF')
+                    AND (source = 'MANUAL' OR is_final = 1)));
         """,
         values,
         unit.Transaction);
@@ -154,6 +168,7 @@ public sealed class HolidayStore(DbConnectionFactory connections, IClock clock) 
             work.History.Add(user, new HistoryEntry(
                 "REMOVE", "holiday", id,
                 OldValues: new { name = old.Name, from = old.From, to = old.To, appliesTo = old.For }));
+            Refresh(work, user, old.For, Date(old.From), Date(old.To));
             work.Commit();
             return Result.Success(true);
         });

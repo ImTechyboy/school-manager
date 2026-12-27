@@ -59,4 +59,26 @@ internal sealed class EmptyStaffSetup : IStaff, IAttendanceSetup
     public void CancelLeave(long id, DateTimeOffset at) => throw new NotSupportedException();
 
     public LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to) => null;
+
+    public IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to) => [];
+
+    public IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to) => [];
+
+    public IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to) => new HashSet<DateOnly>();
+
+    public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at)
+    {
+    }
+
+    public void FinaliseStaffDay(long id, SchoolManager.Domain.Attendance.DayStatus status, SchoolManager.Domain.Attendance.DaySource source, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId) => [];
+
+    public void RemoveOpenStaffDay(long staffId, DateOnly day)
+    {
+    }
+
+    public void RemoveOpenStaffDays(long staffId, DateOnly after)
+    {
+    }
 }

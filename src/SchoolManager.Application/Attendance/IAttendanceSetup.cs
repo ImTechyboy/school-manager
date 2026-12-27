@@ -1,3 +1,5 @@
+using SchoolManager.Domain.Attendance;
+
 namespace SchoolManager.Application.Attendance;
 
 /// <summary>What is typed for a shift (TBL-45). Shifts cannot pass midnight (N-10).</summary>
@@ -38,6 +40,14 @@ public sealed record UnmatchedId(long MachineId, string MachineUserId, int Punch
 /// <summary>One approved leave (TBL-51).</summary>
 public sealed record LeaveRow(
     long Id, long StaffId, DateOnly From, DateOnly To, bool IsPaid, string Reason, string ApprovedBy, bool IsCancelled);
+
+/// <summary>One worked-out or hand-marked day of one staff member (TBL-50).</summary>
+public sealed record StaffDayRow(
+    long Id, long StaffId, DateOnly Day, DayStatus Status, TimeOnly? FirstIn, TimeOnly? LastOut, int? WorkedMinutes,
+    DaySource Source, string? ReviewReason, bool IsFinal, long Version);
+
+/// <summary>One punch of a Machine User ID that is matched to a staff member (TBL-49 and TBL-48). The time is as the machine gave it.</summary>
+public sealed record StaffPunch(long StaffId, DateOnly Day, TimeOnly Time);
 
 /// <summary>Shifts, machines and leave (TBL-45 to TBL-48 and TBL-51), inside one transaction.</summary>
 public interface IAttendanceSetup
@@ -83,4 +93,31 @@ public interface IAttendanceSetup
 
     /// <summary>A leave that is not cancelled and covers a day between the two.</summary>
     LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to);
+
+    /// <summary>The days saved between two days, both included (TBL-50).</summary>
+    IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to);
+
+    /// <summary>The punches of matched Machine User IDs between two days, both included. Punches that are not matched are not given.</summary>
+    IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to);
+
+    /// <summary>The days a holiday for staff covers, between two days, both included.</summary>
+    IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to);
+
+    /// <summary>Saves a worked-out day. A new day is added. A day that is there is replaced, but never one that is final or marked by hand.</summary>
+    void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at);
+
+    /// <summary>Makes a day final with this status and source, which are written into the row. Only a day without a review reason can be.</summary>
+    void FinaliseStaffDay(long id, DayStatus status, DaySource source, long by, DateTimeOffset at);
+
+    /// <summary>
+    /// The days when a staff member was not at the school, from the history of leaving and coming back (DEC-112): each from the day
+    /// after they left to the day before they came back, or to the end of time if they have not come back.
+    /// </summary>
+    IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId);
+
+    /// <summary>Removes the worked-out days after a day, except final days and days marked by hand. Used when someone is marked as left.</summary>
+    void RemoveOpenStaffDays(long staffId, DateOnly after);
+
+    /// <summary>Removes the worked-out row of one day, unless it is final or marked by hand.</summary>
+    void RemoveOpenStaffDay(long staffId, DateOnly day);
 }

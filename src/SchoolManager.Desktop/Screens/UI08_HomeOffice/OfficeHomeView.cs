@@ -1,4 +1,5 @@
 using System.Windows.Controls;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
 using SchoolManager.Desktop.Common;
@@ -12,15 +13,20 @@ namespace SchoolManager.Desktop.Screens.UI08_HomeOffice;
 /// </summary>
 public sealed class OfficeHomeView : HomeView
 {
+    public const string NoAbsent = "Nobody is marked absent today.";
+    public const string AbsentUnread = "Today's absent students could not be read.";
     public const string NoAdmissions = "No students have been admitted yet.";
 
     private readonly Func<Task<Result<IReadOnlyList<StudentMove>>>>? _read;
+    private readonly Func<Task<Result<IReadOnlyList<AbsentStudent>>>>? _absent;
 
     /// <param name="read">Null for a receptionist, who admits nobody.</param>
-    public OfficeHomeView(string name, IClock clock, Func<Task<Result<IReadOnlyList<StudentMove>>>>? read)
+    public OfficeHomeView(string name, IClock clock, Func<Task<Result<IReadOnlyList<StudentMove>>>>? read,
+        Func<Task<Result<IReadOnlyList<AbsentStudent>>>>? absent = null)
         : base(name, clock)
     {
         _read = read;
+        _absent = absent;
 
         if (read is null)
         {
@@ -35,6 +41,30 @@ public sealed class OfficeHomeView : HomeView
     protected override async Task<string?> ShowNumbersAsync(Panel into)
     {
         ArgumentNullException.ThrowIfNull(into);
+
+        string? unread = null;
+
+        if (_absent is not null)
+        {
+            var absent = await _absent();
+
+            if (!absent.IsSuccess)
+            {
+                unread = AbsentUnread;
+                into.Children.Add(FormParts.Card("Absent today", FormParts.Text(unread)));
+            }
+            else
+            {
+                var absentList = absent.Value.Count == 0
+                    ? (System.Windows.UIElement)FormParts.Text(NoAbsent)
+                    : Wrapping(
+                        Table(
+                            ["Student", "Class", "Parent", "Phone"],
+                            absent.Value.Select(row => (IReadOnlyList<string>)[row.Name, row.ClassName, row.Parent ?? string.Empty, row.Phone ?? string.Empty])),
+                        0, 2);
+                into.Children.Add(FormParts.Card("Absent today", absentList));
+            }
+        }
 
         if (_read is null)
         {

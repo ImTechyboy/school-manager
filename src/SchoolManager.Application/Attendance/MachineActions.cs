@@ -185,6 +185,13 @@ public sealed class MatchMachineUserAction(IUnitOfWorkFactory data, IClock clock
                     machineUserId = number,
                     staff = AttendanceRules.StaffText(staff),
                 }));
+
+            // The punches of this ID were waiting for a name. Those days are worked out again.
+            if (unit.Attendance.StaffPunches(DateOnly.MinValue, DateOnly.MaxValue).Where(punch => punch.StaffId == staffId).Select(punch => punch.Day).ToList() is { Count: > 0 } days)
+            {
+                WorkOutDaysAction.Refresh(unit, user, clock, days.Min(), clock.Today, new HashSet<long> { staffId });
+            }
+
             unit.Commit();
             return Result.Success(id);
         }));
@@ -192,7 +199,7 @@ public sealed class MatchMachineUserAction(IUnitOfWorkFactory data, IClock clock
 }
 
 /// <summary>Takes a match away. The punches already kept stay in <c>raw_punches</c> (RULE-33).</summary>
-public sealed class UnmatchMachineUserAction(IUnitOfWorkFactory data) : IAction
+public sealed class UnmatchMachineUserAction(IUnitOfWorkFactory data, IClock clock) : IAction
 {
     public static Permission Permission => new(Area.MachinesAndShifts, Verb.Edit);
 
@@ -210,7 +217,17 @@ public sealed class UnmatchMachineUserAction(IUnitOfWorkFactory data) : IAction
                     return AttendanceRules.Rule<bool>(AttendanceRules.NotFound);
                 }
 
+                // The days of this person's punches were worked out with this match. Without it they are worked out again, so that
+                // nobody keeps the attendance of somebody else.
+                var days = unit.Attendance.StaffPunches(DateOnly.MinValue, DateOnly.MaxValue)
+                    .Where(punch => punch.StaffId == found.StaffId).Select(punch => punch.Day).ToList();
                 unit.Attendance.RemoveMachineUser(id);
+
+                if (days.Count > 0)
+                {
+                    WorkOutDaysAction.Refresh(unit, user, clock, days.Min(), clock.Today, new HashSet<long> { found.StaffId });
+                }
+
                 unit.History.Add(user, new HistoryEntry(
                     "REMOVE", "machine_user", id,
                     OldValues: new
