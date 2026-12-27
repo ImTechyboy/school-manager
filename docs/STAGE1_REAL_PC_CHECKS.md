@@ -1,6 +1,6 @@
 # Stage 1 gate: real-PC checks for Waver (TASK-051)
 
-Build for all Stage 1 checks: the candidate of DEC-113 (main 2012b7e, CI run 51999946778, artifacts `setup-file` and `test-school`, kept until 2 Jan 2027). No Stage 1 bug has been fixed since, so there is no newer candidate. The open small P3 bugs (DEC-108) do not change these checks. If a Stage 1 bug is fixed later, a new candidate is recorded and only the affected check is repeated.
+Build for all Stage 1 checks: the candidate of DEC-113 (main 2012b7e, CI run 51999946778, artifacts `setup-file` and `test-school`, kept until 2 Jan 2027; for the large set use the newer `test-school` of run 52082986738, see TEST-203). No Stage 1 bug has been fixed since, so there is no newer candidate. The open small P3 bugs (DEC-108) do not change these checks. If a Stage 1 bug is fixed later, a new candidate is recorded and only the affected check is repeated.
 
 Already passed, leave out: TEST-130, 131, 197 (Windows 11 on 26 Dec, Issue 76; Windows 10 on 27 Dec), and TEST-192 and TEST-216 on Windows 10 (DEC-116). TEST-125 passed on Windows 10 with a stick pulled during the copy (see below).
 
@@ -121,7 +121,7 @@ Then the real check (pull it out):
 **What it checks:** a backup made on one PC opens on another PC with the Recovery Key.
 
 On the Windows 11 PC (with the small TestSchool school, which has no school year and so no students can be added): put a marker in place of the student: **Settings, School**, set the **Address** to `Windows Eleven Test`, Save (enter the test key first, see TEST-232). Write down the printed **Recovery Key** from TestSchool.exe. The marker is a field of the school's own data, so after the restore it must show in Settings, School on the Windows 10 PC, together with the Windows 11 logins.
-2. Go to **Backup**, plug in the stick, **Copy to USB**, wait for "The backup was copied to ...", then eject the stick in Windows.
+1. Go to **Backup**, plug in the stick, **Copy to USB**, wait for "The backup was copied to ...", then eject the stick in Windows.
 
 On the Windows 10 PC:
 3. Plug the stick in. Log in as the principal. Go to **Backup** and click **Restore** (the principal only).
@@ -133,7 +133,7 @@ On the Windows 10 PC:
 9. **Also try the wrong key:** repeat steps 3 to 5 with a wrong key. **Expect:** a plain message such as "That password or Recovery Key..." and nothing changes.
 
 **Pass:** the restore works with the Recovery Key, the marker from the other PC is there, and a wrong key changes nothing.
-**Report:** a photo of the check page (step 6) and of the student list.
+**Report:** a photo of the check page (step 6) and of Settings, School with the Address.
 **Caution:** this replaces the data on the Windows 10 PC. It is saved first as a PRE_RESTORE backup. If you want to get the earlier test school back, restore that PRE_RESTORE file with the Windows 10 backup password.
 
 ---
@@ -149,7 +149,7 @@ On the Windows 10 PC:
 ## TEST-203: speed and memory with the large set (Windows 11 PC)
 **Checks:** the app starts in 5 seconds or less and does not grow past 350 MB, with a school of thousands of students.
 1. The PC must have School Manager installed and **no school data** (see the order above).
-2. Download `TestSchool.exe` (artifact `test-school`) and double-click it. It asks: type **L** and press Enter for the large set. **It takes 15 minutes or more. Do not close it.** At the end it prints the logins and the codes. Write down the principal's username and password and the PIN. Press Enter to close.
+2. Download `TestSchool.exe` from the artifact `test-school` of **run 52082986738** (commit 631b60e: the Stage 1 candidate plus the fix that lets the large set finish its setup, QA-checked in PR 118; artifact kept until 3 Jan 2027). **Do not use the `test-school` file of run 51999946778 for the large set:** after the principal's login it opens the Setup wizard. Then double-click it. It asks: type **L** and press Enter for the large set. **It takes 15 minutes or more. Do not close it.** At the end it prints the logins and the codes. Write down the principal's username and password and the PIN. Press Enter to close.
 3. Close School Manager if it is open. Have a phone stopwatch ready.
 3b. **The large set has no licence key either** (RULE-16), so "collect one fee" in step 5 would say "This needs a valid licence key." First, as the principal: Settings, Licence, School name `School Manager Test School`, the test licence key from DEC-89, Save. Do this before step 4.
 4. **Start time, 5 times:** start the stopwatch the moment you double-click the School Manager shortcut, and stop it when the **login card** (Username, Password) is on screen. Write the time. Log in, close the app, and repeat. You need 5 times. **Pass:** the slowest is **5.0 seconds or less.**
@@ -172,3 +172,41 @@ On the Windows 10 PC:
 2. Say only: "Please collect this month's fee from the student named ____ ." (pick a student in the list), and start the 15 minute timer.
 3. Do not touch the keyboard or mouse. If they ask what to press, say "Please try, the screen tells you", and write down every question they asked.
 4. **Pass:** the fee is collected and a receipt is shown or printed within **15 minutes**, with no help. Report the time, the questions they asked, and where they got stuck.
+
+# Step by step: the Stage 0 test app (TEST-025, TEST-020, TEST-026, TEST-023)
+
+The Stage 0 test app is a small program with made-up data. You already have it in the folder `SchoolManagerStage0` (Windows 10 PC). Copy that whole folder to a USB stick and then to the Windows 11 PC (any folder, for example the Desktop). Nothing needs to be installed. Its rows are in a list; every row has a **Run** button (automatic rows) or Yes / No / Not tested buttons (rows you judge). Results are kept when you close the app. Do not type names in the notes.
+
+**Start it:** open the folder, double-click `SchoolManager.Stage0.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. On the Windows 11 PC the box **"This PC is the virtual machine"** at the top must be **not ticked**.
+
+## TEST-025: every check on the Windows 11 PC (do this first), with the HP LaserJet 1005
+**Needs:** the Windows 11 PC, the HP LaserJet 1005 connected and switched on, A4 paper in it, a ruler.
+1. First, Windows Settings, Bluetooth & devices, Printers & scanners, choose the HP LaserJet 1005, **Print a test page**. **Expect:** it prints. If not, stop and tell me.
+2. Start the Stage 0 app (see above). Choose the HP LaserJet 1005 in the **Printer** box at the top.
+3. **Speed first:** press **Run** on the last row, **Speed**. It fills a large made-up school and takes several minutes. Do not touch the PC. If you already pressed another row, close the app, open it again and run Speed first. Report the time and memory numbers it shows if it shows them.
+4. Then go down the list from the top, one row at a time. Wait until a row finishes before the next. **Automatic rows (Run):** "Starts and closes cleanly 20 times" (small windows open and close by themselves), "Locked database saves, reads and refuses a wrong key", "Locked database survives 50 sudden stops during a save" (a few minutes), "Windows protects the key and gives it back (DPAPI)". **Expect:** each ends with a pass. Any fail: take a photo.
+5. "Recovery Key opens a copy on the other PC" and "Force-stop the virtual machine 3 times" are NOT done now (see TEST-026 and TEST-023). Leave them.
+6. **Looks rows** (each: do what the row says, then press Yes, No or Not tested): "Collect Fee sample, Light" and "Dark" (open the sample; press Dark at the top), "at 100%" and "at 125%" (Windows Settings, System, Display, Scale; **close the app and open it again after changing the scale**; end at 125% or the PC's normal setting afterwards), "High Contrast" (press Left Alt + Left Shift + Print Screen, look at the sample, press the same keys to switch it off), "Tab order" (press Tab again and again: Student, Amount received, Fill, Paid by, Reference, Also pay January, Change split, Save and print), "Minimise, maximise and close", and "Maximise on the second screen" (only if a second screen is connected, otherwise Not tested).
+7. **Print rows:** "Hindi A4 receipt on the HP LaserJet 1005": press **Print**. **Pass:** the page is complete, at true size, with correct Hindi (no boxes or broken letters). "A4 receipt saved as a PDF": press **Save PDF**, open the file in **two** programs (for example Edge and Chrome). **Pass:** the Hindi looks the same and right in both.
+8. **"80mm sample at true size on A4"** is TEST-020, below.
+9. At the end press **Show report**. It opens a folder with `stage0-report-windows-11.txt`. Do not post the file here if it holds anything personal (it holds only the Windows version, memory, processor, screen scaling, printer driver name and results). Tell me which rows were No or failed.
+**Pass for TEST-025:** every row passes, including the HP LaserJet 1005 rows. Report the speed figure.
+
+## TEST-020: the 80mm sample printed at true size on A4 (any PC with the printer, do it on the Windows 11 PC)
+1. In the Stage 0 app, row **80mm sample at true size on A4**, press **Print 80mm**. Choose the HP LaserJet 1005 and print on **A4 paper**. Print at **100% / "Actual size"**: if the print window offers "Fit to page" or "Shrink to fit", switch it off.
+2. Take a **ruler**. Measure the width of the printed receipt (the black and white strip) from its left edge to its right edge, in millimetres.
+3. **Pass:** the width is **72 mm** (a little less or more than 1 mm is fine), and the **small Hindi text can be read** without a magnifying glass. Press **Yes**. If not 72 mm or unreadable, press **No** and write the measured width in the note.
+4. Report: the width you measured, and a photo of the page with the ruler on it.
+
+## TEST-026: the Recovery Key test between two PCs (needs both PCs and one USB stick; do it after TEST-025)
+1. On the **first PC** (Windows 11), press **Save key test** (row "Recovery Key opens a copy on the other PC"), choose the **USB stick**. A **code** appears. **Write it on paper** (it is saved nowhere). Do not post the code anywhere.
+2. Take the stick to the **second PC** (Windows 10). Start the Stage 0 app there, type the code in the box, press **Open key test**, and choose the same USB stick.
+3. **Pass:** the result on the second PC says it opened. Report: the result text and a photo of the result without the code in it.
+
+## TEST-023: force-stopping three times during "Keep saving" (the virtual machine, or the Windows 10 PC)
+**This test is written for the virtual machine (UTM on the Mac).** If you have no virtual machine, you may use the real Windows 10 PC and a hard power-off (a stronger test), after backing up nothing is needed (all data is made up).
+1. In the Stage 0 app press **Keep saving**. Wait until the top of the window says "Receipt ... is saved". **Write down the last receipt number you see.**
+2. **Force-stop:** in UTM press Stop, then force stop. Or on the real PC hold the power button for 5 seconds until it is off. Do not shut Windows down in the normal way.
+3. Start the PC / virtual machine again and open the Stage 0 app. Type the number you wrote down into the box and press **Check after restart**. **ALWAYS press "Check after restart" BEFORE "Keep saving".** "Keep saving" stops at 200,000 receipts and the next press after that wipes the data.
+4. Only then press **Keep saving** again and repeat from step 1. Do it **3 times in all**.
+**Pass:** after each restart "Check after restart" says the data is good, with no half receipt, and the last receipt is at least the number you wrote down. Report the three numbers and the three results.

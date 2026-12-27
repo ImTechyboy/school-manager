@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-117
+**Last updated:** 27 December 2026, with DEC-118
 
 ## Confirmed answers: Batch 1
 
@@ -1256,9 +1256,18 @@ Reported by the Product Owner on 27 December 2026, with photos, on a real Window
 Reported by the Product Owner, with photos, on a Windows 10 22H2 PC and a Windows 11 PC, with the Stage 1 candidate of DEC-113. The steps are in `docs/STAGE1_REAL_PC_CHECKS.md`.
 
 - **TEST-125 passed on Windows 10.** A USB stick was pulled out during the copy. The message was "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.", no broken backup was listed, and a later copy worked. Two working files stayed on the stick (`.backup-<guid>.db` of about 1 MB, locked with the data key, and an empty `.backup-<guid>.tmp`). They are not backups: the list and Restore ignore them, and the first copy to that stick made more than 24 hours later removes them. **Accepted as designed (BUG-060). No Stage 1 fix and no new candidate build.**
-- **The small made-up school of `TestSchool.exe` has no licence key,** so every save is refused until the tester enters the test key (RULE-16). It is accepted as it is. The large set has no licence key either, so TEST-203 and TEST-134 also say to enter the test key first. Neither made-up school has a student, and the small one has no school year, classes or fees, so a fee is collected in Practice mode or in the large set, and a changed address in Settings, School is the marker in TEST-126. The real-PC steps say to enter the test key first.
+- **The small made-up school of `TestSchool.exe` has no licence key,** so every save is refused until the tester enters the test key (RULE-16). It is accepted as it is. The large set has no licence key either, so TEST-203 and TEST-134 also say to enter the test key first. The small made-up school has no student, school year, classes or fees, and the large set has all of them, so a fee is collected in Practice mode or in the large set, and a changed address in Settings, School is the marker in TEST-126. The real-PC steps say to enter the test key first.
 - **The warning for a changed school name is on Settings, School,** and only when the school has a working key that the new name would break (RULE-16). The Licence page enters a name and key together and does not warn. TEST-214 is done on the School page.
 - **Corrections to the real-PC steps (QA's BUG-358, BUG-360, BUG-362):** a renamed backup folder is simply made again, so TEST-221 puts a file named `backups` in its place. The setup's last page has "Open School Manager now" ticked, which starts the app before `TestSchool.exe`. A renamed `SchoolManager` folder needs the setup run again, because only the setup gives every Windows user the right to change files there. The `.backup-` working files may stay on a pulled stick.
+
+### DEC-118: More real-PC results of 27 December, and the large set bug
+
+- **TEST-232 on the Windows 11 PC (small made-up school):** steps for the first login, the first login of `admin`, the lock after 1 minute with the PIN, the "Leave without saving?" warning, the missing start switches, forgot password with the reset code, and the second Windows user ("Unlock this PC") all worked. The log search found no printed password in the logs. The search for the reset code and for the PINs is **not finished** and stays open until the Product Owner reports it.
+- **TEST-214, name warning:** seen on Settings, School ("Change the school's name?", with the expected words). The part with the Product Owner's own school key is still to do and waits for the licence maker window (TASK-080).
+- **TEST-126, Windows 11 half:** the small school was copied to the USB stick with Copy to USB. The restore on the Windows 10 PC waits until TEST-221 is done there.
+- **TEST-203, start times:** the large set made by the first `TestSchool.exe` started in 3.44, 2.90, 2.41, 2.57 and 2.35 seconds to the login card (all under 5 seconds). After the principal's login it opened the Setup wizard instead of Home, because the tool saved step 3 of setup (Years) and never marked setup finished. **Fixed in PR 118** (tools only, QA PASS on faf4979). The large set for memory and "collect a fee" must be made again with a new file (run 52082986738, commit 631b60e, which is the Stage 1 candidate with only that fix; a build from `main` makes database version 2, which the installed Stage 1 candidate refuses, DEC-109). The five start times need not be repeated.
+- **TEST-023** is written for a virtual machine. The Product Owner has a real Windows 10 PC, so it may be done there with a 5-second power-button hold, which is a stronger test.
+- **Accepted, not fixed (P3):** the small made-up school has no licence key, school year, classes, fees or students (tester tool only).
 
 ## Fee rules requested in the Batch 2 review
 
