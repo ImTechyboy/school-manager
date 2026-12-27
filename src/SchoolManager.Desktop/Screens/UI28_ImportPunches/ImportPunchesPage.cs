@@ -204,20 +204,9 @@ public sealed class ImportPunchesPage : UserControl
 
         _choices = read.Value;
         _filling = true;
-        _machine.Items.Clear();
-
-        foreach (var machine in _choices.Machines)
-        {
-            _machine.Items.Add(machine.Name);
-        }
-
+        _machine.ItemsSource = _choices.Machines.Select(machine => machine.Name).ToList();
         _machine.SelectedIndex = _choices.Machines.Count > 0 ? 0 : -1;
-        _staff.Items.Clear();
-
-        foreach (var person in _choices.Staff)
-        {
-            _staff.Items.Add($"{person.FullName} ({person.StaffNo})");
-        }
+        _staff.ItemsSource = _choices.Staff.Select(person => $"{person.FullName} ({person.StaffNo})").ToList();
 
         _filling = false;
         _problem.Text = _choices.Machines.Count == 0 ? "There is no machine that is switched on. Add one under Machines and shifts, then come back." : string.Empty;
@@ -267,21 +256,11 @@ public sealed class ImportPunchesPage : UserControl
     {
         _filling = true;
 
-        foreach (var box in new[] { _id, _day, _time, _direction })
-        {
-            box.Items.Clear();
-        }
-
-        foreach (var heading in table.Headings.Where(heading => !table.NotRead.Contains(heading)))
-        {
-            _id.Items.Add(heading);
-            _day.Items.Add(heading);
-            _time.Items.Add(heading);
-            _direction.Items.Add(heading);
-        }
-
-        _time.Items.Insert(0, BothInOne);
-        _direction.Items.Insert(0, NoColumn);
+        var headings = table.Headings.Where(heading => !table.NotRead.Contains(heading)).ToList();
+        _id.ItemsSource = headings.ToList();
+        _day.ItemsSource = headings.ToList();
+        _time.ItemsSource = headings.Prepend(BothInOne).ToList();
+        _direction.ItemsSource = headings.Prepend(NoColumn).ToList();
 
         var saved = MachineId is { } id && _choices!.Maps.TryGetValue(id, out var map) && map.HasHeadings == table.HasHeadings
             && new[] { map.IdColumn, map.DayColumn }.All(table.Headings.Contains) ? map : null;
