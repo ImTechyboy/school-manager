@@ -378,6 +378,16 @@ internal static class MachinesCheck
 
         public bool PayrollIsFinal(DateOnly day) => false;
 
+        public string? ColumnMapJson(long machineId) => null;
+
+        public void SaveColumnMap(long machineId, string json, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+        public IReadOnlySet<(string MachineUserId, DateTime At)> StoredPunches(long machineId, DateTime from, DateTime to) => new HashSet<(string, DateTime)>();
+
+        public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+        public bool WasImported(string sha256) => false;
+
         private static ShiftRow Shift(long id, string name) => new(
             id, new ShiftDetails(name, new TimeOnly(8, 0), new TimeOnly(14, 0), 10, 240, 2, [7]), true, false, 1);
     }
