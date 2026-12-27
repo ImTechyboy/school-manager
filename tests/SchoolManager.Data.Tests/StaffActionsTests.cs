@@ -242,8 +242,8 @@ public sealed class StaffActionsTests : IDisposable
         var left = await Leave("principal", id, switchOff: true);
         var unlinked = await new LinkStaffLoginAction(_school.Data, _school.Clock).RunAsync(principal, id, null);
 
-        Assert.Equal(UserRules.LastPrincipal, left.Error!.Message);
-        Assert.Equal(UserRules.LastPrincipal, unlinked.Error!.Message);
+        Assert.Equal(StaffRules.OnlyPrincipalLeft, left.Error!.Message);
+        Assert.Equal(StaffRules.LastPrincipalLinked, unlinked.Error!.Message);
         Assert.Null(Row(id).LeftOn);
         Assert.Equal(principal.Id, Row(id).UserId);
     }
@@ -257,8 +257,40 @@ public sealed class StaffActionsTests : IDisposable
 
         var refused = await Leave("principal", id, switchOff: true);
 
-        Assert.Equal(UserRules.LastPrincipal, refused.Error!.Message);
+        Assert.Equal(StaffRules.OnlyPrincipalLeft, refused.Error!.Message);
         Assert.Null(Row(id).LeftOn);
+    }
+
+    // BUG-273, TEST-135: the only principal is never marked as left, whoever does it and whatever is done
+    // with the login. With two active principals, one of them can still be marked as left.
+    [Theory]
+    [InlineData("principal", true)]
+    [InlineData("principal", false)]
+    [InlineData("admin", true)]
+    [InlineData("admin", false)]
+    public async Task The_only_principal_cannot_be_marked_as_left_with_or_without_the_login_switched_off(string by, bool switchOff)
+    {
+        var id = await Added();
+        var principal = Who("principal");
+        _school.Execute($"UPDATE app_user SET staff_id = {id} WHERE id = {principal.Id};");
+
+        var refused = await Leave(by, id, switchOff);
+
+        Assert.False(refused.IsSuccess);
+        Assert.Null(Row(id).LeftOn);
+        Assert.Equal(principal.Id, Row(id).UserId);
+    }
+
+    [Fact]
+    public async Task With_two_active_principals_one_of_them_can_be_marked_as_left()
+    {
+        var id = await Added();
+        await LoginFor(id, Role.Principal, "heads");
+
+        var left = await Leave("principal", id, switchOff: false);
+
+        Assert.True(left.IsSuccess, left.Error?.Message);
+        Assert.NotNull(Row(id).LeftOn);
     }
 
     [Fact]
@@ -346,7 +378,7 @@ public sealed class StaffActionsTests : IDisposable
         var admin = Who("admin");
         var refused = await Add.RunAsync(admin, Details("Another"), null, new LoginSet(Who("principal").Id));
 
-        Assert.Equal("You are not allowed to do this.", refused.Error!.Message);
+        Assert.Equal(StaffRules.NotYourLogin, refused.Error!.Message);
         Assert.Equal(0, _school.Read<long>("SELECT count(*) FROM staff;"));
 
         var saved = await Add.RunAsync(admin, Details("Another"), null, new LoginSet(Who("accountant").Id));
