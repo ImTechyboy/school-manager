@@ -274,6 +274,10 @@ internal static class AttendanceCheck
             yield return "LongClass: the failure and its Reload button are out of sight";
         }
 
+        // The marks are dropped, so closing the window does not stop to ask.
+        page.AskToLeave = () => true;
+        ShellCheck.Click(Named<Button>(page, "ReloadAttendance"));
+        SettingsCheck.Until(() => !page.HasUnsavedWork);
         window.Close();
     }
 
