@@ -360,10 +360,13 @@ internal static partial class StudentsCheck
             yield return "The test page does not print on the chosen letterhead with its spaces";
         }
 
+        // Wait for the page to finish saving (its message), not only for the store: leaving the tab while the page still thinks
+        // the look is unsaved would ask a question that nobody answers.
         ShellCheck.Click(Named<Button>(page, "SaveLook"));
-        Until(() => paper.SavedLook.Design == CertificateDesign.Letterhead);
+        Until(() => Says(page, "The look was saved") && paper.SavedLook.Design == CertificateDesign.Letterhead);
+        Settle(window);
 
-        if (paper.SavedLook.TopMm != 30 || paper.SavedLook.LetterheadId is null)
+        if (paper.SavedLook.TopMm != 30 || paper.SavedLook.LetterheadId is null || UnsavedWork.In(page))
         {
             yield return "Save does not keep the letterhead and its spaces";
         }
