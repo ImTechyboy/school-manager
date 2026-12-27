@@ -2,6 +2,7 @@ using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Students;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -39,7 +40,7 @@ public sealed class CertificateTests : FeeTests
         Assert.True(saved.IsSuccess, saved.Error?.Message);
         Assert.Equal("TC/0001", saved.Value.Print.Number);
         Assert.Equal((230000L, "Mohan", null), (saved.Value.Print.DuesPaise, saved.Value.Print.Student.Father, saved.Value.Print.Student.Mother));
-        Assert.Equal(("LEFT", "2026-04-30", "Moved to Delhi"), (Status(student), Text($"SELECT left_on FROM student WHERE id = {student};"), Text($"SELECT left_reason FROM student WHERE id = {student};")));
+        Assert.Equal(("LEFT", "2026-04-10", "Moved to Delhi"), (Status(student), Text($"SELECT left_on FROM student WHERE id = {student};"), Text($"SELECT left_reason FROM student WHERE id = {student};")));
         Assert.Equal(1, Count($"certificate WHERE kind = 'TC' AND certificate_no = 'TC/0001' AND student_id = {student} AND issued_on = '2026-04-12' AND dues_paise = 230000 AND dues_allowed_by = 82 AND dues_reason = 'The family will pay in May' AND created_by = 82"));
         Assert.Equal(1, Count($"audit_log WHERE entity = 'certificate' AND entity_id = {saved.Value.Id} AND action = 'ADD' AND user_id = 82 AND reason = 'The family will pay in May'"));
         Assert.Equal(1, Count($"audit_log WHERE entity = 'student' AND entity_id = {student} AND action = 'LEFT'"));
@@ -59,6 +60,28 @@ public sealed class CertificateTests : FeeTests
         Assert.Equal("LEFT", Status(student));
     }
 
+    // BUG-319: the dues are counted after the leaving step, so a fee that stays owed although it fell due later is counted.
+    [Fact]
+    public async Task A_fee_that_a_correction_made_due_later_is_still_owed_by_a_student_who_leaves_or_has_left()
+    {
+        var student = await Student(("Tuition", 2000));
+        _pc.Execute($"UPDATE charge SET due_date = '2026-05-20' WHERE student_id = {student};");
+        On("2026-05-21");
+
+        var asClerk = await Issue(Clerk, Transfer(student, "Moved"));
+        Assert.Equal("Asha Rao owes ₹2,000. Only the principal can continue.", asClerk.Error!.Message);
+        Assert.Equal(("ACTIVE", 0), (Status(student), Count("certificate WHERE certificate_no <> 'B1'")));
+
+        var saved = await Issue(Head, Transfer(student, "Moved") with { DuesReason = "Will pay" });
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.Equal((200000L, 200000L), (saved.Value.Print.DuesPaise, Number($"SELECT dues_paise FROM certificate WHERE id = {saved.Value.Id};")));
+
+        // A student who has left already: the same sum, and the clerk is refused again.
+        Assert.True((await Cancel(Head, saved.Value.Id, "Redo")).IsSuccess);
+        Assert.Equal("Asha Rao owes ₹2,000. Only the principal can continue.", (await Issue(Clerk, Transfer(student, "Moved"))).Error!.Message);
+        Assert.Equal(1, Count("certificate WHERE certificate_no <> 'B1'"));
+    }
+
     [Fact]
     public async Task Only_one_transfer_certificate_is_live_and_a_cancelled_number_is_not_used_again()
     {
@@ -74,11 +97,11 @@ public sealed class CertificateTests : FeeTests
         Assert.Equal(CertificateRules.AlreadyCancelled, (await Cancel(Head, first.Id, "Again")).Error!.Message);
 
         // The student stays as left: cancelling a certificate does not take anybody back.
-        var second = await Issue(Clerk, Transfer(student, "Moved") with { LeftOn = Date("2026-05-01") });
+        var second = await Issue(Clerk, Transfer(student, "Moved") with { LeftOn = Date("2026-04-11") });
 
         Assert.True(second.IsSuccess, second.Error?.Message);
         Assert.Equal("TC/0002", second.Value.Print.Number);
-        Assert.Equal(new DateOnly(2026, 4, 30), second.Value.Print.LeftOn);
+        Assert.Equal(new DateOnly(2026, 4, 10), second.Value.Print.LeftOn);
         Assert.Equal(1, Count("certificate WHERE certificate_no = 'TC/0001' AND cancelled_at IS NOT NULL AND cancelled_by = 82 AND cancel_reason = 'Wrong date'"));
         Assert.Equal(1, Count("audit_log WHERE entity = 'certificate' AND action = 'CANCEL' AND user_id = 82 AND reason = 'Wrong date'"));
         Assert.Equal(["TC/0002", "TC/0001"], (await List(student)).Select(row => row.Print.Number));
@@ -141,15 +164,19 @@ public sealed class CertificateTests : FeeTests
         Assert.Equal("You are not allowed to do this.", (await Issue(teacher, Transfer(student, "Moved"))).Error!.Message);
         Assert.Equal("You are not allowed to do this.", (await new ReadCertificatesAction(_store).RunAsync(teacher)).Error!.Message);
         Assert.Equal(ConcurrentChange.Message, (await Issue(Clerk, Transfer(student, "Moved") with { RowVersion = version + 7 })).Error!.Message);
+        Assert.Equal(MarkLeftAction.Future, (await Issue(Clerk, Transfer(student, "Moved") with { LeftOn = Date("2026-04-13") })).Error!.Message);
+        Assert.Equal(CertificateRules.ReasonTooLong, (await Issue(Clerk, Transfer(student, new string('x', 201)))).Error!.Message);
+        Assert.Equal(CertificateRules.ConductTooLong, (await Issue(Clerk, Transfer(student, "Moved") with { Conduct = new string('x', 201) })).Error!.Message);
         Assert.Equal(0, Count("certificate WHERE certificate_no <> 'B1'"));
+        Assert.True((await Issue(Clerk, Transfer(student, "Moved") with { LeftOn = Date("2026-04-12") })).IsSuccess);
     }
 
     private static IssueCertificate Transfer(long student, string reason) =>
-        new(student, 0, CertificateKind.Transfer, Date("2026-04-30"), reason, "Good");
+        new(student, 0, CertificateKind.Transfer, Date("2026-04-10"), reason, "Good");
 
     // The page reads the student first, so the version is always the current one.
     private Task<Result<SavedCertificate>> Issue(CurrentUser user, IssueCertificate request) =>
-        new IssueCertificateAction(_store).RunAsync(
+        new IssueCertificateAction(_store, _clock).RunAsync(
             user, request with { RowVersion = request.RowVersion == 0 ? _store.ReadStudent(request.StudentId, user).Value.RowVersion : request.RowVersion });
 
     private Task<Result<bool>> Cancel(CurrentUser user, long id, string reason) =>

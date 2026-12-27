@@ -76,16 +76,16 @@ public sealed class CertificateA4 : IDocument
                 sheet.Item().PaddingTop(2, Unit.Millimetre).AlignCenter().Text(PrintTheme.Practice).FontSize(12).Bold();
             }
 
-            sheet.Item().PaddingTop(8, Unit.Millimetre).Element(Body);
-            sheet.Item().PaddingTop(8, Unit.Millimetre).Row(row =>
+            sheet.Item().PaddingTop(5, Unit.Millimetre).Element(Body);
+            sheet.Item().PaddingTop(5, Unit.Millimetre).Row(row =>
             {
                 // A marked place for the school's seal, and room above the title for the signature.
-                row.ConstantItem(28, Unit.Millimetre).Height(28, Unit.Millimetre).Border(0.5f).BorderColor(PrintTheme.Ink)
+                row.ConstantItem(24, Unit.Millimetre).Height(24, Unit.Millimetre).Border(0.5f).BorderColor(PrintTheme.Ink)
                     .AlignCenter().AlignMiddle().Text("Seal");
                 row.RelativeItem();
                 row.ConstantItem(70, Unit.Millimetre).AlignBottom().Column(sign =>
                 {
-                    sign.Item().Height(20, Unit.Millimetre);
+                    sign.Item().Height(14, Unit.Millimetre);
                     sign.Item().LineHorizontal(0.5f).LineColor(PrintTheme.Ink);
                     sign.Item().AlignCenter().Text(_saved.School.SignatureLabel);
                 });
@@ -134,7 +134,7 @@ public sealed class CertificateA4 : IDocument
                         ("Reason for leaving", _saved.Reason ?? "-"),
                         ("Conduct", _saved.Conduct ?? "-"))));
                     // Nothing in the data says this yet (TASK-064), so the school fills it in by hand.
-                    column.Item().PaddingTop(8, Unit.Millimetre).Text("Qualified for promotion to class: ____________________");
+                    column.Item().PaddingTop(5, Unit.Millimetre).Text("Qualified for promotion to class: ____________________");
                     break;
 
                 case CertificateKind.Bonafide:
@@ -159,8 +159,11 @@ public sealed class CertificateA4 : IDocument
                         text.Span("This is to certify that ");
                         text.Span(Name(student)).Bold();
                         text.Span($"{OfParent(student)}, admission no. {student.AdmissionNo}, born on {IndianFormat.Date(student.DateOfBirth)}, "
-                            + $"studied in this school from {IndianFormat.Date(student.AdmittedOn)}"
-                            + (student.Class is null ? "." : $" and was last in {student.Class}."));
+                            + (_saved.Active
+                                ? $"has studied in this school since {IndianFormat.Date(student.AdmittedOn)}"
+                                    + (student.Class is null ? "." : $" and is in {student.Class}.")
+                                : $"studied in this school from {IndianFormat.Date(student.AdmittedOn)}"
+                                    + (student.Class is null ? "." : $" and was last in {student.Class}.")));
                     });
                     column.Item().PaddingTop(4, Unit.Millimetre).Text($"The conduct and character of the student were {Plain(_saved.Conduct)}.");
                     break;
@@ -182,8 +185,8 @@ public sealed class CertificateA4 : IDocument
 
         foreach (var (label, value) in rows)
         {
-            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(1.6f, Unit.Millimetre).Text(label).FontSize(11).Bold();
-            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(1.6f, Unit.Millimetre).Text(value).FontSize(11);
+            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(1.1f, Unit.Millimetre).Text(label).FontSize(11).Bold();
+            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(1.1f, Unit.Millimetre).Text(value).FontSize(11);
         }
     });
 
@@ -193,7 +196,15 @@ public sealed class CertificateA4 : IDocument
 
     private string Name(CertificatePerson student) => Shown(student.NameHindi) is { } hindi ? $"{hindi} / {student.Name}" : student.Name;
 
-    private static string OfParent(CertificatePerson student) => student.Parent is null ? "" : $", child of {student.Parent}";
+    // The parents, never the guardian as a parent (BUG-323). With neither on record, the guardian looks after the child.
+    private static string OfParent(CertificatePerson student) =>
+        (student.Father, student.Mother) switch
+        {
+            ({ Length: > 0 } father, { Length: > 0 } mother) => $", child of {father} and {mother}",
+            ({ Length: > 0 } father, _) => $", child of {father}",
+            (_, { Length: > 0 } mother) => $", child of {mother}",
+            _ => student.Parent is null ? "" : $", under the care of {student.Parent}",
+        };
 
     private string? Shown(string? hindi) => _saved.Hindi && !string.IsNullOrWhiteSpace(hindi) ? hindi : null;
 

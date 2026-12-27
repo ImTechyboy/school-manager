@@ -33,7 +33,7 @@ public sealed partial class StudentRepository : ICertificateStore
 
             return Result.Success(new CertificateStudent(
                 studentId, row.Version, row.Name, row.AdmissionNo, row.Status == "ACTIVE",
-                Owed(unit, studentId, Date(clock.Today)), LiveTransfer(unit, studentId)));
+                OwedByToday(unit, studentId, Date(clock.Today)), LiveTransfer(unit, studentId)));
         });
     }
 
@@ -91,13 +91,9 @@ public sealed partial class StudentRepository : ICertificateStore
         // A student who has left already has a day. The Transfer Certificate keeps it.
         var leftOn = isTransfer ? (active ? request.LeftOn!.Value : Day(student.LeftOn!)) : (DateOnly?)null;
         var name = Query<string>(unit, "SELECT full_name FROM student WHERE id = @StudentId;", new { request.StudentId }).Single();
-        var dues = isTransfer ? Owed(unit, request.StudentId, Date(leftOn!.Value)) : 0;
 
-        if (isTransfer && CertificateRules.DuesRefusal(user, name, dues, request.DuesReason) is { } refusal)
-        {
-            return Refuse<SavedCertificate>(refusal);
-        }
-
+        // The student is marked as left first, and the dues are counted after that: what is still unpaid and not
+        // cancelled, whatever its date (DEC-68). A refusal commits nothing, so the student stays and no number is used.
         if (isTransfer && active)
         {
             var left = MoveIn(
@@ -111,6 +107,13 @@ public sealed partial class StudentRepository : ICertificateStore
             }
         }
 
+        var dues = isTransfer ? Owed(unit, request.StudentId) : 0;
+
+        if (isTransfer && CertificateRules.DuesRefusal(user, name, dues, request.DuesReason) is { } refusal)
+        {
+            return Refuse<SavedCertificate>(refusal);
+        }
+
         if (ReceiptRepository.School(unit) is not { } school)
         {
             return Refuse<SavedCertificate>("Finish the school's setup first.");
@@ -120,7 +123,7 @@ public sealed partial class StudentRepository : ICertificateStore
         var written = $"{Prefixes[(int)request.Kind]}/{number.Number.ToString($"D{number.MinDigits}", CultureInfo.InvariantCulture)}";
         var print = new CertificateSnapshot(
             written, request.Kind, clock.Today, school, Person(unit, request.StudentId), leftOn, request.Reason,
-            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi), dues);
+            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi), dues, active);
         var allowed = dues > 0;
         var id = Query<long>(
             unit,
@@ -210,11 +213,17 @@ public sealed partial class StudentRepository : ICertificateStore
         });
     }
 
-    // Fees due up to the day that are not paid yet.
-    private static long Owed(UnitOfWork unit, long studentId, string upTo) => Query<long>(
+    // Fees that are not paid yet and not cancelled, of any date.
+    private static long Owed(UnitOfWork unit, long studentId) => Query<long>(
         unit,
-        "SELECT ifnull(sum(net_paise - paid_paise), 0) FROM v_charge_balance WHERE student_id = @studentId AND due_date <= @upTo;",
-        new { studentId, upTo }).Single();
+        "SELECT ifnull(sum(net_paise - paid_paise), 0) FROM v_charge_balance WHERE student_id = @studentId;",
+        new { studentId }).Single();
+
+    // What the form tells before the save: fees due up to today. The save counts again after the leaving step.
+    private static long OwedByToday(UnitOfWork unit, long studentId, string today) => Query<long>(
+        unit,
+        "SELECT ifnull(sum(net_paise - paid_paise), 0) FROM v_charge_balance WHERE student_id = @studentId AND due_date <= @today;",
+        new { studentId, today }).Single();
 
     private static string? LiveTransfer(UnitOfWork unit, long studentId) => Query<string>(
         unit,
