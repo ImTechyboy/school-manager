@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-118
+**Last updated:** 27 December 2026, with DEC-119
 
 ## Confirmed answers: Batch 1
 
@@ -1268,6 +1268,14 @@ Reported by the Product Owner, with photos, on a Windows 10 22H2 PC and a Window
 - **TEST-203, start times:** the large set made by the first `TestSchool.exe` started in 3.44, 2.90, 2.41, 2.57 and 2.35 seconds to the login card (all under 5 seconds). After the principal's login it opened the Setup wizard instead of Home, because the tool saved step 3 of setup (Years) and never marked setup finished. **Fixed in PR 118** (tools only, QA PASS on faf4979). The large set for memory and "collect a fee" must be made again with a new file (run 52089863221 started by hand on the branch of PR 119, commit 631b60e, which is the Stage 1 candidate with only that fix; a build from `main` makes database version 2, which the installed Stage 1 candidate refuses, DEC-109). The five start times need not be repeated.
 - **TEST-023** is written for a virtual machine. The Product Owner has a real Windows 10 PC, so it may be done there with a 5-second power-button hold, which is a stronger test.
 - **Accepted, not fixed (P3):** the small made-up school has no licence key, school year, classes, fees or students (tester tool only).
+
+### DEC-119: Attendance rulings from QA's questions (TASK-054, TASK-057)
+
+Planner rulings of 27 December, from QA's note on PR 110 and Coder A's questions on PR 122.
+- **Past attendance edits (RULE-09):** every edit of a day that is already marked records the old value, the new value, the user and the time. A **reason** is asked for only after the 7 days a teacher may edit. The code and TEST-138 already do this, and the rule text now says so.
+- **Seconds (RULE-33):** the seconds of a machine punch are cut off before any rule, so 08:20:30 counts as 08:20. Late, double tap and half-day limits all use whole minutes.
+- **Staff with no shift (RULE-33):** no automatic row for a day without a punch, leave or hand mark, and none before the first shift or before the joining date. A day with punches but no shift is ABSENT with the review reason "No shift", and it cannot be finalised until the office gives a shift.
+- **Licence maker window (TASK-080):** PR 117 is merged. CI keeps it as the artifact `licence-maker` (LicenceMakerWindow.exe, 7 days). TEST-214 uses it. Choosing the same key file again does not clear a shown key (BUG-313, P3, accepted).
 
 ## Fee rules requested in the Batch 2 review
 
