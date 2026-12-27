@@ -104,7 +104,8 @@ public static class PunchDay
         }
 
         // 4. Punches.
-        var kept = WithoutDoubleTaps(day.Punches, shift.DoubleTapMinutes);
+        // The machine gives seconds. Every rule uses the minute, so 08:20:30 is 08:20 (DEC-119).
+        var kept = WithoutDoubleTaps(day.Punches.Select(punch => new TimeOnly(punch.Hour, punch.Minute)), shift.DoubleTapMinutes);
         var (first, last) = (kept[0], kept[^1]);
 
         if (kept.Count == 1)

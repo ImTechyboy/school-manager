@@ -151,6 +151,15 @@ public sealed class SaveShiftAction(IUnitOfWorkFactory data, IClock clock) : IAc
                 old is null ? "ADD" : "EDIT", "shift_group", saved,
                 OldValues: old is null ? null : Changed(Describe(old.Details), Describe(clean)),
                 NewValues: old is null ? Describe(clean) : Changed(Describe(clean), Describe(old.Details))));
+
+            // The hours change the days of everyone on this shift that are not final yet (DEC-112).
+            var onIt = unit.Attendance.StaffShifts().Where(row => row.ShiftId == saved).ToList();
+
+            if (onIt.Count > 0)
+            {
+                WorkOutDaysAction.Refresh(unit, user, clock, onIt.Min(row => row.FromDate), clock.Today, onIt.Select(row => row.StaffId).ToHashSet());
+            }
+
             unit.Commit();
             return Result.Success(saved);
         }));
@@ -278,6 +287,7 @@ public sealed class AssignShiftAction(IUnitOfWorkFactory data, IClock clock) : I
                 "SHIFT", "staff", staffId,
                 OldValues: new { shift = before?.Name },
                 NewValues: new { staff = AttendanceRules.StaffText(staff), shift = shift.Name, from = AttendanceRules.Text(day) }));
+            WorkOutDaysAction.Refresh(unit, user, clock, day, clock.Today, new HashSet<long> { staffId });
             unit.Commit();
             return Result.Success(true);
         }));

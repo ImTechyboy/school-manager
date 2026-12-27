@@ -456,7 +456,7 @@ public sealed class MachinesTab : SetupTab
     {
         if (_users.SelectedItem is MachineUserLine line)
         {
-            await Finished(await new UnmatchMachineUserAction(Work).RunAsync(User, line.Row.Id), "The match was removed.");
+            await Finished(await new UnmatchMachineUserAction(Work, Clock).RunAsync(User, line.Row.Id), "The match was removed.");
             return;
         }
 

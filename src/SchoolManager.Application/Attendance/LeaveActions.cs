@@ -94,6 +94,7 @@ public sealed class AddLeaveAction(IUnitOfWorkFactory data, IClock clock) : IAct
             unit.History.Add(user, new HistoryEntry(
                 "ADD", "staff_leave", id, Reason: why.Length == 0 ? null : why,
                 NewValues: new { staff = AttendanceRules.StaffText(staff), from = AttendanceRules.Text(first), to = AttendanceRules.Text(last), paid }));
+            WorkOutDaysAction.Refresh(unit, user, clock, first, last, new HashSet<long> { staffId });
             unit.Commit();
             return Result.Success(id);
         }));
@@ -139,6 +140,7 @@ public sealed class CancelLeaveAction(IUnitOfWorkFactory data, IClock clock) : I
                         to = AttendanceRules.Text(leave.To),
                         paid = leave.IsPaid,
                     }));
+                WorkOutDaysAction.Refresh(unit, user, clock, leave.From, leave.To, new HashSet<long> { staffId });
                 unit.Commit();
                 return Result.Success(true);
             }));
