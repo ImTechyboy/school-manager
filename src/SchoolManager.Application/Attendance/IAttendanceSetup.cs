@@ -106,6 +106,6 @@ public interface IAttendanceSetup
     /// <summary>Saves a worked-out day. A new day is added. A day that is there is replaced, but never one that is final or marked by hand.</summary>
     void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at);
 
-    /// <summary>Makes a day final. Only a day without a review reason can be.</summary>
-    void FinaliseStaffDay(long id, long by, DateTimeOffset at);
+    /// <summary>Makes a day final with this status and source, which are written into the row. Only a day without a review reason can be.</summary>
+    void FinaliseStaffDay(long id, DayStatus status, DaySource source, long by, DateTimeOffset at);
 }

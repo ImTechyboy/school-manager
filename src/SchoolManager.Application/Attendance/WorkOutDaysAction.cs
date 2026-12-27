@@ -145,6 +145,25 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
         return new DaysWorkedOut(saved, review, kept);
     }
 
+    /// <summary>
+    /// What a day that is marked by hand shows now: a holiday, a weekly day off or approved leave comes before the hand mark
+    /// (RULE-33). Used when the day is made final, so that the stored row says what the day is (DEC-115).
+    /// </summary>
+    internal static DayResult Effective(IUnitOfWork unit, long staffId, DateOnly day, DayStatus byHand)
+    {
+        var shift = unit.Attendance.ShiftOn(staffId, day);
+        var leave = unit.Attendance.Leaves(staffId).FirstOrDefault(one => !one.IsCancelled && one.From <= day && one.To >= day);
+
+        return PunchDay.WorkOut(new DayFacts(
+            day,
+            shift is null ? unit.Settings.Get(Settings.WeeklyOffDays).ToHashSet() : shift.Details.WeeklyOffDays.ToHashSet(),
+            unit.Attendance.StaffHolidays(day, day).Contains(day),
+            leave is null ? LeaveOnDay.None : leave.IsPaid ? LeaveOnDay.Paid : LeaveOnDay.Unpaid,
+            byHand,
+            null,
+            []));
+    }
+
     private static bool Same(StaffDayRow old, StaffDayRow row) =>
         (old.Status, old.FirstIn, old.LastOut, old.WorkedMinutes, old.Source, old.ReviewReason)
         == (row.Status, row.FirstIn, row.LastOut, row.WorkedMinutes, row.Source, row.ReviewReason);

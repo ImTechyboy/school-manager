@@ -255,9 +255,12 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
             reason = day.ReviewReason, at = Text(at), by,
         });
 
-    public void FinaliseStaffDay(long id, long by, DateTimeOffset at) => Run(
-        "UPDATE daily_staff_attendance SET is_final = 1, updated_at = @at, updated_by = @by, row_version = row_version + 1 WHERE id = @id AND review_reason IS NULL;",
-        new { id, by, at = Text(at) });
+    public void FinaliseStaffDay(long id, DayStatus status, DaySource source, long by, DateTimeOffset at) => Run(
+        """
+        UPDATE daily_staff_attendance SET is_final = 1, status = @status, source = @source, updated_at = @at, updated_by = @by, row_version = row_version + 1
+        WHERE id = @id AND review_reason IS NULL;
+        """,
+        new { id, status = Names[status], source = source.ToString().ToUpperInvariant(), by, at = Text(at) });
 
     private static readonly Dictionary<DayStatus, string> Names = new()
     {

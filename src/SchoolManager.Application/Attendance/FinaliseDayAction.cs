@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Attendance;
 
 namespace SchoolManager.Application.Attendance;
 
@@ -48,7 +49,10 @@ public sealed class FinaliseDayAction(IUnitOfWorkFactory data, IClock clock) : I
                 return AttendanceRules.Rule<bool>(NeedsReview);
             }
 
-            unit.Attendance.FinaliseStaffDay(row.Id, user.Id, clock.UtcNow);
+
+            // A day marked by hand is made final as what it shows now. After that it is read as stored, and never worked out again (DEC-115).
+            var shown = row.Source == DaySource.Manual ? WorkOutDaysAction.Effective(unit, staffId, day, row.Status) : null;
+            unit.Attendance.FinaliseStaffDay(row.Id, shown?.Status ?? row.Status, shown?.Source ?? row.Source, user.Id, clock.UtcNow);
             unit.History.Add(user, new HistoryEntry(
                 "FINALISE", "staff_attendance", row.Id,
                 NewValues: new { staff = unit.Staff.Get(staffId) is { } who ? AttendanceRules.StaffText(who) : staffId.ToString(System.Globalization.CultureInfo.InvariantCulture), day = AttendanceRules.Text(day) }));

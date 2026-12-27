@@ -240,4 +240,34 @@ public sealed class StaffDaysTests : IDisposable
 
         Assert.Equal((DayStatus.Present, 360), (Day(Monday.AddDays(1)).Status, Day(Monday.AddDays(1)).WorkedMinutes));
     }
+
+    // TEST-146, DEC-115: a final day is read as stored. Finalised as the hand mark, a later holiday does not change it. Finalised
+    // under a holiday, it is stored as HOLIDAY, and removing the holiday does not change it.
+    [Fact]
+    public async Task A_final_hand_marked_day_is_stored_as_it_showed_and_is_never_worked_out_again()
+    {
+        var principal = Who("principal");
+        var finalise = new FinaliseDayAction(_school.Data, _school.Clock);
+        var holidays = new HolidayStore(_school.Database(), _school.Clock);
+        var first = Monday.AddDays(1);
+        var second = Monday.AddDays(2);
+        await WorkOut(Monday, Monday.AddDays(3));
+        _school.Execute($"UPDATE daily_staff_attendance SET status = 'ABSENT', source = 'MANUAL' WHERE attendance_date IN ('{first:yyyy-MM-dd}', '{second:yyyy-MM-dd}');");
+
+        // Final as the hand mark, and a holiday comes later.
+        Assert.True((await finalise.RunAsync(principal, _staff, first)).IsSuccess);
+        Assert.True((await new AddHolidayAction(holidays).RunAsync(principal, new NewHoliday("Fair", first, first, HolidayFor.Both), true)).IsSuccess);
+        Assert.Equal((DayStatus.Absent, DaySource.Manual, true), (Day(first).Status, Day(first).Source, Day(first).IsFinal));
+
+        // A holiday is there first, and the day is made final.
+        Assert.True((await new AddHolidayAction(holidays).RunAsync(principal, new NewHoliday("Rain", second, second, HolidayFor.Both), true)).IsSuccess);
+        Assert.Equal(DayStatus.Absent, Day(second).Status);
+        Assert.True((await finalise.RunAsync(principal, _staff, second)).IsSuccess);
+        Assert.Equal((DayStatus.Holiday, DaySource.Calendar, true), (Day(second).Status, Day(second).Source, Day(second).IsFinal));
+
+        var rain = _school.Read<long>("SELECT id FROM holiday WHERE name = 'Rain';");
+        var version = _school.Read<long>("SELECT row_version FROM holiday WHERE name = 'Rain';");
+        Assert.True((await new RemoveHolidayAction(holidays).RunAsync(principal, rain, version)).IsSuccess);
+        Assert.Equal((DayStatus.Holiday, true), (Day(second).Status, Day(second).IsFinal));
+    }
 }

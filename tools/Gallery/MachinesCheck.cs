@@ -372,7 +372,7 @@ internal static class MachinesCheck
 
         public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at) => throw new NotSupportedException();
 
-        public void FinaliseStaffDay(long id, long by, DateTimeOffset at) => throw new NotSupportedException();
+        public void FinaliseStaffDay(long id, SchoolManager.Domain.Attendance.DayStatus status, SchoolManager.Domain.Attendance.DaySource source, long by, DateTimeOffset at) => throw new NotSupportedException();
 
         private static ShiftRow Shift(long id, string name) => new(
             id, new ShiftDetails(name, new TimeOnly(8, 0), new TimeOnly(14, 0), 10, 240, 2, [7]), true, false, 1);
