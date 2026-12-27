@@ -34,3 +34,22 @@ public sealed class MessageBar : Control
         set => SetValue(KindProperty, value);
     }
 }
+
+/// <summary>Keeps a bar in view when it gets a message: a page can be longer than its window (BUG-276).</summary>
+public static class MessageBarView
+{
+    /// <summary>Scrolls the bar into view each time its text becomes a message.</summary>
+    public static MessageBar KeepInView(this MessageBar bar)
+    {
+        ArgumentNullException.ThrowIfNull(bar);
+        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(MessageBar.TextProperty, typeof(MessageBar))
+            .AddValueChanged(bar, (_, _) =>
+            {
+                if (bar.Text.Length > 0)
+                {
+                    bar.BringIntoView();
+                }
+            });
+        return bar;
+    }
+}

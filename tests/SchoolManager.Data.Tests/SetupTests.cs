@@ -17,6 +17,9 @@ namespace SchoolManager.Data.Tests;
 /// <summary>TEST-062 and the rules behind UI-03 (TASK-023). The key pair lives only in this test.</summary>
 public sealed class SetupTests : IDisposable
 {
+    // The upgrade scripts the program has now.
+    private static int Scripts => MigrationRunner.Embedded().Count;
+
     private const string School = "Test Public School";
     private const string Password = "principal password";
     private const string BackupPassword = "backup password";
@@ -365,12 +368,12 @@ public sealed class SetupTests : IDisposable
         Assert.Equal(copy, File.ReadAllBytes(DatabasePath));
         Assert.False(File.Exists(left));
         Assert.Equal(StartState.Ready, Restart());
-        Assert.Equal((1, true), (Read<int>(Version), Progress.HasPrincipal));
+        Assert.Equal((Scripts, true), (Read<int>(Version), Progress.HasPrincipal));
 
         // A power cut during the copying left half a file.
         File.WriteAllText(left, "half");
         (state, copy) = Update("CREATE TABLE extra (id INTEGER) STRICT;");
-        Assert.Equal((StartState.Ready, 2, true), (state, Read<int>(Version), Progress.HasPrincipal));
+        Assert.Equal((StartState.Ready, Scripts + 1, true), (state, Read<int>(Version), Progress.HasPrincipal));
         Assert.False(File.Exists(left));
         Assert.False(Directory.Exists(Backups) && Directory.EnumerateFiles(Backups).Any());
 
@@ -378,7 +381,7 @@ public sealed class SetupTests : IDisposable
         File.WriteAllBytes(left, copy);
         using var key = new KeyStore(KeysFolder, _protector).OpenForWindowsUser();
         using var connection = new DbConnectionFactory(left, key).Open();
-        Assert.Equal(1, connection.ExecuteScalar<int>(Version));
+        Assert.Equal(Scripts, connection.ExecuteScalar<int>(Version));
         Assert.Equal("ok", connection.ExecuteScalar<string>("PRAGMA integrity_check;"));
         Assert.Equal(1, connection.ExecuteScalar<int>("SELECT count(*) FROM app_user WHERE username = 'principal';"));
     }
@@ -415,7 +418,7 @@ public sealed class SetupTests : IDisposable
 
         var (state, copy) = Update("CREATE TABLE extra (id INTEGER) STRICT;");
 
-        Assert.Equal((StartState.DataProblem, 1), (state, Read<int>(Version)));
+        Assert.Equal((StartState.DataProblem, Scripts), (state, Read<int>(Version)));
         Assert.Empty(copy);
     }
 
@@ -446,7 +449,7 @@ public sealed class SetupTests : IDisposable
         _data.Dispose();
         _data = new PcData(new SchoolFiles(DatabasePath, KeysFolder, Backups), _protector, "2.0.0", _clock)
         {
-            Migrations = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", sql)],
+            Migrations = [.. MigrationRunner.Embedded(), new(MigrationRunner.Embedded().Count + 1, "9999_test.sql", sql)],
             DataCopied = file => copy = File.ReadAllBytes(file),
         };
 

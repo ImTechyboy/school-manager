@@ -10,6 +10,9 @@ namespace SchoolManager.Data.Tests;
 /// <summary>TEST-042, TEST-215, and the start-up checks on real data.</summary>
 public sealed class StartupTests : IDisposable
 {
+    // The upgrade scripts the program has now.
+    private static int Scripts => MigrationRunner.Embedded().Count;
+
     private readonly TestPc _pc = new("Sunrise School");
 
     public void Dispose() => _pc.Dispose();
@@ -299,7 +302,7 @@ public sealed class StartupTests : IDisposable
             new StartupCheck(data, new SystemClock()).Run(() => false);
         }
 
-        Assert.Equal((StartState.Ready, 2), (state, Version()));
+        Assert.Equal((StartState.Ready, Scripts + 1), (state, Version()));
         var made = Assert.Single(Directory.GetFiles(_pc.BackupFolder, "*-PRE_UPDATE.smbackup"));
         using var opened = _pc.Reader().Open(made, TestPc.Password, CurrentUser.System).Value;
         Assert.Equal("Sunrise School", opened.Contents.SchoolName);
@@ -310,7 +313,7 @@ public sealed class StartupTests : IDisposable
         Assert.Equal(
             (StartState.DataProblem, "This data was saved by a newer version. Please update the app.", false),
             (report.State, report.Message, report.MayOfferRestore));
-        Assert.Equal(2, Version());
+        Assert.Equal(Scripts + 1, Version());
     }
 
     [Theory]
@@ -324,7 +327,7 @@ public sealed class StartupTests : IDisposable
 
         Assert.Equal((StartState.DataProblem, false), (report.State, report.MayOfferRestore));
         Assert.StartsWith("Your data could not be updated for this version. Nothing in it was changed.", report.Message, StringComparison.Ordinal);
-        Assert.Equal(1, Version());
+        Assert.Equal(Scripts, Version());
         Assert.Equal(StartState.Ready, Start(_pc.Root).State);
     }
 
@@ -344,13 +347,13 @@ public sealed class StartupTests : IDisposable
 
         Assert.Equal(StartState.DataProblem, report.State);
         Assert.NotNull(report.Message);
-        Assert.Equal(1, Version());
+        Assert.Equal(Scripts, Version());
     }
 
     private PcData Updated(string sql) => new(
         new SchoolFiles(_pc.DatabasePath, _pc.KeysFolder, _pc.BackupFolder), _pc.Protector, "2.0.0", new SystemClock())
     {
-        Migrations = [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", sql)],
+        Migrations = [.. MigrationRunner.Embedded(), new(MigrationRunner.Embedded().Count + 1, "9999_test.sql", sql)],
     };
 
     private int Version()
