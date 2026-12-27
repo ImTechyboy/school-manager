@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-115
+**Last updated:** 27 December 2026, with DEC-116
 
 ## Confirmed answers: Batch 1
 
@@ -1236,8 +1236,19 @@ Ruled by the Planner on 27 December 2026 from RULE-33, UI-27 and the role table 
 
 - **Finalising a day** uses the Edit right on staff attendance. That is the Principal, Admin, Accountant and Receptionist, the same people UI-27 is for. Nobody can finalise a day while any row needs review.
 - **Changing a final day** is the Principal only, with a reason, and never after that month's payroll is final.
-- **Re-running days:** `WorkOutDaysAction` takes a staff member (or all) and a date range. TASK-057 calls it when leave is saved or cancelled, when a shift's hours or a planned shift change are saved, and when a holiday or weekly day off is added or removed. TASK-057 also calls it when a Machine User ID is matched to a staff member (the matching comes from TASK-056), for the days of that person's raw punches. TASK-059 calls it after a punch import and TASK-058 after a hand mark. Punches never change a hand mark, and nothing changes a final day. RULE-33 keeps its order: a holiday, weekly day off or approved leave still comes before a hand mark, so a hand mark of Absent on a day that later becomes a holiday turns into HOLIDAY (BUG-277). **The hand mark is kept, not overwritten:** the day shows HOLIDAY while the holiday stands, and if the holiday, day off or leave is taken away again, the hand mark comes back (QA advice on PR 111). The program keeps the hand mark in its own place (the day's source stays MANUAL) and never loses it.
+- **Re-running days:** `WorkOutDaysAction` takes a staff member (or all) and a date range. TASK-057 calls it when leave is saved or cancelled, when a shift's hours or a planned shift change are saved, and when a holiday or weekly day off is added or removed. TASK-057 also calls it when a Machine User ID is matched to a staff member (the matching comes from TASK-056), for the days of that person's raw punches. TASK-059 calls it after a punch import and TASK-058 after a hand mark. Punches never change a hand mark, and nothing changes a final day. RULE-33 keeps its order: a holiday, weekly day off or approved leave still comes before a hand mark, so a hand mark of Absent on a day that later becomes a holiday turns into HOLIDAY (BUG-277). **The hand mark is kept, not overwritten:** the day shows HOLIDAY while the holiday stands, and if the holiday, day off or leave is taken away again, the hand mark comes back (QA advice on PR 111). There is **no new column** (BUG-285): the stored row of a hand-marked day is never rewritten. Its status stays the hand mark and its source stays MANUAL. Every reader (UI-27, the monthly report, payroll) works out the shown day with `PunchDay.WorkOut`, where the holiday, weekly day off or approved leave comes first. Coder A's `DayFacts.ByHand` is the way in. TASK-058 and TASK-075 say so.
 - Examples go inside TEST-143 to TEST-146. No new test IDs.
+
+### DEC-116: The Windows 10 test of the installer (TASK-050)
+
+Reported by the Product Owner on 27 December 2026, with photos, on a real Windows 10 PC with the Stage 1 candidate of DEC-113 (run 51999946778).
+
+- **TEST-130 (install, add data, update):** passed. The window "Making a backup before the update" showed for about a second before the program opened, then the login came, and all the data was there. The folder `C:\ProgramData\SchoolManager\backups` held a `PRE_UPDATE` backup (about 1 MB, made at the update time) next to the daily backup.
+- **TEST-131 (uninstall, then install again):** passed. The students and fee details were still there.
+- **TEST-197 (a second Windows user):** passed. Receipts saved by the second user showed for the first, settings changed by one user were the same for the other, and a backup made by the second user was seen by the first and is in the backups folder.
+- **The PC:** Windows 10 Pro, version 22H2, build 19045.6466 (from winver).
+- **Not reported:** whether the backup password was asked for only once by the second user, and whether a manual backup was made before the update. They are not recorded as done.
+- **TASK-050 is Done.** Windows 11 passed on 26 December (Issue 76) and Windows 10 22H2 on 27 December. TASK-051 stays open for the other real-PC checks (see `/mnt/project-files/planner/stage1-real-pc-checks.md` for the list given to the Product Owner).
 
 ## Fee rules requested in the Batch 2 review
 
