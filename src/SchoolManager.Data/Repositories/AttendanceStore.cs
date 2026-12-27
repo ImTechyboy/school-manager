@@ -16,7 +16,7 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
 
     private readonly UnitOfWorkFactory _work = new(connections, clock);
 
-    public Result<AttendanceRules> Rules() => _work.Run(work =>
+    public Result<AttendanceDayRules> Rules() => _work.Run(work =>
     {
         var unit = (UnitOfWork)work;
         var holidays = Query<(string Name, string From, string To, string For)>(
@@ -25,7 +25,7 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
                 row.Name, Date(row.From), Date(row.To), row.For is "BOTH" or "STUDENTS", row.For is "BOTH" or "STAFF"))
             .ToList();
 
-        return Result.Success(new AttendanceRules(
+        return Result.Success(new AttendanceDayRules(
             new SchoolCalendar(unit.Settings.Get(Settings.WeeklyOffDays), holidays),
             unit.Settings.Get(Settings.AttendanceEditDays)));
     });

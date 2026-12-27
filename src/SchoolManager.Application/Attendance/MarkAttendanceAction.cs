@@ -28,11 +28,11 @@ public sealed record AttendanceSection(long Id, string Name);
 public sealed record AttendanceMark(long EnrolmentId, AttendanceStatus Status);
 
 /// <summary>The school's days off and how many days back a teacher may correct a day.</summary>
-public sealed record AttendanceRules(SchoolCalendar Calendar, int EditDays);
+public sealed record AttendanceDayRules(SchoolCalendar Calendar, int EditDays);
 
 public interface IAttendanceStore
 {
-    Result<AttendanceRules> Rules();
+    Result<AttendanceDayRules> Rules();
 
     /// <summary>The sections of this school year, in class order. For a teacher: their own only.</summary>
     Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId);

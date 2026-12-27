@@ -57,6 +57,22 @@ internal static class StaffCheck
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-list.png"));
         OpenRow(page, "Sunita Verma");
+
+        if (!page.Tabs.IsVisible || page.Tabs.Items.Count != 2)
+        {
+            yield return $"{name}: the drawer of a staff member has no Details and Leave tabs";
+        }
+
+        page.Tabs.SelectedIndex = 1;
+        Settle(window);
+
+        if (page.NameBox.IsVisible || page.SaveButton.IsVisible)
+        {
+            yield return $"{name}: the Leave tab still shows the details and Save";
+        }
+
+        page.Tabs.SelectedIndex = 0;
+        Settle(window);
         var bottom = page.SaveButton.TranslatePoint(new Point(page.SaveButton.ActualWidth, page.SaveButton.ActualHeight), scroll);
 
         if (bottom.Y > scroll.ActualHeight || bottom.X > scroll.ActualWidth)
@@ -262,6 +278,8 @@ internal static class StaffCheck
     internal sealed class Office : IUnitOfWorkFactory, IUnitOfWork, IStaff, IHistory, IClock, INumberSeries
     {
         private readonly UsersCheck.People _people = new();
+
+    public UsersCheck.People People => _people;
         private List<StaffRow> _staff =
         [
             new(1, "S0001", new StaffDetails("Sunita Verma", null, "Teacher", "9876543210", "Main road", new DateOnly(1990, 4, 2), new DateOnly(2020, 4, 1)),
@@ -284,11 +302,13 @@ internal static class StaffCheck
 
         public IHistory History => this;
 
-        public ISettings Settings => throw new NotSupportedException();
+        public ISettings Settings { get; } = new MachinesCheck.LeaveSettings();
 
         public IUsers Users => _people;
 
         IStaff IUnitOfWork.Staff => this;
+
+        SchoolManager.Application.Attendance.IAttendanceSetup IUnitOfWork.Attendance => new EmptyStaffSetup();
 
         public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
 

@@ -1,3 +1,4 @@
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 
@@ -16,6 +17,8 @@ public interface IUnitOfWork : IDisposable
     IUsers Users { get; }
 
     IStaff Staff { get; }
+
+    IAttendanceSetup Attendance { get; }
 
     void Commit();
 }

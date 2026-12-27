@@ -115,9 +115,20 @@ public static class UserRules
     }
 
     /// <summary>True if no other active principal would be left without this one.</summary>
-    internal static bool IsLastPrincipal(IUnitOfWork unit, UserRow user) =>
-        user is { Role: Role.Principal, IsActive: true }
-        && !unit.Users.List().Any(other => other.Id != user.Id && other is { Role: Role.Principal, IsActive: true });
+    // Only a principal who has not left counts, and whose login is on (DEC-114): a principal who has left but
+    // still has a login does not keep the school running.
+    internal static bool IsLastPrincipal(IUnitOfWork unit, UserRow user)
+    {
+        if (user is not { Role: Role.Principal, IsActive: true })
+        {
+            return false;
+        }
+
+        var left = unit.Staff.List().Where(staff => staff.HasLeft).Select(staff => staff.Id).ToHashSet();
+
+        return !unit.Users.List().Any(other =>
+            other.Id != user.Id && other is { Role: Role.Principal, IsActive: true } && !(other.StaffId is { } id && left.Contains(id)));
+    }
 
     internal static Result<UserRow> Read(IUnitOfWork unit, long id, long version) =>
         unit.Users.List().FirstOrDefault(user => user.Id == id) is { } row && row.Version == version

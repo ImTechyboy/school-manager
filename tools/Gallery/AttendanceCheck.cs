@@ -181,12 +181,12 @@ internal static class AttendanceCheck
 
         public List<AttendanceStatus> Marks { get; private set; } = [AttendanceStatus.Present, AttendanceStatus.Present, AttendanceStatus.Present];
 
-        public Result<AttendanceRules> Rules()
+        public Result<AttendanceDayRules> Rules()
         {
             var day = new DateOnly(2026, 12, 24);
             var holidays = Holiday is null ? [] : new[] { new HolidayRange(Holiday, day, day, true, true) };
 
-            return Result.Success(new AttendanceRules(new SchoolCalendar([7], holidays), 7));
+            return Result.Success(new AttendanceDayRules(new SchoolCalendar([7], holidays), 7));
         }
 
         public Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId) =>
