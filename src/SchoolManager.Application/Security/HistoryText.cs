@@ -37,6 +37,7 @@ public static class HistoryText
         ["day"] = "Day",
         ["days"] = "Days worked out",
         ["marked"] = "Staff marked present",
+        ["finalised"] = "Staff days made final",
         ["machineUserId"] = "Machine User ID",
         ["paid"] = "Paid leave",
         ["port"] = "Port",

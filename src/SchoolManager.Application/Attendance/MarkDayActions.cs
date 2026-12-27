@@ -1,4 +1,5 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Attendance;
 
@@ -182,6 +183,145 @@ public sealed class MarkEveryonePresentAction(IUnitOfWorkFactory data, IClock cl
 
             unit.Commit();
             return Result.Success(marked);
+        }));
+    }
+}
+
+/// <summary>One staff member on one day, as the office reads it (UI-27).</summary>
+/// <param name="Status">What the day shows now, or null if nothing has been worked out or marked.</param>
+public sealed record StaffDayLine(
+    long StaffId, string StaffNo, string Name, DayStatus? Status, TimeOnly? FirstIn, TimeOnly? LastOut, int? WorkedMinutes,
+    DaySource? Source, string? ReviewReason, bool IsFinal)
+{
+    public bool NeedsReview => ReviewReason is not null && !IsFinal;
+}
+
+/// <summary>The page of one day (UI-27): who needs review comes first.</summary>
+/// <param name="CanFinalise">The day is over, nothing needs review, something can be made final, and the payroll of the month is not final.</param>
+public sealed record StaffDayPage(
+    DateOnly Day, IReadOnlyList<StaffDayLine> NeedsReview, IReadOnlyList<StaffDayLine> Others, bool CanFinalise, bool PayrollFinal)
+{
+    public IEnumerable<StaffDayLine> All => NeedsReview.Concat(Others);
+}
+
+/// <summary>
+/// What the office sees for one day. A day that is final is shown as it was stored. A day marked by hand that is not final is shown
+/// through RULE-33, so a holiday, a weekly day off or approved leave comes first and the mark returns when they go (DEC-115).
+/// </summary>
+public sealed class ReadStaffDayAction(IUnitOfWorkFactory data, IClock clock) : IAction
+{
+    public static Permission Permission => new(Area.StaffAttendance, Verb.View);
+
+    public async Task<Result<StaffDayPage>> RunAsync(CurrentUser user, DateOnly day)
+    {
+        var allowed = AttendanceRules.Allowed<StaffDayPage>(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        if (!AttendanceRules.Near(day, clock.Today))
+        {
+            return AttendanceRules.Wrong<StaffDayPage>(AttendanceRules.FarDay);
+        }
+
+        return await Task.Run(() => data.Run(unit =>
+        {
+            var rows = unit.Attendance.StaffDays(day, day).ToDictionary(row => row.StaffId);
+            var lines = unit.Staff.List()
+                .Where(person => (person.LeftOn is null || person.LeftOn >= day) && (person.Details.JoinedOn is null || person.Details.JoinedOn <= day))
+                .Select(person =>
+                {
+                    rows.TryGetValue(person.Id, out var row);
+                    return StaffDayReader.Line(unit, person, day, row);
+                })
+                .ToList();
+            var paid = unit.Attendance.PayrollIsFinal(day);
+            var review = lines.Where(line => line.NeedsReview).ToList();
+            var others = lines.Where(line => !line.NeedsReview).ToList();
+            var open = lines.Any(line => line is { IsFinal: false, Status: not null });
+
+            return Result.Success(new StaffDayPage(day, review, others, day < clock.Today && review.Count == 0 && open && !paid, paid));
+        }));
+    }
+}
+
+internal static class StaffDayReader
+{
+    internal static StaffDayLine Line(IUnitOfWork unit, StaffRow person, DateOnly day, StaffDayRow? row)
+    {
+        if (row is null)
+        {
+            return new StaffDayLine(person.Id, person.StaffNo, person.FullName, null, null, null, null, null, null, false);
+        }
+
+        if (row.Source == DaySource.Manual && !row.IsFinal)
+        {
+            var shown = WorkOutDaysAction.Effective(unit, person.Id, day, row.Status);
+
+            return new StaffDayLine(
+                person.Id, person.StaffNo, person.FullName, shown.Status, row.FirstIn, row.LastOut, row.WorkedMinutes, shown.Source, null, false);
+        }
+
+        return new StaffDayLine(
+            person.Id, person.StaffNo, person.FullName, row.Status, row.FirstIn, row.LastOut, row.WorkedMinutes, row.Source, row.ReviewReason, row.IsFinal);
+    }
+}
+
+/// <summary>"Finalise day": makes every day of one date final, so that payroll can use it. It is off while anything needs review (TEST-147).</summary>
+public sealed class FinaliseDateAction(IUnitOfWorkFactory data, IClock clock) : IAction
+{
+    public const string NothingToFinalise = "There is nothing to make final on this day.";
+
+    public static Permission Permission => FinaliseDayAction.Permission;
+
+    public async Task<Result<int>> RunAsync(CurrentUser user, DateOnly day)
+    {
+        var allowed = AttendanceRules.Allowed<int>(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        if (day >= clock.Today)
+        {
+            return AttendanceRules.Rule<int>(FinaliseDayAction.NotYet);
+        }
+
+        return await Task.Run(() => data.Run(unit =>
+        {
+            if (unit.Attendance.PayrollIsFinal(day))
+            {
+                return AttendanceRules.Rule<int>(MarkRules.PayrollFinal);
+            }
+
+            var people = unit.Staff.List().ToDictionary(person => person.Id);
+            var rows = unit.Attendance.StaffDays(day, day).Where(row => !row.IsFinal && people.ContainsKey(row.StaffId)).ToList();
+            var review = rows.Where(row => row.ReviewReason is not null).Select(row => people[row.StaffId].FullName).Order().ToList();
+
+            if (review.Count > 0)
+            {
+                return AttendanceRules.Rule<int>($"{FinaliseDayAction.NeedsReview} {string.Join(", ", review)}.");
+            }
+
+            if (rows.Count == 0)
+            {
+                return AttendanceRules.Rule<int>(NothingToFinalise);
+            }
+
+            foreach (var row in rows)
+            {
+                var shown = row.Source == DaySource.Manual ? WorkOutDaysAction.Effective(unit, row.StaffId, day, row.Status) : null;
+                unit.Attendance.FinaliseStaffDay(row.Id, shown?.Status ?? row.Status, shown?.Source ?? row.Source, user.Id, clock.UtcNow);
+            }
+
+            unit.History.Add(user, new HistoryEntry(
+                "FINALISE", "staff_attendance", null,
+                NewValues: new { day = AttendanceRules.Text(day), finalised = rows.Count }));
+            unit.Commit();
+            return Result.Success(rows.Count);
         }));
     }
 }
