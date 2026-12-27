@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,6 +27,13 @@ public sealed class LookView : UserControl
     ];
 
     private readonly StudentParts _parts;
+    private readonly TextBox _top = FormParts.Box("40", 3);
+    private readonly TextBox _bottom = FormParts.Box("25", 3);
+    private readonly Button _choose;
+    private readonly TextBlock _pictureName = new() { Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, Width = 130 };
+    private readonly System.Windows.Controls.Canvas _bands = new() { IsHitTestVisible = false };
+    private LetterheadPicture? _pending;
+    private byte[]? _kept;
     private readonly CurrentUser _user;
     private readonly MessageBar _message = new() { KeepsInView = true, Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
     private readonly Dictionary<CertificateDesign, RadioButton> _choices = [];
@@ -40,6 +48,9 @@ public sealed class LookView : UserControl
     private bool _busy;
     private bool _loaded;
 
+    /// <summary>Opens the file chooser and reads the file. A check replaces it, so that no window opens.</summary>
+    public Func<LetterheadPicture?> PickPicture { get; set; } = ChooseFile;
+
     public LookView(StudentParts parts, CurrentUser user)
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -53,6 +64,16 @@ public sealed class LookView : UserControl
         _save.Name = "SaveLook";
         _test = FormParts.Button("Print test page", "SecondButton", () => _ = TestAsync());
         _test.Name = "PrintTestPage";
+        _top.Name = "LetterheadTop";
+        _bottom.Name = "LetterheadBottom";
+        _top.Text = "40";
+        _bottom.Text = "25";
+        System.Windows.Automation.AutomationProperties.SetName(_top, "Space at the top in millimetres");
+        System.Windows.Automation.AutomationProperties.SetName(_bottom, "Space at the bottom in millimetres");
+        _top.TextChanged += (_, _) => SpacesChanged();
+        _bottom.TextChanged += (_, _) => SpacesChanged();
+        _choose = FormParts.Button("Choose picture...", "SecondButton", ChoosePicture);
+        _choose.Name = "ChoosePicture";
         _kind.SelectionChanged += (_, _) => _ = DrawAsync();
 
         var choices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
@@ -77,7 +98,27 @@ public sealed class LookView : UserControl
             choices.Children.Add(card);
         }
 
-        var left = new StackPanel { Width = 480 };
+        var letter = new RadioButton { GroupName = "CertificateLook", Content = "Your letterhead", Name = "LookLetterhead", Margin = new Thickness(0, 6, 0, 2) };
+        var letterCard = new StackPanel { Width = 150, Margin = new Thickness(0, 0, 12, 0) };
+        letterCard.Children.Add(letter);
+        letterCard.Children.Add(FormParts.Text("Your own printed page. The certificate prints on top of it.", "Label"));
+        letterCard.Children.Add(_choose);
+        letterCard.Children.Add(_pictureName);
+        letterCard.Children.Add(FormParts.Text("Space at the top (mm)", "Label"));
+        letterCard.Children.Add(_top);
+        letterCard.Children.Add(FormParts.Text("Space at the bottom (mm)", "Label"));
+        letterCard.Children.Add(_bottom);
+        letter.Checked += (_, _) =>
+        {
+            _chosen = CertificateDesign.Letterhead;
+            _ = DrawAsync();
+            Changed?.Invoke(this, EventArgs.Empty);
+        };
+        System.Windows.Automation.AutomationProperties.SetName(letter, "Your letterhead design");
+        _choices[CertificateDesign.Letterhead] = letter;
+        choices.Children.Add(letterCard);
+
+        var left = new StackPanel { Width = 640 };
         left.Children.Add(FormParts.Text(
             "Choose how the certificates look. The details and the words are the same in each design. The choice counts for certificates "
             + "issued from now on. A duplicate keeps the look it was issued in.", "Label", 8));
@@ -90,7 +131,7 @@ public sealed class LookView : UserControl
         right.Children.Add(new Border
         {
             Margin = new Thickness(0, 8, 0, 0), BorderThickness = new Thickness(1), BorderBrush = System.Windows.Media.Brushes.Gray,
-            Background = System.Windows.Media.Brushes.White, Child = _preview, HorizontalAlignment = HorizontalAlignment.Left,
+            Background = System.Windows.Media.Brushes.White, Child = new Grid { Children = { _preview, _bands } }, HorizontalAlignment = HorizontalAlignment.Left,
         });
         System.Windows.Automation.AutomationProperties.SetName(_preview, "Preview of the certificate");
 
@@ -107,7 +148,7 @@ public sealed class LookView : UserControl
     /// <summary>Raised when the choice differs from the saved one, or is the same again.</summary>
     public event EventHandler? Changed;
 
-    public bool HasChanges => _loaded && _chosen != _saved.Design;
+    public bool HasChanges => _loaded && (_chosen != _saved.Design || _pending is not null || SpacesFromBoxes() != (_saved.TopMm, _saved.BottomMm));
 
     /// <summary>The keyboard goes to the chosen design (DEC-48).</summary>
     public void FocusStart() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => _choices[_chosen].Focus());
@@ -117,6 +158,10 @@ public sealed class LookView : UserControl
     {
         if (_loaded)
         {
+            _pending = null;
+            _top.Text = _saved.TopMm.ToString(CultureInfo.InvariantCulture);
+            _bottom.Text = _saved.BottomMm.ToString(CultureInfo.InvariantCulture);
+            _pictureName.Text = _kept is null ? "No picture chosen yet." : "The picture you chose before.";
             _choices[_saved.Design].IsChecked = true;
         }
     }
@@ -147,8 +192,12 @@ public sealed class LookView : UserControl
         var logo = school.Value.LogoId is { } id && await Task.Run(() => _parts.CertificateLook!.Logo(id)) is { IsSuccess: true } read ? read.Value : null;
         _school = new SchoolSnapshotHolder(school.Value, logo);
         _saved = look.Value;
-        _chosen = Designs.Any(one => one.Design == _saved.Design) ? _saved.Design : CertificateDesign.Standard;
+        _chosen = _saved.Design;
         _loaded = true;
+        _top.Text = _saved.TopMm.ToString(CultureInfo.InvariantCulture);
+        _bottom.Text = _saved.BottomMm.ToString(CultureInfo.InvariantCulture);
+        _kept = _saved.LetterheadId is { } kept && await Task.Run(() => _parts.CertificateLook!.Logo(kept)) is { IsSuccess: true } got ? got.Value : null;
+        _pictureName.Text = _kept is null ? "No picture chosen yet." : "The picture you chose before.";
         _choices[_chosen].IsChecked = true;
 
         foreach (var (design, _, _) in Designs)
@@ -166,12 +215,97 @@ public sealed class LookView : UserControl
             return;
         }
 
+        _bands.Children.Clear();
+
+        if (_chosen == CertificateDesign.Letterhead && (_pending?.Content ?? _kept) is null)
+        {
+            _preview.Source = null;
+            _message.Kind = MessageKind.Problem;
+            _message.Text = LetterheadRules.NoPicture;
+            return;
+        }
+
         _preview.Source = await PictureAsync(_chosen, CertificateWords.KindOf((string)_kind.SelectedItem), 70);
+
+        // The header space and the footer space are shaded grey: nothing of the certificate prints there.
+        if (_chosen == CertificateDesign.Letterhead && SpacesFromBoxes() is var (top, bottom))
+        {
+            var height = _preview.Width * 297 / 210;
+            AddBand(0, height * top / 297);
+            AddBand(height - (height * bottom / 297), height * bottom / 297);
+        }
+    }
+
+    private void AddBand(double at, double height)
+    {
+        var band = new System.Windows.Shapes.Rectangle
+        {
+            Width = _preview.Width, Height = Math.Max(0, height),
+            Fill = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(110, 120, 120, 120)),
+        };
+        System.Windows.Controls.Canvas.SetTop(band, at);
+        _bands.Children.Add(band);
+    }
+
+    /// <summary>The two spaces in the boxes, or null if one is not a whole number of millimetres from 0 to 100.</summary>
+    private (int Top, int Bottom)? SpacesFromBoxes() =>
+        int.TryParse(_top.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var top) && CertificateLookRules.SpaceIsRight(top)
+        && int.TryParse(_bottom.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var bottom) && CertificateLookRules.SpaceIsRight(bottom)
+            ? (top, bottom)
+            : null;
+
+    private void SpacesChanged()
+    {
+        if (_loaded)
+        {
+            _ = DrawAsync();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void ChoosePicture()
+    {
+        var picture = PickPicture();
+
+        if (picture is null)
+        {
+            return;
+        }
+
+        if (LetterheadRules.Problem(picture) is { } problem)
+        {
+            ShowProblem(problem);
+            return;
+        }
+
+        _pending = picture;
+        _pictureName.Text = picture.FileName;
+        _message.Text = string.Empty;
+        _choices[CertificateDesign.Letterhead].IsChecked = true;
+        _ = DrawAsync();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static LetterheadPicture? ChooseFile()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Pictures (*.jpg;*.jpeg;*.png)|*.jpg;*.jpeg;*.png", Title = "Choose your letterhead" };
+
+        if (dialog.ShowDialog() != true)
+        {
+            return null;
+        }
+
+        var info = new FileInfo(dialog.FileName);
+
+        // A file far over the limit is not read at all.
+        return new LetterheadPicture(info.Name, info.Length > LetterheadRules.LargestBytes ? new byte[LetterheadRules.LargestBytes + 1] : File.ReadAllBytes(dialog.FileName));
     }
 
     private async Task<BitmapImage> PictureAsync(CertificateDesign design, CertificateKind kind, int dots)
     {
-        var sample = CertificateLookRules.Sample(kind, design, _school!.School, _school.Logo, hindi: false);
+        var (top, bottom) = SpacesFromBoxes() ?? (_saved.TopMm, _saved.BottomMm);
+        var sample = CertificateLookRules.Sample(
+            kind, _saved with { Design = design, TopMm = top, BottomMm = bottom }, _school!.School, _school.Logo, _pending?.Content ?? _kept, hindi: false);
         var png = await Task.Run(() => _parts.CertificatePictures!.Picture(sample, dots));
         var image = new BitmapImage();
 
@@ -197,11 +331,21 @@ public sealed class LookView : UserControl
 
         try
         {
-            var saved = await new SaveCertificateLookAction(_parts.CertificateLook!).RunAsync(_user, _saved with { Design = _chosen });
+            if (SpacesFromBoxes() is not var (top, bottom))
+            {
+                ShowProblem(LetterheadRules.WrongSpace);
+                return;
+            }
+
+            var saved = await new SaveCertificateLookAction(_parts.CertificateLook!)
+                .RunAsync(_user, _saved with { Design = _chosen, TopMm = top, BottomMm = bottom }, _pending);
 
             if (saved.IsSuccess)
             {
-                _saved = _saved with { Design = _chosen };
+                var again = await new ReadCertificateLookAction(_parts.CertificateLook!).RunAsync(_user);
+                _saved = again.IsSuccess ? again.Value : _saved with { Design = _chosen, TopMm = top, BottomMm = bottom };
+                _kept = _pending?.Content ?? _kept;
+                _pending = null;
                 _message.Kind = MessageKind.Success;
                 _message.Text = "The look was saved. It counts for the certificates issued from now on.";
                 Changed?.Invoke(this, EventArgs.Empty);
@@ -233,8 +377,14 @@ public sealed class LookView : UserControl
 
         try
         {
+            if (SpacesFromBoxes() is not var (top, bottom))
+            {
+                ShowProblem(LetterheadRules.WrongSpace);
+                return;
+            }
+
             var printed = await new PrintCertificateTestAction(_parts.CertificateLook!, _parts.Pc!, _parts.CertificatePaper!)
-                .RunAsync(_user, _saved with { Design = _chosen }, CertificateWords.KindOf((string)_kind.SelectedItem));
+                .RunAsync(_user, _saved with { Design = _chosen, TopMm = top, BottomMm = bottom }, CertificateWords.KindOf((string)_kind.SelectedItem), _pending);
             var worked = printed is { IsSuccess: true, Value.Printed: true };
             _message.Kind = worked ? MessageKind.Success : MessageKind.Problem;
             _message.Text = worked

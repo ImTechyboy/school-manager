@@ -190,8 +190,14 @@ public sealed class CertificateTests : FeeTests
             Assert.Equal("You are not allowed to do this.", (await new SaveCertificateLookAction(look).RunAsync(other, new(CertificateDesign.Modern))).Error!.Message);
         }
 
-        Assert.Equal(CertificateLookRules.UseReadyDesign, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead))).Error!.Message);
+        // A letterhead needs a picture that is A4 portrait, JPEG or PNG, at most 2 MB, and spaces of 0 to 100 mm (DEC-121).
+        Assert.Equal(LetterheadRules.NoPicture, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead))).Error!.Message);
+        Assert.Equal(LetterheadRules.NotA4, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead), Png("wide.png", 297, 210))).Error!.Message);
+        Assert.Equal(LetterheadRules.WrongKind, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead), new("x.gif", [71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).Error!.Message);
+        Assert.Equal(LetterheadRules.TooBig, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead), Png("big.png", 2100, 2970, LetterheadRules.LargestBytes + 1))).Error!.Message);
+        Assert.Equal(LetterheadRules.WrongSpace, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead, null, 101, 0), Png("a.png", 2100, 2970))).Error!.Message);
         Assert.Equal(CertificateDesign.Standard, look.Read().Value.Design);
+        Assert.Equal(0, Count("attachment WHERE kind = 'DOCUMENT'"));
         Assert.Equal(0, Count("audit_log WHERE entity = 'app_setting' AND user_id = 82"));
 
         Assert.True((await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Classic))).IsSuccess);
@@ -205,6 +211,37 @@ public sealed class CertificateTests : FeeTests
         Assert.Equal(CertificateDesign.Classic, first.Print.Design);
         Assert.Equal(CertificateDesign.Modern, second.Print.Design);
         Assert.Equal([CertificateDesign.Modern, CertificateDesign.Classic], listed.Select(row => row.Print.Design));
+
+        // On a letterhead the picture and the two spaces are saved with the certificate. A new picture is a new attachment and
+        // the old one stays, so the earlier certificate still prints on its own picture.
+        Assert.True((await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead, null, 0, 100), Png("one.png", 2100, 2970))).IsSuccess);
+        var third = (await Issue(Clerk, new(student, 0, CertificateKind.Character, null, null, "Good"))).Value;
+        var firstPicture = third.Print.Letterhead!;
+        Assert.Equal(CertificateDesign.Letterhead, third.Print.Design);
+        Assert.Equal((0, 100), (firstPicture.TopMm, firstPicture.BottomMm));
+        Assert.Equal(1, Count("attachment WHERE kind = 'DOCUMENT'"));
+
+        Assert.True((await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead, firstPicture.AttachmentId, 100, 100), Png("two.png", 1050, 1485))).IsSuccess);
+        var fourth = (await Issue(Clerk, new(student, 0, CertificateKind.Bonafide, null, "A bank account", null))).Value;
+        Assert.Equal(2, Count("attachment WHERE kind = 'DOCUMENT'"));
+        Assert.NotEqual(firstPicture.AttachmentId, fourth.Print.Letterhead!.AttachmentId);
+        Assert.NotEqual(firstPicture.Sha256, fourth.Print.Letterhead.Sha256);
+        Assert.Equal(firstPicture, (await List(student)).Single(row => row.Print.Number == third.Print.Number).Print.Letterhead);
+
+        // A see-through picture is only a picture: it is kept like any other.
+        Assert.True((await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Standard))).IsSuccess);
+    }
+
+    // A PNG header with the size given. Enough to keep and check; printing uses real pictures in the printing tests.
+    private static LetterheadPicture Png(string name, int width, int height, int length = 64)
+    {
+        var bytes = new byte[length];
+        byte[] head = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52];
+        head.CopyTo(bytes, 0);
+        BitConverter.GetBytes(System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(width)).CopyTo(bytes, 16);
+        BitConverter.GetBytes(System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(height)).CopyTo(bytes, 20);
+        bytes[^1] = (byte)(width ^ height);
+        return new LetterheadPicture(name, bytes);
     }
 
     private static IssueCertificate Transfer(long student, string reason) =>

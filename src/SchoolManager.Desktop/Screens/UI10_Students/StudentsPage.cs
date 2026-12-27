@@ -42,6 +42,8 @@ public sealed record StudentParts(
 
     public ICertificatePictures? CertificatePictures { get; init; }
 
+    public ICertificateFit? CertificateFit { get; init; }
+
     public bool HasLook => CertificateLook is not null && CertificatePictures is not null && CertificatePaper is not null && Pc is not null;
 
     public bool HasCertificates => Certificates is not null && CertificatePaper is not null && Pc is not null;

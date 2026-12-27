@@ -13,8 +13,11 @@ public interface ICertificateLookStore
 {
     Result<CertificateLook> Read();
 
-    /// <summary>Saves the look and writes who changed it, with the old and new choice. The caller checks the permission.</summary>
-    Result Save(CertificateLook look, CurrentUser user);
+    /// <summary>
+    /// Saves the look and writes who changed it, with the old and new choice. A new picture is kept as a new attachment and
+    /// the old one stays, because earlier certificates refer to it. The caller checks the permission and the picture.
+    /// </summary>
+    Result Save(CertificateLook look, LetterheadPicture? picture, CurrentUser user);
 
     /// <summary>The school's own details, for a test page. Null before the setup is finished.</summary>
     Result<SchoolSnapshot?> School();
@@ -39,8 +42,11 @@ public static class CertificateLookRules
 
     public const string UseReadyDesign = "Choose a ready design.";
 
+    public static bool SpaceIsRight(int mm) => mm is >= 0 and <= 100;
+
     /// <summary>Made-up details, never a real student, for a preview and the test page (DEC-121).</summary>
-    public static CertificatePrint Sample(CertificateKind kind, CertificateDesign design, SchoolSnapshot school, byte[]? logo, bool hindi)
+    public static CertificatePrint Sample(
+        CertificateKind kind, CertificateLook look, SchoolSnapshot school, byte[]? logo, byte[]? letterhead, bool hindi)
     {
         ArgumentNullException.ThrowIfNull(school);
 
@@ -52,9 +58,10 @@ public static class CertificateLookRules
             kind, new DateOnly(2027, 1, 5), school, person,
             kind == CertificateKind.Transfer ? new DateOnly(2027, 1, 4) : null,
             kind switch { CertificateKind.Transfer => "Moved to another city", CertificateKind.Bonafide => "Bank account opening", _ => null },
-            kind == CertificateKind.Bonafide ? null : "Very good", hindi, 0, true, design);
+            kind == CertificateKind.Bonafide ? null : "Very good", hindi, 0, true, look.Design,
+            look.Design == CertificateDesign.Letterhead ? new LetterheadInfo(look.LetterheadId ?? 0, "sample", look.TopMm, look.BottomMm) : null);
 
-        return new CertificatePrint(saved, logo, false);
+        return new CertificatePrint(saved, logo, false, look.Design == CertificateDesign.Letterhead ? letterhead : null);
     }
 }
 
@@ -78,19 +85,32 @@ public sealed class SaveCertificateLookAction(ICertificateLookStore store) : IAc
 {
     public static Permission Permission => CertificateLookRules.Change;
 
-    public Task<Result<bool>> RunAsync(CurrentUser user, CertificateLook look)
+    /// <param name="picture">A new letterhead picture, or null to keep the one already chosen.</param>
+    public Task<Result<bool>> RunAsync(CurrentUser user, CertificateLook look, LetterheadPicture? picture = null)
     {
         ArgumentNullException.ThrowIfNull(look);
 
         return ReadCertificateLookAction.Allowed(user, Permission, () =>
         {
-            // The ready designs only, until the letterhead is built.
-            if (look.Design == CertificateDesign.Letterhead)
+            if (!CertificateLookRules.SpaceIsRight(look.TopMm) || !CertificateLookRules.SpaceIsRight(look.BottomMm))
             {
-                return CertificateAccess.Wrong<bool>(CertificateLookRules.UseReadyDesign);
+                return CertificateAccess.Wrong<bool>(LetterheadRules.WrongSpace);
             }
 
-            var saved = store.Save(look, user);
+            if (look.Design == CertificateDesign.Letterhead)
+            {
+                if (picture is null && look.LetterheadId is null)
+                {
+                    return CertificateAccess.Wrong<bool>(LetterheadRules.NoPicture);
+                }
+
+                if (picture is not null && LetterheadRules.Problem(picture) is { } problem)
+                {
+                    return CertificateAccess.Wrong<bool>(problem);
+                }
+            }
+
+            var saved = store.Save(look, look.Design == CertificateDesign.Letterhead ? picture : null, user);
 
             return saved.IsSuccess ? Result.Success(true) : Result.Failure<bool>(saved.Error!);
         });
@@ -102,7 +122,7 @@ public sealed class PrintCertificateTestAction(ICertificateLookStore store, IPcS
 {
     public static Permission Permission => CertificateLookRules.Change;
 
-    public Task<Result<TestPrint>> RunAsync(CurrentUser user, CertificateLook look, CertificateKind kind)
+    public Task<Result<TestPrint>> RunAsync(CurrentUser user, CertificateLook look, CertificateKind kind, LetterheadPicture? picture = null)
     {
         ArgumentNullException.ThrowIfNull(look);
 
@@ -122,9 +142,33 @@ public sealed class PrintCertificateTestAction(ICertificateLookStore store, IPcS
                 return CertificateAccess.Wrong<TestPrint>("Finish the school's setup first.");
             }
 
-            var logo = school.Value.LogoId is { } id && store.Logo(id) is { IsSuccess: true, Value: var picture } ? picture : null;
+            var logo = school.Value.LogoId is { } logoId && store.Logo(logoId) is { IsSuccess: true, Value: var shown } ? shown : null;
 
-            return Result.Success(paper.Print(CertificateLookRules.Sample(kind, look.Design, school.Value, logo, hindi: false), here.Printer));
+            // The picture that was just chosen, or the one kept before. Nothing is saved by a test page.
+            byte[]? letterhead = null;
+
+            if (look.Design == CertificateDesign.Letterhead)
+            {
+                if (picture is not null)
+                {
+                    if (LetterheadRules.Problem(picture) is { } problem)
+                    {
+                        return CertificateAccess.Wrong<TestPrint>(problem);
+                    }
+
+                    letterhead = picture.Content;
+                }
+                else if (look.LetterheadId is { } id && store.Logo(id) is { IsSuccess: true, Value: { } kept })
+                {
+                    letterhead = kept;
+                }
+                else
+                {
+                    return CertificateAccess.Wrong<TestPrint>(LetterheadRules.NoPicture);
+                }
+            }
+
+            return Result.Success(paper.Print(CertificateLookRules.Sample(kind, look, school.Value, logo, letterhead, hindi: false), here.Printer));
         }, LicenceUse.Export);
     }
 }

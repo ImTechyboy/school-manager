@@ -913,6 +913,7 @@ public partial class App : System.Windows.Application
             Pc = new PcSettingsFile(PcFile),
             CertificateLook = new CertificateLookStore(database, clock),
             CertificatePictures = new CertificatePictures(),
+            CertificateFit = new CertificateFit(),
         };
 
     private static bool MayMarkStudents(CurrentUser user) => RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No;
