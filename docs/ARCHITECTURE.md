@@ -70,8 +70,9 @@ Desktop (WPF)  -->  Application  -->  Domain
 | Data | SQLite, upgrades, backup | Application, Domain |
 | Printing | PDFs and receipt pictures | Application, Domain |
 | Attendance.Contracts | `IAttendanceMachineAdapter` | Nothing |
-| Attendance.Helper | Separate program for the T-52 SDK | Contracts |
-| Desktop | Screens, theme, start-up | Application. It meets Data and Printing only in `App.xaml.cs`, where the parts are joined |
+| Attendance.T52 | T-52 reader over plain TCP (DEC-124) | Contracts |
+| Attendance.Helper | Separate program for a later machine that needs a maker's file (unused now) | Contracts |
+| Desktop | Screens, theme, start-up | Application. It meets Data, Printing and Attendance.T52 only in `App.xaml.cs`, where the parts are joined |
 
 A test checks these rules on every build.
 
@@ -112,6 +113,7 @@ SchoolManager/
       ReportCards/  Certificates/  Reports/  IdCards/  Payslips/
       Fonts/
     SchoolManager.Attendance.Contracts/
+    SchoolManager.Attendance.T52/
     SchoolManager.Attendance.Helper/
     SchoolManager.Desktop/
       App.xaml  App.xaml.cs

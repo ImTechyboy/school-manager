@@ -10,10 +10,10 @@
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
 | Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 176 | TASK-051 is passed |
-| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
-| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 to TASK-086 | 16 | 18 | TASK-079 is passed (TASK-080, TASK-081, TASK-082, TASK-083, TASK-085 and TASK-086 do not hold up the gate; TASK-084 does) |
+| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 38 | TASK-070 is passed |
+| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 to TASK-086 | 16 | 19 | TASK-079 is passed (TASK-080, TASK-081, TASK-082, TASK-083, TASK-085 and TASK-086 do not hold up the gate; TASK-084 does) |
 
-A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed.
+A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed. **Also (DEC-124):** the T-52 tickets TASK-077, TASK-082, TASK-085 and TASK-086 may start now in parallel; TASK-078 starts after TASK-077 and TASK-059.
 
 ## 2. Rules for every ticket
 
@@ -52,7 +52,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 ## 4. Things to know
 
 - **Bus fees before Stage 3:** a school that starts with Stage 1 can add an ordinary fee type called "Bus fee". Stage 3 helps it change over without charging twice.
-- **Blocked tickets:** two tickets wait for things only the Product Owner can get: a sample T-52 export file, and the T-52 maker's SDK with the machine itself.
+- **Blocked tickets:** TASK-083 (Reset Admin) waits until the repository is private (DEC-124). No sample file or SDK is needed for the T-52 any more.
 - **Teacher logins** start in Stage 2, because teachers have nothing to do in Stage 1.
 
 ## 5. All tickets
@@ -2318,7 +2318,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - No Stage 3 work.
 
 **Acceptance Criteria**
-- [ ] **Gate:** no open P0 or P1 bugs, all tests pass, and the Product Owner's Stage 2 checklist is signed. The T-52 preset may stay open if no sample has arrived.
+- [ ] **Gate:** no open P0 or P1 bugs, all tests pass, and the Product Owner's Stage 2 checklist is signed.
 
 **Edge Cases to Handle**
 - A school that used Stage 1 for months before updating.
@@ -2581,14 +2581,15 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - src/SchoolManager.Attendance.Contracts/IAttendanceMachineAdapter.cs, MachineRecord.cs (the common socket: read the records, test the connection; no screens, no database)
 - src/SchoolManager.Attendance.T52/ (new project: frame building, frame parsing, `T52Adapter`)
 - tests/ : a pretend machine `FakeT52Machine` (a small TCP listener on 127.0.0.1) and the examples below, added to TEST-185 and TEST-186
+- The architecture test (ARCHITECTURE.md section 3) is changed in the same pull request to know the new project: Attendance.T52 may refer only to Contracts; Desktop meets it only in `App.xaml.cs`.
 - `SchoolManager.Attendance.Helper` stays as it is, unused. A later machine that needs a maker's file will use it.
 
 **Detailed Implementation Instructions**
-1. The reader runs inside the app, on its own task. It uses plain TCP and no DLL of the maker (DEC-124). The protocol notes (layout of the frames and the three read requests) are in the project folder file `planner/t52/protocol-annex-private.md`, sections B to E. Do not copy anything from `reference/T52ReadTest.cs`.
-2. The reader sends **only** the read requests of the annex (open, open, ask for the log) and the one fallback request. A test lists every request the code can build and finds only these. It never sends a delete, clear, clock or settings request.
+1. The reader runs inside the app, on its own task. It uses plain TCP and no DLL of the maker (DEC-124). The protocol notes (layout of the frames and the three read requests) are in `docs/T52_READ_PROTOCOL.md`. Do not copy anything from `reference/T52ReadTest.cs`.
+2. The reader sends **only** the read requests of `docs/T52_READ_PROTOCOL.md` section B (open, open, ask for the log) and the one fallback request. A test lists every request the code can build and finds only these. It never sends a delete, clear, clock or settings request.
 3. Accept a reply only if the count, the length and every checksum agree. Otherwise return a plain error and nothing else. Frames can arrive split or joined: keep one growing buffer and parse each frame once. Never assume one receive is one frame.
 4. Time limits: 5 seconds to connect; 8 seconds with no new byte; and an overall limit of 8 seconds plus 5 ms for each record, at most 120 seconds. A reply that announces more than 200,000 records is refused.
-5. The fallback request (annex C) is sent only after the count reply is complete and no byte has arrived for 2 seconds, at most once per read, and never while bytes are still coming.
+5. The fallback request (`docs/T52_READ_PROTOCOL.md` section C) is sent only after the count reply is complete and no byte has arrived for 2 seconds, at most once per read, and never while bytes are still coming.
 6. A record is: the machine time (seconds since 2000-01-01, local, no time zone), the enroll number as text, and the flag as 4 bytes in hex. Keep the flag; do not use it.
 7. `TestConnection` reads only what is needed to prove the link. Every error is plain words ("The machine did not answer", "The machine sent a reply that could not be read"), never a stack trace and never the address.
 
@@ -2615,13 +2616,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Spec References:** DEC-06, DEC-124, REQ-49, REQ-50, RULE-33, UI-27, UI-29, TBL-47, TBL-48, TBL-49
 
 **Files to Create / Modify**
-- A migration `0004_t52_link.sql` (the number is the next free one) and SCHEMA.md notes: `raw_punches.machine_flags`, `raw_punches.punch_status` (OK or BAD_DATE); `attendance_machine.machine_number`, `check_minutes`, `last_read_ok_at`, `last_error`, `last_record_count`; `adapter_code` accepts `REALTIME_T52_LAN`
+- A migration `0004_t52_link.sql` (the number is the next free one) and SCHEMA.md notes: `raw_punches.machine_flags` (no status column: bad dates are decided when a day is worked out); `attendance_machine.machine_number`, `check_minutes`, `last_read_ok_at`, `last_error`, `last_record_count`; `adapter_code` accepts `REALTIME_T52_LAN`
 - src/SchoolManager.Application/Attendance/ReadMachineAction.cs and the change to `WorkOutDaysAction` / `PunchDay` (bad dates are ignored)
 - src/SchoolManager.Desktop/ : the timer job, Screens/UI29_Machines (Machines tab), Screens/UI27_StaffAttendance (**Get from machine**, Review list)
 
 **Detailed Implementation Instructions**
-1. **Part 1.** `ReadMachineAction` calls the adapter, then stores with the **same code as the file import** (TASK-059): one `import_batch` for each read that adds something, source LAN, a punch that is already there is refused by the unique key. `created_by` is the user who last saved the machine. A repeat of the same person and second keeps both flags (sorted, no repeat). A punch is BAD_DATE when it is before the setting `attendance.first_valid_date` (default 2020-01-01) or later than the PC time plus 5 minutes. BAD_DATE and unmatched punches are stored, never dropped, and listed for review. The days of the affected people are worked out again. RULE-33 gets the text that bad dates are left out.
-2. **Part 2.** Every `check_minutes` (1 to 60, default 5) a read starts, one at a time (a second read is skipped while one runs), only while the app is open. It is off by default for each machine until the Principal turns it on. It must not stop when the screen locks, if the database stays open while locked; check how the lock works and tell the Planner if it does stop. After 3 failed reads in a row show a banner on UI-27 and on the Principal's Home: "The machine has not answered since 10:42". Show a drop in the record count as a warning.
+1. **Part 1.** `ReadMachineAction` calls the adapter, then stores with the **same code as the file import** (TASK-059): one `import_batch` for each read that adds something, source LAN, a punch that is already there is refused by the unique key. `created_by` is the user who last saved the machine. A repeat of the same person and second inside one read keeps both flags (sorted, no repeat); a repeat that arrives in a later read is refused by the unique key and the first flags stay. Every punch is stored as it came, also bad dates and unmatched IDs, and nothing is dropped. A punch is a bad date when it is before the setting `attendance.first_valid_date` (default 2020-01-01) or later than the PC time plus 5 minutes; this is NOT stored, it is decided every time a day is worked out (`PunchDay`), so a punch that was 10 minutes ahead counts later when the PC time has passed it. Each read works out again the days that are not final for the last 2 days and for every person with a new punch. The Review list shows bad dates by the same test. RULE-33 has the text.
+2. **Part 2.** Every `check_minutes` (1 to 60, default 5) a read starts, one at a time (a second read is skipped while one runs), only while the app is open. It is off by default for each machine until the Principal turns it on. Only the Principal can turn the schedule on or off; the Admin may edit the machine, but any change of the address by anyone turns the schedule off until the Principal turns it on again. It must not stop when the screen locks, if the database stays open while locked; check how the lock works and tell the Planner if it does stop. After 3 failed reads in a row show a banner on UI-27 and on the Principal's Home: "The machine has not answered since 10:42". Show a drop in the record count as a warning.
 3. UI-29 Machines tab: adapter, address, port, machine number, check minutes, on or off, **Test connection** (shows the machine time, the PC time and the difference), last read, result and record count. UI-27: **Get from machine** and a **Review** list (bad dates; unmatched IDs open the picker of UI-28).
 4. The Machines tab says "Not yet proven with a full log" until TASK-084 has passed (a fixed text, taken away by a code change after the Product Owner says so).
 5. All checks are in the actions, not only on the screens (RBAC). Nothing prints the address, an enroll number of a real person or a punch time in a log.
@@ -2631,7 +2632,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Acceptance Criteria**
 - [ ] Reading twice adds no duplicate punch. A file import and a read of the same punches give the same days.
-- [ ] Bad dates and unmatched IDs are stored and listed; a bad date never changes a day.
+- [ ] Bad dates and unmatched IDs are stored and listed; a bad date never changes a day. A punch 10 minutes ahead of the PC is left out now and counts after 10 minutes, and a file import of the same punches gives the same days.
 - [ ] After the network cable is unplugged and plugged back, the missed punches appear by themselves.
 - [ ] Two reads never run together. The job is off until the Principal turns it on. A banner appears after 3 failed reads.
 
@@ -2649,7 +2650,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Files to Create / Modify**
 - src/SchoolManager.Application/Attendance/FixMachineClockAction.cs, a dialog on the Machines tab (UI-29)
-- the clock requests in `SchoolManager.Attendance.T52`, in a class separate from the reader (annex F, the clock part)
+- the clock requests in `SchoolManager.Attendance.T52`, in a class separate from the reader (the layout of the clock requests is added to `docs/T52_READ_PROTOCOL.md` by the Planner in a docs pull request before this ticket starts; Reset Admin is never written there)
 
 **Detailed Implementation Instructions**
 1. Permission: the Principal and the Admin. It is separate from reading, never on a timer, and never runs while a read runs (one shared lock). Only this named action; it never accepts bytes from outside.
@@ -2704,12 +2705,12 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Files to Create / Modify**
 - src/SchoolManager.Application/Attendance/StaffTodayQuery.cs (read only; it uses the same logic as `PunchDay.WorkOut`)
 - src/SchoolManager.Desktop/ : the card on Home (Principal and Receptionist), the **Today** tab of UI-27
-- the setting `home.staff_today_order` (the code and the table row in the same pull request)
+- the setting `home.staff_today_order` (the code and the table row in the same pull request), changed by the Principal in Settings, tab Attendance (the same page as `attendance.first_valid_date` and `attendance.first_punch_cutoff_minutes`, UI-29 section)
 
 **Detailed Implementation Instructions**
 1. It is a live, read-only view of today. It never writes a stored day. The day is still worked out and finalised by RULE-33 afterwards.
 2. For each staff member, in the order of RULE-33: holiday or weekly day off ("Off today", not counted); approved leave (On leave); a hand mark for today; punches (bad dates, repeats and double taps left out): the first is IN, Present or Late by shift start plus grace; with one punch the person is still in and OUT is blank; no punch: **Not arrived yet** until shift start plus `attendance.first_punch_cutoff_minutes`, or until the shift ends when that setting is empty, and then **Absent**; a first punch after the cut-off shows as Absent with the note "Punched 11:42, needs approval" (TASK-086); a person with no shift is not listed unless they punch, and is never Not arrived or Absent; a day before joining or between leaving and coming back is never listed (DEC-112, DEC-119).
-3. The card follows the approved pictures (`UI_GUIDE.md`, UI-06): title, date and time, a status line, five count boxes that filter the list, a table of name with shift, In, Out and a status chip with an icon and the word, "Showing 3 of 12" and **See all staff**. The first three rows follow `home.staff_today_order` (Problems first by default, By name, By IN time). The full list is the **Today** tab of UI-27 with the same filter. It refreshes every minute while shown and after each read.
+3. The card follows the approved pictures (`docs/approved/task-085/`, and `UI_GUIDE.md` UI-06): title, date and time, a status line, five count boxes that filter the list, a table of name with shift, In, Out and a status chip with an icon and the word, "Showing 3 of 12" and **See all staff**. The first three rows follow `home.staff_today_order` (Problems first by default, By name, By IN time). The full list is the **Today** tab of UI-27 with the same filter. It refreshes every minute while shown and after each read.
 4. If the machine has not been read for more than three check intervals, has not been read today, or the last read failed, the Absent and Not arrived yet counts show "-" and the line says "Machine last read 09:10. Absent numbers are not shown until it is read again." A school with no machine sees hand marks only and no machine line.
 5. Receptionist Home shows the same card. The Principal's "Needs you" list gets "Late punches to approve (3)" (TASK-086).
 
@@ -2742,7 +2743,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Setting (Principal only): minutes after the shift start (empty = off; 1 to 480). Empty changes nothing: every existing test gives the same result.
 2. When it is set and the first good punch of the day is later than shift start plus the setting, and steps 1 to 3 of RULE-33 do not apply first, the day is ABSENT with the review reason "Late punch needs approval: first punch 11:42" and needs review. The punch is stored with its real time.
-3. The Principal opens the row and chooses **Late**, **Half day** or **Keep absent**, with a short reason. It is stored as a hand mark (source MANUAL) with the old value, new value, user and time, and beats the punches from then on. Only the Principal may; Admin and the office are refused in the action. Nobody punches again.
+3. The Principal opens the row and chooses **Late**, **Half day** or **Keep absent**, with a short reason. It is stored as a hand mark (source MANUAL) with the old value, new value, user and time, and beats the punches from then on. Only the Principal may; Admin and the office are refused in the action. While a day waits for this, every other hand-mark action (the normal UI-27 marking) refuses a mark for that person and day by anyone but the Principal, with the message "Waiting for the Principal's approval of a late punch". A mark by someone else made before the late punch arrived does not end the wait: the day still needs the Principal's choice. Nobody punches again.
 4. A day that needs review cannot be finalised, so a month with an undecided late punch cannot have its salary run (RULE-33, RULE-39).
 5. "Needs you" on the Principal's Home gets "Late punches to approve (3)" with a button.
 6. Changing the setting works out only days that are not final again.
@@ -2753,7 +2754,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] With the setting empty, all existing attendance tests give the same results.
 - [ ] A late first punch gives ABSENT with the reason and the real time; the same by a file import and by the machine.
-- [ ] The Principal's choice is kept after the day is worked out again; Admin and office are refused; a hand mark made earlier still wins; the day cannot be finalised until decided.
+- [ ] The Principal's choice is kept after the day is worked out again; Admin and office are refused, also through the normal marking page, and an earlier office mark does not remove the wait; a hand mark made earlier still wins; the day cannot be finalised until decided.
 
 **Edge Cases to Handle**
 - A first punch exactly at the cut-off, a person on leave or on a holiday who punches late, a person with no shift, two punches before and after the cut-off, and the setting changed after a decision.
@@ -2775,7 +2776,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Fix the bugs the QA Tester finds. Add no new features.
 2. Run every test, and update filled Stage 1 and Stage 2 schools to the final version.
 3. Write short help pages for F1, one for each main page, and set the F1 key (DEC-84).
-4. **After the release (Product Owner, DEC-124):** make the repository private, then TASK-083 (Reset Admin) may start. Before that, check that the repository holds no machine address, no key and no real school name.
+4. **After the release (Product Owner, DEC-124):** make the repository private, then TASK-083 (Reset Admin) may start. Before that, check that the repository holds no machine address, no key and no real school name. **CI cost:** a private repository has a monthly limit of free CI minutes, and the Windows job takes about 30 minutes a run (counted at twice the minutes). Before making it private the Planner changes `ci.yml` so that the Windows job runs only when a pull request is marked ready and on main, and the Product Owner is told the expected monthly minutes (DEC-124).
 
 **DO NOT Touch / Out of Scope**
 - No new modules.

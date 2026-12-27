@@ -455,7 +455,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Buttons:** **Import punches**, **Get from machine** (stage 3), **Finalise day**. Stage 3 adds a **Today** tab (the full Staff today list) and a **Review** list for bad dates and unmatched IDs.
 
 #### UI-28 Import punches
-- **Steps:** choose the machine and file, check, import. The T-52 preset is chosen by default.
+- **Steps:** choose the machine and file, check, import. No machine preset exists; the school chooses its own column profile (DEC-124).
 - **Other machines:** match columns once and save it as a profile.
 - **Check page:** new punches, already imported, unknown IDs and unreadable rows.
 - **Unknown ID:** "ID 27 is not matched to anyone" with a staff picker.
