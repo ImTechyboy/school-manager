@@ -50,6 +50,44 @@ public sealed class TableReportTests : IDisposable
         Assert.Contains("₹30,00,000", pages[^1], StringComparison.Ordinal);
     }
 
+    // TEST-141: a register of 60 students and 31 days is on A4 landscape, over more than one page, with its headings on each.
+    [Fact]
+    public void A_register_of_60_students_and_31_days_is_landscape_and_repeats_its_headings()
+    {
+        List<ReportColumn> columns = [new("Roll", 3, true), new("Student", 16)];
+        columns.AddRange(Enumerable.Range(1, 31).Select(day => new ReportColumn(day.ToString(System.Globalization.CultureInfo.InvariantCulture), 1.6, false, false, Tight: true)));
+        columns.AddRange(new[] { "P", "A", "L", "H", "V" }.Select(letter => new ReportColumn(letter, 2.2, true, true, Tight: true)));
+        columns.Add(new("%", 3.2, true, false, Tight: true));
+        var table = new ReportTable(
+            "Monthly register", "Class 3 A, July 2026", new ReportHead("Vidya Public School", new(2026, 12, 24)), columns,
+            [
+                .. Enumerable.Range(1, 60).Select(at => new ReportRow(
+                [
+                    at, $"Student {at:00}", .. Enumerable.Range(1, 31).Select(day => (object?)(day % 7 == 5 ? "-" : at % 9 == 0 && day == 3 ? "A" : "P")),
+                    26, 1, 0, 0, 0, "96%",
+                ]))
+            ],
+            Fees);
+        var pdf = new TableReport(table).GeneratePdf();
+        var pages = PdfText.Pages(pdf).Select(Joined).ToList();
+
+        // A4 on its side is wider than tall: the page box starts "0 0 841".
+        Assert.Matches(@"/MediaBox\s*\[\s*0\s+0\s+84\d", System.Text.Encoding.Latin1.GetString(pdf));
+        Assert.True(pages.Count >= 2, $"{pages.Count} pages");
+        Assert.All(pages, page =>
+        {
+            Assert.Contains("MonthlyregisterClass3A,July2026", page, StringComparison.Ordinal);
+            Assert.Contains("RollStudent", page, StringComparison.Ordinal);
+            Assert.Contains("%", page, StringComparison.Ordinal);
+        });
+        Assert.Contains("Student01", pages[0], StringComparison.Ordinal);
+        Assert.Contains("Student60", pages[^1], StringComparison.Ordinal);
+
+        // The totals: 60 students with 26 present days is 1,560.
+        Assert.Single(pages, page => page.Contains("Total", StringComparison.Ordinal));
+        Assert.Contains("1,560", pages[^1], StringComparison.Ordinal);
+    }
+
     // TEST-128: PRACTICE is on every page, and nowhere in the school's own prints.
     [Fact]
     public void In_Practice_mode_every_page_of_a_report_says_PRACTICE()

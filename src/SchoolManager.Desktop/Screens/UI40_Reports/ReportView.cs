@@ -205,6 +205,8 @@ public sealed class ReportView : UserControl
             ReportChoice.PeriodAndCheque => [.. period, Field("Status", _cheque)],
             ReportChoice.Class => [Field("Class", _class)],
             ReportChoice.ClassAndSection => [Field("Class", _class), Field("Section", _section)],
+            ReportChoice.ClassSectionAndMonth => [Field("Class", _class), Field("Section", _section), Field("Month", _month)],
+            ReportChoice.PeriodAndClass => [.. period, Field("Class", _class)],
             _ => [Field("Month", _month)],
         };
 

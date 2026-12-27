@@ -2,6 +2,7 @@ using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Data.Connection;
@@ -10,7 +11,7 @@ using SchoolManager.Domain.Attendance;
 namespace SchoolManager.Data.Repositories;
 
 /// <summary>The registers of the sections, one for each section and day (TBL-43, TBL-44).</summary>
-public sealed class AttendanceStore(DbConnectionFactory connections, IClock clock) : IAttendanceStore
+public sealed partial class AttendanceStore(DbConnectionFactory connections, IClock clock) : IAttendanceStore, IAttendanceReads
 {
     public const string NoStudents = "There are no students in this class on this day.";
     public const string BeforeYear = "That day is before this school year began.";

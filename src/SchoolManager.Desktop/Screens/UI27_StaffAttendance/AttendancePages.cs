@@ -26,6 +26,7 @@ public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter
         Focusable = false;
 
         students?.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        staff?.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
 
         // One right only: the page is shown as it is, without a tab.
         if (students is null || staff is null)
@@ -59,7 +60,9 @@ public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter
 
     private bool StudentsShown => _students is not null && (_staff is null || _tabs.SelectedIndex == 0);
 
-    public Button? MainButton => StudentsShown ? _students!.MainButton : null;
+    public Button? MainButton => StudentsShown ? _students!.MainButton : _staff?.MainButton;
+
+    public Button? SecondButton => StudentsShown ? null : _staff?.SecondButton;
 
     public string Status => StudentsShown ? _students!.Status : string.Empty;
 }

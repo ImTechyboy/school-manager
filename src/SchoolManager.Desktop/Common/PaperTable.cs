@@ -150,7 +150,7 @@ public sealed class PaperTable : DockPanel
 /// <param name="Least">The room for its longest word, in pixels.</param>
 /// <param name="Heading">The room for its heading.</param>
 /// <param name="IsWhole">Numbers, which are not broken while the others can give way.</param>
-internal sealed record PaperColumn(int Share, double Least, double Heading, bool IsNumber, bool IsWhole);
+internal sealed record PaperColumn(double Share, double Least, double Heading, bool IsNumber, bool IsWhole);
 
 /// <param name="Columns">Null for a line of words across the page.</param>
 internal sealed record PaperLine(IReadOnlyList<PaperColumn>? Columns, IReadOnlyList<string> Cells, bool IsStrong)

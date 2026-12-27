@@ -1,6 +1,7 @@
 using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
@@ -27,6 +28,9 @@ public sealed record StudentParts(
 {
     /// <summary>For Excel and Print of the list.</summary>
     public ReportParts? Reports { get; init; }
+
+    /// <summary>For the Attendance tab of the profile (UI-11). Null if there is none.</summary>
+    public ReadStudentAttendanceAction? Attendance { get; init; }
 }
 
 /// <summary>What the last step of setup can open on the Students page (UI-03).</summary>
