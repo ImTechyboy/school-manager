@@ -6,6 +6,7 @@ using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI10_Students;
+using SchoolManager.Desktop.Screens.UI34_Certificates;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 
@@ -117,6 +118,78 @@ internal static partial class StudentsCheck
             || GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Print duplicate")))
         {
             yield return "A cancelled certificate is not shown as cancelled, or can still be printed";
+        }
+    }
+
+    /// <summary>UI-34: the Certificates page of the menu. Issue a certificate for a found student, then print a duplicate and cancel it.</summary>
+    private static IEnumerable<string> CertificatesPageCheck(ThemeService themes)
+    {
+        (Role Role, string[] Tabs)[] expected =
+        [
+            (Role.Principal, ["Issue", "Issued"]),
+            (Role.Admin, ["Issue", "Issued"]),
+            (Role.AdmissionClerk, ["Issue", "Issued"]),
+        ];
+
+        foreach (var (role, tabs) in expected)
+        {
+            var paper = new Certificates();
+            var page = new CertificatesPage(PartsWith(paper), User(role));
+            var window = ShellCheck.Open(themes, role, 1366, 720, false, at => at == PageId.Certificates ? page : null);
+            window.Go(PageId.Certificates);
+            Settle(window);
+            var tabbed = Named<SegmentedChoice>(page, "CertificateTabs").Items.Cast<string>().ToList();
+
+            if (!tabbed.SequenceEqual(tabs))
+            {
+                yield return $"{role}: the tabs of the Certificates page are {string.Join(", ", tabbed)}";
+            }
+
+            Named<TextBox>(page, "FindStudent").Text = "Asha";
+            ShellCheck.Click(Named<Button>(page, "FindButton"));
+            Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Choose")));
+            ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
+            Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind"));
+            Named<ComboBox>(page, "CertificateKind").SelectedItem = "Character certificate";
+            Settle(window);
+            Named<TextBox>(page, "CertificateConduct").Text = "Very good";
+            ShellCheck.Click(Named<Button>(page, "SaveForm"));
+            Until(() => SettingsCheck.Words(page).Contains("Certificate CHR/0001 was issued and sent to the printer."));
+
+            if (paper.Printed.Count != 1 || paper.Printed[0].Duplicate)
+            {
+                yield return $"{role}: the certificate was not printed once as the original";
+            }
+
+            Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
+            Until(() => SettingsCheck.Words(page).Contains("CHR/0001"));
+            Settle(window);
+            ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Print duplicate")));
+            Until(() => paper.Printed.Count == 2);
+            Settle(window);
+
+            if (!paper.Printed[1].Duplicate)
+            {
+                yield return $"{role}: Print duplicate does not print a duplicate";
+            }
+
+            var cancel = GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Cancel"));
+
+            if (cancel != (role == Role.Principal))
+            {
+                yield return $"{role}: Cancel is {(cancel ? "shown" : "missing")}";
+            }
+
+            if (role == Role.Principal)
+            {
+                ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Cancel")));
+                Settle(window);
+                Named<TextBox>(page, "CancelCertificateReason").Text = "Wrong name";
+                ShellCheck.Click(Named<Button>(page, "SaveForm"));
+                Until(() => SettingsCheck.Words(page).Contains("Cancelled: Wrong name"));
+            }
+
+            window.Close();
         }
     }
 

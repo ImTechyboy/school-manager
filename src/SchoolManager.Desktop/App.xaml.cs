@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
@@ -24,6 +25,7 @@ using SchoolManager.Desktop.Screens.UI06_HomePrincipal;
 using SchoolManager.Desktop.Screens.UI07_HomeTeacher;
 using SchoolManager.Desktop.Screens.UI08_HomeOffice;
 using SchoolManager.Desktop.Screens.UI10_Students;
+using SchoolManager.Desktop.Screens.UI34_Certificates;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
@@ -859,6 +861,8 @@ public partial class App : System.Windows.Application
             PageId.DailyBook => DailyBookScreen(database, user, clock),
             PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
+            PageId.Certificates when RolePermissions.For(user.Role, CertificateRules.View) != Grant.No =>
+                new CertificatesPage(StudentPartsFor(database, clock, new StudentRepository(database, clock)), user),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
             _ => null,
@@ -879,23 +883,24 @@ public partial class App : System.Windows.Application
         _collectFrom = null;
     }
 
+    private StudentParts StudentPartsFor(DbConnectionFactory database, IClock clock, StudentRepository students) =>
+        new(
+            students, students, students, new ChargeRepository(database, clock),
+            new DiscountRepository(database, clock), new LateFineRepository(database, clock),
+            new PrincipalApproval(_login!), new PhotoShrinker(),
+            students, new StudentTemplate(), students, clock)
+        {
+            Reports = ReportsFor(database, clock),
+            Certificates = students,
+            CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
+            Pc = new PcSettingsFile(PcFile),
+        };
+
     private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
         var students = new StudentRepository(database, clock);
 
-        var page = new StudentsPage(
-            new StudentParts(
-                students, students, students, new ChargeRepository(database, clock),
-                new DiscountRepository(database, clock), new LateFineRepository(database, clock),
-                new PrincipalApproval(_login!), new PhotoShrinker(),
-                students, new StudentTemplate(), students, clock)
-            {
-                Reports = ReportsFor(database, clock),
-                Certificates = students,
-                CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
-                Pc = new PcSettingsFile(PcFile),
-            },
-            user);
+        var page = new StudentsPage(StudentPartsFor(database, clock, students), user);
         page.CollectAsked += (_, id) =>
         {
             _collectFrom = id;
