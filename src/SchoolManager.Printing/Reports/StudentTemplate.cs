@@ -259,7 +259,7 @@ public sealed class StudentTemplate : IStudentSheets
     }
 
     // Looked at before anything in the file is opened. Returns why it is refused, or null.
-    private static string? Unsafe(byte[] content)
+    internal static string? Unsafe(byte[] content)
     {
         try
         {
