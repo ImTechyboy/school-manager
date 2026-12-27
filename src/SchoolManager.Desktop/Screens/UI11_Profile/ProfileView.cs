@@ -21,7 +21,7 @@ namespace SchoolManager.Desktop.Screens.UI11_Profile;
 /// </summary>
 public sealed class ProfileView : UserControl, IUnsavedWork
 {
-    private static readonly string[] Later = ["Attendance", "Results", "Certificates"];
+    private static readonly string[] Later = ["Attendance", "Certificates"];
 
     private readonly StudentParts _parts;
     private readonly CurrentUser _user;
@@ -343,9 +343,10 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
         var tabs = new List<string> { "Details" };
         tabs.AddRange(student.Money is null ? [] : ["Fees"]);
-        tabs.AddRange(ShowsLaterTabs ? Later[..2] : []);
+        tabs.AddRange(ShowsLaterTabs ? Later[..1] : []);
+        tabs.AddRange(student.Results is null ? [] : ["Results"]);
         tabs.AddRange(student.Documents is null ? [] : ["Documents"]);
-        tabs.AddRange(ShowsLaterTabs ? Later[2..] : []);
+        tabs.AddRange(ShowsLaterTabs ? Later[1..] : []);
         tabs.AddRange(student.History is null ? [] : ["History"]);
         var chosen = _tabs.SelectedItem as string ?? tabs[0];
         _filling = true;
@@ -395,6 +396,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
                     : null,
                 async (button, document) => await ViewAsync(button, document),
                 async document => await CopyAsync(document)),
+            "Results" => new ResultsTab(student.Results!),
             "History" => new HistoryTab(student.History!),
             _ => FormParts.Text("Coming in a later stage"),
         };

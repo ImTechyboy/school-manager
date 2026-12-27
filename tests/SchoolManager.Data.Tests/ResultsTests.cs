@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.Students;
 using SchoolManager.Data.Repositories;
 using Xunit;
 
@@ -209,7 +210,18 @@ public sealed class ResultsTests : IDisposable
         Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 913, "REPEAT", null)).IsSuccess);
         Assert.Equal(ResultsStore.NeedsReason, (await new DecideResultAction(_store).RunAsync(Principal, Section, 912, "REPEAT", null)).Error!.Message);
         Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 912, "REPEAT", "Long illness")).IsSuccess);
+        var students = new StudentRepository(_pc.Database, _clock);
+        Assert.Empty(students.Profile(911, new ProfileScope(null, false, false, false, false, true)).Value.Results!);
+        Assert.Null(students.Profile(911, new ProfileScope(null, false, false, false, false)).Value.Results);
         Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).IsSuccess);
+
+        // The profile shows the finalised result with each paper behind it (UI-11).
+        var shown = students.Profile(911, new ProfileScope(null, false, false, false, false, true)).Value.Results!.Single();
+        Assert.Equal(("76.00%", "B1", "Pass", "Promote"), (shown.Percent, shown.Grade, shown.Outcome, shown.Decision));
+        Assert.Contains(new ResultPaperLine("Maths", "Half-yearly", "60 of 100", "60.00%", true), shown.Papers);
+        var medical = students.Profile(912, new ProfileScope(null, false, false, false, false, true)).Value.Results!.Single();
+        Assert.Equal("Repeat", medical.Decision);
+        Assert.Contains(new ResultPaperLine("Maths", "Half-yearly", "Medical", null, false), medical.Papers);
 
         // Nothing can be changed until it is unlocked.
         var paper = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == _final)
