@@ -171,6 +171,8 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
                 return Refuse(PrincipalOnly);
             }
 
+            // A reason without grace marks is not kept, and a line that stays as it was is not saved again (BUG-359).
+            entry = entry with { GraceReason = entry.GraceX100 > 0 ? entry.GraceReason : null };
             var oldEntry = was is null ? null : new MarkEntry(StatusOf(was.Value.Item2), was.Value.Item3 is { } m ? (int)m : null, (int)was.Value.Item4, was.Value.Item5);
             var newText = Text(entry);
             var oldText = oldEntry is null ? Text(new MarkEntry(MarkStatus.NotEntered, null)) : Text(oldEntry);
@@ -217,7 +219,7 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
                     VALUES (@examSubjectId, @enrolmentId, @status, @marks, @grace, @reason, @approved, @now, @user) RETURNING id;
                     """,
                     new { examSubjectId, enrolmentId, status, marks = entry.MarksX100, grace = entry.GraceX100, reason = entry.GraceX100 > 0 ? entry.GraceReason : null, approved, now, user = user.Id });
-                next = 1;
+                next = Born(unit, "mark", id);
             }
             else
             {
@@ -362,7 +364,7 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
                     VALUES (@examId, @enrolmentId, @classSubjectId, @grade, @now, @user) RETURNING id;
                     """,
                     new { examId, enrolmentId, classSubjectId, grade = shown, now = Now(), user = user.Id });
-                next = 1;
+                next = Born(unit, "activity_grade", id);
             }
             else
             {
@@ -482,7 +484,7 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
                     unit,
                     "INSERT INTO report_remark (exam_id, enrolment_id, remark, created_at, created_by) VALUES (@examId, @enrolmentId, @remark, @now, @user) RETURNING id;",
                     new { examId, enrolmentId, remark, now = Now(), user = user.Id });
-                next = 1;
+                next = Born(unit, "report_remark", id);
             }
             else
             {
@@ -631,6 +633,20 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
     {
         unit.EnsureOpen();
         unit.Connection.Execute(sql, values, unit.Transaction);
+    }
+
+    // A line that is cleared is deleted, and a new line may get the same id. Its version starts above everything that happened to
+    // that id, so a window that saw the old line cannot write over the new one (BUG-355). Each change is one history row.
+    private static long Born(UnitOfWork unit, string entity, long id)
+    {
+        var version = Query<long>(unit, "SELECT count(*) FROM audit_log WHERE entity = @entity AND entity_id = @id;", new { entity, id }).Single() + 1;
+
+        if (version != 1)
+        {
+            Execute(unit, $"UPDATE {entity} SET row_version = @version WHERE id = @id;", new { version, id });
+        }
+
+        return version;
     }
 
     private static long Insert(UnitOfWork unit, string sql, object values)

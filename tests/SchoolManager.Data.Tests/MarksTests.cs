@@ -104,7 +104,39 @@ public sealed class MarksTests : IDisposable
     [Fact]
     public async Task Two_teachers_in_one_grid_cannot_overwrite_each_other_and_medical_retest_and_grace_need_the_principal()
     {
+        // A window that saw a line before it was cleared cannot write over what was typed after (BUG-355): a line that is made
+        // again gets a version above everything that happened to it. The same for a grade and a remark.
+        _pc.Execute($"""
+            INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+            VALUES (903, 'M903', 'Chitra', 'chitra', '2015-01-01', 'FEMALE', '2026-04-01', 'ACTIVE', {By});
+            INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, roll_no, joined_on, created_at, created_by)
+            VALUES (903, 903, 1, 41, 3, '2026-04-01', {By});
+            """);
+        var chitra = 903L;
+        Assert.Equal(1, (await Save(Ravi, "Maths", chitra, 0, new(MarkStatus.Scored, 6000))).Value);
+        Assert.Equal(0, (await Save(Ravi, "Maths", chitra, 1, new(MarkStatus.NotEntered, null))).Value);
+        Assert.Equal(3, (await Save(Ravi, "Maths", chitra, 0, new(MarkStatus.Scored, 7500))).Value);
+        Assert.Equal(ConcurrentChange.Message, (await Save(Admin, "Maths", chitra, 1, new(MarkStatus.Scored, 6100))).Error!.Message);
+
+        var grade = new ActivityGradeAction(_store);
+        Assert.Equal(1, (await grade.RunAsync(Gita, _exam, 803, _sectionId, chitra, 0, "A1")).Value);
+        Assert.Equal(0, (await grade.RunAsync(Gita, _exam, 803, _sectionId, chitra, 1, null)).Value);
+        Assert.Equal(3, (await grade.RunAsync(Gita, _exam, 803, _sectionId, chitra, 0, "B1")).Value);
+        Assert.Equal(ConcurrentChange.Message, (await grade.RunAsync(Admin, _exam, 803, _sectionId, chitra, 1, "A2")).Error!.Message);
+
+        var remark = new RemarkAction(_store);
+        Assert.Equal(1, (await remark.RunAsync(Tara, _exam, _sectionId, chitra, 0, "Good")).Value);
+        Assert.Equal(0, (await remark.RunAsync(Tara, _exam, _sectionId, chitra, 1, string.Empty)).Value);
+        Assert.Equal(3, (await remark.RunAsync(Tara, _exam, _sectionId, chitra, 0, "Better")).Value);
+        Assert.Equal(ConcurrentChange.Message, (await remark.RunAsync(Admin, _exam, _sectionId, chitra, 1, "Fine")).Error!.Message);
+
         Assert.Equal(1, (await Save(Ravi, "Maths", _asha, 0, new(MarkStatus.Scored, 6000))).Value);
+
+        // A reason typed without grace marks is not kept, and saving the same line again changes nothing (BUG-359).
+        var history = _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'mark';");
+        Assert.Equal(3, (await Save(Principal, "Maths", chitra, 3, new(MarkStatus.Scored, 7500, 0, "Typed by mistake"))).Value);
+        Assert.Equal(history, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'mark';"));
+        Assert.Equal(0, _pc.Read<long>("SELECT count(*) FROM mark WHERE grace_reason IS NOT NULL;"));
 
         // A second window still holds version 0 for this line.
         Assert.Equal(ConcurrentChange.Message, (await Save(Admin, "Maths", _asha, 0, new(MarkStatus.Scored, 6100))).Error!.Message);
