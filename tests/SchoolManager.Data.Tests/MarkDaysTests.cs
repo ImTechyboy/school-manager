@@ -1,6 +1,7 @@
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Attendance;
 using Xunit;
@@ -121,5 +122,55 @@ public sealed class MarkDaysTests : IDisposable
         Assert.Equal(DayStatus.Absent, Day(Monday, _second).Status);
         Assert.Equal(MarkRules.NotYet, (await Mark(Principal, _second, _school.Clock.Today.AddDays(1), DayStatus.Present)).Error!.Message);
         Assert.Equal(MarkRules.NotMarkable, (await Mark(Principal, _second, Monday, DayStatus.Holiday)).Error!.Message);
+    }
+
+    // UI-27: who needs review is first, a hand mark gives way to a holiday on the page, and Finalise day lists the names.
+    [Fact]
+    public async Task The_day_page_puts_review_first_and_Finalise_day_is_refused_with_the_names()
+    {
+        var holiday = Monday.AddDays(1);
+        _school.Execute($"INSERT INTO holiday (name, from_date, to_date, applies_to, created_at, created_by) VALUES ('Fair', '{holiday:yyyy-MM-dd}', '{holiday:yyyy-MM-dd}', 'STAFF', '2027-03-01T00:00:00Z', 1);");
+        Punch(Monday, "08:00");
+        await new WorkOutDaysAction(_school.Data, _school.Clock).RunAsync(Principal, Monday, holiday);
+        var read = new ReadStaffDayAction(_school.Data, _school.Clock);
+
+        var page = (await read.RunAsync(As(Role.Receptionist), Monday)).Value;
+
+        Assert.Equal(["Sunita Verma"], page.NeedsReview.Select(line => line.Name));
+        Assert.Equal(PunchDay.MissingOut, page.NeedsReview[0].ReviewReason);
+        Assert.False(page.CanFinalise);
+        var refused = await new FinaliseDateAction(_school.Data, _school.Clock).RunAsync(Principal, Monday);
+        Assert.Contains("Sunita Verma", refused.Error!.Message, StringComparison.Ordinal);
+        Assert.False((await read.RunAsync(As(Role.Teacher), Monday)).IsSuccess);
+
+        // A mark under a holiday shows as the holiday, and the mark is still stored as typed.
+        Assert.True((await Mark(Principal, _staff, holiday, DayStatus.Absent)).IsSuccess);
+        Assert.Equal(DayStatus.Holiday, (await read.RunAsync(Principal, holiday)).Value.All.Single(line => line.StaffId == _staff).Status);
+        Assert.Equal(DayStatus.Absent, Day(holiday, _staff).Status);
+
+        Assert.True((await Mark(Principal, _staff, Monday, DayStatus.Present)).IsSuccess);
+        Assert.True((await read.RunAsync(Principal, Monday)).Value.CanFinalise);
+        var done = await new FinaliseDateAction(_school.Data, _school.Clock).RunAsync(As(Role.Receptionist), Monday);
+        Assert.True(done.IsSuccess, done.Error?.Message);
+        Assert.True(Day(Monday, _staff).IsFinal && Day(Monday, _second).IsFinal);
+        Assert.False((await read.RunAsync(Principal, Monday)).Value.CanFinalise);
+        await new FinaliseDateAction(_school.Data, _school.Clock).RunAsync(Principal, holiday);
+        Assert.Equal((DayStatus.Holiday, true), (Day(holiday, _staff).Status, Day(holiday, _staff).IsFinal));
+    }
+
+    [Fact]
+    public async Task The_month_report_counts_each_kind_of_day_as_it_shows_now()
+    {
+        Punch(Monday, "08:00", "14:00");
+        Punch(Monday.AddDays(1), "09:00", "11:00");
+        await new WorkOutDaysAction(_school.Data, _school.Clock).RunAsync(Principal, Monday, Monday.AddDays(6));
+        await Mark(Principal, _second, Monday, DayStatus.Late);
+
+        var report = (await new ReadStaffMonthAction(_school.Data).RunAsync(As(Role.Accountant), 2027, 3)).Value;
+
+        var sunita = report.Single(line => line.StaffId == _staff);
+        Assert.Equal((1, 0, 1, 7, 1, 360 + 120), (sunita.Present, sunita.Late, sunita.HalfDay, sunita.Absent, sunita.WeeklyOff, sunita.WorkedMinutes));
+        Assert.Equal(1, report.Single(line => line.StaffId == _second).Late);
+        Assert.False((await new ReadStaffMonthAction(_school.Data).RunAsync(As(Role.Teacher), 2027, 3)).IsSuccess);
     }
 }
