@@ -273,6 +273,7 @@ For each staff member and day, in this order:
 - **Transfer Certificate:** unpaid fees show a warning. Only the principal can allow it, with a reason. Issuing it marks the student LEFT from that date. A student can have only one live TC.
 - A second print says DUPLICATE. The details printed are the saved ones.
 - Bonafide needs an active student. Character certificates can also be given to past students.
+- **Look (DEC-121, TASK-081):** a school may choose one of the ready designs or its own letterhead picture. The saved details are printed only in the space between the school's header and footer space. A duplicate prints in the look the original used.
 
 ## 8. Transport
 
@@ -388,6 +389,13 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `exam.pass_percent` | 33 | P | Lowest pass in each subject |
 | `print.receipt_layout` | A4 | Any | A4 or THERMAL. Saved for each PC, not in the database |
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
+
+**Settings that TASK-081 adds (DEC-121).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
+
+- `certificates.design`: default STANDARD, changed by P. STANDARD, CLASSIC, MODERN or LETTERHEAD (DEC-121)
+- `certificates.letterhead_id`: default empty, changed by P. The attachment of the school's letterhead picture (JPEG or PNG, A4 portrait, 2 MB at most)
+- `certificates.letterhead_top_mm`: default 40, changed by P. Header space kept empty on a letterhead, 0 to 100 mm
+- `certificates.letterhead_bottom_mm`: default 25, changed by P. Footer space kept empty on a letterhead, 0 to 100 mm
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
 
