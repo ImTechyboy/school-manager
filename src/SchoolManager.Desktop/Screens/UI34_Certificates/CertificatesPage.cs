@@ -9,6 +9,7 @@ using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI11_Profile;
+using SchoolManager.Desktop.Screens.UI35_IdCards;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI34_Certificates;
@@ -36,6 +37,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
     private readonly TextBox _findIssued = FormParts.Box(longest: 100);
     private readonly StackPanel _issuedList = new();
     private readonly StackPanel _issued = new();
+    private IdCardsView? _idCards;
     private IReadOnlyList<IssuedCertificate> _all = [];
     private StudentForm? _form;
     private UIElement? _formHome;
@@ -60,6 +62,11 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         }
 
         tabs.Add("Issued");
+
+        if (parts.HasIdCards)
+        {
+            tabs.Add("ID cards");
+        }
         _findButton = FormParts.Button("Find", "SecondButton", () => _ = FindAsync());
         var page = new DockPanel();
 
@@ -131,6 +138,13 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
             return;
         }
 
+        if (tab == "ID cards")
+        {
+            _idCards ??= new IdCardsView(_parts, _user);
+            _body.Content = _idCards;
+            return;
+        }
+
         _body.Content = _issued;
         await LoadIssuedAsync();
     }
@@ -143,6 +157,10 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         if (_form is not null)
         {
             _form.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
+        else if (Tab == "ID cards")
+        {
+            _idCards?.FocusStart();
         }
         else
         {

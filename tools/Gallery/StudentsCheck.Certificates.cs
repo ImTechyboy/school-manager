@@ -2,6 +2,8 @@ using System.Windows.Controls;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.IdCards;
+using SchoolManager.Application.Students;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -126,9 +128,9 @@ internal static partial class StudentsCheck
     {
         (Role Role, string[] Tabs)[] expected =
         [
-            (Role.Principal, ["Issue", "Issued"]),
-            (Role.Admin, ["Issue", "Issued"]),
-            (Role.AdmissionClerk, ["Issue", "Issued"]),
+            (Role.Principal, ["Issue", "Issued", "ID cards"]),
+            (Role.Admin, ["Issue", "Issued", "ID cards"]),
+            (Role.AdmissionClerk, ["Issue", "Issued", "ID cards"]),
         ];
 
         foreach (var (role, tabs) in expected)
@@ -277,17 +279,85 @@ internal static partial class StudentsCheck
                 Until(() => Says(page, "Cancelled: Wrong name"));
             }
 
+            foreach (var problem in IdCardsFlow(page, window, paper, role))
+            {
+                yield return problem;
+            }
+
             window.Close();
+        }
+    }
+
+    // UI-35: find students, those with no photo first, tick them and print once.
+    private static IEnumerable<string> IdCardsFlow(CertificatesPage page, ShellWindow window, Certificates paper, Role role)
+    {
+        Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "ID cards";
+        Settle(window);
+        var print = Named<Button>(page, "PrintIdCards");
+
+        if (print.IsEnabled)
+        {
+            yield return $"{role}: Print cards is on before any student is chosen";
+        }
+
+        Named<TextBox>(page, "FindIdCards").Text = "Asha";
+        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+        Until(() => GalleryCheck.Elements(page).OfType<CheckBox>().Any());
+        Settle(window);
+        var boxes = GalleryCheck.Elements(page).OfType<CheckBox>().ToList();
+
+        if (boxes.Count != 2 || !boxes[0].Content.ToString()!.Contains("No photo", StringComparison.Ordinal)
+            || boxes[1].Content.ToString()!.Contains("No photo", StringComparison.Ordinal))
+        {
+            yield return $"{role}: the students are listed {boxes.Count} times, or the one with no photo is not first";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "TickAll"));
+        Settle(window);
+
+        if (!print.IsEnabled || !Says(page, "2 chosen of 2  ·  1 page"))
+        {
+            yield return $"{role}: ticking all does not turn Print cards on or count the pages";
+        }
+
+        ShellCheck.Click(print);
+        Until(() => paper.IdCardSheets.Count == 1);
+        Settle(window);
+
+        if (paper.IdCardSheets[0].Cards.Count != 2 || !Says(page, "2 cards were sent to the printer"))
+        {
+            yield return $"{role}: the ID cards were not printed once";
         }
     }
 
     private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));
 
-    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates };
+    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates, IdCards = certificates, IdCardPaper = certificates };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, IIdCardStore, IIdCardPaper
     {
+        public List<IdCardSheet> IdCardSheets { get; } = [];
+
+        public Result<IReadOnlyList<IdCardStudent>> List(StudentFilter filter, CurrentUser user) =>
+            Result.Success<IReadOnlyList<IdCardStudent>>(
+            [
+                new(1, "Asha Rao", null, "1001", "Class 1 A", "Mohan", "9876500000", false),
+                new(2, "Asha Verma", null, "1002", "Class 1 A", "Ravi", null, true),
+            ]);
+
+        public Result<IdCardSheet> Read(IReadOnlyList<long> studentIds, CurrentUser user) =>
+            Result.Success(new IdCardSheet(
+                new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"), null, "2026-27", false,
+                [.. studentIds.Select(id => new IdCardFace(new IdCardStudent(id, "Asha", null, "1", "Class 1 A", null, null, false), null))]));
+
+        public TestPrint Print(IdCardSheet sheet, string printer)
+        {
+            IdCardSheets.Add(sheet);
+            return new(true, "Sent");
+        }
+
         private readonly List<IssuedCertificate> _issued = [];
 
         public List<CertificatePrint> Printed { get; } = [];
