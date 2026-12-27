@@ -174,9 +174,8 @@ public sealed class CertificatesPage : UserControl
         var form = new IssueCertificateForm(_parts, _user, profile.Value);
         ShowForm(_issue, $"Certificate for {row.Name}", form, onDone: async () =>
         {
-            _issue.Children.Clear();
-            BuildIssue();
             _found.Children.Clear();
+            _find.Text = string.Empty;
             await Task.CompletedTask;
         });
     }
