@@ -312,6 +312,7 @@ public sealed class AttendanceTests : IDisposable
 
         var sheet = (await Read(Principal, Today)).Value;
         Assert.False(sheet.Students.Single(one => one.EnrolmentId == late).Stored);
+        Assert.Contains(31L, (await new ReadAttendanceTodayAction(_store, _clock).RunAsync(Principal)).Value.NotMarked);
         Assert.True((await Mark(Principal, Today, AttendanceStatus.Present)).IsSuccess);
 
         Assert.Equal(before + 1, _pc.Read<long>("SELECT count(*) FROM student_attendance;"));

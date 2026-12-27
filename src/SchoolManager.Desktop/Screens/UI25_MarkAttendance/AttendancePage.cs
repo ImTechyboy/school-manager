@@ -165,7 +165,7 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
     {
         if (_section.Items.Count > 0)
         {
-            await ShowAsync();
+            await ShowAsync(focusFirst: true);
             return;
         }
 
@@ -212,7 +212,7 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
             return;
         }
 
-        await ShowAsync();
+        await ShowAsync(focusFirst: true);
     }
 
     private async Task ShowAsync(bool focusFirst = false)
@@ -438,14 +438,13 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         _message.Text = text;
         _message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-        // After the layout has run, so the bar and the button under it are both in sight.
-        if (_reload.Visibility == Visibility.Visible)
+        // After the layout has run, so the message and the button under it are both in sight (BUG-334).
+        if (text.Length > 0)
         {
             Dispatcher.BeginInvoke(() =>
             {
                 UpdateLayout();
                 _message.BringIntoView();
-                _reload.BringIntoView();
             }, System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }

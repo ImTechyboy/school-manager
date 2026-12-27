@@ -278,6 +278,13 @@ internal static class AttendanceCheck
         page.AskToLeave = () => true;
         ShellCheck.Click(Named<Button>(page, "ReloadAttendance"));
         SettingsCheck.Until(() => !page.HasUnsavedWork);
+        Settle(window);
+
+        if (!IsFocusIn(window, Named<ListBox>(page, "Mark1")))
+        {
+            yield return "LongClass: after Reload the keyboard is not on the first student";
+        }
+
         window.Close();
     }
 

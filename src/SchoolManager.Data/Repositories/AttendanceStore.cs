@@ -72,8 +72,17 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
+            // A class is marked when it has a register and every student in it that day has a mark (BUG-374).
             var marked = Query<long>(
-                    unit, "SELECT class_section_id FROM attendance_register WHERE attendance_date = @day;", new { day = Text(today) })
+                    unit,
+                    """
+                    SELECT g.class_section_id FROM attendance_register g WHERE g.attendance_date = @day
+                    AND NOT EXISTS (SELECT 1 FROM enrolment e WHERE e.class_section_id = g.class_section_id
+                        AND e.joined_on <= @day AND (e.left_on IS NULL OR e.left_on >= @day)
+                        AND NOT EXISTS (SELECT 1 FROM student_attendance a JOIN attendance_register r ON r.id = a.register_id
+                            WHERE a.enrolment_id = e.id AND r.attendance_date = @day));
+                    """,
+                    new { day = Text(today) })
                 .ToHashSet();
             var withStudents = Query<long>(
                     unit,
