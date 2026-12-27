@@ -21,6 +21,7 @@ public enum HomeAsk
     Backup,
     NewAdmission,
     ImportStudents,
+    OpenStudents,
     Search,
     CountCash,
     CashInHand,

@@ -32,6 +32,7 @@ public sealed class StudentProfileTests : IDisposable
         _pc.Execute("UPDATE enrolment SET left_on = joined_on;");
         _pc.Execute($"INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (11, 1, 1, 'Q', {By}), (12, 1, 2, 'Q', {By}), (13, 1, 1, 'R', {By});");
         _pc.Execute("UPDATE app_setting SET value = '2026-04-01' WHERE key = 'fees.start_date';");
+        _pc.Execute("UPDATE app_setting SET value = 'ON' WHERE key = 'security.teacher_logins';");
         _pc.Execute(
             $"""
             INSERT INTO subject (id, name, kind, created_at, created_by) VALUES (71, 'Sanskrit', 'MAIN', {By}), (72, 'French', 'MAIN', {By});
