@@ -59,8 +59,9 @@ public static class PunchDay
     public const string NoShift = "No shift";
 
     /// <summary>
-    /// The 5 steps in order. A hand mark is kept as it is; the caller must not overwrite it (see
-    /// <see cref="MayReplace"/>). A day with one punch is Absent and sent for review as "Missing OUT", so that it
+    /// The 5 steps in order. A hand mark comes after a holiday, a weekly day off and approved leave, and before the punches,
+    /// so punches never change it. The caller must always give the hand mark in <see cref="DayFacts.ByHand"/>, and keeps the
+    /// marked value stored (DEC-115). A day with one punch is Absent and sent for review as "Missing OUT", so that it
     /// cannot be finalised, and so that nobody is paid for a day nobody has looked at.
     /// </summary>
     public static DayResult WorkOut(DayFacts day)
@@ -113,7 +114,7 @@ public static class PunchDay
 
         var worked = (int)(last.ToTimeSpan() - first.ToTimeSpan()).TotalMinutes;
         var status = worked < shift.HalfDayBelowMinutes ? DayStatus.HalfDay
-            : first > shift.Start.AddMinutes(shift.GraceMinutes) ? DayStatus.Late
+            : first.ToTimeSpan() > shift.Start.ToTimeSpan() + TimeSpan.FromMinutes(shift.GraceMinutes) ? DayStatus.Late
             : DayStatus.Present;
 
         return new DayResult(status, DaySource.Machine, first, last, worked, null);
@@ -140,10 +141,11 @@ public static class PunchDay
     }
 
     /// <summary>
-    /// Working out the days again never changes a hand mark or a final day (RULE-33). Only the principal
-    /// changes those, with a reason.
+    /// Only a final day is never changed (RULE-33). A day marked by hand may give way to a holiday, a weekly day off or approved
+    /// leave: <see cref="WorkOut"/> puts those first when the hand mark is given in <see cref="DayFacts.ByHand"/>, and the day
+    /// shows the hand mark again when they go. Punches never change a hand mark.
     /// </summary>
-    public static bool MayReplace(bool isFinal, DaySource existing) => !isFinal && existing != DaySource.Manual;
+    public static bool MayReplace(bool isFinal, DaySource existing) => !isFinal;
 
     /// <summary>1 is Monday and 7 is Sunday, as in the school calendar.</summary>
     public static int IsoDay(DateOnly day) => day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek;
