@@ -1,0 +1,354 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Exams;
+using SchoolManager.Desktop.Common;
+
+namespace SchoolManager.Desktop.Screens.UI30_ExamSetup;
+
+/// <summary>
+/// UI-30: the exams of the school year on the left. On the right, for the class chosen: its share, its main subjects, and
+/// the maximum and pass marks and date of each (TASK-061). Under it, what the shares of each class add up to: results can be
+/// finalised only at exactly 100. Each change is saved by its own button, one at a time. The rules are in the actions.
+/// </summary>
+public sealed class ExamSetupPage : UserControl, IUnsavedWork
+{
+    public const string NoYear = "The school year is not set up yet.";
+    public const string NoExams = "No exams yet. Add the first one, such as Half-yearly.";
+    public const string NoClasses = "No class has main subjects yet. Add them under Settings, Subjects.";
+    public const string BadNumber = "Type the marks as a number such as 80 or 33.5.";
+    public const string Saved = "Saved.";
+
+    private readonly IExamStore _store;
+    private readonly CurrentUser _user;
+    private readonly ListBox _exams = new() { Name = "ExamList", MinHeight = 120, MaxHeight = 260 };
+    private readonly TextBox _name = FormParts.Box(longest: 60);
+    private readonly ComboBox _class = FormParts.List([]);
+    private readonly TextBox _share = FormParts.Box(longest: 3);
+    private readonly StackPanel _subjects = new();
+    private readonly StackPanel _totals = new() { Name = "ShareTotals" };
+    private readonly MessageBar _message = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly StackPanel _right = new() { Margin = new Thickness(24, 0, 0, 0) };
+    private readonly Button _saveClass = new() { Content = "Save this class", Name = "SaveExamClass" };
+    private readonly Button _removeClass = new() { Content = "Take this class out", Name = "RemoveExamClass" };
+    private readonly Dictionary<long, (CheckBox On, TextBox Max, TextBox Pass, DatePicker Date)> _lines = [];
+    private ExamSetup? _setup;
+    private string _kept = string.Empty;
+    private bool _filling;
+    private bool _busy;
+
+    public ExamSetupPage(IExamStore store, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(user);
+        (_store, _user) = (store, user);
+        Focusable = false;
+        (_name.Name, _class.Name, _share.Name) = ("ExamName", "ExamClass", "ExamShare");
+        AutomationProperties.SetName(_exams, "Exams");
+        AutomationProperties.SetName(_name, "Name of the exam");
+        AutomationProperties.SetName(_class, "Class");
+        AutomationProperties.SetName(_share, "Share of the class in this exam, percent");
+        _saveClass.SetResourceReference(StyleProperty, "MainButton");
+        _removeClass.SetResourceReference(StyleProperty, "QuietButton");
+
+        var add = FormParts.Button("Add exam", "SecondButton", async () => await AddAsync());
+        var rename = FormParts.Button("Rename", "SecondButton", async () => await RenameAsync());
+        var remove = FormParts.Button("Remove exam", "QuietButton", async () => await RemoveExamAsync());
+        (add.Name, rename.Name, remove.Name) = ("AddExam", "RenameExam", "RemoveExam");
+        var buttons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+
+        foreach (var button in new[] { add, rename, remove })
+        {
+            button.Margin = new Thickness(0, 0, 8, 8);
+            buttons.Children.Add(button);
+        }
+
+        var left = new StackPanel { Width = 260 };
+        left.Children.Add(FormParts.Text("Exams", "SectionTitle", 8));
+        left.Children.Add(_exams);
+        left.Children.Add(FormParts.Text("Name", "Label", 2));
+        left.Children.Add(_name);
+        left.Children.Add(buttons);
+
+        _right.Children.Add(FormParts.Text("Class, share and subjects", "SectionTitle", 8));
+        _right.Children.Add(FormParts.Text("Class", "Label", 2));
+        _class.Margin = new Thickness(0, 0, 0, 8);
+        _class.Width = 260;
+        _class.HorizontalAlignment = HorizontalAlignment.Left;
+        _right.Children.Add(_class);
+        _right.Children.Add(FormParts.Text("Share of this exam in the class result (%)", "Label", 2));
+        _share.Width = 80;
+        _share.HorizontalAlignment = HorizontalAlignment.Left;
+        _share.Margin = new Thickness(0, 0, 0, 8);
+        _right.Children.Add(_share);
+        _right.Children.Add(_subjects);
+        var classButtons = FormParts.Row(_saveClass, _removeClass);
+        _saveClass.Margin = new Thickness(0, 8, 8, 8);
+        _removeClass.Margin = new Thickness(0, 8, 0, 8);
+        _right.Children.Add(classButtons);
+
+        var body = new StackPanel { Orientation = Orientation.Horizontal };
+        body.Children.Add(left);
+        body.Children.Add(_right);
+        var page = new StackPanel();
+        page.Children.Add(_message);
+        page.Children.Add(body);
+        page.Children.Add(FormParts.Text("Shares of each class", "SectionTitle", 8));
+        page.Children.Add(_totals);
+        ((StackPanel)_totals).Margin = new Thickness(0, 0, 0, 12);
+        Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page };
+
+        _exams.SelectionChanged += (_, _) => ShowExam();
+        _class.SelectionChanged += (_, _) => ShowClass();
+        _saveClass.Click += async (_, _) => await SaveClassAsync();
+        _removeClass.Click += async (_, _) => await RemoveClassAsync();
+        _share.TextChanged += (_, _) => Say(string.Empty);
+        Loaded += async (_, _) => await LoadAsync();
+    }
+
+    /// <summary>The words on the page when something is wrong or done, or empty.</summary>
+    public string Problem => _message.Text;
+
+    /// <summary>True once the exams are on the screen.</summary>
+    public bool IsReady => _setup is not null;
+
+    /// <summary>The share, subjects and marks of the class on the screen were typed and not saved.</summary>
+    public bool HasUnsavedWork => _setup is not null && _kept.Length > 0 && Snapshot() != _kept;
+
+    public async Task LoadAsync(long? keepExam = null, string? keepClass = null)
+    {
+        var read = await new ReadExamSetupAction(_store).RunAsync(_user);
+
+        if (!read.IsSuccess)
+        {
+            Say(read.Error!.Message);
+            return;
+        }
+
+        _setup = read.Value;
+        _filling = true;
+        _exams.ItemsSource = _setup.Exams.Select(one => new Pick<long>(one.Id, one.Name)).ToList();
+        _exams.SelectedItem = ((IEnumerable<Pick<long>>)_exams.ItemsSource).FirstOrDefault(one => one.Value == keepExam)
+            ?? ((IEnumerable<Pick<long>>)_exams.ItemsSource).FirstOrDefault();
+        _filling = false;
+        ShowTotals();
+        ShowExam(keepClass);
+
+        if (_setup.Year is null)
+        {
+            Say(NoYear);
+        }
+        else if (_setup.Exams.Count == 0 && _message.Text.Length == 0)
+        {
+            Say(NoExams, MessageKind.Success);
+        }
+    }
+
+    private ExamRow? Exam => _exams.SelectedItem is Pick<long> chosen ? _setup?.Exams.FirstOrDefault(one => one.Id == chosen.Value) : null;
+
+    private ExamClassChoice? Choice => _class.SelectedItem is Pick<(long, long?)> chosen
+        ? _setup?.Classes.FirstOrDefault(one => (one.ClassLevelId, one.StreamId) == chosen.Value)
+        : null;
+
+    private ExamClassRow? Row => Exam is { } exam && Choice is { } choice
+        ? exam.Classes.FirstOrDefault(one => one.ClassLevelId == choice.ClassLevelId && one.StreamId == choice.StreamId)
+        : null;
+
+    private void ShowExam(string? keepClass = null)
+    {
+        if (_filling)
+        {
+            return;
+        }
+
+        _right.IsEnabled = Exam is not null && _setup is { Classes.Count: > 0 };
+        _name.Text = Exam?.Name ?? string.Empty;
+        _filling = true;
+        var keep = keepClass ?? (_class.SelectedItem as Pick<(long, long?)>)?.Name;
+        var picks = (_setup?.Classes ?? []).Select(one => new Pick<(long, long?)>(
+            (one.ClassLevelId, one.StreamId), Exam?.Classes.Any(row => row.ClassLevelId == one.ClassLevelId && row.StreamId == one.StreamId) == true ? $"{one.Name} (set)" : one.Name)).ToList();
+        _class.ItemsSource = picks;
+        _class.SelectedItem = picks.FirstOrDefault(one => one.Name == keep || one.Name == $"{keep} (set)") ?? picks.FirstOrDefault();
+        _filling = false;
+        ShowClass();
+
+        if (_setup is { Year: not null, Classes.Count: 0 })
+        {
+            Say(NoClasses);
+        }
+    }
+
+    private void ShowClass()
+    {
+        if (_filling)
+        {
+            return;
+        }
+
+        _subjects.Children.Clear();
+        _lines.Clear();
+        var row = Row;
+        _share.Text = row is null ? string.Empty : row.Share.ToString(CultureInfo.InvariantCulture);
+        _removeClass.IsEnabled = row is not null;
+
+        foreach (var subject in Choice?.Subjects ?? [])
+        {
+            var saved = row?.Subjects.FirstOrDefault(one => one.ClassSubjectId == subject.ClassSubjectId);
+            var on = new CheckBox { Content = subject.Name, IsChecked = row is null || saved is not null, Width = 160, VerticalAlignment = VerticalAlignment.Center };
+            on.SetResourceReference(StyleProperty, "Tick");
+            var max = FormParts.Box(Marks(saved?.MaxX100 ?? 10000), 7);
+            var pass = FormParts.Box(Marks(saved?.PassX100 ?? 3300), 7);
+            var date = FormParts.Date(saved?.Date);
+            (on.Name, max.Name, pass.Name, date.Name) =
+                ($"Subject{subject.ClassSubjectId}", $"Max{subject.ClassSubjectId}", $"Pass{subject.ClassSubjectId}", $"Date{subject.ClassSubjectId}");
+            AutomationProperties.SetName(max, $"{subject.Name}, maximum marks");
+            AutomationProperties.SetName(pass, $"{subject.Name}, pass marks");
+            AutomationProperties.SetName(date, $"{subject.Name}, date");
+            (max.Width, pass.Width) = (80, 80);
+            max.Margin = pass.Margin = date.Margin = new Thickness(0, 0, 8, 4);
+            _subjects.Children.Add(FormParts.Row(on, FormParts.Text("Maximum", "Label"), max, FormParts.Text("Pass", "Label"), pass, FormParts.Text("Date", "Label"), date));
+            _lines[subject.ClassSubjectId] = (on, max, pass, date);
+        }
+
+        _kept = Snapshot();
+    }
+
+    private void ShowTotals()
+    {
+        _totals.Children.Clear();
+
+        foreach (var share in _setup?.Shares ?? [])
+        {
+            _totals.Children.Add(FormParts.Text(
+                share.Total == 100 ? $"{share.ClassName} shares total 100%." : CheckSharesAction.Message(share), "Body", 4));
+        }
+    }
+
+    private string Snapshot() =>
+        $"{_share.Text}|{string.Join(";", _lines.OrderBy(one => one.Key).Select(one => $"{one.Key}:{one.Value.On.IsChecked}:{one.Value.Max.Text}:{one.Value.Pass.Text}:{one.Value.Date.SelectedDate}"))}";
+
+    private async Task AddAsync()
+    {
+        var saved = await Run(_name, null, () => new AddExamAction(_store).RunAsync(_user, _name.Text));
+
+        if (saved)
+        {
+            await SelectNewestAsync();
+        }
+    }
+
+    private async Task SelectNewestAsync()
+    {
+        if (_setup is { Exams.Count: > 0 } setup)
+        {
+            _exams.SelectedItem = ((IEnumerable<Pick<long>>)_exams.ItemsSource).FirstOrDefault(one => one.Value == setup.Exams[^1].Id);
+        }
+
+        await Task.CompletedTask;
+    }
+
+    private async Task RenameAsync()
+    {
+        if (Exam is { } exam)
+        {
+            await Run(_name, exam.Id, () => new RenameExamAction(_store).RunAsync(_user, exam.Id, exam.Version, _name.Text));
+        }
+    }
+
+    private async Task RemoveExamAsync()
+    {
+        if (Exam is { } exam && ConfirmBox.Ask(Window.GetWindow(this), $"Remove {exam.Name}?", "The exam and the shares and subjects set for it are removed. This cannot be undone.", "Remove exam", "Keep it"))
+        {
+            await Run(_name, null, () => new RemoveExamAction(_store).RunAsync(_user, exam.Id, exam.Version));
+        }
+    }
+
+    private async Task SaveClassAsync()
+    {
+        if (Exam is not { } exam || Choice is not { } choice)
+        {
+            return;
+        }
+
+        if (!int.TryParse(_share.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var share))
+        {
+            Say(SaveExamClassAction.BadShare);
+            _share.Focus();
+            return;
+        }
+
+        var subjects = new List<ExamSubjectRow>();
+
+        foreach (var subject in choice.Subjects.Where(one => _lines[one.ClassSubjectId].On.IsChecked == true))
+        {
+            var line = _lines[subject.ClassSubjectId];
+
+            if (X100(line.Max.Text) is not { } max || X100(line.Pass.Text) is not { } pass)
+            {
+                Say(BadNumber);
+                (X100(line.Max.Text) is null ? line.Max : line.Pass).Focus();
+                return;
+            }
+
+            subjects.Add(new ExamSubjectRow(
+                subject.ClassSubjectId, subject.Name, max, pass, line.Date.SelectedDate is { } date ? DateOnly.FromDateTime(date) : null));
+        }
+
+        var row = Row;
+        await Run(
+            _share, exam.Id,
+            () => new SaveExamClassAction(_store).RunAsync(_user, new SaveExamClass(exam.Id, choice.ClassLevelId, choice.StreamId, share, row?.Version ?? 0, subjects)),
+            choice.Name);
+    }
+
+    private async Task RemoveClassAsync()
+    {
+        if (Row is { } row && Exam is { } exam)
+        {
+            await Run(_class, exam.Id, () => new RemoveExamClassAction(_store).RunAsync(_user, row.Id, row.Version));
+        }
+    }
+
+    private static string Marks(int x100) => (x100 / 100m).ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static int? X100(string text) =>
+        decimal.TryParse(text.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) && number >= 0 && decimal.Round(number, 2) == number && number < 100000
+            ? (int)(number * 100)
+            : null;
+
+    private void Say(string text, MessageKind kind = MessageKind.Problem)
+    {
+        _message.Kind = kind;
+        _message.Text = text;
+        _message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // One change at a time: a second press while it saves does nothing, and nothing can be typed meanwhile. The keyboard
+    // comes back to the box that was used (DEC-48).
+    private async Task<bool> Run(Control back, long? keepExam, Func<Task<Result>> save, string? keepClass = null)
+    {
+        if (_busy)
+        {
+            return false;
+        }
+
+        _busy = true;
+        IsEnabled = false;
+
+        try
+        {
+            var saved = await save();
+            await LoadAsync(keepExam, keepClass);
+            Say(saved.IsSuccess ? Saved : saved.Error!.Message, saved.IsSuccess ? MessageKind.Success : MessageKind.Problem);
+            return saved.IsSuccess;
+        }
+        finally
+        {
+            IsEnabled = true;
+            _busy = false;
+            back.Focus();
+        }
+    }
+}
