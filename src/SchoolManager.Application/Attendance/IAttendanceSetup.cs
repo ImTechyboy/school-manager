@@ -120,4 +120,10 @@ public interface IAttendanceSetup
 
     /// <summary>Removes the worked-out row of one day, unless it is final or marked by hand.</summary>
     void RemoveOpenStaffDay(long staffId, DateOnly day);
+
+    /// <summary>Marks a day by hand (source MANUAL): a new day is added, and a day that is there takes the status and has no review reason any more. A final day stays final. The caller decides whether it may.</summary>
+    void MarkStaffDay(long staffId, DateOnly day, DayStatus status, long by, DateTimeOffset at);
+
+    /// <summary>Whether the payroll of the month this day is in is final (TBL-52). After that its days cannot change.</summary>
+    bool PayrollIsFinal(DateOnly day);
 }

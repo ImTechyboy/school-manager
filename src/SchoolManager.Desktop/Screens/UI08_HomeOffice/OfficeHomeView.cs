@@ -31,6 +31,7 @@ public sealed class OfficeHomeView : HomeView
         if (read is null)
         {
             AddButton("Search students (Ctrl+K)", HomeAsk.Search, isMain: true);
+            AddButton("Staff attendance", HomeAsk.StaffAttendance);
             return;
         }
 
