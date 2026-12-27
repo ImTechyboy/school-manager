@@ -31,7 +31,7 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
-using SchoolManager.Desktop.Screens.UI30_ExamSetup;
+using SchoolManager.Desktop.Screens.UI31_Marks;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
@@ -872,8 +872,9 @@ public partial class App : System.Windows.Application
             PageId.DailyBook => DailyBookScreen(database, user, clock),
             PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
-            PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No =>
-                new ExamSetupPage(new ExamStore(database, clock), user),
+            PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No
+                || RolePermissions.For(user.Role, ReadMarkChoicesAction.Permission) != Grant.No =>
+                new ExamsPage(new MarksStore(database, clock), new ExamStore(database, clock), clock, user),
             PageId.Attendance when RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No =>
                 new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
