@@ -15,18 +15,19 @@ public sealed class CertificateA4Tests
 
     private static readonly CertificatePerson Student = new(
         "Krishna Kshetrapal", "कृष्ण क्षेत्रपाल", "1042", "Class 8 A", "Sunita Kshetrapal",
-        new DateOnly(2013, 5, 1), new DateOnly(2019, 4, 1), "12, Gandhi Nagar, Jaipur");
+        new DateOnly(2013, 5, 1), new DateOnly(2019, 4, 1), "12, Gandhi Nagar, Jaipur", "Rakesh Kshetrapal", "Sunita Kshetrapal");
 
     private static CertificateSnapshot Saved(CertificateKind kind, string number) => new(
         number, kind, new DateOnly(2027, 1, 5), School, Student,
         kind == CertificateKind.Transfer ? new DateOnly(2027, 1, 4) : null,
-        kind == CertificateKind.Character ? null : "Moved to Delhi", kind == CertificateKind.Bonafide ? null : "Very good");
+        kind switch { CertificateKind.Transfer => "Moved to Delhi", CertificateKind.Bonafide => "Bank account opening", _ => null },
+        kind == CertificateKind.Bonafide ? null : "Very good", DuesPaise: 0);
 
     // TEST-169: the words of each certificate. The pictures are compared by the Planner's approved set.
     [Theory]
-    [InlineData(CertificateKind.Transfer, "TRANSFER CERTIFICATE", "TC/0007", new[] { "Name of the student", "Krishna Kshetrapal", "Admission no.", "1042", "Sunita Kshetrapal", "1 May 2013", "1 Apr 2019", "Class when leaving", "Class 8 A", "4 Jan 2027", "Reason for leaving", "Moved to Delhi", "Conduct", "Very good" })]
-    [InlineData(CertificateKind.Bonafide, "BONAFIDE CERTIFICATE", "BON/0003", new[] { "is a bonafide student of this school", "Krishna Kshetrapal", "child of Sunita Kshetrapal", "studies in Class 8 A", "This certificate is given for: Moved to Delhi" })]
-    [InlineData(CertificateKind.Character, "CHARACTER CERTIFICATE", "CHR/0002", new[] { "This is to certify that", "was last in Class 8 A", "conduct and character of the student were Very good" })]
+    [InlineData(CertificateKind.Transfer, "TRANSFER CERTIFICATE", "TC/0007", new[] { "Name of the student", "Krishna Kshetrapal", "Admission no.", "1042", "Father's name", "Rakesh Kshetrapal", "Mother's name", "Sunita Kshetrapal", "1 May 2013", "First May Two Thousand Thirteen", "1 Apr 2019", "Class at leaving", "Class 8 A", "4 Jan 2027", "Dues", "Paid", "Qualified for promotion to class:", "Seal", "Reason for leaving", "Moved to Delhi", "Conduct", "Very good" })]
+    [InlineData(CertificateKind.Bonafide, "BONAFIDE CERTIFICATE", "BON/0003", new[] { "is a bonafide student of this school", "Krishna Kshetrapal", "child of Sunita Kshetrapal", "studies in Class 8 A", "This certificate is given for: Bank account opening", "Seal" })]
+    [InlineData(CertificateKind.Character, "CHARACTER CERTIFICATE", "CHR/0002", new[] { "This is to certify that", "was last in Class 8 A", "conduct and character of the student were very good.", "Seal" })]
     public void Each_certificate_says_what_was_saved(CertificateKind kind, string title, string number, string[] words)
     {
         var text = PdfText.Read(new CertificateA4(Saved(kind, number)).GeneratePdf());
@@ -52,6 +53,28 @@ public sealed class CertificateA4Tests
         Assert.Contains("DUPLICATE", again, StringComparison.Ordinal);
         Assert.Contains("PRACTICE", again, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_transfer_certificate_says_not_paid_and_skips_a_parent_that_is_missing()
+    {
+        var text = PdfText.Read(new CertificateA4(Saved(CertificateKind.Transfer, "TC/0001") with
+        {
+            DuesPaise = 230000,
+            Student = Student with { Mother = null },
+        }).GeneratePdf());
+
+        Assert.Contains(Joined("Dues Not paid"), Joined(text), StringComparison.Ordinal);
+        Assert.Contains("Father's name", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Mother's name", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Guardian's name", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(2013, 5, 1, "First May Two Thousand Thirteen")]
+    [InlineData(1999, 12, 31, "Thirty-first December One Thousand Nine Hundred Ninety Nine")]
+    [InlineData(2010, 2, 22, "Twenty-second February Two Thousand Ten")]
+    public void A_date_is_written_in_words(int year, int month, int day, string words) =>
+        Assert.Equal(words, DateWords.For(new DateOnly(year, month, day)));
 
     [Fact]
     public void Hindi_names_print_only_when_the_school_chose_them()

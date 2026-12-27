@@ -38,6 +38,7 @@ public sealed class CertificateTests : FeeTests
 
         Assert.True(saved.IsSuccess, saved.Error?.Message);
         Assert.Equal("TC/0001", saved.Value.Print.Number);
+        Assert.Equal((230000L, "Mohan", null), (saved.Value.Print.DuesPaise, saved.Value.Print.Student.Father, saved.Value.Print.Student.Mother));
         Assert.Equal(("LEFT", "2026-04-30", "Moved to Delhi"), (Status(student), Text($"SELECT left_on FROM student WHERE id = {student};"), Text($"SELECT left_reason FROM student WHERE id = {student};")));
         Assert.Equal(1, Count($"certificate WHERE kind = 'TC' AND certificate_no = 'TC/0001' AND student_id = {student} AND issued_on = '2026-04-12' AND dues_paise = 230000 AND dues_allowed_by = 82 AND dues_reason = 'The family will pay in May' AND created_by = 82"));
         Assert.Equal(1, Count($"audit_log WHERE entity = 'certificate' AND entity_id = {saved.Value.Id} AND action = 'ADD' AND user_id = 82 AND reason = 'The family will pay in May'"));

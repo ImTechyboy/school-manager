@@ -53,13 +53,13 @@ public sealed class CertificateA4 : IDocument
     public void Compose(IDocumentContainer document) => document.Page(page =>
     {
         page.Size(PageSizes.A4);
-        page.Margin(18, Unit.Millimetre);
+        page.Margin(15, Unit.Millimetre);
         page.PageColor(PrintTheme.Paper);
         page.DefaultTextStyle(t => t.FontFamily(PrintFonts.Latin, PrintFonts.Hindi).FontSize(12).FontColor(PrintTheme.Ink));
         page.Content().Column(sheet =>
         {
             Header(sheet);
-            sheet.Item().PaddingVertical(8, Unit.Millimetre).AlignCenter().Text(Title).FontSize(20).Bold().Underline();
+            sheet.Item().PaddingVertical(5, Unit.Millimetre).AlignCenter().Text(Title).FontSize(20).Bold().Underline();
             sheet.Item().Row(row =>
             {
                 row.RelativeItem().Text($"Certificate no. {_saved.Number}");
@@ -77,10 +77,18 @@ public sealed class CertificateA4 : IDocument
             }
 
             sheet.Item().PaddingTop(8, Unit.Millimetre).Element(Body);
-            sheet.Item().PaddingTop(30, Unit.Millimetre).Row(row =>
+            sheet.Item().PaddingTop(8, Unit.Millimetre).Row(row =>
             {
-                row.RelativeItem().Text("Prepared by ______________");
-                row.RelativeItem().AlignRight().Text(_saved.School.SignatureLabel);
+                // A marked place for the school's seal, and room above the title for the signature.
+                row.ConstantItem(28, Unit.Millimetre).Height(28, Unit.Millimetre).Border(0.5f).BorderColor(PrintTheme.Ink)
+                    .AlignCenter().AlignMiddle().Text("Seal");
+                row.RelativeItem();
+                row.ConstantItem(70, Unit.Millimetre).AlignBottom().Column(sign =>
+                {
+                    sign.Item().Height(20, Unit.Millimetre);
+                    sign.Item().LineHorizontal(0.5f).LineColor(PrintTheme.Ink);
+                    sign.Item().AlignCenter().Text(_saved.School.SignatureLabel);
+                });
             });
         });
     });
@@ -110,17 +118,23 @@ public sealed class CertificateA4 : IDocument
             switch (_saved.Kind)
             {
                 case CertificateKind.Transfer:
-                    column.Item().Element(table => Fields(table, [
+                    column.Item().Element(table => Fields(table, Rows(
                         ("Name of the student", Name(student)),
                         ("Admission no.", student.AdmissionNo),
-                        ("Parent's name", student.Parent ?? "-"),
+                        ("Father's name", student.Father),
+                        ("Mother's name", student.Mother),
+                        ("Guardian's name", student.Father is null && student.Mother is null ? student.Parent : null),
                         ("Date of birth", IndianFormat.Date(student.DateOfBirth)),
+                        ("Date of birth in words", DateWords.For(student.DateOfBirth)),
                         ("Address", student.Address.Length > 0 ? student.Address : "-"),
                         ("Date of admission", IndianFormat.Date(student.AdmittedOn)),
-                        ("Class when leaving", student.Class ?? "-"),
+                        ("Class at leaving", student.Class ?? "-"),
                         ("Last day in this school", _saved.LeftOn is { } day ? IndianFormat.Date(day) : "-"),
+                        ("Dues", _saved.DuesPaise == 0 ? "Paid" : "Not paid"),
                         ("Reason for leaving", _saved.Reason ?? "-"),
-                        ("Conduct", _saved.Conduct ?? "-")]));
+                        ("Conduct", _saved.Conduct ?? "-"))));
+                    // Nothing in the data says this yet (TASK-064), so the school fills it in by hand.
+                    column.Item().PaddingTop(8, Unit.Millimetre).Text("Qualified for promotion to class: ____________________");
                     break;
 
                 case CertificateKind.Bonafide:
@@ -148,26 +162,34 @@ public sealed class CertificateA4 : IDocument
                             + $"studied in this school from {IndianFormat.Date(student.AdmittedOn)}"
                             + (student.Class is null ? "." : $" and was last in {student.Class}."));
                     });
-                    column.Item().PaddingTop(4, Unit.Millimetre).Text($"The conduct and character of the student were {_saved.Conduct ?? "-"}.");
+                    column.Item().PaddingTop(4, Unit.Millimetre).Text($"The conduct and character of the student were {Plain(_saved.Conduct)}.");
                     break;
             }
         });
     }
 
+    // A line with nothing to say is left out.
+    private static (string Label, string Value)[] Rows(params (string Label, string? Value)[] rows) =>
+        [.. rows.Where(row => !string.IsNullOrWhiteSpace(row.Value)).Select(row => (row.Label, row.Value!))];
+
     private static void Fields(IContainer table, (string Label, string Value)[] rows) => table.Table(grid =>
     {
         grid.ColumnsDefinition(columns =>
         {
-            columns.ConstantColumn(62, Unit.Millimetre);
+            columns.ConstantColumn(55, Unit.Millimetre);
             columns.RelativeColumn();
         });
 
         foreach (var (label, value) in rows)
         {
-            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(2.5f, Unit.Millimetre).Text(label).Bold();
-            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(2.5f, Unit.Millimetre).Text(value);
+            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(1.6f, Unit.Millimetre).Text(label).FontSize(11).Bold();
+            grid.Cell().BorderBottom(0.5f).BorderColor(PrintTheme.Ink).PaddingVertical(1.6f, Unit.Millimetre).Text(value).FontSize(11);
         }
     });
+
+    // "Very good" read in the middle of a sentence.
+    private static string Plain(string? conduct) =>
+        string.IsNullOrEmpty(conduct) ? "-" : string.Concat(char.ToLowerInvariant(conduct[0]).ToString(), conduct.AsSpan(1));
 
     private string Name(CertificatePerson student) => Shown(student.NameHindi) is { } hindi ? $"{hindi} / {student.Name}" : student.Name;
 

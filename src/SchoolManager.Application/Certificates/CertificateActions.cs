@@ -18,6 +18,8 @@ public enum CertificateKind
 
 /// <summary>The student as the certificate says it. Kept as text for ever with the certificate.</summary>
 /// <param name="Class">The latest class the student was in. Null if the student was never put in one.</param>
+/// <param name="Parent">The main contact, of any relation.</param>
+/// <param name="Father">Null if the school has no father on record.</param>
 public sealed record CertificatePerson(
     string Name,
     string? NameHindi,
@@ -26,7 +28,9 @@ public sealed record CertificatePerson(
     string? Parent,
     DateOnly DateOfBirth,
     DateOnly AdmittedOn,
-    string Address);
+    string Address,
+    string? Father = null,
+    string? Mother = null);
 
 /// <summary>
 /// Everything a certificate prints, as it was when it was issued, so that a duplicate always matches
@@ -35,6 +39,7 @@ public sealed record CertificatePerson(
 /// <param name="LeftOn">Transfer Certificate only: the last day in this school.</param>
 /// <param name="Reason">Transfer Certificate: why the student leaves. Bonafide: what it is for.</param>
 /// <param name="Conduct">How the student behaved, in the school's words.</param>
+/// <param name="DuesPaise">What the student owed on the day the Transfer Certificate was issued. Zero means paid (RULE-14).</param>
 public sealed record CertificateSnapshot(
     string Number,
     CertificateKind Kind,
@@ -44,7 +49,8 @@ public sealed record CertificateSnapshot(
     DateOnly? LeftOn,
     string? Reason,
     string? Conduct,
-    bool Hindi = false)
+    bool Hindi = false,
+    long DuesPaise = 0)
 {
     private static readonly JsonSerializerOptions Json = new()
     {

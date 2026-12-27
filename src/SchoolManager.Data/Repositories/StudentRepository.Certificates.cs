@@ -120,7 +120,7 @@ public sealed partial class StudentRepository : ICertificateStore
         var written = $"{Prefixes[(int)request.Kind]}/{number.Number.ToString($"D{number.MinDigits}", CultureInfo.InvariantCulture)}";
         var print = new CertificateSnapshot(
             written, request.Kind, clock.Today, school, Person(unit, request.StudentId), leftOn, request.Reason,
-            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi));
+            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi), dues);
         var allowed = dues > 0;
         var id = Query<long>(
             unit,
@@ -230,12 +230,15 @@ public sealed partial class StudentRepository : ICertificateStore
 
     /// <summary>With the latest class the student was in.</summary>
     private static CertificatePerson Person(UnitOfWork unit, long studentId) =>
-        Query<(string Name, string? Hindi, string AdmissionNo, string? Class, string? Parent, string Born, string Admitted, string Address)>(
+        Query<(string Name, string? Hindi, string AdmissionNo, string? Class, string? Parent, string Born, string Admitted, string Address,
+            string? Father, string? Mother)>(
                 unit,
                 """
                 SELECT s.full_name, s.name_hindi, s.admission_no, l.name || ifnull(' ' || t.name, '') || ' ' || c.name,
                     (SELECT full_name FROM guardian WHERE student_id = s.id AND is_primary = 1),
-                    s.date_of_birth, s.admission_date, s.address
+                    s.date_of_birth, s.admission_date, s.address,
+                    (SELECT full_name FROM guardian WHERE student_id = s.id AND relation = 'FATHER' ORDER BY is_primary DESC, id LIMIT 1),
+                    (SELECT full_name FROM guardian WHERE student_id = s.id AND relation = 'MOTHER' ORDER BY is_primary DESC, id LIMIT 1)
                 FROM student s
                 LEFT JOIN enrolment e ON e.id = (
                     SELECT n.id FROM enrolment n JOIN academic_year y ON y.id = n.academic_year_id
@@ -247,6 +250,7 @@ public sealed partial class StudentRepository : ICertificateStore
                 """,
                 new { studentId })
             .Select(row => new CertificatePerson(
-                row.Name, row.Hindi, row.AdmissionNo, row.Class, row.Parent, Day(row.Born), Day(row.Admitted), row.Address))
+                row.Name, row.Hindi, row.AdmissionNo, row.Class, row.Parent, Day(row.Born), Day(row.Admitted), row.Address,
+                row.Father, row.Mother))
             .Single();
 }
