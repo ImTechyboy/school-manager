@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Security;
@@ -254,6 +255,12 @@ public sealed class EditUserAction(IUnitOfWorkFactory data, IClock clock) : IAct
             if (UserRules.Problem(unit, clean, old) is { } problem)
             {
                 return Result.Failure<bool>(problem);
+            }
+
+            // The last working principal stays linked to their staff member, so that they cannot be marked as left afterwards (BUG-279).
+            if (old.StaffId is not null && clean.StaffId != old.StaffId && UserRules.IsLastPrincipal(unit, old))
+            {
+                return UserRules.Refuse<bool>(AppErrorKind.Rule, StaffRules.LastPrincipalLinked);
             }
 
             if (clean.Role != old.Role)
