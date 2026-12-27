@@ -364,6 +364,16 @@ internal static class MachinesCheck
         public LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to) =>
             _leaves.FirstOrDefault(leave => leave.StaffId == staffId && !leave.IsCancelled && leave.From <= to && leave.To >= from);
 
+        public IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to) => [];
+
+        public IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to) => [];
+
+        public IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to) => new HashSet<DateOnly>();
+
+        public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+        public void FinaliseStaffDay(long id, long by, DateTimeOffset at) => throw new NotSupportedException();
+
         private static ShiftRow Shift(long id, string name) => new(
             id, new ShiftDetails(name, new TimeOnly(8, 0), new TimeOnly(14, 0), 10, 240, 2, [7]), true, false, 1);
     }

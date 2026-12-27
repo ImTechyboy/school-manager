@@ -1,0 +1,137 @@
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Domain.Attendance;
+
+namespace SchoolManager.Application.Attendance;
+
+/// <summary>What one run did.</summary>
+/// <param name="Saved">Days that were added or changed.</param>
+/// <param name="NeedReview">Days in the range that the office must fix before they can be final.</param>
+/// <param name="Kept">Days that were left as they are because they are final or marked by hand.</param>
+public sealed record DaysWorkedOut(int Saved, int NeedReview, int Kept);
+
+/// <summary>
+/// RULE-33 for every staff member and every day between two days (TASK-057). It runs again whenever punches, leave,
+/// holidays or shifts change, and never changes a final day or a hand mark. A shift's hours change only the days that are
+/// not final yet (DEC-112). A day starts with a staff member's first shift: nothing is worked out before it, and a staff
+/// member's join day is not used to find old days (DEC-112). Nothing is worked out after the day someone left, or for a
+/// day that has not come yet. `raw_punches` is only read.
+/// </summary>
+public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : IAction
+{
+    public const string TooManyDays = "Work out one year or less at a time.";
+    public const string Backwards = "The last day is before the first day.";
+
+    public static Permission Permission => new(Area.StaffAttendance, Verb.Edit);
+
+    public async Task<Result<DaysWorkedOut>> RunAsync(CurrentUser user, DateOnly from, DateOnly to)
+    {
+        var allowed = AttendanceRules.Allowed<DaysWorkedOut>(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        if (to < from)
+        {
+            return AttendanceRules.Wrong<DaysWorkedOut>(Backwards);
+        }
+
+        if (to.DayNumber - from.DayNumber > 365)
+        {
+            return AttendanceRules.Wrong<DaysWorkedOut>(TooManyDays);
+        }
+
+        return await Task.Run(() => data.Run(unit =>
+        {
+            var done = WorkOut(unit, user, from, to, clock);
+
+            if (done.Saved > 0)
+            {
+                unit.History.Add(user, new HistoryEntry(
+                    "WORK_OUT", "staff_attendance", null,
+                    NewValues: new { from = AttendanceRules.Text(from), to = AttendanceRules.Text(to), days = done.Saved }));
+            }
+
+            unit.Commit();
+            return Result.Success(done);
+        }));
+    }
+
+    /// <summary>The same work inside a transaction that the caller owns, for the actions that change what a day depends on.</summary>
+    internal static DaysWorkedOut WorkOut(IUnitOfWork unit, CurrentUser user, DateOnly from, DateOnly to, IClock clock)
+    {
+        var last = to < clock.Today ? to : clock.Today;
+        var (saved, review, kept) = (0, 0, 0);
+
+        if (last < from)
+        {
+            return new DaysWorkedOut(0, 0, 0);
+        }
+
+        var staff = unit.Staff.List();
+        var shifts = unit.Attendance.StaffShifts();
+        var existing = unit.Attendance.StaffDays(from, last).ToDictionary(row => (row.StaffId, row.Day));
+        var punches = unit.Attendance.StaffPunches(from, last).ToLookup(punch => (punch.StaffId, punch.Day), punch => punch.Time);
+        var holidays = unit.Attendance.StaffHolidays(from, last);
+        var leaves = unit.Attendance.Leaves(null).Where(leave => !leave.IsCancelled).ToLookup(leave => leave.StaffId);
+        var calendarOff = unit.Settings.Get(Settings.WeeklyOffDays);
+
+        foreach (var person in staff)
+        {
+            var first = shifts.Where(row => row.StaffId == person.Id).Select(row => row.FromDate).DefaultIfEmpty(DateOnly.MaxValue).Min();
+
+            for (var day = from > first ? from : first; day <= last; day = day.AddDays(1))
+            {
+                if (person.LeftOn is { } left && day > left)
+                {
+                    break;
+                }
+
+                if (existing.TryGetValue((person.Id, day), out var old) && !PunchDay.MayReplace(old.IsFinal, old.Source))
+                {
+                    kept++;
+                    continue;
+                }
+
+                var shift = unit.Attendance.ShiftOn(person.Id, day);
+                var leave = leaves[person.Id].FirstOrDefault(one => one.From <= day && one.To >= day);
+                var facts = new DayFacts(
+                    day,
+                    shift is null ? calendarOff.ToHashSet() : shift.Details.WeeklyOffDays.ToHashSet(),
+                    holidays.Contains(day),
+                    leave is null ? LeaveOnDay.None : leave.IsPaid ? LeaveOnDay.Paid : LeaveOnDay.Unpaid,
+                    null,
+                    shift is null ? null : new DayShift(
+                        shift.Details.Start, shift.Details.End, shift.Details.GraceMinutes, shift.Details.HalfDayBelowMinutes,
+                        shift.Details.DoubleTapMinutes),
+                    [.. punches[(person.Id, day)]]);
+                var result = PunchDay.WorkOut(facts);
+
+                if (result.ReviewReason is not null)
+                {
+                    review++;
+                }
+
+                var row = new StaffDayRow(
+                    old?.Id ?? 0, person.Id, day, result.Status, result.FirstIn, result.LastOut, result.WorkedMinutes, result.Source,
+                    result.ReviewReason, false, old?.Version ?? 1);
+
+                if (old is not null && Same(old, row))
+                {
+                    continue;
+                }
+
+                unit.Attendance.SaveStaffDay(row, user.Id, clock.UtcNow);
+                saved++;
+            }
+        }
+
+        return new DaysWorkedOut(saved, review, kept);
+    }
+
+    private static bool Same(StaffDayRow old, StaffDayRow row) =>
+        (old.Status, old.FirstIn, old.LastOut, old.WorkedMinutes, old.Source, old.ReviewReason)
+        == (row.Status, row.FirstIn, row.LastOut, row.WorkedMinutes, row.Source, row.ReviewReason);
+}

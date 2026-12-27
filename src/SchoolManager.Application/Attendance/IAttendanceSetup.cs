@@ -1,3 +1,5 @@
+using SchoolManager.Domain.Attendance;
+
 namespace SchoolManager.Application.Attendance;
 
 /// <summary>What is typed for a shift (TBL-45). Shifts cannot pass midnight (N-10).</summary>
@@ -38,6 +40,14 @@ public sealed record UnmatchedId(long MachineId, string MachineUserId, int Punch
 /// <summary>One approved leave (TBL-51).</summary>
 public sealed record LeaveRow(
     long Id, long StaffId, DateOnly From, DateOnly To, bool IsPaid, string Reason, string ApprovedBy, bool IsCancelled);
+
+/// <summary>One worked-out or hand-marked day of one staff member (TBL-50).</summary>
+public sealed record StaffDayRow(
+    long Id, long StaffId, DateOnly Day, DayStatus Status, TimeOnly? FirstIn, TimeOnly? LastOut, int? WorkedMinutes,
+    DaySource Source, string? ReviewReason, bool IsFinal, long Version);
+
+/// <summary>One punch of a Machine User ID that is matched to a staff member (TBL-49 and TBL-48). The time is as the machine gave it.</summary>
+public sealed record StaffPunch(long StaffId, DateOnly Day, TimeOnly Time);
 
 /// <summary>Shifts, machines and leave (TBL-45 to TBL-48 and TBL-51), inside one transaction.</summary>
 public interface IAttendanceSetup
@@ -83,4 +93,19 @@ public interface IAttendanceSetup
 
     /// <summary>A leave that is not cancelled and covers a day between the two.</summary>
     LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to);
+
+    /// <summary>The days saved between two days, both included (TBL-50).</summary>
+    IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to);
+
+    /// <summary>The punches of matched Machine User IDs between two days, both included. Punches that are not matched are not given.</summary>
+    IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to);
+
+    /// <summary>The days a holiday for staff covers, between two days, both included.</summary>
+    IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to);
+
+    /// <summary>Saves a worked-out day. A new day is added. A day that is there is replaced, but never one that is final or marked by hand.</summary>
+    void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at);
+
+    /// <summary>Makes a day final. Only a day without a review reason can be.</summary>
+    void FinaliseStaffDay(long id, long by, DateTimeOffset at);
 }

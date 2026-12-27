@@ -364,6 +364,9 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(CancelLeaveAction), Head,
                 () => new CancelLeaveAction(_work, _clock).RunAsync(Head, Sunita().Id, Number("SELECT id FROM staff_leave;")));
             await watch.Step(nameof(SaveLeaveByAction), Head, () => new SaveLeaveByAction(_work).RunAsync(Head, LeaveBy.AllOffice));
+            await watch.Step(nameof(WorkOutDaysAction), Head, () => new WorkOutDaysAction(_work, _clock).RunAsync(Head, _clock.Today, _clock.Today));
+            _pc.Execute($"INSERT INTO daily_staff_attendance (staff_id, attendance_date, status, source, created_at, created_by) VALUES ({Sunita().Id}, '{_clock.Today.AddDays(-1):yyyy-MM-dd}', 'PRESENT', 'MACHINE', {By});");
+            await watch.Step(nameof(FinaliseDayAction), Head, () => new FinaliseDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today.AddDays(-1)));
         }
 
         async Task Classes()

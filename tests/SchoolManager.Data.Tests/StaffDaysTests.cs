@@ -1,0 +1,165 @@
+using SchoolManager.Application.Attendance;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
+using SchoolManager.Application.Security;
+using SchoolManager.Domain.Attendance;
+using Xunit;
+
+namespace SchoolManager.Data.Tests;
+
+/// <summary>TEST-143 to TEST-146: working out and finalising staff days (TASK-057, RULE-33).</summary>
+public sealed class StaffDaysTests : IDisposable
+{
+    // 1 March 2027 is a Monday, and the school's clock says 10 March.
+    private static readonly DateOnly Monday = new(2027, 3, 1);
+
+    private readonly LoginSchool _school = new();
+    private long _staff;
+    private long _shift;
+    private long _machine;
+
+    public StaffDaysTests()
+    {
+        _staff = new AddStaffAction(_school.Data, _school.Clock).RunAsync(
+            Who("principal"), new StaffDetails("Sunita Verma", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1))).GetAwaiter().GetResult().Value;
+        _shift = Save(null, 20);
+        Assert.True(new AssignShiftAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff, _shift, Monday).GetAwaiter().GetResult().IsSuccess);
+        _machine = new SaveMachineAction(_school.Data, _school.Clock).RunAsync(Who("principal"), null, new MachineDetails("Gate", null, null)).GetAwaiter().GetResult().Value;
+        Assert.True(new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _machine, "5", _staff).GetAwaiter().GetResult().IsSuccess);
+    }
+
+    public void Dispose() => _school.Dispose();
+
+    private CurrentUser Who(string username)
+    {
+        var row = _school.Data.Run(unit => Result.Success(unit.Users.List())).Value.Single(user => user.Username == username);
+        return new CurrentUser(row.Id, row.DisplayName, row.Role);
+    }
+
+    // Starts 08:00, ends 14:00, half day below 4 hours, double tap 2 minutes, Sunday off.
+    private long Save(long? id, int grace) => new SaveShiftAction(_school.Data, _school.Clock).RunAsync(
+        Who("principal"), id, new ShiftDetails("Early", new TimeOnly(8, 0), new TimeOnly(14, 0), grace, 240, 2, [7])).GetAwaiter().GetResult().Value;
+
+    private void Punch(DateOnly day, params string[] times)
+    {
+        foreach (var time in times)
+        {
+            _school.Execute(
+                $"INSERT INTO raw_punches (machine_id, machine_user_id, punched_at, source, created_at, created_by) VALUES ({_machine}, '5', '{day:yyyy-MM-dd}T{time}:00', 'FILE', '2027-03-10T00:00:00Z', 1);");
+        }
+    }
+
+    private Task<Result<DaysWorkedOut>> WorkOut(DateOnly from, DateOnly to, string by = "principal") =>
+        new WorkOutDaysAction(_school.Data, _school.Clock).RunAsync(Who(by), from, to);
+
+    private StaffDayRow Day(DateOnly day) =>
+        _school.Data.Run(unit => Result.Success(unit.Attendance.StaffDays(day, day))).Value.Single();
+
+    private long Count(string sql) => _school.Read<long>(sql);
+
+    // TEST-143: the 5 steps, and the edges of the grace time and the double tap time.
+    [Fact]
+    public async Task Each_day_follows_the_five_steps_of_the_rule()
+    {
+        Punch(Monday, "08:20", "14:00");
+        Punch(Monday.AddDays(1), "08:21", "14:00");
+        Punch(Monday.AddDays(2), "09:00", "11:00");
+        Punch(Monday.AddDays(3), "08:00");
+        Punch(Monday.AddDays(6), "08:00", "14:00");
+
+        var done = await WorkOut(Monday, Monday.AddDays(6));
+
+        Assert.True(done.IsSuccess, done.Error?.Message);
+        Assert.Equal(DayStatus.Present, Day(Monday).Status);
+        Assert.Equal((DayStatus.Late, new TimeOnly(8, 21), 339), (Day(Monday.AddDays(1)).Status, Day(Monday.AddDays(1)).FirstIn, Day(Monday.AddDays(1)).WorkedMinutes));
+        Assert.Equal(DayStatus.HalfDay, Day(Monday.AddDays(2)).Status);
+        var single = Day(Monday.AddDays(3));
+        Assert.Equal((DayStatus.Absent, PunchDay.MissingOut, new TimeOnly(8, 0), null), (single.Status, single.ReviewReason, single.FirstIn, single.WorkedMinutes));
+        Assert.Equal((DayStatus.Absent, null), (Day(Monday.AddDays(4)).Status, Day(Monday.AddDays(4)).ReviewReason));
+        Assert.Equal(DayStatus.WeeklyOff, Day(Monday.AddDays(6)).Status);
+        Assert.Equal(1, done.Value.NeedReview);
+    }
+
+    // TEST-144: nobody is absent on a holiday, a weekly day off or approved leave, even with punches.
+    [Fact]
+    public async Task Nobody_is_absent_on_a_holiday_a_day_off_or_approved_leave()
+    {
+        var holiday = Monday.AddDays(1);
+        var leave = Monday.AddDays(2);
+        _school.Execute($"INSERT INTO holiday (name, from_date, to_date, applies_to, created_at, created_by) VALUES ('Fair', '{holiday:yyyy-MM-dd}', '{holiday:yyyy-MM-dd}', 'STAFF', '2027-03-01T00:00:00Z', 1);");
+        _school.Execute($"INSERT INTO holiday (name, from_date, to_date, applies_to, created_at, created_by) VALUES ('Sports', '{Monday:yyyy-MM-dd}', '{Monday:yyyy-MM-dd}', 'STUDENTS', '2027-03-01T00:00:00Z', 1);");
+        Assert.True((await new AddLeaveAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff, leave, leave.AddDays(1), false, "Family")).IsSuccess);
+        Punch(holiday, "08:00", "14:00");
+
+        await WorkOut(Monday, Monday.AddDays(6));
+
+        Assert.Equal(DayStatus.Absent, Day(Monday).Status);
+        Assert.Equal(DayStatus.Holiday, Day(holiday).Status);
+        Assert.Equal(DayStatus.UnpaidLeave, Day(leave).Status);
+        Assert.Equal(DayStatus.UnpaidLeave, Day(leave.AddDays(1)).Status);
+        Assert.Equal(DayStatus.WeeklyOff, Day(Monday.AddDays(6)).Status);
+    }
+
+    // TEST-145: a final day and a hand mark never change, and a shift changes only days that are not final.
+    [Fact]
+    public async Task A_final_day_and_a_hand_mark_never_change_and_a_shift_changes_only_days_not_final()
+    {
+        Punch(Monday, "08:15", "14:00");
+        Punch(Monday.AddDays(1), "08:15", "14:00");
+        Punch(Monday.AddDays(2), "08:15", "14:00");
+        await WorkOut(Monday, Monday.AddDays(2));
+        Assert.Equal(DayStatus.Present, Day(Monday).Status);
+
+        // With a grace of 10 minutes, 08:15 is late. Monday is final first; Wednesday is marked by hand.
+        Save(_shift, 10);
+        Assert.True((await new FinaliseDayAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff, Monday)).IsSuccess);
+        _school.Execute($"UPDATE daily_staff_attendance SET status = 'ABSENT', source = 'MANUAL' WHERE attendance_date = '{Monday.AddDays(2):yyyy-MM-dd}';");
+
+        var done = await WorkOut(Monday, Monday.AddDays(2));
+
+        Assert.Equal(2, done.Value.Kept);
+        Assert.Equal(DayStatus.Present, Day(Monday).Status);
+        Assert.Equal(DayStatus.Late, Day(Monday.AddDays(1)).Status);
+        Assert.Equal((DayStatus.Absent, DaySource.Manual), (Day(Monday.AddDays(2)).Status, Day(Monday.AddDays(2)).Source));
+    }
+
+    // TEST-146: only a day without a review reason can be final, and the machine's punches are never changed.
+    [Fact]
+    public async Task Only_a_day_that_needs_no_review_can_be_final_and_the_punches_stay_as_they_are()
+    {
+        Punch(Monday, "08:00", "14:00");
+        Punch(Monday.AddDays(1), "08:00");
+        var punches = Count("SELECT count(*) FROM raw_punches;");
+        await WorkOut(Monday, Monday.AddDays(1));
+        var finalise = new FinaliseDayAction(_school.Data, _school.Clock);
+        var principal = Who("principal");
+
+        Assert.Equal(FinaliseDayAction.NeedsReview, (await finalise.RunAsync(principal, _staff, Monday.AddDays(1))).Error!.Message);
+        Assert.Equal(FinaliseDayAction.NotWorkedOut, (await finalise.RunAsync(principal, _staff, Monday.AddDays(5))).Error!.Message);
+        Assert.Equal(FinaliseDayAction.NotYet, (await finalise.RunAsync(principal, _staff, new DateOnly(2027, 3, 10))).Error!.Message);
+        Assert.True((await finalise.RunAsync(principal, _staff, Monday)).IsSuccess);
+        Assert.True((await finalise.RunAsync(principal, _staff, Monday)).IsSuccess);
+        Assert.True(Day(Monday).IsFinal);
+        Assert.Equal(punches, Count("SELECT count(*) FROM raw_punches;"));
+    }
+
+    [Fact]
+    public async Task Nothing_is_worked_out_before_the_first_shift_or_for_days_that_have_not_come_and_it_is_written_to_the_history()
+    {
+        Punch(Monday, "08:00", "14:00");
+
+        var done = await WorkOut(Monday.AddDays(-10), new DateOnly(2027, 3, 20));
+
+        Assert.True(done.IsSuccess);
+        Assert.Equal(0, Count("SELECT count(*) FROM daily_staff_attendance WHERE attendance_date < '2027-03-01' OR attendance_date > '2027-03-10';"));
+        Assert.Equal(1, Count("SELECT count(*) FROM audit_log WHERE entity = 'staff_attendance' AND action = 'WORK_OUT';"));
+
+        // Again with nothing changed: nothing is saved, and nothing is written.
+        var again = await WorkOut(Monday.AddDays(-10), new DateOnly(2027, 3, 20));
+
+        Assert.Equal(0, again.Value.Saved);
+        Assert.Equal(1, Count("SELECT count(*) FROM audit_log WHERE entity = 'staff_attendance' AND action = 'WORK_OUT';"));
+        Assert.Equal(WorkOutDaysAction.Backwards, (await WorkOut(Monday, Monday.AddDays(-1))).Error!.Message);
+        Assert.Equal(WorkOutDaysAction.TooManyDays, (await WorkOut(Monday, Monday.AddDays(400))).Error!.Message);
+    }
+}
