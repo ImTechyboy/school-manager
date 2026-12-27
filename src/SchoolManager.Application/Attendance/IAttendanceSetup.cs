@@ -126,4 +126,21 @@ public interface IAttendanceSetup
 
     /// <summary>Whether the payroll of the month this day is in is final (TBL-52). After that its days cannot change.</summary>
     bool PayrollIsFinal(DateOnly day);
+
+    /// <summary>The column map saved for a machine (TBL-47), as it was saved, or null.</summary>
+    string? ColumnMapJson(long machineId);
+
+    void SaveColumnMap(long machineId, string json, long by, DateTimeOffset at);
+
+    /// <summary>The punches of one machine already saved between two moments, both included.</summary>
+    IReadOnlySet<(string MachineUserId, DateTime At)> StoredPunches(long machineId, DateTime from, DateTime to);
+
+    /// <summary>Saves the punches of a file under a new import batch (TBL-10). A punch that is saved already is skipped.</summary>
+    PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at);
+
+    /// <summary>Whether a file with these exact contents was imported before.</summary>
+    bool WasImported(string sha256);
 }
+
+/// <summary>What saving a file added.</summary>
+public sealed record PunchesAdded(long BatchId, int Added, int Skipped);
