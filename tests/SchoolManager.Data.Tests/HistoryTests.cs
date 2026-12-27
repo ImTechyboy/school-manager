@@ -5,6 +5,7 @@ using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Attendance;
+using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
@@ -479,6 +480,15 @@ public sealed class HistoryTests : FeeTests
             var bounced = (await Lines(Head, 0)).First(line => line.What == "Cheque bounced");
             Assert.Contains(new HistoryValue("Cheque", "Cleared", "Bounced"), bounced.Values);
             Assert.Contains(new HistoryValue("Charge for the bounced cheque", null, "₹100"), bounced.Values);
+            SavedCertificate certificate = null!;
+            await watch.Step(nameof(IssueCertificateAction), Office, async () =>
+            {
+                var issued = await new IssueCertificateAction(_students).RunAsync(
+                    Office, new IssueCertificate(asha, version(), CertificateKind.Character, null, null, "Good"));
+                certificate = issued.IsSuccess ? issued.Value : certificate;
+                return issued;
+            });
+            await watch.Step(nameof(CancelCertificateAction), Head, () => new CancelCertificateAction(_students).RunAsync(Head, certificate.Id, "Wrong name"));
             await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
             On("2026-04-21");
             await watch.Step(nameof(TakeBackAction), Office, () => new TakeBackAction(_students, _clock).RunAsync(Office, new Returning(asha, version(), _clock.Today)));
