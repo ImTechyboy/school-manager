@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Dapper;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
@@ -13,6 +14,7 @@ using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Fees;
 using SchoolManager.Domain.Students;
+using SchoolManager.Domain.Attendance;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -287,6 +289,7 @@ public sealed class HistoryTests : FeeTests
         await Classes();
         await Fees();
         await Students();
+        await Attendance();
 
         var all = typeof(IAction).Assembly.GetTypes().Where(type => type is { IsClass: true } && type.IsAssignableTo(typeof(IAction)))
             .Select(type => type.Name).Where(name => !name.StartsWith("Read", StringComparison.Ordinal));
@@ -377,6 +380,21 @@ public sealed class HistoryTests : FeeTests
             section = classes.ReadClasses().Value.Sections.Single(one => one.ClassId == level);
             await watch.Step(nameof(RenameSectionAction), Head, () => new RenameSectionAction(classes).RunAsync(Head, section.Id, section.Version, "B"));
             await watch.Step(nameof(RemoveSectionAction), Head, () => new RemoveSectionAction(classes).RunAsync(Head, section.Id, section.Version + 1));
+        }
+
+        async Task Attendance()
+        {
+            _clock.Today = Date("2026-04-21");
+            var store = new AttendanceStore(_pc.Database, _clock);
+            var section = Number("SELECT min(class_section_id) FROM enrolment;");
+
+            for (var round = 0; round < 2; round++)
+            {
+                var sheet = (await new ReadAttendanceAction(store, _clock).RunAsync(Head, section, _clock.Today)).Value;
+                var marks = sheet.Students.Select(one => new AttendanceMark(one.EnrolmentId, round == 0 ? AttendanceStatus.Present : AttendanceStatus.Late)).ToList();
+                await watch.Step(nameof(MarkAttendanceAction), Head,
+                    () => new MarkAttendanceAction(store, _clock).RunAsync(Head, section, _clock.Today, sheet.Version, marks));
+            }
         }
 
         async Task Fees()
