@@ -68,6 +68,8 @@ public sealed class StaffDaysTests : IDisposable
         Punch(Monday.AddDays(2), "09:00", "11:00");
         Punch(Monday.AddDays(3), "08:00");
         Punch(Monday.AddDays(6), "08:00", "14:00");
+        // A machine gives seconds: 08:20:30 is 08:20, which is not later than 08:00 and 20 minutes of grace (DEC-119).
+        _school.Execute($"INSERT INTO raw_punches (machine_id, machine_user_id, punched_at, source, created_at, created_by) VALUES ({_machine}, '5', '{Monday.AddDays(4):yyyy-MM-dd}T08:20:30', 'FILE', '2027-03-10T00:00:00Z', 1), ({_machine}, '5', '{Monday.AddDays(4):yyyy-MM-dd}T14:00:45', 'FILE', '2027-03-10T00:00:00Z', 1);");
 
         var done = await WorkOut(Monday, Monday.AddDays(6));
 
@@ -77,7 +79,7 @@ public sealed class StaffDaysTests : IDisposable
         Assert.Equal(DayStatus.HalfDay, Day(Monday.AddDays(2)).Status);
         var single = Day(Monday.AddDays(3));
         Assert.Equal((DayStatus.Absent, PunchDay.MissingOut, new TimeOnly(8, 0), null), (single.Status, single.ReviewReason, single.FirstIn, single.WorkedMinutes));
-        Assert.Equal((DayStatus.Absent, null), (Day(Monday.AddDays(4)).Status, Day(Monday.AddDays(4)).ReviewReason));
+        Assert.Equal((DayStatus.Present, new TimeOnly(8, 20)), (Day(Monday.AddDays(4)).Status, Day(Monday.AddDays(4)).FirstIn));
         Assert.Equal(DayStatus.WeeklyOff, Day(Monday.AddDays(6)).Status);
         Assert.Equal(1, done.Value.NeedReview);
     }

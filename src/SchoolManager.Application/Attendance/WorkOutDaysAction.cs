@@ -114,14 +114,15 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
                 // A day starts at the first shift row. Before it, and for staff who have no shift, a day is worked out only if
                 // there are punches on it. Those days need review with the reason "No shift", so that they are never missed.
                 var todays = punches[(person.Id, day)].ToList();
+                var leave = leaves[person.Id].FirstOrDefault(one => one.From <= day && one.To >= day);
 
-                if (day < first && todays.Count == 0)
+                // DEC-119: with no shift yet, a day has a row only if it has a punch or approved leave. Nobody has a day before joining.
+                if ((day < first && todays.Count == 0 && leave is null) || day < person.Details.JoinedOn)
                 {
                     continue;
                 }
 
                 var shift = unit.Attendance.ShiftOn(person.Id, day);
-                var leave = leaves[person.Id].FirstOrDefault(one => one.From <= day && one.To >= day);
                 var facts = new DayFacts(
                     day,
                     shift is null ? calendarOff.ToHashSet() : shift.Details.WeeklyOffDays.ToHashSet(),
