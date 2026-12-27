@@ -2,6 +2,8 @@ using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Attendance;
 using Xunit;
 
@@ -111,8 +113,8 @@ public sealed class StaffDaysTests : IDisposable
         Assert.Equal(DayStatus.Present, Day(Monday).Status);
 
         // With a grace of 10 minutes, 08:15 is late. Monday is final first; Wednesday is marked by hand.
-        Save(_shift, 10);
         Assert.True((await new FinaliseDayAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff, Monday)).IsSuccess);
+        Save(_shift, 10);
         _school.Execute($"UPDATE daily_staff_attendance SET status = 'ABSENT', source = 'MANUAL' WHERE attendance_date = '{Monday.AddDays(2):yyyy-MM-dd}';");
 
         var done = await WorkOut(Monday, Monday.AddDays(2));
@@ -135,7 +137,7 @@ public sealed class StaffDaysTests : IDisposable
         var principal = Who("principal");
 
         Assert.Equal(FinaliseDayAction.NeedsReview, (await finalise.RunAsync(principal, _staff, Monday.AddDays(1))).Error!.Message);
-        Assert.Equal(FinaliseDayAction.NotWorkedOut, (await finalise.RunAsync(principal, _staff, Monday.AddDays(5))).Error!.Message);
+        Assert.Equal(FinaliseDayAction.NotWorkedOut, (await finalise.RunAsync(principal, _staff, Monday.AddDays(-5))).Error!.Message);
         Assert.Equal(FinaliseDayAction.NotYet, (await finalise.RunAsync(principal, _staff, new DateOnly(2027, 3, 10))).Error!.Message);
         Assert.True((await finalise.RunAsync(principal, _staff, Monday)).IsSuccess);
         Assert.True((await finalise.RunAsync(principal, _staff, Monday)).IsSuccess);
@@ -161,5 +163,44 @@ public sealed class StaffDaysTests : IDisposable
         Assert.Equal(1, Count("SELECT count(*) FROM audit_log WHERE entity = 'staff_attendance' AND action = 'WORK_OUT';"));
         Assert.Equal(WorkOutDaysAction.Backwards, (await WorkOut(Monday, Monday.AddDays(-1))).Error!.Message);
         Assert.Equal(WorkOutDaysAction.TooManyDays, (await WorkOut(Monday, Monday.AddDays(400))).Error!.Message);
+    }
+
+    // TEST-143 to TEST-146: what changes a day works it out again, by itself, for the staff member and the days it touches.
+    [Fact]
+    public async Task Leave_a_shift_and_a_holiday_work_the_days_out_again_by_themselves()
+    {
+        Punch(Monday, "08:15", "14:00");
+        Punch(Monday.AddDays(1), "08:15", "14:00");
+        await WorkOut(Monday, Monday.AddDays(3));
+        var principal = Who("principal");
+        Assert.Equal(DayStatus.Absent, Day(Monday.AddDays(2)).Status);
+
+        // Leave on a day with no punches, and then cancelled.
+        var leave = (await new AddLeaveAction(_school.Data, _school.Clock).RunAsync(principal, _staff, Monday.AddDays(2), Monday.AddDays(2), true, "Family")).Value;
+        Assert.Equal(DayStatus.PaidLeave, Day(Monday.AddDays(2)).Status);
+        await new CancelLeaveAction(_school.Data, _school.Clock).RunAsync(principal, _staff, leave);
+        Assert.Equal(DayStatus.Absent, Day(Monday.AddDays(2)).Status);
+
+        // A shorter grace time makes 08:15 late, on both days that are not final.
+        Assert.True((await new FinaliseDayAction(_school.Data, _school.Clock).RunAsync(principal, _staff, Monday)).IsSuccess);
+        Save(_shift, 10);
+        Assert.Equal((DayStatus.Present, DayStatus.Late), (Day(Monday).Status, Day(Monday.AddDays(1)).Status));
+
+        // A holiday for staff, added and removed.
+        var holidays = new HolidayStore(_school.Database(), _school.Clock);
+        Assert.True((await new AddHolidayAction(holidays).RunAsync(principal, new NewHoliday("Fair", Monday.AddDays(1), Monday.AddDays(1), HolidayFor.Staff), true)).IsSuccess);
+        Assert.Equal(DayStatus.Holiday, Day(Monday.AddDays(1)).Status);
+        var id = _school.Read<long>("SELECT id FROM holiday;");
+        var version = _school.Read<long>("SELECT row_version FROM holiday;");
+        Assert.True((await new RemoveHolidayAction(holidays).RunAsync(principal, id, version)).IsSuccess);
+        Assert.Equal(DayStatus.Late, Day(Monday.AddDays(1)).Status);
+
+        // Another shift from Wednesday: only the days from then on.
+        var other = (await new SaveShiftAction(_school.Data, _school.Clock).RunAsync(
+            principal, null, new ShiftDetails("Late", new TimeOnly(10, 0), new TimeOnly(16, 0), 10, 240, 2, [7]))).Value;
+        Punch(Monday.AddDays(2), "10:00", "16:00");
+        Assert.True((await new AssignShiftAction(_school.Data, _school.Clock).RunAsync(principal, _staff, other, Monday.AddDays(2))).IsSuccess);
+        Assert.Equal(DayStatus.Present, Day(Monday.AddDays(2)).Status);
+        Assert.Equal(DayStatus.Late, Day(Monday.AddDays(1)).Status);
     }
 }

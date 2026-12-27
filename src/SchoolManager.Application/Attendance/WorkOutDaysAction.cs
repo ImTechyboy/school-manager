@@ -45,7 +45,7 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
 
         return await Task.Run(() => data.Run(unit =>
         {
-            var done = WorkOut(unit, user, from, to, clock);
+            var done = WorkOut(unit, user, from, to, clock, null);
 
             if (done.Saved > 0)
             {
@@ -59,8 +59,17 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
         }));
     }
 
-    /// <summary>The same work inside a transaction that the caller owns, for the actions that change what a day depends on.</summary>
-    internal static DaysWorkedOut WorkOut(IUnitOfWork unit, CurrentUser user, DateOnly from, DateOnly to, IClock clock)
+    /// <summary>
+    /// Works the days out again inside the transaction of the caller, for what changes a day: leave, a shift, a holiday or a weekly
+    /// day off. Only these staff members (all if null) and these days are looked at, and never a final day or a hand mark.
+    /// </summary>
+    public static DaysWorkedOut Refresh(IUnitOfWork unit, CurrentUser user, IClock clock, DateOnly from, DateOnly to, IReadOnlySet<long>? only = null)
+    {
+        ArgumentNullException.ThrowIfNull(unit);
+        return to < from ? new DaysWorkedOut(0, 0, 0) : WorkOut(unit, user, from, to, clock, only);
+    }
+
+    private static DaysWorkedOut WorkOut(IUnitOfWork unit, CurrentUser user, DateOnly from, DateOnly to, IClock clock, IReadOnlySet<long>? only)
     {
         var last = to < clock.Today ? to : clock.Today;
         var (saved, review, kept) = (0, 0, 0);
@@ -78,7 +87,7 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
         var leaves = unit.Attendance.Leaves(null).Where(leave => !leave.IsCancelled).ToLookup(leave => leave.StaffId);
         var calendarOff = unit.Settings.Get(Settings.WeeklyOffDays);
 
-        foreach (var person in staff)
+        foreach (var person in staff.Where(one => only is null || only.Contains(one.Id)))
         {
             var first = shifts.Where(row => row.StaffId == person.Id).Select(row => row.FromDate).DefaultIfEmpty(DateOnly.MaxValue).Min();
 
