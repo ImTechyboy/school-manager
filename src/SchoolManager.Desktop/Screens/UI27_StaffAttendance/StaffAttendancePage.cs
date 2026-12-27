@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
@@ -54,6 +55,7 @@ public sealed class StaffAttendancePage : UserControl
     private StaffDayLine? _chosen;
     private bool _busy;
     private bool _loading;
+    private bool _again;
 
     public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
     {
@@ -197,12 +199,19 @@ public sealed class StaffAttendancePage : UserControl
         }
     }
 
-    private Task LoadDayAsync() => Loading = ReadDayAsync();
+    private Task LoadDayAsync()
+    {
+        // What was said about another day is not left on the page (BUG-345).
+        _done.Text = _problem.Text = string.Empty;
+        return Loading = ReadDayAsync();
+    }
 
     private async Task ReadDayAsync()
     {
-        if (Day is not { } day || _loading)
+        // A day asked for while another is loading is loaded when that one is done, so the list is always of the day in the box.
+        if (_loading)
         {
+            _again = true;
             return;
         }
 
@@ -210,22 +219,44 @@ public sealed class StaffAttendancePage : UserControl
 
         try
         {
-            var read = await new ReadStaffDayAction(_work, _clock).RunAsync(_user, day);
-
-            if (!read.IsSuccess)
+            do
             {
-                _problem.Text = read.Error!.Message;
-                return;
-            }
+                _again = false;
 
-            _page = read.Value;
-            _review.Replace(_page.NeedsReview.Select(line => new Row(line)));
-            _everyone.Replace(_page.Others.Select(line => new Row(line)));
-            _reviewTitle.Text = _page.NeedsReview.Count == 0 ? "Needs review: nothing" : $"Needs review ({_page.NeedsReview.Count})";
-            _chosen = null;
-            _selected.Text = "Choose a row to mark it.";
-            _reasonField.Visibility = Visibility.Collapsed;
-            Buttons();
+                if (Day is not { } day)
+                {
+                    return;
+                }
+
+                var read = await new ReadStaffDayAction(_work, _clock).RunAsync(_user, day);
+
+                if (_again)
+                {
+                    continue;
+                }
+
+                if (!read.IsSuccess)
+                {
+                    _problem.Text = read.Error!.Message;
+                    _page = null;
+                    _review.Replace([]);
+                    _everyone.Replace([]);
+                    _reviewTitle.Text = "Needs review";
+                    _chosen = null;
+                    Buttons();
+                    return;
+                }
+
+                _page = read.Value;
+                _review.Replace(_page.NeedsReview.Select(line => new Row(line)));
+                _everyone.Replace(_page.Others.Select(line => new Row(line)));
+                _reviewTitle.Text = _page.NeedsReview.Count == 0 ? "Needs review: nothing" : $"Needs review ({_page.NeedsReview.Count})";
+                _chosen = null;
+                _selected.Text = "Choose a row to mark it.";
+                _reasonField.Visibility = Visibility.Collapsed;
+                Buttons();
+            }
+            while (_again);
         }
         finally
         {
@@ -268,15 +299,15 @@ public sealed class StaffAttendancePage : UserControl
 
     private async Task MarkOneAsync()
     {
-        if (_chosen is not { } line || Day is not { } day || _status.SelectedIndex < 0)
+        if (_chosen is not { } line || _page is not { } page || _status.SelectedIndex < 0)
         {
             _problem.Text = "Choose the staff member to mark.";
             return;
         }
 
         await RunAsync(
-            () => new MarkStaffDayAction(_work, _clock).RunAsync(_user, line.StaffId, day, Markable[_status.SelectedIndex], _reason.Text),
-            $"{line.Name} was marked {MarkRules.Words(Markable[_status.SelectedIndex]).ToLowerInvariant()}.");
+            () => new MarkStaffDayAction(_work, _clock).RunAsync(_user, line.StaffId, page.Day, Markable[_status.SelectedIndex], _reason.Text),
+            () => $"{line.Name} was marked {MarkRules.Words(Markable[_status.SelectedIndex]).ToLowerInvariant()} on {IndianFormat.Date(page.Day)}.");
     }
 
     private async Task MarkAllAsync()
@@ -286,14 +317,18 @@ public sealed class StaffAttendancePage : UserControl
             return;
         }
 
+        var marked = 0;
         await RunAsync(async () =>
         {
             var done = await new MarkEveryonePresentAction(_work, _clock).RunAsync(_user, day);
+            marked = done.IsSuccess ? done.Value : 0;
 
             return done.IsSuccess
                 ? Result.Success(true)
                 : Result.Failure<bool>(done.Error!);
-        }, "Everyone who had no result for this day was marked present.");
+        }, () => marked == 0
+            ? "Nobody needed marking. Rows that need review, days off and holidays are left as they are."
+            : $"{marked} marked present. Rows that need review are left as they are.");
     }
 
     private async Task FinaliseAsync()
@@ -313,11 +348,13 @@ public sealed class StaffAttendancePage : UserControl
                 var done = await new FinaliseDateAction(_work, _clock).RunAsync(_user, day);
 
                 return done.IsSuccess ? Result.Success(true) : Result.Failure<bool>(done.Error!);
-            }, "The day is final.");
+            }, () => _page?.All.Count(one => !one.IsFinal) is > 0 and var left
+                ? $"Made final. {left} still not final, as they have no result yet."
+                : "The day is final.");
         }
     }
 
-    private async Task RunAsync(Func<Task<Result>> work, string saved)
+    private async Task RunAsync(Func<Task<Result>> work, Func<string> saved)
     {
         if (_busy)
         {
@@ -337,8 +374,8 @@ public sealed class StaffAttendancePage : UserControl
                 return;
             }
 
-            _done.Text = saved;
             await ReadDayAsync();
+            _done.Text = saved();
         }
         finally
         {
@@ -374,6 +411,13 @@ public sealed class StaffAttendancePage : UserControl
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         window.SetResourceReference(Control.BackgroundProperty, "Surface");
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                window.Close();
+            }
+        };
         window.ShowDialog();
         await ReadDayAsync();
     }

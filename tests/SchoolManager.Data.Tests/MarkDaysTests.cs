@@ -122,6 +122,15 @@ public sealed class MarkDaysTests : IDisposable
         Assert.Equal(DayStatus.Absent, Day(Monday, _second).Status);
         Assert.Equal(MarkRules.NotYet, (await Mark(Principal, _second, _school.Clock.Today.AddDays(1), DayStatus.Present)).Error!.Message);
         Assert.Equal(MarkRules.NotMarkable, (await Mark(Principal, _second, Monday, DayStatus.Holiday)).Error!.Message);
+
+        // A row that needs review (a missing OUT) is left for somebody to look at, not cleared by Mark everyone present.
+        var wednesday = Monday.AddDays(2);
+        Punch(wednesday, "08:00");
+        await new WorkOutDaysAction(_school.Data, _school.Clock).RunAsync(Principal, wednesday, wednesday);
+        Assert.NotNull(Day(wednesday, _staff).ReviewReason);
+        await all.RunAsync(Principal, wednesday);
+        Assert.NotNull(Day(wednesday, _staff).ReviewReason);
+        Assert.NotEqual(DaySource.Manual, Day(wednesday, _staff).Source);
     }
 
     // UI-27: who needs review is first, a hand mark gives way to a holiday on the page, and Finalise day lists the names.
@@ -190,5 +199,12 @@ public sealed class MarkDaysTests : IDisposable
         Assert.True((await Mark(Principal, _staff, Monday.AddDays(1), DayStatus.Late)).IsSuccess);
         Assert.Contains((await new ReadStaffDayAction(_school.Data, _school.Clock).RunAsync(Principal, Monday.AddDays(1))).Value.All, line => line.StaffId == _staff);
         Assert.DoesNotContain((await new ReadStaffDayAction(_school.Data, _school.Clock).RunAsync(Principal, Monday.AddDays(4))).Value.All, line => line.StaffId == _staff);
+
+        // Mark everyone present uses the same check: nobody gets a day before joining or while away.
+        var before = new DateOnly(2027, 2, 10);
+        await new MarkEveryonePresentAction(_school.Data, _school.Clock).RunAsync(Principal, before);
+        await new MarkEveryonePresentAction(_school.Data, _school.Clock).RunAsync(Principal, Monday.AddDays(4));
+        Assert.DoesNotContain(_school.Data.Run(unit => Result.Success(unit.Attendance.StaffDays(before, before))).Value, row => row.StaffId == newcomer);
+        Assert.DoesNotContain(_school.Data.Run(unit => Result.Success(unit.Attendance.StaffDays(Monday.AddDays(4), Monday.AddDays(4)))).Value, row => row.StaffId == _staff);
     }
 }

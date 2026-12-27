@@ -25,6 +25,20 @@ public static class MarkRules
         _ => status.ToString(),
     };
 
+    /// <summary>
+    /// Why a person has no day on this date: after leaving, between leaving and coming back, or before first joining (DEC-112, DEC-119).
+    /// The joining day is used only for somebody who never left, as coming back changes it. Null when the person was at the school.
+    /// </summary>
+    public static string? NotAtSchool(StaffRow person, IReadOnlyList<(DateOnly From, DateOnly To)> away, DateOnly day)
+    {
+        if ((person.LeftOn is { } left && day > left) || away.Any(range => day >= range.From && day <= range.To))
+        {
+            return AfterLeaving;
+        }
+
+        return away.Count == 0 && day < person.Details.JoinedOn ? AttendanceRules.BeforeJoining : null;
+    }
+
     /// <summary>The statuses a person can type.</summary>
     public static bool Markable(DayStatus status) => status is DayStatus.Present or DayStatus.Late or DayStatus.HalfDay or DayStatus.Absent;
 }
@@ -73,15 +87,9 @@ public sealed class MarkStaffDayAction(IUnitOfWorkFactory data, IClock clock) : 
 
             var away = unit.Attendance.AwayRanges(staffId);
 
-            if ((person.LeftOn is { } left && day > left) || away.Any(range => day >= range.From && day <= range.To))
+            if (MarkRules.NotAtSchool(person, away, day) is { } refused)
             {
-                return AttendanceRules.Rule<bool>(MarkRules.AfterLeaving);
-            }
-
-            // The joining day is used only for somebody who never left, as coming back changes it (DEC-112).
-            if (away.Count == 0 && day < person.Details.JoinedOn)
-            {
-                return AttendanceRules.Rule<bool>(AttendanceRules.BeforeJoining);
+                return AttendanceRules.Rule<bool>(refused);
             }
 
             var old = unit.Attendance.StaffDays(day, day).FirstOrDefault(row => row.StaffId == staffId);
@@ -161,14 +169,20 @@ public sealed class MarkEveryonePresentAction(IUnitOfWorkFactory data, IClock cl
             var rows = unit.Attendance.StaffDays(day, day).ToDictionary(row => row.StaffId);
             var marked = 0;
 
-            foreach (var person in unit.Staff.List().Where(one => one.LeftOn is null || one.LeftOn >= day))
+            foreach (var person in unit.Staff.List())
             {
+                if (MarkRules.NotAtSchool(person, unit.Attendance.AwayRanges(person.Id), day) is not null)
+                {
+                    continue;
+                }
+
                 rows.TryGetValue(person.Id, out var old);
 
                 // A day with punches that needs no review is the machine's result. Absent with no punches is only what the working
                 // out says when nobody came, so a hand mark may replace it. A holiday, a day off and leave are skipped below.
+                // A row that needs review, or that has punches, is for somebody to look at, never cleared here (BUG-337).
                 if (old is { IsFinal: true } or { Source: DaySource.Manual }
-                    || old is { ReviewReason: null, FirstIn: not null })
+                    || old is { ReviewReason: not null } || old is { FirstIn: not null })
                 {
                     continue;
                 }
