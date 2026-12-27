@@ -2,6 +2,7 @@ using System.Text.Json;
 using Dapper;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
+using SchoolManager.Application.Exams;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Attendance;
@@ -13,6 +14,7 @@ using SchoolManager.Data.Backup;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Exams;
 using SchoolManager.Domain.Fees;
 using SchoolManager.Domain.Students;
 using SchoolManager.Domain.Attendance;
@@ -133,7 +135,7 @@ public sealed class HistoryTests : FeeTests
     [
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
-        nameof(Application.Reports.MoneyReportsAction),
+        nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
         nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
         nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
@@ -290,6 +292,7 @@ public sealed class HistoryTests : FeeTests
         await Classes();
         await Fees();
         await Students();
+        await Exams();
         await Attendance();
 
         var all = typeof(IAction).Assembly.GetTypes().Where(type => type is { IsClass: true } && type.IsAssignableTo(typeof(IAction)))
@@ -404,6 +407,31 @@ public sealed class HistoryTests : FeeTests
             section = classes.ReadClasses().Value.Sections.Single(one => one.ClassId == level);
             await watch.Step(nameof(RenameSectionAction), Head, () => new RenameSectionAction(classes).RunAsync(Head, section.Id, section.Version, "B"));
             await watch.Step(nameof(RemoveSectionAction), Head, () => new RemoveSectionAction(classes).RunAsync(Head, section.Id, section.Version + 1));
+        }
+
+        async Task Exams()
+        {
+            var exams = new ExamStore(_pc.Database, _clock);
+            var level = Number("SELECT min(id) FROM class_level;");
+            _pc.Execute($"""
+                INSERT INTO subject (id, name, kind, created_at, created_by) VALUES (871, 'Maths', 'MAIN', {By});
+                INSERT INTO class_subject (id, academic_year_id, class_level_id, subject_id, created_at, created_by) VALUES (871, 1, {level}, 871, {By});
+                """);
+            await watch.Step(nameof(AddExamAction), Head, () => new AddExamAction(exams).RunAsync(Head, "Half-yearly"));
+            var exam = exams.Read().Value.Exams.Single();
+            await watch.Step(nameof(RenameExamAction), Head, () => new RenameExamAction(exams).RunAsync(Head, exam.Id, exam.Version, "Half yearly"));
+            exam = exams.Read().Value.Exams.Single();
+            var subjects = new[] { new ExamSubjectRow(871, "Maths", 8000, 3300, null) };
+            await watch.Step(nameof(SaveExamClassAction), Head,
+                () => new SaveExamClassAction(exams).RunAsync(Head, new SaveExamClass(exam.Id, level, null, 40, 0, subjects)));
+            var saved = exams.Read().Value.Exams.Single().Classes.Single();
+            await watch.Step(nameof(SaveExamClassAction), Head,
+                () => new SaveExamClassAction(exams).RunAsync(Head, new SaveExamClass(exam.Id, level, null, 50, saved.Version, subjects)));
+            saved = exams.Read().Value.Exams.Single().Classes.Single();
+            await watch.Step(nameof(RemoveExamClassAction), Head, () => new RemoveExamClassAction(exams).RunAsync(Head, saved.Id, saved.Version));
+            await watch.Step(nameof(SaveGradeScaleAction), Head,
+                () => new SaveGradeScaleAction(exams).RunAsync(Head, [new GradeBand("Pass", 3300), new GradeBand("Fail", 0)]));
+            await watch.Step(nameof(RemoveExamAction), Head, () => new RemoveExamAction(exams).RunAsync(Head, exam.Id, exam.Version));
         }
 
         async Task Attendance()

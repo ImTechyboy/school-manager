@@ -6,6 +6,7 @@ using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Exams;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
@@ -32,6 +33,7 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
+using SchoolManager.Desktop.Screens.UI30_ExamSetup;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
@@ -874,6 +876,8 @@ public partial class App : System.Windows.Application
             PageId.Settings => SettingsScreen(database, user, clock),
             PageId.Certificates when RolePermissions.For(user.Role, CertificateRules.View) != Grant.No =>
                 new CertificatesPage(StudentPartsFor(database, clock, new StudentRepository(database, clock)), user),
+            PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No =>
+                new ExamSetupPage(new ExamStore(database, clock), user),
             PageId.Attendance when RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No =>
                 new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
@@ -1075,6 +1079,7 @@ public partial class App : System.Windows.Application
             new HistoryRepository(database))
         {
             Teachers = new TeacherStore(database, clock),
+            Exams = new ExamStore(database, clock),
         };
     }
 

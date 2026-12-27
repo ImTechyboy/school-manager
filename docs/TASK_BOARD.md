@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 80 tickets and 256 tests, in 4 stages (TASK-080 is a small tool ticket added by the Product Owner, DEC-105).
+**Size:** 81 tickets and 256 tests, in 4 stages (TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -11,7 +11,7 @@
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
 | Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 176 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
-| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 | 10 | 18 | TASK-079 is passed (TASK-080 does not hold up the gate) |
+| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, TASK-080 and TASK-081 | 11 | 18 | TASK-079 is passed (TASK-080 and TASK-081 do not hold up the gate) |
 
 A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed.
 
@@ -115,7 +115,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | Done (PR 110) |
 | TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
 | TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | Done (PR 104) |
-| TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | To do |
+| TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | Done (PR 122) |
 | TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | To do |
 | TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do |
 | TASK-060 | Realtime T-52 file preset | 2 | P1 | TASK-059 | Blocked |
@@ -130,6 +130,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
 | TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | Done (PR 117) |
+| TASK-081 | Certificate look: ready designs or the school's own letterhead | 3 | P2 | TASK-067 | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -2379,6 +2380,48 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - A private key file that is empty or not a key, a path with Hindi letters or spaces, a school name with extra spaces or capital letters, a file that cannot be written, and Copy used twice.
 
 **Required Tests / Verification for Tester Agent:** TEST-054, TEST-055 (with the examples above; no new test IDs, so there are still 256 tests)
+
+### TASK-081 — Certificate look: ready designs or the school's own letterhead
+
+- **Phase / Milestone & Priority:** Stage 3, P2 (DEC-121). It holds up no gate, like TASK-080. Size: medium, about one coder for two small pull requests (the settings and the page, then the letterhead printing).
+- **Depends On:** TASK-067 (merged)
+- **Objective:** Let each school choose how its Transfer, bonafide and character certificates look: one of the ready designs, or its own letterhead picture with the details printed on top.
+- **Spec References:** UI-34, RULE-14, RULE-37, DEC-121, TBL-07, TBL-61, TASK-067
+
+**Files to Create / Modify**
+- src/SchoolManager.Application/Certificates/ (the choice and its checks)
+- src/SchoolManager.Printing/Certificates/ (the ready designs and the letterhead printing)
+- src/SchoolManager.Desktop/Screens/UI34_Certificates (a **Look** tab, Principal only)
+- A migration for the new settings rows, made the same way as `0002_staff_leave_by.sql` (DEC-112). No new table: the picture is kept as an `attachment` row of kind DOCUMENT.
+- tests/ : add examples to TEST-168 and TEST-169 (no new test IDs)
+
+**Detailed Implementation Instructions**
+1. **Settings** (listed under the table in BUSINESS_RULES section 12; the Principal only). TEST-210 compares that table with the code, so the code and the four table rows must arrive in the same pull request: the coder asks the Planner to add the rows to the coder's branch:
+   - `certificates.design`: STANDARD (default; the design of the three approved pictures), CLASSIC, MODERN, or LETTERHEAD. CLASSIC and MODERN are two more ready designs with the same details and wording, only a different border and font weight. Each ready design has a picture in the repository, approved by the Product Owner before it is merged.
+   - `certificates.letterhead_id`: the attachment of the school's picture. Empty until one is uploaded.
+   - `certificates.letterhead_top_mm` (default 40) and `certificates.letterhead_bottom_mm` (default 25): the empty space the school's header and footer need. Whole millimetres from 0 to 100.
+2. **Look tab (UI-34):** shows the four choices with a small picture each, and a **Preview** that opens the chosen look with made-up details (never a real student). Choosing LETTERHEAD shows **Choose picture...**, the two space boxes, and the preview with the header and footer space shaded in grey. **Print test page** prints the same on A4. Choosing a design is saved with **Save**, and the audit log records who changed it and the old and new choice.
+3. **The picture:** JPEG or PNG, A4 portrait, at most 2 MB (the limit of `attachment`). A picture that is not about A4 shape (width to height 1 to 1.414, within 3%) is refused with "This picture is not A4 portrait. Choose another picture or a ready design." The picture is printed over the whole page, never stretched. A new upload makes a new attachment row; the old one is kept, because earlier certificates refer to it.
+4. **Where the details print:** the details, the number, the signature line and the seal box are printed only between the header space and the footer space, never in the grey part, in all four looks. If the details do not fit (a very long Hindi address), the text shrinks one step at a time down to 10 pt. If it still does not fit, issuing is refused with "These details do not fit in the space left on this letterhead. Reduce the space at the top or bottom, or choose a ready design." Nothing is saved in that case.
+5. **Snapshot (RULE-14):** the saved `print_snapshot_json` gets the design name and, for LETTERHEAD, the attachment id and its SHA-256 and the two space values. A duplicate prints exactly that look, even after the school changes its choice or uploads a new picture.
+6. The default is STANDARD, so a school that never opens the **Look** tab prints exactly as TASK-067 does.
+
+**DO NOT Touch / Out of Scope**
+- No logo or wording editor, no show or hide of lines, and no Word or PDF templates (DEC-121). Only the four looks.
+- The picture is never sent anywhere and is never logged. No internet.
+- The numbers, the saved details and the rules of TASK-067 do not change.
+
+**Acceptance Criteria**
+- [ ] A school with no choice prints as before. Choosing CLASSIC or MODERN changes only the look, never the details.
+- [ ] With LETTERHEAD, no detail, line or box touches the header or footer space, on a short and a very long (Hindi) set of details.
+- [ ] A picture that is too big, not A4 shape, or not JPEG or PNG is refused with a plain message.
+- [ ] A duplicate prints in the look that the original used, after the school has changed its look.
+- [ ] Only the Principal can change the look, and the action checks it, not only the screen.
+
+**Edge Cases to Handle**
+- Both spaces at 0 and both at 100 mm, a picture with a see-through background, a picture changed after certificates were issued, and the test page with a very long name.
+
+**Required Tests / Verification for Tester Agent:** TEST-168, TEST-169 (with the examples above and the three ready designs and a sample letterhead compared with approved pictures; no new test IDs, so there are still 256 tests)
 
 ## Stage 3: Transport, salaries and direct T-52 link
 
