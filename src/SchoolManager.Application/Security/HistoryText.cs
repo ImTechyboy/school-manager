@@ -63,6 +63,7 @@ public static class HistoryText
         ["childPosition"] = "Child number",
         ["classId"] = "Class",
         ["classSectionId"] = "Class and section",
+        ["certificateNo"] = "Certificate number",
         ["class"] = "Class",
         ["exam"] = "Exam",
         ["grades"] = "Grades",
@@ -80,6 +81,7 @@ public static class HistoryText
         ["dateApprovedBy"] = "Date approved by",
         ["dateOfBirth"] = "Date of birth",
         ["designation"] = "Job",
+        ["duesPaise"] = "Fees owed",
         ["dateReason"] = "Reason for the date",
         ["dueDate"] = "Due date",
         ["dueDay"] = "Due day of the month",
@@ -190,7 +192,7 @@ public static class HistoryText
         },
         ["kind"] = new()
         {
-            ["FINE_REMOVED"] = "Fine removed", ["TO_BANK"] = "Cash to the bank", ["ADDED"] = "Cash added", ["TAKEN_BY_OWNER"] = "Cash taken by the owner", ["STUDENTS"] = "Students", ["PHOTO"] = "Photo", ["DOCUMENT"] = "Document",
+            ["TC"] = "Transfer Certificate", ["BONAFIDE"] = "Bonafide certificate", ["CHARACTER"] = "Character certificate", ["FINE_REMOVED"] = "Fine removed", ["TO_BANK"] = "Cash to the bank", ["ADDED"] = "Cash added", ["TAKEN_BY_OWNER"] = "Cash taken by the owner", ["STUDENTS"] = "Students", ["PHOTO"] = "Photo", ["DOCUMENT"] = "Document",
             ["DAILY"] = "Daily", ["MONTHLY"] = "Monthly", ["MANUAL"] = "Made by hand", ["USB"] = "USB copy",
             ["PRE_UPDATE"] = "Before an update", ["PRE_RESTORE"] = "Before a restore", ["RESTORE"] = "Restore",
         },
@@ -268,6 +270,8 @@ public static class HistoryText
         ("receipt", "EDIT") => "Cheque cleared",
         ("receipt", "BOUNCE") => "Cheque bounced",
         ("refund", "ADD") => "Money paid back",
+        ("certificate", "ADD") => "Certificate issued",
+        ("certificate", "CANCEL") => "Certificate cancelled",
         ("expense", "ADD") => "Expense saved",
         ("expense", "CANCEL") => "Expense cancelled",
         ("cash_movement", "ADD") => "Cash moved in the box or to the bank",
