@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
@@ -29,6 +30,7 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
+using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
@@ -55,7 +57,10 @@ public partial class App : System.Windows.Application
 
     // Set only while a button or a number of Home opens its page.
     private HomeAsk? _homeAsked;
+    private static readonly Permission AttendanceView = ReadAttendanceAction.Permission;
+
     private DateOnly _homeDay;
+    private long? _homeSection;
     private ShellWindow? _window;
     private ScreenLock? _lock;
     private LoginService? _login;
@@ -457,7 +462,7 @@ public partial class App : System.Windows.Application
 
         if (home is not null)
         {
-            home.Asked += (_, what) => OpenFromHome(what, home.AskedDay);
+            home.Asked += (_, what) => OpenFromHome(what, home.AskedDay, home.AskedSection);
 
             if (!InPractice)
             {
@@ -468,7 +473,7 @@ public partial class App : System.Windows.Application
         return home;
     }
 
-    private void OpenFromHome(HomeAsk what, DateOnly day)
+    private void OpenFromHome(HomeAsk what, DateOnly day, long? section = null)
     {
         if (_window is not { } window)
         {
@@ -489,15 +494,18 @@ public partial class App : System.Windows.Application
 
         _homeAsked = what;
         _homeDay = day;
+        _homeSection = section;
         window.Go(what switch
         {
             HomeAsk.Backup => PageId.Backup,
             HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
+            HomeAsk.MarkAttendance => PageId.Attendance,
             HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
             _ => PageId.Fees,
         });
         _homeAsked = null;
+        _homeSection = null;
     }
 
     private DailyBookView DailyBookScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
@@ -859,6 +867,8 @@ public partial class App : System.Windows.Application
             PageId.DailyBook => DailyBookScreen(database, user, clock),
             PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
+            PageId.Attendance when RolePermissions.For(user.Role, AttendanceView) != Grant.No =>
+                new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
             _ => null,

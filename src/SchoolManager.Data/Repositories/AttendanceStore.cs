@@ -30,6 +30,33 @@ public sealed class AttendanceStore(DbConnectionFactory connections, IClock cloc
             unit.Settings.Get(Settings.AttendanceEditDays)));
     });
 
+    public Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId) => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+
+        if (teacherId is not null && !unit.Settings.Get(Settings.TeacherLogins))
+        {
+            return Result.Failure<IReadOnlyList<AttendanceSection>>(TeacherScope.Off());
+        }
+
+        IReadOnlyList<AttendanceSection> sections = Query<(long Id, string Name)>(
+                unit,
+                """
+                SELECT o.id, l.name || ifnull(' ' || t.name, '') || ' ' || o.name FROM class_section o
+                JOIN academic_year w ON w.id = o.academic_year_id AND w.is_current = 1
+                JOIN class_level l ON l.id = o.class_level_id LEFT JOIN stream t ON t.id = o.stream_id
+                WHERE @teacher IS NULL OR EXISTS (
+                    SELECT 1 FROM app_user u WHERE u.id = @teacher AND u.staff_id IS NOT NULL AND (o.class_teacher_id = u.staff_id
+                        OR EXISTS (SELECT 1 FROM section_teacher k WHERE k.class_section_id = o.id AND k.staff_id = u.staff_id)))
+                ORDER BY l.sort_order, ifnull(o.stream_id, 0), o.name, o.id;
+                """,
+                new { teacher = teacherId })
+            .Select(row => new AttendanceSection(row.Id, row.Name))
+            .ToList();
+
+        return Result.Success(sections);
+    });
+
     public Result<AttendanceSheet> Read(long sectionId, DateOnly date, long? teacherId) => _work.Run(work =>
     {
         var unit = (UnitOfWork)work;

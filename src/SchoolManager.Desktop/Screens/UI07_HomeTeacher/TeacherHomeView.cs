@@ -8,8 +8,7 @@ using SchoolManager.Domain.Amounts;
 namespace SchoolManager.Desktop.Screens.UI07_HomeTeacher;
 
 /// <summary>
-/// UI-07: the teacher's own classes as cards. There is no fee and no salary on it. Marking attendance and entering
-/// marks come with TASK-054 and TASK-062.
+/// UI-07: the teacher's own classes as cards. There is no fee and no salary on it. Each card opens the attendance of the class. Entering marks comes with TASK-062.
 /// </summary>
 public sealed class TeacherHomeView : HomeView
 {
@@ -68,9 +67,12 @@ public sealed class TeacherHomeView : HomeView
         {
             var inside = new StackPanel();
             inside.Children.Add(FormParts.Text(Describe(one), "Body", 8));
-            var open = FormParts.Button("Open students", "SecondButton", () => Ask(HomeAsk.OpenStudents));
-            open.HorizontalAlignment = HorizontalAlignment.Left;
-            inside.Children.Add(open);
+            var open = FormParts.Button("Open students", "SecondButton", () => Ask(HomeAsk.OpenStudents, one.SectionId));
+            var mark = FormParts.Button("Mark attendance", "MainButton", () => Ask(HomeAsk.MarkAttendance, one.SectionId));
+            open.Margin = new Thickness(8, 0, 0, 0);
+            var buttons = FormParts.Row(mark, open);
+            buttons.HorizontalAlignment = HorizontalAlignment.Left;
+            inside.Children.Add(buttons);
             var card = FormParts.Card(one.Name, inside);
             card.Name = $"TeacherClass{one.SectionId}";
             card.Margin = new Thickness(0, 0, 12, 12);

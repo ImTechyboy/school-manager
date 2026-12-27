@@ -11,7 +11,19 @@ public sealed record AttendanceStudent(long EnrolmentId, string Name, int? RollN
 /// <param name="Marked">False if nobody has saved this day yet, so every status is the default.</param>
 /// <param name="Version">The register's version, so two people saving the same day are not mixed up.</param>
 public sealed record AttendanceSheet(
-    long SectionId, string SectionName, DateOnly Date, bool Marked, long Version, IReadOnlyList<AttendanceStudent> Students);
+    long SectionId, string SectionName, DateOnly Date, bool Marked, long Version, IReadOnlyList<AttendanceStudent> Students)
+{
+    /// <summary>Why nobody can mark this day: "Today is a holiday: Christmas." Null on a school day.</summary>
+    public string? Closed { get; init; }
+
+    /// <summary>Why this person cannot change a day this old: "This date is more than 7 days old. Ask the principal."</summary>
+    public string? Locked { get; init; }
+
+    /// <summary>A marked day older than the teachers' limit: the principal or an admin gives a reason to change it.</summary>
+    public bool NeedsReason { get; init; }
+}
+
+public sealed record AttendanceSection(long Id, string Name);
 
 public sealed record AttendanceMark(long EnrolmentId, AttendanceStatus Status);
 
@@ -21,6 +33,9 @@ public sealed record AttendanceRules(SchoolCalendar Calendar, int EditDays);
 public interface IAttendanceStore
 {
     Result<AttendanceRules> Rules();
+
+    /// <summary>The sections of this school year, in class order. For a teacher: their own only.</summary>
+    Result<IReadOnlyList<AttendanceSection>> Sections(long? teacherId);
 
     /// <param name="teacherId">Set for a teacher: only a section of theirs can be read.</param>
     Result<AttendanceSheet> Read(long sectionId, DateOnly date, long? teacherId);
@@ -80,7 +95,42 @@ public sealed class ReadAttendanceAction(IAttendanceStore store, IClock clock) :
             return Result.Failure<AttendanceSheet>(new AppError(AppErrorKind.Rule, AttendanceDay.Future));
         }
 
-        return await Task.Run(() => store.Read(sectionId, date, TeacherScope.Id(user, allowed.Value)));
+        var teacherId = TeacherScope.Id(user, allowed.Value);
+
+        return await Task.Run(() =>
+        {
+            var sheet = store.Read(sectionId, date, teacherId);
+            var rules = store.Rules();
+
+            if (!sheet.IsSuccess || !rules.IsSuccess)
+            {
+                return sheet.IsSuccess ? Result.Failure<AttendanceSheet>(rules.Error!) : sheet;
+            }
+
+            var old = AttendanceDay.Age(date, clock.Today) > rules.Value.EditDays;
+
+            return Result.Success(sheet.Value with
+            {
+                Closed = AttendanceDay.Closed(date, clock.Today, rules.Value.Calendar),
+                Locked = old && teacherId is not null ? AttendanceDay.TooOldFor(rules.Value.EditDays) : null,
+                NeedsReason = old && teacherId is null && sheet.Value.Marked,
+            });
+        });
+    }
+}
+
+/// <summary>The sections that the person may mark: all for the principal and an admin, their own for a teacher.</summary>
+public sealed class ReadAttendanceSectionsAction(IAttendanceStore store) : IAction
+{
+    public static Permission Permission => new(Area.StudentAttendance, Verb.View);
+
+    public async Task<Result<IReadOnlyList<AttendanceSection>>> RunAsync(CurrentUser user)
+    {
+        var allowed = RolePermissions.Check(user, Permission);
+
+        return allowed.IsSuccess
+            ? await Task.Run(() => store.Sections(TeacherScope.Id(user, allowed.Value)))
+            : Result.Failure<IReadOnlyList<AttendanceSection>>(allowed.Error!);
     }
 }
 

@@ -187,4 +187,26 @@ public sealed class AttendanceTests : IDisposable
         Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'attendance_register' AND action = 'EDIT' AND old_json IS NOT NULL;"));
         Assert.True(HistoryText.Knows("halfDay"));
     }
+
+    [Fact]
+    public async Task The_sheet_says_why_a_day_cannot_be_marked_and_each_person_sees_their_own_sections()
+    {
+        var sections = new ReadAttendanceSectionsAction(_store);
+
+        Assert.Equal([31L, 32L], (await sections.RunAsync(Principal)).Value.Select(one => one.Id).Where(id => id > 30));
+        Assert.Equal([31L], (await sections.RunAsync(Tara)).Value.Select(one => one.Id));
+        Assert.False((await sections.RunAsync(new CurrentUser(70, "Other", Role.Accountant))).IsSuccess);
+
+        Assert.Null((await Read(Tara, Today)).Value.Closed);
+        Assert.Equal("That day is a weekly day off.", (await Read(Tara, new DateOnly(2026, 6, 14))).Value.Closed);
+
+        var old = Today.AddDays(-8);
+        Assert.Equal(AttendanceDay.TooOld, (await Read(Tara, old)).Value.Locked);
+        Assert.Null((await Read(Principal, old)).Value.Locked);
+        Assert.False((await Read(Principal, old)).Value.NeedsReason);
+
+        Assert.True((await Mark(Principal, old, AttendanceStatus.Present)).IsSuccess);
+        Assert.True((await Read(Principal, old)).Value.NeedsReason);
+        Assert.False((await Read(Tara, Today)).Value.NeedsReason);
+    }
 }
