@@ -309,6 +309,13 @@ public sealed class BackupReader(
         using (var connection = database.Open())
         {
             new MigrationRunner(Migrations, appVersion).Upgrade(connection, writer.BeforeUpdate(files.BackupFolder));
+
+            // A restore is not an update: the data now counts as used by this program (DEC-109).
+            if (DataVersion.Of(appVersion) is { } number)
+            {
+                DataVersion.Write(connection, number);
+            }
+
             AfterStep?.Invoke(RestoreStep.Upgraded);
             user = UserIn(connection, user);
         }

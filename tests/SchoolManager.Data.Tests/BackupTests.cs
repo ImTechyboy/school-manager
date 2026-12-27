@@ -132,6 +132,9 @@ internal sealed class TestPc : IDisposable
 /// <summary>TEST-037 to TEST-040, and the edge cases of TASK-012.</summary>
 public sealed class BackupTests : IDisposable
 {
+    // The upgrade scripts the program has now.
+    private static int Scripts => MigrationRunner.Embedded().Count;
+
     private const string Damaged = "This backup is damaged and cannot be used. Your current data has not changed.";
     private const string CouldNotSave = "The backup could not be saved. Check that the disk is connected, has free space "
         + "and is not read-only, then try again.";
@@ -163,7 +166,7 @@ public sealed class BackupTests : IDisposable
         Assert.Equal(File.ReadAllText(Path.Combine(_pc.KeysFolder, "recovery.json")), keys.RootElement.GetProperty("recovery").GetString());
         using var about = System.Text.Json.JsonDocument.Parse(zip.GetEntry("about.json")!.Open());
         Assert.Equal("Sunrise School", about.RootElement.GetProperty("schoolName").GetString());
-        Assert.Equal(1, about.RootElement.GetProperty("databaseVersion").GetInt32());
+        Assert.Equal(Scripts, about.RootElement.GetProperty("databaseVersion").GetInt32());
         Assert.Equal(made.Sha256, about.RootElement.GetProperty("sha256").GetString());
 
         Assert.Equal(
@@ -187,6 +190,25 @@ public sealed class BackupTests : IDisposable
         // The data that was replaced is in its own backup, and no working file is left.
         Assert.Single(Directory.GetFiles(_pc.BackupFolder, "*-PRE_RESTORE.smbackup"));
         Assert.Equal(["school.db"], Directory.GetFiles(Path.GetDirectoryName(_pc.DatabasePath)!).Select(Path.GetFileName));
+    }
+
+    // DEC-109: the number of the program that last used the data is kept in a backup and comes back from a restore.
+    // A restore by a program with a version of its own then writes that version, as it is no update.
+    [Fact]
+    public void The_program_number_is_kept_in_a_backup_and_a_restore_records_its_own()
+    {
+        _pc.Execute("PRAGMA user_version = 1000009;");
+        var made = _pc.BackUp().Value;
+        _pc.Execute("PRAGMA user_version = 0;");
+
+        // A program whose version is not a number leaves what the backup held.
+        var files = new SchoolFiles(_pc.DatabasePath, _pc.KeysFolder, _pc.BackupFolder);
+        Restore(new BackupReader(files, _pc.Protector, _pc.Key, "dev", new SystemClock()) { Wait = _ => { } }, made.Path, TestPc.Password);
+        Assert.Equal(1_000_009, _pc.Read<long>("PRAGMA user_version;"));
+
+        Restore(_pc.Reader(), made.Path, TestPc.Password);
+        Assert.Equal(1_000_000, _pc.Read<long>("PRAGMA user_version;"));
+        Assert.Empty(Directory.GetFiles(_pc.BackupFolder, "*-PRE_UPDATE.smbackup"));
     }
 
     // The first acceptance criterion, and TEST-040.
@@ -387,7 +409,7 @@ public sealed class BackupTests : IDisposable
 
         Restore(_pc.Reader(migrations: WithSecond("CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;")), made.Path, TestPc.Password);
 
-        Assert.Equal(2, _pc.Read<long>("SELECT max(version) FROM schema_version;"));
+        Assert.Equal(Scripts + 1, _pc.Read<long>("SELECT max(version) FROM schema_version;"));
         Assert.Single(Directory.GetFiles(_pc.BackupFolder, "*-PRE_UPDATE.smbackup"));
     }
 
@@ -403,7 +425,7 @@ public sealed class BackupTests : IDisposable
 
         Assert.False(result.IsSuccess);
         Assert.Equal("Changed", _pc.Read<string>("SELECT name FROM school_profile;"));
-        Assert.Equal(1, _pc.Read<long>("SELECT max(version) FROM schema_version;"));
+        Assert.Equal(Scripts, _pc.Read<long>("SELECT max(version) FROM schema_version;"));
     }
 
     // A full disk, and a folder that cannot be written, such as on a USB stick that was pulled out.
@@ -446,7 +468,7 @@ public sealed class BackupTests : IDisposable
         var file = Assert.Single(Directory.GetFiles(_pc.BackupFolder, "*-PRE_UPDATE.smbackup"));
         using var zip = ZipFile.OpenRead(file);
         using var about = System.Text.Json.JsonDocument.Parse(zip.GetEntry("about.json")!.Open());
-        Assert.Equal(1, about.RootElement.GetProperty("databaseVersion").GetInt32());
+        Assert.Equal(Scripts, about.RootElement.GetProperty("databaseVersion").GetInt32());
     }
 
     [Fact]
@@ -594,7 +616,7 @@ public sealed class BackupTests : IDisposable
         Assert.Null(result.Error?.Message);
     }
 
-    private static Migration[] WithSecond(string sql) => [.. MigrationRunner.Embedded(), new(2, "0002_test.sql", sql)];
+    private static Migration[] WithSecond(string sql) => [.. MigrationRunner.Embedded(), new(MigrationRunner.Embedded().Count + 1, "9999_test.sql", sql)];
 
     private static string[] KeyTexts(TestPc pc) =>
         Directory.GetFiles(pc.KeysFolder).Order().Select(path => Path.GetFileName(path) + File.ReadAllText(path)).ToArray();

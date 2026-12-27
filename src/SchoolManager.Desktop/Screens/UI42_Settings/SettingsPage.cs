@@ -3,8 +3,10 @@ using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI29_Machines;
 using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 using SchoolManager.Desktop.Screens.UI43_Users;
 using SchoolManager.Desktop.Screens.UI44_History;
@@ -68,6 +70,10 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
         Section("Licence", all, () => new LicenceSection(parts.Licence, user, parts.PublicKey));
+        Section(
+            "Staff attendance",
+            RolePermissions.For(user.Role, ReadMachinesAction.Permission) != Grant.No,
+            () => new MachinesSection(parts.Work, parts.Clock, user));
         Section(
             "History",
             RolePermissions.For(user.Role, ReadHistoryAction.Permission) != Grant.No,

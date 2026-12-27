@@ -109,6 +109,12 @@ try {
   & ./build/build-installer.ps1 -Version "$($real.Major).$($real.Minor).$($real.Build + 1)"
   Check ((Test-Path artifacts/SchoolManagerSetup-update-test.exe) -and (Test-Path artifacts/SchoolManagerSetup.exe)) 'a setup file for the update test is made beside it'
 
+  # The program inside the update-test file must know that it is the newer version (BUG-236), or an update makes no backup.
+  $newer = (Get-Item artifacts/SchoolManagerSetup-update-test.exe).VersionInfo.FileVersion.Trim()
+  $inside = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path artifacts/SchoolManager-update-test/SchoolManager.Desktop.dll)).Version.ToString(3)
+  Check ($newer -eq "$($real.Major).$($real.Minor).$($real.Build + 1)" -and $inside -eq $newer) 'the program in the update-test file has the version of that setup file'
+  Check ($real.ToString(3) -ne $inside -and [version]$inside -gt $real) 'and it is higher than the real one'
+
   & ./build/publish-app.ps1 -Folder "$work\app"
   $compiler = & ./build/get-inno-setup.ps1
 

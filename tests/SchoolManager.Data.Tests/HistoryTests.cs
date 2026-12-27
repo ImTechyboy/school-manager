@@ -4,6 +4,8 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Attendance;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Backup;
@@ -331,6 +333,37 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(ResetPasswordAction), Office, () => new ResetPasswordAction(_work, _clock).RunAsync(Office, Meena().Id, Meena().Version));
             await watch.Step(nameof(SwitchOffUserAction), Office, () => new SwitchOffUserAction(_work, _clock).RunAsync(Office, Meena().Id, Meena().Version));
             await watch.Step(nameof(SwitchOnUserAction), Office, () => new SwitchOnUserAction(_work, _clock).RunAsync(Office, Meena().Id, Meena().Version));
+
+            var teacher = new StaffDetails("Sunita Verma", null, "Teacher", null, null, null, new(2020, 4, 1));
+            await watch.Step(nameof(AddStaffAction), Head, () => new AddStaffAction(_work, _clock).RunAsync(Head, teacher, null));
+            (long Id, long Version) Sunita() => (Number("SELECT id FROM staff;"), Number("SELECT row_version FROM staff;"));
+            await watch.Step(nameof(EditStaffAction), Head,
+                () => new EditStaffAction(_work, _clock).RunAsync(Head, Sunita().Id, Sunita().Version, teacher with { Designation = "Senior teacher" }));
+            await watch.Step(nameof(LinkStaffLoginAction), Head,
+                () => new LinkStaffLoginAction(_work, _clock).RunAsync(Head, Sunita().Id, Meena().Id));
+            await watch.Step(nameof(MarkStaffLeftAction), Head,
+                () => new MarkStaffLeftAction(_work, _clock).RunAsync(Head, Sunita().Id, Sunita().Version, _clock.Today, "Moved away", true));
+            await watch.Step(nameof(RejoinStaffAction), Head,
+                () => new RejoinStaffAction(_work, _clock).RunAsync(Head, Sunita().Id, Sunita().Version, _clock.Today));
+
+            var shift = new ShiftDetails("Early", new(7, 0), new(13, 0), 10, 240, 2, [7]);
+            await watch.Step(nameof(SaveShiftAction), Head, () => new SaveShiftAction(_work, _clock).RunAsync(Head, null, shift));
+            var early = Number("SELECT id FROM shift_group WHERE name = 'Early';");
+            await watch.Step(nameof(SetShiftActiveAction), Head, () => new SetShiftActiveAction(_work, _clock).RunAsync(Head, early, false));
+            await new SetShiftActiveAction(_work, _clock).RunAsync(Head, early, true);
+            await watch.Step(nameof(AssignShiftAction), Head, () => new AssignShiftAction(_work, _clock).RunAsync(Head, Sunita().Id, early, _clock.Today));
+            await watch.Step(nameof(SaveMachineAction), Head,
+                () => new SaveMachineAction(_work, _clock).RunAsync(Head, null, new MachineDetails("Front gate", "192.168.1.50", 5005)));
+            var gate = Number("SELECT id FROM attendance_machine WHERE name = 'Front gate';");
+            await watch.Step(nameof(SetMachineActiveAction), Head, () => new SetMachineActiveAction(_work, _clock).RunAsync(Head, gate, false));
+            await watch.Step(nameof(MatchMachineUserAction), Head, () => new MatchMachineUserAction(_work, _clock).RunAsync(Head, gate, "7", Sunita().Id));
+            await watch.Step(nameof(UnmatchMachineUserAction), Head,
+                () => new UnmatchMachineUserAction(_work).RunAsync(Head, Number("SELECT id FROM machine_user;")));
+            await watch.Step(nameof(AddLeaveAction), Head,
+                () => new AddLeaveAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, _clock.Today, true, "Family"));
+            await watch.Step(nameof(CancelLeaveAction), Head,
+                () => new CancelLeaveAction(_work, _clock).RunAsync(Head, Sunita().Id, Number("SELECT id FROM staff_leave;")));
+            await watch.Step(nameof(SaveLeaveByAction), Head, () => new SaveLeaveByAction(_work).RunAsync(Head, LeaveBy.AllOffice));
         }
 
         async Task Classes()

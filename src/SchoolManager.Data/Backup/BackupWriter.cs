@@ -70,7 +70,10 @@ public sealed class BackupWriter(
             // the data from before the upgrade, and the next upgrade needs its own (BUG-202).
             var version = source.ExecuteScalar<long>("SELECT max(version) FROM schema_version;");
 
-            if (about.Sha256 != sha256 || about.DatabaseVersion != version || copies != keys.ReadProtectedCopies())
+            // A backup that a program made before an earlier update is not this program's: it holds the data from before
+            // that update (DEC-109).
+            if (about.Sha256 != sha256 || about.DatabaseVersion != version || about.AppVersion != appVersion
+                || copies != keys.ReadProtectedCopies())
             {
                 return false;
             }
