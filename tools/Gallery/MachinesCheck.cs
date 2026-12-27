@@ -388,6 +388,10 @@ internal static class MachinesCheck
         {
         }
 
+        public void MarkStaffDay(long staffId, DateOnly day, SchoolManager.Domain.Attendance.DayStatus status, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+        public bool PayrollIsFinal(DateOnly day) => false;
+
         private static ShiftRow Shift(long id, string name) => new(
             id, new ShiftDetails(name, new TimeOnly(8, 0), new TimeOnly(14, 0), 10, 240, 2, [7]), true, false, 1);
     }
