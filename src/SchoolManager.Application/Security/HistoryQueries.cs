@@ -54,6 +54,7 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["student_subject"] = (HistoryKind.Students, Area.StudentDetails),
         ["family"] = (HistoryKind.Students, Area.StudentDetails),
         ["import_batch"] = (HistoryKind.Students, Area.StudentDetails),
+        ["attendance_register"] = (HistoryKind.Students, Area.StudentAttendance),
         ["student_document"] = (HistoryKind.Students, Area.StudentDocuments),
         ["attachment"] = (HistoryKind.Students, Area.StudentDocuments),
         ["receipt"] = (HistoryKind.Fees, Area.FeesOwedAndReceipts),
