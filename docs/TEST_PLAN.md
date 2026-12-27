@@ -320,7 +320,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-133 | TASK-051 | Windows | Check every Stage 1 screen against UI_GUIDE.md section 12 | All 7 points pass on every screen |
 | TEST-192 | TASK-051 | Windows | Open the window at 1366x768 with 125% scaling | It fits above the taskbar, with nothing cut off |
 | TEST-216 | TASK-051 | Windows | With the app open, start it again as the same Windows user, then as another one. End the app in Task Manager and start it once more | The first comes to the front, the second shows the message and closes, and the last start works normally |
-| TEST-221 | TASK-051 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged or renamed | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
+| TEST-221 | TASK-051 | Windows | Close the app when today's backup is due. Then do it again with the backup folder unplugged, or with a file named `backups` in its place (a renamed folder is simply made again) | The message shows, one backup is made and the app closes. The second time it still closes, and the next start shows the red message |
 | TEST-232 | TASK-051 | Windows | With a made-up school, do the 8 steps for a real PC in the Handoff Report of PR 27: start and first login, start switches, a PC with no school, the idle lock, another user, the reset code with printing, another Windows user, and a search of the logs | Each step works as the report says, and no password, PIN or code is found |
 | TEST-247 | TASK-051 | Windows | On a real PC with a made-up school, admit one student with a photo and a phone that another student has. Close the app, open it again and look at the profile | The duplicate or sister is shown, the fees shown before saving are the ones on the Fees tab, and the photo is there |
 | TEST-020 | TASK-051 | Manual | Print the 80mm sample at true size on A4, and measure it with a ruler | 72 mm wide, and small Hindi text can be read |
@@ -334,7 +334,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 
 | Test | Ticket | Kind | What to do | Expected result |
 |---|---|---|---|---|
-| TEST-135 | TASK-052 | Auto | Ask for a staff profile as each role | Bank details only for allowed roles |
+| TEST-135 | TASK-052 | Auto | Ask for a staff profile as each role. Also: the only principal who has not left cannot be marked left, switched off or unlinked, and a principal who has left but has a login does not count. An Admin can change the details of a staff member whose login is a principal's. The Principal can still correct the bank numbers of a staff member who has left | Bank details only for allowed roles, and the examples behave as written |
 | TEST-136 | TASK-053 | Data | Ask for another class's students as a teacher, through every query | Nothing is returned |
 | TEST-137 | TASK-053 | Data | Search all data sent to a teacher for fee and salary fields | None are found |
 | TEST-138 | TASK-054 | Data | Edit day 0, 7 and 8 as teacher, then day 8 as principal | Yes, yes, no, yes with a reason |
@@ -345,7 +345,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-143 | TASK-057 | Auto | Shift 8:00 to 14:00, 10 minutes of grace, punches at 8:10 and 14:00, then 8:11 and 14:00 | Present, then Late |
 | TEST-144 | TASK-057 | Auto | Punches at 8:00, 8:01 and 14:00 with 2 double-tap minutes | IN 8:00 and OUT 14:00 |
 | TEST-145 | TASK-057 | Auto | One punch at 8:00 | Missing OUT, sent for review |
-| TEST-146 | TASK-057 | Data | Mark by hand, then import punches for that day | The hand mark stays |
+| TEST-146 | TASK-057 | Data | Mark by hand, then import punches for that day. Also: mark Absent by hand and finalise the day, then add a holiday or paid leave for it; and finalise a day as HOLIDAY, then remove the holiday | The hand mark stays against punches. A final day does not change in either case (BUG-328) |
 | TEST-147 | TASK-058 | Data | Finalise a day with a missing OUT | Refused, with the names listed |
 | TEST-148 | TASK-058 | Auto | Change a final day as every role | Only the principal succeeds, with a reason |
 | TEST-149 | TASK-059 | Data | Import a file twice | The second import adds 0 rows |

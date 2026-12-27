@@ -42,6 +42,8 @@ public sealed class LargeSetTests : IDisposable
                 [(long)LargeSet.ReceiptsPerStudent],
                 connection.Query<long>("SELECT DISTINCT count(*) FROM receipt GROUP BY student_id;"));
             Assert.Equal(LargeSet.SchoolName, connection.ExecuteScalar<string>("SELECT name FROM school_profile;"));
+            // Setup is finished, so the principal's login goes to Home and not to the wizard (TEST-203).
+            Assert.Null(new SetupStore(database, pc).ReadProgress().Value.Next);
             Assert.Equal(0, connection.ExecuteScalar<long>("SELECT count(*) FROM receipt WHERE receipt_date > @today;", new { today }));
         }
 
