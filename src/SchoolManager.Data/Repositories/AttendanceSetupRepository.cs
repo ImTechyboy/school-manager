@@ -302,6 +302,22 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         "DELETE FROM daily_staff_attendance WHERE staff_id = @staffId AND attendance_date > @after AND is_final = 0 AND source <> 'MANUAL';",
         new { staffId, after = Text(after) });
 
+    public void MarkStaffDay(long staffId, DateOnly day, DayStatus status, long by, DateTimeOffset at) => Run(
+        """
+        INSERT INTO daily_staff_attendance
+            (staff_id, attendance_date, status, source, review_reason, is_final, created_at, created_by)
+        VALUES (@staffId, @day, @status, 'MANUAL', NULL, 0, @at, @by)
+        ON CONFLICT (staff_id, attendance_date) DO UPDATE SET
+            status = excluded.status, source = 'MANUAL', review_reason = NULL,
+            updated_at = @at, updated_by = @by, row_version = row_version + 1;
+        """,
+        new { staffId, day = Text(day), status = Names[status], at = Text(at), by });
+
+    public bool PayrollIsFinal(DateOnly day) => unit.Connection.ExecuteScalar<long>(
+        "SELECT COUNT(*) FROM payroll_run WHERE month = @month AND status = 'FINAL';",
+        new { month = day.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture) },
+        unit.Transaction) > 0;
+
     private static readonly Dictionary<DayStatus, string> Names = new()
     {
         [DayStatus.Present] = "PRESENT",

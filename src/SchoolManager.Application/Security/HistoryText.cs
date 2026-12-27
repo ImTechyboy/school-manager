@@ -36,6 +36,7 @@ public static class HistoryText
         ["staff"] = "Staff member",
         ["day"] = "Day",
         ["days"] = "Days worked out",
+        ["marked"] = "Staff marked present",
         ["machineUserId"] = "Machine User ID",
         ["paid"] = "Paid leave",
         ["port"] = "Port",
@@ -343,6 +344,9 @@ public static class HistoryText
         ("staff_leave", "CANCEL") => "Leave cancelled",
         ("staff_attendance", "WORK_OUT") => "Staff days worked out",
         ("staff_attendance", "FINALISE") => "Staff day made final",
+        ("staff_attendance", "MARK") => "Staff day marked",
+        ("staff_attendance", "MARK_ALL") => "Staff marked present for a day",
+        ("staff_attendance", "CHANGE_FINAL") => "Final staff day changed",
 
         ("backup_log", "BACKUP") when Is(newJson, "succeeded", JsonValueKind.False) => "Backup failed",
         ("backup_log", "BACKUP") => "Backup made",
