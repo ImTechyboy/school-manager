@@ -612,8 +612,20 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
     private void Say(string text, MessageKind kind = MessageKind.Problem)
     {
         _message.Kind = kind;
-        _message.Text = text;
         _message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _message.Text = text;
+
+        if (text.Length > 0)
+        {
+            // After the layout, and after the keyboard went back to its box, so the message is what stays in sight.
+            Dispatcher.BeginInvoke(
+                () =>
+                {
+                    UpdateLayout();
+                    _message.BringIntoView();
+                },
+                System.Windows.Threading.DispatcherPriority.Loaded);
+        }
     }
 
     private void Changed() => MainButtonChanged?.Invoke(this, EventArgs.Empty);
