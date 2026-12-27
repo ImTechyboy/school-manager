@@ -156,6 +156,9 @@ public sealed partial class StudentRepository : ICertificateStore
         return Result.Success(new SavedCertificate(id, print));
     }
 
+    public Result<byte[]?> Logo(long logoId) => _work.Run(work => Result.Success(
+        Query<byte[]?>((UnitOfWork)work, "SELECT content FROM attachment WHERE id = @logoId;", new { logoId }).SingleOrDefault()));
+
     public Result<IReadOnlyList<IssuedCertificate>> List(long? studentId, CurrentUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
