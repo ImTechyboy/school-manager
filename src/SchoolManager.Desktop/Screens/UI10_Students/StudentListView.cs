@@ -247,10 +247,26 @@ public sealed class StudentListView : UserControl
             _sections = sections.Value;
             _filling = true;
             FillClasses();
+            ChooseWanted();
             _filling = false;
         }
 
         await SearchAsync();
+    }
+
+    /// <summary>The section to show when the list opens, for a class card of a teacher's Home. Ignored if it is not there.</summary>
+    public long? WantedSection { get; set; }
+
+    private void ChooseWanted()
+    {
+        if (WantedSection is not { } wanted || _sections?.FirstOrDefault(one => one.Id == wanted) is not { } found)
+        {
+            return;
+        }
+
+        _class.SelectedItem = _class.Items.Cast<Pick<long?>>().FirstOrDefault(one => one.Value == found.ClassId) ?? _class.SelectedItem;
+        FillSections();
+        _section.SelectedItem = _section.Items.Cast<Pick<long?>>().FirstOrDefault(one => one.Value == wanted) ?? _section.SelectedItem;
     }
 
     private async Task ChosenAsync()

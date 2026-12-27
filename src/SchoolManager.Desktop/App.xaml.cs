@@ -912,6 +912,11 @@ public partial class App : System.Windows.Application
             _collectFrom = null;
         };
 
+        if (_homeAsked == HomeAsk.OpenStudents)
+        {
+            page.List.WantedSection = _homeSection;
+        }
+
         if (_homeAsked is HomeAsk.NewAdmission or HomeAsk.ImportStudents)
         {
             page.Open(_homeAsked == HomeAsk.NewAdmission ? StudentsPart.Admission : StudentsPart.Import);
