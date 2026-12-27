@@ -209,7 +209,7 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         Changed();
     }
 
-    private static readonly double[] Widths = [44, 190, 80, 56, 84, 120, 120, 170, 64, 100];
+    private static readonly double[] Widths = [44, 190, 80, 56, 84, 120, 120, 170, 90, 100];
 
     private static Grid Columns()
     {
