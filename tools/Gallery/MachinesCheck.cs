@@ -302,11 +302,13 @@ internal static class MachinesCheck
         }
     }
 
-    /// <summary>Only the leave choice, set to Principal only.</summary>
+    /// <summary>Only the leave choice, set to Principal only, and Sunday as the weekly day off.</summary>
     internal sealed class LeaveSettings : ISettings
     {
         public T Get<T>(Setting<T> setting) =>
-            setting.Key == Settings.StaffLeaveBy.Key && setting.TryRead("PRINCIPAL", out var value) ? value : throw new NotSupportedException();
+            setting.Key == Settings.StaffLeaveBy.Key && setting.TryRead("PRINCIPAL", out var value) ? value
+            : setting.Key == Settings.WeeklyOffDays.Key && setting.TryRead("7", out var off) ? off
+            : throw new NotSupportedException();
 
         public Result Set<T>(Setting<T> setting, T value, CurrentUser user) => throw new NotSupportedException();
     }
@@ -363,6 +365,28 @@ internal static class MachinesCheck
 
         public LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to) =>
             _leaves.FirstOrDefault(leave => leave.StaffId == staffId && !leave.IsCancelled && leave.From <= to && leave.To >= from);
+
+        public IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to) => [];
+
+        public IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to) => [];
+
+        public IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to) => new HashSet<DateOnly>();
+
+        public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at)
+        {
+        }
+
+        public void FinaliseStaffDay(long id, SchoolManager.Domain.Attendance.DayStatus status, SchoolManager.Domain.Attendance.DaySource source, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+        public IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId) => [];
+
+        public void RemoveOpenStaffDay(long staffId, DateOnly day)
+        {
+        }
+
+        public void RemoveOpenStaffDays(long staffId, DateOnly after)
+        {
+        }
 
         private static ShiftRow Shift(long id, string name) => new(
             id, new ShiftDetails(name, new TimeOnly(8, 0), new TimeOnly(14, 0), 10, 240, 2, [7]), true, false, 1);

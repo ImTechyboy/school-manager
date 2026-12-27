@@ -387,7 +387,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-180 | TASK-075 | Auto | The same person, Late 5 times | No change in pay |
 | TEST-181 | TASK-075 | Auto | Advance recovery larger than net pay | Net pay is 0, and the rest is carried forward |
 | TEST-182 | TASK-076 | Data | Prepare as accountant, and finalise as accountant, admin and principal | Only the principal can finalise |
-| TEST-183 | TASK-076 | Data | Finalise with 3 days not final | Blocked, and the days are listed |
+| TEST-183 | TASK-076 | Data | Finalise with 3 days not final. Also a person with no shift (days without a row are listed), and a person who joined on the 16th (days 1 to 15 are not listed) | Blocked, and the days are listed |
 | TEST-184 | TASK-076 | Print | Compare a payslip with the approved picture | It matches |
 | TEST-185 | TASK-077 | Auto | Run the 4 pretend machines | Good gives punches. The others give a plain message within 65 seconds |
 | TEST-186 | TASK-077 | Auto | Read what is sent to the helper | No database path, key or staff name |

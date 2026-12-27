@@ -118,3 +118,22 @@ jobs:
           path: testschool-out/TestSchool.exe
           retention-days: 7
           if-no-files-found: ignore
+      # The licence maker window as one file, for the Product Owner (DEC-35, TASK-080, TEST-214). It holds no
+      # key. The private key file stays on the Product Owner's USB stick, and the installer never contains it.
+      - name: Build the licence maker window
+        if: runner.os == 'Windows' && !cancelled()
+        timeout-minutes: 10
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          dotnet publish tools/LicenceMakerWindow -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o licencemaker-out
+          if ($LASTEXITCODE -ne 0) { throw 'The licence maker window did not build.' }
+      - name: Keep the licence maker window
+        if: runner.os == 'Windows' && !cancelled()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: licence-maker
+          path: licencemaker-out/LicenceMakerWindow.exe
+          retention-days: 7
+          if-no-files-found: ignore

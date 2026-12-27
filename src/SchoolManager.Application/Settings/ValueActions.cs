@@ -1,3 +1,4 @@
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 
@@ -58,7 +59,7 @@ public sealed class ReadWeeklyOffAction(IUnitOfWorkFactory work) : IAction
     }
 }
 
-public sealed class SaveWeeklyOffAction(IUnitOfWorkFactory work) : IAction
+public sealed class SaveWeeklyOffAction(IUnitOfWorkFactory work, IClock? clock = null) : IAction
 {
     public static Permission Permission => new(Area.Settings, Verb.Edit);
 
@@ -73,7 +74,17 @@ public sealed class SaveWeeklyOffAction(IUnitOfWorkFactory work) : IAction
             ? await Task.Run(() => SettingChange.Run(
                 work,
                 change => change.Change(Settings.WeeklyOffDays, ordered, "Tick at least one weekly day off."),
-                user))
+                user,
+                changed =>
+                {
+                    // Staff days that follow the school's weekly days off are worked out again, never a final day or a hand mark.
+                    var open = changed.Attendance.StaffDays(DateOnly.MinValue, DateOnly.MaxValue).Where(day => !day.IsFinal).ToList();
+
+                    if (open.Count > 0)
+                    {
+                        WorkOutDaysAction.Refresh(changed, user, clock ?? new SystemClock(), open.Min(day => day.Day), open.Max(day => day.Day));
+                    }
+                }))
             : allowed;
     }
 }
@@ -81,7 +92,7 @@ public sealed class SaveWeeklyOffAction(IUnitOfWorkFactory work) : IAction
 internal static class SettingChange
 {
     /// <summary>Saves every value or none, with a history row for each one that differs.</summary>
-    public static Result Run(IUnitOfWorkFactory work, Action<Recorder> write, CurrentUser user) =>
+    public static Result Run(IUnitOfWorkFactory work, Action<Recorder> write, CurrentUser user, Action<IUnitOfWork>? after = null) =>
         work.Run(unit =>
         {
             var recorder = new Recorder(unit, user);
@@ -92,6 +103,11 @@ internal static class SettingChange
                 return Result.Failure<bool>(error);
             }
 
+            if (recorder.Changed)
+            {
+                after?.Invoke(unit);
+            }
+
             unit.Commit();
             return Result.Success(true);
         });
@@ -99,6 +115,9 @@ internal static class SettingChange
     public sealed class Recorder(IUnitOfWork unit, CurrentUser user)
     {
         public AppError? Refused { get; private set; }
+
+        /// <summary>True once a value was saved that differs from before.</summary>
+        public bool Changed { get; private set; }
 
         public void Change<T>(Setting<T> setting, T value, string refusal)
         {
@@ -128,6 +147,7 @@ internal static class SettingChange
                 return;
             }
 
+            Changed = true;
             unit.History.Add(user, new HistoryEntry(
                 "EDIT", "app_setting",
                 OldValues: new { setting = setting.Key, value = before },

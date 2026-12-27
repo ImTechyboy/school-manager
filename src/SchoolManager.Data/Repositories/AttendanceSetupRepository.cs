@@ -2,6 +2,7 @@ using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Data.Connection;
+using SchoolManager.Domain.Attendance;
 
 namespace SchoolManager.Data.Repositories;
 
@@ -191,6 +192,155 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         .Where(leave => !leave.IsCancelled && leave.From <= to && leave.To >= from)
         .OrderBy(leave => leave.From)
         .FirstOrDefault();
+
+    public IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to) => Query<DayLine>(
+            """
+            SELECT id, staff_id, attendance_date, status, first_in, last_out, worked_minutes, source, review_reason, is_final, row_version
+            FROM daily_staff_attendance WHERE attendance_date BETWEEN @from AND @to ORDER BY attendance_date, staff_id;
+            """,
+            new { from = Text(from), to = Text(to) })
+        .Select(row => new StaffDayRow(
+            row.id, row.staff_id, Day(row.attendance_date), StatusOf(row.status),
+            row.first_in is null ? null : TimeOnly.ParseExact(row.first_in, "HH:mm", CultureInfo.InvariantCulture),
+            row.last_out is null ? null : TimeOnly.ParseExact(row.last_out, "HH:mm", CultureInfo.InvariantCulture),
+            row.worked_minutes is null ? null : (int)row.worked_minutes,
+            Enum.Parse<DaySource>(row.source, ignoreCase: true), row.review_reason, row.is_final == 1, row.row_version))
+        .ToList();
+
+    public IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to) => Query<(long StaffId, string At)>(
+            """
+            SELECT DISTINCT m.staff_id, p.punched_at FROM raw_punches p
+            JOIN machine_user m ON m.machine_id = p.machine_id AND m.machine_user_id = p.machine_user_id
+            WHERE substr(p.punched_at, 1, 10) BETWEEN @from AND @to ORDER BY m.staff_id, p.punched_at;
+            """,
+            new { from = Text(from), to = Text(to) })
+        .Select(row => new StaffPunch(
+            row.StaffId, Day(row.At[..10]), TimeOnly.ParseExact(row.At[11..19], "HH:mm:ss", CultureInfo.InvariantCulture)))
+        .ToList();
+
+    public IReadOnlySet<DateOnly> StaffHolidays(DateOnly from, DateOnly to)
+    {
+        var days = new HashSet<DateOnly>();
+
+        foreach (var (start, end) in Query<(string From, string To)>(
+            "SELECT from_date, to_date FROM holiday WHERE applies_to IN ('BOTH','STAFF') AND from_date <= @to AND to_date >= @from;",
+            new { from = Text(from), to = Text(to) }))
+        {
+            for (var day = DateOnly.Parse(start, CultureInfo.InvariantCulture); day <= DateOnly.Parse(end, CultureInfo.InvariantCulture); day = day.AddDays(1))
+            {
+                if (day >= from && day <= to)
+                {
+                    days.Add(day);
+                }
+            }
+        }
+
+        return days;
+    }
+
+    public void SaveStaffDay(StaffDayRow day, long by, DateTimeOffset at) => Run(
+        """
+        INSERT INTO daily_staff_attendance
+            (staff_id, attendance_date, status, first_in, last_out, worked_minutes, source, review_reason, is_final, created_at, created_by)
+        VALUES (@staffId, @day, @status, @firstIn, @lastOut, @worked, @source, @reason, 0, @at, @by)
+        ON CONFLICT (staff_id, attendance_date) DO UPDATE SET
+            status = excluded.status, first_in = excluded.first_in, last_out = excluded.last_out, worked_minutes = excluded.worked_minutes,
+            source = excluded.source, review_reason = excluded.review_reason, updated_at = @at, updated_by = @by, row_version = row_version + 1
+        WHERE is_final = 0 AND source <> 'MANUAL';
+        """,
+        new
+        {
+            staffId = day.StaffId, day = Text(day.Day), status = Names[day.Status], firstIn = day.FirstIn is { } a ? Time(a) : null,
+            lastOut = day.LastOut is { } b ? Time(b) : null, worked = day.WorkedMinutes, source = day.Source.ToString().ToUpperInvariant(),
+            reason = day.ReviewReason, at = Text(at), by,
+        });
+
+    public void FinaliseStaffDay(long id, DayStatus status, DaySource source, long by, DateTimeOffset at) => Run(
+        """
+        UPDATE daily_staff_attendance SET is_final = 1, status = @status, source = @source, updated_at = @at, updated_by = @by, row_version = row_version + 1
+        WHERE id = @id AND review_reason IS NULL;
+        """,
+        new { id, status = Names[status], source = source.ToString().ToUpperInvariant(), by, at = Text(at) });
+
+    public IReadOnlyList<(DateOnly From, DateOnly To)> AwayRanges(long staffId)
+    {
+        var rows = Query<(string Action, string? Left, string? Back)>(
+            """
+            SELECT action, json_extract(new_json, '$.leftOn'), json_extract(new_json, '$.joinedSchool') FROM audit_log
+            WHERE entity = 'staff' AND entity_id = @staffId AND action IN ('LEFT', 'BACK') ORDER BY id;
+            """,
+            new { staffId });
+        var ranges = new List<(DateOnly, DateOnly)>();
+        DateOnly? open = null;
+
+        foreach (var (action, left, back) in rows)
+        {
+            if (action == "LEFT" && left is not null)
+            {
+                open = Day(left).AddDays(1);
+            }
+            else if (action == "BACK" && back is not null && open is { } from)
+            {
+                ranges.Add((from, Day(back).AddDays(-1)));
+                open = null;
+            }
+        }
+
+        if (open is { } still)
+        {
+            ranges.Add((still, DateOnly.MaxValue));
+        }
+
+        return ranges;
+    }
+
+    public void RemoveOpenStaffDay(long staffId, DateOnly day) => Run(
+        "DELETE FROM daily_staff_attendance WHERE staff_id = @staffId AND attendance_date = @day AND is_final = 0 AND source <> 'MANUAL';",
+        new { staffId, day = Text(day) });
+
+    public void RemoveOpenStaffDays(long staffId, DateOnly after) => Run(
+        "DELETE FROM daily_staff_attendance WHERE staff_id = @staffId AND attendance_date > @after AND is_final = 0 AND source <> 'MANUAL';",
+        new { staffId, after = Text(after) });
+
+    private static readonly Dictionary<DayStatus, string> Names = new()
+    {
+        [DayStatus.Present] = "PRESENT",
+        [DayStatus.Late] = "LATE",
+        [DayStatus.HalfDay] = "HALF_DAY",
+        [DayStatus.Absent] = "ABSENT",
+        [DayStatus.PaidLeave] = "PAID_LEAVE",
+        [DayStatus.UnpaidLeave] = "UNPAID_LEAVE",
+        [DayStatus.Holiday] = "HOLIDAY",
+        [DayStatus.WeeklyOff] = "WEEKLY_OFF",
+    };
+
+    private static DayStatus StatusOf(string text) => Names.First(pair => pair.Value == text).Key;
+
+    // Named as the columns are.
+    private sealed class DayLine
+    {
+        public long id { get; set; }
+
+        public long staff_id { get; set; }
+
+        public string attendance_date { get; set; } = "";
+
+        public string status { get; set; } = "";
+
+        public string? first_in { get; set; }
+
+        public string? last_out { get; set; }
+
+        public long? worked_minutes { get; set; }
+
+        public string source { get; set; } = "";
+
+        public string? review_reason { get; set; }
+
+        public long is_final { get; set; }
+
+        public long row_version { get; set; }
+    }
 
     private IEnumerable<T> Query<T>(string sql, object? values)
     {

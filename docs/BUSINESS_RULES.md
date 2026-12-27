@@ -201,7 +201,7 @@ All of this is one transaction. Everything is saved, or nothing is.
 - One mark for each student each school day: Present, Absent, Late, Half day or Leave.
 - Everyone starts as Present, so the teacher changes only the exceptions.
 - It cannot be marked for a future date, a weekly day off or a holiday.
-- Teachers can edit 7 days back, counting today as day 0. After that, only the principal or an admin can, with a reason. Every past edit records the old value, new value, user, time and reason.
+- Teachers can edit 7 days back, counting today as day 0. After that, only the principal or an admin can, with a reason. Every past edit records the old value, new value, user and time. The reason is asked for only after those 7 days (DEC-119).
 - Attendance percentage = (Present + Late + half of Half days) / marked days. Leave counts as a marked day. **[NEW]**
 - A student is counted only between their joining and leaving dates.
 - If a holiday is added to a date that is already marked, the app asks first, keeps the marks and leaves them out of the percentage.
@@ -217,6 +217,9 @@ For each staff member and day, in this order:
    - IN later than start time + grace: LATE.
    - Otherwise: PRESENT.
 5. **No punches:** ABSENT.
+
+- **Seconds are dropped** from every machine time (cut to the minute) before any rule, so a punch at 08:20:30 is 08:20 (DEC-119).
+- **No shift:** a staff member with no shift, or a day before their first shift, gets no automatic row. A row exists only for a day with a punch, an approved leave or a hand mark. A day with punches and no shift is ABSENT, sent for review with the reason "No shift", unless steps 1 to 3 apply first (holiday, weekly day off, approved leave or a hand mark). No day before a person first joined, and no day between leaving and coming back, has a row (DEC-112, DEC-119).
 
 - A day that needs review cannot be finalised until the office fixes it.
 - Finalised days are used by payroll. Only the principal can change one, with a reason, and never after that month's payroll is final.
@@ -283,6 +286,7 @@ For each staff member and day, in this order:
 
 ### RULE-39 (stage 3)
 - One run for each month. It needs every day of that month finalised for every staff member.
+- **Days without a row (DEC-120):** a staff member with no shift has no row for a day without punches, leave or a hand mark (RULE-33). Before a run is prepared, the app lists every paid staff member who has such days (and any day not finalised). The office gives them a shift or marks the days by hand. The run is not started until the list is empty, so nobody is paid for days nobody checked. **Days before joining, after leaving, and between leaving and coming back are not counted and are never in this list.**
 - **Payable days** = days in the month - Absent - Unpaid leave - half of each Half day. Late does not reduce pay. **[NEW]**
 - Payable days are counted in half days, so nothing is lost to decimals.
 - Parts marked "reduces with absence": monthly amount x payable half days / (2 x days in the month), rounded by RULE-13. **[NEW]**

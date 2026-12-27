@@ -22,6 +22,7 @@ public enum HomeAsk
     NewAdmission,
     ImportStudents,
     OpenStudents,
+    MarkAttendance,
     Search,
     CountCash,
     CashInHand,
@@ -61,6 +62,9 @@ public abstract class HomeView : UserControl
     /// <summary>The day of the last <see cref="HomeAsk.CashDay"/>.</summary>
     public DateOnly AskedDay { get; private set; }
 
+    /// <summary>The section of the last <see cref="HomeAsk.MarkAttendance"/> or <see cref="HomeAsk.OpenStudents"/>, if a class card asked.</summary>
+    public long? AskedSection { get; private set; }
+
     protected StackPanel Page { get; } = new();
 
     protected WrapPanel Buttons { get; } = new() { Margin = new Thickness(0, 0, 0, 12) };
@@ -78,7 +82,17 @@ public abstract class HomeView : UserControl
         Page.Children.Add(button);
     }
 
-    protected void Ask(HomeAsk what) => Asked?.Invoke(this, what);
+    protected void Ask(HomeAsk what)
+    {
+        AskedSection = null;
+        Asked?.Invoke(this, what);
+    }
+
+    protected void Ask(HomeAsk what, long section)
+    {
+        AskedSection = section;
+        Asked?.Invoke(this, what);
+    }
 
     /// <summary>
     /// The newest three of these days, each with a button that opens it in the daily book, and how many more.

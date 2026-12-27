@@ -469,6 +469,9 @@ public sealed class MarkStaffLeftAction(IUnitOfWorkFactory data, IClock clock) :
             }
 
             unit.Staff.SetLeft(id, day, user.Id, clock.UtcNow);
+
+            // Nothing is worked out for the days after (DEC-112). What was worked out already goes, except final days and hand marks.
+            unit.Attendance.RemoveOpenStaffDays(id, day);
             unit.History.Add(user, new HistoryEntry(
                 "LEFT", "staff", id, Reason: why,
                 OldValues: new { leftOn = (string?)null },
@@ -546,6 +549,9 @@ public sealed class RejoinStaffAction(IUnitOfWorkFactory data, IClock clock) : I
                 "BACK", "staff", id,
                 OldValues: new { leftOn = left.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
                 NewValues: new { joinedSchool = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }));
+
+            // The days that were taken away when they left come back if they were not away (for instance after a mistake).
+            SchoolManager.Application.Attendance.WorkOutDaysAction.Refresh(unit, user, clock, left.AddDays(1), clock.Today, new HashSet<long> { id });
             unit.Commit();
             return Result.Success(true);
         }));
