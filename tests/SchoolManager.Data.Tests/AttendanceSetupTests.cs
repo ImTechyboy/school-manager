@@ -178,6 +178,56 @@ public sealed class AttendanceSetupTests : IDisposable
         Assert.Equal(("9", 2), (left.MachineUserId, left.Punches));
     }
 
+    // BUG-252: numbers and dates that cannot be right are refused.
+    [Fact]
+    public async Task Numbers_and_days_that_cannot_be_right_are_refused()
+    {
+        var staff = await StaffMember();
+        await Confirm("Teachers");
+        var save = new SaveShiftAction(_school.Data, _school.Clock);
+        var principal = Who("principal");
+
+        ShiftDetails Shift(int grace = 10, int half = 240, int tap = 2, params int[] off) =>
+            new("Early", new TimeOnly(7, 0), new TimeOnly(13, 0), grace, half, tap, off.Length == 0 ? [7] : off);
+
+        Assert.Equal(AttendanceRules.HalfTooLong, (await save.RunAsync(principal, null, Shift(half: 9999))).Error!.Message);
+        Assert.Equal(AttendanceRules.GraceTooLong, (await save.RunAsync(principal, null, Shift(grace: 999))).Error!.Message);
+        Assert.Equal(AttendanceRules.TapTooLong, (await save.RunAsync(principal, null, Shift(tap: 31))).Error!.Message);
+        Assert.Equal(AttendanceRules.AllDaysOff, (await save.RunAsync(principal, null, Shift(off: [1, 2, 3, 4, 5, 6, 7]))).Error!.Message);
+        Assert.True((await save.RunAsync(principal, null, Shift())).IsSuccess);
+
+        Assert.Equal(AttendanceRules.FarDay, (await Assign(staff, "Teachers", new DateOnly(1, 1, 1))).Error!.Message);
+        Assert.Equal(AttendanceRules.FarDay, (await Assign(staff, "Teachers", new DateOnly(9999, 1, 1))).Error!.Message);
+        Assert.Equal(AttendanceRules.FarDay, (await Leave(staff, "2027-01-01", "2062-01-01")).Error!.Message);
+        var today = _school.Clock.Today;
+        var newer = (await new AddStaffAction(_school.Data, _school.Clock).RunAsync(
+            principal, new StaffDetails("Meena Joshi", null, "Clerk", null, null, null, today.AddDays(-10)))).Value;
+        Assert.Equal(AttendanceRules.BeforeJoining, (await Assign(newer, "Teachers", today.AddDays(-20))).Error!.Message);
+        Assert.Equal(AttendanceRules.BeforeJoining, (await Leave(newer, today.AddDays(-20).ToString("yyyy-MM-dd"), today.AddDays(-19).ToString("yyyy-MM-dd"))).Error!.Message);
+    }
+
+    // BUG-248: the history says whose leave it was, with the name and the number the staff member has.
+    [Fact]
+    public async Task The_history_of_leave_and_matches_names_the_staff_member_and_the_machine()
+    {
+        var staff = await StaffMember();
+        var gate = (await AddMachine()).Value;
+        await new MatchMachineUserAction(_school.Data, _school.Clock).RunAsync(Who("principal"), gate, "5", staff);
+        var leave = (await Leave(staff, "2027-03-10", "2027-03-12")).Value;
+        await new CancelLeaveAction(_school.Data, _school.Clock).RunAsync(Who("principal"), staff, leave);
+        await new SetMachineActiveAction(_school.Data, _school.Clock).RunAsync(Who("principal"), gate, false);
+
+        string Row(string entity, string action) =>
+            _school.Read<string>($"SELECT ifnull(new_json, '') || ifnull(old_json, '') FROM audit_log WHERE entity = '{entity}' AND action = '{action}' ORDER BY id DESC LIMIT 1;");
+
+        Assert.Contains("S0001 Sunita Verma", Row("staff_leave", "ADD"));
+        Assert.Contains("S0001 Sunita Verma", Row("staff_leave", "CANCEL"));
+        Assert.Contains("S0001 Sunita Verma", Row("machine_user", "ADD"));
+        Assert.Contains("\"machine\":\"Gate\"", Row("machine_user", "ADD"));
+        Assert.Contains("\"inUse\":false", Row("attendance_machine", "EDIT"));
+        Assert.DoesNotContain("staffId", Row("staff_leave", "ADD"));
+    }
+
     private async Task ChooseLeaveBy(LeaveBy choice) =>
         Assert.True((await new SaveLeaveByAction(_school.Data).RunAsync(Who("principal"), choice)).IsSuccess);
 
@@ -236,7 +286,7 @@ public sealed class AttendanceSetupTests : IDisposable
         var first = await Leave(staff, "2027-03-10", "2027-03-12");
 
         var clash = await Leave(staff, "2027-03-12", "2027-03-14");
-        Assert.Equal("This staff member already has leave on 12-03-2027.", clash.Error!.Message);
+        Assert.Equal("This staff member already has leave on 12 Mar 2027.", clash.Error!.Message);
         Assert.True((await Leave(staff, "2027-03-13", "2027-03-14")).IsSuccess);
         Assert.True((await Leave(other, "2027-03-10", "2027-03-12")).IsSuccess);
 

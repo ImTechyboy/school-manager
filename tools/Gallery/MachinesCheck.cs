@@ -24,6 +24,8 @@ internal static class MachinesCheck
         }
 
         problems.AddRange(UnconfirmedShift(themes));
+        problems.AddRange(LeaveAnswers(themes));
+        problems.AddRange(TypedWork(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -105,11 +107,109 @@ internal static class MachinesCheck
         boxes[0].SelectedIndex = 0;
         var save = GalleryCheck.Elements(section.Shown!).OfType<Button>().Single(button => Equals(button.Content, "Save"));
         ShellCheck.Click(save);
-        Until(() => GalleryCheck.Elements(section.Shown!).OfType<MessageBar>().Any(bar => bar.Text.Length > 0));
+        Until(() => GalleryCheck.Elements(section.Shown!).OfType<FieldLabel>().Any(field => field.Error.Length > 0));
 
-        if (!GalleryCheck.Elements(section.Shown!).OfType<MessageBar>().Any(bar => bar.Text == AttendanceRules.NoShift || bar.Text == AttendanceRules.NotConfirmed))
+        // The mistake stands under the shift box (UI_GUIDE section 6).
+        if (!GalleryCheck.Elements(section.Shown!).OfType<FieldLabel>().Any(
+            field => field.Label == "Shift" && (field.Error == AttendanceRules.NoShift || field.Error == AttendanceRules.NotConfirmed)))
         {
-            yield return "Saving a staff shift with no confirmed shift does not say why";
+            yield return "Saving a staff shift with no confirmed shift does not say why under the shift box";
+        }
+
+        window.Close();
+    }
+
+    // BUG-242: every answer to a leave is on the screen. BUG-254: cancelling asks first.
+    private static IEnumerable<string> LeaveAnswers(ThemeService themes)
+    {
+        var (window, section) = Open(themes, new Hub(), dark: false);
+        Choose(window, section, 3);
+        var tab = (LeaveSetupTab)section.Shown!;
+        Until(() => tab.StaffBox.Items.Count > 0 && tab.StaffBox.SelectedIndex >= 0);
+        var leave = tab.Leave;
+        Until(() => leave.AddButton.IsVisible);
+        Settle(window);
+
+        ShellCheck.Click(leave.AddButton);
+        Until(() => leave.Done.Text.Length > 0 || leave.Problem.Text.Length > 0);
+
+        if (leave.Done.Text != "The leave was recorded." || leave.Table.Items.Count != 1)
+        {
+            yield return $"A leave that was recorded says '{leave.Done.Text}{leave.Problem.Text}' and the list has {leave.Table.Items.Count} rows";
+        }
+
+        ShellCheck.Click(leave.AddButton);
+        Until(() => leave.Done.Text.Length == 0 && Errors(leave).Count > 0);
+
+        if (leave.Table.Items.Count != 1 || !Errors(leave).Any(error => error.StartsWith("This staff member already has leave on", StringComparison.Ordinal)))
+        {
+            yield return $"The same leave twice does not say why under the day ({string.Join("; ", Errors(leave))})";
+        }
+
+        leave.ToBox.SelectedDate = leave.FromBox.SelectedDate!.Value.AddDays(-3);
+        ShellCheck.Click(leave.AddButton);
+        Until(() => Errors(leave).Contains(AttendanceRules.LeaveBackwards));
+
+        // Cancelling asks first, and says what happens when nothing is chosen.
+        ShellCheck.Click(leave.CancelButton);
+        Until(() => leave.Problem.Text.Length > 0);
+
+        if (leave.Problem.Text != "Choose the leave to cancel.")
+        {
+            yield return "Cancel with no leave chosen says nothing";
+        }
+
+        leave.Table.SelectedItem = leave.Table.Items[0];
+        leave.AskToCancel = () => false;
+        ShellCheck.Click(leave.CancelButton);
+        Settle(window);
+
+        if (leave.Done.Text.Length > 0 || leave.Table.Items.Count != 1)
+        {
+            yield return "A leave was cancelled although the question was answered Keep it";
+        }
+
+        leave.AskToCancel = () => true;
+        ShellCheck.Click(leave.CancelButton);
+        Until(() => leave.Done.Text == "The leave was cancelled.");
+        window.Close();
+    }
+
+    private static List<string> Errors(FrameworkElement root) =>
+        GalleryCheck.Elements(root).OfType<FieldLabel>().Where(field => field.Error.Length > 0).Select(field => field.Error).ToList();
+
+    // BUG-246: typed work is not lost without a question.
+    private static IEnumerable<string> TypedWork(ThemeService themes)
+    {
+        var (window, section) = Open(themes, new Hub(), dark: false);
+        var asked = 0;
+        var leave = false;
+        section.AskToLeave = () =>
+        {
+            asked++;
+            return leave;
+        };
+
+        Until(() => section.Shown is SetupTab { ListTable.Items.Count: > 0 });
+        Settle(window);
+        var name = GalleryCheck.Elements(section.Shown!).OfType<TextBox>().First();
+        name.Text = "Back gate";
+        Settle(window);
+        section.Tabs.SelectedIndex = 1;
+        Settle(window);
+
+        if (asked != 1 || section.Tabs.SelectedIndex != 0 || name.Text != "Back gate")
+        {
+            yield return "Going to another tab with a typed machine name did not ask and stay";
+        }
+
+        leave = true;
+        section.Tabs.SelectedIndex = 1;
+        Settle(window);
+
+        if (asked != 2 || section.Tabs.SelectedIndex != 1)
+        {
+            yield return "Leave did not change the tab";
         }
 
         window.Close();
@@ -207,6 +307,8 @@ internal static class MachinesCheck
 
     private sealed class Setup : IAttendanceSetup
     {
+        private readonly List<LeaveRow> _leaves = [];
+
         private readonly List<ShiftRow> _shifts =
         [
             Shift(1, "Teachers"), Shift(2, "Office"), Shift(3, "Drivers"),
@@ -243,13 +345,18 @@ internal static class MachinesCheck
 
         public IReadOnlyList<UnmatchedId> UnmatchedIds() => [];
 
-        public IReadOnlyList<LeaveRow> Leaves(long? staffId) => [];
+        public IReadOnlyList<LeaveRow> Leaves(long? staffId) => _leaves.Where(leave => staffId is null || leave.StaffId == staffId).ToList();
 
-        public long AddLeave(long staffId, DateOnly from, DateOnly to, bool paid, string reason, long by, DateTimeOffset at) => throw new NotSupportedException();
+        public long AddLeave(long staffId, DateOnly from, DateOnly to, bool paid, string reason, long by, DateTimeOffset at)
+        {
+            _leaves.Add(new LeaveRow(_leaves.Count + 1, staffId, from, to, paid, reason, "Test user", false));
+            return _leaves.Count;
+        }
 
-        public void CancelLeave(long id, DateTimeOffset at) => throw new NotSupportedException();
+        public void CancelLeave(long id, DateTimeOffset at) => _leaves[_leaves.FindIndex(leave => leave.Id == id)] = _leaves.First(leave => leave.Id == id) with { IsCancelled = true };
 
-        public LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to) => null;
+        public LeaveRow? LeaveOverlapping(long staffId, DateOnly from, DateOnly to) =>
+            _leaves.FirstOrDefault(leave => leave.StaffId == staffId && !leave.IsCancelled && leave.From <= to && leave.To >= from);
 
         private static ShiftRow Shift(long id, string name) => new(
             id, new ShiftDetails(name, new TimeOnly(8, 0), new TimeOnly(14, 0), 10, 240, 2, [7]), true, false, 1);

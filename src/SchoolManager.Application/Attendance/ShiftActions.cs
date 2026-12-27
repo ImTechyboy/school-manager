@@ -15,6 +15,13 @@ public static class AttendanceRules
     public const string NightShift = "A shift cannot pass midnight. The end must be after the start.";
     public const string NoDays = "A day off is a number from 1 (Monday) to 7 (Sunday).";
     public const string WrongMinutes = "Minutes cannot be negative, and the half-day limit must be more than 0.";
+    public const string GraceTooLong = "The grace time cannot be more than 120 minutes.";
+    public const string HalfTooLong = "The half-day limit cannot be longer than the shift.";
+    public const string TapTooLong = "A second tap is ignored for 30 minutes at most.";
+    public const string AllDaysOff = "At least one day of the week must be a working day.";
+    public const string FarDay = "Enter a day within one year of today.";
+    public const string BeforeJoining = "This day is before the staff member joined.";
+    public const string LeaveTooLong = "Leave can be for 366 days at most.";
     public const string NotConfirmed = "Check this shift's times and save it once before putting staff on it.";
     public const string ShiftOff = "This shift is switched off.";
     public const string NoShift = "Choose the shift.";
@@ -53,6 +60,12 @@ public static class AttendanceRules
     };
 
     internal static Result<T> Rule<T>(string message) => Result.Failure<T>(new AppError(AppErrorKind.Rule, message));
+
+    /// <summary>The staff number and name, as the history and the screens read them.</summary>
+    internal static string StaffText(StaffRow staff) => $"{staff.StaffNo} {staff.FullName}";
+
+    /// <summary>A day that can be right: within a year of today.</summary>
+    internal static bool Near(DateOnly day, DateOnly today) => day >= today.AddYears(-1) && day <= today.AddYears(1);
 
     internal static string Text(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
@@ -103,6 +116,10 @@ public sealed class SaveShiftAction(IUnitOfWorkFactory data, IClock clock) : IAc
             : clean.End <= clean.Start ? AttendanceRules.NightShift
             : clean.WeeklyOffDays.Any(day => day is < 1 or > 7) ? AttendanceRules.NoDays
             : clean.GraceMinutes < 0 || clean.DoubleTapMinutes < 0 || clean.HalfDayBelowMinutes <= 0 ? AttendanceRules.WrongMinutes
+            : clean.WeeklyOffDays.Count >= 7 ? AttendanceRules.AllDaysOff
+            : clean.GraceMinutes > 120 ? AttendanceRules.GraceTooLong
+            : clean.DoubleTapMinutes > 30 ? AttendanceRules.TapTooLong
+            : clean.HalfDayBelowMinutes > (clean.End - clean.Start).TotalMinutes ? AttendanceRules.HalfTooLong
             : null;
 
         if (problem is not null)
@@ -138,8 +155,8 @@ public sealed class SaveShiftAction(IUnitOfWorkFactory data, IClock clock) : IAc
     private static object Describe(ShiftDetails shift) => new
     {
         name = shift.Name,
-        start = shift.Start.ToString("HH:mm", CultureInfo.InvariantCulture),
-        end = shift.End.ToString("HH:mm", CultureInfo.InvariantCulture),
+        startsAt = shift.Start.ToString("HH:mm", CultureInfo.InvariantCulture),
+        endsAt = shift.End.ToString("HH:mm", CultureInfo.InvariantCulture),
         graceMinutes = shift.GraceMinutes,
         halfDayBelowMinutes = shift.HalfDayBelowMinutes,
         doubleTapMinutes = shift.DoubleTapMinutes,
@@ -170,7 +187,7 @@ public sealed class SetShiftActiveAction(IUnitOfWorkFactory data, IClock clock) 
                 {
                     unit.Attendance.SetShiftActive(id, active, user.Id, clock.UtcNow);
                     unit.History.Add(user, new HistoryEntry(
-                        "EDIT", "shift_group", id, OldValues: new { active = !active }, NewValues: new { active }));
+                        "EDIT", "shift_group", id, OldValues: new { inUse = !active }, NewValues: new { inUse = active }));
                     unit.Commit();
                 }
 
@@ -201,6 +218,11 @@ public sealed class AssignShiftAction(IUnitOfWorkFactory data, IClock clock) : I
             return AttendanceRules.Wrong<bool>(AttendanceRules.NoDay);
         }
 
+        if (!AttendanceRules.Near(day, clock.Today))
+        {
+            return AttendanceRules.Wrong<bool>(AttendanceRules.FarDay);
+        }
+
         return await Task.Run(() => data.Run(unit =>
         {
             var staff = unit.Staff.Get(staffId);
@@ -229,6 +251,11 @@ public sealed class AssignShiftAction(IUnitOfWorkFactory data, IClock clock) : I
             if (staff.LeftOn is { } left && day > left)
             {
                 return AttendanceRules.Rule<bool>(AttendanceRules.StaffLeft);
+            }
+
+            if (day < staff.Details.JoinedOn)
+            {
+                return AttendanceRules.Wrong<bool>(AttendanceRules.BeforeJoining);
             }
 
             var before = unit.Attendance.ShiftOn(staffId, day);

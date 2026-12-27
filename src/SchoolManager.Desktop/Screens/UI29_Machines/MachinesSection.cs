@@ -6,6 +6,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Screens.UI29_Machines;
 
@@ -18,6 +19,7 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
     private readonly SegmentedChoice _choice = new() { Name = "MachineTabs", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ContentControl _body = new() { Focusable = false };
     private readonly List<UserControl> _tabs;
+    private int _shown = -1;
 
     public MachinesSection(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
     {
@@ -29,13 +31,12 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
             _choice.Items.Add(name);
         }
 
-        _choice.SelectionChanged += (_, _) =>
+        foreach (var tab in _tabs.OfType<SetupTab>())
         {
-            if (_choice.SelectedIndex >= 0)
-            {
-                _body.Content = _tabs[_choice.SelectedIndex];
-            }
-        };
+            tab.AskToLeave = () => (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
+        }
+
+        _choice.SelectionChanged += (_, _) => Choose(_choice.SelectedIndex);
         _choice.SelectedIndex = 0;
         var page = new StackPanel();
         _choice.Margin = new Thickness(0, 0, 0, 12);
@@ -52,7 +53,28 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
 
     public Button? MainButton => null;
 
+    /// <summary>Asks "Leave without saving?" before a tab is left with typed work. False if the user stays. Replaced only by checks.</summary>
+    public Func<bool>? AskToLeave { get; set; }
+
     public bool HasUnsavedWork => (_body.Content as IUnsavedWork)?.HasUnsavedWork == true;
+
+    private void Choose(int tab)
+    {
+        if (tab < 0 || tab == _shown)
+        {
+            return;
+        }
+
+        if (_body.Content is IUnsavedWork { HasUnsavedWork: true }
+            && !(AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))())
+        {
+            _choice.SelectedIndex = _shown;
+            return;
+        }
+
+        _shown = tab;
+        _body.Content = _tabs[tab];
+    }
 
     /// <summary>The four tabs. A check chooses one.</summary>
     public SegmentedChoice Tabs => _choice;
@@ -61,10 +83,18 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
     public UserControl? Shown => _body.Content as UserControl;
 }
 
-/// <summary>What the three tabs share: a message line, a table, and a form below it.</summary>
+/// <summary>
+/// What the tabs share: a message line, a table in the look of the app, and a form below it. A box with a
+/// mistake shows it under the box and gets the cursor. Typed work is not lost without a question.
+/// </summary>
 public abstract class SetupTab : UserControl, IUnsavedWork
 {
-    protected SetupTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    private readonly PagedRows<object> _rows = new([]);
+    private readonly List<FieldLabel> _fields = [];
+    private readonly Button _again;
+    private string? _baseline;
+
+    protected SetupTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user, double tableHeight = 240)
     {
         Work = work;
         Clock = clock;
@@ -72,25 +102,41 @@ public abstract class SetupTab : UserControl, IUnsavedWork
         Focusable = false;
         Done = new MessageBar { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
         Problem = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
-        Table = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, SelectionMode = DataGridSelectionMode.Single, MaxHeight = 280 };
-        Table.SelectionChanged += (_, _) =>
+        _again = new Button { Content = "Try again", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
+        _again.SetResourceReference(StyleProperty, "SecondButton");
+        _again.Click += async (_, _) => await ReloadAsync();
+        Table = new ListTable { Source = _rows, MaxHeight = tableHeight };
+        Table.RowOpened += (_, row) =>
         {
-            if (Table.SelectedItem is { } row && !Filling)
+            if (MayLeave())
             {
                 Chosen(row);
+            }
+            else
+            {
+                Table.SelectedItem = null;
             }
         };
         Form = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         var page = new StackPanel();
         page.Children.Add(Done);
         page.Children.Add(Problem);
+        page.Children.Add(_again);
         page.Children.Add(Table);
         page.Children.Add(Form);
         Content = page;
         Loaded += async (_, _) => await ReloadAsync();
     }
 
-    public bool HasUnsavedWork => Busy;
+    /// <summary>Asks "Leave without saving?" and gives true for Leave. Set by the section.</summary>
+    public Func<bool>? AskToLeave { get; set; }
+
+    public bool HasUnsavedWork => Busy || (_baseline is not null && Snapshot() != _baseline);
+
+    /// <summary>The message line and the table, for a check.</summary>
+    public MessageBar ProblemBar => Problem;
+
+    public ListTable ListTable => Table;
 
     protected IUnitOfWorkFactory Work { get; }
 
@@ -102,11 +148,9 @@ public abstract class SetupTab : UserControl, IUnsavedWork
 
     protected MessageBar Problem { get; }
 
-    protected DataGrid Table { get; }
+    protected ListTable Table { get; }
 
     protected StackPanel Form { get; }
-
-    protected bool Filling { get; set; }
 
     protected bool Busy { get; private set; }
 
@@ -116,26 +160,81 @@ public abstract class SetupTab : UserControl, IUnsavedWork
 
     protected abstract void Chosen(object? row);
 
-    protected static DataGridTextColumn Column(string heading, string property, double share = 1) => new()
+    /// <summary>Everything typed or chosen in the form, as one text. It is compared with how the form was opened.</summary>
+    protected abstract string Snapshot();
+
+    /// <summary>The message that belongs under a box, or null for a message that belongs on the bar.</summary>
+    protected virtual FieldLabel? Blame(string message) => null;
+
+    /// <summary>Remembers how the form looks now, as the saved state.</summary>
+    protected void Saved() => _baseline = Snapshot();
+
+    protected void Columns(params (string Heading, string Property, double Share)[] columns)
     {
-        Header = heading,
-        Binding = new Binding(property) { Mode = BindingMode.OneWay },
-        Width = new DataGridLength(share, DataGridLengthUnitType.Star),
-    };
+        foreach (var (heading, property, share) in columns)
+        {
+            Table.Columns.Add(new DataGridTextColumn
+            {
+                Header = heading,
+                Binding = new Binding(property) { Mode = BindingMode.OneWay },
+                CanUserSort = false,
+                ElementStyle = Look("CellText"),
+                HeaderStyle = Look("ColumnHeading"),
+                Width = new DataGridLength(share, DataGridLengthUnitType.Star),
+            });
+        }
+    }
+
+    protected void Fill<T>(IEnumerable<T> rows)
+        where T : class => _rows.Replace(rows);
+
+    /// <summary>True if the form may be replaced: nothing typed, or the user chose to leave it.</summary>
+    protected bool MayLeave() => !HasUnsavedWork || (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
 
     protected FieldLabel Field(string label, UIElement box, bool optional = false)
     {
         var field = new FieldLabel { Label = label, IsOptional = optional, Content = box, Margin = new Thickness(0, 0, 0, 8) };
+        _fields.Add(field);
         Form.Children.Add(field);
         return field;
     }
 
-    protected Button AddButton(string text, Func<Task> click, string style = "SecondButton")
+    protected Button AddButton(string text, Func<Task> click, string style = "SecondButton", bool asksFirst = false)
     {
         var button = new Button { Content = text, Margin = new Thickness(0, 0, 8, 0) };
         button.SetResourceReference(StyleProperty, style);
-        button.Click += async (_, _) => await Run(click);
+        button.Click += async (_, _) =>
+        {
+            if (!asksFirst || MayLeave())
+            {
+                await Run(click);
+            }
+        };
         return button;
+    }
+
+    /// <summary>The list could not be read: the bar says so, and Try again reads it again.</summary>
+    protected void ReadFailed(string message)
+    {
+        Problem.Text = message;
+        _again.Visibility = Visibility.Visible;
+    }
+
+    protected void ReadWorked() => _again.Visibility = Visibility.Collapsed;
+
+    /// <summary>Shows a mistake under its box, with the cursor there, or on the bar if no box is to blame.</summary>
+    protected void Fail(string message, FieldLabel? field = null)
+    {
+        field ??= Blame(message);
+
+        if (field is null)
+        {
+            Problem.Text = message;
+            return;
+        }
+
+        field.Error = message;
+        (field.Content as UIElement)?.Focus();
     }
 
     /// <summary>Runs one save. A second press while it works does nothing, and the answer is shown here.</summary>
@@ -148,6 +247,11 @@ public abstract class SetupTab : UserControl, IUnsavedWork
 
         Busy = true;
         Done.Text = Problem.Text = string.Empty;
+
+        foreach (var field in _fields)
+        {
+            field.Error = string.Empty;
+        }
 
         try
         {
@@ -163,7 +267,7 @@ public abstract class SetupTab : UserControl, IUnsavedWork
     {
         if (!result.IsSuccess)
         {
-            Problem.Text = result.Error!.Message;
+            Fail(result.Error!.Message);
             return false;
         }
 
@@ -173,6 +277,12 @@ public abstract class SetupTab : UserControl, IUnsavedWork
     }
 
     protected static DateOnly? DayOf(DatePicker box) => box.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
+
+    protected static string Days(IEnumerable<int> days) => string.Join(", ", days.Select(day => DayNames[day - 1]));
+
+    protected static readonly string[] DayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+    private static Style Look(string name) => (Style)System.Windows.Application.Current.FindResource(name);
 }
 
 public sealed class MachinesTab : SetupTab
@@ -182,33 +292,37 @@ public sealed class MachinesTab : SetupTab
     private readonly TextBox _port = FormParts.Box(longest: 5);
     private readonly TextBox _userId = FormParts.Box(longest: 20);
     private readonly ComboBox _staff = FormParts.List([]);
-    private readonly DataGrid _users = new() { AutoGenerateColumns = false, IsReadOnly = true, MaxHeight = 220, Margin = new Thickness(0, 12, 0, 0) };
+    private readonly PagedRows<object> _userRows = new([]);
+    private readonly ListTable _users;
     private readonly Button _off = new() { Content = "Switch off", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly FieldLabel _nameField;
+    private readonly FieldLabel _ipField;
+    private readonly FieldLabel _portField;
+    private readonly FieldLabel _userIdField;
+    private readonly FieldLabel _staffField;
     private MachineList _list = new([], [], [], []);
     private MachineRow? _machine;
 
     public MachinesTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
         : base(work, clock, user)
     {
-        Table.Columns.Add(Column("Machine", nameof(MachineLine.Name), 2));
-        Table.Columns.Add(Column("Type", nameof(MachineLine.Type)));
-        Table.Columns.Add(Column("IP address", nameof(MachineLine.Address)));
-        Table.Columns.Add(Column("Port", nameof(MachineLine.Port)));
-        Table.Columns.Add(Column("Status", nameof(MachineLine.Status)));
-        _users.Columns.Add(Column("Machine User ID", nameof(MachineUserLine.MachineUserId)));
-        _users.Columns.Add(Column("Staff member", nameof(MachineUserLine.Staff), 2));
+        Columns(
+            ("Machine", nameof(MachineLine.Name), 2), ("Type", nameof(MachineLine.Type), 1), ("IP address", nameof(MachineLine.Address), 1.3),
+            ("Port", nameof(MachineLine.Port), 0.7), ("Status", nameof(MachineLine.Status), 1));
+        _users = SmallTable.Make(_userRows, 160, ("Machine User ID", nameof(MachineUserLine.MachineUserId), 1), ("Staff member", nameof(MachineUserLine.Staff), 2));
+        _users.Margin = new Thickness(0, 0, 0, 12);
 
-        Field("Name", _name);
-        Field("IP address", _ip, optional: true);
-        Field("Port", _port, optional: true);
+        _nameField = Field("Name", _name);
+        _ipField = Field("IP address", _ip, optional: true);
+        _portField = Field("Port", _port, optional: true);
         _off.SetResourceReference(StyleProperty, "SecondButton");
         _off.Click += async (_, _) => await Run(SwitchAsync);
-        Form.Children.Add(FormParts.Row(AddButton("New machine", async () => { Chosen(null!); await Task.CompletedTask; }), _off, AddButton("Save", SaveAsync, "MainButton")));
-        Form.Children.Add(FormParts.Text("Files from the machine are always imported in the main app. The address and port are for the direct link in a later stage.", "Label"));
+        Form.Children.Add(FormParts.Row(AddButton("New machine", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _off, AddButton("Save", SaveAsync, "MainButton")));
+        Form.Children.Add(FormParts.Text("Files from the machine are always imported in the main app. The address and port are for the direct link in a later stage.", "Label", 8));
         Form.Children.Add(FormParts.Text("Machine User IDs", "SectionTitle", 4));
         Form.Children.Add(_users);
-        Field("Machine User ID", _userId);
-        Field("Staff member", _staff);
+        _userIdField = Field("Machine User ID", _userId);
+        _staffField = Field("Staff member", _staff);
         Form.Children.Add(FormParts.Row(AddButton("Match", MatchAsync, "MainButton"), AddButton("Remove match", UnmatchAsync)));
     }
 
@@ -218,19 +332,31 @@ public sealed class MachinesTab : SetupTab
 
         if (!read.IsSuccess)
         {
-            Problem.Text = read.Error!.Message;
+            ReadFailed(read.Error!.Message);
             return;
         }
 
+        ReadWorked();
         _list = read.Value;
-        Filling = true;
-        Table.ItemsSource = _list.Machines.Select(machine => new MachineLine(machine)).ToList();
+        Fill(_list.Machines.Select(machine => new MachineLine(machine)));
         _staff.ItemsSource = _list.Staff.Where(staff => !staff.HasLeft).Select(staff => new Pick<long>(staff.Id, $"{staff.FullName} ({staff.StaffNo})")).ToList();
-        Filling = false;
         Show(_machine is null ? null : _list.Machines.FirstOrDefault(machine => machine.Id == _machine.Id));
     }
 
     protected override void Chosen(object? row) => Show((row as MachineLine)?.Row);
+
+    protected override string Snapshot() =>
+        string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text, _userId.Text, (_staff.SelectedItem as Pick<long>)?.Value);
+
+    protected override FieldLabel? Blame(string message) => message switch
+    {
+        AttendanceRules.NoName or AttendanceRules.NameUsed => _nameField,
+        AttendanceRules.WrongAddress => _ipField,
+        AttendanceRules.WrongPort => _portField,
+        AttendanceRules.NoMachineUser or AttendanceRules.MachineUserUsed => _userIdField,
+        AttendanceRules.NoStaff or AttendanceRules.StaffLeft => _staffField,
+        _ => null,
+    };
 
     private void Show(MachineRow? machine)
     {
@@ -238,12 +364,15 @@ public sealed class MachinesTab : SetupTab
         _name.Text = machine?.Details.Name ?? string.Empty;
         _ip.Text = machine?.Details.IpAddress ?? string.Empty;
         _port.Text = machine?.Details.Port?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        _userId.Text = string.Empty;
+        _staff.SelectedItem = null;
         _off.Content = machine is { IsActive: false } ? "Switch on" : "Switch off";
         _off.Visibility = machine is null ? Visibility.Collapsed : Visibility.Visible;
-        _users.ItemsSource = machine is null
-            ? null
+        _userRows.Replace(machine is null
+            ? []
             : _list.Users.Where(one => one.MachineId == machine.Id).Select(one => new MachineUserLine(
-                one, _list.Staff.FirstOrDefault(staff => staff.Id == one.StaffId)?.FullName ?? string.Empty)).ToList();
+                one, _list.Staff.FirstOrDefault(staff => staff.Id == one.StaffId)?.FullName ?? string.Empty)).ToList());
+        Saved();
     }
 
     private async Task SaveAsync()
@@ -266,7 +395,7 @@ public sealed class MachinesTab : SetupTab
     {
         if (_machine is null || _staff.SelectedItem is not Pick<long> staff)
         {
-            Problem.Text = _machine is null ? AttendanceRules.NoMachine : AttendanceRules.NoStaff;
+            Fail(_machine is null ? AttendanceRules.NoMachine : AttendanceRules.NoStaff, _machine is null ? null : _staffField);
             return;
         }
 
@@ -281,7 +410,10 @@ public sealed class MachinesTab : SetupTab
         if (_users.SelectedItem is MachineUserLine line)
         {
             await Finished(await new UnmatchMachineUserAction(Work).RunAsync(User, line.Row.Id), "The match was removed.");
+            return;
         }
+
+        Problem.Text = "Choose the match to remove.";
     }
 
     private sealed record MachineLine(MachineRow Row)
@@ -311,35 +443,52 @@ public sealed class ShiftsTab : SetupTab
     private readonly TextBox _grace = FormParts.Box(longest: 3);
     private readonly TextBox _half = FormParts.Box(longest: 4);
     private readonly TextBox _tap = FormParts.Box(longest: 3);
-    private readonly TextBox _off = FormParts.Box(longest: 20);
+    private readonly List<CheckBox> _off = [];
     private readonly Button _switch = new() { Content = "Switch off", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly FieldLabel _nameField;
+    private readonly FieldLabel _startField;
+    private readonly FieldLabel _endField;
+    private readonly FieldLabel _graceField;
+    private readonly FieldLabel _halfField;
+    private readonly FieldLabel _tapField;
+    private readonly FieldLabel _offField;
     private ShiftRow? _shift;
     private IReadOnlyList<ShiftRow> _shifts = [];
 
     public ShiftsTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
         : base(work, clock, user)
     {
-        Table.Columns.Add(Column("Shift", nameof(ShiftLine.Name), 2));
-        Table.Columns.Add(Column("Start", nameof(ShiftLine.Start)));
-        Table.Columns.Add(Column("End", nameof(ShiftLine.End)));
-        Table.Columns.Add(Column("Grace", nameof(ShiftLine.Grace)));
-        Table.Columns.Add(Column("Half-day limit", nameof(ShiftLine.Half)));
-        Table.Columns.Add(Column("Days off", nameof(ShiftLine.Off)));
-        Table.Columns.Add(Column("Status", nameof(ShiftLine.Status), 2));
+        Columns(
+            ("Shift", nameof(ShiftLine.Name), 2), ("Start", nameof(ShiftLine.Start), 0.8), ("End", nameof(ShiftLine.End), 0.8),
+            ("Grace", nameof(ShiftLine.Grace), 0.8), ("Half-day limit", nameof(ShiftLine.Half), 1.2), ("Days off", nameof(ShiftLine.Off), 1.8),
+            ("Status", nameof(ShiftLine.Status), 1.6));
 
-        Field("Name", _name);
-        Field("Start (24-hour, like 08:30)", _start);
-        Field("End (24-hour, like 14:00)", _end);
-        Field("Grace minutes", _grace);
-        Field("Half day if worked less than (minutes)", _half);
-        Field("Ignore a second tap within (minutes)", _tap);
-        Field("Days off (1 is Monday, 7 is Sunday)", _off, optional: true);
+        var week = new WrapPanel();
+
+        foreach (var name in DayNames)
+        {
+            var tick = FormParts.Tick(name);
+            tick.Margin = new Thickness(0, 0, 12, 0);
+            _off.Add(tick);
+            week.Children.Add(tick);
+        }
+
+        _nameField = Field("Name", _name);
+        _startField = Field("Start (24-hour, like 08:30)", _start);
+        _endField = Field("End (24-hour, like 14:00)", _end);
+        _graceField = Field("Grace minutes", _grace);
+        _halfField = Field("Half day if worked less than (minutes)", _half);
+        _tapField = Field("Ignore a second tap within (minutes)", _tap);
+        _offField = Field("Days off", week, optional: true);
         _switch.SetResourceReference(StyleProperty, "SecondButton");
         _switch.Click += async (_, _) => await Run(SwitchAsync);
-        Form.Children.Add(FormParts.Row(AddButton("New shift", () => { Show(null); return Task.CompletedTask; }), _switch, AddButton("Save", SaveAsync, "MainButton")));
+        Form.Children.Add(FormParts.Row(AddButton("New shift", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _switch, AddButton("Save", SaveAsync, "MainButton")));
         Form.Children.Add(FormParts.Text("A shift marked \"Check these times\" is not used until you save it once. Shifts cannot pass midnight.", "Label"));
         Form.Children.Add(FormParts.Text("Changing the hours changes days that are not finalised yet.", "Label"));
     }
+
+    /// <summary>The seven day boxes, Monday first, for a check.</summary>
+    public IReadOnlyList<CheckBox> OffBoxes => _off;
 
     protected override async Task ReloadAsync()
     {
@@ -347,55 +496,91 @@ public sealed class ShiftsTab : SetupTab
 
         if (!read.IsSuccess)
         {
-            Problem.Text = read.Error!.Message;
+            ReadFailed(read.Error!.Message);
             return;
         }
 
+        ReadWorked();
         _shifts = read.Value.Shifts;
-        Filling = true;
-        Table.ItemsSource = _shifts.Select(shift => new ShiftLine(shift)).ToList();
-        Filling = false;
+        Fill(_shifts.Select(shift => new ShiftLine(shift)));
         Show(_shift is null ? null : _shifts.FirstOrDefault(shift => shift.Id == _shift.Id));
     }
 
     protected override void Chosen(object? row) => Show((row as ShiftLine)?.Row);
 
+    protected override string Snapshot() => string.Join(
+        '|', _shift?.Id, _name.Text, _start.Text, _end.Text, _grace.Text, _half.Text, _tap.Text, string.Concat(_off.Select(tick => tick.IsChecked == true ? '1' : '0')));
+
+    protected override FieldLabel? Blame(string message) => message switch
+    {
+        AttendanceRules.NoName or AttendanceRules.NameUsed => _nameField,
+        AttendanceRules.NightShift => _endField,
+        AttendanceRules.NoDays or AttendanceRules.AllDaysOff => _offField,
+        AttendanceRules.WrongMinutes or AttendanceRules.GraceTooLong => _graceField,
+        AttendanceRules.HalfTooLong => _halfField,
+        AttendanceRules.TapTooLong => _tapField,
+        _ => null,
+    };
+
     private void Show(ShiftRow? shift)
     {
         _shift = shift;
         var details = shift?.Details;
+        var ci = System.Globalization.CultureInfo.InvariantCulture;
         _name.Text = details?.Name ?? string.Empty;
-        _start.Text = details?.Start.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "08:00";
-        _end.Text = details?.End.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "14:00";
-        _grace.Text = (details?.GraceMinutes ?? 10).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _half.Text = (details?.HalfDayBelowMinutes ?? 240).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _tap.Text = (details?.DoubleTapMinutes ?? 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        _off.Text = details is null ? "7" : string.Join(',', details.WeeklyOffDays);
+        _start.Text = details?.Start.ToString("HH:mm", ci) ?? "08:00";
+        _end.Text = details?.End.ToString("HH:mm", ci) ?? "14:00";
+        _grace.Text = (details?.GraceMinutes ?? 10).ToString(ci);
+        _half.Text = (details?.HalfDayBelowMinutes ?? 240).ToString(ci);
+        _tap.Text = (details?.DoubleTapMinutes ?? 2).ToString(ci);
+        var off = details?.WeeklyOffDays ?? [7];
+
+        for (var day = 0; day < _off.Count; day++)
+        {
+            _off[day].IsChecked = off.Contains(day + 1);
+        }
+
         _switch.Content = shift is { IsActive: false } ? "Switch on" : "Switch off";
         _switch.Visibility = shift is null ? Visibility.Collapsed : Visibility.Visible;
+        Saved();
     }
 
     private async Task SaveAsync()
     {
         var ci = System.Globalization.CultureInfo.InvariantCulture;
 
-        if (!TimeOnly.TryParseExact(_start.Text.Trim(), "H:mm", ci, System.Globalization.DateTimeStyles.None, out var start)
-            || !TimeOnly.TryParseExact(_end.Text.Trim(), "H:mm", ci, System.Globalization.DateTimeStyles.None, out var end))
+        if (!TimeOnly.TryParseExact(_start.Text.Trim(), "H:mm", ci, System.Globalization.DateTimeStyles.None, out var start))
         {
-            Problem.Text = "Type the times like 08:30 or 14:00.";
+            Fail("Type the start like 08:30.", _startField);
             return;
         }
 
-        var days = _off.Text.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries);
-
-        if (!int.TryParse(_grace.Text, ci, out var grace) || !int.TryParse(_half.Text, ci, out var half)
-            || !int.TryParse(_tap.Text, ci, out var tap) || days.Any(day => !int.TryParse(day, ci, out _)))
+        if (!TimeOnly.TryParseExact(_end.Text.Trim(), "H:mm", ci, System.Globalization.DateTimeStyles.None, out var end))
         {
-            Problem.Text = "Minutes and days are whole numbers.";
+            Fail("Type the end like 14:00.", _endField);
             return;
         }
 
-        var details = new ShiftDetails(_name.Text, start, end, grace, half, tap, [.. days.Select(day => int.Parse(day, ci))]);
+        if (!int.TryParse(_grace.Text, ci, out var grace))
+        {
+            Fail("Minutes are a whole number.", _graceField);
+            return;
+        }
+
+        if (!int.TryParse(_half.Text, ci, out var half))
+        {
+            Fail("Minutes are a whole number.", _halfField);
+            return;
+        }
+
+        if (!int.TryParse(_tap.Text, ci, out var tap))
+        {
+            Fail("Minutes are a whole number.", _tapField);
+            return;
+        }
+
+        var days = Enumerable.Range(1, 7).Where(day => _off[day - 1].IsChecked == true).ToArray();
+        var details = new ShiftDetails(_name.Text, start, end, grace, half, tap, days);
         await Finished(await new SaveShiftAction(Work, Clock).RunAsync(User, _shift?.Id, details), "Saved.");
     }
 
@@ -419,7 +604,7 @@ public sealed class ShiftsTab : SetupTab
 
         public int Half => Row.Details.HalfDayBelowMinutes;
 
-        public string Off => string.Join(',', Row.Details.WeeklyOffDays);
+        public string Off => Days(Row.Details.WeeklyOffDays);
 
         public string Status => !Row.IsConfirmed ? "Check these times" : Row.IsActive ? "In use" : "Switched off";
     }
@@ -430,21 +615,25 @@ public sealed class StaffShiftsTab : SetupTab
     private readonly ComboBox _staff = FormParts.List([]);
     private readonly ComboBox _shift = FormParts.List([]);
     private readonly DatePicker _from = FormParts.Date();
+    private readonly FieldLabel _staffField;
+    private readonly FieldLabel _shiftField;
+    private readonly FieldLabel _fromField;
     private ShiftList _list = new([], [], []);
 
     public StaffShiftsTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
         : base(work, clock, user)
     {
-        Table.Columns.Add(Column("Staff member", nameof(StaffShiftLine.Staff), 2));
-        Table.Columns.Add(Column("Shift now", nameof(StaffShiftLine.Shift), 2));
-        Table.Columns.Add(Column("Since", nameof(StaffShiftLine.SinceText)));
+        Columns(
+            ("Staff member", nameof(StaffShiftLine.Staff), 2), ("Shift now", nameof(StaffShiftLine.Shift), 1.4),
+            ("Since", nameof(StaffShiftLine.SinceText), 1.2), ("Next", nameof(StaffShiftLine.NextText), 2));
 
-        Field("Staff member", _staff);
-        Field("Shift", _shift);
-        Field("From", _from);
+        _staffField = Field("Staff member", _staff);
+        _shiftField = Field("Shift", _shift);
+        _fromField = Field("From", _from);
         Form.Children.Add(AddButton("Save", SaveAsync, "MainButton"));
-        Form.Children.Add(FormParts.Text("Days before this date keep the shift they had. A staff member with no shift is not worked out yet.", "Label"));
+        Form.Children.Add(FormParts.Text("Days before this date keep the shift they had. A staff member with no shift is not worked out yet. A later change is shown under Next, and a new change on or after it replaces it.", "Label"));
         _from.SelectedDate = clock.Today.ToDateTime(TimeOnly.MinValue);
+        Saved();
     }
 
     protected override async Task ReloadAsync()
@@ -453,22 +642,28 @@ public sealed class StaffShiftsTab : SetupTab
 
         if (!read.IsSuccess)
         {
-            Problem.Text = read.Error!.Message;
+            ReadFailed(read.Error!.Message);
             return;
         }
 
+        ReadWorked();
         _list = read.Value;
         var today = Clock.Today;
-        Filling = true;
-        Table.ItemsSource = _list.Staff.Where(staff => !staff.HasLeft).Select(staff =>
+        Fill(_list.Staff.Where(staff => !staff.HasLeft).Select(staff =>
         {
             var current = _list.StaffShifts.Where(row => row.StaffId == staff.Id && row.FromDate <= today).MaxBy(row => row.FromDate);
+            var next = _list.StaffShifts.Where(row => row.StaffId == staff.Id && row.FromDate > today).MinBy(row => row.FromDate);
             return new StaffShiftLine(
-                staff, current is null ? "No shift" : _list.Shifts.First(shift => shift.Id == current.ShiftId).Name, current?.FromDate);
-        }).ToList();
+                staff,
+                current is null ? "No shift" : _list.Shifts.First(shift => shift.Id == current.ShiftId).Name,
+                current?.FromDate,
+                next is null ? null : (_list.Shifts.First(shift => shift.Id == next.ShiftId).Name, next.FromDate));
+        }));
         _staff.ItemsSource = _list.Staff.Where(staff => !staff.HasLeft).Select(staff => new Pick<long>(staff.Id, $"{staff.FullName} ({staff.StaffNo})")).ToList();
         _shift.ItemsSource = _list.Shifts.Where(shift => shift.IsConfirmed && shift.IsActive).Select(shift => new Pick<long>(shift.Id, shift.Name)).ToList();
-        Filling = false;
+        _staff.SelectedItem = null;
+        _shift.SelectedItem = null;
+        Saved();
     }
 
     protected override void Chosen(object? row)
@@ -479,27 +674,40 @@ public sealed class StaffShiftsTab : SetupTab
         }
     }
 
+    protected override string Snapshot() =>
+        string.Join('|', (_staff.SelectedItem as Pick<long>)?.Value, (_shift.SelectedItem as Pick<long>)?.Value, _from.SelectedDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+
+    protected override FieldLabel? Blame(string message) => message switch
+    {
+        AttendanceRules.NoStaff or AttendanceRules.StaffLeft => _staffField,
+        AttendanceRules.NoShift or AttendanceRules.NotConfirmed or AttendanceRules.ShiftOff => _shiftField,
+        AttendanceRules.NoDay or AttendanceRules.FarDay or AttendanceRules.BeforeJoining => _fromField,
+        _ => null,
+    };
+
     private async Task SaveAsync()
     {
         if (_staff.SelectedItem is not Pick<long> staff)
         {
-            Problem.Text = AttendanceRules.NoStaff;
+            Fail(AttendanceRules.NoStaff, _staffField);
             return;
         }
 
         if (_shift.SelectedItem is not Pick<long> shift)
         {
-            Problem.Text = _list.Shifts.Any(one => one.IsConfirmed) ? AttendanceRules.NoShift : AttendanceRules.NotConfirmed;
+            Fail(_list.Shifts.Any(one => one.IsConfirmed) ? AttendanceRules.NoShift : AttendanceRules.NotConfirmed, _shiftField);
             return;
         }
 
         await Finished(await new AssignShiftAction(Work, Clock).RunAsync(User, staff.Value, shift.Value, DayOf(_from)), "Saved.");
     }
 
-    private sealed record StaffShiftLine(StaffRow Row, string Shift, DateOnly? Since)
+    private sealed record StaffShiftLine(StaffRow Row, string Shift, DateOnly? Since, (string Shift, DateOnly From)? Next)
     {
         public string Staff => $"{Row.FullName} ({Row.StaffNo})";
 
-        public string SinceText => Since?.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        public string SinceText => Since is { } day ? IndianFormat.Date(day) : string.Empty;
+
+        public string NextText => Next is { } next ? $"{next.Shift} from {IndianFormat.Date(next.From)}" : string.Empty;
     }
 }

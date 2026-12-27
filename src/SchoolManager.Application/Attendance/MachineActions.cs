@@ -119,7 +119,7 @@ public sealed class SetMachineActiveAction(IUnitOfWorkFactory data, IClock clock
                 {
                     unit.Attendance.SetMachineActive(id, active, user.Id, clock.UtcNow);
                     unit.History.Add(user, new HistoryEntry(
-                        "EDIT", "attendance_machine", id, OldValues: new { active = !active }, NewValues: new { active }));
+                        "EDIT", "attendance_machine", id, OldValues: new { inUse = !active }, NewValues: new { inUse = active }));
                     unit.Commit();
                 }
 
@@ -178,7 +178,13 @@ public sealed class MatchMachineUserAction(IUnitOfWorkFactory data, IClock clock
 
             var id = unit.Attendance.AddMachineUser(machineId, number, staffId, user.Id, clock.UtcNow);
             unit.History.Add(user, new HistoryEntry(
-                "ADD", "machine_user", id, NewValues: new { machineId, machineUserId = number, staffId }));
+                "ADD", "machine_user", id,
+                NewValues: new
+                {
+                    machine = unit.Attendance.Machines().First(machine => machine.Id == machineId).Name,
+                    machineUserId = number,
+                    staff = AttendanceRules.StaffText(staff),
+                }));
             unit.Commit();
             return Result.Success(id);
         }));
@@ -207,7 +213,12 @@ public sealed class UnmatchMachineUserAction(IUnitOfWorkFactory data) : IAction
                 unit.Attendance.RemoveMachineUser(id);
                 unit.History.Add(user, new HistoryEntry(
                     "REMOVE", "machine_user", id,
-                    OldValues: new { machineId = found.MachineId, machineUserId = found.MachineUserId, staffId = found.StaffId }));
+                    OldValues: new
+                    {
+                        machine = unit.Attendance.Machines().FirstOrDefault(machine => machine.Id == found.MachineId)?.Name,
+                        machineUserId = found.MachineUserId,
+                        staff = unit.Staff.Get(found.StaffId) is { } who ? AttendanceRules.StaffText(who) : null,
+                    }));
                 unit.Commit();
                 return Result.Success(true);
             }));

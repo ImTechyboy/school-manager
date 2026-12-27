@@ -12,7 +12,7 @@ namespace SchoolManager.Desktop.Screens.UI29_Machines;
 /// The Leave tab of UI-29 (Issue 107, DEC-112): the school chooses who records staff leave (only the
 /// Principal changes it), and whoever may record leave reaches the leave of any staff member from here.
 /// </summary>
-public sealed class LeaveSetupTab : UserControl
+public sealed class LeaveSetupTab : UserControl, IUnsavedWork
 {
     private static readonly (LeaveBy Value, string Text)[] Choices =
     [
@@ -30,6 +30,9 @@ public sealed class LeaveSetupTab : UserControl
     private readonly MessageBar _problem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
     private readonly LeaveTab _leave;
     private IReadOnlyList<long> _staffIds = [];
+    private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
+    private int _savedChoice = -1;
+    private string? _typed;
     private bool _loading = true;
 
     public LeaveSetupTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
@@ -43,6 +46,7 @@ public sealed class LeaveSetupTab : UserControl
         _save.HorizontalAlignment = HorizontalAlignment.Left;
 
         var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        panel.Children.Add(_done);
         panel.Children.Add(_problem);
         panel.Children.Add(new FieldLabel { Label = "Who records staff leave", Content = _by, Margin = new Thickness(0, 0, 0, 8) });
         panel.Children.Add(_save);
@@ -71,6 +75,9 @@ public sealed class LeaveSetupTab : UserControl
     /// <summary>The message line, for a check.</summary>
     public MessageBar Problem => _problem;
 
+    /// <summary>The choice is changed and not saved, or a leave is typed and not saved.</summary>
+    public bool HasUnsavedWork => !_loading && (_by.SelectedIndex != _savedChoice || (_typed is not null && _leave.Snapshot != _typed));
+
     private bool MayRecord { get; set; }
 
     private async Task LoadAsync()
@@ -86,7 +93,7 @@ public sealed class LeaveSetupTab : UserControl
 
         _loading = true;
         MayRecord = rights.Value.MayRecord;
-        _by.SelectedIndex = Array.FindIndex(Choices, choice => choice.Value == rights.Value.Choice);
+        _by.SelectedIndex = _savedChoice = Array.FindIndex(Choices, choice => choice.Value == rights.Value.Choice);
 
         var people = shifts.Value.Staff.Where(row => !row.HasLeft).ToList();
         _staffIds = people.Select(row => row.Id).ToList();
@@ -103,6 +110,7 @@ public sealed class LeaveSetupTab : UserControl
         }
 
         var saved = await new SaveLeaveByAction(_work).RunAsync(_user, Choices[_by.SelectedIndex].Value);
+        _done.Text = saved.IsSuccess ? "Saved." : string.Empty;
         _problem.Text = saved.IsSuccess ? string.Empty : saved.Error!.Message;
         await LoadAsync();
     }
@@ -111,7 +119,8 @@ public sealed class LeaveSetupTab : UserControl
     {
         if (!_loading && _staff.SelectedIndex >= 0 && _staff.SelectedIndex < _staffIds.Count)
         {
-            await _leave.ShowAsync(_staffIds[_staff.SelectedIndex], MayRecord);
+            await _leave.ShowAsync(_staffIds[_staff.SelectedIndex], MayRecord, MayRecord);
+            _typed = _leave.Snapshot;
         }
     }
 }

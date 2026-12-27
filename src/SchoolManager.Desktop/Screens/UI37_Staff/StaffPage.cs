@@ -112,6 +112,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _rejoin.SetResourceReference(StyleProperty, "SecondButton");
         _cancel.SetResourceReference(StyleProperty, "SecondButton");
         _leaveTab = new LeaveTab(work, clock, user) { Visibility = Visibility.Collapsed };
+        _leaveTab.Changed += (_, _) => Typed();
         _name.Name = "StaffName";
         _add.Name = "AddStaff";
 
@@ -371,7 +372,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
         if (row is not null)
         {
-            await _leaveTab.ShowAsync(row.Id, RolePermissions.For(_user.Role, AddLeaveAction.Permission) == Grant.Yes && !row.HasLeft);
+            var mayChange = RolePermissions.For(_user.Role, AddLeaveAction.Permission) == Grant.Yes;
+            await _leaveTab.ShowAsync(row.Id, mayChange && !row.HasLeft, mayChange);
         }
 
         _asOpened = Snapshot();
@@ -433,7 +435,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private string Snapshot() => string.Join(
         '|',
         _name.Text, _hindi.Text, _job.Text, _phone.Text, _address.Text, _born.SelectedDate, _joined.SelectedDate,
-        (_login.SelectedItem as Pick<long?>)?.Value, _bankName.Text, _account.Text, _ifsc.Text, _pan.Text, _uan.Text, _esi.Text);
+        (_login.SelectedItem as Pick<long?>)?.Value, _bankName.Text, _account.Text, _ifsc.Text, _pan.Text, _uan.Text, _esi.Text,
+        _leaveTab.Snapshot);
 
     private void Typed()
     {

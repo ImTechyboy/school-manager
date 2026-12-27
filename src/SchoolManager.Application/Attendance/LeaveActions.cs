@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Attendance;
@@ -48,6 +49,16 @@ public sealed class AddLeaveAction(IUnitOfWorkFactory data, IClock clock) : IAct
             return AttendanceRules.Wrong<long>(AttendanceRules.LeaveBackwards);
         }
 
+        if (!AttendanceRules.Near(first, clock.Today) || !AttendanceRules.Near(last, clock.Today))
+        {
+            return AttendanceRules.Wrong<long>(AttendanceRules.FarDay);
+        }
+
+        if (last.DayNumber - first.DayNumber >= 366)
+        {
+            return AttendanceRules.Wrong<long>(AttendanceRules.LeaveTooLong);
+        }
+
         var why = TextCleaner.Clean(reason);
 
         return await Task.Run(() => data.Run(unit =>
@@ -62,6 +73,11 @@ public sealed class AddLeaveAction(IUnitOfWorkFactory data, IClock clock) : IAct
                 return AttendanceRules.Wrong<long>(AttendanceRules.NoStaff);
             }
 
+            if (first < staff.Details.JoinedOn)
+            {
+                return AttendanceRules.Wrong<long>(AttendanceRules.BeforeJoining);
+            }
+
             if (staff.LeftOn is { } left && first > left)
             {
                 return AttendanceRules.Rule<long>(AttendanceRules.StaffLeft);
@@ -71,13 +87,13 @@ public sealed class AddLeaveAction(IUnitOfWorkFactory data, IClock clock) : IAct
             {
                 var day = first > clash.From ? first : clash.From;
                 return AttendanceRules.Wrong<long>(string.Format(
-                    System.Globalization.CultureInfo.InvariantCulture, AttendanceRules.LeaveOverlap, day.ToString("dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture)));
+                    System.Globalization.CultureInfo.InvariantCulture, AttendanceRules.LeaveOverlap, IndianFormat.Date(day)));
             }
 
             var id = unit.Attendance.AddLeave(staffId, first, last, paid, why, user.Id, clock.UtcNow);
             unit.History.Add(user, new HistoryEntry(
                 "ADD", "staff_leave", id, Reason: why.Length == 0 ? null : why,
-                NewValues: new { staffId, from = AttendanceRules.Text(first), to = AttendanceRules.Text(last), paid }));
+                NewValues: new { staff = AttendanceRules.StaffText(staff), from = AttendanceRules.Text(first), to = AttendanceRules.Text(last), paid }));
             unit.Commit();
             return Result.Success(id);
         }));
@@ -116,7 +132,13 @@ public sealed class CancelLeaveAction(IUnitOfWorkFactory data, IClock clock) : I
                 unit.Attendance.CancelLeave(leaveId, clock.UtcNow);
                 unit.History.Add(user, new HistoryEntry(
                     "CANCEL", "staff_leave", leaveId,
-                    OldValues: new { from = AttendanceRules.Text(leave.From), to = AttendanceRules.Text(leave.To), paid = leave.IsPaid }));
+                    OldValues: new
+                    {
+                        staff = unit.Staff.Get(staffId) is { } who ? AttendanceRules.StaffText(who) : null,
+                        from = AttendanceRules.Text(leave.From),
+                        to = AttendanceRules.Text(leave.To),
+                        paid = leave.IsPaid,
+                    }));
                 unit.Commit();
                 return Result.Success(true);
             }));
