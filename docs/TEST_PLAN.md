@@ -354,7 +354,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-152 | TASK-060 | Data | Import the real sample file | Every row matches a hand count |
 | TEST-153 | TASK-061 | Data | Try to finalise with shares of 90 | Refused with the message in UI-30 |
 | TEST-154 | TASK-061 | Auto | Find the grade for 91, 90.99, 33 and 32.99 | A1, A2, D and E |
-| TEST-155 | TASK-062 | Data | Enter 80.5 out of 80, 79.25 and a blank | Refused, saved, and shown as Not entered |
+| TEST-155 | TASK-062 | Data | Enter 80.5 out of 80, 79.25 and a blank | Refused, saved, and shown as Not entered. A class teacher with no listed subject is refused marks and allowed remarks (DEC-122) |
 | TEST-156 | TASK-062 | Data | Enter marks for another teacher's subject | Refused |
 | TEST-157 | TASK-063 | Auto | 40% share at 60%, and 60% share at 70% | 66.00% |
 | TEST-158 | TASK-063 | Auto | The same with the first exam medical | 70.00% |

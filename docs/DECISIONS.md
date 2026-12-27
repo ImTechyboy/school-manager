@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-121
+**Last updated:** 27 December 2026, with DEC-123
 
 ## Confirmed answers: Batch 1
 
@@ -1289,6 +1289,21 @@ Requested by the Product Owner on 27 December 2026: "Keep 1 and 3 as a choice. E
 - **Print area:** the school sets the space its header and footer need (defaults 40 mm and 25 mm). Nothing is printed in that space. If the details do not fit, the app refuses to issue and says why (TASK-081 step 4).
 - **Separate ticket:** TASK-081, Stage 3, P2, holds up no gate. TASK-067 is not delayed. It is built after TASK-067 is merged.
 - **Counts:** 81 tickets. There are still 256 tests, because the examples go into TEST-168 and TEST-169.
+
+### DEC-122: Who may enter marks (TASK-062, Coder B's question)
+
+Planner ruling of 27 December, from the specification: UI-31 says "T for own subjects" and TASK-062 says "A teacher can enter marks only for their own subjects and sections".
+- "Own" means a `section_teacher` row for that exact section and subject. Being the class teacher of a section (`class_section.class_teacher_id`) alone does not allow marks. That teacher can type remarks and activity grades for the section's students. Any teacher listed in `section_teacher` for a section, with or without a subject, can also type remarks and activity grades for that section (UI-33, "T for own classes").
+- The Principal and Admin can enter marks for every subject. The Principal can list a class teacher for a subject in the section setup, to give them that subject.
+- The check is in the action, not only on the screen. TEST-155 gets the example "a class teacher with no listed subject is refused marks and allowed remarks" (no new test IDs).
+- If the Product Owner prefers that class teachers enter marks for every subject of their class, it is a small change later.
+
+### DEC-123: TEST-214 on the Windows 11 PC, and the damaged zip
+
+Reported by the Product Owner on 27 December 2026 (late evening India time).
+- **TEST-214 with the licence maker window:** a key made in the window for the Product Owner's own school name was entered in Settings, Licence and gave "✓ The licence key for (the school's name) is entered and works." The name warning was then shown on Settings, School after adding an `s` ("Change the school's name?", with **Change name** and **Keep the old name**). He pressed **Keep the old name**, and Settings, Licence still said the key is entered and works. **TEST-214 passed on the Windows 11 PC.** The same key should also work on the Windows 10 PC, because it is made from only the school's name and the private key. This was explained to the Product Owner, not tried on that PC.
+- **The first licence maker zip was damaged on the way to the PC** (it had the right size and a different SHA-256, so GitHub's copy was fine). A later download worked. To avoid a repeat, the steps now say to compare the size and `Get-FileHash` with the numbers the Planner gives, and to extract to `C:\LicenceMaker`.
+- The keys and codes visible in the Product Owner's photos are not copied into any document.
 
 ## Fee rules requested in the Batch 2 review
 

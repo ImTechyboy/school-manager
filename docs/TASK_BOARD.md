@@ -116,16 +116,16 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
 | TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | Done (PR 104) |
 | TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | Done (PR 122) |
-| TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | To do |
-| TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do |
+| TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | Done (PR 129) |
+| TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do (Coder A, started) |
 | TASK-060 | Realtime T-52 file preset | 2 | P1 | TASK-059 | Blocked |
-| TASK-061 | Exams, shares and grades | 2 | P0 | TASK-053 | To do |
-| TASK-062 | Enter marks | 2 | P0 | TASK-061 | To do |
-| TASK-063 | Work out results | 2 | P0 | TASK-062 | To do |
-| TASK-064 | Results and moving up | 2 | P0 | TASK-063 | To do |
+| TASK-061 | Exams, shares and grades | 2 | P0 | TASK-053 | Done (PR 114) |
+| TASK-062 | Enter marks | 2 | P0 | TASK-061 | In QA (Coder B, PR 131; fixing QA's findings) |
+| TASK-063 | Work out results | 2 | P0 | TASK-062 | In progress (Coder B, draft PR 132) |
+| TASK-064 | Results and moving up | 2 | P0 | TASK-063 | In progress (Coder B, draft PR 135) |
 | TASK-065 | Report cards | 2 | P0 | TASK-064 | To do |
 | TASK-066 | Start a new school year | 2 | P0 | TASK-064 | To do |
-| TASK-067 | Certificates | 2 | P1 | TASK-054 | To do (Coder C, after TASK-054 merges) |
+| TASK-067 | Certificates | 2 | P1 | TASK-054 | Done (PR 125, PR 126) |
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
