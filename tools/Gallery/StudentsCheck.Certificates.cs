@@ -2,6 +2,7 @@ using System.Windows.Controls;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Printing.Certificates;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -126,7 +127,7 @@ internal static partial class StudentsCheck
     {
         (Role Role, string[] Tabs)[] expected =
         [
-            (Role.Principal, ["Issue", "Issued"]),
+            (Role.Principal, ["Issue", "Issued", "Look"]),
             (Role.Admin, ["Issue", "Issued"]),
             (Role.AdmissionClerk, ["Issue", "Issued"]),
         ];
@@ -277,17 +278,79 @@ internal static partial class StudentsCheck
                 Until(() => Says(page, "Cancelled: Wrong name"));
             }
 
+            if (role == Role.Principal)
+            {
+                foreach (var problem in LookFlow(page, window, paper))
+                {
+                    yield return problem;
+                }
+            }
+
             window.Close();
+        }
+    }
+
+    // UI-34 Look tab (DEC-121): choose a design, see it, save it, and print a test page in it.
+    private static IEnumerable<string> LookFlow(CertificatesPage page, ShellWindow window, Certificates paper)
+    {
+        Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Look";
+        Until(() => GalleryCheck.Elements(page).OfType<RadioButton>().Any(one => one.Name == "LookClassic"));
+        Until(() => GalleryCheck.Elements(page).OfType<Image>().Any(one => one.Source is not null && one.ActualWidth >= 400));
+        Settle(window);
+
+        if (!Named<RadioButton>(page, "LookStandard").IsChecked.GetValueOrDefault())
+        {
+            yield return "The saved look is not the one chosen";
+        }
+
+        Named<RadioButton>(page, "LookClassic").IsChecked = true;
+        Settle(window);
+
+        if (!UnsavedWork.In(page))
+        {
+            yield return "A chosen look that is not saved is not counted as unsaved work";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "PrintTestPage"));
+        Until(() => paper.Printed.Count > 0 && paper.Printed[^1].Saved.Number.EndsWith("SAMPLE", StringComparison.Ordinal));
+
+        if (paper.Printed[^1].Saved.Design != CertificateDesign.Classic || !Says(page, "made-up details"))
+        {
+            yield return "The test page does not print the chosen look with made-up details";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "SaveLook"));
+        Until(() => Says(page, "The look was saved"));
+        Settle(window);
+
+        if (paper.SavedLook.Design != CertificateDesign.Classic || UnsavedWork.In(page))
+        {
+            yield return "Save does not keep the chosen look";
         }
     }
 
     private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));
 
-    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates };
+    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates, CertificatePictures = certificates };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures
     {
+        public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
+
+        Result<CertificateLook> ICertificateLookStore.Read() => Result.Success(SavedLook);
+
+        public Result Save(CertificateLook look, CurrentUser user)
+        {
+            SavedLook = look;
+            return Result.Success();
+        }
+
+        public Result<SchoolSnapshot?> School() =>
+            Result.Success<SchoolSnapshot?>(new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"));
+
+        public byte[] Picture(CertificatePrint certificate, int dotsPerInch) => new CertificatePictures().Picture(certificate, dotsPerInch);
+
         private readonly List<IssuedCertificate> _issued = [];
 
         public List<CertificatePrint> Printed { get; } = [];

@@ -36,6 +36,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
     private readonly TextBox _findIssued = FormParts.Box(longest: 100);
     private readonly StackPanel _issuedList = new();
     private readonly StackPanel _issued = new();
+    private LookView? _look;
     private IReadOnlyList<IssuedCertificate> _all = [];
     private StudentForm? _form;
     private UIElement? _formHome;
@@ -60,6 +61,11 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         }
 
         tabs.Add("Issued");
+
+        if (parts.HasLook && RolePermissions.For(user.Role, CertificateLookRules.Change) == Grant.Yes)
+        {
+            tabs.Add("Look");
+        }
         _findButton = FormParts.Button("Find", "SecondButton", () => _ = FindAsync());
         var page = new DockPanel();
 
@@ -90,7 +96,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
     /// <summary>Asks "Leave without saving?" and gives true for Leave. Replaced only by checks.</summary>
     public Func<Window?, bool> AskToLeave { get; set; } = ConfirmBox.LeaveWithoutSaving;
 
-    bool IUnsavedWork.HasUnsavedWork => _form is { HasChanges: true };
+    bool IUnsavedWork.HasUnsavedWork => _form is { HasChanges: true } || _look is { HasChanges: true };
 
     // ---- Tabs ----
 
@@ -102,7 +108,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         }
 
         // The form that is open asks first. Keeping it puts the tab back (BUG-396).
-        if (_form is { HasChanges: true } && !AskToLeave(Window.GetWindow(this)))
+        if ((_form is { HasChanges: true } || _look is { HasChanges: true }) && !AskToLeave(Window.GetWindow(this)))
         {
             _changingTab = true;
             _tabs.SelectedItem = e.RemovedItems.Count > 0 ? e.RemovedItems[0] : _tabs.SelectedItem;
@@ -111,6 +117,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         }
 
         _form = null;
+        _look?.Discard();
         await ShowAsync();
         FocusStart();
     }
@@ -131,6 +138,13 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
             return;
         }
 
+        if (tab == "Look")
+        {
+            _look ??= new LookView(_parts, _user);
+            _body.Content = _look;
+            return;
+        }
+
         _body.Content = _issued;
         await LoadIssuedAsync();
     }
@@ -143,6 +157,10 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         if (_form is not null)
         {
             _form.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
+        else if (Tab == "Look")
+        {
+            _look?.FocusStart();
         }
         else
         {

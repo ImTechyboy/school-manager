@@ -62,6 +62,15 @@ public enum LeaveBy
     AllOffice,
 }
 
+/// <summary>How a certificate looks (DEC-121). The first three are ready designs. LETTERHEAD prints on the school's own picture.</summary>
+public enum CertificateDesign
+{
+    Standard,
+    Classic,
+    Modern,
+    Letterhead,
+}
+
 /// <summary>Every setting kept in the database. <c>print.receipt_layout</c> is kept for each PC instead.</summary>
 public static class Settings
 {
@@ -179,6 +188,38 @@ public static class Settings
         ("PRINCIPAL", LeaveBy.Principal), ("PRINCIPAL_ADMIN", LeaveBy.PrincipalAdmin), ("ALL_OFFICE", LeaveBy.AllOffice));
 
     public static readonly Setting<bool> ReceiptHindi = OnOff("print.receipt_hindi", A);
+
+    public static readonly Setting<CertificateDesign> CertificateDesign = Choice("certificates.design", P,
+        ("STANDARD", Common.CertificateDesign.Standard), ("CLASSIC", Common.CertificateDesign.Classic),
+        ("MODERN", Common.CertificateDesign.Modern), ("LETTERHEAD", Common.CertificateDesign.Letterhead));
+
+    /// <summary>The attachment of the school's letterhead picture. Null until one is chosen.</summary>
+    public static readonly Setting<long?> LetterheadId = new(
+        "certificates.letterhead_id",
+        P,
+        (string text, out long? value) =>
+        {
+            value = null;
+
+            if (text.Length == 0)
+            {
+                return true;
+            }
+
+            if (!long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
+            {
+                return false;
+            }
+
+            value = id;
+            return true;
+        },
+        value => value?.ToString(CultureInfo.InvariantCulture) ?? "");
+
+    /// <summary>Whole millimetres kept empty at the top and the bottom of a letterhead, 0 to 100.</summary>
+    public static readonly Setting<int> LetterheadTopMm = Number("certificates.letterhead_top_mm", P, 0, 100);
+
+    public static readonly Setting<int> LetterheadBottomMm = Number("certificates.letterhead_bottom_mm", P, 0, 100);
 
     /// <summary>Every setting above. It must stay below them.</summary>
     public static readonly IReadOnlyList<ISetting> All =

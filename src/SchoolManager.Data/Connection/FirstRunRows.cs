@@ -40,6 +40,10 @@ internal static class FirstRunRows
         ("exam.pass_percent", "33"),
         ("print.receipt_hindi", "OFF"),
         ("staff.leave_by", "PRINCIPAL"),
+        ("certificates.design", "STANDARD"),
+        ("certificates.letterhead_id", ""),
+        ("certificates.letterhead_top_mm", "40"),
+        ("certificates.letterhead_bottom_mm", "25"),
     ];
 
     public static void Add(SqliteConnection connection, SqliteTransaction transaction, string now)

@@ -1,6 +1,7 @@
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
 using SchoolManager.Application.Certificates;
+using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Printing.Certificates;
@@ -125,11 +126,42 @@ public sealed class CertificateA4Tests
 
         Assert.Single(PdfText.Pages(pdf));
 
+        // Every ready design holds the same longest case on one page (DEC-121).
+        foreach (var design in new[] { CertificateDesign.Classic, CertificateDesign.Modern })
+        {
+            Assert.Single(PdfText.Pages(new CertificateA4(saved with { Design = design }, Logo, duplicate: true, practice: true).GeneratePdf()));
+        }
+
         if (kind == CertificateKind.Character)
         {
             var text = Joined(PdfText.Read(pdf));
             Assert.Contains(Joined(active ? "has studied in this school since" : "studied in this school from"), text, StringComparison.Ordinal);
         }
+    }
+
+    // TEST-169 (TASK-081): the ready designs change the look and never the details.
+    [Theory]
+    [InlineData(CertificateKind.Transfer)]
+    [InlineData(CertificateKind.Bonafide)]
+    [InlineData(CertificateKind.Character)]
+    public void The_ready_designs_say_the_same_and_look_different(CertificateKind kind)
+    {
+        var standard = Saved(kind, "TC/0007");
+        var words = PdfText.Read(new CertificateA4(standard).GeneratePdf());
+        var pictures = new CertificatePictures();
+
+        foreach (var design in new[] { CertificateDesign.Classic, CertificateDesign.Modern })
+        {
+            var other = standard with { Design = design };
+
+            Assert.Equal(words, PdfText.Read(new CertificateA4(other).GeneratePdf()));
+            Assert.NotEqual(
+                pictures.Picture(new CertificatePrint(standard, null, false), 50), pictures.Picture(new CertificatePrint(other, null, false), 50));
+        }
+
+        // The look is saved with the certificate, and an older one without it reads as the standard design.
+        Assert.Equal(CertificateDesign.Modern, CertificateSnapshot.Read((standard with { Design = CertificateDesign.Modern }).Write()).Design);
+        Assert.Equal(CertificateDesign.Standard, CertificateSnapshot.Read(standard.Write().Replace(",\"Design\":\"Standard\"", string.Empty, StringComparison.Ordinal)).Design);
     }
 
     [Fact]

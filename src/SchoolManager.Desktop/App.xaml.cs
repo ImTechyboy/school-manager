@@ -911,6 +911,8 @@ public partial class App : System.Windows.Application
             Certificates = students,
             CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
             Pc = new PcSettingsFile(PcFile),
+            CertificateLook = new CertificateLookStore(database, clock),
+            CertificatePictures = new CertificatePictures(),
         };
 
     private static bool MayMarkStudents(CurrentUser user) => RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No;
