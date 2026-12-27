@@ -438,9 +438,15 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         _message.Text = text;
         _message.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
+        // After the layout has run, so the bar and the button under it are both in sight.
         if (_reload.Visibility == Visibility.Visible)
         {
-            _reload.BringIntoView();
+            Dispatcher.BeginInvoke(() =>
+            {
+                UpdateLayout();
+                _message.BringIntoView();
+                _reload.BringIntoView();
+            }, System.Windows.Threading.DispatcherPriority.Loaded);
         }
     }
 
