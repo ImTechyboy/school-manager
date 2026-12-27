@@ -120,8 +120,7 @@ Then the real check (pull it out):
 ## TEST-126: restore a Windows 11 backup on the Windows 10 PC
 **What it checks:** a backup made on one PC opens on another PC with the Recovery Key.
 
-On the Windows 11 PC:
-1. Check that School Manager is installed (same setup file) and has a school made with the test licence key and school name "School Manager Test School". If not, install it, run the Setup wizard to the end (write down or print the Backup password and the **Recovery Key** that it shows. You need the Recovery Key later), and add one student so that you can see it on the other PC. Name it "Windows Eleven Test".
+On the Windows 11 PC (with the small TestSchool school, which has no school year and so no students can be added): put a marker in place of the student: **Settings, School**, set the **Address** to `Windows Eleven Test`, Save (enter the test key first, see TEST-232). Write down the printed **Recovery Key** from TestSchool.exe. The marker is a field of the school's own data, so after the restore it must show in Settings, School on the Windows 10 PC, together with the Windows 11 logins.
 2. Go to **Backup**, plug in the stick, **Copy to USB**, wait for "The backup was copied to ...", then eject the stick in Windows.
 
 On the Windows 10 PC:
@@ -130,10 +129,10 @@ On the Windows 10 PC:
 5. In the box enter the **Recovery Key** of the Windows 11 school (not the Windows 10 password). Click **Check backup**.
 6. **Expect:** the page shows the school name and "Backup made". Because the school name is the same test name, there is no warning. (If the names differed, it says: "This backup has another school's name. Restoring it replaces the data of the school on this PC.")
 7. Type **RESTORE** and click **Restore this backup**. **Expect:** "Restoring the backup. Please wait, and do not switch off the PC.", then "The backup was restored. School Manager will now start again." and press **Start again**.
-8. The app starts and may ask you to log in with the logins of the Windows 11 school. Log in and open Students. **Expect:** "Windows Eleven Test" is in the list. The Windows 10 data from before is saved as a PRE_RESTORE backup (Backup page list), not lost.
+8. The app starts and may ask you to log in with the logins of the Windows 11 school. Log in and open Settings, School. **Expect:** Settings, School shows the Address `Windows Eleven Test` (the marker), and the Windows 11 logins work. The Windows 10 data from before is saved as a PRE_RESTORE backup (Backup page list), not lost.
 9. **Also try the wrong key:** repeat steps 3 to 5 with a wrong key. **Expect:** a plain message such as "That password or Recovery Key..." and nothing changes.
 
-**Pass:** the restore works with the Recovery Key, the student from the other PC is there, and a wrong key changes nothing.
+**Pass:** the restore works with the Recovery Key, the marker from the other PC is there, and a wrong key changes nothing.
 **Report:** a photo of the check page (step 6) and of the student list.
 **Caution:** this replaces the data on the Windows 10 PC. It is saved first as a PRE_RESTORE backup. If you want to get the earlier test school back, restore that PRE_RESTORE file with the Windows 10 backup password.
 
@@ -167,7 +166,7 @@ On the Windows 10 PC:
 
 ## TEST-134: a person who has never used the app collects a fee in 15 minutes
 **Checks:** that a new clerk can learn to collect a fee without help.
-**Needs:** any PC with the app and a made-up school (the Practice mode or the small TestSchool school), a person who has never seen the app (a clerk, a relative), a phone timer, and the printed user manual (or the on-screen words only).
+**Needs:** a PC with the app and the **large set** from TestSchool.exe (made for TEST-203: it has the school year, 13 classes with sections, fees and thousands of students; the small school has no school year, classes, fees or students, so nobody can be admitted or can pay in it), so do TEST-134 right after TEST-203 on the same PC. The large school's name is "School Manager Test School", so fees can be collected with the test key. Also needed: a person who has never seen the app (a clerk, a relative), a phone timer, and the printed user manual (or the on-screen words only).
 1. Log in for them as the **admission clerk** or accountant (from the TestSchool printout), then step away. Do not explain the screens.
 2. Say only: "Please collect this month's fee from the student named ____ ." (pick a student in the list), and start the 15 minute timer.
 3. Do not touch the keyboard or mouse. If they ask what to press, say "Please try, the screen tells you", and write down every question they asked.
