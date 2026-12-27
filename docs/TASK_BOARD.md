@@ -110,11 +110,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
-| TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | To do |
+| TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | Done (PR 103) |
 | TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | To do |
 | TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | To do |
 | TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
-| TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | To do |
+| TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | Done (PR 104) |
 | TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | To do |
 | TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | To do |
 | TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do |
