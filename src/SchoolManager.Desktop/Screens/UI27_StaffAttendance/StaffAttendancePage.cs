@@ -94,10 +94,7 @@ public sealed class StaffAttendancePage : UserControl
         _status.SelectedIndex = 0;
         _monthName.SelectedIndex = today.Month - 1;
 
-        foreach (var year in Enumerable.Range(today.Year - 1, 3))
-        {
-            _year.Items.Add(year.ToString(CultureInfo.InvariantCulture));
-        }
+        _year.ItemsSource = Enumerable.Range(today.Year - 1, 3).Select(year => year.ToString(CultureInfo.InvariantCulture)).ToList();
 
         _year.SelectedItem = today.Year.ToString(CultureInfo.InvariantCulture);
         _day.SelectedDateChanged += async (_, _) => await LoadDayAsync();

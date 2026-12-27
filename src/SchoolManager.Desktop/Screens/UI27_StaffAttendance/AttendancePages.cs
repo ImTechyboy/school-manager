@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
@@ -24,18 +25,18 @@ public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter
         (_students, _staff) = (students, staff);
         Focusable = false;
 
-        if (students is not null)
+        students?.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+
+        // One right only: the page is shown as it is, without a tab.
+        if (students is null || staff is null)
         {
-            _tabs.Items.Add(new TabItem { Header = "Students", Content = students });
-            students.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
+            Content = students ?? (UIElement?)staff;
+            return;
         }
 
-        if (staff is not null)
-        {
-            _tabs.Items.Add(new TabItem { Header = "Staff", Content = staff });
-        }
-
-        _tabs.SelectedIndex = openStaff && staff is not null ? _tabs.Items.Count - 1 : 0;
+        _tabs.Items.Add(new TabItem { Header = "Students", Content = students });
+        _tabs.Items.Add(new TabItem { Header = "Staff", Content = staff });
+        _tabs.SelectedIndex = openStaff ? 1 : 0;
         _tabs.SelectionChanged += (_, e) =>
         {
             if (e.OriginalSource == _tabs)
@@ -43,14 +44,7 @@ public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter
                 MainButtonChanged?.Invoke(this, EventArgs.Empty);
             }
         };
-
-        // One right only: the page is shown as it is, without a tab.
-        Content = _tabs.Items.Count == 1 ? ((TabItem)_tabs.Items[0]!).Content : _tabs;
-
-        if (_tabs.Items.Count == 1)
-        {
-            ((TabItem)_tabs.Items[0]!).Content = null;
-        }
+        Content = _tabs;
     }
 
     public event EventHandler? MainButtonChanged;
@@ -63,7 +57,7 @@ public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter
 
     public bool HasUnsavedWork => _students?.HasUnsavedWork == true;
 
-    private bool StudentsShown => _students is not null && (_tabs.Items.Count == 1 || ReferenceEquals(((TabItem)_tabs.SelectedItem).Content, _students));
+    private bool StudentsShown => _students is not null && (_staff is null || _tabs.SelectedIndex == 0);
 
     public Button? MainButton => StudentsShown ? _students!.MainButton : null;
 
