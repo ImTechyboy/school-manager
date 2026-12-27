@@ -246,7 +246,7 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         ON CONFLICT (staff_id, attendance_date) DO UPDATE SET
             status = excluded.status, first_in = excluded.first_in, last_out = excluded.last_out, worked_minutes = excluded.worked_minutes,
             source = excluded.source, review_reason = excluded.review_reason, updated_at = @at, updated_by = @by, row_version = row_version + 1
-        WHERE is_final = 0;
+        WHERE is_final = 0 AND source <> 'MANUAL';
         """,
         new
         {

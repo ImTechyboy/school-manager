@@ -100,9 +100,10 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
 
                 existing.TryGetValue((person.Id, day), out var old);
 
-                // A final day never changes. A hand mark is not changed by punches, but a holiday, a weekly day off or approved
-                // leave comes before it (RULE-33), so it is worked out like the others.
-                if (old is { IsFinal: true })
+                // A final day never changes, and a hand mark is kept as it is (DEC-115). RULE-33 puts a holiday, a weekly day off
+                // and approved leave before a hand mark, so a reader applies that order to the day (`PunchDay.WorkOut` with the
+                // hand mark in `DayFacts.ByHand`). The mark itself stays, and is there again when the holiday or leave goes.
+                if (old is { IsFinal: true } or { Source: DaySource.Manual })
                 {
                     kept++;
                     continue;
@@ -115,18 +116,12 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
                     shift is null ? calendarOff.ToHashSet() : shift.Details.WeeklyOffDays.ToHashSet(),
                     holidays.Contains(day),
                     leave is null ? LeaveOnDay.None : leave.IsPaid ? LeaveOnDay.Paid : LeaveOnDay.Unpaid,
-                    old is { Source: DaySource.Manual } ? old.Status : null,
+                    null,
                     shift is null ? null : new DayShift(
                         shift.Details.Start, shift.Details.End, shift.Details.GraceMinutes, shift.Details.HalfDayBelowMinutes,
                         shift.Details.DoubleTapMinutes),
                     [.. punches[(person.Id, day)]]);
                 var result = PunchDay.WorkOut(facts);
-
-                if (old is not null && result.Source == DaySource.Manual)
-                {
-                    kept++;
-                    continue;
-                }
 
                 if (result.ReviewReason is not null)
                 {

@@ -204,22 +204,29 @@ public sealed class StaffDaysTests : IDisposable
         Assert.Equal(DayStatus.Late, Day(Monday.AddDays(1)).Status);
     }
 
-    // RULE-33 order (DEC-115): a hand mark is not changed by punches, but a holiday, leave or a day off comes before it.
+    // DEC-115: a hand mark is kept as it is. A holiday does not overwrite it, and it is there when the holiday goes.
     [Fact]
-    public async Task A_hand_mark_gives_way_to_a_holiday_and_to_leave_but_not_to_punches()
+    public async Task A_hand_mark_is_kept_when_a_holiday_comes_and_goes()
     {
         var principal = Who("principal");
         var day = Monday.AddDays(1);
         await WorkOut(Monday, Monday.AddDays(3));
         _school.Execute($"UPDATE daily_staff_attendance SET status = 'PRESENT', source = 'MANUAL' WHERE attendance_date = '{day:yyyy-MM-dd}';");
         Punch(day, "11:00", "11:30");
-        await WorkOut(Monday, Monday.AddDays(3));
+        var holidays = new HolidayStore(_school.Database(), _school.Clock);
+
+        Assert.True((await new AddHolidayAction(holidays).RunAsync(principal, new NewHoliday("Fair", day, day, HolidayFor.Both), true)).IsSuccess);
         Assert.Equal((DayStatus.Present, DaySource.Manual), (Day(day).Status, Day(day).Source));
 
-        var holidays = new HolidayStore(_school.Database(), _school.Clock);
-        Assert.True((await new AddHolidayAction(holidays).RunAsync(principal, new NewHoliday("Fair", day, day, HolidayFor.Both), true)).IsSuccess);
+        // A reader puts the holiday before the mark (RULE-33), and the mark is still there.
+        var facts = new DayFacts(day, new HashSet<int> { 7 }, true, LeaveOnDay.None, Day(day).Status, null, []);
+        Assert.Equal(DayStatus.Holiday, PunchDay.WorkOut(facts).Status);
 
-        Assert.Equal((DayStatus.Holiday, DaySource.Calendar), (Day(day).Status, Day(day).Source));
+        var id = _school.Read<long>("SELECT id FROM holiday;");
+        var version = _school.Read<long>("SELECT row_version FROM holiday;");
+        Assert.True((await new RemoveHolidayAction(holidays).RunAsync(principal, id, version)).IsSuccess);
+        await WorkOut(Monday, Monday.AddDays(3));
+        Assert.Equal((DayStatus.Present, DaySource.Manual), (Day(day).Status, Day(day).Source));
     }
 
     // Punches of a Machine User ID that is matched later are worked out when it is matched.
