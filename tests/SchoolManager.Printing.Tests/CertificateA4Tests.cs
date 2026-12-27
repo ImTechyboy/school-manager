@@ -150,6 +150,18 @@ public sealed class CertificateA4Tests
         var words = PdfText.Read(new CertificateA4(standard).GeneratePdf());
         var pictures = new CertificatePictures();
 
+        // Only when a person asks for the pictures, to be looked at and approved.
+        if (Environment.GetEnvironmentVariable("SCHOOLMANAGER_SAVE_RECEIPTS") is { Length: > 0 } folder)
+        {
+            foreach (var design in new[] { CertificateDesign.Standard, CertificateDesign.Classic, CertificateDesign.Modern })
+            {
+                File.WriteAllBytes(
+                    Path.Combine(folder, $"certificate-{kind.ToString().ToLowerInvariant()}-{design.ToString().ToLowerInvariant()}-a4.png"),
+                    new CertificateA4(standard with { Design = design }, Logo, false, false)
+                        .GenerateImages(new() { ImageFormat = ImageFormat.Png, RasterDpi = 100 }).Single());
+            }
+        }
+
         foreach (var design in new[] { CertificateDesign.Classic, CertificateDesign.Modern })
         {
             var other = standard with { Design = design };
