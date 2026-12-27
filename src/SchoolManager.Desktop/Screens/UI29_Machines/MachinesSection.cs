@@ -36,6 +36,11 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
             tab.AskToLeave = () => (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
         }
 
+        foreach (var tab in _tabs.OfType<LeaveSetupTab>())
+        {
+            tab.AskToLeave = () => (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
+        }
+
         _choice.SelectionChanged += (_, _) => Choose(_choice.SelectedIndex);
         _choice.SelectedIndex = 0;
         var page = new StackPanel();
@@ -100,8 +105,8 @@ public abstract class SetupTab : UserControl, IUnsavedWork
         Clock = clock;
         User = user;
         Focusable = false;
-        Done = new MessageBar { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
-        Problem = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+        Done = new MessageBar { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
+        Problem = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
         _again = new Button { Content = "Try again", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
         _again.SetResourceReference(StyleProperty, "SecondButton");
         _again.Click += async (_, _) => await ReloadAsync();
@@ -189,7 +194,10 @@ public abstract class SetupTab : UserControl, IUnsavedWork
         where T : class => _rows.Replace(rows);
 
     /// <summary>True if the form may be replaced: nothing typed, or the user chose to leave it.</summary>
-    protected bool MayLeave() => !HasUnsavedWork || (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
+    protected bool MayLeave() => !HasUnsavedWork || Ask();
+
+    /// <summary>Asks "Leave without saving?". True if the user chooses to leave.</summary>
+    protected bool Ask() => (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
 
     protected FieldLabel Field(string label, UIElement box, bool optional = false)
     {
@@ -199,13 +207,21 @@ public abstract class SetupTab : UserControl, IUnsavedWork
         return field;
     }
 
-    protected Button AddButton(string text, Func<Task> click, string style = "SecondButton", bool asksFirst = false)
+    /// <param name="loses">Says whether pressing the button would lose typed work. Then it asks first.</param>
+    protected Button AddButton(string text, Func<Task> click, string style = "SecondButton", bool asksFirst = false, Func<bool>? loses = null)
     {
-        var button = new Button { Content = text, Margin = new Thickness(0, 0, 8, 0) };
+        var button = new Button { Content = text, Margin = new Thickness(0, 0, 8, 0), HorizontalAlignment = HorizontalAlignment.Left };
         button.SetResourceReference(StyleProperty, style);
         button.Click += async (_, _) =>
         {
-            if (!asksFirst || MayLeave())
+            if (Busy)
+            {
+                return;
+            }
+
+            var lost = asksFirst ? HasUnsavedWork : loses?.Invoke() == true;
+
+            if (!lost || Ask())
             {
                 await Run(click);
             }
@@ -220,7 +236,16 @@ public abstract class SetupTab : UserControl, IUnsavedWork
         _again.Visibility = Visibility.Visible;
     }
 
-    protected void ReadWorked() => _again.Visibility = Visibility.Collapsed;
+    /// <summary>The list was read: the old message and Try again go away, and the keyboard goes to the table (BUG-278).</summary>
+    protected void ReadWorked()
+    {
+        if (_again.Visibility == Visibility.Visible)
+        {
+            _again.Visibility = Visibility.Collapsed;
+            Problem.Text = string.Empty;
+            Table.Focus();
+        }
+    }
 
     /// <summary>Shows a mistake under its box, with the cursor there, or on the bar if no box is to blame.</summary>
     protected void Fail(string message, FieldLabel? field = null)
@@ -302,6 +327,7 @@ public sealed class MachinesTab : SetupTab
     private readonly FieldLabel _staffField;
     private MachineList _list = new([], [], [], []);
     private MachineRow? _machine;
+    private string _upper = string.Empty;
 
     public MachinesTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
         : base(work, clock, user)
@@ -316,14 +342,20 @@ public sealed class MachinesTab : SetupTab
         _ipField = Field("IP address", _ip, optional: true);
         _portField = Field("Port", _port, optional: true);
         _off.SetResourceReference(StyleProperty, "SecondButton");
-        _off.Click += async (_, _) => await Run(SwitchAsync);
+        _off.Click += async (_, _) =>
+        {
+            if (!Busy && (!HasUnsavedWork || Ask()))
+            {
+                await Run(SwitchAsync);
+            }
+        };
         Form.Children.Add(FormParts.Row(AddButton("New machine", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _off, AddButton("Save", SaveAsync, "MainButton")));
         Form.Children.Add(FormParts.Text("Files from the machine are always imported in the main app. The address and port are for the direct link in a later stage.", "Label", 8));
         Form.Children.Add(FormParts.Text("Machine User IDs", "SectionTitle", 4));
         Form.Children.Add(_users);
         _userIdField = Field("Machine User ID", _userId);
         _staffField = Field("Staff member", _staff);
-        Form.Children.Add(FormParts.Row(AddButton("Match", MatchAsync, "MainButton"), AddButton("Remove match", UnmatchAsync)));
+        Form.Children.Add(FormParts.Row(AddButton("Match", MatchAsync, "MainButton", loses: UpperChanged), AddButton("Remove match", UnmatchAsync, loses: () => HasUnsavedWork)));
     }
 
     protected override async Task ReloadAsync()
@@ -348,6 +380,9 @@ public sealed class MachinesTab : SetupTab
     protected override string Snapshot() =>
         string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text, _userId.Text, (_staff.SelectedItem as Pick<long>)?.Value);
 
+    // Match and Remove match read the list again, so the boxes above them are lost if they were changed (BUG-246).
+    private bool UpperChanged() => string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text) != _upper;
+
     protected override FieldLabel? Blame(string message) => message switch
     {
         AttendanceRules.NoName or AttendanceRules.NameUsed => _nameField,
@@ -366,6 +401,7 @@ public sealed class MachinesTab : SetupTab
         _port.Text = machine?.Details.Port?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         _userId.Text = string.Empty;
         _staff.SelectedItem = null;
+        _upper = string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text);
         _off.Content = machine is { IsActive: false } ? "Switch on" : "Switch off";
         _off.Visibility = machine is null ? Visibility.Collapsed : Visibility.Visible;
         _userRows.Replace(machine is null
@@ -481,7 +517,13 @@ public sealed class ShiftsTab : SetupTab
         _tapField = Field("Ignore a second tap within (minutes)", _tap);
         _offField = Field("Days off", week, optional: true);
         _switch.SetResourceReference(StyleProperty, "SecondButton");
-        _switch.Click += async (_, _) => await Run(SwitchAsync);
+        _switch.Click += async (_, _) =>
+        {
+            if (!Busy && (!HasUnsavedWork || Ask()))
+            {
+                await Run(SwitchAsync);
+            }
+        };
         Form.Children.Add(FormParts.Row(AddButton("New shift", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _switch, AddButton("Save", SaveAsync, "MainButton")));
         Form.Children.Add(FormParts.Text("A shift marked \"Check these times\" is not used until you save it once. Shifts cannot pass midnight.", "Label"));
         Form.Children.Add(FormParts.Text("Changing the hours changes days that are not finalised yet.", "Label"));
@@ -516,9 +558,9 @@ public sealed class ShiftsTab : SetupTab
         AttendanceRules.NoName or AttendanceRules.NameUsed => _nameField,
         AttendanceRules.NightShift => _endField,
         AttendanceRules.NoDays or AttendanceRules.AllDaysOff => _offField,
-        AttendanceRules.WrongMinutes or AttendanceRules.GraceTooLong => _graceField,
-        AttendanceRules.HalfTooLong => _halfField,
-        AttendanceRules.TapTooLong => _tapField,
+        AttendanceRules.WrongGrace or AttendanceRules.GraceTooLong => _graceField,
+        AttendanceRules.WrongHalf or AttendanceRules.HalfTooLong => _halfField,
+        AttendanceRules.WrongTap or AttendanceRules.TapTooLong => _tapField,
         _ => null,
     };
 
@@ -625,13 +667,13 @@ public sealed class StaffShiftsTab : SetupTab
     {
         Columns(
             ("Staff member", nameof(StaffShiftLine.Staff), 2), ("Shift now", nameof(StaffShiftLine.Shift), 1.4),
-            ("Since", nameof(StaffShiftLine.SinceText), 1.2), ("Next", nameof(StaffShiftLine.NextText), 2));
+            ("Since", nameof(StaffShiftLine.SinceText), 1.2), ("Next", nameof(StaffShiftLine.NextText), 3));
 
         _staffField = Field("Staff member", _staff);
         _shiftField = Field("Shift", _shift);
         _fromField = Field("From", _from);
         Form.Children.Add(AddButton("Save", SaveAsync, "MainButton"));
-        Form.Children.Add(FormParts.Text("Days before this date keep the shift they had. A staff member with no shift is not worked out yet. A later change is shown under Next, and a new change on or after it replaces it.", "Label"));
+        Form.Children.Add(FormParts.Text("Days before this date keep the shift they had. A staff member with no shift is not worked out yet. Later changes are shown under Next. A new change on the same day replaces the old one.", "Label"));
         _from.SelectedDate = clock.Today.ToDateTime(TimeOnly.MinValue);
         Saved();
     }
@@ -652,12 +694,13 @@ public sealed class StaffShiftsTab : SetupTab
         Fill(_list.Staff.Where(staff => !staff.HasLeft).Select(staff =>
         {
             var current = _list.StaffShifts.Where(row => row.StaffId == staff.Id && row.FromDate <= today).MaxBy(row => row.FromDate);
-            var next = _list.StaffShifts.Where(row => row.StaffId == staff.Id && row.FromDate > today).MinBy(row => row.FromDate);
+            var next = _list.StaffShifts.Where(row => row.StaffId == staff.Id && row.FromDate > today).OrderBy(row => row.FromDate)
+                .Select(row => (_list.Shifts.First(shift => shift.Id == row.ShiftId).Name, row.FromDate)).ToList();
             return new StaffShiftLine(
                 staff,
                 current is null ? "No shift" : _list.Shifts.First(shift => shift.Id == current.ShiftId).Name,
                 current?.FromDate,
-                next is null ? null : (_list.Shifts.First(shift => shift.Id == next.ShiftId).Name, next.FromDate));
+                next);
         }));
         _staff.ItemsSource = _list.Staff.Where(staff => !staff.HasLeft).Select(staff => new Pick<long>(staff.Id, $"{staff.FullName} ({staff.StaffNo})")).ToList();
         _shift.ItemsSource = _list.Shifts.Where(shift => shift.IsConfirmed && shift.IsActive).Select(shift => new Pick<long>(shift.Id, shift.Name)).ToList();
@@ -702,12 +745,12 @@ public sealed class StaffShiftsTab : SetupTab
         await Finished(await new AssignShiftAction(Work, Clock).RunAsync(User, staff.Value, shift.Value, DayOf(_from)), "Saved.");
     }
 
-    private sealed record StaffShiftLine(StaffRow Row, string Shift, DateOnly? Since, (string Shift, DateOnly From)? Next)
+    private sealed record StaffShiftLine(StaffRow Row, string Shift, DateOnly? Since, IReadOnlyList<(string Shift, DateOnly From)> Next)
     {
         public string Staff => $"{Row.FullName} ({Row.StaffNo})";
 
         public string SinceText => Since is { } day ? IndianFormat.Date(day) : string.Empty;
 
-        public string NextText => Next is { } next ? $"{next.Shift} from {IndianFormat.Date(next.From)}" : string.Empty;
+        public string NextText => string.Join("; ", Next.Select(next => $"{next.Shift} from {IndianFormat.Date(next.From)}"));
     }
 }

@@ -27,13 +27,16 @@ public sealed class LeaveSetupTab : UserControl, IUnsavedWork
     private readonly CurrentUser _user;
     private readonly ComboBox _by = FormParts.List(Choices.Select(choice => (object)choice.Text));
     private readonly ComboBox _staff = FormParts.List([]);
-    private readonly MessageBar _problem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly MessageBar _problem = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
+    private readonly Button _again = new() { Content = "Try again", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly LeaveTab _leave;
     private IReadOnlyList<long> _staffIds = [];
-    private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly MessageBar _done = new MessageBar { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
     private int _savedChoice = -1;
     private string? _typed;
     private bool _loading = true;
+    private bool _undoing;
+    private int _shownIndex = -1;
 
     public LeaveSetupTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
     {
@@ -48,6 +51,8 @@ public sealed class LeaveSetupTab : UserControl, IUnsavedWork
         var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         panel.Children.Add(_done);
         panel.Children.Add(_problem);
+        _again.SetResourceReference(StyleProperty, "SecondButton");
+        panel.Children.Add(_again);
         panel.Children.Add(new FieldLabel { Label = "Who records staff leave", Content = _by, Margin = new Thickness(0, 0, 0, 8) });
         panel.Children.Add(_save);
         _save.Margin = new Thickness(0, 0, 0, 16);
@@ -56,9 +61,13 @@ public sealed class LeaveSetupTab : UserControl, IUnsavedWork
         Content = panel;
 
         _save.Click += async (_, _) => await SaveChoiceAsync();
-        _staff.SelectionChanged += async (_, _) => await ShowLeaveAsync();
+        _staff.SelectionChanged += async (_, _) => await StaffChosenAsync();
+        _again.Click += async (_, _) => await LoadAsync();
         Loaded += async (_, _) => await LoadAsync();
     }
+
+    /// <summary>Asks "Leave without saving?" and gives true for Leave. Set by the section.</summary>
+    public Func<bool>? AskToLeave { get; set; }
 
     /// <summary>The choice box, for a check.</summary>
     public ComboBox ByBox => _by;
@@ -88,7 +97,15 @@ public sealed class LeaveSetupTab : UserControl, IUnsavedWork
         if (!rights.IsSuccess || !shifts.IsSuccess)
         {
             _problem.Text = (rights.Error ?? shifts.Error)!.Message;
+            _again.Visibility = Visibility.Visible;
             return;
+        }
+
+        if (_again.Visibility == Visibility.Visible)
+        {
+            _again.Visibility = Visibility.Collapsed;
+            _problem.Text = string.Empty;
+            _staff.Focus();
         }
 
         _loading = true;
@@ -112,13 +129,41 @@ public sealed class LeaveSetupTab : UserControl, IUnsavedWork
         var saved = await new SaveLeaveByAction(_work).RunAsync(_user, Choices[_by.SelectedIndex].Value);
         _done.Text = saved.IsSuccess ? "Saved." : string.Empty;
         _problem.Text = saved.IsSuccess ? string.Empty : saved.Error!.Message;
-        await LoadAsync();
+
+        // The person and the leave typed below stay as they are (BUG-246).
+        if (saved.IsSuccess)
+        {
+            _savedChoice = _by.SelectedIndex;
+            var rights = await new ReadLeaveRightsAction(_work).RunAsync(_user);
+            MayRecord = rights.IsSuccess ? rights.Value.MayRecord : MayRecord;
+        }
+    }
+
+    // Another person is chosen while a leave is typed: ask first, and stay on the person if the user says so (BUG-246).
+    private async Task StaffChosenAsync()
+    {
+        if (_undoing)
+        {
+            return;
+        }
+
+        if (!_loading && _typed is not null && _leave.Snapshot != _typed
+            && !(AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))())
+        {
+            _undoing = true;
+            _staff.SelectedIndex = _shownIndex;
+            _undoing = false;
+            return;
+        }
+
+        await ShowLeaveAsync();
     }
 
     private async Task ShowLeaveAsync()
     {
         if (!_loading && _staff.SelectedIndex >= 0 && _staff.SelectedIndex < _staffIds.Count)
         {
+            _shownIndex = _staff.SelectedIndex;
             await _leave.ShowAsync(_staffIds[_staff.SelectedIndex], MayRecord, MayRecord);
             _typed = _leave.Snapshot;
         }

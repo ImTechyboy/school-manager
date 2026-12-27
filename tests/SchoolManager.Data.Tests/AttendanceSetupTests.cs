@@ -100,7 +100,7 @@ public sealed class AttendanceSetupTests : IDisposable
 
         Assert.Equal(AttendanceRules.NightShift, (await save.RunAsync(principal, null, good with { End = new TimeOnly(6, 0) })).Error!.Message);
         Assert.Equal(AttendanceRules.NoDays, (await save.RunAsync(principal, null, good with { WeeklyOffDays = [8] })).Error!.Message);
-        Assert.Equal(AttendanceRules.WrongMinutes, (await save.RunAsync(principal, null, good with { HalfDayBelowMinutes = 0 })).Error!.Message);
+        Assert.Equal(AttendanceRules.WrongHalf, (await save.RunAsync(principal, null, good with { HalfDayBelowMinutes = 0 })).Error!.Message);
         Assert.Equal(AttendanceRules.NameUsed, (await save.RunAsync(principal, null, good with { Name = "teachers" })).Error!.Message);
         Assert.True((await save.RunAsync(principal, null, good with { WeeklyOffDays = [7, 6, 7] })).IsSuccess);
         Assert.Equal([6, 7], Starter("Early").Details.WeeklyOffDays);
@@ -226,6 +226,32 @@ public sealed class AttendanceSetupTests : IDisposable
         Assert.Contains("\"machine\":\"Gate\"", Row("machine_user", "ADD"));
         Assert.Contains("\"inUse\":false", Row("attendance_machine", "EDIT"));
         Assert.DoesNotContain("staffId", Row("staff_leave", "ADD"));
+    }
+
+    // BUG-248, BUG-280: a shift row names the staff member and the shift, and lists only what changed.
+    [Fact]
+    public async Task The_history_of_shifts_names_the_staff_member_and_the_shift_and_lists_only_what_changed()
+    {
+        var staff = await StaffMember();
+        var principal = Who("principal");
+        await Confirm("Teachers");
+        await Confirm("Drivers");
+        await Assign(staff, "Teachers", new DateOnly(2027, 3, 1));
+        await Assign(staff, "Drivers", new DateOnly(2027, 3, 10));
+        var details = new ShiftDetails("Early", new TimeOnly(7, 0), new TimeOnly(13, 0), 10, 240, 2, [7]);
+        var shift = (await new SaveShiftAction(_school.Data, _school.Clock).RunAsync(principal, null, details)).Value;
+        await new SaveShiftAction(_school.Data, _school.Clock).RunAsync(principal, shift, details with { GraceMinutes = 15 });
+        await new SetShiftActiveAction(_school.Data, _school.Clock).RunAsync(principal, shift, false);
+
+        string Row(string entity, string action) =>
+            _school.Read<string>($"SELECT ifnull(new_json, '') || ifnull(old_json, '') FROM audit_log WHERE entity = '{entity}' AND action = '{action}' ORDER BY id DESC LIMIT 1;");
+
+        Assert.Contains("S0001 Sunita Verma", Row("staff", "SHIFT"));
+        var edit = _school.Read<string>("SELECT new_json FROM audit_log WHERE entity = 'shift_group' AND action = 'EDIT' AND new_json LIKE '%graceMinutes%' ORDER BY id DESC LIMIT 1;");
+        Assert.Contains("\"graceMinutes\":15", edit);
+        Assert.Contains("\"name\":\"Early\"", edit);
+        Assert.DoesNotContain("startsAt", edit);
+        Assert.Contains("\"name\":\"Early\"", Row("shift_group", "EDIT"));
     }
 
     private async Task ChooseLeaveBy(LeaveBy choice) =>

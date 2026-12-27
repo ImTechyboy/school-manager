@@ -21,6 +21,7 @@ public sealed class LeaveTab : UserControl
     private readonly DatePicker _to = FormParts.Date();
     private readonly CheckBox _paid = FormParts.Tick("Paid leave", true);
     private readonly TextBox _reason = FormParts.Box(longest: 200);
+    private readonly FieldLabel _reasonField;
     private readonly FieldLabel _fromField;
     private readonly FieldLabel _toField;
     private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
@@ -29,6 +30,8 @@ public sealed class LeaveTab : UserControl
     private readonly Button _cancel = new() { Content = "Cancel selected leave" };
     private readonly Button _again = new() { Content = "Try again", Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8) };
     private long _staffId;
+    private bool _mayAdd;
+    private bool _mayCancel;
     private bool _busy;
 
     public LeaveTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
@@ -43,10 +46,12 @@ public sealed class LeaveTab : UserControl
 
         // Few columns, so that nothing is cut off in a drawer. The reason and who approved it are under the table.
         _table = SmallTable.Make(
-            _rows, 200, ("Days", nameof(LeaveLine.Days), 3.0), ("Kind", nameof(LeaveLine.Kind), 1.2), ("Status", nameof(LeaveLine.Status), 1.5));
+            _rows, 200, ("Days", nameof(LeaveLine.Days), 3.4), ("Kind and status", nameof(LeaveLine.Kind), 2.4));
         _table.SelectionChanged += (_, _) => _detail.Text = _table.SelectedItem is LeaveLine line ? line.Detail : string.Empty;
 
         _fromField = new FieldLabel { Label = "First day", Content = _from, Margin = new Thickness(0, 8, 0, 8) };
+        _done.KeepInView();
+        _problem.KeepInView();
         _toField = new FieldLabel { Label = "Last day", Content = _to, Margin = new Thickness(0, 0, 0, 8) };
         var panel = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         panel.Children.Add(FormParts.Text("Leave", "SectionTitle", 8));
@@ -58,13 +63,18 @@ public sealed class LeaveTab : UserControl
         panel.Children.Add(_fromField);
         panel.Children.Add(_toField);
         panel.Children.Add(_paid);
-        panel.Children.Add(new FieldLabel { Label = "Reason", IsOptional = true, Content = _reason, Margin = new Thickness(0, 0, 0, 8) });
+        _reasonField = new FieldLabel { Label = "Reason", IsOptional = true, Content = _reason, Margin = new Thickness(0, 0, 0, 8) };
+        panel.Children.Add(_reasonField);
         panel.Children.Add(FormParts.Row(_add, _cancel));
         Content = panel;
 
         _add.Click += async (_, _) => await AddAsync();
         _cancel.Click += async (_, _) => await CancelAsync();
-        _again.Click += async (_, _) => await LoadAsync();
+        _again.Click += async (_, _) =>
+        {
+            await ShowAsync(_staffId, _mayAdd, _mayCancel);
+            _table.Focus();
+        };
         _from.SelectedDateChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         _to.SelectedDateChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         _paid.Click += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
@@ -103,18 +113,37 @@ public sealed class LeaveTab : UserControl
     public async Task ShowAsync(long staffId, bool mayAdd, bool mayCancel)
     {
         _staffId = staffId;
-        _from.SelectedDate = _to.SelectedDate = _clock.Today.ToDateTime(TimeOnly.MinValue);
-        _reason.Text = string.Empty;
-        _paid.IsChecked = true;
+        _mayAdd = mayAdd;
+        _mayCancel = mayCancel;
+        ResetForm();
         _done.Text = _problem.Text = _detail.Text = string.Empty;
-        _fromField.Error = _toField.Error = string.Empty;
+        _again.Visibility = Visibility.Collapsed;
         var rights = await new ReadLeaveRightsAction(_work).RunAsync(_user);
-        var may = rights.IsSuccess && rights.Value.MayRecord;
+
+        if (!rights.IsSuccess)
+        {
+            _problem.Text = rights.Error!.Message;
+            _again.Visibility = Visibility.Visible;
+            _add.Visibility = _cancel.Visibility = Visibility.Collapsed;
+            _fromField.Visibility = _toField.Visibility = _paid.Visibility = _reasonField.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var may = rights.Value.MayRecord;
         _add.Visibility = (mayAdd && may) ? Visibility.Visible : Visibility.Collapsed;
         _cancel.Visibility = (mayCancel && may) ? Visibility.Visible : Visibility.Collapsed;
         var form = _add.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
-        _fromField.Visibility = _toField.Visibility = _paid.Visibility = form;
+        _fromField.Visibility = _toField.Visibility = _paid.Visibility = _reasonField.Visibility = form;
         await LoadAsync();
+    }
+
+    // The form is as it was when the person was opened, so that nothing is asked about a leave that is saved (BUG-274).
+    private void ResetForm()
+    {
+        _from.SelectedDate = _to.SelectedDate = _clock.Today.ToDateTime(TimeOnly.MinValue);
+        _reason.Text = string.Empty;
+        _paid.IsChecked = true;
+        _fromField.Error = _toField.Error = string.Empty;
     }
 
     // The message bar is touched only when the list cannot be read. A message about a save stays (BUG-242).
@@ -138,7 +167,7 @@ public sealed class LeaveTab : UserControl
         await RunAsync(
             async () => await new AddLeaveAction(_work, _clock).RunAsync(
                 _user, _staffId, Day(_from), Day(_to), _paid.IsChecked == true, _reason.Text),
-            "The leave was recorded.");
+            "The leave was recorded.", reset: true);
     }
 
     private async Task CancelAsync()
@@ -160,7 +189,7 @@ public sealed class LeaveTab : UserControl
         }
     }
 
-    private async Task RunAsync(Func<Task<Result>> work, string saved)
+    private async Task RunAsync(Func<Task<Result>> work, string saved, bool reset = false)
     {
         if (_busy)
         {
@@ -178,7 +207,12 @@ public sealed class LeaveTab : UserControl
             if (result.IsSuccess)
             {
                 _done.Text = saved;
-                _reason.Text = string.Empty;
+
+                if (reset)
+                {
+                    ResetForm();
+                }
+
                 await LoadAsync();
                 return;
             }
@@ -197,7 +231,8 @@ public sealed class LeaveTab : UserControl
         var (field, box) = message switch
         {
             AttendanceRules.LeaveBackwards or AttendanceRules.LeaveTooLong => (_toField, (UIElement)_to),
-            AttendanceRules.NoDay or AttendanceRules.FarDay or AttendanceRules.BeforeJoining or AttendanceRules.StaffLeft => (_fromField, _from),
+            AttendanceRules.FarDay => IsFar(_from) ? (_fromField, _from) : (_toField, _to),
+            AttendanceRules.NoDay or AttendanceRules.BeforeJoining or AttendanceRules.StaffLeft => (_fromField, _from),
             _ when message.StartsWith("This staff member already has leave", StringComparison.Ordinal) => (_fromField, _from),
             _ => (null, null),
         };
@@ -212,15 +247,16 @@ public sealed class LeaveTab : UserControl
         box!.Focus();
     }
 
+    private bool IsFar(DatePicker box) =>
+        Day(box) is { } day && (day < _clock.Today.AddYears(-1) || day > _clock.Today.AddYears(1));
+
     private static DateOnly? Day(DatePicker box) => box.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
 
     private sealed record LeaveLine(LeaveRow Row)
     {
         public string Days => Row.From == Row.To ? IndianFormat.Date(Row.From) : $"{IndianFormat.Date(Row.From)} to {IndianFormat.Date(Row.To)}";
 
-        public string Kind => Row.IsPaid ? "Paid" : "Unpaid";
-
-        public string Status => Row.IsCancelled ? "Cancelled" : "Approved";
+        public string Kind => (Row.IsPaid ? "Paid, " : "Unpaid, ") + (Row.IsCancelled ? "cancelled" : "approved");
 
         public string Detail => $"Approved by {Row.ApprovedBy}." + (Row.Reason.Length == 0 ? string.Empty : $" Reason: {Row.Reason}");
     }

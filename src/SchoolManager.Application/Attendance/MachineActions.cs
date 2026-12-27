@@ -119,7 +119,7 @@ public sealed class SetMachineActiveAction(IUnitOfWorkFactory data, IClock clock
                 {
                     unit.Attendance.SetMachineActive(id, active, user.Id, clock.UtcNow);
                     unit.History.Add(user, new HistoryEntry(
-                        "EDIT", "attendance_machine", id, OldValues: new { inUse = !active }, NewValues: new { inUse = active }));
+                        "EDIT", "attendance_machine", id, OldValues: new { name = machine.Name, inUse = !active }, NewValues: new { name = machine.Name, inUse = active }));
                     unit.Commit();
                 }
 

@@ -138,6 +138,12 @@ internal static class MachinesCheck
             yield return $"A leave that was recorded says '{leave.Done.Text}{leave.Problem.Text}' and the list has {leave.Table.Items.Count} rows";
         }
 
+        // BUG-274: a leave that is saved is not "unsaved work".
+        if (tab.HasUnsavedWork)
+        {
+            yield return "After a leave was recorded the page still has unsaved work";
+        }
+
         ShellCheck.Click(leave.AddButton);
         Until(() => leave.Done.Text.Length == 0 && Errors(leave).Count > 0);
 

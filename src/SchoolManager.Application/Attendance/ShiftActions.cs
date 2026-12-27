@@ -14,7 +14,9 @@ public static class AttendanceRules
     public const string NotFound = "This was not found. Reload and try again.";
     public const string NightShift = "A shift cannot pass midnight. The end must be after the start.";
     public const string NoDays = "A day off is a number from 1 (Monday) to 7 (Sunday).";
-    public const string WrongMinutes = "Minutes cannot be negative, and the half-day limit must be more than 0.";
+    public const string WrongGrace = "The grace time cannot be negative.";
+    public const string WrongHalf = "The half-day limit must be more than 0.";
+    public const string WrongTap = "The time for a second tap cannot be negative.";
     public const string GraceTooLong = "The grace time cannot be more than 120 minutes.";
     public const string HalfTooLong = "The half-day limit cannot be longer than the shift.";
     public const string TapTooLong = "A second tap is ignored for 30 minutes at most.";
@@ -115,7 +117,9 @@ public sealed class SaveShiftAction(IUnitOfWorkFactory data, IClock clock) : IAc
         var problem = clean.Name.Length == 0 ? AttendanceRules.NoName
             : clean.End <= clean.Start ? AttendanceRules.NightShift
             : clean.WeeklyOffDays.Any(day => day is < 1 or > 7) ? AttendanceRules.NoDays
-            : clean.GraceMinutes < 0 || clean.DoubleTapMinutes < 0 || clean.HalfDayBelowMinutes <= 0 ? AttendanceRules.WrongMinutes
+            : clean.GraceMinutes < 0 ? AttendanceRules.WrongGrace
+            : clean.HalfDayBelowMinutes <= 0 ? AttendanceRules.WrongHalf
+            : clean.DoubleTapMinutes < 0 ? AttendanceRules.WrongTap
             : clean.WeeklyOffDays.Count >= 7 ? AttendanceRules.AllDaysOff
             : clean.GraceMinutes > 120 ? AttendanceRules.GraceTooLong
             : clean.DoubleTapMinutes > 30 ? AttendanceRules.TapTooLong
@@ -145,23 +149,27 @@ public sealed class SaveShiftAction(IUnitOfWorkFactory data, IClock clock) : IAc
             var saved = unit.Attendance.SaveShift(id, clean, user.Id, clock.UtcNow);
             unit.History.Add(user, new HistoryEntry(
                 old is null ? "ADD" : "EDIT", "shift_group", saved,
-                OldValues: old is null ? null : Describe(old.Details),
-                NewValues: Describe(clean)));
+                OldValues: old is null ? null : Changed(Describe(old.Details), Describe(clean)),
+                NewValues: old is null ? Describe(clean) : Changed(Describe(clean), Describe(old.Details))));
             unit.Commit();
             return Result.Success(saved);
         }));
     }
 
-    private static object Describe(ShiftDetails shift) => new
+    private static Dictionary<string, object?> Describe(ShiftDetails shift) => new()
     {
-        name = shift.Name,
-        startsAt = shift.Start.ToString("HH:mm", CultureInfo.InvariantCulture),
-        endsAt = shift.End.ToString("HH:mm", CultureInfo.InvariantCulture),
-        graceMinutes = shift.GraceMinutes,
-        halfDayBelowMinutes = shift.HalfDayBelowMinutes,
-        doubleTapMinutes = shift.DoubleTapMinutes,
-        weeklyOffDays = string.Join(',', shift.WeeklyOffDays),
+        ["name"] = shift.Name,
+        ["startsAt"] = shift.Start.ToString("HH:mm", CultureInfo.InvariantCulture),
+        ["endsAt"] = shift.End.ToString("HH:mm", CultureInfo.InvariantCulture),
+        ["graceMinutes"] = shift.GraceMinutes,
+        ["halfDayBelowMinutes"] = shift.HalfDayBelowMinutes,
+        ["doubleTapMinutes"] = shift.DoubleTapMinutes,
+        ["weeklyOffDays"] = string.Join(',', shift.WeeklyOffDays),
     };
+
+    // The history lists the name, and only the values that changed (BUG-280).
+    private static Dictionary<string, object?> Changed(Dictionary<string, object?> mine, Dictionary<string, object?> other) =>
+        mine.Where(pair => pair.Key == "name" || !Equals(pair.Value, other[pair.Key])).ToDictionary(pair => pair.Key, pair => pair.Value);
 }
 
 /// <summary>Switches a shift off or on. A shift that staff follow stays in the old records.</summary>
@@ -187,7 +195,7 @@ public sealed class SetShiftActiveAction(IUnitOfWorkFactory data, IClock clock) 
                 {
                     unit.Attendance.SetShiftActive(id, active, user.Id, clock.UtcNow);
                     unit.History.Add(user, new HistoryEntry(
-                        "EDIT", "shift_group", id, OldValues: new { inUse = !active }, NewValues: new { inUse = active }));
+                        "EDIT", "shift_group", id, OldValues: new { name = shift.Name, inUse = !active }, NewValues: new { name = shift.Name, inUse = active }));
                     unit.Commit();
                 }
 
@@ -269,7 +277,7 @@ public sealed class AssignShiftAction(IUnitOfWorkFactory data, IClock clock) : I
             unit.History.Add(user, new HistoryEntry(
                 "SHIFT", "staff", staffId,
                 OldValues: new { shift = before?.Name },
-                NewValues: new { shift = shift.Name, from = AttendanceRules.Text(day) }));
+                NewValues: new { staff = AttendanceRules.StaffText(staff), shift = shift.Name, from = AttendanceRules.Text(day) }));
             unit.Commit();
             return Result.Success(true);
         }));
