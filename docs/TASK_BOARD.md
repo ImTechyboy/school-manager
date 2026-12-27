@@ -125,11 +125,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-064 | Results and moving up | 2 | P0 | TASK-063 | To do |
 | TASK-065 | Report cards | 2 | P0 | TASK-064 | To do |
 | TASK-066 | Start a new school year | 2 | P0 | TASK-064 | To do |
-| TASK-067 | Certificates | 2 | P1 | TASK-054 | To do |
+| TASK-067 | Certificates | 2 | P1 | TASK-054 | To do (Coder C, after TASK-054 merges) |
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
-| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | To do |
+| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | In QA (PR 117, Coder C) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |

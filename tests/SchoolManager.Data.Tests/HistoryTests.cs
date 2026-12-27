@@ -16,6 +16,7 @@ using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Exams;
 using SchoolManager.Domain.Fees;
 using SchoolManager.Domain.Students;
+using SchoolManager.Domain.Attendance;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -291,6 +292,7 @@ public sealed class HistoryTests : FeeTests
         await Fees();
         await Students();
         await Exams();
+        await Attendance();
 
         var all = typeof(IAction).Assembly.GetTypes().Where(type => type is { IsClass: true } && type.IsAssignableTo(typeof(IAction)))
             .Select(type => type.Name).Where(name => !name.StartsWith("Read", StringComparison.Ordinal));
@@ -425,6 +427,22 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(SaveGradeScaleAction), Head,
                 () => new SaveGradeScaleAction(exams).RunAsync(Head, [new GradeBand("Pass", 3300), new GradeBand("Fail", 0)]));
             await watch.Step(nameof(RemoveExamAction), Head, () => new RemoveExamAction(exams).RunAsync(Head, exam.Id, exam.Version));
+        }
+
+        async Task Attendance()
+        {
+            _clock.Today = Date("2026-04-21");
+            var store = new AttendanceStore(_pc.Database, _clock);
+            var section = Number("SELECT class_section_id FROM enrolment WHERE left_on IS NULL ORDER BY joined_on DESC LIMIT 1;");
+            _clock.Today = Date(Rows("SELECT max(joined_on) FROM enrolment WHERE left_on IS NULL AND class_section_id = " + section + ";").Single());
+
+            for (var round = 0; round < 2; round++)
+            {
+                var sheet = (await new ReadAttendanceAction(store, _clock).RunAsync(Head, section, _clock.Today)).Value;
+                var marks = sheet.Students.Select(one => new AttendanceMark(one.EnrolmentId, round == 0 ? AttendanceStatus.Present : AttendanceStatus.Late)).ToList();
+                await watch.Step(nameof(MarkAttendanceAction), Head,
+                    () => new MarkAttendanceAction(store, _clock).RunAsync(Head, section, _clock.Today, sheet.Version, marks));
+            }
         }
 
         async Task Fees()

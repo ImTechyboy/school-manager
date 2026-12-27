@@ -165,6 +165,57 @@ public sealed class LicenceTests : IDisposable
         }
     }
 
+    // TASK-080: the steps behind the licence maker window give the same keys as the command line.
+    [Fact]
+    public void The_licence_maker_window_steps_match_the_command_line_and_speak_plainly()
+    {
+        var folder = Directory.CreateTempSubdirectory("licence मेकर ").FullName;
+
+        try
+        {
+            var file = Path.Combine(folder, "private key.pem");
+
+            Assert.Equal("Tick \"I understand\" first.", MakerSteps.NewKeyPair(file, understood: false).Text);
+            var pair = MakerSteps.NewKeyPair(file, understood: true);
+            Assert.True(pair.Worked);
+            Assert.False(MakerSteps.NewKeyPair(file, understood: true).Worked);
+
+            var typed = "  सेंट   मैरी  Public SCHOOL ";
+            var made = MakerSteps.MakeKey(file, typed);
+
+            Assert.True(made.Worked);
+            Assert.True(LicenceKey.IsValid(Maker.MakeKey(file, "सेंट मैरी public school"), "सेंट मैरी Public School", pair.Text));
+            Assert.True(LicenceKey.IsValid(made.Text, "सेंट मैरी Public School", pair.Text));
+            Assert.False(LicenceKey.IsValid(made.Text, "Another School", pair.Text));
+            Assert.Equal("सेंट मैरी Public SCHOOL", MakerSteps.CleanName(typed));
+
+            Assert.Equal("Choose the private key file first.", MakerSteps.MakeKey("", School).Text);
+            Assert.Equal("Type the school name.", MakerSteps.MakeKey(file, "   ").Text);
+
+            var notKey = Path.Combine(folder, "empty.pem");
+            File.WriteAllText(notKey, "");
+            Assert.Equal("That file is not a private key.", MakerSteps.MakeKey(notKey, School).Text);
+
+            MakerSteps.Remember(file, folder);
+            Assert.Equal(file, MakerSteps.Recall(folder));
+            Assert.DoesNotContain("PRIVATE", File.ReadAllText(MakerSteps.RememberFile(folder)), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_licence_maker_window_is_in_the_solution_and_never_in_the_installer()
+    {
+        var root = ProjectRoot();
+
+        Assert.Contains("LicenceMakerWindow.csproj", File.ReadAllText(Path.Combine(root, "SchoolManager.sln")), StringComparison.Ordinal);
+        Assert.Contains("*LicenceMaker*", File.ReadAllText(Path.Combine(root, "build", "publish-app.ps1")), StringComparison.Ordinal);
+        Assert.Contains("*LicenceMaker*", File.ReadAllText(Path.Combine(root, "installer", "SchoolManager.iss")), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void LicenceMaker_refuses_a_private_key_inside_the_project()
     {
