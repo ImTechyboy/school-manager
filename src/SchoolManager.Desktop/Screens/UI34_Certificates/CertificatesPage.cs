@@ -36,12 +36,13 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
     private readonly TextBox _findIssued = FormParts.Box(longest: 100);
     private readonly StackPanel _issuedList = new();
     private readonly StackPanel _issued = new();
-    private readonly TextBlock _preview = new() { TextWrapping = TextWrapping.Wrap };
     private IReadOnlyList<IssuedCertificate> _all = [];
     private StudentForm? _form;
     private UIElement? _formHome;
     private UIElement? _formOpener;
     private bool _busy;
+    private Action? _next;
+    private bool _loaded = true;
     private bool _changingTab;
 
     public CertificatesPage(StudentParts parts, CurrentUser user)
@@ -135,7 +136,9 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
     }
 
     // The keyboard goes to the first thing to do on the tab (DEC-48).
-    private void FocusStart() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+    private void FocusStart() => Dispatcher.BeginInvoke(DispatcherPriority.Input, FocusStartNow);
+
+    private void FocusStartNow()
     {
         if (_form is not null)
         {
@@ -145,8 +148,9 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         {
             (Tab == "Issue" ? _find : _findIssued).Focus();
         }
-    });
+    }
 
+    // The page is off while it works. The keyboard goes back to where it was, or where the work says (DEC-48).
     private async Task WorkAsync(Func<Task> work)
     {
         if (_busy)
@@ -155,6 +159,8 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         }
 
         _busy = true;
+        var had = Keyboard.FocusedElement as UIElement;
+        _next = null;
         _tabs.IsEnabled = false;
         _body.IsEnabled = false;
 
@@ -162,11 +168,30 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         {
             await work();
         }
+        catch (Exception problem) when (problem is not OutOfMemoryException)
+        {
+            // A button never fails without a word (BUG-416).
+            ShowProblem("Something went wrong. Please try again.");
+            System.Diagnostics.Debug.WriteLine(problem.GetType().Name);
+        }
         finally
         {
             _busy = false;
             _tabs.IsEnabled = true;
             _body.IsEnabled = true;
+            var next = _next ?? (() =>
+            {
+                if (had is { IsVisible: true, IsEnabled: true })
+                {
+                    had.Focus();
+                }
+                else
+                {
+                    FocusStartNow();
+                }
+            });
+            _next = null;
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, next);
         }
     }
 
@@ -205,7 +230,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         {
             _found.Children.Clear();
             ShowProblem("Type a name, an admission number or a phone number.");
-            _find.Focus();
+            _next = () => _find.Focus();
             return;
         }
 
@@ -214,6 +239,8 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
 
         // Cleared after the reading, so that the list is never shown twice (BUG-402).
         _found.Children.Clear();
+
+        _next = () => _find.Focus();
 
         if (!read.IsSuccess)
         {
@@ -244,9 +271,24 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
             _found.Children.Add(FormParts.Text($"Only the first {MostFound} are shown. Type more of the name.", "Label"));
         }
 
-        // The keyboard goes to the first student found.
-        (_found.Children[0] as Border)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        // The keyboard goes to the first Choose.
+        _next = () => GalleryFirst(_found)?.Focus();
     });
+
+    private static Button? GalleryFirst(DependencyObject root)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+
+            if (child is Button button || (button = GalleryFirst(child)!) is not null)
+            {
+                return button;
+            }
+        }
+
+        return null;
+    }
 
     private Task ChooseAsync(StudentRow row) => WorkAsync(async () =>
     {
@@ -275,7 +317,11 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
     {
         _findIssued.Name = "FindIssued";
         _findIssued.Width = 400;
-        _findIssued.TextChanged += (_, _) => ShowIssued();
+        _findIssued.TextChanged += (_, _) =>
+        {
+            _message.Text = _loaded ? string.Empty : _message.Text;
+            ShowIssued();
+        };
         _issued.Children.Add(FormParts.Text("Search by certificate number, student name or admission number.", "Label", 8));
         _findIssued.HorizontalAlignment = HorizontalAlignment.Left;
         _findIssued.Margin = new Thickness(0, 0, 0, 8);
@@ -287,24 +333,37 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
     {
         var read = await new ReadCertificatesAction(_parts.Certificates!).RunAsync(_user);
 
+        _loaded = read.IsSuccess;
+
         if (!read.IsSuccess)
         {
             _all = [];
             _issuedList.Children.Clear();
             ShowProblem(read.Error!.Message);
-            var again = FormParts.Button("Try again", "SecondButton", () => _ = WorkAsync(LoadIssuedAsync));
+            var again = FormParts.Button("Try again", "SecondButton", () => _ = WorkAsync(async () =>
+            {
+                await LoadIssuedAsync();
+                _next = () => _findIssued.Focus();
+            }));
             again.Name = "TryAgain";
             again.HorizontalAlignment = HorizontalAlignment.Left;
             _issuedList.Children.Add(again);
             return;
         }
 
+        _message.Text = string.Empty;
         _all = read.Value;
         ShowIssued();
     }
 
     private void ShowIssued()
     {
+        // While the list could not be read, typing says nothing about it (BUG-422).
+        if (!_loaded)
+        {
+            return;
+        }
+
         _issuedList.Children.Clear();
         var text = _findIssued.Text.Trim();
         var shown = _all.Where(one => text.Length == 0
@@ -415,15 +474,16 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
 
         if (preview && form is IssueCertificateForm issue)
         {
+            var text = FormParts.Text(string.Empty);
+            text.Foreground = System.Windows.Media.Brushes.Black;
             var paper = new Border
             {
-                Width = 360, Padding = new Thickness(20), Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top,
-                BorderThickness = new Thickness(1), Child = _preview, Background = System.Windows.Media.Brushes.White,
+                Padding = new Thickness(20), Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top,
+                BorderThickness = new Thickness(1), Child = text, Background = System.Windows.Media.Brushes.White,
                 BorderBrush = System.Windows.Media.Brushes.Gray,
             };
-            _preview.Foreground = System.Windows.Media.Brushes.Black;
             System.Windows.Automation.AutomationProperties.SetName(paper, "Preview of the certificate");
-            var column = new StackPanel { Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            var column = new StackPanel { Width = 360, Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
             paper.Margin = new Thickness(0);
             column.Children.Add(FormParts.Text("Preview", "SectionTitle", 8));
             column.Children.Add(paper);
@@ -431,7 +491,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
                 "The details only. The paper also has the school's heading, seal and signature.", "Label"));
             Grid.SetColumn(column, 1);
             shown.Children.Add(column);
-            void Refresh() => _preview.Text = string.Join(Environment.NewLine, issue.PreviewLines());
+            void Refresh() => text.Text = string.Join(Environment.NewLine, issue.PreviewLines());
             form.Changed += (_, _) => Refresh();
             Refresh();
         }
@@ -443,6 +503,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         {
             if (!form.Check())
             {
+                _next = () => form.FocusFirstError();
                 return;
             }
 
@@ -456,6 +517,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
                 {
                     await onDone();
                     CloseForm(ask: false);
+                    _next = FocusStartNow;
                     _message.Kind = MessageKind.Success;
                     _message.Text = form.DoneText;
                     return;
@@ -469,10 +531,13 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
             }
 
             // A refusal puts the cursor in the wrong box, or in the first one.
-            if (!form.FocusFirstError())
+            _next = () =>
             {
-                form.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-            }
+                if (!form.FocusFirstError())
+                {
+                    form.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                }
+            };
         });
 
         FocusStart();

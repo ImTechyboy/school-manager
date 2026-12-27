@@ -199,6 +199,21 @@ internal static partial class StudentsCheck
                 yield return $"{role}: the certificate was not printed once as the original";
             }
 
+            // A second certificate: Choose works again after the first form (BUG-416).
+            Named<TextBox>(page, "FindStudent").Text = "Asha";
+            ShellCheck.Click(Named<Button>(page, "FindButton"));
+            Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Choose")));
+            ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
+            Settle(window);
+
+            if (!GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind")
+                || !Says(page, "Class: "))
+            {
+                yield return $"{role}: Choose does not open the form a second time, or the preview has no class";
+            }
+
+            ShellCheck.Click(Named<Button>(page, "BackFromForm"));
+            Settle(window);
             Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
             Until(() => Says(page, "CHR/0001"));
             Settle(window);
@@ -217,6 +232,33 @@ internal static partial class StudentsCheck
             if (!paper.Printed[1].Duplicate)
             {
                 yield return $"{role}: Print duplicate does not print a duplicate";
+            }
+
+            // The list cannot be read: nothing false is said, and Try again works (BUG-422).
+            if (role == Role.Principal)
+            {
+                paper.ListFails = true;
+                Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issue";
+                Settle(window);
+                Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
+                Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "TryAgain"));
+                Named<TextBox>(page, "FindIssued").Text = "C";
+
+                if (Says(page, "No certificates have been issued yet."))
+                {
+                    yield return "An unread list says that no certificates were issued";
+                }
+
+                paper.ListFails = false;
+                ShellCheck.Click(Named<Button>(page, "TryAgain"));
+                Until(() => Says(page, "CHR/0001"));
+
+                if (Says(page, "could not be read"))
+                {
+                    yield return "The message stays after Try again worked";
+                }
+
+                Named<TextBox>(page, "FindIssued").Text = string.Empty;
             }
 
             var cancel = GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Cancel"));
@@ -252,6 +294,8 @@ internal static partial class StudentsCheck
 
         public string? Refuse { get; set; }
 
+        public bool ListFails { get; set; }
+
         public PcSettings Read() => new("Office", ReceiptLayout.A4);
 
         public Result Save(PcSettings settings) => Result.Success();
@@ -281,7 +325,9 @@ internal static partial class StudentsCheck
         }
 
         public Result<IReadOnlyList<IssuedCertificate>> List(long? studentId, CurrentUser user) =>
-            Result.Success<IReadOnlyList<IssuedCertificate>>([.. _issued]);
+            ListFails
+                ? Result.Failure<IReadOnlyList<IssuedCertificate>>(new AppError(AppErrorKind.Outside, "The certificates could not be read."))
+                : Result.Success<IReadOnlyList<IssuedCertificate>>([.. _issued]);
 
         public Result<byte[]?> Logo(long logoId) => Result.Success<byte[]?>(null);
 

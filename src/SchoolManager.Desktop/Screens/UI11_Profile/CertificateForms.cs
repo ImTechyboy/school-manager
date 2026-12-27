@@ -151,6 +151,9 @@ public sealed class IssueCertificateForm : StudentForm
                 _read = again.IsSuccess ? again.Value : _read;
                 _duesMessage = issued.Error.Message;
                 Show();
+
+                // The refusal is shown once: above the form for a clerk, at the reason box for the principal.
+                _owes.Visibility = Visibility.Collapsed;
             }
 
             return Result.Failure(issued.Error!);
@@ -183,12 +186,20 @@ public sealed class IssueCertificateForm : StudentForm
         var lines = new List<string> { CertificateWords.Of(Kind).ToUpperInvariant(), string.Empty };
         lines.Add($"Name: {name}");
         lines.Add($"Admission no.: {_student.AdmissionNo}");
+        lines.Add($"Class: {_student.Place?.ClassName ?? "-"}");
+        lines.Add($"Date of birth: {(_student.Student.DateOfBirth is { } born ? IndianFormat.Date(born) : "-")}");
+
+        foreach (var parent in _student.Parents.Where(one => !string.IsNullOrWhiteSpace(one.Name)))
+        {
+            lines.Add($"{parent.Relation}: {parent.Name}");
+        }
+
 
         if (IsTransfer)
         {
             lines.Add($"Last day in this school: {(DayOf(_day) is { } day ? IndianFormat.Date(day) : "-")}");
             lines.Add($"Reason for leaving: {Or(_reason.Text)}");
-            lines.Add($"Dues: {(Owes ? "Not paid" : "Paid")}");
+            lines.Add($"Dues: {(_read is null ? "not known" : Owes ? "Not paid" : "Paid")}");
         }
         else if (IsBonafide && _reason.Text.Trim().Length > 0)
         {
