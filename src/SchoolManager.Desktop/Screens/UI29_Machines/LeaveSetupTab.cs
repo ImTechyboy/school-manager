@@ -18,9 +18,9 @@ public sealed class LeaveSetupTab : UserControl, IUnsavedWork
     [
         (LeaveBy.Principal, "Principal only"),
         (LeaveBy.PrincipalAdmin, "Principal and Admin"),
+        (LeaveBy.AllOffice, "All office staff"),
     ];
 
-    // "All office staff" (LeaveBy.AllOffice) is offered with TASK-058, which gives the Receptionist a way in.
     private readonly Button _save = new() { Content = "Save" };
 
     private readonly IUnitOfWorkFactory _work;

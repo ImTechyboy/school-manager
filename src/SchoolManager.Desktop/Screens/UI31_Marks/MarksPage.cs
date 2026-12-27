@@ -83,6 +83,9 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         _exam.SelectionChanged += async (_, _) => await ChosenAsync(1);
         _section.SelectionChanged += async (_, _) => await ChosenAsync(2);
         _what.SelectionChanged += async (_, _) => await ChosenAsync(3);
+        _exam.PreviewMouseWheel += PassOn;
+        _section.PreviewMouseWheel += PassOn;
+        _what.PreviewMouseWheel += PassOn;
         _retry.Click += async (_, _) => await LoadAsync(focusFirst: true);
         _reload.Click += async (_, _) => await ReloadAsync();
         Loaded += async (_, _) => await LoadAsync();
@@ -354,7 +357,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
 
         public bool Dirty => Key() != Saved;
 
-        public Action? OnSaved { get; set; }
+        public Action? AfterSave { get; set; }
     }
 
     private Line MarkLine(MarkRow row)
@@ -437,20 +440,15 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
 
             UpdateHint();
         };
-        status.SelectionChanged += (_, _) =>
+        // Stepping through the list changes nothing but the choice: the line is saved when the keyboard leaves it, and then the boxes
+        // of an Absent or Medical line are emptied (BUG-353).
+        status.SelectionChanged += (_, _) => UpdateHint();
+        status.PreviewMouseWheel += PassOn;
+        line.AfterSave = () =>
         {
             if (status.SelectedIndex is 1 or 2)
             {
-                marks.Text = string.Empty;
-                grace.Text = string.Empty;
-                reason.Text = string.Empty;
-            }
-
-            UpdateHint();
-
-            if (status.IsDropDownOpen || status.IsKeyboardFocusWithin)
-            {
-                _ = SaveAsync(line, marks);
+                (marks.Text, grace.Text, reason.Text) = (string.Empty, string.Empty, string.Empty);
             }
         };
         Wire(line, panel, marks, [marks, grace, reason]);
@@ -480,14 +478,8 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
             Save = () => new ActivityGradeAction(_store).RunAsync(
                 _user, _examId, _id, _sectionId, row.EnrolmentId, _lineVersion(row.EnrolmentId), (string?)grade.SelectedItem),
         };
-        grade.SelectionChanged += (_, _) =>
-        {
-            if (grade.IsDropDownOpen || grade.IsKeyboardFocusWithin)
-            {
-                _ = SaveAsync(line, grade);
-            }
-        };
-        Wire(line, panel, grade, []);
+        grade.PreviewMouseWheel += PassOn;
+        Wire(line, panel, grade, [grade]);
         return line;
     }
 
@@ -530,7 +522,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
     }
 
     // A line is saved when the keyboard leaves it, and Enter in a box saves it and goes to the next line (UI-31).
-    private void Wire(Line line, StackPanel panel, Control first, IReadOnlyList<TextBox> boxes)
+    private void Wire(Line line, StackPanel panel, Control first, IReadOnlyList<Control> boxes)
     {
         panel.LostKeyboardFocus += (_, e) =>
         {
@@ -544,7 +536,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         {
             box.PreviewKeyDown += (_, e) =>
             {
-                if (e.Key != Key.Enter)
+                if (e.Key != Key.Enter || box is ComboBox { IsDropDownOpen: true })
                 {
                     return;
                 }
@@ -553,10 +545,13 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
                 var at = _lines.IndexOf(line);
                 _ = SaveAsync(line, first);
 
-                if (at + 1 < _lines.Count)
+                // To the next line that can be typed in: a line the principal set is off.
+                var next = _lines.Skip(at + 1).FirstOrDefault(one => one.First.IsEnabled);
+
+                if (next is not null)
                 {
-                    _lines[at + 1].First.Focus();
-                    (_lines[at + 1].First as TextBox)?.SelectAll();
+                    next.First.Focus();
+                    (next.First as TextBox)?.SelectAll();
                 }
             };
         }
@@ -595,7 +590,18 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
             }
 
             line.Version = saved.Value;
-            line.Saved = key;
+
+            // Typed again while it saved: that stays unsaved, and is saved again below (BUG-363).
+            if (line.Key() == key)
+            {
+                line.AfterSave?.Invoke();
+                line.Saved = line.Key();
+            }
+            else
+            {
+                line.Saved = key;
+            }
+
             _status = $"Saved {_clock.UtcNow.ToLocalTime().ToString("h:mm tt", CultureInfo.InvariantCulture)}";
             Say(string.Empty);
             Changed();
@@ -605,6 +611,24 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
             line.Busy = false;
             _saving.RemoveAll(task => task.IsCompleted);
         }
+
+        if (line.Dirty && !line.Row.IsKeyboardFocusWithin && !_loading)
+        {
+            await SaveAsync(line, back);
+        }
+    }
+
+    // A list that is closed does not take the mouse wheel: the page scrolls (BUG-353).
+    private static void PassOn(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is ComboBox { IsDropDownOpen: true })
+        {
+            return;
+        }
+
+        e.Handled = true;
+        ((UIElement)((FrameworkElement)sender).Parent).RaiseEvent(
+            new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
     }
 
     private string NameOf(Line line) => ((TextBlock)line.Row.Children[1]).Text;

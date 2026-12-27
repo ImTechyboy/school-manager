@@ -23,6 +23,7 @@ public enum HomeAsk
     ImportStudents,
     OpenStudents,
     MarkAttendance,
+    StaffAttendance,
     Search,
     CountCash,
     CashInHand,

@@ -25,6 +25,7 @@ internal static class MarksCheck
         }
 
         problems.AddRange(Keyboard(themes));
+        problems.AddRange(Steps(themes));
         problems.AddRange(Teacher(themes));
         problems.AddRange(Others(themes));
         problems.AddRange(LongClass(themes));
@@ -140,19 +141,27 @@ internal static class MarksCheck
             yield return "Keyboard: the grace marks and their reason were not saved";
         }
 
-        // An activity grade is saved as it is chosen, and a remark as the line is left.
+        // An activity grade is saved when the line is left, not as it is chosen, and a remark as the line is left.
         Named<ComboBox>(page, "MarksSubject").SelectedIndex = 2;
         SettingsCheck.Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "Grade1"));
         Settle(window);
         var grade = Named<ComboBox>(page, "Grade1");
-        grade.IsDropDownOpen = true;
+        grade.Focus();
+        Settle(window);
         grade.SelectedIndex = 1;
-        grade.IsDropDownOpen = false;
+        Settle(window);
+
+        if (store.Grades.ContainsKey(1))
+        {
+            yield return "Keyboard: the activity grade was saved as it was chosen, before the line was left";
+        }
+
+        Named<ComboBox>(page, "Grade2").Focus();
         SettingsCheck.Until(() => store.Grades.ContainsKey(1));
 
         if (store.Grades[1] != "A1")
         {
-            yield return "Keyboard: the activity grade was not saved when chosen";
+            yield return "Keyboard: the activity grade was not saved when the line was left";
         }
 
         Named<ComboBox>(page, "MarksSubject").SelectedIndex = 3;
@@ -166,6 +175,56 @@ internal static class MarksCheck
         if (store.Remarks[1] != "Works hard")
         {
             yield return "Keyboard: the remark was not saved";
+        }
+
+        window.Close();
+    }
+
+    // BUG-353: going down the status list one step at a time saves nothing and keeps the marks, and the wheel over a closed list
+    // does not change it.
+    private static IEnumerable<string> Steps(ThemeService themes)
+    {
+        var store = new Store();
+        store.Saved[1] = new MarkEntry(MarkStatus.Scored, 6000);
+        var (window, page, _) = Open(themes, store, Role.Principal, false);
+        var status = Named<ComboBox>(page, "Status1");
+        var marks = Named<TextBox>(page, "Marks1");
+        marks.Focus();
+        Settle(window);
+        status.Focus();
+
+        foreach (var step in new[] { 1, 2, 3 })
+        {
+            status.SelectedIndex = step;
+            Settle(window);
+            Thread.Sleep(150);
+            Settle(window);
+
+            if (store.Saved[1].Status != MarkStatus.Scored || store.Saved[1].MarksX100 != 6000 || marks.Text != "60")
+            {
+                yield return $"Steps: step {step} down the status list saved the line or emptied the marks (\"{marks.Text}\")";
+            }
+        }
+
+        status.SelectedIndex = 0;
+        var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+        status.RaiseEvent(wheel);
+        Settle(window);
+
+        if (status.SelectedIndex != 0 || !wheel.Handled)
+        {
+            yield return "Steps: the wheel over a closed status list changed it or was not passed to the page";
+        }
+
+        // Absent is saved when the line is left, and then its marks box is empty.
+        status.SelectedIndex = 1;
+        Named<TextBox>(page, "Marks2").Focus();
+        SettingsCheck.Until(() => store.Saved[1].Status == MarkStatus.Absent);
+        Settle(window);
+
+        if (marks.Text.Length > 0)
+        {
+            yield return "Steps: an Absent line still shows marks after it was saved";
         }
 
         window.Close();

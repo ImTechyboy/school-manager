@@ -133,6 +133,17 @@ public sealed class ExamTests : IDisposable
         Assert.Equal(ExamStore.Finalised, (await Save(exam.Id, 40, saved.Version)).Error!.Message);
         Assert.Equal(ExamStore.Finalised, (await new RemoveExamClassAction(_store).RunAsync(Principal, saved.Id, saved.Version)).Error!.Message);
         _pc.Execute("UPDATE exam_class SET is_locked = 0;");
+
+        // Only a remark or an activity grade of a student of the class also keeps it (BUG-361).
+        _pc.Execute($"""
+            INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+            VALUES (951, 'T951', 'Bina', 'bina', '2015-01-01', 'FEMALE', '2026-04-01', 'ACTIVE', {By});
+            INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (96, 1, {_level}, 'Q', {By});
+            INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, joined_on, created_at, created_by) VALUES (951, 951, 1, 96, '2026-04-01', {By});
+            INSERT INTO report_remark (exam_id, enrolment_id, remark, created_at, created_by) VALUES ({exam.Id}, 951, 'Good', {By});
+            """);
+        Assert.Equal(ExamStore.HasMarks, (await new RemoveExamClassAction(_store).RunAsync(Principal, saved.Id, saved.Version)).Error!.Message);
+        _pc.Execute("DELETE FROM report_remark;");
         Assert.True((await new RemoveExamClassAction(_store).RunAsync(Principal, saved.Id, saved.Version)).IsSuccess);
         Assert.True((await new RemoveExamAction(_store).RunAsync(Principal, exam.Id, exam.Version)).IsSuccess);
         Assert.Empty(Setup().Exams);

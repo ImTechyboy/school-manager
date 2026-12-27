@@ -6,6 +6,7 @@ using SchoolManager.Application.Exams;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Attendance;
+using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
@@ -373,6 +374,9 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(WorkOutDaysAction), Head, () => new WorkOutDaysAction(_work, _clock).RunAsync(Head, _clock.Today, _clock.Today));
             _pc.Execute($"INSERT INTO daily_staff_attendance (staff_id, attendance_date, status, source, created_at, created_by) VALUES ({Sunita().Id}, '{_clock.Today.AddDays(-1):yyyy-MM-dd}', 'PRESENT', 'MACHINE', {By});");
             await watch.Step(nameof(FinaliseDayAction), Head, () => new FinaliseDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today.AddDays(-1)));
+            await watch.Step(nameof(MarkStaffDayAction), Head, () => new MarkStaffDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, SchoolManager.Domain.Attendance.DayStatus.Late));
+            await watch.Step(nameof(MarkEveryonePresentAction), Head, () => new MarkEveryonePresentAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
+            await watch.Step(nameof(FinaliseDateAction), Head, () => new FinaliseDateAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
         }
 
         async Task Classes()
@@ -557,6 +561,15 @@ public sealed class HistoryTests : FeeTests
             var bounced = (await Lines(Head, 0)).First(line => line.What == "Cheque bounced");
             Assert.Contains(new HistoryValue("Cheque", "Cleared", "Bounced"), bounced.Values);
             Assert.Contains(new HistoryValue("Charge for the bounced cheque", null, "₹100"), bounced.Values);
+            SavedCertificate certificate = null!;
+            await watch.Step(nameof(IssueCertificateAction), Office, async () =>
+            {
+                var issued = await new IssueCertificateAction(_students, _clock).RunAsync(
+                    Office, new IssueCertificate(asha, version(), CertificateKind.Character, null, null, "Good"));
+                certificate = issued.IsSuccess ? issued.Value : certificate;
+                return issued;
+            });
+            await watch.Step(nameof(CancelCertificateAction), Head, () => new CancelCertificateAction(_students).RunAsync(Head, certificate.Id, "Wrong name"));
             await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
             On("2026-04-21");
             await watch.Step(nameof(TakeBackAction), Office, () => new TakeBackAction(_students, _clock).RunAsync(Office, new Returning(asha, version(), _clock.Today)));
