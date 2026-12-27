@@ -46,10 +46,10 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             ORDER BY c.sort_order, b.name, c.id, e.sort_order, e.id;
             """,
             new { sectionId }).ToList();
-        var students = Query<(long Enrolment, string Name)>(
+        var students = Query<(long Enrolment, long? Roll, string Name)>(
             unit,
             """
-            SELECT e.id, s.full_name FROM enrolment e JOIN student s ON s.id = e.student_id
+            SELECT e.id, e.roll_no, s.full_name FROM enrolment e JOIN student s ON s.id = e.student_id
             WHERE e.class_section_id = @sectionId AND e.left_on IS NULL AND s.status = 'ACTIVE'
             ORDER BY ifnull(e.roll_no, 1000000), s.full_name, e.id;
             """,
@@ -72,6 +72,7 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
 
         var list = students.Select(student => new StudentPapers(
             student.Enrolment,
+            (int?)student.Roll,
             student.Name,
             [.. papers
                 .Where(paper => paper.Optional == 0 || chosen.Contains((student.Enrolment, paper.ClassSubject)))
@@ -179,6 +180,218 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             return Result.Success(changed);
         });
     }
+
+    public const string NotWorkedOut = "The result of this student is not worked out yet.";
+    public const string NeedsReason = "Give a reason to change the suggestion.";
+
+    private const string ClassOf = "l.name || ifnull(' ' || t.name, '')";
+
+    public Result<IReadOnlyList<ResultClass>> Classes() => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+        IReadOnlyList<ResultClass> list = Query<(long Id, string Name)>(
+                unit,
+                $"""
+                SELECT o.id, {ClassOf} || ' ' || o.name FROM class_section o JOIN academic_year w ON w.id = o.academic_year_id AND w.is_current = 1
+                JOIN class_level l ON l.id = o.class_level_id LEFT JOIN stream t ON t.id = o.stream_id
+                WHERE EXISTS (SELECT 1 FROM exam_class k JOIN exam e ON e.id = k.exam_id AND e.academic_year_id = o.academic_year_id
+                    WHERE k.class_level_id = o.class_level_id AND ifnull(k.stream_id, 0) = ifnull(o.stream_id, 0))
+                ORDER BY l.sort_order, ifnull(o.stream_id, 0), o.name, o.id;
+                """)
+            .Select(row => new ResultClass(row.Id, row.Name)).ToList();
+
+        return Result.Success(list);
+    });
+
+    public Result<SavedResults> ReadSaved(long sectionId) => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+        var section = Query<(string Name, string Class, long Level, long? Stream, long Year)>(
+            unit,
+            $"""
+            SELECT {ClassOf} || ' ' || o.name, {ClassOf}, o.class_level_id, o.stream_id, o.academic_year_id
+            FROM class_section o JOIN class_level l ON l.id = o.class_level_id LEFT JOIN stream t ON t.id = o.stream_id WHERE o.id = @sectionId;
+            """,
+            new { sectionId }).Select(row => ((string, string, long, long?, long)?)row).FirstOrDefault();
+
+        if (section is null)
+        {
+            return Result.Failure<SavedResults>(new AppError(AppErrorKind.Rule, NoClass));
+        }
+
+        var (name, className, level, stream, year) = section.Value;
+        var total = Query<long>(
+            unit,
+            """
+            SELECT ifnull(sum(k.share_percent), 0) FROM exam_class k JOIN exam e ON e.id = k.exam_id
+            WHERE e.academic_year_id = @year AND k.class_level_id = @level AND ifnull(k.stream_id, 0) = ifnull(@stream, 0);
+            """,
+            new { year, level, stream }).Single();
+        var rows = Query<(long Enrolment, string? Decision, string? Reason, long Paise, long Final)>(
+            unit,
+            """
+            SELECT e.id, f.decision, f.decision_reason,
+                ifnull((SELECT sum(b.net_paise - b.paid_paise) FROM v_charge_balance b
+                    WHERE b.student_id = e.student_id AND b.source <> 'LATE_FINE' AND b.due_date <= @today AND b.net_paise > b.paid_paise), 0),
+                f.finalised_at IS NOT NULL
+            FROM enrolment e LEFT JOIN final_result f ON f.enrolment_id = e.id WHERE e.class_section_id = @sectionId;
+            """,
+            new { sectionId, today = clock.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }).ToList();
+
+        return Result.Success(new SavedResults(
+            name,
+            rows.Any(row => row.Final == 1),
+            total == 100 || total == 0 ? null : $"{className} shares total {total}%. They must total 100% before results are finalised.",
+            rows.ToDictionary(row => row.Enrolment, row => new SavedDecision(row.Decision, row.Reason, row.Paise))));
+    });
+
+    public Result Decide(long sectionId, long enrolmentId, string? decision, string? reason, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var row = Query<(string Name, string Suggestion, string? Decision, long Final)>(
+                unit,
+                """
+                SELECT s.full_name, f.suggestion, f.decision, f.finalised_at IS NOT NULL
+                FROM final_result f JOIN enrolment e ON e.id = f.enrolment_id JOIN student s ON s.id = e.student_id
+                WHERE f.enrolment_id = @enrolmentId AND e.class_section_id = @sectionId;
+                """,
+                new { enrolmentId, sectionId }).Select(one => ((string, string, string?, long)?)one).FirstOrDefault();
+
+            if (row is null)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, NotWorkedOut));
+            }
+
+            var (student, suggestion, was, final) = row.Value;
+
+            if (final == 1)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, Finalised));
+            }
+
+            if (decision is not (null or "PROMOTE" or "REPEAT"))
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Input, "Choose Promote or Repeat."));
+            }
+
+            if (decision is not null && suggestion != "PRINCIPAL_TO_DECIDE" && decision != suggestion && reason is null)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, NeedsReason));
+            }
+
+            if (was == decision)
+            {
+                return Result.Success(true);
+            }
+
+            unit.EnsureOpen();
+            unit.Connection.Execute(
+                """
+                UPDATE final_result SET decision = @decision, decision_reason = @reason, decided_by = @user, updated_at = @now, updated_by = @user,
+                    row_version = row_version + 1 WHERE enrolment_id = @enrolmentId;
+                """,
+                new { decision, reason = decision is null ? null : reason, user = user.Id, now = Now(), enrolmentId }, unit.Transaction);
+            work.History.Add(user, new HistoryEntry(
+                "DECIDE", "final_result", enrolmentId, Reason: decision is null ? null : reason,
+                OldValues: new { student, decision = Word(was) }, NewValues: new { student, decision = Word(decision) }));
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    public Result Finalise(long sectionId, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var rows = Query<(long Enrolment, string Name, long Final)>(
+                unit,
+                """
+                SELECT f.enrolment_id, s.full_name, f.finalised_at IS NOT NULL FROM final_result f JOIN enrolment e ON e.id = f.enrolment_id
+                JOIN student s ON s.id = e.student_id WHERE e.class_section_id = @sectionId AND e.left_on IS NULL ORDER BY f.enrolment_id;
+                """,
+                new { sectionId }).ToList();
+
+            if (rows.Count == 0)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, NotWorkedOut));
+            }
+
+            if (rows.Any(row => row.Final == 1))
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, Finalised));
+            }
+
+            unit.EnsureOpen();
+            unit.Connection.Execute(
+                "UPDATE final_result SET finalised_at = @now, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE enrolment_id IN @ids;",
+                new { now = Now(), user = user.Id, ids = rows.Select(row => row.Enrolment).ToArray() }, unit.Transaction);
+            LockExams(unit, sectionId, 1);
+
+            foreach (var row in rows)
+            {
+                work.History.Add(user, new HistoryEntry("FINALISE", "final_result", row.Enrolment, NewValues: new { student = row.Name }));
+            }
+
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    public Result Unlock(long sectionId, string reason, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var rows = Query<(long Enrolment, string Name)>(
+                unit,
+                """
+                SELECT f.enrolment_id, s.full_name FROM final_result f JOIN enrolment e ON e.id = f.enrolment_id JOIN student s ON s.id = e.student_id
+                WHERE e.class_section_id = @sectionId AND f.finalised_at IS NOT NULL ORDER BY f.enrolment_id;
+                """,
+                new { sectionId }).ToList();
+
+            if (rows.Count == 0)
+            {
+                return Result.Failure<bool>(new AppError(AppErrorKind.Rule, "The results of this class are not finalised."));
+            }
+
+            unit.EnsureOpen();
+            unit.Connection.Execute(
+                "UPDATE final_result SET finalised_at = NULL, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE enrolment_id IN @ids;",
+                new { now = Now(), user = user.Id, ids = rows.Select(row => row.Enrolment).ToArray() }, unit.Transaction);
+            LockExams(unit, sectionId, 0);
+
+            foreach (var row in rows)
+            {
+                work.History.Add(user, new HistoryEntry("UNLOCK", "final_result", row.Enrolment, Reason: reason, NewValues: new { student = row.Name }));
+            }
+
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    private static string Word(string? decision) => decision switch { "PROMOTE" => "Promote", "REPEAT" => "Repeat", _ => "None" };
+
+    // The marks of the class cannot be changed while its exams are locked (TBL-56).
+    private static void LockExams(UnitOfWork unit, long sectionId, int locked) =>
+        unit.Connection.Execute(
+            """
+            UPDATE exam_class SET is_locked = @locked WHERE id IN (
+                SELECT k.id FROM class_section o JOIN exam e ON e.academic_year_id = o.academic_year_id
+                JOIN exam_class k ON k.exam_id = e.id AND k.class_level_id = o.class_level_id AND ifnull(k.stream_id, 0) = ifnull(o.stream_id, 0)
+                WHERE o.id = @sectionId);
+            """,
+            new { locked, sectionId }, unit.Transaction);
 
     private static PaperStatus StatusOf(string status) => status switch
     {

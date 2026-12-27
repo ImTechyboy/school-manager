@@ -169,4 +169,60 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal(ResultsStore.Finalised, (await new WorkOutResultsAction(_store).RunAsync(Principal, Section)).Error!.Message);
         Assert.Equal(ResultsStore.NoClass, (await new WorkOutResultsAction(_store).RunAsync(Principal, 999)).Error!.Message);
     }
+
+    // TEST-161
+    [Fact]
+    public async Task Finalising_with_a_missing_mark_or_shares_that_do_not_total_100_is_refused_and_names_what_is_wrong()
+    {
+        await EnterAll();
+        var half = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == _half)
+            .Sections.Single(one => one.SectionId == Section).Papers.Single(one => one.Subject == "Sanskrit").ExamSubjectId;
+        var sheet = (await new ReadMarkSheetAction(_marks).RunAsync(Principal, half, Section)).Value;
+        Assert.True((await new SaveMarkAction(_marks).RunAsync(
+            Principal, half, Section, 911, sheet.Rows.Single(row => row.EnrolmentId == 911).Version, new MarkEntry(MarkStatus.NotEntered, null))).IsSuccess);
+
+        var refused = await new FinaliseResultsAction(_store).RunAsync(Principal, Section);
+        Assert.Equal("Sanskrit in Half-yearly is not entered for Asha. 1 more is not ready.", refused.Error!.Message);
+        Assert.Equal(0, _pc.Read<long>("SELECT count(*) FROM final_result WHERE finalised_at IS NOT NULL;"));
+
+        await Enter(_half, "Sanskrit", 911, new(MarkStatus.Scored, 8000));
+        _pc.Execute("UPDATE exam_class SET share_percent = 30 WHERE exam_id = " + _final + ";");
+        var message = (await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).Error!.Message;
+        Assert.EndsWith(" shares total 70%. They must total 100% before results are finalised.", message, StringComparison.Ordinal);
+    }
+
+    // TEST-162
+    [Fact]
+    public async Task Only_the_principal_finalises_and_a_finalised_class_stays_locked_until_the_principal_unlocks_it_with_a_reason()
+    {
+        await EnterAll();
+
+        foreach (var role in Enum.GetValues<Role>().Where(role => role != Role.Principal))
+        {
+            Assert.Equal(AppErrorKind.Permission, (await new FinaliseResultsAction(_store).RunAsync(new CurrentUser(7, "Other", role), Section)).Error!.Kind);
+            Assert.Equal(AppErrorKind.Permission, (await new UnlockResultsAction(_store).RunAsync(new CurrentUser(7, "Other", role), Section, "Because")).Error!.Kind);
+        }
+
+        // Chitra has no result, so the principal decides first. Going against a suggestion needs a reason.
+        Assert.Equal(
+            "Chitra: has no result. Choose Promote or Repeat.", (await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).Error!.Message);
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 913, "REPEAT", null)).IsSuccess);
+        Assert.Equal(ResultsStore.NeedsReason, (await new DecideResultAction(_store).RunAsync(Principal, Section, 912, "REPEAT", null)).Error!.Message);
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 912, "REPEAT", "Long illness")).IsSuccess);
+        Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).IsSuccess);
+
+        // Nothing can be changed until it is unlocked.
+        var paper = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == _final)
+            .Sections.Single(one => one.SectionId == Section).Papers.Single(one => one.Subject == "Maths").ExamSubjectId;
+        Assert.Equal(MarksStore.Finalised, (await new SaveMarkAction(_marks).RunAsync(Principal, paper, Section, 911, 1, new MarkEntry(MarkStatus.Scored, 9000))).Error!.Message);
+        Assert.Equal(ResultsStore.Finalised, (await new DecideResultAction(_store).RunAsync(Principal, Section, 912, "PROMOTE", null)).Error!.Message);
+        Assert.Equal(ResultsStore.Finalised, (await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).Error!.Message);
+        Assert.True((await new ReadResultsAction(_store).RunAsync(Admin, Section)).Value.Finalised);
+
+        Assert.Equal(UnlockResultsAction.NeedsReason, (await new UnlockResultsAction(_store).RunAsync(Principal, Section, "  ")).Error!.Message);
+        Assert.True((await new UnlockResultsAction(_store).RunAsync(Principal, Section, "Marks were wrong")).IsSuccess);
+        Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paper, Section, 911, 1, new MarkEntry(MarkStatus.Scored, 9000))).IsSuccess);
+        Assert.False((await new ReadResultsAction(_store).RunAsync(Principal, Section)).Value.Finalised);
+        Assert.Equal("Marks were wrong", _pc.Read<string>("SELECT reason FROM audit_log WHERE action = 'UNLOCK' ORDER BY id LIMIT 1"));
+    }
 }
