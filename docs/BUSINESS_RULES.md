@@ -201,7 +201,7 @@ All of this is one transaction. Everything is saved, or nothing is.
 - One mark for each student each school day: Present, Absent, Late, Half day or Leave.
 - Everyone starts as Present, so the teacher changes only the exceptions.
 - It cannot be marked for a future date, a weekly day off or a holiday.
-- Teachers can edit 7 days back, counting today as day 0. After that, only the principal or an admin can, with a reason. Every past edit records the old value, new value, user, time and reason.
+- Teachers can edit 7 days back, counting today as day 0. After that, only the principal or an admin can, with a reason. Every past edit records the old value, new value, user and time. The reason is asked for only after those 7 days (DEC-119).
 - Attendance percentage = (Present + Late + half of Half days) / marked days. Leave counts as a marked day. **[NEW]**
 - A student is counted only between their joining and leaving dates.
 - If a holiday is added to a date that is already marked, the app asks first, keeps the marks and leaves them out of the percentage.
@@ -217,6 +217,9 @@ For each staff member and day, in this order:
    - IN later than start time + grace: LATE.
    - Otherwise: PRESENT.
 5. **No punches:** ABSENT.
+
+- **Seconds are dropped** from every machine time (cut to the minute) before any rule, so a punch at 08:20:30 is 08:20 (DEC-119).
+- **No shift:** a staff member with no shift, or a day before their first shift, gets no automatic row. A row exists only for a day with a punch, an approved leave or a hand mark. A day with punches and no shift is ABSENT, sent for review with the reason "No shift". No day before the joining date has a row (DEC-119).
 
 - A day that needs review cannot be finalised until the office fixes it.
 - Finalised days are used by payroll. Only the principal can change one, with a reason, and never after that month's payroll is final.
