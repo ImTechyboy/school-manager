@@ -213,11 +213,15 @@ internal static partial class StudentsCheck
                 yield return $"{role}: Choose does not open the form a second time, or the preview has no class";
             }
 
+            // Wait for each named part to be built before using it, as the other checks do: the form and the tabs are made on the first idle turn.
+            Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "BackFromForm"));
             ShellCheck.Click(Named<Button>(page, "BackFromForm"));
             Settle(window);
+            Until(() => GalleryCheck.Elements(page).OfType<SegmentedChoice>().Any(one => one.Name == "CertificateTabs"));
             Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
             Until(() => Says(page, "CHR/0001"));
             Settle(window);
+            Until(() => GalleryCheck.Elements(page).OfType<TextBox>().Any(one => one.Name == "FindIssued"));
             Named<TextBox>(page, "FindIssued").Text = "ZZZ";
 
             if (!Says(page, "No certificate matches."))
