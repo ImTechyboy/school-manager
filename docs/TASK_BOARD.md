@@ -10,8 +10,8 @@
 |---|---|---|---|---|
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
 | Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 176 | TASK-051 is passed |
-| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070, and TASK-080 | 20 | 39 | TASK-070 is passed (TASK-080 does not hold up the gate) |
-| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079 | 9 | 18 | TASK-079 is passed |
+| Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 39 | TASK-070 is passed |
+| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 | 10 | 18 | TASK-079 is passed (TASK-080 does not hold up the gate) |
 
 A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed.
 
@@ -110,11 +110,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-049 | About page and problem report | 1 | P2 | TASK-016 | Done |
 | TASK-050 | Installer, update and uninstall | 1 | P0 | TASK-023, TASK-047 | Doing |
 | TASK-051 | Stage 1 check and release | 1 | P0 | TASK-050, TASK-048, TASK-045, TASK-046, TASK-043, TASK-040, TASK-018, TASK-033, TASK-049 | To do |
-| TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | To do |
-| TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | To do |
+| TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | Doing (BUG-279: the only principal can be unlinked) |
+| TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | Done (PR 108) |
 | TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | To do |
 | TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
-| TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | To do |
+| TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | Done (PR 104) |
 | TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | To do |
 | TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | To do |
 | TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do |
@@ -129,7 +129,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
-| TASK-080 | Licence maker window | 2 | P2 | Stage 1 code merged (DEC-110) | To do |
+| TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -1954,6 +1954,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build the three tabs of UI-29 and the Leave tab of UI-37.
 2. Match Machine User IDs to staff.
 3. The three starter shifts say "Check these times" until the school saves them once. Staff cannot be put on a shift that is not confirmed (SCHEMA.md section 11, DEC-30).
+4. Add the Settings choice `staff.leave_by` (DEC-112): who may add and cancel leave. The default is the Principal only. The action checks it, not only the screen. Add examples to TEST-142.
 
 **DO NOT Touch / Out of Scope**
 - **Test connection** appears in Stage 3. No night shifts.
@@ -1979,7 +1980,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Follow the 5 steps of RULE-33 in order.
-2. Run again when punches, leave, holidays or shifts change, but never over a hand mark or a final day.
+2. Run again when punches, leave, holidays, shifts or a Machine User ID match change (DEC-115). Punches never change a hand mark, and nothing changes a final day. As in RULE-33, a holiday, weekly day off or approved leave still comes before a hand mark.
+3. Editing a shift's hours changes only days that are not final yet (DEC-112). A final day never changes with a shift.
+4. One punch only: save ABSENT with the review reason "Missing OUT", keep the IN time, no worked minutes. "Within the double-tap time" includes exactly that many minutes: with 2 minutes, a tap 2 minutes later is skipped and one 3 minutes later is kept (DEC-112).
 
 **DO NOT Touch / Out of Scope**
 - Never change `raw_punches`.
@@ -2006,6 +2009,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-27 with "Needs review" at the top. Add the staff monthly report.
 2. **Finalise day** is off while any row needs review.
+3. Show a Leave entry on UI-27 for anyone allowed to add leave by `staff.leave_by` (DEC-112). When this ticket lands, Settings also offers the choice "all office staff" (DEC-114). A Receptionist cannot open UI-37, so this is how they reach the Leave part.
 
 **DO NOT Touch / Out of Scope**
 - **Get from machine** appears in Stage 3.
@@ -2339,7 +2343,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 ### TASK-080 — Licence maker window
 
-- **Phase / Milestone & Priority:** Stage 2, P2. It can start now, with the other Stage 2 work (DEC-110). It is **not** in the Depends On of TASK-070 and never holds up Stage 1 or Stage 2 (DEC-105).
+- **Phase / Milestone & Priority:** Stage 3, P2 (DEC-111). It is a separate tool and holds up no gate (DEC-105).
 - **Depends On:** Stage 1 code merged (DEC-110)
 - **Objective:** Let the Product Owner make licence keys by double-clicking a small window, without the command line.
 - **Spec References:** DEC-35, DEC-105, RULE-16, TASK-019, ARCHITECTURE.md section 7
@@ -2445,7 +2449,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Build UI-38 and the Salary tab.
 2. Every rate starts at 0 and is typed in by the school.
-3. Before starting, the Senior Developer checks with the Product Owner how the school works out ESI. The starter part is a percentage of Basic, and some schools may need a different base (DEC-30).
+3. A rejoined staff member's join day is the new day, so do not use it to find old salaries or days (DEC-112).
+4. Before starting, the Senior Developer checks with the Product Owner how the school works out ESI. The starter part is a percentage of Basic, and some schools may need a different base (DEC-30).
 
 **DO NOT Touch / Out of Scope**
 - No built-in PF, ESI or tax rates.

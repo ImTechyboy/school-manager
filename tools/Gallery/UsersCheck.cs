@@ -110,7 +110,7 @@ internal static class UsersCheck
 
         var roles = Part<ComboBox>(section, "RoleBox");
 
-        if (string.Join(", ", roles.Items.Cast<object>()) != "Principal, Admin, Accountant, Admission Clerk, Receptionist")
+        if (string.Join(", ", roles.Items.Cast<object>()) != "Principal, Admin, Accountant, Admission Clerk, Receptionist, Teacher")
         {
             yield return $"A principal can give the roles {string.Join(", ", roles.Items.Cast<object>())}";
         }
@@ -409,6 +409,10 @@ internal static class UsersCheck
         public ISettings Settings => throw new NotSupportedException();
 
         public IUsers Users => this;
+
+        SchoolManager.Application.Payroll.IStaff SchoolManager.Application.Common.IUnitOfWork.Staff => throw new NotSupportedException();
+
+        SchoolManager.Application.Attendance.IAttendanceSetup SchoolManager.Application.Common.IUnitOfWork.Attendance => throw new NotSupportedException();
 
         public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
 

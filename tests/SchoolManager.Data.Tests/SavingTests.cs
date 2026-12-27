@@ -349,7 +349,7 @@ public sealed class SavingTests : IDisposable
         using var connection = _database.Factory.Open();
         connection.Execute(
             "INSERT INTO schema_version (version, name, script_sha256, app_version, applied_at) "
-            + "VALUES (2, 'later', 'x', '2', 'now');");
+            + $"VALUES ({MigrationRunner.Embedded().Count + 1}, 'later', 'x', '2', 'now');");
 
         var result = DatabaseGuard.Run(() =>
         {

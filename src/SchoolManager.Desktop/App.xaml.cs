@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Threading;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
@@ -20,6 +21,7 @@ using SchoolManager.Desktop.Screens.UI03_Setup;
 using SchoolManager.Desktop.Screens.UI04_Forgot;
 using SchoolManager.Desktop.Screens.UI05_HomeAccountant;
 using SchoolManager.Desktop.Screens.UI06_HomePrincipal;
+using SchoolManager.Desktop.Screens.UI07_HomeTeacher;
 using SchoolManager.Desktop.Screens.UI08_HomeOffice;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Desktop.Screens.UI14_CollectFee;
@@ -27,6 +29,7 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
+using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
@@ -95,7 +98,7 @@ public partial class App : System.Windows.Application
             Path.Combine(root, "data", "school.db"), Path.Combine(root, "keys"), Path.Combine(root, "backups"));
         var clock = new SystemClock();
         var protector = new DpapiProtector();
-        _data = new PcData(files, protector, Version(), clock);
+        _data = new PcData(files, protector, Version(), clock) { Waiting = ShowBackupWait };
         _practice = new PracticeSchool(files, protector, Version(), clock);
         var check = new StartupCheck(_data, clock);
 
@@ -123,7 +126,7 @@ public partial class App : System.Windows.Application
 
             // A new one, because the old one may hold the wrong key.
             _data.Dispose();
-            _data = new PcData(files, protector, Version(), clock);
+            _data = new PcData(files, protector, Version(), clock) { Waiting = ShowBackupWait };
             check = new StartupCheck(_data, clock);
             report = check.Run(() => false);
         }
@@ -293,7 +296,7 @@ public partial class App : System.Windows.Application
     // While no window is open. If the practice school cannot be made, the app says why and starts again.
     private async Task<bool> GetPracticeReadyAsync(Func<Task<Result>> get)
     {
-        var wait = WaitWindow(PracticeMode.GettingReady);
+        var wait = MessageWindow(PracticeMode.GettingReady);
         wait.Show();
         var ready = await get();
         wait.Close();
@@ -428,7 +431,7 @@ public partial class App : System.Windows.Application
         });
     }
 
-    // UI-05, UI-06 and UI-08. The other roles have their own Home from Stage 2.
+    // UI-05 to UI-08.
     private FrameworkElement? HomeScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
         var receipts = new ReceiptRepository(database, clock);
@@ -447,6 +450,8 @@ public partial class App : System.Windows.Application
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
             Role.Receptionist => new OfficeHomeView(user.Name, clock, null),
+            Role.Teacher => new TeacherHomeView(
+                user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user)),
             _ => null,
         };
 
@@ -489,7 +494,7 @@ public partial class App : System.Windows.Application
             HomeAsk.Backup => PageId.Backup,
             HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
-            HomeAsk.NewAdmission or HomeAsk.ImportStudents => PageId.Students,
+            HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
             _ => PageId.Fees,
         });
         _homeAsked = null;
@@ -732,6 +737,23 @@ public partial class App : System.Windows.Application
         return entry;
     }
 
+    // The backup before an update is made on this thread, so a window says so first (DEC-109).
+    private WaitWindow? _backupWait;
+
+    private void ShowBackupWait(bool on)
+    {
+        if (on && _backupWait is null)
+        {
+            _backupWait = new WaitWindow(PcData.MakingBackup);
+            _backupWait.ShowNow();
+        }
+        else if (!on && _backupWait is not null)
+        {
+            _backupWait.Close();
+            _backupWait = null;
+        }
+    }
+
     private bool PrintCode(string school, string username, string code) => Printed(() => ResetSheet.Print(school, username, code));
 
     private bool Printed(Func<bool> print)
@@ -775,9 +797,9 @@ public partial class App : System.Windows.Application
         Shutdown();
     }
 
-    private static Window BackupWaitWindow() => WaitWindow("Making today's backup. Please wait.");
+    private static Window BackupWaitWindow() => MessageWindow("Making today's backup. Please wait.");
 
-    private static Window WaitWindow(string words)
+    private static Window MessageWindow(string words)
     {
         var text = new System.Windows.Controls.TextBlock
         {
@@ -837,6 +859,8 @@ public partial class App : System.Windows.Application
             PageId.DailyBook => DailyBookScreen(database, user, clock),
             PageId.Reports => ReportsScreen(database, user, clock),
             PageId.Settings => SettingsScreen(database, user, clock),
+            PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
+                new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
             _ => null,
         };
     }
@@ -1022,7 +1046,10 @@ public partial class App : System.Windows.Application
             new FeePercents(clock),
             clock,
             new SetupStore(database, clock),
-            new HistoryRepository(database));
+            new HistoryRepository(database))
+        {
+            Teachers = new TeacherStore(database, clock),
+        };
     }
 
     private bool AnotherCopyRunning(SingleInstance instance)

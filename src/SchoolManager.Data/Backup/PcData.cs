@@ -25,10 +25,23 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     private const string NotUpdated =
         "Your data could not be updated for this version. Nothing in it was changed. Please get help before you go on.";
 
+    /// <summary>What the window says while the backup before an update is made (DEC-109).</summary>
+    public const string MakingBackup = "Please wait. Making a backup before the update.";
+
+    private const string NotBackedUp =
+        "A backup could not be made before the update, so nothing was changed. "
+        + "Free some space on this PC, then start the program again. If this keeps happening, ask for help.";
+
     private const string FolderRefused = "Backups cannot be saved in this folder. Choose another one.";
 
     /// <summary>The upgrade scripts this app knows. Tests add one.</summary>
     public IReadOnlyList<Migration> Migrations { get; init; } = MigrationRunner.Embedded();
+
+    /// <summary>
+    /// Called with true when the backup before an update begins and with false when it is over, so that the window
+    /// can say <see cref="MakingBackup"/> and the program does not look frozen.
+    /// </summary>
+    public Action<bool>? Waiting { get; init; }
 
     /// <summary>Called with the copy made before an upgrade (DEC-77). Tests look at it.</summary>
     public Action<string>? DataCopied { get; init; }
@@ -346,29 +359,70 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
     public Result Upgrade()
     {
         var copied = false;
+        var backupFailed = false;
+        int? backupWhy = null;
 
         try
         {
             using (var connection = Opened(_database).Open())
             {
+                // A program with a higher version than the one that last used the data is an update, and an update
+                // always makes its backup first, even when the data layout stays as it is (DEC-109).
+                var number = DataVersion.Of(appVersion);
+                var isUpdate = number is { } running && DataVersion.Read(connection) < running;
+                var backedUp = false;
+
+                void BackUp(SqliteConnection source)
+                {
+                    Waiting?.Invoke(true);
+
+                    try
+                    {
+                        // Before step 5 of setup there is no backup password, so no backup can be made (DEC-77).
+                        if (MayStartAgain() is { IsSuccess: true, Value: true })
+                        {
+                            CopyData(source);
+                            copied = true;
+                            return;
+                        }
+
+                        var writer = new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock);
+
+                        // An update that failed before, with nothing saved since, has its backup already (DEC-80).
+                        if (!writer.HasBackupBeforeUpdate(source, files.BackupFolder))
+                        {
+                            writer.BeforeUpdate(files.BackupFolder)(source);
+                        }
+                    }
+                    catch (Exception error) when (BackupWriter.Explain(error) is not null)
+                    {
+                        backupFailed = true;
+                        backupWhy = WhyNotBackedUp(error);
+                        throw;
+                    }
+                    finally
+                    {
+                        Waiting?.Invoke(false);
+                    }
+                }
+
                 new MigrationRunner(Migrations, appVersion).Upgrade(connection, source =>
                 {
-                    // Before step 5 of setup there is no backup password, so no backup can be made (DEC-77).
-                    if (MayStartAgain() is { IsSuccess: true, Value: true })
-                    {
-                        CopyData(source);
-                        copied = true;
-                        return;
-                    }
-
-                    var writer = new BackupWriter(new KeyStore(files.KeysFolder, protector), Opened(_key), appVersion, clock);
-
-                    // An upgrade that failed before, with nothing saved since, has its backup already (DEC-80).
-                    if (!writer.HasBackupBeforeUpdate(source, files.BackupFolder))
-                    {
-                        writer.BeforeUpdate(files.BackupFolder)(source);
-                    }
+                    BackUp(source);
+                    backedUp = true;
                 });
+
+                // The layout was already right, so the runner made no backup. Nothing has been changed yet. Before
+                // step 5 of setup the locked copy of DEC-77 is made instead, as for a layout change.
+                if (isUpdate && !backedUp)
+                {
+                    BackUp(connection);
+                }
+
+                if (isUpdate)
+                {
+                    DataVersion.Write(connection, number!.Value);
+                }
             }
 
             RemoveCopy();
@@ -376,7 +430,7 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
         }
         catch (Exception error) when (BackupWriter.Explain(error) is { } plain)
         {
-            return NotUpgraded(plain, copied);
+            return NotUpgraded(backupFailed ? new AppError(AppErrorKind.Outside, NotBackedUp, backupWhy ?? plain.Code) : plain, copied);
         }
         catch (Exception error) when (error is SqliteException or InvalidOperationException)
         {
@@ -385,6 +439,16 @@ public sealed class PcData(SchoolFiles files, IKeyProtector protector, string ap
                 new AppError(AppErrorKind.Outside, NotUpdated, (error as SqliteException)?.SqliteErrorCode), copied);
         }
     }
+
+    // For the log only, which never holds words of an error (BUG-238): the kind of problem as a number. A backup
+    // problem is 1000 and up, a key problem 2000 and up, and a disk fault 1000 (could not save).
+    private static int? WhyNotBackedUp(Exception error) => error switch
+    {
+        BackupException backup => 1000 + (int)backup.Problem,
+        KeyException key => 2000 + (int)key.Problem,
+        IOException or UnauthorizedAccessException => 1000 + (int)BackupProblem.CouldNotSave,
+        _ => null,
+    };
 
     // The copy stays locked with the same key. First everything saved goes into the one file that is copied.
     private void CopyData(SqliteConnection source)

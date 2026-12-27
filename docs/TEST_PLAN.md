@@ -334,7 +334,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 
 | Test | Ticket | Kind | What to do | Expected result |
 |---|---|---|---|---|
-| TEST-135 | TASK-052 | Auto | Ask for a staff profile as each role | Bank details only for allowed roles |
+| TEST-135 | TASK-052 | Auto | Ask for a staff profile as each role. Also: the only principal who has not left cannot be marked left, switched off or unlinked, and a principal who has left but has a login does not count. An Admin can change the details of a staff member whose login is a principal's. The Principal can still correct the bank numbers of a staff member who has left | Bank details only for allowed roles, and the examples behave as written |
 | TEST-136 | TASK-053 | Data | Ask for another class's students as a teacher, through every query | Nothing is returned |
 | TEST-137 | TASK-053 | Data | Search all data sent to a teacher for fee and salary fields | None are found |
 | TEST-138 | TASK-054 | Data | Edit day 0, 7 and 8 as teacher, then day 8 as principal | Yes, yes, no, yes with a reason |

@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Repositories;
 
@@ -35,6 +37,8 @@ public sealed class UnitOfWork : IUnitOfWork
         Numbers = new NumberSeries(this);
         Settings = new SettingsRepository(this, clock);
         Users = new UserRepository(this, clock);
+        Staff = new StaffRepository(this);
+        Attendance = new AttendanceSetupRepository(this);
     }
 
     public SqliteConnection Connection { get; }
@@ -48,6 +52,10 @@ public sealed class UnitOfWork : IUnitOfWork
     public ISettings Settings { get; }
 
     public IUsers Users { get; }
+
+    public IStaff Staff { get; }
+
+    public IAttendanceSetup Attendance { get; }
 
     public void Commit()
     {

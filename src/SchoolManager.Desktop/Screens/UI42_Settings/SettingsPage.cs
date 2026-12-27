@@ -3,8 +3,10 @@ using System.Windows.Controls;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI29_Machines;
 using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 using SchoolManager.Desktop.Screens.UI43_Users;
 using SchoolManager.Desktop.Screens.UI44_History;
@@ -29,6 +31,9 @@ public sealed record SettingsParts(
 {
     /// <summary>What licence keys are checked with. Tests pass in their own.</summary>
     public string PublicKey { get; init; } = LicenceKey.AppPublicKey;
+
+    /// <summary>Class teachers and subject teachers under Classes. Null leaves them out.</summary>
+    public IClassTeacherStore? Teachers { get; init; }
 }
 
 /// <summary>
@@ -61,13 +66,19 @@ public sealed class SettingsPage : UserControl, IPageFooter
         }
 
         Section("School", all, () => new SchoolSection(parts.School, user, parts.PublicKey));
-        Section("Classes", all, () => new ClassesSection(new ClassesViewModel(parts.Classes, user)));
+        Section("Classes", all, () => new ClassesSection(
+            new ClassesViewModel(parts.Classes, user),
+            parts.Teachers is { } teachers ? new TeachersPanel(teachers, user) : null));
         Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
         Section("Calendar and holidays", marked, () => new CalendarSection(parts.Work, parts.Holidays, user));
         Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, parts.Percents, user));
         Section("Security", all, () => new SecuritySection(parts.Work, user));
         Section("Printing", marked, () => new PrintingSection(parts.Work, parts.Pc, parts.Printer, user));
         Section("Licence", all, () => new LicenceSection(parts.Licence, user, parts.PublicKey));
+        Section(
+            "Staff attendance",
+            RolePermissions.For(user.Role, ReadMachinesAction.Permission) != Grant.No,
+            () => new MachinesSection(parts.Work, parts.Clock, user));
         Section(
             "History",
             RolePermissions.For(user.Role, ReadHistoryAction.Permission) != Grant.No,
