@@ -410,6 +410,8 @@ internal static class UsersCheck
 
         public IUsers Users => this;
 
+        SchoolManager.Application.Payroll.IStaff SchoolManager.Application.Common.IUnitOfWork.Staff => throw new NotSupportedException();
+
         public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
 
         public DateOnly Today => DateOnly.FromDateTime(DateTime.Now);

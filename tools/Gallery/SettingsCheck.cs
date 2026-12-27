@@ -27,6 +27,7 @@ internal static class SettingsCheck
         problems.AddRange(SectionsCheck.Run(themes));
         problems.AddRange(Users(themes, folder));
         problems.AddRange(UsersCheck.Run(themes, folder));
+        problems.AddRange(StaffCheck.Run(themes, folder));
         problems.AddRange(FeeSetupCheck.Run(themes, folder));
         problems.AddRange(AutoFillCheck.Run(themes, folder));
         problems.AddRange(StudentsCheck.Run(themes, folder));
