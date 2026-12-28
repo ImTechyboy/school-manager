@@ -203,6 +203,10 @@ public static class HistoryText
         ["username"] = "Username",
         ["active"] = "Can log in",
         ["voucherNo"] = "Voucher number",
+        ["month"] = "Month",
+        ["people"] = "Staff in the run",
+        ["netPaise"] = "Net pay",
+        ["payslipNo"] = "Payslip number",
         ["year"] = "School year",
     };
 
@@ -215,7 +219,7 @@ public static class HistoryText
         ["mode"] = new() { ["CASH"] = "Cash", ["UPI"] = "UPI", ["CHEQUE"] = "Cheque", ["CARD"] = "Card", ["BANK"] = "Bank" },
         ["paidBackBy"] = new() { ["CASH"] = "Cash", ["UPI"] = "UPI", ["BANK"] = "Bank" },
         ["effect"] = new() { ["FEE_CANCELLED"] = "fee cancelled", ["DUE_AGAIN"] = "due again" },
-        ["status"] = new() { ["ACTIVE"] = "Active", ["VALID"] = "Valid", ["CANCELLED"] = "Cancelled", ["BOUNCED"] = "Bounced" },
+        ["status"] = new() { ["ACTIVE"] = "Active", ["VALID"] = "Valid", ["CANCELLED"] = "Cancelled", ["BOUNCED"] = "Bounced", ["DRAFT"] = "Not final", ["FINAL"] = "Final" },
         ["chequeStatus"] = new() { ["PENDING"] = "Pending", ["CLEARED"] = "Cleared", ["BOUNCED"] = "Bounced" },
         ["source"] = new() { ["PREVIOUS_DUES"] = "Previous dues", ["LATE_FINE"] = "Late fine", ["BOUNCE"] = "Bounced cheque" },
         ["frequency"] = new() { ["MONTHLY"] = "Every month", ["TERM"] = "Every term", ["ONCE"] = "Once a year" },
@@ -228,6 +232,7 @@ public static class HistoryText
         {
             ["TC"] = "Transfer Certificate", ["BONAFIDE"] = "Bonafide certificate", ["CHARACTER"] = "Character certificate", ["FINE_REMOVED"] = "Fine removed", ["TO_BANK"] = "Cash to the bank", ["ADDED"] = "Cash added", ["TAKEN_BY_OWNER"] = "Cash taken by the owner", ["STUDENTS"] = "Students", ["PHOTO"] = "Photo", ["DOCUMENT"] = "Document",
             ["DAILY"] = "Daily", ["MONTHLY"] = "Monthly", ["MANUAL"] = "Made by hand", ["USB"] = "USB copy",
+            ["EARNING"] = "Earning", ["DEDUCTION"] = "Deduction",
             ["PRE_UPDATE"] = "Before an update", ["PRE_RESTORE"] = "Before a restore", ["RESTORE"] = "Restore",
         },
         ["step"] = new()
@@ -325,6 +330,12 @@ public static class HistoryText
         ("certificate", "CANCEL") => "Certificate cancelled",
         ("expense", "ADD") => "Expense saved",
         ("expense", "CANCEL") => "Expense cancelled",
+        ("expense_category", "ADD") => "Expense category added",
+        ("payroll_run", "PREPARE") => "Salary run prepared",
+        ("payroll_run", "FINALISE") => "Salary run made final",
+        ("payslip", "PAY") => "Salary marked as paid",
+        ("payslip_line", "ADD") => "Line added to a payslip",
+        ("payslip_line", "REMOVE") => "Line removed from a payslip",
         ("cash_movement", "ADD") => "Cash moved in the box or to the bank",
         ("cash_movement", "CANCEL") => "Cash movement cancelled",
         ("cash_day", "CLOSE") => "Cash counted and the day closed",
