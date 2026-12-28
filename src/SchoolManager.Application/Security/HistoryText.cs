@@ -41,6 +41,7 @@ public static class HistoryText
         ["calculation"] = "How it is worked out",
         ["reducesWithAbsence"] = "Reduces with absence",
         ["earningsPaise"] = "Earnings",
+        ["parts"] = "Amounts",
         ["deductionsPaise"] = "Deductions",
         ["day"] = "Day",
         ["days"] = "Days worked out",

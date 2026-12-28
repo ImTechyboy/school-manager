@@ -118,6 +118,46 @@ public sealed class SalaryTests : IDisposable
         Assert.Equal(1, Rows("SELECT count(*) FROM audit_log WHERE entity = 'staff_salary' AND json_extract(new_json, '$.earningsPaise') = 2500000;"));
     }
 
+    // BUG-588
+    [Fact]
+    public async Task A_person_who_joins_in_the_middle_of_a_month_has_a_salary_for_that_month()
+    {
+        var staff = await Staff();
+        var basic = Part("Basic").Id;
+        var principal = Who("principal");
+        Assert.True((await Save.RunAsync(principal, staff, new DateOnly(2027, 4, 16), [new(basic, 1_000_000, null)])).IsSuccess);
+        Assert.True((await Save.RunAsync(principal, staff, new DateOnly(2027, 4, 24), [new(basic, 1_200_000, null)])).IsSuccess);
+        Assert.True((await Save.RunAsync(principal, staff, new DateOnly(2027, 6, 10), [new(basic, 1_500_000, null)])).IsSuccess);
+        var all = Salaries(staff);
+
+        long BasicOf(StaffSalary? salary) => salary!.Lines.Single(line => line.PartId == basic).AmountPaise!.Value;
+
+        // The first salary that starts in the month counts for it; the later change counts from May.
+        Assert.Equal(1_000_000, BasicOf(SalaryRules.ForMonth(all, 2027, 4)));
+        Assert.Equal(1_200_000, BasicOf(SalaryRules.ForMonth(all, 2027, 5)));
+
+        // A person with an earlier salary does not take one that starts later in the month.
+        Assert.Equal(1_200_000, BasicOf(SalaryRules.ForMonth(all, 2027, 6)));
+        Assert.Null(SalaryRules.ForMonth(all, 2027, 3));
+    }
+
+    // BUG-590
+    [Fact]
+    public async Task Saving_a_salary_again_keeps_what_it_was_before_in_the_history()
+    {
+        var staff = await Staff();
+        var basic = Part("Basic").Id;
+        var hra = Part("HRA").Id;
+        var principal = Who("principal");
+        var day = new DateOnly(2027, 4, 1);
+        Assert.True((await Save.RunAsync(principal, staff, day, [new(basic, 1_000_000, null), new(hra, 200_000, null)])).IsSuccess);
+        Assert.True((await Save.RunAsync(principal, staff, day, [new(basic, 1_000_000, null), new(hra, 150_000, null)])).IsSuccess);
+
+        Assert.Equal(1, Rows("SELECT count(*) FROM audit_log WHERE entity = 'staff_salary' AND action = 'EDIT' AND json_extract(old_json, '$.earningsPaise') = 1200000 AND json_extract(new_json, '$.earningsPaise') = 1150000;"));
+        Assert.Equal(1, Rows("SELECT count(*) FROM audit_log WHERE entity = 'staff_salary' AND action = 'EDIT' AND json_extract(old_json, '$.parts') LIKE '%HRA%2,000%' AND json_extract(new_json, '$.parts') LIKE '%HRA%1,500%';"));
+        Assert.Equal(0, Rows("SELECT count(*) FROM audit_log WHERE entity = 'staff_salary' AND action = 'ADD' AND old_json IS NOT NULL;"));
+    }
+
     [Fact]
     public async Task A_change_starts_on_its_day_and_two_changes_in_one_month_never_mix()
     {

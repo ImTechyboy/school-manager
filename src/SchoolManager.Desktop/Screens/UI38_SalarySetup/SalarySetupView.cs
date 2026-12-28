@@ -12,7 +12,7 @@ namespace SchoolManager.Desktop.Screens.UI38_SalarySetup;
 /// absence. The principal changes them and the accountant views them. The app has no PF, ESI or tax rates of its own: every rate is typed
 /// for each person on the Salary tab and starts at 0 (DEC-30). It is a part of the Staff and Payroll page.
 /// </summary>
-public sealed class SalarySetupView : UserControl
+public sealed class SalarySetupView : UserControl, IUnsavedWork
 {
     private const string Earning = "Earning (adds to the pay)";
     private const string Deduction = "Deduction (taken from the pay)";
@@ -38,6 +38,8 @@ public sealed class SalarySetupView : UserControl
     private readonly Button _switch = new() { Content = "Switch off" };
     private IReadOnlyList<SalaryPart> _parts = [];
     private bool _busy;
+    private bool _choosing;
+    private SalaryPart? _shown;
 
     public SalarySetupView(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
     {
@@ -114,6 +116,15 @@ public sealed class SalarySetupView : UserControl
 
     public bool IsEditable => _form.Visibility == Visibility.Visible;
 
+    /// <summary>Asks "Leave without saving?" and gives true for Leave. Replaced only by checks.</summary>
+    public Func<Window?, bool> AskToLeave { get; set; } = ConfirmBox.LeaveWithoutSaving;
+
+    /// <summary>True when the form holds a part that is typed or changed and not saved (BUG-594).</summary>
+    public bool HasUnsavedWork => IsEditable && !_busy && (_shown is { } part
+        ? _name.Text != part.Name || (_kind.SelectedIndex == 1) != (part.Kind == SalaryKind.Deduction)
+            || (_how.SelectedIndex == 1) != part.PercentOfBasic || (_reduces.IsChecked == true) != part.ReducesWithAbsence
+        : _name.Text.Length > 0 || _reduces.IsChecked == true);
+
     private SalaryPart? Selected => (_table.SelectedItem as PartLine)?.Part;
 
     public async Task LoadAsync()
@@ -130,20 +141,40 @@ public sealed class SalarySetupView : UserControl
 
         var keep = Selected?.Id;
         _parts = read.Value.Parts;
+        _choosing = true;
         _rows.Replace(_parts.Select(part => new PartLine(part)));
+        _choosing = false;
         _form.Visibility = read.Value.MayChange ? Visibility.Visible : Visibility.Collapsed;
 
         if (keep is { } id && _rows.All.OfType<PartLine>().FirstOrDefault(line => line.Part.Id == id) is { } again)
         {
+            _choosing = true;
             _table.SelectedItem = again;
+            _choosing = false;
         }
 
-        Chosen();
+        Chosen(reloaded: true);
     }
 
-    private void Chosen()
+    private void Chosen(bool reloaded = false)
     {
+        if (_choosing)
+        {
+            return;
+        }
+
         var part = Selected;
+
+        // What is typed is not thrown away without a question. If the answer is to keep it, the old choice stays.
+        if (!reloaded && HasUnsavedWork && !AskToLeave(Window.GetWindow(this)))
+        {
+            _choosing = true;
+            _table.SelectedItem = _shown is null ? null : _rows.All.OfType<PartLine>().FirstOrDefault(line => line.Part.Id == _shown.Id);
+            _choosing = false;
+            return;
+        }
+
+        _shown = part;
         _save.IsEnabled = _switch.IsEnabled = part is not null;
         _switch.Content = part is { Active: false } ? "Switch on" : "Switch off";
         _switch.IsEnabled = part is not null && !part.IsBasic;
@@ -242,9 +273,9 @@ public sealed class SalarySetupView : UserControl
 
     private sealed record PartLine(SalaryPart Part)
     {
-        public string Name => Part.IsBasic ? Part.Name + " (Basic)" : Part.Name;
+        public string Name => Part.Name;
 
-        public string KindText => Part.Kind == SalaryKind.Earning ? "Earning" : "Deduction";
+        public string KindText => (Part.Kind == SalaryKind.Earning ? "Earning" : "Deduction") + (Part.IsBasic ? ", the Basic" : string.Empty);
 
         public string Calculation => Part.PercentOfBasic ? "A share of Basic" : "A fixed amount";
 
