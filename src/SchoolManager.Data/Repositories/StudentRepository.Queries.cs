@@ -205,6 +205,7 @@ public sealed partial class StudentRepository : IStudentQueries
                 Documents = scope.Files ? DocumentsOf(unit, studentId) : null,
                 Money = scope.Money ? MoneyOf(unit, studentId) : null,
                 History = scope.History ? HistoryOf(unit, studentId, scope.Money) : null,
+                Results = scope.Results ? ResultsOf(unit, studentId) : null,
             });
         });
     }

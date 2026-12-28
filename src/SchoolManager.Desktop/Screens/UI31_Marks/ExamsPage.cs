@@ -5,12 +5,13 @@ using SchoolManager.Application.Exams;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI30_ExamSetup;
+using SchoolManager.Desktop.Screens.UI32_Results;
 
 namespace SchoolManager.Desktop.Screens.UI31_Marks;
 
 /// <summary>
 /// The Exams page: "Enter marks" (UI-31) for everyone who may, and "Exam setup" (UI-30) for the principal and an admin. A
-/// teacher sees only the marks. Results and moving up come here later (TASK-063, TASK-064). A tab is not left with typed work
+/// teacher sees only the marks. "Results" (UI-32) is for the principal and an admin. A tab is not left with typed work
 /// without a question.
 /// </summary>
 public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
@@ -20,7 +21,7 @@ public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
     private readonly List<UserControl> _tabs = [];
     private int _shown = -1;
 
-    public ExamsPage(IMarksStore marks, IExamStore exams, IClock clock, CurrentUser user)
+    public ExamsPage(IMarksStore marks, IExamStore exams, IClock clock, CurrentUser user, IResultsStore? results = null, long? wantedSection = null)
     {
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(exams);
@@ -30,7 +31,7 @@ public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
 
         if (RolePermissions.For(user.Role, ReadMarkChoicesAction.Permission) != Grant.No)
         {
-            Marks = new MarksPage(marks, clock, user);
+            Marks = new MarksPage(marks, clock, user) { WantedSection = wantedSection };
             _tabs.Add(Marks);
             names.Add("Marks");
         }
@@ -40,6 +41,14 @@ public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
             Setup = new ExamSetupPage(exams, user);
             _tabs.Add(Setup);
             names.Add("Exam setup");
+        }
+
+        if (results is not null && RolePermissions.For(user.Role, ReadResultsAction.Permission) != Grant.No)
+        {
+            Results = new ResultsPage(results, user);
+            _tabs.Add(Results);
+            names.Add("Results");
+            Results.MainButtonChanged += (_, _) => MainButtonChanged?.Invoke(this, EventArgs.Empty);
         }
 
         foreach (var name in names)
@@ -78,9 +87,11 @@ public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
 
     public SegmentedChoice Tabs => _choice;
 
-    public Button? MainButton => null;
+    public ResultsPage? Results { get; }
 
-    public string Status => _body.Content == Marks && Marks is not null ? Marks.Status : string.Empty;
+    public Button? MainButton => _body.Content == Results && Results is not null ? Results.MainButton : null;
+
+    public string Status => _body.Content == Marks && Marks is not null ? Marks.Status : _body.Content == Results && Results is not null ? Results.Status : string.Empty;
 
     /// <summary>Asks "Leave without saving?" before a tab is left with typed work. False if the user stays. Set by the checks.</summary>
     public Func<bool>? AskToLeave { get; set; }

@@ -29,6 +29,7 @@ internal static class MarksCheck
         problems.AddRange(Teacher(themes));
         problems.AddRange(Others(themes));
         problems.AddRange(LongClass(themes));
+        problems.AddRange(WantedClass(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -311,6 +312,35 @@ internal static class MarksCheck
         if (page.Problem.Length > 0)
         {
             yield return $"Others: the old message \"{page.Problem}\" stays after Try again";
+        }
+
+        window.Close();
+    }
+
+    // A class card of the teacher's Home opens its marks. A class with no exam says so instead of showing another class (BUG-449).
+    private static IEnumerable<string> WantedClass(ThemeService themes)
+    {
+        var teacher = new CurrentUser(81, "Test user", Role.Teacher);
+        var page = new MarksPage(new Store(), new Morning(), teacher) { WantedSection = 99 };
+        var window = ShellCheck.Open(themes, Role.Teacher, 1366, 720, false, at => at == PageId.Home ? page : null);
+        SettingsCheck.Until(() => page.IsReady);
+        Settle(window);
+
+        if (page.Problem != MarksPage.NoExamForClass)
+        {
+            yield return $"WantedClass: a class with no exam says \"{page.Problem}\" instead of \"{MarksPage.NoExamForClass}\"";
+        }
+
+        window.Close();
+
+        var found = new MarksPage(new Store(), new Morning(), teacher) { WantedSection = 41 };
+        window = ShellCheck.Open(themes, Role.Teacher, 1366, 720, false, at => at == PageId.Home ? found : null);
+        SettingsCheck.Until(() => found.IsReady);
+        Settle(window);
+
+        if (found.Problem.Length > 0)
+        {
+            yield return $"WantedClass: a class with an exam says \"{found.Problem}\"";
         }
 
         window.Close();

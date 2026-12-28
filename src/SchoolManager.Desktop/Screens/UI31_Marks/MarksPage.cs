@@ -18,6 +18,8 @@ namespace SchoolManager.Desktop.Screens.UI31_Marks;
 /// </summary>
 public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
 {
+    public const string NoExamForClass = "No exam is set up for this class yet. Another class is shown.";
+
     public const string NoChoices = "No exam is set up for you yet. Ask the principal.";
     public const string NoStudents = "There are no students to enter here.";
     public const string BadNumber = "Type the marks as a number such as 80 or 79.25.";
@@ -119,6 +121,9 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
 
     private sealed record What(Kind Kind, long Id, int MaxX100);
 
+    /// <summary>The class to show first, when a class card of the teacher's Home asked for it.</summary>
+    public long? WantedSection { get; init; }
+
     public async Task LoadAsync(bool focusFirst = false)
     {
         var read = await new ReadMarkChoicesAction(_store).RunAsync(_user);
@@ -141,17 +146,26 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         _filling = true;
         var oldExam = (_exam.SelectedItem as Pick<MarkExam>)?.Value.ExamId;
         _exam.ItemsSource = _choices.Exams.Select(one => new Pick<MarkExam>(one, one.Name)).ToList();
-        _exam.SelectedItem = _exam.Items.Cast<Pick<MarkExam>>().FirstOrDefault(one => one.Value.ExamId == oldExam) ?? _exam.Items.Cast<Pick<MarkExam>>().First();
-        FillSections();
+        var exams = _exam.Items.Cast<Pick<MarkExam>>().ToList();
+        _exam.SelectedItem = exams.FirstOrDefault(one => one.Value.ExamId == oldExam)
+            ?? exams.FirstOrDefault(one => WantedSection is { } wanted && one.Value.Sections.Any(section => section.SectionId == wanted))
+            ?? exams.First();
+        FillSections(oldExam is null ? WantedSection : null);
         _shownExam = _exam.SelectedItem;
         _filling = false;
         await ShowAsync(focusFirst: true);
+
+        // The class on the card has no exam yet: say so, and do not leave the teacher in another class unawares (BUG-449).
+        if (oldExam is null && WantedSection is { } wanted && !exams.Any(one => one.Value.Sections.Any(section => section.SectionId == wanted)))
+        {
+            Say(NoExamForClass);
+        }
     }
 
-    private void FillSections()
+    private void FillSections(long? wanted = null)
     {
         var exam = ((Pick<MarkExam>)_exam.SelectedItem).Value;
-        var keep = (_section.SelectedItem as Pick<MarkSection>)?.Value.SectionId;
+        var keep = wanted ?? (_section.SelectedItem as Pick<MarkSection>)?.Value.SectionId;
         _section.ItemsSource = exam.Sections.Select(one => new Pick<MarkSection>(one, one.Name)).ToList();
         _section.SelectedItem = _section.Items.Cast<Pick<MarkSection>>().FirstOrDefault(one => one.Value.SectionId == keep) ?? _section.Items.Cast<Pick<MarkSection>>().First();
         FillWhat();

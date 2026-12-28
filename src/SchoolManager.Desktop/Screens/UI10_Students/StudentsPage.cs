@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using SchoolManager.Application.Certificates;
+using SchoolManager.Application.IdCards;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
@@ -49,6 +50,13 @@ public sealed record StudentParts(
     public ICertificateFit? CertificateFit { get; init; }
 
     public bool HasLook => CertificateLook is not null && CertificatePictures is not null && CertificatePaper is not null && Pc is not null;
+
+    /// <summary>ID cards (UI-35, TASK-068). The tab is not shown without both and a printer setting.</summary>
+    public IIdCardStore? IdCards { get; init; }
+
+    public IIdCardPaper? IdCardPaper { get; init; }
+
+    public bool HasIdCards => IdCards is not null && IdCardPaper is not null && Pc is not null;
 
     public bool HasCertificates => Certificates is not null && CertificatePaper is not null && Pc is not null;
 }
