@@ -7,7 +7,9 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
+using SchoolManager.Application.Transport;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI10_Students;
 using SchoolManager.Domain.Amounts;
@@ -141,6 +143,25 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
         }
     }
 
+    private async Task<IReadOnlyList<(long Id, string Text)>?> BusStopsAsync()
+    {
+        if (_parts.Transport is not { } transport || RolePermissions.For(_user.Role, TransportRules.Change) == Grant.No)
+        {
+            return null;
+        }
+
+        var routes = await new ReadRoutesAction(transport).RunAsync(_user);
+        var choices = new List<(long, string)>();
+
+        foreach (var route in routes.IsSuccess ? routes.Value.Where(one => one.Active) : [])
+        {
+            var stops = await new ReadStopsAction(transport).RunAsync(_user, route.Id);
+            choices.AddRange((stops.IsSuccess ? stops.Value : []).Where(stop => stop.Active).Select(stop => (stop.Id, $"{route.Name}, {stop.Name}")));
+        }
+
+        return choices;
+    }
+
     private async Task StartAsync()
     {
         _save.IsEnabled = false;
@@ -176,7 +197,9 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
             houses = read.Value;
         }
 
-        var form = new AdmissionForm(_parts, _user, sections.Value, houses) { ChooseFile = kinds => ChooseFile(kinds) };
+        // The bus stops, for whoever may give them: the principal and an admin (TASK-072).
+        var stops = await BusStopsAsync();
+        var form = new AdmissionForm(_parts, _user, sections.Value, houses, stops) { ChooseFile = kinds => ChooseFile(kinds) };
         form.Changed += (_, _) =>
         {
             _typing.Stop();

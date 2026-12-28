@@ -25,6 +25,7 @@ internal static class TransportCheck
         }
 
         problems.AddRange(Changes(themes));
+        problems.AddRange(StudentsFlow(themes));
         problems.AddRange(ViewOnly(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -142,13 +143,58 @@ internal static class TransportCheck
                 yield return $"{role}: the routes are not shown";
             }
 
+            Named<SegmentedChoice>(page, "TransportTabs").SelectedItem = "Students";
+            Settle(window);
+            SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("2 of 40 seats", StringComparison.Ordinal)));
+
+            if (GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name is "GiveBusStop" or "StopTheBus" or "FindBusStudent"))
+            {
+                yield return $"{role}: the Students tab offers to give a stop";
+            }
+
             window.Close();
         }
     }
 
+    // The Students tab: seats, the students of a stop, a stop given with the warning when the vehicle is full, the old bus fee.
+    private static IEnumerable<string> StudentsFlow(ThemeService themes)
+    {
+        var store = new Store();
+        var (window, page, _) = Open(themes, store, Role.Principal, false);
+        Named<SegmentedChoice>(page, "TransportTabs").SelectedItem = "Students";
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("2 of 40 seats", StringComparison.Ordinal)));
+        Settle(window);
+        var words = SettingsCheck.Words(page);
+
+        if (!words.Any(one => one.StartsWith("Asha Rao  ·  1001", StringComparison.Ordinal)) || !words.Contains("Charged twice?"))
+        {
+            yield return "Transport students: a student of the stop, or the students who pay an old bus fee, are not shown";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"Transport students: {problem}";
+        }
+
+        Named<TextBox>(page, "BusAdmissionNo").Text = "1001";
+        ShellCheck.Click(Named<Button>(page, "FindBusStudent"));
+        SettingsCheck.Until(() => Named<Button>(page, "GiveBusStop").IsEnabled);
+        Named<ComboBox>(page, "BusStopChoice").SelectedIndex = 0;
+        store.Over = true;
+        ShellCheck.Click(Named<Button>(page, "GiveBusStop"));
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.Contains("41 students on a vehicle with 40 seats", StringComparison.Ordinal)));
+
+        if (store.Given != (1, 1))
+        {
+            yield return $"Transport students: the stop was given {store.Given} (student, stop), not once";
+        }
+
+        window.Close();
+    }
+
     private static (Window Window, TransportPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark)
     {
-        var page = new TransportPage(store, new CurrentUser(1, "Test user", role));
+        var page = new TransportPage(store, store, new CurrentUser(1, "Test user", role), () => new DateOnly(2026, 12, 5));
         var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? page : null);
         SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("North", StringComparison.Ordinal)));
         Settle(window);
@@ -166,8 +212,12 @@ internal static class TransportCheck
     }
 
     /// <summary>One vehicle, one route with a stop that 2 students use.</summary>
-    private sealed class Store : ITransportStore
+    private sealed class Store : ITransportStore, ITransportStudents
     {
+        public bool Over { get; set; }
+
+        public (long Student, long Stop) Given { get; private set; }
+
         private readonly List<Vehicle> _vehicles = [new(1, "RJ14 PA 1234", "Big bus", 40, "Ramesh", "9876500001", true, 1, 1)];
         private readonly List<BusRoute> _routes = [new(1, "North", 1, "RJ14 PA 1234 (Big bus)", true, 1, 2, 1)];
         private readonly List<BusStop> _stops = [new(1, 1, "Gandhi Nagar", 1, "07:15", "14:30", Money.FromRupees(800), true, 2, 1)];
@@ -181,6 +231,28 @@ internal static class TransportCheck
 
         public Result<IReadOnlyList<BusStop>> Stops(long routeId) =>
             Result.Success<IReadOnlyList<BusStop>>([.. _stops.Where(one => one.RouteId == routeId).OrderBy(one => one.Order)]);
+
+        public Result<RouteSeats> Students(long routeId)
+        {
+            var stops = _stops.Where(one => one.RouteId == routeId)
+                .Select(stop => new StopWithStudents(stop, [new(1, "Asha Rao", "1001", "Class 1 A", new DateOnly(2026, 4, 1)), new(2, "Ravi Rao", "1002", "Class 2 B", new DateOnly(2026, 4, 1))]))
+                .ToList();
+
+            return Result.Success(new RouteSeats(_routes.Single(one => one.Id == routeId), 40, 2, stops));
+        }
+
+        public Result<BusAssigned> Assign(long studentId, long stopId, DateOnly from, CurrentUser user)
+        {
+            Given = (studentId, stopId);
+            return Result.Success(new BusAssigned(Over, Over ? 41 : 2, 40));
+        }
+
+        public Result StopBus(long studentId, DateOnly lastDay, CurrentUser user) => Result.Success();
+
+        public Result<BusStudent> FindStudent(string admissionNo) => Result.Success(new BusStudent(1, "Asha Rao", admissionNo, "Class 1 A", null));
+
+        public Result<IReadOnlyList<OldBusFeeStudent>> OldBusFee() =>
+            Result.Success<IReadOnlyList<OldBusFeeStudent>>([new(1, "Asha Rao", "Class 1 A", "Bus fee")]);
 
         public Result AddVehicle(VehicleDetails details, CurrentUser user) => Result.Success();
 

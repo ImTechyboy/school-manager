@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.Students;
 using SchoolManager.Application.Transport;
 using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Amounts;
@@ -209,5 +210,43 @@ public sealed class BusFeeTests : FeeTests
 
         Assert.Equal([(student, "Bus fee")], listed.Select(one => (one.StudentId, one.FeeType)));
         Assert.DoesNotContain(listed, one => one.StudentId == other);
+    }
+
+    [Fact]
+    public async Task A_new_admission_with_a_bus_stop_has_the_bus_fee_from_the_joining_month()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-05");
+
+        var admitted = await new AdmitStudentAction(_students, new NoPhotos(), _clock).RunAsync(
+            Principal,
+            new Admission(
+                new StudentDetails(
+                    "Asha Rao", null, Date("2016-05-01"), Gender.Female, Date("2026-12-05")),
+                [new ParentDetails(ParentRelation.Father, "Mohan", "9876500000")],
+                11,
+                BusStopId: near),
+            continueAnyway: true);
+
+        Assert.True(admitted.IsSuccess, admitted.Error?.Message);
+        Assert.Equal(
+            ["December 2026-12-10 800", "January 2027-01-10 800", "February 2027-02-10 800", "March 2027-03-10 800"],
+            Bus(admitted.Value.StudentId!.Value));
+
+        // A stop that does not exist saves nothing: not even the student.
+        var before = Number("SELECT count(*) FROM student;");
+        var refused = await new AdmitStudentAction(_students, new NoPhotos(), _clock).RunAsync(
+            Principal,
+            new Admission(
+                new StudentDetails(
+                    "Dev Rao", null, Date("2016-05-01"), Gender.Male, Date("2026-12-05")),
+                [new ParentDetails(ParentRelation.Father, "Mohan", "9876500000")],
+                11,
+                BusStopId: 9999),
+            continueAnyway: true);
+
+        Assert.Equal(StopRules.NoStop, refused.Error!.Message);
+        Assert.Equal(before, Number("SELECT count(*) FROM student;"));
     }
 }
