@@ -32,6 +32,62 @@ public sealed class PrinterServiceTests
         Assert.Empty(printer.Sent);
     }
 
+    // Issue 168: the page is 210 x 297 mm at any printer resolution and however the drawing system counts its pixels.
+    [Theory]
+    [InlineData(300, 300, 1.0)]
+    [InlineData(600, 600, 1.0)]
+    [InlineData(1200, 1200, 1.0)]
+    [InlineData(600, 600, 0.8)]
+    [InlineData(600, 600, 1.25)]
+    [InlineData(600, 300, 1.5)]
+    public void A_page_is_drawn_210_by_297_millimetres_at_any_resolution_and_pixel_count(int dpiX, int dpiY, double pixelsPerDot)
+    {
+        var where = PrintGeometry.A4(dpiX, dpiY, 0, 0, pixelsPerDot, pixelsPerDot);
+
+        // What the drawing system counts back to millimetres, through its own pixels per dot.
+        Assert.Equal(210, where.Width / pixelsPerDot / dpiX * 25.4, 0.1);
+        Assert.Equal(297, where.Height / pixelsPerDot / dpiY * 25.4, 0.1);
+    }
+
+    [Theory]
+    [InlineData(4960, 4960, 1.0)]
+    [InlineData(3968, 4960, 0.8)]
+    [InlineData(0, 4960, 1.0)]
+    [InlineData(100, 4960, 1.0)]
+    [InlineData(4960, 0, 1.0)]
+    public void The_drawing_system_is_measured_against_the_printer_and_a_strange_answer_is_ignored(double drawing, int dots, double expected) =>
+        Assert.Equal(expected, PrintGeometry.PixelsPerDot(drawing, dots), 0.001);
+
+    [Fact]
+    public void The_unprinted_edge_moves_with_the_pixel_count()
+    {
+        var where = PrintGeometry.A4(600, 600, 100, 50, 0.8, 0.8);
+
+        Assert.Equal(-80, where.Left);
+        Assert.Equal(-40, where.Top);
+    }
+
+    [Fact]
+    public void A_picture_in_printer_dots_is_scaled_by_the_pixel_count_only()
+    {
+        var where = PrintGeometry.Dots(576, 800, 0.8, 0.8);
+
+        Assert.Equal(new DrawRectangle(0, 0, 461, 640), where);
+    }
+
+    [Fact]
+    public void The_numbers_of_a_print_are_given_back_and_hold_nothing_personal()
+    {
+        var numbers = new PrintNumbers(600, 600, 4900, 6900, 4960, 7016, 30, 30, 1654, 2339, 96, 96, 3920, 5520, PrintGeometry.A4(600, 600, 30, 30, 0.8, 0.8));
+        var printer = new FakePrinter { Report = numbers };
+
+        var result = new PrinterService(printer).Print(new SampleReceiptA4(), "Office");
+
+        Assert.Same(numbers, result.Numbers);
+        Assert.DoesNotContain("Office", numbers.Words(), StringComparison.Ordinal);
+        Assert.StartsWith("dpi 600x600; printable dots 4900x6900;", numbers.Words(), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_page_is_sent_at_300_dpi()
     {
@@ -165,6 +221,10 @@ public sealed class PrinterServiceTests
 
         /// <summary>The width in dots of each page printed.</summary>
         public List<int> Sent { get; } = [];
+
+        public PrintNumbers? Report { get; init; }
+
+        public PrintNumbers? Numbers => Report;
 
         public IReadOnlyList<string> Printers() => Names;
 
