@@ -324,12 +324,14 @@ internal static partial class StudentsCheck
         Until(() => GalleryCheck.Elements(page).OfType<RadioButton>().Any(one => one.Name == "LookClassic"));
         Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, Named<RadioButton>(page, "LookStandard")));
 
-        Settle(window);
-
-        if (GalleryCheck.Elements(page).OfType<MessageBar>().Any(bar => bar.Text.Contains("The data is busy", StringComparison.Ordinal)))
+        // The choices and the focus are there from the start, so wait for the read itself: the button goes and the problem goes.
+        if (!Waits(() => !GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "RetryLook" && one.IsVisible)
+            && !GalleryCheck.Elements(page).OfType<MessageBar>().Any(bar => bar.Text.Contains("The data is busy", StringComparison.Ordinal))))
         {
             yield return "The old problem stays after Try again read the look";
         }
+
+        Settle(window);
 
         Until(() => GalleryCheck.Elements(page).OfType<Image>().Any(one => one.Source is not null && one.ActualWidth >= 400));
         Settle(window);
@@ -489,6 +491,19 @@ internal static partial class StudentsCheck
             || GalleryCheck.Elements(page).OfType<CheckBox>().Count() != 2)
         {
             yield return $"{role}: a new search drops the students who were ticked, or lists one twice";
+        }
+    }
+
+    private static bool Waits(Func<bool> done)
+    {
+        try
+        {
+            Until(done);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
         }
     }
 
