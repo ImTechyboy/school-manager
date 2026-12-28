@@ -53,7 +53,7 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
                 """
                 SELECT r.id, r.name, r.vehicle_id, v.registration_no, v.name, r.is_active,
                        (SELECT count(*) FROM bus_stop s WHERE s.route_id = r.id AND s.is_active = 1),
-                       (SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = r.id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT id FROM enrolment WHERE left_on IS NULL)),
+                       (SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = r.id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1))),
                        r.row_version
                 FROM bus_route r LEFT JOIN vehicle v ON v.id = r.vehicle_id
                 ORDER BY r.name COLLATE NOCASE, r.id;
@@ -75,7 +75,7 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
             .Query<(long Id, long RouteId, string Name, long Order, string? Pickup, string? Drop, long Fee, long Active, long Students, long Version)>(
                 """
                 SELECT s.id, s.route_id, s.name, s.stop_order, s.pickup_time, s.drop_time, s.monthly_fee_paise, s.is_active,
-                       (SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = s.id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT id FROM enrolment WHERE left_on IS NULL)), s.row_version
+                       (SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = s.id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1))), s.row_version
                 FROM bus_stop s WHERE s.route_id = @routeId ORDER BY s.stop_order, s.name COLLATE NOCASE, s.id;
                 """,
                 new { routeId },
@@ -240,7 +240,7 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
                 : null
             : Using(
                 unit,
-                "SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT id FROM enrolment WHERE left_on IS NULL);",
+                "SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));",
                 id,
                 TransportRules.RouteHasStudents));
 
@@ -330,7 +330,7 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
 
     public Result SetStopActive(long id, long version, bool active, CurrentUser user) => SetActive(
         "bus_stop", id, version, active, user,
-        unit => active ? null : Using(unit, "SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = @id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT id FROM enrolment WHERE left_on IS NULL);", id, TransportRules.StopHasStudents));
+        unit => active ? null : Using(unit, "SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = @id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));", id, TransportRules.StopHasStudents));
 
     // The table name is one of three fixed words written in this file, never typed text.
     private Result SetActive(string table, long id, long version, bool active, CurrentUser user, Func<UnitOfWork, string?> refusal)

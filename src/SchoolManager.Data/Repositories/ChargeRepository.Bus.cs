@@ -40,7 +40,8 @@ public sealed partial class ChargeRepository
     // A month that is billed (its due date has come, or money was paid towards it) never changes (RULE-38).
     private static (int Made, int Cancelled) FitBus(
         UnitOfWork unit, IClock clock, CurrentUser user, Student student, BusSetupData bus, IEnumerable<PlannedFee> plan,
-        List<Charge> live, Dictionary<long, int> gst, DateOnly feesStart, DateOnly today)
+        List<Charge> live, Dictionary<long, int> gst, DateOnly feesStart, DateOnly today,
+        DateOnly? back = null)
     {
         var existing = live.Where(charge => !charge.FromPlan && charge.FeeTypeId == bus.HeadId).ToList();
         var spells = bus.Spells[student.Enrolment].ToList();
@@ -98,12 +99,35 @@ public sealed partial class ChargeRepository
                 new { ids = $"[{string.Join(',', changed.Select(charge => charge.Id))}]" });
         }
 
+        // Unbilled months whose class due day moved: the bus fee follows it, so a family has one due date in a month (BUG-573).
+        var sameDay = existing.Select(charge => charge.DueOn).ToHashSet();
+        var moved = existing
+            .Where(charge => Unbilled(charge) && wanted.FirstOrDefault(month => month.Label == charge.Label) is { } month
+                && month.DueOn > today && month.DueOn != charge.DueOn && !sameDay.Contains(month.DueOn))
+            .Select(charge => (charge.Id, On: wanted.First(month => month.Label == charge.Label).DueOn))
+            .ToList();
+
+        if (moved.Count > 0)
+        {
+            Execute(
+                unit,
+                "UPDATE charge SET due_date = @on, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
+                moved.Select(one => new { one.Id, on = Text(one.On), now = Now(clock), user = user.Id }).ToList());
+            unit.History.Add(user, new HistoryEntry(
+                "EDIT", "charge", Reason: "Bus fee due day changed", NewValues: new { studentId = student.Id, enrolmentId = student.Enrolment, fees = moved.Count }));
+        }
+
         // The months that have no fee yet. One due before today is due today, so nobody is late on the day it is made.
         var has = existing.Select(charge => charge.Label).ToHashSet();
         var taken = existing.Select(charge => charge.DueOn).ToHashSet();
         var missing = new List<(BusMonth Month, DateOnly DueOn)>();
 
-        foreach (var month in wanted.Where(month => !has.Contains(month.Label)))
+        // Only the month running today and the months after it are made. A month before that was decided already: it was billed,
+        // or cancelled on purpose, so it does not come back later. A student who is back gets the months from the day back, not the
+        // months away (DEC-64, BUG-559, BUG-561, BUG-563).
+        var since = back ?? today;
+
+        foreach (var month in wanted.Where(month => !has.Contains(month.Label) && month.PeriodEnd >= since))
         {
             var due = month.DueOn < today ? today : month.DueOn;
 

@@ -19,6 +19,12 @@ public sealed class AdmitStudentAction(IStudentStore store, IPhotoShrinker photo
             allowed = StudentRules.Allowed(user, new(Area.StudentDocuments, Verb.Create));
         }
 
+        // Giving a bus stop needs the right to change Transport, as AssignStopAction does (BUG-571).
+        if (allowed.IsSuccess && admission.BusStopId is not null)
+        {
+            allowed = RolePermissions.Check(user, Transport.TransportRules.Change);
+        }
+
         if (!allowed.IsSuccess)
         {
             return Result.Failure<AdmitOutcome>(allowed.Error!);

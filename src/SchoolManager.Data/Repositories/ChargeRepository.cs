@@ -334,7 +334,7 @@ public sealed partial class ChargeRepository(DbConnectionFactory connections, IC
 
             if (bus is not null)
             {
-                var (busMade, busCancelled) = FitBus(unit, clock, user, student, bus, plan, live, gst, start, today);
+                var (busMade, busCancelled) = FitBus(unit, clock, user, student, bus, plan, live, gst, start, today, back);
                 made += busMade;
                 cancelled += busCancelled;
             }

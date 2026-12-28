@@ -1,4 +1,5 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Application.Transport;
@@ -275,5 +276,149 @@ public sealed class BusFeeTests : FeeTests
 
         Assert.Equal(StopRules.NoStop, refused.Error!.Message);
         Assert.Equal(before, Number("SELECT count(*) FROM student;"));
+    }
+
+    private long Version(long student) => Number($"SELECT row_version FROM student WHERE id = {student};");
+
+    // BUG-561 (DEC-64): paying the bus fee again starts with the month running today, not the months in between.
+    [Fact]
+    public async Task Paying_the_bus_fee_again_starts_with_the_month_running_today()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-04-05");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-04-05");
+        On("2026-06-15");
+        var transport = Number("SELECT id FROM fee_head WHERE kind = 'TRANSPORT';");
+        Assert.True((await new OptOutAction(_charges).RunAsync(Principal, student, transport, "No bus")).IsSuccess);
+
+        On("2026-12-05");
+        Assert.True((await new OptOutAction(_charges).UndoAsync(Principal, student, transport)).IsSuccess);
+
+        var months = Bus(student).Select(one => one.Split(' ')[0]).ToList();
+        Assert.Equal(["April", "May", "June", "December", "January", "February", "March"], months);
+        Assert.Equal(new FeesMade(0, 0), await Create(student));
+    }
+
+    // BUG-563: a student who comes back gets the months from the day back, like Tuition, and not the months away.
+    [Fact]
+    public async Task A_student_who_comes_back_is_not_charged_for_the_bus_months_away()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-04-05");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-04-05");
+        On("2026-08-31");
+        Assert.True((await new MarkLeftAction(_students, _clock).RunAsync(Principal, new Leaving(student, Version(student), _clock.Today, "Moved"))).IsSuccess);
+
+        On("2026-12-01");
+        Assert.True((await new TakeBackAction(_students, _clock).RunAsync(Principal, new Returning(student, Version(student), _clock.Today))).IsSuccess);
+
+        var months = Bus(student).Select(one => one.Split(' ')[0]).ToList();
+        Assert.Equal(["April", "May", "June", "July", "August", "December", "January", "February", "March"], months);
+        Assert.Equal(new FeesMade(0, 0), await Create(student));
+    }
+
+    // BUG-567: one stop at a time, also when the old stop has a planned last day.
+    [Fact]
+    public async Task A_new_stop_ends_an_old_stop_that_has_a_planned_last_day()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, far) = await TwoStops();
+        On("2026-12-05");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-01");
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2027-02-28"))).IsSuccess);
+
+        await Give(student, far, "2026-12-08");
+
+        Assert.Equal(
+            ["2026-12-01 2026-12-07", "2026-12-08 "],
+            Rows($"SELECT from_date || ' ' || ifnull(to_date, '') FROM student_transport WHERE enrolment_id = (SELECT id FROM enrolment WHERE student_id = {student}) ORDER BY from_date;"));
+        Assert.Equal(["December 2026-12-10 800", "January 2027-01-10 1000", "February 2027-02-10 1000", "March 2027-03-10 1000"], Bus(student));
+    }
+
+    // BUG-569: a stop of last school year does not fill a seat or keep a stop switched on.
+    [Fact]
+    public async Task A_stop_of_an_earlier_school_year_is_not_counted()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-05");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-05");
+        var route = _transport.Routes().Value.Single().Id;
+        Assert.Equal(1, _transport.Students(route).Value.Used);
+
+        _pc.Execute($"INSERT INTO academic_year (id, label, start_date, end_date, is_current, created_at, created_by) VALUES (5, '2027-28', '2027-04-01', '2028-03-31', 0, {By});");
+        _pc.Execute("UPDATE academic_year SET is_current = (id = 5);");
+
+        Assert.Equal(0, _transport.Students(route).Value.Used);
+        Assert.Equal(0, _transport.Stops(route).Value.Single(one => one.Id == near).Students);
+        Assert.Equal(0, _transport.Routes().Value.Single().Students);
+    }
+
+    // BUG-571: the right to change Transport is checked when a student is admitted with a stop.
+    [Fact]
+    public async Task A_clerk_who_may_not_change_Transport_cannot_admit_a_student_with_a_stop()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-05");
+        var clerk = new CurrentUser(84, "Clerk", Role.AdmissionClerk);
+        var before = Number("SELECT count(*) FROM student;");
+
+        var refused = await new AdmitStudentAction(_students, new NoPhotos(), _clock).RunAsync(
+            clerk,
+            new Admission(
+                new StudentDetails("Asha Rao", null, Date("2016-05-01"), Gender.Female, Date("2026-12-05")),
+                [new ParentDetails(ParentRelation.Father, "Mohan", "9876500000")],
+                11,
+                BusStopId: near),
+            continueAnyway: true);
+
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(before, Number("SELECT count(*) FROM student;"));
+        Assert.Equal(0, Number("SELECT count(*) FROM charge WHERE source = 'TRANSPORT';"));
+    }
+
+    // BUG-573: unbilled bus months follow a changed due day of the class.
+    [Fact]
+    public async Task Unbilled_bus_months_follow_a_changed_due_day_of_the_class()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-03");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-01");
+
+        var fifth = Plan(1, "Tuition", 2000) with { Timing = Tenth with { DueDay = 5 } };
+        var asked = await TrySave(null, fifth);
+        Assert.True((await TrySave(asked.Value.Unbilled, fifth)).Value.Saved);
+        await Create(student);
+
+        Assert.Equal(["December 2026-12-05 800", "January 2027-01-05 800", "February 2027-02-05 800", "March 2027-03-05 800"], Bus(student));
+    }
+
+    // BUG-607: a month that was cancelled by stopping the bus does not come back when the fees are made again later.
+    [Fact]
+    public async Task A_bus_month_cancelled_before_its_due_date_does_not_come_back_when_the_fees_are_made_again()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-04");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-01");
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2026-12-03"))).IsSuccess);
+
+        // December is still charged (the bus ran in it); the later months are cancelled (DEC-135).
+        Assert.Equal(["December 2026-12-10 800"], Bus(student));
+
+        On("2027-02-02");
+        await Create(student);
+
+        Assert.Equal(["December 2026-12-10 800"], Bus(student));
     }
 }

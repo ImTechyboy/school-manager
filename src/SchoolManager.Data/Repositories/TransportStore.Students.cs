@@ -13,7 +13,8 @@ public sealed partial class TransportStore
     private const string Dates = "yyyy-MM-dd";
 
     // Students who have this stop now and have not left.
-    private const string Live = "t.to_date IS NULL AND e.left_on IS NULL";
+    // Only this school year: a stop of last year does not fill a seat (BUG-569).
+    private const string Live = "t.to_date IS NULL AND e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1)";
 
     public Result<RouteSeats> Students(long routeId) => _work.Run(work =>
     {
@@ -128,12 +129,18 @@ public sealed partial class TransportStore
             return Refused<BusAssigned>(StopRules.AfterYear(place.YearEnd));
         }
 
-        var old = unit.Connection.QuerySingleOrDefault<(long Id, long Stop, string From)?>(
-            "SELECT id, bus_stop_id, from_date FROM student_transport WHERE enrolment_id = @Id AND to_date IS NULL;", new { place.Id }, unit.Transaction);
+        // The stretch that still reaches this day: it has no last day, or its last day is this day or later (BUG-567).
+        var old = unit.Connection.QueryFirstOrDefault<(long Id, long Stop, string From, string? To)?>(
+            """
+            SELECT id, bus_stop_id, from_date, to_date FROM student_transport
+            WHERE enrolment_id = @Id AND (to_date IS NULL OR to_date >= @from) ORDER BY from_date DESC;
+            """,
+            new { place.Id, from = Text(from) },
+            unit.Transaction);
 
         if (old is { } before)
         {
-            if (before.Stop == stopId)
+            if (before.Stop == stopId && before.To is null)
             {
                 return Refused<BusAssigned>(StopRules.SameStop);
             }
@@ -150,7 +157,7 @@ public sealed partial class TransportStore
                 new { to = Text(from.AddDays(-1)), now = Stamp(clock), user = user.Id, before.Id },
                 unit.Transaction);
             unit.History.Add(user, new HistoryEntry(
-                "EDIT", "student_transport", before.Id, OldValues: new { toDate = (string?)null }, NewValues: new { toDate = Text(from.AddDays(-1)) }));
+                "EDIT", "student_transport", before.Id, OldValues: new { toDate = before.To }, NewValues: new { toDate = Text(from.AddDays(-1)) }));
         }
 
         unit.EnsureOpen();

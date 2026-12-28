@@ -7,8 +7,8 @@ namespace SchoolManager.Domain.Fees;
 /// <param name="To">The last day on the stop, or null while it goes on.</param>
 public sealed record BusSpell(DateOnly From, DateOnly? To, Money Fee);
 
-/// <summary>The bus fee of one month: what to call it, when it is due and how much.</summary>
-public sealed record BusMonth(string Label, DateOnly DueOn, Money Fee);
+/// <summary>The bus fee of one month: what to call it, when it is due, how much, and the last day of the month.</summary>
+public sealed record BusMonth(string Label, DateOnly DueOn, Money Fee, DateOnly PeriodEnd);
 
 /// <summary>RULE-24 and RULE-38: the bus fee a student owes for each month of the school year.</summary>
 public static class BusFees
@@ -56,7 +56,7 @@ public static class BusFees
                 continue;
             }
 
-            months.Add(new BusMonth(first.ToString("MMMM", CultureInfo.InvariantCulture), due, spell.Fee));
+            months.Add(new BusMonth(first.ToString("MMMM", CultureInfo.InvariantCulture), due, spell.Fee, last));
         }
 
         return months;
