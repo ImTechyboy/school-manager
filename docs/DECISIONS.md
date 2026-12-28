@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-136
+**Last updated:** 28 December 2026, with DEC-138
 
 ## Confirmed answers: Batch 1
 
@@ -1408,6 +1408,23 @@ Planner ruling, 28 December 2026, from the permissions table in ARCHITECTURE sec
 - **Cancelling an advance** that has been given needs the **Principal** (A), because cash may already have been paid out. The Accountant cannot cancel one.
 - Every advance, change and cancel is written to History with who did it. A cash advance goes in the Daily book (BookSource.StaffAdvance).
 - The current code lets only the Principal give or cancel. It must be changed so the Accountant may give and change, as the table says. The Product Owner can ask for a stricter rule by a new decision.
+
+### DEC-137: Payslip and salary payments (TASK-076)
+
+Planner rulings of 28 December 2026 for the coder of TASK-076, and the Product Owner's approval of the payslip picture:
+- **Approved picture:** the Product Owner (Waver) approved the A4 page with two payslips on 28 December 2026 ("Yes approved", GitHub Issue 184). The picture is `docs/approved/task-076/payslip-a4.png` (made-up school, names and amounts). The staff number is the same on both slips only because the test data is made up.
+- **Logo:** the school logo is drawn small at the top left of the payslip when the school has one, as on the A4 receipt. A school without a logo prints exactly as in the picture.
+- **Hand-added lines:** a line added by hand to a payslip is written to History with who added it and the staff member's name.
+- **Salaries paid other than cash (RULE-30):** salaries and advances paid by UPI, card or bank (a cheque counts as bank) are on the paid-out line of that method, so its net is right. Cash stays in the cash count as before.
+- **Take back this payment:** only the Principal may take back a "paid" mark, with a reason. It writes History and a reversing line in the Daily book. Nothing is deleted.
+
+### DEC-138: Bus fee rule approved, bus stop in a new school year, and who approves an advance (TASK-072, TASK-074)
+
+Planner rulings of 28 December 2026:
+- **DEC-135 is approved by the Product Owner.** Waver answered "Yes" at 20:44 UTC on 28 December 2026 to the question whether a month with a change in the middle is charged in full and the change counts from the next month.
+- **New school year (RULE-38):** a student who moves up or repeats keeps the bus stop. The stop is copied to the new enrolment from the first day of the new year, and the bus fees follow the DEC-135 rules. A student who stopped the bus, or who left school, has no stop in the new year. This is one extra step in the new-year code (TASK-066) made by the coder of TASK-072 in a small follow-up PR.
+- **Column `approved_by` of a staff advance (BUG-617):** it holds the user who gave the advance. The Principal and the Accountant may both give one (DEC-136), so it does not mean that the Principal approved it. The name of the column stays, so no migration is needed.
+- **Advance paid by cheque (BUG-613):** it counts as bank in the Daily book, as in DEC-137, both when given and when cancelled.
 
 ## Fee rules requested in the Batch 2 review
 
