@@ -193,6 +193,10 @@ public sealed class CertificateTests : FeeTests
         // A letterhead needs a picture that is A4 portrait, JPEG or PNG, at most 2 MB, and spaces of 0 to 100 mm (DEC-121).
         Assert.Equal(LetterheadRules.NoPicture, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead))).Error!.Message);
         Assert.Equal(LetterheadRules.NotA4, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead), Png("wide.png", 297, 210))).Error!.Message);
+
+        // The shape may be 3% off A4 portrait and not more (DEC-121): 2.5% is accepted, 5.5% is refused.
+        Assert.Null(LetterheadRules.Problem(Png("near.png", 1000, 1380)));
+        Assert.Equal(LetterheadRules.NotA4, LetterheadRules.Problem(Png("off.png", 1000, 1340)));
         Assert.Equal(LetterheadRules.WrongKind, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead), new("x.gif", [71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).Error!.Message);
         Assert.Equal(LetterheadRules.TooBig, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead), Png("big.png", 2100, 2970, LetterheadRules.LargestBytes + 1))).Error!.Message);
         Assert.Equal(LetterheadRules.WrongSpace, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead, null, 101, 0), Png("a.png", 2100, 2970))).Error!.Message);
@@ -228,6 +232,23 @@ public sealed class CertificateTests : FeeTests
         Assert.NotEqual(firstPicture.Sha256, fourth.Print.Letterhead.Sha256);
         Assert.Equal(firstPicture, (await List(student)).Single(row => row.Print.Number == third.Print.Number).Print.Letterhead);
 
+        // The first certificate on this letterhead prints on its own picture even now that the school has chosen another (RULE-37).
+        var paper = new Paper();
+        var printed = await new PrintCertificateAction(_store, new Here(), paper).RunAsync(Clerk, third.Print, duplicate: true);
+        Assert.True(printed.IsSuccess);
+        Assert.Equal(_store.Logo(firstPicture.AttachmentId).Value, paper.Got!.Letterhead);
+        Assert.NotEqual(_store.Logo(fourth.Print.Letterhead!.AttachmentId).Value, paper.Got.Letterhead);
+
+        // Details that do not fit in the space left: refused with the agreed words, nothing is saved, no number is used, and the
+        // student is not marked as left (DEC-121).
+        _fit.Answer = false;
+        var before = Count("certificate");
+        var refused = await Issue(Clerk, new(student, 0, CertificateKind.Character, null, null, "Good"));
+        Assert.Equal(LetterheadRules.DoesNotFit, refused.Error!.Message);
+        Assert.Equal(before, Count("certificate"));
+        _fit.Answer = true;
+        Assert.True((await Issue(Clerk, new(student, 0, CertificateKind.Character, null, null, "Good"))).IsSuccess);
+
         // A see-through picture is only a picture: it is kept like any other.
         Assert.True((await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Standard))).IsSuccess);
     }
@@ -249,8 +270,36 @@ public sealed class CertificateTests : FeeTests
 
     // The page reads the student first, so the version is always the current one.
     private Task<Result<SavedCertificate>> Issue(CurrentUser user, IssueCertificate request) =>
-        new IssueCertificateAction(_store, _clock).RunAsync(
+        new IssueCertificateAction(_store, _clock, _fit).RunAsync(
             user, request with { RowVersion = request.RowVersion == 0 ? _store.ReadStudent(request.StudentId, user).Value.RowVersion : request.RowVersion });
+
+    private readonly Fit _fit = new();
+
+    /// <summary>Says whether the details fit on a letterhead, as the printing project does for real.</summary>
+    private sealed class Fit : ICertificateFit
+    {
+        public bool Answer { get; set; } = true;
+
+        public bool Fits(CertificateSnapshot saved) => Answer;
+    }
+
+    private sealed class Paper : ICertificatePaper
+    {
+        public CertificatePrint? Got { get; private set; }
+
+        public TestPrint Print(CertificatePrint certificate, string printer)
+        {
+            Got = certificate;
+            return new TestPrint(true, "Sent");
+        }
+    }
+
+    private sealed record Here : IPcSettings
+    {
+        public PcSettings Read() => new("Office", ReceiptLayout.A4);
+
+        public Result Save(PcSettings settings) => throw new NotSupportedException();
+    }
 
     private Task<Result<bool>> Cancel(CurrentUser user, long id, string reason) =>
         new CancelCertificateAction(_store).RunAsync(user, id, reason);

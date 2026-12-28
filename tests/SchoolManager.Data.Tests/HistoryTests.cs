@@ -134,6 +134,7 @@ public sealed class HistoryTests : FeeTests
     private static readonly string[] SaveNothing =
     [
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
+        nameof(Application.Reports.AttendanceReportsAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
@@ -376,6 +377,11 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(FinaliseDayAction), Head, () => new FinaliseDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today.AddDays(-1)));
             await watch.Step(nameof(MarkStaffDayAction), Head, () => new MarkStaffDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, SchoolManager.Domain.Attendance.DayStatus.Late));
             await watch.Step(nameof(MarkEveryonePresentAction), Head, () => new MarkEveryonePresentAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
+            await watch.Step(nameof(SaveMachineAction), Head, () => new SaveMachineAction(_work, _clock).RunAsync(Head, null, new MachineDetails("Back gate", null, null)));
+            var back = Number("SELECT id FROM attendance_machine WHERE name = 'Back gate';");
+            var file = PunchFileReader.Read("back.csv", System.Text.Encoding.UTF8.GetBytes($"User ID,Date,Time\n9,{_clock.Today.AddDays(-1):yyyy-MM-dd},08:00\n"), null).Value;
+            await watch.Step(nameof(ImportPunchesAction), Head,
+                () => new ImportPunchesAction(_work, _clock).RunAsync(Head, back, file, new ColumnMap(true, "User ID", "Date", "Time", null, DateOrder.DayFirst)));
             await watch.Step(nameof(FinaliseDateAction), Head, () => new FinaliseDateAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
         }
 
@@ -431,6 +437,31 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(SaveExamClassAction), Head,
                 () => new SaveExamClassAction(exams).RunAsync(Head, new SaveExamClass(exam.Id, level, null, 50, saved.Version, subjects)));
             saved = exams.Read().Value.Exams.Single().Classes.Single();
+
+            // Marks, an activity grade and a remark of one student.
+            _pc.Execute($"""
+                INSERT INTO subject (id, name, kind, created_at, created_by) VALUES (872, 'Art', 'ACTIVITY', {By});
+                INSERT INTO class_subject (id, academic_year_id, class_level_id, subject_id, created_at, created_by) VALUES (872, 1, {level}, 872, {By});
+                INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (8710, 1, {level}, 'M', {By});
+                INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+                VALUES (8710, 'MK8710', 'Mira', 'mira', '2015-01-01', 'FEMALE', '2026-04-01', 'ACTIVE', {By});
+                INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, roll_no, joined_on, created_at, created_by)
+                VALUES (8710, 8710, 1, 8710, 1, '2026-04-01', {By});
+                """);
+            var marks = new MarksStore(_pc.Database, _clock);
+            var paper = marks.Choices(null).Value.Exams.Single().Sections.Single(one => one.SectionId == 8710).Papers.Single().ExamSubjectId;
+            await watch.Step(nameof(SaveMarkAction), Head,
+                () => new SaveMarkAction(marks).RunAsync(Head, paper, 8710, 8710, 0, new MarkEntry(MarkStatus.Scored, 7200)));
+            await watch.Step(nameof(ActivityGradeAction), Head,
+                () => new ActivityGradeAction(marks).RunAsync(Head, exam.Id, 872, 8710, 8710, 0, "A1"));
+            await watch.Step(nameof(RemarkAction), Head,
+                () => new RemarkAction(marks).RunAsync(Head, exam.Id, 8710, 8710, 0, "Good work"));
+            await watch.Step(nameof(SaveMarkAction), Head,
+                () => new SaveMarkAction(marks).RunAsync(Head, paper, 8710, 8710, 1, new MarkEntry(MarkStatus.NotEntered, null)));
+            await watch.Step(nameof(ActivityGradeAction), Head,
+                () => new ActivityGradeAction(marks).RunAsync(Head, exam.Id, 872, 8710, 8710, 1, null));
+            await watch.Step(nameof(RemarkAction), Head,
+                () => new RemarkAction(marks).RunAsync(Head, exam.Id, 8710, 8710, 1, ""));
             await watch.Step(nameof(RemoveExamClassAction), Head, () => new RemoveExamClassAction(exams).RunAsync(Head, saved.Id, saved.Version));
             await watch.Step(nameof(SaveGradeScaleAction), Head,
                 () => new SaveGradeScaleAction(exams).RunAsync(Head, [new GradeBand("Pass", 3300), new GradeBand("Fail", 0)]));
@@ -536,7 +567,7 @@ public sealed class HistoryTests : FeeTests
             SavedCertificate certificate = null!;
             await watch.Step(nameof(IssueCertificateAction), Office, async () =>
             {
-                var issued = await new IssueCertificateAction(_students, _clock).RunAsync(
+                var issued = await new IssueCertificateAction(_students, _clock, null).RunAsync(
                     Office, new IssueCertificate(asha, version(), CertificateKind.Character, null, null, "Good"));
                 certificate = issued.IsSuccess ? issued.Value : certificate;
                 return issued;

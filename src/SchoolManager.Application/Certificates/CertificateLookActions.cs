@@ -118,7 +118,7 @@ public sealed class SaveCertificateLookAction(ICertificateLookStore store) : IAc
 }
 
 /// <summary>Prints a test page with made-up details in the look chosen on the screen. It saves nothing, so it works without a key (RULE-16).</summary>
-public sealed class PrintCertificateTestAction(ICertificateLookStore store, IPcSettings pc, ICertificatePaper paper) : IAction
+public sealed class PrintCertificateTestAction(ICertificateLookStore store, IPcSettings pc, ICertificatePaper paper, ICertificateFit? fit = null) : IAction
 {
     public static Permission Permission => CertificateLookRules.Change;
 
@@ -168,7 +168,15 @@ public sealed class PrintCertificateTestAction(ICertificateLookStore store, IPcS
                 }
             }
 
-            return Result.Success(paper.Print(CertificateLookRules.Sample(kind, look, school.Value, logo, letterhead, hindi: false), here.Printer));
+            var sample = CertificateLookRules.Sample(kind, look, school.Value, logo, letterhead, hindi: false);
+
+            // The same words as when a certificate is issued: nothing is printed that would be refused later (BUG-439).
+            if (look.Design == CertificateDesign.Letterhead && fit is not null && !fit.Fits(sample.Saved))
+            {
+                return CertificateAccess.Wrong<TestPrint>(LetterheadRules.DoesNotFit);
+            }
+
+            return Result.Success(paper.Print(sample, here.Printer));
         }, LicenceUse.Export);
     }
 }

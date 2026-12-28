@@ -196,7 +196,7 @@ public sealed class ReadCertificateStudentAction(ICertificateStore store) : IAct
         CertificateAccess.IfAllowedAsync(user, Permission, () => store.ReadStudent(studentId, user));
 }
 
-public sealed class IssueCertificateAction(ICertificateStore store, IClock clock, ICertificateFit? fit = null) : IAction
+public sealed class IssueCertificateAction(ICertificateStore store, IClock clock, ICertificateFit? fit) : IAction
 {
     public static Permission Permission => CertificateRules.Issue;
 

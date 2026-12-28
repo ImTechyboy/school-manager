@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
@@ -23,6 +24,8 @@ namespace SchoolManager.Desktop.Screens.UI11_Profile;
 public sealed class ProfileView : UserControl, IUnsavedWork
 {
     private static readonly string[] Later = ["Attendance", "Results"];
+
+    private bool ShowsAttendance => ShowsLaterTabs || (_parts.Attendance is not null && RolePermissions.For(_user.Role, ReadStudentAttendanceAction.Permission) != Grant.No);
 
     private readonly StudentParts _parts;
     private readonly CurrentUser _user;
@@ -344,7 +347,8 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
         var tabs = new List<string> { "Details" };
         tabs.AddRange(student.Money is null ? [] : ["Fees"]);
-        tabs.AddRange(ShowsLaterTabs ? Later[..2] : []);
+        tabs.AddRange(ShowsAttendance ? Later[..1] : []);
+        tabs.AddRange(ShowsLaterTabs ? Later[1..2] : []);
         tabs.AddRange(student.Documents is null ? [] : ["Documents"]);
         tabs.AddRange(_parts.HasCertificates && RolePermissions.For(_user.Role, CertificateRules.View) != Grant.No ? ["Certificates"] : []);
         tabs.AddRange(student.History is null ? [] : ["History"]);
@@ -403,6 +407,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
                     ? (button, certificate) => Open(button, new CancelCertificateForm(_parts, _user, certificate))
                     : null),
             "History" => new HistoryTab(student.History!),
+            "Attendance" when _parts.Attendance is { } attendance => new AttendanceTab(() => attendance.RunAsync(_user, _studentId)),
             _ => FormParts.Text("Coming in a later stage"),
         };
         _body.ScrollToTop();

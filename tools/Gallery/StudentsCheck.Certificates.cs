@@ -113,6 +113,13 @@ internal static partial class StudentsCheck
         Named<TextBox>(page, "CancelCertificateReason").Text = "Wrong name";
         ShellCheck.Click(Named<Button>(page, "SaveForm"));
         Until(() => !Side(page).IsOpen);
+
+        // The list is read again after the cancel: wait for its new line before looking at it.
+        if (cancels)
+        {
+            Until(() => Says(page, "Cancelled: Wrong name"));
+        }
+
         Settle(window);
 
         if (!cancels || !Says(page, "Cancelled: Wrong name")
@@ -300,8 +307,22 @@ internal static partial class StudentsCheck
     // UI-34 Look tab (DEC-121): choose a design, see it, save it, and print a test page in it.
     private static IEnumerable<string> LookFlow(CertificatesPage page, ShellWindow window, Certificates paper)
     {
+        // The look cannot be read at first: Try again reads it, and the keyboard goes to the chosen design (BUG-486, BUG-488).
+        paper.LookFails = true;
         Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Look";
+        Until(() => Says(page, "The data is busy") && GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "RetryLook" && one.IsVisible));
+        paper.LookFails = false;
+        ShellCheck.Click(Named<Button>(page, "RetryLook"));
         Until(() => GalleryCheck.Elements(page).OfType<RadioButton>().Any(one => one.Name == "LookClassic"));
+        Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, Named<RadioButton>(page, "LookStandard")));
+
+        Settle(window);
+
+        if (Says(page, "The data is busy"))
+        {
+            yield return "The old problem stays after Try again read the look";
+        }
+
         Until(() => GalleryCheck.Elements(page).OfType<Image>().Any(one => one.Source is not null && one.ActualWidth >= 400));
         Settle(window);
 
@@ -334,6 +355,23 @@ internal static partial class StudentsCheck
         {
             yield return "Save does not keep the chosen look";
         }
+
+        // A message about the last save goes when another choice is made (BUG-482), and the choice shows the theme's text (BUG-476).
+        Named<RadioButton>(page, "LookStandard").IsChecked = true;
+        Settle(window);
+
+        if (Says(page, "The look was saved"))
+        {
+            yield return "The message about the last save stays after another design is chosen";
+        }
+
+        if (Named<RadioButton>(page, "LookStandard").Style is null)
+        {
+            yield return "The choice of design has no style of the app, so it can be unreadable in the dark theme";
+        }
+
+        Named<RadioButton>(page, "LookClassic").IsChecked = true;
+        Settle(window);
 
         // The school's own letterhead: choose a picture, see the two spaces shaded grey, save, and print a test page.
         var look = GalleryCheck.Elements(page).OfType<LookView>().Single();
@@ -384,7 +422,10 @@ internal static partial class StudentsCheck
     {
         public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
 
-        Result<CertificateLook> ICertificateLookStore.Read() => Result.Success(SavedLook);
+        public bool LookFails { get; set; }
+
+        Result<CertificateLook> ICertificateLookStore.Read() =>
+            LookFails ? Result.Failure<CertificateLook>(new AppError(AppErrorKind.Rule, "The data is busy. Please try again.")) : Result.Success(SavedLook);
 
         public Result Save(CertificateLook look, LetterheadPicture? picture, CurrentUser user)
         {

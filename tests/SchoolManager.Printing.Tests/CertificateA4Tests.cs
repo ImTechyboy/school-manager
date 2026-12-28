@@ -178,7 +178,14 @@ public sealed class CertificateA4Tests
     }
 
     // A made-up A4 portrait page of the school's own, with a band of colour where its name would be.
-    private static byte[] SampleLetterhead() => Document.Create(document => document.Page(page =>
+    private static byte[] SampleLetterhead()
+    {
+        PrintFonts.Register();
+
+        return SampleDocument();
+    }
+
+    private static byte[] SampleDocument() => Document.Create(document => document.Page(page =>
     {
         page.Size(PageSizes.A4);
         page.Margin(0);
@@ -225,6 +232,31 @@ public sealed class CertificateA4Tests
         // The short certificates may still fit in the 97 mm left. The Transfer Certificate, with its table, does not.
         Assert.Equal(kind != CertificateKind.Transfer, CertificateA4.Fits(OnLetterhead(standard, 100, 100)));
         Assert.True(CertificateA4.Fits(standard));
+    }
+
+    // BUG-435: nothing of the certificate is printed in the header space or the footer space (DEC-121), for any pair of spaces.
+    [Theory]
+    [InlineData(40, 25)]
+    [InlineData(0, 0)]
+    [InlineData(80, 10)]
+    [InlineData(10, 90)]
+    public void Nothing_is_printed_in_the_header_space_or_the_footer_space(int top, int bottom)
+    {
+        var saved = OnLetterhead(Saved(CertificateKind.Character, "CHR/0001"), top, bottom);
+        const int Dpi = 100;
+        var page = Png.Read(new CertificateA4(saved, null, false, false, null).GenerateImages(new() { ImageFormat = ImageFormat.Png, RasterDpi = Dpi }).Single());
+
+        // Millimetres to dots, with 1 mm to spare for the edge of a letter.
+        var headerRows = (int)((top - 1) * Dpi / 25.4);
+        var footerRows = (int)((bottom - 1) * Dpi / 25.4);
+
+        bool Inked(int row) => Enumerable.Range(0, page.Width).Any(x => page.Shade(x, row) < 200);
+
+        Assert.DoesNotContain(Enumerable.Range(0, Math.Max(0, headerRows)), Inked);
+        Assert.DoesNotContain(Enumerable.Range(page.Height - Math.Max(0, footerRows), Math.Max(0, footerRows)), Inked);
+
+        // And the page is not empty: the details are there between the spaces.
+        Assert.Contains(Enumerable.Range(0, page.Height), Inked);
     }
 
     [Fact]

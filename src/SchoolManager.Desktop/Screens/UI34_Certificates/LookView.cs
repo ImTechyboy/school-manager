@@ -47,6 +47,9 @@ public sealed class LookView : UserControl
     private CertificateDesign _chosen = CertificateDesign.Standard;
     private bool _busy;
     private bool _loaded;
+    private int _drawings;
+    private bool _loading;
+    private readonly Button _again;
 
     /// <summary>Opens the file chooser and reads the file. A check replaces it, so that no window opens.</summary>
     public Func<LetterheadPicture?> PickPicture { get; set; } = ChooseFile;
@@ -58,6 +61,11 @@ public sealed class LookView : UserControl
         _parts = parts;
         _user = user;
         Focusable = false;
+        _again = FormParts.Button("Try again", "SecondButton", () => _ = LoadAsync(retry: true));
+        _again.Name = "RetryLook";
+        _again.Visibility = Visibility.Collapsed;
+        _again.Margin = new Thickness(0, 0, 0, 8);
+        _again.HorizontalAlignment = HorizontalAlignment.Left;
         _kind.Name = "LookKind";
         _kind.Width = 240;
         _save = FormParts.Button("Save", "MainButton", () => _ = SaveAsync());
@@ -74,13 +82,17 @@ public sealed class LookView : UserControl
         _bottom.TextChanged += (_, _) => SpacesChanged();
         _choose = FormParts.Button("Choose picture...", "SecondButton", ChoosePicture);
         _choose.Name = "ChoosePicture";
-        _kind.SelectionChanged += (_, _) => _ = DrawAsync();
+        _kind.SelectionChanged += (_, _) =>
+        {
+            _message.Text = string.Empty;
+            _ = DrawAsync();
+        };
 
         var choices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
 
         foreach (var (design, name, words) in Designs)
         {
-            var radio = new RadioButton { GroupName = "CertificateLook", Content = name, Name = $"Look{name}", Margin = new Thickness(0, 6, 0, 2) };
+            var radio = new RadioButton { GroupName = "CertificateLook", Content = name, Name = $"Look{name}", Margin = new Thickness(0, 6, 0, 2) }.With("Dot");
             var picture = new Image { Width = 110, Stretch = System.Windows.Media.Stretch.Uniform };
             var card = new StackPanel { Width = 140, Margin = new Thickness(0, 0, 12, 0) };
             card.Children.Add(picture);
@@ -89,6 +101,7 @@ public sealed class LookView : UserControl
             radio.Checked += (_, _) =>
             {
                 _chosen = design;
+                _message.Text = string.Empty;
                 _ = DrawAsync();
                 Changed?.Invoke(this, EventArgs.Empty);
             };
@@ -98,7 +111,7 @@ public sealed class LookView : UserControl
             choices.Children.Add(card);
         }
 
-        var letter = new RadioButton { GroupName = "CertificateLook", Content = "Your letterhead", Name = "LookLetterhead", Margin = new Thickness(0, 6, 0, 2) };
+        var letter = new RadioButton { GroupName = "CertificateLook", Content = "Your letterhead", Name = "LookLetterhead", Margin = new Thickness(0, 6, 0, 2) }.With("Dot");
         var letterCard = new StackPanel { Width = 150, Margin = new Thickness(0, 0, 12, 0) };
         letterCard.Children.Add(letter);
         letterCard.Children.Add(FormParts.Text("Your own printed page. The certificate prints on top of it.", "Label"));
@@ -111,6 +124,7 @@ public sealed class LookView : UserControl
         letter.Checked += (_, _) =>
         {
             _chosen = CertificateDesign.Letterhead;
+            _message.Text = string.Empty;
             _ = DrawAsync();
             Changed?.Invoke(this, EventArgs.Empty);
         };
@@ -137,6 +151,7 @@ public sealed class LookView : UserControl
 
         var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(_message);
+        page.Children.Add(_again);
         var both = new StackPanel { Orientation = Orientation.Horizontal };
         both.Children.Add(left);
         both.Children.Add(right);
@@ -158,6 +173,7 @@ public sealed class LookView : UserControl
     {
         if (_loaded)
         {
+            _message.Text = string.Empty;
             _pending = null;
             _top.Text = _saved.TopMm.ToString(CultureInfo.InvariantCulture);
             _bottom.Text = _saved.BottomMm.ToString(CultureInfo.InvariantCulture);
@@ -166,18 +182,35 @@ public sealed class LookView : UserControl
         }
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool retry = false)
     {
-        if (_loaded)
+        // Once at a time: Try again pressed twice reads only once.
+        if (_loaded || _loading)
         {
             return;
         }
+
+        _loading = true;
+
+        try
+        {
+            await ReadAsync(retry);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ReadAsync(bool retry)
+    {
 
         var look = await new ReadCertificateLookAction(_parts.CertificateLook!).RunAsync(_user);
 
         if (!look.IsSuccess)
         {
             ShowProblem(look.Error!.Message);
+            _again.Visibility = Visibility.Visible;
             return;
         }
 
@@ -186,8 +219,13 @@ public sealed class LookView : UserControl
         if (!school.IsSuccess || school.Value is null)
         {
             ShowProblem(school.IsSuccess ? "Finish the school's setup first." : school.Error!.Message);
+            _again.Visibility = Visibility.Visible;
             return;
         }
+
+        // A good load: the old problem is gone (BUG-482).
+        _message.Text = string.Empty;
+        _again.Visibility = Visibility.Collapsed;
 
         var logo = school.Value.LogoId is { } id && await Task.Run(() => _parts.CertificateLook!.Logo(id)) is { IsSuccess: true } read ? read.Value : null;
         _school = new SchoolSnapshotHolder(school.Value, logo);
@@ -206,6 +244,12 @@ public sealed class LookView : UserControl
         }
 
         await DrawAsync();
+
+        // Try again was pressed: the button is gone, so the keyboard goes to the chosen design (BUG-488, DEC-48).
+        if (retry)
+        {
+            FocusStart();
+        }
     }
 
     private async Task DrawAsync()
@@ -215,9 +259,12 @@ public sealed class LookView : UserControl
             return;
         }
 
+        // Two drawings can run at once. Only the newest one is shown, with its bands (BUG-480).
+        var mine = ++_drawings;
+        var design = _chosen;
         _bands.Children.Clear();
 
-        if (_chosen == CertificateDesign.Letterhead && (_pending?.Content ?? _kept) is null)
+        if (design == CertificateDesign.Letterhead && (_pending?.Content ?? _kept) is null)
         {
             _preview.Source = null;
             _message.Kind = MessageKind.Problem;
@@ -225,10 +272,30 @@ public sealed class LookView : UserControl
             return;
         }
 
-        _preview.Source = await PictureAsync(_chosen, CertificateWords.KindOf((string)_kind.SelectedItem), 70);
+        var spaces = SpacesFromBoxes();
+        var picture = await PictureAsync(design, CertificateWords.KindOf((string)_kind.SelectedItem), 70);
+
+        if (mine != _drawings)
+        {
+            return;
+        }
+
+        _preview.Source = picture;
+
+        // The details of a long Transfer Certificate may not fit in the space left: say so here as well as when issuing (BUG-439).
+        if (design == CertificateDesign.Letterhead && spaces is var (shownTop, shownBottom) && _parts.CertificateFit is { } fit && _school is not null)
+        {
+            var sample = CertificateLookRules.Sample(
+                CertificateKind.Transfer, _saved with { Design = design, TopMm = shownTop, BottomMm = shownBottom }, _school.School, null, null, hindi: false);
+
+            if (!await Task.Run(() => fit.Fits(sample.Saved)))
+            {
+                ShowProblem(LetterheadRules.DoesNotFit);
+            }
+        }
 
         // The header space and the footer space are shaded grey: nothing of the certificate prints there.
-        if (_chosen == CertificateDesign.Letterhead && SpacesFromBoxes() is var (top, bottom))
+        if (design == CertificateDesign.Letterhead && spaces is var (top, bottom))
         {
             var height = _preview.Width * 297 / 210;
             AddBand(0, height * top / 297);
@@ -258,6 +325,7 @@ public sealed class LookView : UserControl
     {
         if (_loaded)
         {
+            _message.Text = string.Empty;
             _ = DrawAsync();
             Changed?.Invoke(this, EventArgs.Empty);
         }
@@ -265,7 +333,18 @@ public sealed class LookView : UserControl
 
     private void ChoosePicture()
     {
-        var picture = PickPicture();
+        LetterheadPicture? picture;
+
+        try
+        {
+            picture = PickPicture();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Open in another program, or the stick was pulled out (BUG-443).
+            ShowProblem("This picture file could not be read. Close it in other programs and choose it again, or choose another picture.");
+            return;
+        }
 
         if (picture is null)
         {
@@ -278,12 +357,37 @@ public sealed class LookView : UserControl
             return;
         }
 
+        // A picture that is cut off or damaged is refused here, before it is saved (BUG-441).
+        if (!CanOpen(picture.Content))
+        {
+            ShowProblem("This picture is damaged and cannot be opened. Choose another picture or a ready design.");
+            return;
+        }
+
         _pending = picture;
         _pictureName.Text = picture.FileName;
         _message.Text = string.Empty;
         _choices[CertificateDesign.Letterhead].IsChecked = true;
         _ = DrawAsync();
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static bool CanOpen(byte[] content)
+    {
+        try
+        {
+            using var stream = new MemoryStream(content);
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.EndInit();
+            return image.PixelWidth > 0;
+        }
+        catch (Exception error) when (error is NotSupportedException or FileFormatException or InvalidOperationException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static LetterheadPicture? ChooseFile()
@@ -337,15 +441,27 @@ public sealed class LookView : UserControl
                 return;
             }
 
+            // The choice can change while it saves: what is saved is what was chosen when Save was pressed (BUG-478).
+            var choice = _chosen;
+            var pending = _pending;
             var saved = await new SaveCertificateLookAction(_parts.CertificateLook!)
-                .RunAsync(_user, _saved with { Design = _chosen, TopMm = top, BottomMm = bottom }, _pending);
+                .RunAsync(_user, _saved with { Design = choice, TopMm = top, BottomMm = bottom }, pending);
 
             if (saved.IsSuccess)
             {
                 var again = await new ReadCertificateLookAction(_parts.CertificateLook!).RunAsync(_user);
-                _saved = again.IsSuccess ? again.Value : _saved with { Design = _chosen, TopMm = top, BottomMm = bottom };
-                _kept = _pending?.Content ?? _kept;
-                _pending = null;
+                _saved = again.IsSuccess ? again.Value : _saved with { Design = choice, TopMm = top, BottomMm = bottom };
+
+                // A new picture is kept only when the letterhead was the saved design. Otherwise it is still waiting (BUG-433).
+                if (choice == CertificateDesign.Letterhead && pending is not null)
+                {
+                    _kept = pending.Content;
+
+                    if (ReferenceEquals(_pending, pending))
+                    {
+                        _pending = null;
+                    }
+                }
                 _message.Kind = MessageKind.Success;
                 _message.Text = "The look was saved. It counts for the certificates issued from now on.";
                 Changed?.Invoke(this, EventArgs.Empty);
@@ -383,7 +499,7 @@ public sealed class LookView : UserControl
                 return;
             }
 
-            var printed = await new PrintCertificateTestAction(_parts.CertificateLook!, _parts.Pc!, _parts.CertificatePaper!)
+            var printed = await new PrintCertificateTestAction(_parts.CertificateLook!, _parts.Pc!, _parts.CertificatePaper!, _parts.CertificateFit)
                 .RunAsync(_user, _saved with { Design = _chosen, TopMm = top, BottomMm = bottom }, CertificateWords.KindOf((string)_kind.SelectedItem), _pending);
             var worked = printed is { IsSuccess: true, Value.Printed: true };
             _message.Kind = worked ? MessageKind.Success : MessageKind.Problem;
