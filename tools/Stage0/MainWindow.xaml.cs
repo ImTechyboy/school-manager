@@ -465,8 +465,22 @@ public partial class MainWindow : Window
         var printed = await Task.Run(() => _printers.Print(document, printer));
         var tries = string.Join(", ", printed.Attempts.Select(a => $"{a.Dpi} dpi {(a.Printed ? "sent" : "failed")}"));
         _state.Result(id).Details.Add($"Print: {printed.Message}{(tries.Length == 0 ? "" : $" ({tries})")}");
+        AddPrintNumbers(id, printed);
         Status.Text = printed.Message;
         Changed();
+    }
+
+    /// <summary>Issue 168: the numbers the print used and the screen's own scale. Numbers only.</summary>
+    private void AddPrintNumbers(string id, PrintResult printed)
+    {
+        if (printed.Numbers is not { } numbers)
+        {
+            return;
+        }
+
+        var screen = VisualTreeHelper.GetDpi(this);
+        _state.Result(id).Details.Add(
+            FormattableString.Invariant($"Print numbers: {numbers.Words()}; screen dpi {screen.PixelsPerInchX:0.##}x{screen.PixelsPerInchY:0.##} (scale {screen.DpiScaleX:0.###})"));
     }
 
     private async Task SavePdf()

@@ -73,7 +73,7 @@ public sealed class PrinterService : IPrinterService
                 var pages = document.GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi }).ToArray();
                 _system.Print(printer, pages);
                 attempts.Add(new(dpi, true, "Sent to the printer."));
-                return new(true, "Sent to the printer.", attempts);
+                return new(true, "Sent to the printer.", attempts) { Numbers = _system.Numbers };
             }
             catch (Win32Exception error) when (error.NativeErrorCode == CancelledByUser)
             {
@@ -115,7 +115,7 @@ public sealed class PrinterService : IPrinterService
 
             _system.PrintStrip(printer, StripPages(picture, paper), length);
             attempts.Add(new(paper.DotsPerInchX, true, "Sent to the printer."));
-            return new(true, "Sent to the printer.", attempts);
+            return new(true, "Sent to the printer.", attempts) { Numbers = _system.Numbers };
         }
         catch (Win32Exception error) when (error.NativeErrorCode == CancelledByUser)
         {
@@ -184,6 +184,9 @@ internal interface IPrintSystem
 
     /// <summary>Prints PNG pictures of A4 pages, releasing each one after its page.</summary>
     void Print(string printer, byte[]?[] pages);
+
+    /// <summary>The numbers of the print that was made last. Null where there is nothing to say, as in tests.</summary>
+    PrintNumbers? Numbers => null;
 
     /// <summary>The paper for a receipt this many millimetres long. Null when the printer is off.</summary>
     StripPaper? Strip(string printer, double length);
