@@ -120,7 +120,10 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
 
     public void ChangeMachine(long id, MachineDetails details, long by, DateTimeOffset at) => Run(
         """
-        UPDATE attendance_machine SET name = @Name, ip_address = @IpAddress, port = @Port,
+        UPDATE attendance_machine SET name = @Name,
+            link_on = CASE WHEN ip_address IS NOT @IpAddress OR port IS NOT @Port THEN 0 ELSE link_on END,
+            failed_reads = CASE WHEN ip_address IS NOT @IpAddress OR port IS NOT @Port THEN 0 ELSE failed_reads END,
+            ip_address = @IpAddress, port = @Port,
             updated_at = @at, updated_by = @by, row_version = row_version + 1 WHERE id = @id;
         """,
         new { id, details.Name, details.IpAddress, details.Port, by, at = Text(at) });
@@ -317,11 +320,56 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
     public int? LastRecordCount(long machineId) => Query<long?>(
         "SELECT last_record_count FROM attendance_machine WHERE id = @machineId;", new { machineId }).FirstOrDefault() is { } count ? (int)count : null;
 
-    public void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at) => Run(
+    public void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at, string? warning = null) => Run(
         succeeded
-            ? "UPDATE attendance_machine SET last_read_ok_at = @at, last_sync_at = @at, last_error = NULL, last_record_count = @recordCount WHERE id = @machineId;"
-            : "UPDATE attendance_machine SET last_error = @error WHERE id = @machineId;",
-        new { machineId, error, recordCount, at = Text(at) });
+            ? """
+              UPDATE attendance_machine SET last_read_ok_at = @at, last_sync_at = @at, last_error = NULL, last_record_count = @recordCount,
+                  failed_reads = 0, last_warning = @warning WHERE id = @machineId;
+              """
+            : "UPDATE attendance_machine SET last_error = @error, failed_reads = failed_reads + 1 WHERE id = @machineId;",
+        new { machineId, error, recordCount, warning, at = Text(at) });
+
+    public IReadOnlyList<MachineLinkRow> MachineLinks() => Query<LinkLine>(
+            """
+            SELECT id AS MachineId, machine_number AS MachineNumber, check_minutes AS CheckMinutes, link_on AS LinkOn,
+                   last_read_ok_at AS LastReadOkAt, last_error AS LastError, last_record_count AS LastRecordCount,
+                   failed_reads AS FailedReads, last_warning AS LastWarning
+            FROM attendance_machine ORDER BY id;
+            """,
+            null)
+        .Select(row => new MachineLinkRow(
+            row.MachineId, (int)row.MachineNumber, (int)row.CheckMinutes, row.LinkOn == 1,
+            row.LastReadOkAt is null ? null : DateTimeOffset.Parse(row.LastReadOkAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
+            row.LastError, row.LastRecordCount is { } count ? (int)count : null, (int)row.FailedReads, row.LastWarning))
+        .ToList();
+
+    public void ChangeMachineLink(long id, string adapterCode, int machineNumber, int checkMinutes, long by, DateTimeOffset at) => Run(
+        """
+        UPDATE attendance_machine SET adapter_code = @adapterCode, machine_number = @machineNumber, check_minutes = @checkMinutes,
+            link_on = CASE WHEN @adapterCode = 'REALTIME_T52_LAN' THEN link_on ELSE 0 END,
+            updated_at = @at, updated_by = @by, row_version = row_version + 1 WHERE id = @id;
+        """,
+        new { id, adapterCode, machineNumber, checkMinutes, by, at = Text(at) });
+
+    public void SetMachineLinkOn(long id, bool on, long by, DateTimeOffset at) => Run(
+        """
+        UPDATE attendance_machine SET link_on = @on, failed_reads = 0, updated_at = @at, updated_by = @by, row_version = row_version + 1
+        WHERE id = @id;
+        """,
+        new { id, on, by, at = Text(at) });
+
+    public IReadOnlyList<BadPunch> BadPunches(DateOnly firstValid, DateTime latest, int limit) => Query<BadLine>(
+            """
+            SELECT m.name AS Machine, p.machine_user_id AS MachineUserId, p.punched_at AS At,
+                   (SELECT s.full_name FROM machine_user u JOIN staff s ON s.id = u.staff_id
+                    WHERE u.machine_id = p.machine_id AND u.machine_user_id = p.machine_user_id) AS Staff
+            FROM raw_punches p JOIN attendance_machine m ON m.id = p.machine_id
+            WHERE p.punched_at < @first OR p.punched_at > @latest
+            ORDER BY p.punched_at DESC, p.id DESC LIMIT @limit;
+            """,
+            new { first = Text(firstValid) + "T00:00:00", latest = latest.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture), limit })
+        .Select(row => new BadPunch(row.Machine, row.MachineUserId, DateTime.ParseExact(row.At, "yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture), row.Staff))
+        .ToList();
 
     public string? ColumnMapJson(long machineId) => Query<string?>(
         "SELECT column_map_json FROM attendance_machine WHERE id = @machineId;", new { machineId }).FirstOrDefault();
@@ -389,6 +437,38 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
     private static DayStatus StatusOf(string text) => Names.First(pair => pair.Value == text).Key;
 
     // Named as the columns are.
+    private sealed class LinkLine
+    {
+        public long MachineId { get; set; }
+
+        public long MachineNumber { get; set; }
+
+        public long CheckMinutes { get; set; }
+
+        public long LinkOn { get; set; }
+
+        public string? LastReadOkAt { get; set; }
+
+        public string? LastError { get; set; }
+
+        public long? LastRecordCount { get; set; }
+
+        public long FailedReads { get; set; }
+
+        public string? LastWarning { get; set; }
+    }
+
+    private sealed class BadLine
+    {
+        public string Machine { get; set; } = string.Empty;
+
+        public string MachineUserId { get; set; } = string.Empty;
+
+        public string At { get; set; } = string.Empty;
+
+        public string? Staff { get; set; }
+    }
+
     private sealed class DayLine
     {
         public long id { get; set; }

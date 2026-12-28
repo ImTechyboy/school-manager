@@ -28,6 +28,10 @@ public static class HistoryText
         ["graceMinutes"] = "Grace minutes",
         ["halfDayBelowMinutes"] = "Half-day limit in minutes",
         ["ipAddress"] = "IP address",
+        ["adapter"] = "How the machine is read",
+        ["machineNumber"] = "Machine number",
+        ["checkMinutes"] = "Check every (minutes)",
+        ["linkOn"] = "Direct link on",
         ["machine"] = "Machine",
         ["machineId"] = "Machine",
         ["inUse"] = "In use",
@@ -192,6 +196,7 @@ public static class HistoryText
     {
         ["gender"] = new() { ["MALE"] = "Male", ["FEMALE"] = "Female", ["OTHER"] = "Other" },
         ["relation"] = new() { ["FATHER"] = "Father", ["MOTHER"] = "Mother", ["GUARDIAN"] = "Guardian" },
+        ["adapter"] = new() { ["FILE_ONLY"] = "File import", ["REALTIME_T52_LAN"] = "Realtime T-52 on the network" },
         ["mode"] = new() { ["CASH"] = "Cash", ["UPI"] = "UPI", ["CHEQUE"] = "Cheque", ["CARD"] = "Card", ["BANK"] = "Bank" },
         ["paidBackBy"] = new() { ["CASH"] = "Cash", ["UPI"] = "UPI", ["BANK"] = "Bank" },
         ["effect"] = new() { ["FEE_CANCELLED"] = "fee cancelled", ["DUE_AGAIN"] = "due again" },
@@ -382,6 +387,9 @@ public static class HistoryText
         ("attendance_machine", "ADD") => "Machine added",
         ("attendance_machine", "EDIT") when Is(newJson, "inUse", JsonValueKind.False) => "Machine switched off",
         ("attendance_machine", "EDIT") when Is(newJson, "inUse", JsonValueKind.True) => "Machine switched on",
+        ("attendance_machine", "EDIT") when Is(newJson, "linkOn", JsonValueKind.True) => "Direct link switched on",
+        ("attendance_machine", "EDIT") when Is(newJson, "linkOn", JsonValueKind.False) => "Direct link switched off",
+        ("attendance_machine", "EDIT") when HasField(newJson, "adapter") => "How the machine is read changed",
         ("attendance_machine", "EDIT") => "Machine changed",
         ("machine_user", "ADD") => "Machine User ID matched to staff",
         ("machine_user", "REMOVE") => "Machine User ID match removed",
@@ -523,6 +531,8 @@ public static class HistoryText
         text => choices.FirstOrDefault(choice => choice.Code == text).Words ?? text;
 
     private static bool Has(string? json, string name) => Read(json).ContainsKey(name);
+
+    private static bool HasField(string? json, string name) => Read(json).ContainsKey(name);
 
     private static bool Is(string? json, string name, JsonValueKind kind) =>
         Read(json).TryGetValue(name, out var value) && value.ValueKind == kind;

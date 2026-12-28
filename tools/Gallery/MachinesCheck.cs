@@ -403,9 +403,21 @@ internal static class MachinesCheck
 
         public int? LastRecordCount(long machineId) => null;
 
-        public void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at)
+        public void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at, string? warning = null)
         {
         }
+
+        public IReadOnlyList<MachineLinkRow> MachineLinks() => [];
+
+        public void ChangeMachineLink(long id, string adapterCode, int machineNumber, int checkMinutes, long by, DateTimeOffset at)
+        {
+        }
+
+        public void SetMachineLinkOn(long id, bool on, long by, DateTimeOffset at)
+        {
+        }
+
+        public IReadOnlyList<BadPunch> BadPunches(DateOnly firstValid, DateTime latest, int limit) => [];
 
         public bool WasImported(string sha256) => false;
 

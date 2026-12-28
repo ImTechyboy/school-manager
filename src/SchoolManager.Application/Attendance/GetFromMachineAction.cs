@@ -19,7 +19,13 @@ public sealed record LinkRead(bool Succeeded, IReadOnlyList<LanPunch> Punches, s
 public interface IMachineLink
 {
     Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken);
+
+    /// <summary>Opens the link and asks the machine nothing else: "Test connection" on UI-29.</summary>
+    Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken);
 }
+
+/// <summary>What a test of a machine's link said, in plain words.</summary>
+public sealed record LinkTest(bool Succeeded, string Message);
 
 /// <summary>
 /// One read at a time for the whole app: a second read, from the timer or from a button, is skipped while one runs (TASK-078).
@@ -54,7 +60,9 @@ public sealed class GetFromMachineAction(IUnitOfWorkFactory data, IMachineLink l
     public const string NotLan = "This machine is read from a file, not over the network.";
     public const string Running = "A read of the machine is running already.";
 
-    public static string LanCode => "REALTIME_T52_LAN";
+    public const string LanCodeText = "REALTIME_T52_LAN";
+
+    public static string LanCode => LanCodeText;
 
     public static Permission Permission => PunchImportRules.Permission;
 
@@ -161,7 +169,7 @@ public sealed class GetFromMachineAction(IUnitOfWorkFactory data, IMachineLink l
         var now = clock.UtcNow.ToLocalTime().DateTime;
         days += WorkOutDaysAction.Refresh(unit, user, clock, today.AddDays(-2), today).Saved;
 
-        if (done.Added > 0)
+        if (done.Added > 0 && matched.Count > 0)
         {
             var good = fresh.Where(punch => !BadDates.IsBad(punch.At, firstValid, now)).ToList();
 
@@ -175,7 +183,9 @@ public sealed class GetFromMachineAction(IUnitOfWorkFactory data, IMachineLink l
         var bad = all.Count(punch => BadDates.IsBad(punch.At, firstValid, now));
         var before = unit.Attendance.Machines().First(one => one.Id == machine.Id);
         smaller = LastCount(unit, machine.Id) is { } last && held.Count < last;
-        unit.Attendance.NoteMachineRead(machine.Id, true, null, held.Count, clock.UtcNow);
+        unit.Attendance.NoteMachineRead(
+            machine.Id, true, null, held.Count, clock.UtcNow,
+            smaller ? $"The machine holds fewer punches than at the last read ({LastCount(unit, machine.Id)} before, {held.Count} now)." : null);
 
         if (done.Added > 0)
         {

@@ -11,7 +11,8 @@ public sealed record MachineList(
     IReadOnlyList<MachineRow> Machines,
     IReadOnlyList<MachineUserRow> Users,
     IReadOnlyList<UnmatchedId> Unmatched,
-    IReadOnlyList<StaffRow> Staff);
+    IReadOnlyList<StaffRow> Staff,
+    IReadOnlyList<MachineLinkRow>? Links = null);
 
 public sealed class ReadMachinesAction(IUnitOfWorkFactory data) : IAction
 {
@@ -26,7 +27,8 @@ public sealed class ReadMachinesAction(IUnitOfWorkFactory data) : IAction
                 unit.Attendance.Machines(),
                 unit.Attendance.MachineUsers(),
                 unit.Attendance.UnmatchedIds(),
-                unit.Staff.List()))));
+                unit.Staff.List(),
+                unit.Attendance.MachineLinks()))));
     }
 }
 
