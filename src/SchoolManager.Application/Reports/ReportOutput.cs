@@ -21,7 +21,7 @@ public interface IReportPaper
 /// <summary>Makes any report of the page. Each group checks its own permission.</summary>
 public sealed class ReportMaker(
     IReportStore store, FeeReportsAction fees, DiscountReportAction discounts, StudentReportsAction students,
-    MoneyReportsAction money)
+    MoneyReportsAction money, AttendanceReportsAction? attendance = null)
 {
     public FeeReportsAction Fees => fees;
 
@@ -46,6 +46,9 @@ public sealed class ReportMaker(
 
         return request.Kind switch
         {
+            ReportKind.MonthlyRegister or ReportKind.LowAttendance => attendance is null
+                ? Task.FromResult(Result.Failure<ReportTable>(new AppError(AppErrorKind.Rule, "Attendance reports are not ready.")))
+                : attendance.RunAsync(user, request),
             ReportKind.Discounts => discounts.RunAsync(user, request),
             ReportKind.DailyBook or ReportKind.Expenses => money.RunAsync(user, request),
             ReportKind.ClassList or ReportKind.Admissions or ReportKind.Left or ReportKind.Birthdays => students.RunAsync(user, request),
