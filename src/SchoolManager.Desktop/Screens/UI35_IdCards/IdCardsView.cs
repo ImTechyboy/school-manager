@@ -151,13 +151,7 @@ public sealed class IdCardsView : UserControl
             var read = await new ReadIdCardStudentsAction(_parts.IdCards!)
                 .RunAsync(_user, new StudentFilter(SectionId: section?.Id, Text: text.Length == 0 ? null : text));
 
-            // The students who are ticked stay, above the ones found now, so that a search never drops them (BUG-446).
-            var kept = _rows.Where(row => row.Box.IsChecked == true).Select(row => row.Student).ToList();
-
-            // Cleared after the reading, so that a student is never listed twice.
-            _lines.Children.Clear();
-            _rows.Clear();
-
+            // A reading that failed leaves the list and the ticks as they were (BUG-466).
             if (!read.IsSuccess)
             {
                 ShowProblem(read.Error!.Message);
@@ -165,7 +159,14 @@ public sealed class IdCardsView : UserControl
                 return;
             }
 
-            if (read.Value.Count == 0 && kept.Count == 0)
+            // The students who are ticked stay, above the ones found now, so that a search never drops them (BUG-446).
+            var kept = _rows.Where(row => row.Box.IsChecked == true).Select(row => row.Student).ToList();
+
+            // Cleared after the reading, so that a student is never listed twice.
+            _lines.Children.Clear();
+            _rows.Clear();
+
+            if (read.Value.Count == 0)
             {
                 _lines.Children.Add(FormParts.Text("No student was found.", below: 8));
             }
@@ -182,8 +183,8 @@ public sealed class IdCardsView : UserControl
                     IsChecked = ticked,
                 }.With("Tick");
                 System.Windows.Automation.AutomationProperties.SetName(box, $"Card of {student.Name}, admission no. {student.AdmissionNo}");
-                box.Checked += (_, _) => Changed();
-                box.Unchecked += (_, _) => Changed();
+                box.Checked += OnTick;
+                box.Unchecked += OnTick;
                 _rows.Add((box, student));
                 _lines.Children.Add(box);
             }
@@ -205,6 +206,8 @@ public sealed class IdCardsView : UserControl
             _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => (_rows.Count > 0 ? (UIElement)_rows[0].Box : _show).Focus());
         }
     }
+
+    private void OnTick(object? sender, RoutedEventArgs e) => Changed();
 
     // A tick that changes makes the last message old: it no longer says what will be printed (BUG-444).
     private void Changed()
@@ -249,6 +252,20 @@ public sealed class IdCardsView : UserControl
             var printed = await new PrintIdCardsAction(_parts.IdCards!, _parts.Pc!, _parts.IdCardPaper!).RunAsync(_user, ids);
             var worked = printed is { IsSuccess: true, Value.Printed: true };
             _message.Kind = worked ? MessageKind.Success : MessageKind.Problem;
+
+            // After a good print nobody stays ticked, so that the next search never prints the same students again (BUG-466).
+            if (worked)
+            {
+                foreach (var (box, _) in _rows)
+                {
+                    box.Checked -= OnTick;
+                    box.Unchecked -= OnTick;
+                    box.IsChecked = false;
+                    box.Checked += OnTick;
+                    box.Unchecked += OnTick;
+                }
+            }
+
             _message.Text = worked
                 ? $"{ids.Count} {(ids.Count == 1 ? "card was" : "cards were")} sent to the printer ({IdCardRules.Pages(ids.Count)} A4 {(ids.Count <= IdCardRules.PerPage ? "page" : "pages")})."
                 : printed.IsSuccess ? printed.Value.Message : printed.Error!.Message;

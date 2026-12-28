@@ -331,7 +331,12 @@ internal static partial class StudentsCheck
         }
 
         // A tick that changes makes the old message go (BUG-444), and the keyboard stays on the page after Show students (DEC-48).
-        boxes[0].IsChecked = false;
+        if (boxes.Any(one => one.IsChecked == true))
+        {
+            yield return $"{role}: the students stay ticked after a good print";
+        }
+
+        boxes[0].IsChecked = true;
         Settle(window);
 
         if (Says(page, "were sent to the printer"))
