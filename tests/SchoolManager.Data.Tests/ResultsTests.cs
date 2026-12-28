@@ -246,7 +246,18 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal("Sunrise School", draft[0].School.Name);
 
         // A teacher sees only their own class, and the classes list holds the section with its exams.
+        _pc.Execute($"""
+            INSERT INTO staff (id, staff_no, full_name, designation, joined_on, created_at, created_by)
+            VALUES (81, 'E81', 'Tara', 'Teacher', '2026-04-01', {By}), (82, 'E82', 'Ravi', 'Teacher', '2026-04-01', {By}), (83, 'E83', 'Gita', 'Teacher', '2026-04-01', {By});
+            INSERT INTO app_user (id, username, display_name, role, password_hash, staff_id, created_at, created_by)
+            VALUES (81, 'tara', 'Tara', 'TEACHER', 'x', 81, {By}), (82, 'ravi', 'Ravi', 'TEACHER', 'x', 82, {By}), (83, 'gita', 'Gita', 'TEACHER', 'x', 83, {By});
+            UPDATE class_section SET class_teacher_id = 81 WHERE id = {Section};
+            INSERT INTO section_teacher (class_section_id, staff_id, subject_id, created_at, created_by) VALUES ({Section}, 82, 801, {By});
+            """);
         Assert.Equal(AppErrorKind.Permission, (await cards.RunAsync(new CurrentUser(7, "Other", Role.Teacher), Section, _final)).Error!.Kind);
+        Assert.Equal(AppErrorKind.Permission, (await cards.RunAsync(new CurrentUser(83, "Gita", Role.Teacher), Section, _final)).Error!.Kind);
+        Assert.Equal(3, (await cards.RunAsync(new CurrentUser(81, "Tara", Role.Teacher), Section, _final)).Value.Count);
+        Assert.Equal(3, (await cards.RunAsync(new CurrentUser(82, "Ravi", Role.Teacher), Section, _final)).Value.Count);
         Assert.Equal(AppErrorKind.Permission, (await cards.RunAsync(new CurrentUser(8, "Clerk", Role.Accountant), Section, _final)).Error!.Kind);
         var classes = (await new ReadReportCardClassesAction(cardStore).RunAsync(Admin)).Value;
         Assert.Equal(["Half-yearly", "Final"], classes.Single(one => one.SectionId == Section).Exams.Select(exam => exam.Name));
