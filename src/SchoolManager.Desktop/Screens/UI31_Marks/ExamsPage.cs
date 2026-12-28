@@ -21,7 +21,7 @@ public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
     private readonly List<UserControl> _tabs = [];
     private int _shown = -1;
 
-    public ExamsPage(IMarksStore marks, IExamStore exams, IClock clock, CurrentUser user, IResultsStore? results = null)
+    public ExamsPage(IMarksStore marks, IExamStore exams, IClock clock, CurrentUser user, IResultsStore? results = null, long? wantedSection = null)
     {
         ArgumentNullException.ThrowIfNull(marks);
         ArgumentNullException.ThrowIfNull(exams);
@@ -31,7 +31,7 @@ public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
 
         if (RolePermissions.For(user.Role, ReadMarkChoicesAction.Permission) != Grant.No)
         {
-            Marks = new MarksPage(marks, clock, user);
+            Marks = new MarksPage(marks, clock, user) { WantedSection = wantedSection };
             _tabs.Add(Marks);
             names.Add("Marks");
         }

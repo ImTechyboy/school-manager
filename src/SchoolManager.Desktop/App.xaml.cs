@@ -509,6 +509,7 @@ public partial class App : System.Windows.Application
             HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
             HomeAsk.MarkAttendance or HomeAsk.StaffAttendance => PageId.Attendance,
+            HomeAsk.EnterMarks => PageId.Exams,
             HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
             _ => PageId.Fees,
         });
@@ -879,7 +880,9 @@ public partial class App : System.Windows.Application
                 new CertificatesPage(StudentPartsFor(database, clock, new StudentRepository(database, clock)), user),
             PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No
                 || RolePermissions.For(user.Role, ReadMarkChoicesAction.Permission) != Grant.No =>
-                new ExamsPage(new MarksStore(database, clock), new ExamStore(database, clock), clock, user, new ResultsStore(database, clock)),
+                new ExamsPage(
+                    new MarksStore(database, clock), new ExamStore(database, clock), clock, user, new ResultsStore(database, clock),
+                    _homeAsked == HomeAsk.EnterMarks ? _homeSection : null),
             PageId.Attendance when MayMarkStudents(user) || MayReadStaffDays(user) => AttendanceScreen(database, user, clock),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
