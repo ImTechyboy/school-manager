@@ -352,7 +352,7 @@ public sealed class ReadTests
         var result = await Reader(machine).ReadRecordsAsync(TestContext.Current.CancellationToken);
 
         NothingSaved(result);
-        Assert.Equal("The machine sent a reply that could not be read.", result.Message);
+        Assert.Equal("The machine's reply did not agree with itself.", result.Message);
     }
 
     [Fact]

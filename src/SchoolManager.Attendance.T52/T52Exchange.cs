@@ -152,7 +152,7 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
                 {
                     if (ReadStatus() != count)
                     {
-                        throw T52Failure.Unreadable();
+                        throw T52Failure.Disagrees();
                     }
 
                     continue;
@@ -213,7 +213,7 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
 
                 if (ReadStatus() != count)
                 {
-                    throw T52Failure.Unreadable();
+                    throw T52Failure.Disagrees();
                 }
 
                 closing = true;
@@ -246,7 +246,8 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
                 continue;
             }
 
-            throw T52Failure.Unreadable();
+            // A block behind a count of zero: the two do not agree.
+            throw count == 0 && T52Frames.StartsAsBlock(Bytes) ? T52Failure.Disagrees() : T52Failure.Unreadable();
         }
     }
 
