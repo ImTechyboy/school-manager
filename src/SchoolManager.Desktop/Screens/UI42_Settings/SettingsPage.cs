@@ -40,6 +40,9 @@ public sealed record SettingsParts(
 
     /// <summary>"New school year". Null leaves it out.</summary>
     public NewYearParts? NewYear { get; init; }
+
+    /// <summary>The link to the machines, for Test connection. Null in Practice mode, which never reads a machine.</summary>
+    public MachineLinkServices? MachineLink { get; init; }
 }
 
 /// <summary>
@@ -88,7 +91,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section(
             "Staff attendance",
             RolePermissions.For(user.Role, ReadMachinesAction.Permission) != Grant.No,
-            () => new MachinesSection(parts.Work, parts.Clock, user));
+            () => new MachinesSection(parts.Work, parts.Clock, user, parts.MachineLink));
         Section(
             "New school year",
             RolePermissions.For(user.Role, ReadNewYearAction.Permission) == Grant.Yes && parts.NewYear is not null,
