@@ -501,6 +501,39 @@ internal static partial class StudentsCheck
             yield return $"{role}: a new search drops the students who were ticked, or lists one twice";
         }
 
+        // TASK-089: only the principal and an admin see Export for printer.
+        var mayExport = role is Role.Principal or Role.Admin;
+        var exports = GalleryCheck.Elements(page).OfType<Button>().Where(one => one.Name == "ExportIdCards").ToList();
+
+        if (exports.Count != (mayExport ? 1 : 0))
+        {
+            yield return $"{role}: Export for printer is {(exports.Count == 1 ? "shown" : "missing")} for a role that {(mayExport ? "may" : "may not")} save cards for a printer";
+        }
+
+        if (mayExport && exports.Count == 1)
+        {
+            ShellCheck.Click(exports[0]);
+            Until(() => Says(page, "Choose a folder to save the files in."));
+            Named<TextBox>(page, "ExportIdCardFolder").Text = @"C:\Gallery\Cards";
+            ShellCheck.Click(exports[0]);
+            Until(() => paper.Exported.Count == 1);
+            Until(() => Says(page, "1 file with 2 cards saved"));
+            Settle(window);
+
+            if (paper.Exported[0].Cards != 2 || paper.Exported[0].Type != IdCardPageType.Sheet || !Says(page, "Class 1 A - ID cards.pdf")
+                || !Says(page, "Check the card address of 1 student") || !Says(page, "A line does not fit on the card of 1 student")
+                || !Says(page, "1 card has an empty photo box"))
+            {
+                yield return $"{role}: the export is not written down once, does not name the file, or does not warn about the address, the line that does not fit and the empty photo box";
+            }
+
+            // The keyboard comes back to Export for printer after it ran (BUG-545, DEC-48).
+            if (!Waits(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, exports[0])))
+            {
+                yield return $"{role}: the keyboard is not on Export for printer after an export";
+            }
+
+        }
         foreach (var problem in IdCardLookChecks(page, window, paper, role))
         {
             yield return problem;
@@ -635,12 +668,12 @@ internal static partial class StudentsCheck
     private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with
     {
         Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates,
-        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates,
+        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates, IdCardPdf = certificates,
         IdCardLooks = certificates, IdCardPreview = certificates, IdCardFit = certificates,
     };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper, IIdCardLookStore, IIdCardPreview, IIdCardFit
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper, IIdCardPdf, IIdCardLookStore, IIdCardPreview, IIdCardFit
     {
         public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
 
@@ -714,7 +747,7 @@ internal static partial class StudentsCheck
         public Result<IReadOnlyList<IdCardStudent>> List(StudentFilter filter, CurrentUser user) =>
             Result.Success<IReadOnlyList<IdCardStudent>>(
             [
-                new(1, "Asha Rao", null, "1001", "Class 1 A", "Mohan", "9876500000", false),
+                new(1, "Asha Rao", null, "1001", "Class 1 A", "Mohan", "9876500000", false, AddressCheck: true),
                 new(2, "Asha Verma", null, "1002", "Class 1 A", "Ravi", null, true),
             ]);
 
@@ -722,6 +755,20 @@ internal static partial class StudentsCheck
             Result.Success(new IdCardSheet(
                 new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"), null, "2026-27", false,
                 [.. studentIds.Select(id => new IdCardFace(new IdCardStudent(id, "Asha", null, "1", "Class 1 A", null, null, false), null))]));
+
+        public List<(string Class, int Cards, IdCardPageType Type)> Exported { get; } = [];
+
+        public Result RecordExport(CurrentUser user, string className, int cards, IdCardPageType pageType)
+        {
+            Exported.Add((className, cards, pageType));
+
+            return Result.Success();
+        }
+
+        public Result Save(IdCardSheet sheet, IdCardPageType pageType, string path) => Result.Success();
+
+        public bool Exists(string path) => false;
+
 
         public TestPrint Print(IdCardSheet sheet, string printer)
         {

@@ -15,7 +15,7 @@ namespace SchoolManager.Printing.IdCards;
 /// Nothing is closer than 3 mm to the cut line, and the top 13.3 mm (the lanyard hole) holds only plain colour. The same drawing
 /// is used for the A4 print and for the preview, so that they cannot differ.
 /// </summary>
-internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
+internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLine = true)
 {
     public const float CardWidth = 54f;
     public const float CardHeight = 85.6f;
@@ -73,7 +73,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
         cell.Width(CellWidth, Unit.Millimetre).Height(CellHeight, Unit.Millimetre).Layers(layers =>
         {
-            layers.PrimaryLayer().Svg(Background(style, colour, plan, face.Photo));
+            layers.PrimaryLayer().Svg(Background(style, colour, plan, face.Photo, cutLine));
             plan.Draw(layers, face, colour);
         });
     }
@@ -97,6 +97,14 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         var below = 1.1f + name.Height + 0.5f + chipHeight + 1.2f + rows + 0.9f + StripHeight;
         var top = HeaderBottom + 1f + 1.4f;
         var room = Bleed + CardHeight - below - top;
+        if (room < PhotoLeast)
+        {
+            // BUG-547: the name gives way first, so that the lines below it end above the strip.
+            var squeezed = NameOf(student, Width, name.Height + room - PhotoLeast);
+            room += name.Height - squeezed.Height;
+            name = squeezed;
+        }
+
         var photo = Math.Clamp(room, PhotoLeast, 25f);
         var plan = new Plan(photo, photo * 0.75f, HeaderBottom, StripHeight, 0)
         {
@@ -138,6 +146,14 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         const float CircleTop = Bleed + 22.5f;
         var below = 1.2f + 1.2f + name.Height + 0.5f + chipHeight + 1.2f + rows + 1f + FooterHeight;
         var room = Bleed + CardHeight - below - CircleTop;
+        if (room < RoundLeast)
+        {
+            // BUG-547: the name gives way first, so that the lines below it end above the strip.
+            var squeezed = NameOf(student, Width, name.Height + room - RoundLeast);
+            room += name.Height - squeezed.Height;
+            name = squeezed;
+        }
+
         var diameter = Math.Clamp(room, RoundLeast, 21.6f);
         var plan = new Plan(diameter, diameter, Bleed + 22.5f + diameter / 2, FooterHeight, diameter)
         {
@@ -182,6 +198,14 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         var chipHeight = 4.2f;
         var below = 1.1f + name.Height + 0.5f + chipHeight + 1.2f + rows + 0.9f + stripHeight;
         var room = Bleed + CardHeight - below - Top;
+        if (room < PhotoLeast)
+        {
+            // BUG-547: the name gives way first, so that the lines below it end above the strip.
+            var squeezed = NameOf(student, Width, name.Height + room - PhotoLeast);
+            room += name.Height - squeezed.Height;
+            name = squeezed;
+        }
+
         var photo = Math.Clamp(room, PhotoLeast, 26.5f);
         var plan = new Plan(photo, photo * 0.75f, 0, stripHeight, 0)
         {
@@ -500,25 +524,31 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
     private static TextFit Fit(string text, float size, int lines) => new(text, size, lines * size * 0.4234f + (lines == 1 ? 0.3f : 0f), lines);
 
     // The Hindi name, when the school prints it, is one more line under the name.
-    private TextFit NameOf(IdCardStudent student, float width)
+    // "least" is the most height the name and its Hindi line may take, or null for no limit (BUG-547).
+    private TextFit NameOf(IdCardStudent student, float width, float? most = null)
     {
-        var name = Name(student, width);
+        var hindi = sheet.Hindi && !string.IsNullOrWhiteSpace(student.NameHindi);
+        var name = Name(student, width, most is { } limit ? limit - (hindi ? 3.3f : 0f) : null);
 
-        if (!sheet.Hindi || string.IsNullOrWhiteSpace(student.NameHindi))
+        if (!hindi)
         {
             return name;
         }
 
         // The Hindi name is one line under the name, from 7.5 pt down to 6 pt like the other lines (BUG-564).
-        var size = IdCardMeasure.OneLine(student.NameHindi, width, false, 7.5f, 7f, 6.5f, 6f);
+        var size = IdCardMeasure.OneLine(student.NameHindi!, width, false, 7.5f, 7f, 6.5f, 6f);
 
-        return name with { Height = name.Height + 3.3f, Second = size, Fits = name.Fits && IdCardMeasure.WidthMm(student.NameHindi, size, false) <= width };
+        return name with { Height = name.Height + 3.3f, Second = size, Fits = name.Fits && IdCardMeasure.WidthMm(student.NameHindi!, size, false) <= width };
     }
 
     private static float NameHeight(int lines, float size) => lines == 1 ? 5.4f : lines * size * 0.4234f * 1.1f + 0.4f;
 
-    /// <summary>12 pt on one line, else balanced on two lines from 12 pt down to 6 pt, else on three lines. Never cut without dots.</summary>
-    private static TextFit Name(IdCardStudent student, float width)
+    /// <summary>
+    /// 12 pt on one line, else balanced on two lines from 12 pt down to 6 pt, else on three lines. Never cut without dots.
+    /// With a limit (<paramref name="most"/>, in millimetres), the largest size that stays within it is taken, so that the lines
+    /// below the name never run into the strip at the foot (BUG-547). If nothing fits the limit, the smallest height is taken.
+    /// </summary>
+    private static TextFit Name(IdCardStudent student, float width, float? most = null)
     {
         var text = student.Name;
 
@@ -526,6 +556,8 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         {
             return new(text, 12, NameHeight(1, 12), 1);
         }
+
+        TextFit? smallest = null;
 
         foreach (var (lines, sizes) in new[] { (2, new[] { 12f, 11f, 10f, 9f, 8f, 7.5f, 7f, 6.5f, 6f }), (3, new[] { 7.5f, 7f, 6.5f, 6f }) })
         {
@@ -536,12 +568,22 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
                 if (parts.Length <= lines && parts.All(line => IdCardMeasure.WidthMm(line, size, true) <= width))
                 {
-                    return new(balanced, size, NameHeight(parts.Length, size), parts.Length);
+                    var fit = new TextFit(balanced, size, NameHeight(parts.Length, size), parts.Length);
+
+                    if (most is not { } limit || fit.Height <= limit)
+                    {
+                        return fit;
+                    }
+
+                    if (smallest is null || fit.Height < smallest.Height)
+                    {
+                        smallest = fit;
+                    }
                 }
             }
         }
 
-        return new(Balanced(text, 6f, width, 3), 6f, NameHeight(3, 6f), 3, false);
+        return smallest ?? new(Balanced(text, 6f, width, 3), 6f, NameHeight(3, 6f), 3, false);
     }
 
     /// <summary>The parent on one line, from 7.5 pt down to 6 pt, else on two lines the same way. If even that is too long, it ends in dots.</summary>
@@ -685,7 +727,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
     private static string F(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static string Background(IdCardStyle style, CardColour colour, Plan plan, byte[]? photo)
+    private static string Background(IdCardStyle style, CardColour colour, Plan plan, byte[]? photo, bool cutLine)
     {
         var svg = new StringBuilder();
         svg.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {F(CellWidth)} {F(CellHeight)}\">");
@@ -727,8 +769,11 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
                 break;
         }
 
-        // The cut line is drawn last, over the colour that runs past it.
-        svg.Append(CultureInfo.InvariantCulture, $"<rect x=\"{F(Bleed)}\" y=\"{F(Bleed)}\" width=\"{F(CardWidth)}\" height=\"{F(CardHeight)}\" rx=\"3.2\" fill=\"none\" stroke=\"{PrintTheme.IdCards.CutLine}\" stroke-width=\"0.15\"/>");
+        // The cut line is drawn last, over the colour that runs past it. Files for a printer have none: the printer cuts along the marks.
+        if (cutLine)
+        {
+            svg.Append(CultureInfo.InvariantCulture, $"<rect x=\"{F(Bleed)}\" y=\"{F(Bleed)}\" width=\"{F(CardWidth)}\" height=\"{F(CardHeight)}\" rx=\"3.2\" fill=\"none\" stroke=\"{PrintTheme.IdCards.CutLine}\" stroke-width=\"0.15\"/>");
+        }
         svg.Append("</svg>");
         return svg.ToString();
     }
