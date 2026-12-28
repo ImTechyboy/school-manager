@@ -43,6 +43,23 @@ public sealed partial class StudentRepository : IIdCardStore
         });
     }
 
+    Result IIdCardStore.RecordExport(CurrentUser user, string className, int cards, IdCardPageType pageType)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        // The class and the number only: no student's name goes into the history (TASK-089).
+        var done = _work.Run(work =>
+        {
+            work.History.Add(user, new HistoryEntry(
+                "EXPORT", "id_card_export", NewValues: new { className, cards, pages = pageType == IdCardPageType.Card ? "One card on each page" : "A4 sheets of 9" }));
+            work.Commit();
+
+            return Result.Success(true);
+        });
+
+        return done.IsSuccess ? Result.Success() : Result.Failure(done.Error!);
+    }
+
     Result<IdCardSheet> IIdCardStore.Read(IReadOnlyList<long> studentIds, CurrentUser user)
     {
         ArgumentNullException.ThrowIfNull(studentIds);

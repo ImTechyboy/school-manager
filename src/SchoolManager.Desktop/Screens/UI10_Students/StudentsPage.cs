@@ -57,6 +57,9 @@ public sealed record StudentParts(
 
     public IIdCardPaper? IdCardPaper { get; init; }
 
+    /// <summary>Saves the ID cards as PDF files for an outside printer (TASK-089). Without it the export is not shown.</summary>
+    public IIdCardPdf? IdCardPdf { get; init; }
+
     /// <summary>The style and colour of the ID cards, and the picture of one card (UI-35, TASK-088). Without them the tab prints in the saved look and shows no preview.</summary>
     public IIdCardLookStore? IdCardLooks { get; init; }
 

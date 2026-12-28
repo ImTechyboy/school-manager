@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-134
+**Last updated:** 28 December 2026, with DEC-136
 
 ## Confirmed answers: Batch 1
 
@@ -1388,6 +1388,26 @@ PO ruling (Waver), 28 December 2026, 21:11 local: "Start the stage 3". All of St
 - **What stays:** the gate TASK-070 (Stage 2 release) is not passed by this; it still needs TASK-051 (the real-PC checks) and QA's last pass. The version 1 gate TASK-079 still needs all of Stage 3, TASK-084 and the checks. If a PC check finds a Stage 2 problem, the Stage 3 work may need changes.
 - **Order inside Stage 3:** Bus is TASK-071 then TASK-072; Payroll is TASK-073, then 074, 075 and 076. The two chains are given to different coders so they do not touch the same files. Each ticket's "Depends On: TASK-070" now means "Stage 2 code merged (DEC-134)".
 - **Open PO question:** TASK-073 step 4 (how the school works out ESI) is still to be asked of the PO by the coder who builds it, as a GitHub Issue labelled `needs-user` (DEC-19). The default until answered is DEC-30.
+
+### DEC-135: Bus fees: due dates and changes (TASK-072)
+
+Planner ruling for RULE-24 (Transport) and RULE-38, asked by the Bus coder and made clear after the QA review of 28 December 2026. It follows RULE-24 ("one charge for each month from the start date") and does not change what the Product Owner decided. If the Product Owner wants a different way for part-month changes, it is changed by a new decision.
+- **Due date:** each month's bus charge is due on the earliest monthly due date of that month in the student's class fee plan. If the class has no monthly fee, it is due on the 1st of the month. The joining-day rule and the fees start date (DEC-32) apply as for other fees. The month label is written like other monthly fees.
+- **Which stop and which fee:** the fee of a month comes from the stop the student has on the 1st of that month, or on the day the student starts the bus if that is later in the month. The amount is that stop's monthly fee.
+- **Starting the bus in a month:** that month is charged in full (RULE-24).
+- **Changing the stop during a month:** the change counts from the next month. The month in which it happens keeps the old stop and its fee, even if that month is not billed yet.
+- **Stopping the bus during a month:** the stop ends the day before. The month in which it happens is still charged, because the student used the bus in it. Later months that are not billed are cancelled.
+- **Billed months:** a month that is already billed (due date arrived or money paid) never changes (RULE-24, RULE-38). This is a second rule, on top of the rules above.
+- **Leaving school:** unpaid bus fees due after the leaving date are cancelled (RULE-24).
+- **Example (TEST-175):** the class pays on the 15th. On 10 January a student changes from a ₹800 stop to a ₹1,000 stop. January is ₹800, February is ₹1,000. If instead the student starts the bus on 10 January at the ₹1,000 stop, January is ₹1,000. If the student stops the bus on 10 January, January is still charged and February is cancelled.
+
+### DEC-136: Who may give and cancel a staff advance (TASK-074)
+
+Planner ruling, 28 December 2026, from the permissions table in ARCHITECTURE section 8 ("Salaries, advances and payslips": Principal V C E A O, Accountant V C E O), asked by the coder of TASK-074:
+- The **Principal and the Accountant** may view, give (C) and change (E) a staff advance, and print (O).
+- **Cancelling an advance** that has been given needs the **Principal** (A), because cash may already have been paid out. The Accountant cannot cancel one.
+- Every advance, change and cancel is written to History with who did it. A cash advance goes in the Daily book (BookSource.StaffAdvance).
+- The current code lets only the Principal give or cancel. It must be changed so the Accountant may give and change, as the table says. The Product Owner can ask for a stricter rule by a new decision.
 
 ## Fee rules requested in the Batch 2 review
 
