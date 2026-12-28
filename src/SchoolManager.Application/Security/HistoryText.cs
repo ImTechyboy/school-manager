@@ -252,6 +252,11 @@ public static class HistoryText
         [Settings.ReceiptHindi.Key] = ("Hindi names on receipts", OnOff),
         [Settings.FirstPunchCutoffMinutes.Key] = ("Minutes after the shift start when a first punch needs the Principal",
             text => text.Length == 0 ? "Off" : text),
+        [Settings.CertificateDesign.Key] = ("Look of the certificates",
+            Choice(("STANDARD", "Standard"), ("CLASSIC", "Classic"), ("MODERN", "Modern"), ("LETTERHEAD", "The school's letterhead"))),
+        [Settings.LetterheadId.Key] = ("Letterhead picture", null),
+        [Settings.LetterheadTopMm.Key] = ("Space kept at the top of a letterhead (mm)", null),
+        [Settings.LetterheadBottomMm.Key] = ("Space kept at the bottom of a letterhead (mm)", null),
         [Settings.FirstValidDate.Key] = ("First day a punch can be right", Day),
     };
 

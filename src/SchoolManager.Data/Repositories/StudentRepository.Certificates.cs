@@ -123,7 +123,7 @@ public sealed partial class StudentRepository : ICertificateStore
         var written = $"{Prefixes[(int)request.Kind]}/{number.Number.ToString($"D{number.MinDigits}", CultureInfo.InvariantCulture)}";
         var print = new CertificateSnapshot(
             written, request.Kind, clock.Today, school, Person(unit, request.StudentId), leftOn, request.Reason,
-            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi), dues, active);
+            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi), dues, active, unit.Settings.Get(Settings.CertificateDesign));
         var allowed = dues > 0;
         var id = Query<long>(
             unit,

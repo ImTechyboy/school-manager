@@ -285,6 +285,12 @@ public sealed partial class ImportCheck
                 $"{found[0].GroupName} has no section \"{name}\". It has {string.Join(", ", found.Select(one => one.Name))}.");
         }
 
+        if (section is { Finalised: true })
+        {
+            line.Wrong(StudentColumn.Section, ChangeSectionAction.NewSectionFinalised);
+            return null;
+        }
+
         return section?.Id;
     }
 

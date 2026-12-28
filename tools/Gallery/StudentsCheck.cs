@@ -676,6 +676,9 @@ internal static partial class StudentsCheck
         Named<MoneyBox>(page, "FineAmount").Text = "200";
         Named<TextBox>(page, "FineReason").Text = "Was ill";
         ShellCheck.Click(Named<Button>(page, "SaveForm"));
+
+        // The question to the principal and the answer come after the click: wait for them before looking (a timing flake otherwise).
+        Until(() => asked == 1 && SettingsCheck.Words(page).Contains(LimitUse.NeedsPrincipal));
         Settle(window);
 
         // The save runs on another thread and asks the principal when it gets there, so wait for the answer to show (a timing flake otherwise).
