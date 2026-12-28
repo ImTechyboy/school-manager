@@ -79,6 +79,8 @@ public static class TransportRules
     public const string WrongFee = "The monthly fee must be in whole rupees, and not below 0.";
     public const string NoRoute = "Choose a route first.";
     public const string NoVehicle = "This vehicle was not found.";
+    public const string VehicleNotInUse = "This vehicle is not in use. Make it active first, or choose another vehicle.";
+    public const string NoFee = "Enter the monthly fee. Write 0 if the stop has no fee.";
 
     public static Permission View => new(Area.Transport, Verb.View);
 

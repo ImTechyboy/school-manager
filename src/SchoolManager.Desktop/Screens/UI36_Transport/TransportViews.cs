@@ -36,6 +36,15 @@ public abstract class TransportView : UserControl
 
     public abstract bool HasUnsavedWork { get; }
 
+    /// <summary>Reads the lists again when the tab is opened, so that what was changed on another tab shows. What is typed stays.</summary>
+    public async Task RefreshAsync()
+    {
+        if (_loaded)
+        {
+            await ReadAsync();
+        }
+    }
+
     protected ITransportStore Store { get; }
 
     protected ITransportStudents? Students { get; }
@@ -325,7 +334,7 @@ public sealed class RoutesView : TransportView
         };
         _stopBoxes = Wrap(
             Field("Stop name", _stopName, 200), Field("Place on the route", _order, 110), Field("Pick-up time", _pickup, 110, optional: true),
-            Field("Drop time", _drop, 110, optional: true), Field("Monthly fee (₹)", _fee, 130, optional: true), _addStop, _cancelStop);
+            Field("Drop time", _drop, 110, optional: true), Field("Monthly fee (₹)", _fee, 130), _addStop, _cancelStop);
         _addStop.VerticalAlignment = VerticalAlignment.Bottom;
         _cancelStop.VerticalAlignment = VerticalAlignment.Bottom;
         _cancelStop.Visibility = Visibility.Collapsed;
@@ -377,9 +386,11 @@ public sealed class RoutesView : TransportView
 
         if (May)
         {
-            var choices = await new ReadVehicleChoicesAction(Store).RunAsync(User, _editingRoute?.VehicleId);
+            // The vehicle that is chosen in the box stays chosen, though a new vehicle may have been added on the other tab.
+            var keep = _vehicle.SelectedIndex < 0 ? _editingRoute?.VehicleId : ChosenVehicle();
+            var choices = await new ReadVehicleChoicesAction(Store).RunAsync(User, keep);
             _choices = choices.IsSuccess ? choices.Value : [];
-            FillVehicles(_editingRoute?.VehicleId);
+            FillVehicles(keep);
         }
 
         _routeList.Children.Clear();
@@ -598,6 +609,12 @@ public sealed class RoutesView : TransportView
             return;
         }
 
+        if (_fee.Text.Trim().Length == 0)
+        {
+            Refuse(TransportRules.NoFee);
+            return;
+        }
+
         if (!_fee.Check())
         {
             Refuse(_fee.InputError);
@@ -645,8 +662,8 @@ public sealed class RoutesView : TransportView
         _order.Text = stop is null ? string.Empty : stop.Order.ToString(CultureInfo.InvariantCulture);
         _pickup.Text = stop?.Pickup ?? string.Empty;
         _drop.Text = stop?.Drop ?? string.Empty;
-        _fee.Amount = stop is null || stop.Fee == Money.Zero ? null : stop.Fee;
-        _fee.Text = stop is null || stop.Fee == Money.Zero ? string.Empty : IndianFormat.Rupees(stop.Fee);
+        _fee.Amount = stop is null ? null : stop.Fee;
+        _fee.Text = stop is null ? string.Empty : stop.Fee == Money.Zero ? "0" : IndianFormat.Rupees(stop.Fee);
         _addStop.Content = stop is null ? "Add stop" : "Save stop";
         _cancelStop.Visibility = stop is null ? Visibility.Collapsed : Visibility.Visible;
 

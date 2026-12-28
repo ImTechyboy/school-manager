@@ -173,9 +173,9 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
                 return Refused<bool>(TransportRules.RouteNameTaken);
             }
 
-            if (vehicleId is not null && !VehicleThere(unit, vehicleId.Value))
+            if (VehicleRefusal(unit, vehicleId) is { } refusal)
             {
-                return Refused<bool>(TransportRules.NoVehicle);
+                return Refused<bool>(refusal);
             }
 
             unit.EnsureOpen();
@@ -214,9 +214,9 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
                 return Refused<bool>(TransportRules.RouteNameTaken);
             }
 
-            if (vehicleId is not null && !VehicleThere(unit, vehicleId.Value))
+            if (old.VehicleId != vehicleId && VehicleRefusal(unit, vehicleId) is { } refusal)
             {
-                return Refused<bool>(TransportRules.NoVehicle);
+                return Refused<bool>(refusal);
             }
 
             unit.EnsureOpen();
@@ -233,11 +233,16 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
 
     public Result SetRouteActive(long id, long version, bool active, CurrentUser user) => SetActive(
         "bus_route", id, version, active, user,
-        unit => active ? null : Using(
-            unit,
-            "SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT id FROM enrolment WHERE left_on IS NULL);",
-            id,
-            TransportRules.RouteHasStudents));
+        unit => active
+            ? unit.Connection.ExecuteScalar<bool>(
+                "SELECT EXISTS (SELECT 1 FROM bus_route r JOIN vehicle v ON v.id = r.vehicle_id WHERE r.id = @id AND v.is_active = 0);", new { id }, unit.Transaction)
+                ? TransportRules.VehicleNotInUse
+                : null
+            : Using(
+                unit,
+                "SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND t.to_date IS NULL AND t.enrolment_id IN (SELECT id FROM enrolment WHERE left_on IS NULL);",
+                id,
+                TransportRules.RouteHasStudents));
 
     public Result AddStop(long routeId, StopDetails details, CurrentUser user)
     {
@@ -391,7 +396,7 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
     private static Result<T> Refused<T>(string message) => Result.Failure<T>(new AppError(AppErrorKind.Rule, message));
 
     private static bool RegistrationTaken(UnitOfWork unit, string registration, long? except) => unit.Connection.ExecuteScalar<bool>(
-        "SELECT EXISTS (SELECT 1 FROM vehicle WHERE registration_no = @registration COLLATE NOCASE AND id IS NOT @except);",
+        "SELECT EXISTS (SELECT 1 FROM vehicle WHERE replace(registration_no, ' ', '') = replace(@registration, ' ', '') COLLATE NOCASE AND id IS NOT @except);",
         new { registration, except }, unit.Transaction);
 
     private static bool RouteNameTaken(UnitOfWork unit, string name, long? except) => unit.Connection.ExecuteScalar<bool>(
@@ -402,8 +407,15 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
         "SELECT EXISTS (SELECT 1 FROM bus_stop WHERE route_id = @routeId AND name = @name COLLATE NOCASE AND id IS NOT @except);",
         new { routeId, name, except }, unit.Transaction);
 
-    private static bool VehicleThere(UnitOfWork unit, long id) => unit.Connection.ExecuteScalar<bool>(
-        "SELECT EXISTS (SELECT 1 FROM vehicle WHERE id = @id);", new { id }, unit.Transaction);
+    // A route takes a vehicle that is there and in use.
+    private static string? VehicleRefusal(UnitOfWork unit, long? id) => id is null
+        ? null
+        : unit.Connection.QuerySingleOrDefault<long?>("SELECT is_active FROM vehicle WHERE id = @id;", new { id }, unit.Transaction) switch
+        {
+            null => TransportRules.NoVehicle,
+            0 => TransportRules.VehicleNotInUse,
+            _ => null,
+        };
 
     private string Now() => clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 }

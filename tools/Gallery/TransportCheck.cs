@@ -123,9 +123,38 @@ internal static class TransportCheck
             yield return "Transport: a fee with paise was saved";
         }
 
+        // A fee left empty is asked for, not saved as "no fee" (BUG-577).
+        Named<TextBox>(page, "StopName").Text = "NoFee";
+        Named<MoneyBox>(page, "StopFee").Text = "";
+        ShellCheck.Click(Named<Button>(page, "AddStop"));
+        Settle(window);
+
+        if (store.Stops(1).Value.Any(one => one.Name == "NoFee") || !SettingsCheck.Words(page).Any(one => one.StartsWith("Enter the monthly fee", StringComparison.Ordinal)))
+        {
+            yield return "Transport: a stop with an empty fee was saved, or the fee was not asked for";
+        }
+
         // Typed work would make the window ask "Leave without saving?" when it closes.
         Named<TextBox>(page, "StopName").Text = "";
         Named<MoneyBox>(page, "StopFee").Text = "";
+
+        // A vehicle added on the Vehicles tab can be chosen on the Routes tab at once (BUG-575).
+        var tabs = Named<SegmentedChoice>(page, "TransportTabs");
+        tabs.SelectedItem = "Vehicles";
+        Settle(window);
+        Named<TextBox>(page, "VehicleRegistration").Text = "GJ01 AB 0001";
+        Named<TextBox>(page, "VehicleSeats").Text = "30";
+        ShellCheck.Click(Named<Button>(page, "AddVehicle"));
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("GJ01 AB 0001", StringComparison.Ordinal)));
+        tabs.SelectedItem = "Routes and stops";
+        SettingsCheck.Until(() => Named<ComboBox>(page, "RouteVehicle").Items.Cast<object>().Any(one => one.ToString()!.StartsWith("GJ01 AB 0001", StringComparison.Ordinal)));
+        Settle(window);
+
+        if (!Named<ComboBox>(page, "RouteVehicle").Items.Cast<object>().Any(one => one.ToString()!.StartsWith("GJ01 AB 0001", StringComparison.Ordinal)))
+        {
+            yield return "Transport: a vehicle added on the Vehicles tab is not in the Vehicle list of the Routes tab";
+        }
+
         window.Close();
     }
 
@@ -228,7 +257,8 @@ internal static class TransportCheck
         public Result<IReadOnlyList<Vehicle>> Vehicles() => Result.Success<IReadOnlyList<Vehicle>>([.. _vehicles]);
 
         public Result<IReadOnlyList<VehicleChoice>> VehicleChoices(long? alsoId) =>
-            Result.Success<IReadOnlyList<VehicleChoice>>([new(1, "RJ14 PA 1234 (Big bus)", true)]);
+            Result.Success<IReadOnlyList<VehicleChoice>>(
+                [.. _vehicles.Select(one => new VehicleChoice(one.Id, one.Name is null ? one.RegistrationNo : $"{one.RegistrationNo} ({one.Name})", one.Active))]);
 
         public Result<IReadOnlyList<BusRoute>> Routes() => Result.Success<IReadOnlyList<BusRoute>>([.. _routes]);
 
@@ -257,7 +287,11 @@ internal static class TransportCheck
         public Result<IReadOnlyList<OldBusFeeStudent>> OldBusFee() =>
             Result.Success<IReadOnlyList<OldBusFeeStudent>>([new(1, "Asha Rao", "Class 1 A", "Bus fee")]);
 
-        public Result AddVehicle(VehicleDetails details, CurrentUser user) => Result.Success();
+        public Result AddVehicle(VehicleDetails details, CurrentUser user)
+        {
+            _vehicles.Add(new(_vehicles.Count + 1, details.RegistrationNo, details.Name, details.Seats, details.DriverName, details.DriverPhone, true, 0, 1));
+            return Result.Success();
+        }
 
         public Result ChangeVehicle(long id, long version, VehicleDetails details, CurrentUser user) => Result.Success();
 

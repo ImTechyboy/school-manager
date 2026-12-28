@@ -71,7 +71,9 @@ public sealed class TransportPage : UserControl, IUnsavedWork
 
     private void Show()
     {
-        _body.Content = Tab == RoutesTab ? _routes : Tab == VehiclesTab ? _vehicles : _students;
+        TransportView? shown = Tab == RoutesTab ? _routes : Tab == VehiclesTab ? _vehicles : _students;
+        _body.Content = shown;
+        _ = shown?.RefreshAsync();
         _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, FocusStart);
     }
 }

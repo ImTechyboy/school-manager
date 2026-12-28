@@ -77,6 +77,9 @@ public sealed class StudentsView : TransportView
             return;
         }
 
+        // What is chosen stays chosen when the tab is opened again.
+        var keepRoute = _route.SelectedIndex >= 0 && _route.SelectedIndex < _routes.Count ? _routes[_route.SelectedIndex].Id : (long?)null;
+        var keepStop = _stop.SelectedIndex >= 0 && _stop.SelectedIndex < _choices.Count ? _choices[_stop.SelectedIndex].Item1 : (long?)null;
         _routes = [.. read.Value.Where(route => route.Active)];
         _route.ItemsSource = _routes.Select(route => (object)route.Name).ToList();
 
@@ -96,11 +99,12 @@ public sealed class StudentsView : TransportView
 
             _choices = choices;
             _stop.ItemsSource = choices.Select(choice => (object)choice.Item2).ToList();
+            _stop.SelectedIndex = keepStop is null ? -1 : choices.FindIndex(choice => choice.Item1 == keepStop);
         }
 
         if (_routes.Count > 0)
         {
-            _route.SelectedIndex = 0;
+            _route.SelectedIndex = Math.Max(0, _routes.ToList().FindIndex(route => route.Id == keepRoute));
         }
         else
         {
