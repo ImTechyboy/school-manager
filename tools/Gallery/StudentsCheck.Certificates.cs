@@ -208,6 +208,9 @@ internal static partial class StudentsCheck
             ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
             Settle(window);
 
+            // The form and its preview are built after the student is read, so wait for them before looking (a timing flake otherwise).
+            Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind") && Says(page, "Class: "));
+
             if (!GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind")
                 || !Says(page, "Class: "))
             {
