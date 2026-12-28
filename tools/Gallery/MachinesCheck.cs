@@ -398,7 +398,13 @@ internal static class MachinesCheck
 
         public IReadOnlySet<(string MachineUserId, DateTime At)> StoredPunches(long machineId, DateTime from, DateTime to) => new HashSet<(string, DateTime)>();
 
-        public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at) => throw new NotSupportedException();
+        public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at, string source = "FILE") => throw new NotSupportedException();
+
+        public int? LastRecordCount(long machineId) => null;
+
+        public void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at)
+        {
+        }
 
         public bool WasImported(string sha256) => false;
 

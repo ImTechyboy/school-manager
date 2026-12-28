@@ -397,10 +397,12 @@ public sealed class ReadTests
     {
         await using var machine = new FakeT52Machine(FakeT52Machine.Made(3))
         {
-            BlockDelay = TimeSpan.FromMilliseconds(2400), AckOnFallback = ackOnFallback,
+            BlockDelay = TimeSpan.FromMilliseconds(900), AckOnFallback = ackOnFallback,
         };
 
-        var result = await Reader(machine, new T52Options { Idle = TimeSpan.FromSeconds(4) }).ReadRecordsAsync(TestContext.Current.CancellationToken);
+        // The fallback wait is made short so that the slow block comes after it, with room to spare on a busy PC.
+        var result = await Reader(machine, new T52Options { Idle = TimeSpan.FromSeconds(4), FallbackQuiet = TimeSpan.FromMilliseconds(300) })
+            .ReadRecordsAsync(TestContext.Current.CancellationToken);
 
         Assert.True(result.Succeeded, result.Message);
         Assert.Equal(3, result.Records.Count);
