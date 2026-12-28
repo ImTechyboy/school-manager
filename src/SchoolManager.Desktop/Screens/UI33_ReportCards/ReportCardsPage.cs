@@ -516,8 +516,9 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
                 var window = Window.GetWindow(this);
                 var now = window is null ? null : FocusManager.GetFocusedElement(window);
 
+                // When a button is switched off, WPF hands the keyboard to the part around it that can take it: the scroll area, or the footer.
                 if (next is FrameworkElement { IsEnabled: true, IsVisible: true } target
-                    && (now is null || now == window || now == next || was.Contains(now)))
+                    && (now is null || now == window || now == next || was.Contains(now) || now is ScrollViewer || now.GetType() == typeof(ContentControl)))
                 {
                     target.Focus();
                 }

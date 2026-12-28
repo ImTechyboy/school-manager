@@ -97,9 +97,18 @@ internal static class ReportCardsCheck
             yield return $"Choosing: the main button says \"{page.MainButton?.Content}\" after one student is unticked";
         }
 
+        page.MainButton!.Focus();
         ShellCheck.Click(page.MainButton!);
         SettingsCheck.Until(() => paper.Printed.Count > 0);
         SettingsCheck.Until(() => page.Problem.Length > 0);
+        Settle(window);
+        Settle(window);
+
+        // The keyboard is back on the button that was pressed (DEC-48, BUG-516).
+        if (System.Windows.Input.FocusManager.GetFocusedElement(window) != page.MainButton)
+        {
+            yield return $"Choosing: after Print the keyboard is on {System.Windows.Input.FocusManager.GetFocusedElement(window)}, not on the button";
+        }
 
         if (!paper.Printed.SequenceEqual(["1", "3"]))
         {
@@ -166,9 +175,17 @@ internal static class ReportCardsCheck
             yield return "Remarks: another student was shown over an unsaved remark without asking";
         }
 
+        box.Focus();
         ShellCheck.Click(save);
         SettingsCheck.Until(() => cards.Saved.Count > 0);
         SettingsCheck.Until(() => page.Problem.Length > 0);
+        Settle(window);
+        Settle(window);
+
+        if (System.Windows.Input.FocusManager.GetFocusedElement(window) != box)
+        {
+            yield return $"Remarks: after Save remark the keyboard is on {System.Windows.Input.FocusManager.GetFocusedElement(window)}, not in the remark box";
+        }
 
         // The remark of the second Asha Verma goes to the second one (BUG-502).
         if (cards.Saved.GetValueOrDefault(2) != "Very good year." || cards.Saved.ContainsKey(1) || page.Problem != "Remark saved for Asha Verma." || page.HasUnsavedWork)
