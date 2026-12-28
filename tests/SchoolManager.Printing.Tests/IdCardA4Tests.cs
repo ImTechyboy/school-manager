@@ -337,6 +337,23 @@ public sealed class IdCardA4Tests
         Assert.DoesNotContain(7L, printer.DoNotFit([hindi], look, false));
     }
 
+    // BUG-547 (TEST-170): a name that needs two lines, with Hindi on, shrinks until the address ends above the strip, in all three styles.
+    [Theory]
+    [InlineData(IdCardStyle.Band, "Krishna Kshetrapal Singh")]
+    [InlineData(IdCardStyle.Band, "Mohammed Abdul Rahman Khan")]
+    [InlineData(IdCardStyle.Round, "Krishna Kshetrapal Singh")]
+    [InlineData(IdCardStyle.Round, "Mohammed Abdul Rahman Khan")]
+    [InlineData(IdCardStyle.Stripe, "Krishna Kshetrapal Singh")]
+    [InlineData(IdCardStyle.Stripe, "Mohammed Abdul Rahman Khan")]
+    public void A_two_line_name_with_hindi_leaves_the_address_above_the_strip(IdCardStyle style, string name)
+    {
+        var look = new IdCardLook(style, 1, true);
+        var student = Face(1, name: name, house: "Subhash Chandra Bose", colour: HouseColour.Red).Student;
+
+        // The check "Does not fit" is true only when a line would be lost or would run into the strip.
+        Assert.DoesNotContain(1L, new IdCardPrinter(new NoPrinter()).DoNotFit([student], look, true));
+    }
+
     private sealed class NoPrinter : IPrinterService
     {
         public IReadOnlyList<string> Printers() => [];
