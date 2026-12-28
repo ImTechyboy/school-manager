@@ -2713,7 +2713,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Files to Create / Modify**
 - src/SchoolManager.Application/Attendance/StaffTodayQuery.cs (read only; it uses the same logic as `PunchDay.WorkOut`)
 - src/SchoolManager.Desktop/ : the card on Home (Principal and Receptionist), the **Today** tab of UI-27
-- the setting `home.staff_today_order` (the code and the table row in the same pull request), changed by the Principal in Settings, tab Attendance (the same page as `attendance.first_valid_date` and `attendance.first_punch_cutoff_minutes`, UI-29 section)
+- the setting `home.staff_today_order` (the code and the table row in the same pull request), changed by the Principal in Settings, on the Leave tab next to the first punch cut-off (DEC-131)
 
 **Detailed Implementation Instructions**
 1. It is a live, read-only view of today. It never writes a stored day. The day is still worked out and finalised by RULE-33 afterwards.

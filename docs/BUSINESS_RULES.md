@@ -398,13 +398,13 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
 | `attendance.first_punch_cutoff_minutes` | (empty = off) | P | Minutes after the shift start (1 to 480) after which a first punch waits for the Principal (TASK-086) |
 | `attendance.first_valid_date` | 2020-01-01 | P | Punches before this date are bad dates (TASK-078) |
+| `home.staff_today_order` | PROBLEMS_FIRST | P | Order of the Staff today card and Today tab: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085) |
 
 **Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. Each ticket adds its rows and its code together, and the Planner puts the rows into the table on the coder's branch in the same pull request; the line here is then removed.
 
 - `idcards.style`: default BAND, changed by P. BAND, ROUND or STRIPE (TASK-088, DEC-125)
 - `idcards.colour`: default 1, changed by P. One of the 10 school colours, 1 to 10 (TASK-088)
 - `idcards.use_houses`: default OFF, changed by P. ON or OFF (TASK-088)
-- `home.staff_today_order`: default PROBLEMS_FIRST, changed by P: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085).
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
 

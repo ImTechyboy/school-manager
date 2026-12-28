@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-130
+**Last updated:** 28 December 2026, with DEC-131
 
 ## Confirmed answers: Batch 1
 
@@ -1365,6 +1365,14 @@ Planner ruling, 28 December 2026, answering QA.
 - **Streams:** a student moving from a class without streams into a class with streams is placed by the Principal in the Moving up step, for each student or for a whole section with changes for single students (written into UI-45). Until placed, Check names the student and Start is refused.
 - **Fee amounts:** fees usually go up in a new year, so the step "copy fee amounts" lets the Principal type the new amount for each copied fee line (whole rupees) before Start. After Start, DEC-53 applies as usual, so no page needs to tell the school to start early.
 - **Undo (BUG-469):** unchanged, DEC-128: not built in TASK-066; the page honestly says "This cannot be undone".
+
+### DEC-131: Staff today view choices (TASK-085, Coder A)
+
+Planner ruling, 28 December 2026, accepting the coder's choices.
+- The **Today** tab is the last tab of UI-27, after Review punches, so existing tab positions stay.
+- "Off today" staff are listed but not counted. A half-day hand mark counts as Present with the note "Half day".
+- With no machine on the link, the Absent and Not arrived yet counts still show, from hand marks and imported punches.
+- The setting `home.staff_today_order` sits on the Leave tab of Settings, next to the first punch cut-off. Its table row is in BUSINESS_RULES section 12.
 
 ## Fee rules requested in the Batch 2 review
 
