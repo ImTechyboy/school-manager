@@ -302,12 +302,13 @@ internal static class MachinesCheck
         }
     }
 
-    /// <summary>Only the leave choice, set to Principal only, and Sunday as the weekly day off.</summary>
+    /// <summary>The leave choice (Principal only), Sunday as the weekly day off, and no late-punch cutoff.</summary>
     internal sealed class LeaveSettings : ISettings
     {
         public T Get<T>(Setting<T> setting) =>
             setting.Key == Settings.StaffLeaveBy.Key && setting.TryRead("PRINCIPAL", out var value) ? value
             : setting.Key == Settings.WeeklyOffDays.Key && setting.TryRead("7", out var off) ? off
+            : setting.Key == Settings.FirstPunchCutoffMinutes.Key && setting.TryRead(string.Empty, out var cutoff) ? cutoff
             : throw new NotSupportedException();
 
         public Result Set<T>(Setting<T> setting, T value, CurrentUser user) => throw new NotSupportedException();
