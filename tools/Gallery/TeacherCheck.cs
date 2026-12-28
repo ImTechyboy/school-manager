@@ -69,6 +69,21 @@ internal static class TeacherCheck
             yield return $"{name}: Open students on each card asks for {string.Join(' ', asked)}";
         }
 
+        // Enter marks on each card opens the marks of that class.
+        asked.Clear();
+        var sections = new List<long?>();
+        view.Asked += (_, _) => sections.Add(view.AskedSection);
+
+        foreach (var button in GalleryCheck.Elements(view).OfType<Button>().Where(one => one.Content is "Enter marks"))
+        {
+            ShellCheck.Click(button);
+        }
+
+        if (asked.Count != 2 || asked.Any(what => what != HomeAsk.EnterMarks) || !sections.SequenceEqual([31L, 32L]))
+        {
+            yield return $"{name}: Enter marks on each card asks for {string.Join(' ', asked)} of {string.Join(' ', sections)}";
+        }
+
         foreach (var problem in GalleryCheck.Cut(view))
         {
             yield return $"{name}: {problem}";

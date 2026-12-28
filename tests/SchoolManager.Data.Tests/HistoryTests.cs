@@ -7,6 +7,7 @@ using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Certificates;
+using SchoolManager.Application.IdCards;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
@@ -138,7 +139,7 @@ public sealed class HistoryTests : FeeTests
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
-        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintCertificateTestAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
+        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintCertificateTestAction), nameof(PrintIdCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
         nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
         nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
         // It puts away the half-made data of a setup that never finished, with its history.
@@ -456,6 +457,14 @@ public sealed class HistoryTests : FeeTests
                 () => new ActivityGradeAction(marks).RunAsync(Head, exam.Id, 872, 8710, 8710, 0, "A1"));
             await watch.Step(nameof(RemarkAction), Head,
                 () => new RemarkAction(marks).RunAsync(Head, exam.Id, 8710, 8710, 0, "Good work"));
+            // Results: worked out, decided, finalised and unlocked again (the shares of the class are made 100 first).
+            _pc.Execute("UPDATE exam_class SET share_percent = 100;");
+            var results = new ResultsStore(_pc.Database, _clock);
+            await watch.Step(nameof(WorkOutResultsAction), Head, () => new WorkOutResultsAction(results).RunAsync(Head, 8710));
+            await watch.Step(nameof(DecideResultAction), Head, () => new DecideResultAction(results).RunAsync(Head, 8710, 8710, "REPEAT", "Long illness"));
+            await watch.Step(nameof(FinaliseResultsAction), Head, () => new FinaliseResultsAction(results).RunAsync(Head, 8710));
+            await watch.Step(nameof(UnlockResultsAction), Head, () => new UnlockResultsAction(results).RunAsync(Head, 8710, "Marks were wrong"));
+            _pc.Execute("DELETE FROM final_result WHERE enrolment_id = 8710;");
             await watch.Step(nameof(SaveMarkAction), Head,
                 () => new SaveMarkAction(marks).RunAsync(Head, paper, 8710, 8710, 1, new MarkEntry(MarkStatus.NotEntered, null)));
             await watch.Step(nameof(ActivityGradeAction), Head,

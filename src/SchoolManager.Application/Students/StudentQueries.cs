@@ -120,6 +120,15 @@ public sealed record PreviousDues(Money Amount, bool IsPaidTowards);
 public sealed record StudentHistoryLine(
     DateTimeOffset At, string By, string What, string? Reason, IReadOnlyList<string> Details);
 
+/// <summary>One paper of a finalised result: "Maths", "Half-yearly", "60 of 100" or "Medical", and its percentage if it counted.</summary>
+public sealed record ResultPaperLine(string Subject, string Exam, string Marks, string? Percent, bool Counted);
+
+/// <summary>A finalised result of one year of a student (TBL-60), with every paper behind it.</summary>
+/// <param name="Percent">The overall percentage such as "66.00%", or null if there is no result.</param>
+/// <param name="Decision">"Promote" or "Repeat": the principal's decision, or the suggestion if there was none.</param>
+public sealed record StudentResult(
+    string Year, string Class, string? Percent, string? Grade, string Outcome, string? Decision, IReadOnlyList<ResultPaperLine> Papers);
+
 /// <summary>
 /// UI-11. A part the user may not see is null: it was never read. It is not only hidden by the screen.
 /// </summary>
@@ -137,13 +146,16 @@ public sealed record StudentProfile(
     public StudentMoney? Money { get; init; }
 
     public IReadOnlyList<StudentHistoryLine>? History { get; init; }
+
+    /// <summary>The finalised results only, newest year first.</summary>
+    public IReadOnlyList<StudentResult>? Results { get; init; }
 }
 
 /// <summary>Which parts of a profile to read.</summary>
 /// <param name="TeacherId">Only students in the classes of this user. Null for every student.</param>
 /// <param name="Siblings">Brothers and sisters may be in another teacher's class.</param>
 /// <param name="Files">The photo and the list of documents.</param>
-public sealed record ProfileScope(long? TeacherId, bool Siblings, bool Files, bool Money, bool History);
+public sealed record ProfileScope(long? TeacherId, bool Siblings, bool Files, bool Money, bool History, bool Results = false);
 
 public interface IStudentQueries
 {
@@ -196,6 +208,8 @@ public sealed class ReadProfileAction(IStudentQueries queries) : IAction
 
     public static Permission SeeHistory => new(Area.History, Verb.View);
 
+    public static Permission SeeResults => new(Area.FinalResults, Verb.View);
+
     /// <param name="quick">For the drawer of the list: no fees and no history.</param>
     public async Task<Result<StudentProfile>> RunAsync(CurrentUser user, long studentId, bool quick = false)
     {
@@ -213,7 +227,8 @@ public sealed class ReadProfileAction(IStudentQueries queries) : IAction
             Siblings: allowed.Value == Grant.Yes,
             Files: May(SeeFiles),
             Money: !quick && May(SeeMoney),
-            History: !quick && May(SeeHistory));
+            History: !quick && May(SeeHistory),
+            Results: !quick && May(SeeResults));
 
         return await Task.Run(() => queries.Profile(studentId, scope));
     }

@@ -2,6 +2,8 @@ using System.Windows.Controls;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.IdCards;
+using SchoolManager.Application.Students;
 using SchoolManager.Printing.Certificates;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
@@ -134,13 +136,14 @@ internal static partial class StudentsCheck
     {
         (Role Role, string[] Tabs)[] expected =
         [
-            (Role.Principal, ["Issue", "Issued", "Look"]),
-            (Role.Admin, ["Issue", "Issued"]),
-            (Role.AdmissionClerk, ["Issue", "Issued"]),
+            (Role.Principal, ["Issue", "Issued", "Look", "ID cards"]),
+            (Role.Admin, ["Issue", "Issued", "ID cards"]),
+            (Role.AdmissionClerk, ["Issue", "Issued", "ID cards"]),
         ];
 
         foreach (var (role, tabs) in expected)
         {
+            GalleryCheck.Note($"Certificates page, {role}");
             var paper = new Certificates();
             var page = new CertificatesPage(PartsWith(paper), User(role));
             var window = ShellCheck.Open(themes, role, 1366, 720, false, at => at == PageId.Certificates ? page : null);
@@ -214,17 +217,24 @@ internal static partial class StudentsCheck
             ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
             Settle(window);
 
+            // The form and its preview are built after the student is read, so wait for them before looking (a timing flake otherwise).
+            Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind") && Says(page, "Class: "));
+
             if (!GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind")
                 || !Says(page, "Class: "))
             {
                 yield return $"{role}: Choose does not open the form a second time, or the preview has no class";
             }
 
+            // Wait for each named part to be built before using it, as the other checks do: the form and the tabs are made on the first idle turn.
+            Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "BackFromForm"));
             ShellCheck.Click(Named<Button>(page, "BackFromForm"));
             Settle(window);
+            Until(() => GalleryCheck.Elements(page).OfType<SegmentedChoice>().Any(one => one.Name == "CertificateTabs"));
             Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Issued";
             Until(() => Says(page, "CHR/0001"));
             Settle(window);
+            Until(() => GalleryCheck.Elements(page).OfType<TextBox>().Any(one => one.Name == "FindIssued"));
             Named<TextBox>(page, "FindIssued").Text = "ZZZ";
 
             if (!Says(page, "No certificate matches."))
@@ -291,6 +301,11 @@ internal static partial class StudentsCheck
                 {
                     yield return problem;
                 }
+            }
+
+            foreach (var problem in IdCardsFlow(page, window, paper, role))
+            {
+                yield return problem;
             }
 
             window.Close();
@@ -367,12 +382,87 @@ internal static partial class StudentsCheck
         Settle(window);
     }
 
+    // UI-35: find students, those with no photo first, tick them and print once.
+    private static IEnumerable<string> IdCardsFlow(CertificatesPage page, ShellWindow window, Certificates paper, Role role)
+    {
+        Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "ID cards";
+        Settle(window);
+        var print = Named<Button>(page, "PrintIdCards");
+
+        if (print.IsEnabled)
+        {
+            yield return $"{role}: Print cards is on before any student is chosen";
+        }
+
+        Named<TextBox>(page, "FindIdCards").Text = "Asha";
+        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+        Until(() => GalleryCheck.Elements(page).OfType<CheckBox>().Any());
+        Settle(window);
+        var boxes = GalleryCheck.Elements(page).OfType<CheckBox>().ToList();
+
+        if (boxes.Count != 2 || !boxes[0].Content.ToString()!.Contains("No photo", StringComparison.Ordinal)
+            || boxes[1].Content.ToString()!.Contains("No photo", StringComparison.Ordinal))
+        {
+            yield return $"{role}: the students are listed {boxes.Count} times, or the one with no photo is not first";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "TickAll"));
+        Settle(window);
+
+        if (!print.IsEnabled || !Says(page, "2 chosen of 2  ·  1 page"))
+        {
+            yield return $"{role}: ticking all does not turn Print cards on or count the pages";
+        }
+
+        ShellCheck.Click(print);
+        Until(() => paper.IdCardSheets.Count == 1);
+        Settle(window);
+
+        if (paper.IdCardSheets[0].Cards.Count != 2 || !Says(page, "2 cards were sent to the printer"))
+        {
+            yield return $"{role}: the ID cards were not printed once";
+        }
+
+        // A tick that changes makes the old message go (BUG-444), and the keyboard stays on the page after Show students (DEC-48).
+        if (boxes.Any(one => one.IsChecked == true))
+        {
+            yield return $"{role}: the students stay ticked after a good print";
+        }
+
+        // After a good print nobody is ticked and Print cards is off: the keyboard goes to the first tick box (BUG-474, DEC-48).
+        Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, boxes[0]));
+
+        boxes[0].IsChecked = true;
+        Settle(window);
+
+        if (Says(page, "were sent to the printer"))
+        {
+            yield return $"{role}: the message about the last print stays after a tick changes";
+        }
+
+        // Searching again keeps the students who are ticked (BUG-446).
+        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+        Until(() => GalleryCheck.Elements(page).OfType<CheckBox>().Any());
+        Settle(window);
+
+        if (GalleryCheck.Elements(page).OfType<CheckBox>().Count(one => one.IsChecked == true) != 1
+            || GalleryCheck.Elements(page).OfType<CheckBox>().Count() != 2)
+        {
+            yield return $"{role}: a new search drops the students who were ticked, or lists one twice";
+        }
+    }
+
     private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));
 
-    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates, CertificatePictures = certificates };
+    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with
+    {
+        Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates,
+        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates,
+    };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper
     {
         public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
 
@@ -391,6 +481,26 @@ internal static partial class StudentsCheck
             Result.Success<SchoolSnapshot?>(new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"));
 
         public byte[] Picture(CertificatePrint certificate, int dotsPerInch) => new CertificatePictures().Picture(certificate, dotsPerInch);
+
+        public List<IdCardSheet> IdCardSheets { get; } = [];
+
+        public Result<IReadOnlyList<IdCardStudent>> List(StudentFilter filter, CurrentUser user) =>
+            Result.Success<IReadOnlyList<IdCardStudent>>(
+            [
+                new(1, "Asha Rao", null, "1001", "Class 1 A", "Mohan", "9876500000", false),
+                new(2, "Asha Verma", null, "1002", "Class 1 A", "Ravi", null, true),
+            ]);
+
+        public Result<IdCardSheet> Read(IReadOnlyList<long> studentIds, CurrentUser user) =>
+            Result.Success(new IdCardSheet(
+                new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"), null, "2026-27", false,
+                [.. studentIds.Select(id => new IdCardFace(new IdCardStudent(id, "Asha", null, "1", "Class 1 A", null, null, false), null))]));
+
+        public TestPrint Print(IdCardSheet sheet, string printer)
+        {
+            IdCardSheets.Add(sheet);
+            return new(true, "Sent");
+        }
 
         private readonly List<IssuedCertificate> _issued = [];
 

@@ -23,7 +23,7 @@ namespace SchoolManager.Desktop.Screens.UI11_Profile;
 /// </summary>
 public sealed class ProfileView : UserControl, IUnsavedWork
 {
-    private static readonly string[] Later = ["Attendance", "Results"];
+    private static readonly string[] Later = ["Attendance"];
 
     private bool ShowsAttendance => ShowsLaterTabs || (_parts.Attendance is not null && RolePermissions.For(_user.Role, ReadStudentAttendanceAction.Permission) != Grant.No);
 
@@ -348,7 +348,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         var tabs = new List<string> { "Details" };
         tabs.AddRange(student.Money is null ? [] : ["Fees"]);
         tabs.AddRange(ShowsAttendance ? Later[..1] : []);
-        tabs.AddRange(ShowsLaterTabs ? Later[1..2] : []);
+        tabs.AddRange(student.Results is null ? [] : ["Results"]);
         tabs.AddRange(student.Documents is null ? [] : ["Documents"]);
         tabs.AddRange(_parts.HasCertificates && RolePermissions.For(_user.Role, CertificateRules.View) != Grant.No ? ["Certificates"] : []);
         tabs.AddRange(student.History is null ? [] : ["History"]);
@@ -400,6 +400,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
                     : null,
                 async (button, document) => await ViewAsync(button, document),
                 async document => await CopyAsync(document)),
+            "Results" => new ResultsTab(student.Results!),
             "Certificates" => new CertificatesTab(
                 _parts, _user, student.Id,
                 May(CertificateRules.Issue) ? button => Open(button, new IssueCertificateForm(_parts, _user, student)) : null,
