@@ -9,6 +9,7 @@ using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Attendance;
+using SchoolManager.Desktop.Screens.UI28_ImportPunches;
 using SchoolManager.Desktop.Screens.UI37_Staff;
 
 namespace SchoolManager.Desktop.Screens.UI27_StaffAttendance;
@@ -25,6 +26,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private readonly IUnitOfWorkFactory _work;
     private readonly IClock _clock;
     private readonly CurrentUser _user;
+    private readonly IPunchSheets _sheets;
     private readonly bool _mayEdit;
     private readonly PagedRows<object> _review = new([], 500);
     private readonly PagedRows<object> _everyone = new([], 500);
@@ -48,6 +50,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private readonly Button _markAll = new() { Content = "Mark everyone present", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _finalise = new() { Content = "Finalise day" };
     private readonly Button _leave = new() { Content = "Leave for selected" };
+    private readonly Button _import = new() { Content = "Import punches" };
     private readonly Button _previous = new() { Content = "Previous day", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _next = new() { Content = "Next day", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _today = new() { Content = "Today" };
@@ -59,8 +62,9 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private bool _mayRecordLeave = true;
     private bool _leaveRead;
 
-    public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user, IPunchSheets sheets)
     {
+        _sheets = sheets;
         _work = work;
         _clock = clock;
         _user = user;
@@ -70,7 +74,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         // One main button, in the footer: Mark selected, so Ctrl+S saves the mark (BUG-347). Finalise day stands beside it.
         _markOne.SetResourceReference(StyleProperty, "MainButton");
 
-        foreach (var second in new[] { _finalise, _markAll, _leave, _previous, _next, _today })
+        foreach (var second in new[] { _finalise, _markAll, _leave, _previous, _next, _today, _import })
         {
             second.SetResourceReference(StyleProperty, "SecondButton");
         }
@@ -109,6 +113,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _markAll.Click += async (_, _) => await MarkAllAsync();
         _finalise.Click += async (_, _) => await FinaliseAsync();
         _leave.Click += (_, _) => OpenLeave();
+        _import.Click += async (_, _) => await OpenImportAsync();
         _monthName.SelectionChanged += async (_, _) => await LoadMonthAsync();
         _year.SelectionChanged += async (_, _) => await LoadMonthAsync();
         _tabs.SelectionChanged += async (_, e) =>
@@ -161,6 +166,8 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
 
     public Button LeaveButton => _leave;
 
+    public Button ImportButton => _import;
+
     public MessageBar Done => _done;
 
     public MessageBar Problem => _problem;
@@ -178,7 +185,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private UIElement BuildPage()
     {
         var dayTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        dayTab.Children.Add(FormParts.Row(_previous, _day, new FrameworkElement { Width = 8 }, _next, _today));
+        dayTab.Children.Add(FormParts.Row(_previous, _day, new FrameworkElement { Width = 8 }, _next, _today, new FrameworkElement { Width = 24 }, _import));
         dayTab.Children.Add(new FrameworkElement { Height = 8 });
         dayTab.Children.Add(_done);
         dayTab.Children.Add(_problem);
@@ -304,6 +311,25 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _reasonField.Visibility = final && _user.Role == Role.Principal ? Visibility.Visible : Visibility.Collapsed;
         _leave.Visibility = _chosen is null || !_mayRecordLeave ? Visibility.Collapsed : Visibility.Visible;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
+        _import.Visibility = RolePermissions.For(_user.Role, PunchImportRules.Permission) == Grant.Yes ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // UI-28 opens over this page. When it is closed, the day is read again, as the new punches may have changed it.
+    private async Task OpenImportAsync()
+    {
+        var page = new ImportPunchesPage(_work, _clock, _user, _sheets);
+        var window = new Window
+        {
+            Title = "Import punches",
+            Content = new Border { Child = page, Margin = new Thickness(16) },
+            Width = 760,
+            Height = 720,
+            Owner = Window.GetWindow(this),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        window.SetResourceReference(Control.BackgroundProperty, "Surface");
+        window.ShowDialog();
+        await ReadDayAsync();
     }
 
     private void Chosen(ListTable from, ListTable other)
