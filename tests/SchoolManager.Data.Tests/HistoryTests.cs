@@ -31,10 +31,11 @@ internal sealed class HistoryWatch(Func<DbConnectionFactory> database, Action<bo
     public IEnumerable<string> Ran => _ran.Order(StringComparer.Ordinal);
 
     /// <summary>It must work, and add at least one row. All its rows are by this user and have plain words.</summary>
-    public async Task<T> Step<T>(string action, CurrentUser by, Func<Task<T>> run)
+    /// <param name="worksWithoutAKey">True for an export of saved data: RULE-16 lets it work without a licence key, and it still writes its history row (TASK-089).</param>
+    public async Task<T> Step<T>(string action, CurrentUser by, Func<Task<T>> run, bool worksWithoutAKey = false)
     {
         // By their hashes, because a restore brings back an older history and adds to that.
-        if (license is not null)
+        if (license is not null && !worksWithoutAKey)
         {
             await RefusedWithoutAKey(action, run);
         }
@@ -623,6 +624,7 @@ public sealed class HistoryTests : FeeTests
                 return issued;
             });
             await watch.Step(nameof(SaveIdCardLookAction), Head, () => new SaveIdCardLookAction(new IdCardLookStore(_pc.Database, _clock)).RunAsync(Head, new(IdCardStyle.Round, 4, true)));
+            await watch.Step(nameof(ExportIdCardsAction), Head, () => new ExportIdCardsAction(_students, new NoPdf()).RunAsync(Head, new("cards", IdCardPageType.Sheet), null, TestContext.Current.CancellationToken), worksWithoutAKey: true);
             await watch.Step(nameof(SaveCertificateLookAction), Head, () => new SaveCertificateLookAction(new CertificateLookStore(_pc.Database, _clock)).RunAsync(Head, new(CertificateDesign.Classic)));
             await watch.Step(nameof(CancelCertificateAction), Head, () => new CancelCertificateAction(_students).RunAsync(Head, certificate.Id, "Wrong name"));
             await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
@@ -835,5 +837,10 @@ public sealed class HistoryTests : FeeTests
         public PcSettings Read() => new(null, ReceiptLayout.A4);
 
         public Result Save(PcSettings settings) => Result.Success();
+    }
+
+    private sealed class NoPdf : IIdCardPdf
+    {
+        public Result Save(IdCardSheet sheet, IdCardPageType pageType, string path) => Result.Success();
     }
 }

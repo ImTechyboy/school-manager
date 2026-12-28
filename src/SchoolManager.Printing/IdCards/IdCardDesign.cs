@@ -15,7 +15,7 @@ namespace SchoolManager.Printing.IdCards;
 /// Nothing is closer than 3 mm to the cut line, and the top 13.3 mm (the lanyard hole) holds only plain colour. The same drawing
 /// is used for the A4 print and for the preview, so that they cannot differ.
 /// </summary>
-internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
+internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLine = true)
 {
     public const float CardWidth = 54f;
     public const float CardHeight = 85.6f;
@@ -73,7 +73,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
         cell.Width(CellWidth, Unit.Millimetre).Height(CellHeight, Unit.Millimetre).Layers(layers =>
         {
-            layers.PrimaryLayer().Svg(Background(style, colour, plan, face.Photo));
+            layers.PrimaryLayer().Svg(Background(style, colour, plan, face.Photo, cutLine));
             plan.Draw(layers, face, colour);
         });
     }
@@ -685,7 +685,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
     private static string F(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static string Background(IdCardStyle style, CardColour colour, Plan plan, byte[]? photo)
+    private static string Background(IdCardStyle style, CardColour colour, Plan plan, byte[]? photo, bool cutLine)
     {
         var svg = new StringBuilder();
         svg.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {F(CellWidth)} {F(CellHeight)}\">");
@@ -727,8 +727,11 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
                 break;
         }
 
-        // The cut line is drawn last, over the colour that runs past it.
-        svg.Append(CultureInfo.InvariantCulture, $"<rect x=\"{F(Bleed)}\" y=\"{F(Bleed)}\" width=\"{F(CardWidth)}\" height=\"{F(CardHeight)}\" rx=\"3.2\" fill=\"none\" stroke=\"{PrintTheme.IdCards.CutLine}\" stroke-width=\"0.15\"/>");
+        // The cut line is drawn last, over the colour that runs past it. Files for a printer have none: the printer cuts along the marks.
+        if (cutLine)
+        {
+            svg.Append(CultureInfo.InvariantCulture, $"<rect x=\"{F(Bleed)}\" y=\"{F(Bleed)}\" width=\"{F(CardWidth)}\" height=\"{F(CardHeight)}\" rx=\"3.2\" fill=\"none\" stroke=\"{PrintTheme.IdCards.CutLine}\" stroke-width=\"0.15\"/>");
+        }
         svg.Append("</svg>");
         return svg.ToString();
     }

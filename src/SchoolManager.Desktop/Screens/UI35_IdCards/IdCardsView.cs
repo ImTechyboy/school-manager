@@ -50,6 +50,7 @@ public sealed class IdCardsView : UserControl
     private bool _busy;
     private bool _prepared;
     private bool _sectionsRead;
+    private readonly IdCardExportPanel? _export;
 
     public IdCardsView(StudentParts parts, CurrentUser user)
     {
@@ -147,6 +148,13 @@ public sealed class IdCardsView : UserControl
         beside.Children.Add(_lines);
         beside.Children.Add(previewSide);
         page.Children.Add(beside);
+        _export = parts.IdCardPdf is not null && user.Role is Role.Principal or Role.Admin ? new IdCardExportPanel(parts, user) : null;
+
+        if (_export is not null)
+        {
+            page.Children.Add(_export);
+        }
+
         Content = page;
         Loaded += async (_, _) => await PrepareAsync();
     }
@@ -170,6 +178,11 @@ public sealed class IdCardsView : UserControl
         choices.AddRange(_sections.Select(Words));
         _class.ItemsSource = choices;
         _class.SelectedIndex = 0;
+
+        if (_export is not null)
+        {
+            await _export.SetChoicesAsync(_sections);
+        }
 
         if (!sections.IsSuccess)
         {

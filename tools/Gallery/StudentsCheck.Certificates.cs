@@ -492,6 +492,32 @@ internal static partial class StudentsCheck
         {
             yield return $"{role}: a new search drops the students who were ticked, or lists one twice";
         }
+
+        // TASK-089: only the principal and an admin see Export for printer.
+        var mayExport = role is Role.Principal or Role.Admin;
+        var exports = GalleryCheck.Elements(page).OfType<Button>().Where(one => one.Name == "ExportIdCards").ToList();
+
+        if (exports.Count != (mayExport ? 1 : 0))
+        {
+            yield return $"{role}: Export for printer is {(exports.Count == 1 ? "shown" : "missing")} for a role that {(mayExport ? "may" : "may not")} save cards for a printer";
+        }
+
+        if (mayExport && exports.Count == 1)
+        {
+            ShellCheck.Click(exports[0]);
+            Until(() => Says(page, "Choose a folder to save the files in."));
+            Named<TextBox>(page, "ExportIdCardFolder").Text = @"C:\Gallery\Cards";
+            ShellCheck.Click(exports[0]);
+            Until(() => paper.Exported.Count == 1);
+            Until(() => Says(page, "1 file with 2 cards saved"));
+            Settle(window);
+
+            if (paper.Exported[0].Cards != 2 || paper.Exported[0].Type != IdCardPageType.Sheet || !Says(page, "Class 1 A - ID cards.pdf")
+                || !Says(page, "Check the card address of 1 student"))
+            {
+                yield return $"{role}: the export is not written down once, does not name the file, or does not warn about the address that is not checked";
+            }
+        }
     }
 
     // The tick boxes of the students: the box of the look ("Use house colours") is not one of them.
@@ -516,11 +542,11 @@ internal static partial class StudentsCheck
     private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with
     {
         Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates,
-        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates,
+        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates, IdCardPdf = certificates,
     };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper, IIdCardPdf
     {
         public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
 
@@ -553,6 +579,17 @@ internal static partial class StudentsCheck
             Result.Success(new IdCardSheet(
                 new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"), null, "2026-27", false,
                 [.. studentIds.Select(id => new IdCardFace(new IdCardStudent(id, "Asha", null, "1", "Class 1 A", null, null, false), null))]));
+
+        public List<(string Class, int Cards, IdCardPageType Type)> Exported { get; } = [];
+
+        public Result RecordExport(CurrentUser user, string className, int cards, IdCardPageType pageType)
+        {
+            Exported.Add((className, cards, pageType));
+
+            return Result.Success();
+        }
+
+        public Result Save(IdCardSheet sheet, IdCardPageType pageType, string path) => Result.Success();
 
         public TestPrint Print(IdCardSheet sheet, string printer)
         {
