@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-128
+**Last updated:** 28 December 2026, with DEC-129
 
 ## Confirmed answers: Batch 1
 
@@ -1352,6 +1352,12 @@ Planner ruling, 28 December 2026, from RULE-11, RULE-35, UI-45 and the ticket.
 - **Roll numbers:** use the same way a new student gets a roll number at admission today. If admission has no such way, order by name within the new section.
 - **Undo (RULE-35):** "can be undone until money is paid or attendance is marked" is not part of TASK-066 (no acceptance criterion or test needs it). Do not build it now; the Planner records it as a later item.
 - **Left students** are not moved. **Students on the waiting list or with a transfer certificate** are not in the moving-up list.
+
+### DEC-129: T-52 part 2 questions (TASK-078, QA on PR 153)
+
+Planner ruling, 28 December 2026.
+- **Machine time on Test connection (BUG-475):** the reading protocol has no clock request, so part 2 shows the PC time and says "the machine's own time comes with Fix Clock". The machine time and the difference are added by TASK-082, when the clock layout is written into `docs/T52_READ_PROTOCOL.md`.
+- **Who must be signed in:** the timer reads only while somebody is signed in who may import punches (Principal or Admin). With only a teacher or a clerk signed in nothing is read. That is accepted: the next read gets every missed punch, so nothing is lost, and the late-punch decisions need the Principal anyway.
 
 ## Fee rules requested in the Batch 2 review
 
