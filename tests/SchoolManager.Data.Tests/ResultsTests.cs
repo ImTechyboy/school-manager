@@ -157,6 +157,9 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal(1, (await new WorkOutResultsAction(_store).RunAsync(Principal, Section)).Value);
         Assert.Equal(8000, Row(912).Percent);
         Assert.Equal(2, _pc.Read<long>("SELECT row_version FROM final_result WHERE enrolment_id = 912;"));
+
+        // The history of the second working out shows the old result and the new one, with the pass line (BUG-430, BUG-432).
+        Assert.Equal(1, _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'final_result' AND action = 'EDIT' AND entity_id = 912 AND old_json LIKE '%\"percent\":\"70.00\"%' AND old_json LIKE '%\"grade\":\"B2\"%' AND new_json LIKE '%\"percent\":\"80.00\"%' AND new_json LIKE '%\"passLine\":\"33%\"%';"));
     }
 
     [Fact]
@@ -168,6 +171,8 @@ public sealed class ResultsTests : IDisposable
 
         _pc.Execute("UPDATE final_result SET finalised_at = '2026-04-02T09:00:00Z' WHERE enrolment_id = 911;");
         Assert.Equal(ResultsStore.Finalised, (await new WorkOutResultsAction(_store).RunAsync(Principal, Section)).Error!.Message);
+        _pc.Execute($"INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (52, 1, (SELECT min(id) FROM class_level), 'S', {By});");
+        Assert.Equal(WorkOutResultsAction.NoStudents, (await new WorkOutResultsAction(_store).RunAsync(Principal, 52)).Error!.Message);
         Assert.Equal(ResultsStore.NoClass, (await new WorkOutResultsAction(_store).RunAsync(Principal, 999)).Error!.Message);
     }
 

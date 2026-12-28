@@ -54,6 +54,8 @@ public sealed class WorkOutResultsAction(IResultsStore store) : IAction
 {
     public static Permission Permission => new(Area.FinalResults, Verb.Approve);
 
+    public const string NoStudents = "This class has no students.";
+
     public const string NoExams = "No exam with marks is set up for this class yet.";
 
     public static string Percent(int percentX100) => (percentX100 / 100m).ToString("0.00", CultureInfo.InvariantCulture);
@@ -77,6 +79,11 @@ public sealed class WorkOutResultsAction(IResultsStore store) : IAction
             }
 
             var inputs = read.Value;
+
+            if (inputs.Students.Count == 0)
+            {
+                return Result.Failure<int>(new AppError(AppErrorKind.Rule, NoStudents));
+            }
 
             if (inputs.Students.All(student => student.Subjects.Count == 0))
             {
