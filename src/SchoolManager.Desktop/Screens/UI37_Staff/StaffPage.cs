@@ -225,6 +225,15 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _shownButtons = both;
 
         var form = new StackPanel();
+
+        // Four tabs of the Segment style, each 100 wide at least, are wider than the drawer: the tabs here may be narrower.
+        if (System.Windows.Application.Current?.TryFindResource("Segment") is Style segment)
+        {
+            var narrow = new Style(typeof(ListBoxItem), segment);
+            narrow.Setters.Add(new Setter(MinWidthProperty, 80.0));
+            _tabs.ItemContainerStyle = narrow;
+        }
+
         _tabs.Items.Add("Details");
         _tabs.Items.Add("Leave");
 
