@@ -296,6 +296,7 @@ public sealed class HistoryTests : FeeTests
         await Students();
         await Exams();
         await Attendance();
+        await NewYear();
 
         var all = typeof(IAction).Assembly.GetTypes().Where(type => type is { IsClass: true } && type.IsAssignableTo(typeof(IAction)))
             .Select(type => type.Name).Where(name => !name.StartsWith("Read", StringComparison.Ordinal));
@@ -478,6 +479,20 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(SaveGradeScaleAction), Head,
                 () => new SaveGradeScaleAction(exams).RunAsync(Head, [new GradeBand("Pass", 3300), new GradeBand("Fail", 0)]));
             await watch.Step(nameof(RemoveExamAction), Head, () => new RemoveExamAction(exams).RunAsync(Head, exam.Id, exam.Version));
+        }
+
+        async Task NewYear()
+        {
+            // A new school year: the dates, the classes, one more section, the fee amounts, and the last step.
+            _pc.Execute($"INSERT INTO final_result (enrolment_id, outcome, suggestion, decision, detail_json, created_at, created_by) SELECT id, 'PASS', 'PROMOTE', 'PROMOTE', '{{}}', {By} FROM enrolment WHERE left_on IS NULL AND id NOT IN (SELECT enrolment_id FROM final_result);");
+            var year = new NewYearStore(_pc.Database, _clock);
+            await watch.Step(nameof(SaveNewYearDatesAction), Head, () => new SaveNewYearDatesAction(year).RunAsync(Head, new("2027-28", new DateOnly(2027, 4, 1), new DateOnly(2028, 3, 31))));
+            await watch.Step(nameof(CopyNewYearClassesAction), Head, () => new CopyNewYearClassesAction(year).RunAsync(Head));
+            await watch.Step(nameof(AddNewYearSectionAction), Head, () => new AddNewYearSectionAction(year).RunAsync(Head, 1, null, "Z"));
+            // The classes that grew: a section in every class for the students who move up.
+            _pc.Execute($"INSERT INTO class_section (academic_year_id, class_level_id, name, created_at, created_by) SELECT 2, l.id, s.name, {By} FROM class_level l CROSS JOIN (SELECT DISTINCT name FROM class_section WHERE academic_year_id = 1) s WHERE l.is_active = 1 AND NOT EXISTS (SELECT 1 FROM class_section c WHERE c.academic_year_id = 2 AND c.class_level_id = l.id AND c.name = s.name COLLATE NOCASE);");
+            await watch.Step(nameof(CopyNewYearFeesAction), Head, () => new CopyNewYearFeesAction(year).RunAsync(Head));
+            await watch.Step(nameof(StartNewYearAction), Head, () => new StartNewYearAction(year, new TestBackups()).RunAsync(Head, "C:\\Backups"));
         }
 
         async Task Attendance()

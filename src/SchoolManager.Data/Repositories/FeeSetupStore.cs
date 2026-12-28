@@ -356,6 +356,25 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
         });
     }
 
+    /// <summary>
+    /// For a new school year (TASK-066): makes the fee amounts that one year has and another lacks, with due dates for the new start.
+    /// Hidden fee types are left out (DEC-53). Gives the number made.
+    /// </summary>
+    internal int CopyPlans(UnitOfWork unit, CurrentUser user, long from, long to, DateOnly toStart)
+    {
+        var have = Plans(unit, to).Select(row => row.Plan.Key).ToHashSet();
+        var used = Types(unit).Where(type => type.Used).Select(type => type.Id!.Value).ToHashSet();
+        var made = 0;
+
+        foreach (var row in Plans(unit, from).Where(row => !have.Contains(row.Plan.Key) && used.Contains(row.Plan.Key.FeeTypeId)))
+        {
+            AddPlan(unit, user, new Year(to, string.Empty, toStart), row.Plan with { Version = 0 });
+            made++;
+        }
+
+        return made;
+    }
+
     private void AddPlan(UnitOfWork unit, CurrentUser user, Year year, FeePlan plan)
     {
         var id = Insert(

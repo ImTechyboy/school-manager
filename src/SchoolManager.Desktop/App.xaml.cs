@@ -41,6 +41,7 @@ using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
+using SchoolManager.Desktop.Screens.UI45_NewYear;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Domain.Licence;
@@ -1095,7 +1096,40 @@ public partial class App : System.Windows.Application
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
 
     private SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
-        new(SettingsFor(database, clock), user);
+        new(SettingsFor(database, clock) with { NewYear = NewYearFor(database, user, clock) }, user);
+
+    // "New school year": its last step makes a backup first, in the folder of the backups (DEC-37).
+    private NewYearParts? NewYearFor(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        if (InPractice || _data is not { } data)
+        {
+            return null;
+        }
+
+        return new NewYearParts(new NewYearStore(database, clock), data)
+        {
+            BackupFolder = async () =>
+            {
+                var overview = await new ShowBackupsAction(data, data, clock).RunAsync(user);
+
+                if (overview.IsSuccess && overview.Value.Status.SetUp && Directory.Exists(Path.GetPathRoot(overview.Value.Facts.Folder)))
+                {
+                    return overview.Value.Facts.Folder;
+                }
+
+                var box = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder for the backups" };
+
+                if (box.ShowDialog() != true)
+                {
+                    return null;
+                }
+
+                var saved = await new ChooseBackupFolderAction(new UnitOfWorkFactory(database, clock)).RunAsync(user, box.FolderName);
+                return saved.IsSuccess ? box.FolderName : null;
+            },
+            Alone = work => _backups is { } runner ? runner.AloneAsync(work) : work(),
+        };
+    }
 
     private SettingsParts SettingsFor(DbConnectionFactory database, IClock clock)
     {

@@ -299,6 +299,13 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal(("66.00%", "B2"), (final[0].Subjects[0].Percent, final[0].Subjects[0].Grade));
         Assert.Equal(("76.00%", "B1", "Pass"), (final[0].OverallPercent, final[0].OverallGrade, final[0].Result));
 
+        // The grade names and the scale can change later, and a finalised card still shows the grades it was saved with (BUG-522).
+        _pc.Execute("UPDATE grade_band SET grade = 'G' || min_percent_x100, min_percent_x100 = min_percent_x100 / 2 WHERE min_percent_x100 > 0;");
+        var renamed = (await cards.RunAsync(Admin, Section, _final)).Value;
+        Assert.Equal(new CardCell("60 / 100", "C1"), renamed[0].Subjects[0].Exams[0]);
+        Assert.Equal(("66.00%", "B2", "76.00%", "B1"), (renamed[0].Subjects[0].Percent, renamed[0].Subjects[0].Grade, renamed[0].OverallPercent, renamed[0].OverallGrade));
+        Assert.Equal(final.Select(card => card.Subjects.Select(subject => subject.Grade)), renamed.Select(card => card.Subjects.Select(subject => subject.Grade)));
+
         // The profile shows the finalised result with each paper behind it (UI-11).
         var shown = students.Profile(911, new ProfileScope(null, false, false, false, false, true)).Value.Results!.Single();
         Assert.Equal(("76.00%", "B1", "Pass", "Promote"), (shown.Percent, shown.Grade, shown.Outcome, shown.Decision));

@@ -11,6 +11,7 @@ using SchoolManager.Desktop.Screens.UI29_Machines;
 using SchoolManager.Desktop.Screens.UI20_FeeSetup;
 using SchoolManager.Desktop.Screens.UI43_Users;
 using SchoolManager.Desktop.Screens.UI44_History;
+using SchoolManager.Desktop.Screens.UI45_NewYear;
 using SchoolManager.Domain.Licence;
 
 namespace SchoolManager.Desktop.Screens.UI42_Settings;
@@ -36,6 +37,9 @@ public sealed record SettingsParts(
     /// <summary>Class teachers and subject teachers under Classes. Null leaves them out.</summary>
     public IClassTeacherStore? Teachers { get; init; }
     public IExamStore? Exams { get; init; }
+
+    /// <summary>"New school year". Null leaves it out.</summary>
+    public NewYearParts? NewYear { get; init; }
 }
 
 /// <summary>
@@ -85,6 +89,10 @@ public sealed class SettingsPage : UserControl, IPageFooter
             "Staff attendance",
             RolePermissions.For(user.Role, ReadMachinesAction.Permission) != Grant.No,
             () => new MachinesSection(parts.Work, parts.Clock, user));
+        Section(
+            "New school year",
+            RolePermissions.For(user.Role, ReadNewYearAction.Permission) == Grant.Yes && parts.NewYear is not null,
+            () => new NewYearSection(parts.NewYear!, user));
         Section(
             "History",
             RolePermissions.For(user.Role, ReadHistoryAction.Permission) != Grant.No,
