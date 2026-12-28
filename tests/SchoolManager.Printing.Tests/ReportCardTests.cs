@@ -108,6 +108,9 @@ public sealed class ReportCardTests
     public void A_card_with_no_hindi_name_or_photo_or_remark_prints_without_them()
     {
         var plain = Card(photo: false, remark: null) with { NameHindi = null, Father = null, Mother = null, Activities = [] };
+        Save(new ReportCard([plain]), "no-photo");
+        var long_ = Card(subjects: 8, name: "Venkata Subramaniam Raghunathan Iyer-Krishnamurthy", photo: true) with { NameHindi = "वेंकट सुब्रमण्यम रघुनाथन अय्यर-कृष्णमूर्ति" };
+        Save(new ReportCard([long_]), "long-name");
         var text = PdfText.Read(new ReportCard([plain]).GeneratePdf());
 
         Assert.Contains("Asha Verma 1", text, StringComparison.Ordinal);
