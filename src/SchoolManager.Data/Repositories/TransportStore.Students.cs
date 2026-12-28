@@ -1,0 +1,302 @@
+using System.Globalization;
+using Dapper;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Transport;
+using SchoolManager.Data.Connection;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Data.Repositories;
+
+/// <summary>Students and their stops (TASK-072, TBL-65). Every change makes the bus fees follow (RULE-24, RULE-38).</summary>
+public sealed partial class TransportStore
+{
+    private const string Dates = "yyyy-MM-dd";
+
+    // Students who have this stop now and have not left.
+    private const string Live = "t.to_date IS NULL AND e.left_on IS NULL";
+
+    public Result<RouteSeats> Students(long routeId) => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+
+        if (RoutesOf(unit).Value.FirstOrDefault(one => one.Id == routeId) is not { } route)
+        {
+            return Result.Failure<RouteSeats>(new AppError(AppErrorKind.Rule, TransportRules.NoRoute));
+        }
+
+        var seats = (int)unit.Connection.ExecuteScalar<long>(
+            "SELECT ifnull((SELECT v.seats FROM bus_route r JOIN vehicle v ON v.id = r.vehicle_id WHERE r.id = @routeId), 0);",
+            new { routeId },
+            unit.Transaction);
+        var students = unit.Connection
+            .Query<(long Stop, long Id, string Name, string AdmissionNo, string Class, string From)>(
+                $"""
+                SELECT b.id, s.id, s.full_name, s.admission_no, l.name || ifnull(' ' || m.name, '') || ' ' || c.name, t.from_date
+                FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
+                JOIN enrolment e ON e.id = t.enrolment_id JOIN student s ON s.id = e.student_id
+                JOIN class_section c ON c.id = e.class_section_id JOIN class_level l ON l.id = c.class_level_id
+                LEFT JOIN stream m ON m.id = c.stream_id
+                WHERE b.route_id = @routeId AND {Live}
+                ORDER BY s.full_name COLLATE NOCASE, s.id;
+                """,
+                new { routeId },
+                unit.Transaction)
+            .ToLookup(row => row.Stop, row => new StopStudent(row.Id, row.Name, row.AdmissionNo, row.Class, Date(row.From)));
+        var stops = StopsOf(unit, routeId).Value
+            .Select(stop => new StopWithStudents(stop, [.. students[stop.Id]]))
+            .ToList();
+
+        return Result.Success(new RouteSeats(route, seats, stops.Sum(one => one.Students.Count), stops));
+    });
+
+    public Result<BusAssigned> Assign(long studentId, long stopId, DateOnly from, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var done = AssignIn(unit, clock, user, studentId, stopId, from, fees: true);
+
+            if (done.IsSuccess)
+            {
+                work.Commit();
+            }
+
+            return done;
+        });
+    }
+
+    /// <summary>
+    /// Gives the stop inside a transaction that is already open. A new admission uses this too, and makes its
+    /// fees itself afterwards (<paramref name="fees"/> false).
+    /// </summary>
+    internal static Result<BusAssigned> AssignIn(
+        UnitOfWork unit, IClock clock, CurrentUser user, long studentId, long stopId, DateOnly from, bool fees)
+    {
+        var enrolment = unit.Connection.QuerySingleOrDefault<(long Id, string Joined, string? Left, string YearEnd)?>(
+            """
+            SELECT e.id, e.joined_on, e.left_on, y.end_date FROM enrolment e JOIN academic_year y ON y.id = e.academic_year_id
+            WHERE e.student_id = @studentId AND y.is_current = 1;
+            """,
+            new { studentId },
+            unit.Transaction);
+
+        if (enrolment is not { } place)
+        {
+            return Refused<BusAssigned>(StopRules.NoStudent);
+        }
+
+        if (place.Left is not null)
+        {
+            return Refused<BusAssigned>(StopRules.Left);
+        }
+
+        var stop = unit.Connection.QuerySingleOrDefault<(long Id, string? Name, long StopOn, long RouteOn, string Route, long RouteId)?>(
+            """
+            SELECT b.id, b.name, b.is_active, r.is_active, r.name, r.id FROM bus_stop b JOIN bus_route r ON r.id = b.route_id WHERE b.id = @stopId;
+            """,
+            new { stopId },
+            unit.Transaction);
+
+        if (stop is not { Name: not null } found)
+        {
+            return Refused<BusAssigned>(StopRules.NoStop);
+        }
+
+        if (found.StopOn == 0 || found.RouteOn == 0)
+        {
+            return Refused<BusAssigned>(StopRules.StopOff);
+        }
+
+        var today = clock.Today;
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
+        var joined = Date(place.Joined);
+
+        if (from < joined)
+        {
+            return Refused<BusAssigned>(StopRules.TooEarly(Text(joined)));
+        }
+
+        if (from < monthStart)
+        {
+            return Refused<BusAssigned>(StopRules.BeforeThisMonth(Text(monthStart)));
+        }
+
+        if (from > Date(place.YearEnd))
+        {
+            return Refused<BusAssigned>(StopRules.AfterYear(place.YearEnd));
+        }
+
+        var old = unit.Connection.QuerySingleOrDefault<(long Id, long Stop, string From)?>(
+            "SELECT id, bus_stop_id, from_date FROM student_transport WHERE enrolment_id = @Id AND to_date IS NULL;", new { place.Id }, unit.Transaction);
+
+        if (old is { } before)
+        {
+            if (before.Stop == stopId)
+            {
+                return Refused<BusAssigned>(StopRules.SameStop);
+            }
+
+            if (Date(before.From) >= from)
+            {
+                return Refused<BusAssigned>(StopRules.LaterThanOld(before.From));
+            }
+
+            // One stop at a time: the old one ends the day before the new one starts (RULE-38).
+            unit.EnsureOpen();
+            unit.Connection.Execute(
+                "UPDATE student_transport SET to_date = @to, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
+                new { to = Text(from.AddDays(-1)), now = Stamp(clock), user = user.Id, before.Id },
+                unit.Transaction);
+            unit.History.Add(user, new HistoryEntry(
+                "EDIT", "student_transport", before.Id, OldValues: new { toDate = (string?)null }, NewValues: new { toDate = Text(from.AddDays(-1)) }));
+        }
+
+        unit.EnsureOpen();
+        var id = unit.Connection.ExecuteScalar<long>(
+            "INSERT INTO student_transport (enrolment_id, bus_stop_id, from_date, created_at, created_by) VALUES (@Id, @stopId, @from, @now, @user) RETURNING id;",
+            new { place.Id, stopId, from = Text(from), now = Stamp(clock), user = user.Id },
+            unit.Transaction);
+        unit.History.Add(user, new HistoryEntry(
+            "ADD", "student_transport", id, NewValues: new { stop = $"{found.Route}, {found.Name}", fromDate = Text(from) }));
+
+        if (fees && ChargeRepository.Fit(unit, clock, user, studentId) is { IsSuccess: false } failed)
+        {
+            return Result.Failure<BusAssigned>(failed.Error!);
+        }
+
+        var seats = (int)unit.Connection.ExecuteScalar<long>(
+            "SELECT ifnull((SELECT v.seats FROM bus_route r JOIN vehicle v ON v.id = r.vehicle_id WHERE r.id = @RouteId), 0);",
+            new { found.RouteId },
+            unit.Transaction);
+        var used = (int)unit.Connection.ExecuteScalar<long>(
+            $"""
+            SELECT count(*) FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
+            JOIN enrolment e ON e.id = t.enrolment_id WHERE b.route_id = @RouteId AND {Live};
+            """,
+            new { found.RouteId },
+            unit.Transaction);
+
+        return Result.Success(new BusAssigned(seats > 0 && used > seats, used, seats));
+    }
+
+    public Result StopBus(long studentId, DateOnly lastDay, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+            var live = unit.Connection.QuerySingleOrDefault<(long Id, string From)?>(
+                """
+                SELECT t.id, t.from_date FROM student_transport t JOIN enrolment e ON e.id = t.enrolment_id
+                JOIN academic_year y ON y.id = e.academic_year_id
+                WHERE e.student_id = @studentId AND y.is_current = 1 AND t.to_date IS NULL;
+                """,
+                new { studentId },
+                unit.Transaction);
+
+            if (live is not { } found)
+            {
+                return Refused<bool>(StopRules.NoBus);
+            }
+
+            if (lastDay < Date(found.From))
+            {
+                return Refused<bool>(StopRules.BeforeStart(found.From));
+            }
+
+            unit.EnsureOpen();
+            unit.Connection.Execute(
+                "UPDATE student_transport SET to_date = @to, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
+                new { to = Text(lastDay), now = Stamp(clock), user = user.Id, found.Id },
+                unit.Transaction);
+            work.History.Add(user, new HistoryEntry(
+                "EDIT", "student_transport", found.Id, OldValues: new { toDate = (string?)null }, NewValues: new { toDate = Text(lastDay) }));
+
+            if (ChargeRepository.Fit(unit, clock, user, studentId) is { IsSuccess: false } failed)
+            {
+                return Result.Failure<bool>(failed.Error!);
+            }
+
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    public Result<BusStudent> FindStudent(string admissionNo) => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+        var found = unit.Connection.QuerySingleOrDefault<(long Id, string? Name, string AdmissionNo, string Class, string? Route, string? Stop)?>(
+            """
+            SELECT s.id, s.full_name, s.admission_no, l.name || ifnull(' ' || m.name, '') || ' ' || c.name,
+                (SELECT r.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id JOIN bus_route r ON r.id = b.route_id
+                 WHERE t.enrolment_id = e.id AND t.to_date IS NULL),
+                (SELECT b.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
+                 WHERE t.enrolment_id = e.id AND t.to_date IS NULL)
+            FROM student s JOIN enrolment e ON e.student_id = s.id JOIN academic_year y ON y.id = e.academic_year_id AND y.is_current = 1
+            JOIN class_section c ON c.id = e.class_section_id JOIN class_level l ON l.id = c.class_level_id LEFT JOIN stream m ON m.id = c.stream_id
+            WHERE s.admission_no = @admissionNo COLLATE NOCASE AND e.left_on IS NULL;
+            """,
+            new { admissionNo },
+            unit.Transaction);
+
+        return found is { Name: not null } student
+            ? Result.Success(new BusStudent(student.Id, student.Name, student.AdmissionNo, student.Class, student.Route is null ? null : $"{student.Route}, {student.Stop}"))
+            : Result.Failure<BusStudent>(new AppError(AppErrorKind.Rule, StopRules.NotFound));
+    });
+
+    public Result<IReadOnlyList<OldBusFeeStudent>> OldBusFee() => _work.Run(work =>
+    {
+        var unit = (UnitOfWork)work;
+
+        // A fee type of the school (not the Transport type) whose name has "bus" in it, paid by a student who has a stop now.
+        IReadOnlyList<OldBusFeeStudent> students = unit.Connection
+            .Query<(long Id, string Name, string Class, string FeeType)>(
+                $"""
+                SELECT DISTINCT s.id, s.full_name, l.name || ifnull(' ' || m.name, '') || ' ' || c.name, h.name
+                FROM student_transport t JOIN enrolment e ON e.id = t.enrolment_id JOIN student s ON s.id = e.student_id
+                JOIN class_section c ON c.id = e.class_section_id JOIN class_level l ON l.id = c.class_level_id LEFT JOIN stream m ON m.id = c.stream_id
+                JOIN charge g ON g.enrolment_id = e.id AND g.cancelled_at IS NULL
+                JOIN fee_head h ON h.id = g.fee_head_id AND h.kind = 'REGULAR' AND h.name LIKE '%bus%' COLLATE NOCASE
+                WHERE {Live}
+                  AND NOT EXISTS (SELECT 1 FROM fee_opt_out o WHERE o.enrolment_id = e.id AND o.fee_head_id = h.id)
+                ORDER BY s.full_name COLLATE NOCASE, s.id;
+                """,
+                transaction: unit.Transaction)
+            .Select(row => new OldBusFeeStudent(row.Id, row.Name, row.Class, row.FeeType))
+            .ToList();
+
+        return Result.Success(students);
+    });
+
+    // After a stop's fee changed: the students who have it now get their unbilled months again.
+    private Result FitStudentsOf(UnitOfWork unit, CurrentUser user, long stopId)
+    {
+        var students = unit.Connection.Query<long>(
+            """
+            SELECT DISTINCT e.student_id FROM student_transport t JOIN enrolment e ON e.id = t.enrolment_id
+            JOIN academic_year y ON y.id = e.academic_year_id AND y.is_current = 1
+            WHERE t.bus_stop_id = @stopId AND (t.to_date IS NULL OR t.to_date >= @today);
+            """,
+            new { stopId, today = Text(clock.Today) },
+            unit.Transaction).ToList();
+
+        foreach (var student in students)
+        {
+            if (ChargeRepository.Fit(unit, clock, user, student) is { IsSuccess: false } failed)
+            {
+                return failed;
+            }
+        }
+
+        return Result.Success();
+    }
+
+    private static string Stamp(IClock clock) => clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    private static DateOnly Date(string text) => DateOnly.ParseExact(text, Dates, CultureInfo.InvariantCulture);
+
+    private static string Text(DateOnly day) => day.ToString(Dates, CultureInfo.InvariantCulture);
+}

@@ -140,6 +140,7 @@ public sealed class HistoryTests : FeeTests
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
+        nameof(ReadRouteStudentsAction), nameof(ReadOldBusFeeAction), nameof(FindBusStudentAction),
         nameof(ReadVehiclesAction), nameof(ReadVehicleChoicesAction), nameof(ReadRoutesAction), nameof(ReadStopsAction),
         nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintCertificateTestAction), nameof(PrintIdCardsAction), nameof(ReadIdCardLookAction), nameof(PreviewIdCardAction), nameof(PrintReportCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
         nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
@@ -584,6 +585,13 @@ public sealed class HistoryTests : FeeTests
                     [saved.Parents[0] with { Phone = "9876500001" }])));
             await watch.Step(nameof(LinkSiblingAction), Office, () => new LinkSiblingAction(_students).RunAsync(Office, asha, older));
             await watch.Step(nameof(RemoveSiblingAction), Office, () => new RemoveSiblingAction(_students).RunAsync(Office, asha, older));
+
+            // A stop is given, and then the bus is stopped. The route and its stop are set up with the actions above.
+            _pc.Execute($"INSERT INTO bus_route (id, name, created_at, created_by) VALUES (900, 'South', {By});");
+            _pc.Execute($"INSERT INTO bus_stop (id, route_id, name, stop_order, monthly_fee_paise, created_at, created_by) VALUES (900, 900, 'Mansarovar', 1, 100000, {By});");
+            var buses = new TransportStore(_pc.Database, _clock);
+            await watch.Step(nameof(AssignStopAction), Office, () => new AssignStopAction(buses).RunAsync(Office, asha, 900, _clock.Today));
+            await watch.Step(nameof(StopBusAction), Office, () => new StopBusAction(buses).RunAsync(Office, asha, _clock.Today));
             await watch.Step(nameof(ChangeSectionAction), Office, () => new ChangeSectionAction(_students).RunAsync(Office, new SectionChange(asha, version(), 12)));
             await watch.Step(nameof(ChangeSectionAction), Office, () => new ChangeSectionAction(_students).RunAsync(Office, new SectionChange(asha, version(), 11)));
             await watch.Step(nameof(PreviousDuesAction), Head, () => new PreviousDuesAction(_charges).RunAsync(Head, asha, Rupees(700), Money.Zero));
