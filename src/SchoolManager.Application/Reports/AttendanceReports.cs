@@ -168,12 +168,16 @@ public sealed class AttendanceReportsAction(IReportStore store, IAttendanceReads
         _ => "V",
     };
 
+    // One decimal place, so that 74.51% is not read as the 75% that the list is below.
+    private static string Tenths(int? tenths) =>
+        tenths is { } value ? $"{value / 10}.{value % 10}%" : string.Empty;
+
     private Result<ReportTable> Low(ReportHead head, ReportRequest request) => ReportSteps.With(
         reads.Rules(), rules => ReportSteps.With(reads.Tracks(request.Period, request.ClassId, null), tracks =>
         {
             var low = tracks
                 .Where(track => AttendancePercent.Below(track.Marks, rules.Calendar, LowBelow, track.JoinedOn, track.LeftOn))
-                .Select(track => (Track: track, Percent: AttendancePercent.Of(track.Marks, rules.Calendar, track.JoinedOn, track.LeftOn)))
+                .Select(track => (Track: track, Percent: AttendancePercent.Tenths(track.Marks, rules.Calendar, track.JoinedOn, track.LeftOn)))
                 .OrderBy(pair => pair.Percent).ThenBy(pair => pair.Track.Class, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(pair => pair.Track.RollNo ?? int.MaxValue)
                 .ToList();
@@ -194,7 +198,7 @@ public sealed class AttendanceReportsAction(IReportStore store, IAttendanceReads
                         return new ReportRow(
                         [
                             pair.Track.Class, pair.Track.RollNo, pair.Track.Name, counted.Count,
-                            counted.Count(mark => mark.Status == AttendanceStatus.Absent), $"{pair.Percent}%", pair.Track.Parent, pair.Track.Phone,
+                            counted.Count(mark => mark.Status == AttendanceStatus.Absent), Tenths(pair.Percent), pair.Track.Parent, pair.Track.Phone,
                         ]);
                     }),
                 ],

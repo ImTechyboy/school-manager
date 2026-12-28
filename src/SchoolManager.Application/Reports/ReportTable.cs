@@ -44,6 +44,11 @@ public sealed record ReportTable(
         ? [.. Columns.Select((column, at) => Total(column, at))]
         : [];
 
+    // The word "Total" stands in the first column of words that adds nothing. A number column is too narrow for it (the Roll column of
+    // the register of one section), and is used only when there is no other.
+    private int WordAt => Columns.Select((column, at) => (column, at)).Where(pair => !pair.column.Adds && !pair.column.IsNumber)
+        .Select(pair => (int?)pair.at).FirstOrDefault() ?? 0;
+
     /// <summary>What a person reads in a cell. The Excel file has real dates and amounts instead.</summary>
     public static string Words(object? cell) => cell switch
     {
@@ -58,7 +63,7 @@ public sealed record ReportTable(
     {
         if (!column.Adds)
         {
-            return at == 0 ? "Total" : null;
+            return at == WordAt ? "Total" : null;
         }
 
         var cells = Rows.Where(row => row.Counts).Select(row => row.Cells[at]).Where(cell => cell is not null).ToList();

@@ -37,6 +37,7 @@ internal static partial class StudentsCheck
         problems.AddRange(LongReport(themes));
         problems.AddRange(WholeWords(themes));
         problems.AddRange(WideNumbers(themes));
+        problems.AddRange(RegisterLook(themes, folder));
         problems.AddRange(StudentExports(themes, folder));
         problems.AddRange(ReceiptExports(themes));
         return problems;
@@ -472,6 +473,52 @@ internal static partial class StudentsCheck
 
             window.Close();
         }
+    }
+
+    // The monthly register of one section on the screen: 31 days of one letter each, six totals, and the word "Total" under the names. One
+    // picture of it in Light, and no heading, letter or number that breaks into two lines (BUG-409, BUG-413).
+    private static IEnumerable<string> RegisterLook(ThemeService themes, string folder)
+    {
+        List<ReportColumn> columns = [new("Roll", 3, true), new("Student", 12)];
+        columns.AddRange(Enumerable.Range(1, 31).Select(day => new ReportColumn(day.ToString(System.Globalization.CultureInfo.InvariantCulture), 1.6, false, false, Tight: true)));
+        columns.AddRange(new[] { "P", "A", "L", "H", "V" }.Select(heading => new ReportColumn(heading, 3.8, true, true, Tight: true)));
+        columns.Add(new("%", 3.5, true, false, Tight: true));
+        var rows = Enumerable.Range(1, 12).Select(roll =>
+        {
+            var marks = Enumerable.Range(1, 31).Select(day => (day, sunday: day % 7 == 5))
+                .Select(pair => pair.sunday ? "-" : roll % 5 == 0 && pair.day < 6 ? "A" : roll % 4 == 0 && pair.day % 9 == 0 ? "L" : "P").ToList();
+            var count = (string letter) => marks.Count(mark => mark == letter);
+
+            return new ReportRow([roll, $"Student {roll:00}", .. marks, count("P"), count("A"), count("L"), 0, 0, "100%"]);
+        }).ToList();
+        var table = new ReportTable(
+            "Monthly register", "Class 1 A, July 2026", new ReportHead("Sunrise Public School", Today), columns, rows, new Permission(Area.StudentAttendance, Verb.Export));
+        var paper = new PaperTable { Width = 1000, Height = 520 };
+        var window = new Window { Content = paper, SizeToContent = SizeToContent.WidthAndHeight, Left = -20000, ShowInTaskbar = false };
+        window.Show();
+        paper.Show(table);
+        Settle(window);
+
+        foreach (var text in Below(paper).OfType<TextBlock>().Where(text => text.IsVisible && text.Text.Length > 0))
+        {
+            var one = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+            Typography.SetNumeralAlignment(one, Typography.GetNumeralAlignment(text));
+            one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            // Whole on one line is as wide as it is, so a word that is wider than its place is broken, as in WideNumbers.
+            if (one.DesiredSize.Width > text.ActualWidth + 0.5 && text.Text.Length < 6)
+            {
+                yield return $"The register: {text.Text} is broken into two lines";
+            }
+
+            if (text.TranslatePoint(new Point(text.ActualWidth, 0), paper).X > paper.Width + 0.5)
+            {
+                yield return $"The register: {text.Text} is off the page";
+            }
+        }
+
+        GalleryCheck.Save(paper, 1, Path.Combine(folder, "reports-register-1000.png"));
+        window.Close();
     }
 
     // Only the lines in view are drawn, and the last one can be reached. Too many rows go only to Excel.
