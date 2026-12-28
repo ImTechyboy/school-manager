@@ -20,25 +20,25 @@ internal static class SettingsCheck
     public static IEnumerable<string> Run(ThemeService themes, string folder)
     {
         var problems = new List<string>();
-        problems.AddRange(GalleryCheck.Noted("Classes", () => Classes(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("Subjects", () => Subjects(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("Admin", () => Admin(themes)));
-        problems.AddRange(GalleryCheck.Noted("Failures", () => Failures(themes)));
-        problems.AddRange(GalleryCheck.Noted("SectionsCheck", () => SectionsCheck.Run(themes)));
-        problems.AddRange(GalleryCheck.Noted("Users", () => Users(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("UsersCheck", () => UsersCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("StaffCheck", () => StaffCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("TeacherCheck", () => TeacherCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("StaffAttendanceCheck", () => StaffAttendanceCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("MachinesCheck", () => MachinesCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("ExamCheck", () => ExamCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("MarksCheck", () => MarksCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("ResultsCheck", () => ResultsCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("ReportCardsCheck", () => ReportCardsCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("AttendanceCheck", () => AttendanceCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("FeeSetupCheck", () => FeeSetupCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("AutoFillCheck", () => AutoFillCheck.Run(themes, folder)));
-        problems.AddRange(GalleryCheck.Noted("StudentsCheck", () => StudentsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Classes", () => Classes(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Subjects", () => Subjects(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Admin", () => Admin(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Failures", () => Failures(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.SectionsCheck.Run", () => SectionsCheck.Run(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Users", () => Users(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.UsersCheck.Run", () => UsersCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.StaffCheck.Run", () => StaffCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.TeacherCheck.Run", () => TeacherCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.StaffAttendanceCheck.Run", () => StaffAttendanceCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.MachinesCheck.Run", () => MachinesCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.ExamCheck.Run", () => ExamCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.MarksCheck.Run", () => MarksCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.ResultsCheck.Run", () => ResultsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.ReportCardsCheck.Run", () => ReportCardsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.AttendanceCheck.Run", () => AttendanceCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.FeeSetupCheck.Run", () => FeeSetupCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.AutoFillCheck.Run", () => AutoFillCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.StudentsCheck.Run", () => StudentsCheck.Run(themes, folder)));
         themes.Apply(AppTheme.Light);
         return problems;
     }
