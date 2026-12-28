@@ -113,7 +113,8 @@ internal static class MarksCheck
         page.AskToLeave = () => true;
         second.Text = "60";
         ShellCheck.Press(second, Key.Enter);
-        SettingsCheck.Until(() => store.Saved.ContainsKey(2));
+        // The store has the mark before the page has heard of it: the old refusal is still on the page until the save is finished.
+        SettingsCheck.Until(() => store.Saved.ContainsKey(2) && page.Problem.Length == 0);
         Settle(window);
 
         if (store.Saved[2].MarksX100 != 6000 || page.Problem.Length > 0)
@@ -135,7 +136,7 @@ internal static class MarksCheck
 
         Named<TextBox>(page, "GraceReason3").Text = "Rain on the day";
         ShellCheck.Press(Named<TextBox>(page, "GraceReason3"), Key.Enter);
-        SettingsCheck.Until(() => store.Saved.ContainsKey(3));
+        SettingsCheck.Until(() => store.Saved.ContainsKey(3) && page.Problem.Length == 0);
 
         if (store.Saved[3].GraceX100 != 200 || store.Saved[3].GraceReason != "Rain on the day")
         {
@@ -421,11 +422,11 @@ internal static class MarksCheck
 
         public bool Unreadable { get; set; }
 
-        public Dictionary<long, MarkEntry> Saved { get; } = [];
+        public System.Collections.Concurrent.ConcurrentDictionary<long, MarkEntry> Saved { get; } = [];
 
-        public Dictionary<long, string> Grades { get; } = [];
+        public System.Collections.Concurrent.ConcurrentDictionary<long, string> Grades { get; } = [];
 
-        public Dictionary<long, string> Remarks { get; } = [];
+        public System.Collections.Concurrent.ConcurrentDictionary<long, string> Remarks { get; } = [];
 
         private string Name(long id) => Count == 3 ? new[] { "Asha Verma", "Bina Rao", "Chetan Das" }[id - 1] : $"Student {id}";
 
