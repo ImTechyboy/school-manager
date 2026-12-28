@@ -223,6 +223,16 @@ internal static class TransportCheck
             yield return $"Transport students: the stop was given {store.Given} (student, stop), not once";
         }
 
+        // BUG-633: a stop given from a later day is shown, and the bus can be stopped for it.
+        Named<TextBox>(page, "BusAdmissionNo").Text = "1003";
+        ShellCheck.Click(Named<Button>(page, "FindBusStudent"));
+        SettingsCheck.Until(() => Named<Button>(page, "GiveBusStop").IsEnabled);
+
+        if (!Named<Button>(page, "StopTheBus").IsEnabled || !SettingsCheck.Words(page).Any(one => one.Contains("stop to come", StringComparison.Ordinal)))
+        {
+            yield return "Transport students: a stop that starts on a later day is not shown, or the bus cannot be stopped for it";
+        }
+
         window.Close();
     }
 
@@ -284,7 +294,8 @@ internal static class TransportCheck
 
         public Result StopBus(long studentId, DateOnly lastDay, CurrentUser user) => Result.Success();
 
-        public Result<BusStudent> FindStudent(string admissionNo) => Result.Success(new BusStudent(1, "Asha Rao", admissionNo, "Class 1 A", null));
+        public Result<BusStudent> FindStudent(string admissionNo) =>
+            Result.Success(new BusStudent(1, "Asha Rao", admissionNo, "Class 1 A", null, admissionNo == "1003" ? "North, Gandhi Nagar from 2027-01-01" : null));
 
         public Result<IReadOnlyList<OldBusFeeStudent>> OldBusFee() =>
             Result.Success<IReadOnlyList<OldBusFeeStudent>>([new(1, "Asha Rao", "Class 1 A", "Bus fee")]);

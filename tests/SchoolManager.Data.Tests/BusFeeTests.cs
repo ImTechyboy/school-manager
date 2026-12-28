@@ -541,4 +541,28 @@ public sealed class BusFeeTests : FeeTests
         Assert.Equal([], Bus(student));
         Assert.Equal(0, Number($"SELECT count(*) FROM student_transport WHERE enrolment_id = (SELECT id FROM enrolment WHERE student_id = {student});"));
     }
+
+    // BUG-633: a first stop given from a later day can be found, taken back and is counted when the stop is switched off.
+    [Fact]
+    public async Task A_first_stop_given_from_a_later_day_can_be_found_and_taken_back()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-05");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2027-01-01");
+        var admissionNo = Rows($"SELECT admission_no FROM student WHERE id = {student};")[0];
+
+        var found = _transport.FindStudent(admissionNo).Value;
+        Assert.Null(found.StopText);
+        Assert.Equal("North, Near from 2027-01-01", found.ComingText);
+
+        var stored = _transport.Stops(_transport.Routes().Value.Single().Id).Value.Single(one => one.Id == near);
+        var refused = await new SetStopActiveAction(_transport).RunAsync(Principal, stored.Id, stored.Version, false);
+        Assert.False(refused.IsSuccess);
+
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2026-12-05"))).IsSuccess);
+        Assert.Equal([], Bus(student));
+        Assert.Null(_transport.FindStudent(admissionNo).Value.ComingText);
+    }
 }

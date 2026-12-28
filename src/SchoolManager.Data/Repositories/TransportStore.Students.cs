@@ -16,6 +16,9 @@ public sealed partial class TransportStore
     // Only this school year: a stop of last year does not fill a seat (BUG-569).
     private const string Riding = "(t.from_date <= @today AND (t.to_date IS NULL OR t.to_date >= @today))";
 
+    // A stop that runs today or starts on a later day, and has not ended (BUG-633).
+    internal const string Open = "(t.to_date IS NULL OR t.to_date >= @today)";
+
     private const string Live = Riding + " AND e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1)";
 
     public Result<RouteSeats> Students(long routeId) => _work.Run(work =>
@@ -294,13 +297,15 @@ public sealed partial class TransportStore
     public Result<BusStudent> FindStudent(string admissionNo) => _work.Run(work =>
     {
         var unit = (UnitOfWork)work;
-        var found = unit.Connection.QuerySingleOrDefault<(long Id, string? Name, string AdmissionNo, string Class, string? Route, string? Stop)?>(
+        var found = unit.Connection.QuerySingleOrDefault<(long Id, string? Name, string AdmissionNo, string Class, string? Route, string? Stop, string? Coming)?>(
             """
             SELECT s.id, s.full_name, s.admission_no, l.name || ifnull(' ' || m.name, '') || ' ' || c.name,
                 (SELECT r.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id JOIN bus_route r ON r.id = b.route_id
                  WHERE t.enrolment_id = e.id AND t.from_date <= @today AND (t.to_date IS NULL OR t.to_date >= @today)),
                 (SELECT b.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
-                 WHERE t.enrolment_id = e.id AND t.from_date <= @today AND (t.to_date IS NULL OR t.to_date >= @today))
+                 WHERE t.enrolment_id = e.id AND t.from_date <= @today AND (t.to_date IS NULL OR t.to_date >= @today)),
+                (SELECT r.name || ', ' || b.name || ' from ' || t.from_date FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id JOIN bus_route r ON r.id = b.route_id
+                 WHERE t.enrolment_id = e.id AND t.from_date > @today ORDER BY t.from_date LIMIT 1)
             FROM student s JOIN enrolment e ON e.student_id = s.id JOIN academic_year y ON y.id = e.academic_year_id AND y.is_current = 1
             JOIN class_section c ON c.id = e.class_section_id JOIN class_level l ON l.id = c.class_level_id LEFT JOIN stream m ON m.id = c.stream_id
             WHERE s.admission_no = @admissionNo COLLATE NOCASE AND e.left_on IS NULL;
@@ -309,7 +314,7 @@ public sealed partial class TransportStore
             unit.Transaction);
 
         return found is { Name: not null } student
-            ? Result.Success(new BusStudent(student.Id, student.Name, student.AdmissionNo, student.Class, student.Route is null ? null : $"{student.Route}, {student.Stop}"))
+            ? Result.Success(new BusStudent(student.Id, student.Name, student.AdmissionNo, student.Class, student.Route is null ? null : $"{student.Route}, {student.Stop}", student.Coming))
             : Result.Failure<BusStudent>(new AppError(AppErrorKind.Rule, StopRules.NotFound));
     });
 
