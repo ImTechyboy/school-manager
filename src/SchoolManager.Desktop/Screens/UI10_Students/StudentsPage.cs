@@ -56,6 +56,13 @@ public sealed record StudentParts(
 
     public IIdCardPaper? IdCardPaper { get; init; }
 
+    /// <summary>The style and colour of the ID cards, and the picture of one card (UI-35, TASK-088). Without them the tab prints in the saved look and shows no preview.</summary>
+    public IIdCardLookStore? IdCardLooks { get; init; }
+
+    public IIdCardPreview? IdCardPreview { get; init; }
+
+    public IIdCardFit? IdCardFit { get; init; }
+
     public bool HasIdCards => IdCards is not null && IdCardPaper is not null && Pc is not null;
 
     /// <summary>The houses of the school (TASK-087). Without it the House box is not shown.</summary>

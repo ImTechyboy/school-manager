@@ -82,6 +82,8 @@ public sealed class CertificateLookStore(DbConnectionFactory connections, IClock
 
     public Result<SchoolSnapshot?> School() => _work.Run(work => Result.Success(ReceiptRepository.School((UnitOfWork)work)));
 
+    public Result<bool> HindiNames() => _work.Run(work => Result.Success(((UnitOfWork)work).Settings.Get(Settings.ReceiptHindi)));
+
     public Result<byte[]?> Logo(long logoId) => _work.Run(work => Result.Success(
         Dapper.SqlMapper.Query<byte[]?>(
             ((UnitOfWork)work).Connection, "SELECT content FROM attachment WHERE id = @logoId;", new { logoId }, ((UnitOfWork)work).Transaction)

@@ -4,6 +4,7 @@ using SchoolManager.Application.IdCards;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
+using SchoolManager.Data.Repositories;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -63,8 +64,36 @@ public sealed class IdCardTests : FeeTests
 
         Assert.True((await print.RunAsync(Clerk, [student, student])).Value.Printed);
         Assert.Equal([student], paper.Sheets.Single().Cards.Select(card => card.Student.Id));
-        Assert.Equal(1, IdCardRules.Pages(10));
-        Assert.Equal(2, IdCardRules.Pages(11));
+        Assert.Equal(1, IdCardRules.Pages(9));
+        Assert.Equal(2, IdCardRules.Pages(10));
+    }
+
+    [Fact]
+    public async Task The_look_is_read_and_saved_by_the_principal_only_and_the_card_has_the_house_and_address()
+    {
+        var store = new IdCardLookStore(_pc.Database, _clock);
+        var read = new ReadIdCardLookAction(store);
+        var save = new SaveIdCardLookAction(store);
+
+        Assert.Equal(new IdCardLook(IdCardStyle.Band, 1, false), (await read.RunAsync(Clerk)).Value);
+        Assert.Equal("You are not allowed to do this.", (await save.RunAsync(Clerk, new(IdCardStyle.Round, 3, true))).Error!.Message);
+        Assert.Equal(IdCardLookRules.WrongColour, (await save.RunAsync(Principal, new(IdCardStyle.Round, 11, true))).Error!.Message);
+        Assert.Equal(new IdCardLook(IdCardStyle.Band, 1, false), (await read.RunAsync(Principal)).Value);
+
+        Assert.True((await save.RunAsync(Principal, new(IdCardStyle.Stripe, 7, true))).Value);
+        Assert.Equal(new IdCardLook(IdCardStyle.Stripe, 7, true), (await read.RunAsync(Clerk)).Value);
+
+        // The test page and preview of a certificate follow the Hindi names setting of the receipts (BUG-486).
+        var certificates = new CertificateLookStore(_pc.Database, _clock);
+        Assert.False(certificates.HindiNames().Value);
+        _pc.Execute("UPDATE app_setting SET value = 'ON' WHERE key = 'print.receipt_hindi';");
+        Assert.True(certificates.HindiNames().Value);
+
+        var student = await Admit("2026-04-01");
+        var sheet = _cards.Read([student], Clerk).Value;
+
+        Assert.Equal(new IdCardLook(IdCardStyle.Stripe, 7, true), sheet.Look);
+        Assert.Null(sheet.Cards[0].Student.House);
     }
 
     private sealed class Pc(string printer) : IPcSettings

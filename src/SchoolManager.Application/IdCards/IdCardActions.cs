@@ -10,8 +10,13 @@ namespace SchoolManager.Application.IdCards;
 
 /// <summary>One line of UI-35: a student who can be given a card.</summary>
 /// <param name="HasPhoto">False for a student with no photo yet. These are listed first, so that they are not forgotten.</param>
+/// <param name="House">The name of the student's house, or null for a student with none (TASK-087).</param>
+/// <param name="HouseColour">The colour of that house.</param>
+/// <param name="Address">The ID card address, one line of 28 characters at most (TASK-087).</param>
+/// <param name="AddressCheck">True while nobody has said that the ID card address is right: the list "Check these before printing".</param>
 public sealed record IdCardStudent(
-    long Id, string Name, string? NameHindi, string AdmissionNo, string ClassName, string? Parent, string? Phone, bool HasPhoto);
+    long Id, string Name, string? NameHindi, string AdmissionNo, string ClassName, string? Parent, string? Phone, bool HasPhoto,
+    string? House = null, HouseColour? HouseColour = null, string? Address = null, bool AddressCheck = false);
 
 /// <summary>What one card shows. The photo is null if the student has none.</summary>
 public sealed record IdCardFace(IdCardStudent Student, byte[]? Photo);
@@ -20,7 +25,9 @@ public sealed record IdCardFace(IdCardStudent Student, byte[]? Photo);
 /// <param name="Year">The school year, such as "2026-27".</param>
 /// <param name="Hindi">True if the school chose to print Hindi names.</param>
 /// <param name="Logo">Null if the school has none.</param>
-public sealed record IdCardSheet(SchoolSnapshot School, byte[]? Logo, string Year, bool Hindi, IReadOnlyList<IdCardFace> Cards);
+/// <param name="Look">The style and colour of the cards. Missing means the first look, a band header in the first colour.</param>
+public sealed record IdCardSheet(
+    SchoolSnapshot School, byte[]? Logo, string Year, bool Hindi, IReadOnlyList<IdCardFace> Cards, IdCardLook? Look = null);
 
 public interface IIdCardStore
 {
@@ -33,7 +40,7 @@ public interface IIdCardStore
 
 public interface IIdCardPaper
 {
-    /// <summary>On A4, 10 to a page. Slow, so it is not called on the screen's thread.</summary>
+    /// <summary>On A4, 9 to a page. Slow, so it is not called on the screen's thread.</summary>
     TestPrint Print(IdCardSheet sheet, string printer);
 }
 
@@ -43,7 +50,7 @@ public static class IdCardRules
     public const string NoSchool = "Finish the school's setup first.";
 
     /// <summary>The cards on each A4 page.</summary>
-    public const int PerPage = 10;
+    public const int PerPage = 9;
 
     public static Permission View => new(Area.Certificates, Verb.View);
 

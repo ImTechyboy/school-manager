@@ -438,9 +438,9 @@ internal static partial class StudentsCheck
         Named<TextBox>(page, "FindIdCards").Text = "Asha";
         ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
         ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
-        Until(() => GalleryCheck.Elements(page).OfType<CheckBox>().Any());
+        Until(() => StudentBoxes(page).Any());
         Settle(window);
-        var boxes = GalleryCheck.Elements(page).OfType<CheckBox>().ToList();
+        var boxes = StudentBoxes(page).ToList();
 
         if (boxes.Count != 2 || !boxes[0].Content.ToString()!.Contains("No photo", StringComparison.Ordinal)
             || boxes[1].Content.ToString()!.Contains("No photo", StringComparison.Ordinal))
@@ -484,15 +484,19 @@ internal static partial class StudentsCheck
 
         // Searching again keeps the students who are ticked (BUG-446).
         ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
-        Until(() => GalleryCheck.Elements(page).OfType<CheckBox>().Any());
+        Until(() => StudentBoxes(page).Any());
         Settle(window);
 
-        if (GalleryCheck.Elements(page).OfType<CheckBox>().Count(one => one.IsChecked == true) != 1
-            || GalleryCheck.Elements(page).OfType<CheckBox>().Count() != 2)
+        if (StudentBoxes(page).Count(one => one.IsChecked == true) != 1
+            || StudentBoxes(page).Count() != 2)
         {
             yield return $"{role}: a new search drops the students who were ticked, or lists one twice";
         }
     }
+
+    // The tick boxes of the students: the box of the look ("Use house colours") is not one of them.
+    private static IEnumerable<CheckBox> StudentBoxes(CertificatesPage page) =>
+        GalleryCheck.Elements(page).OfType<CheckBox>().Where(one => one.Name != "IdCardUseHouses");
 
     private static bool Waits(Func<bool> done)
     {
