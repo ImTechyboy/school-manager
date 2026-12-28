@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-128
+**Last updated:** 28 December 2026, with DEC-132
 
 ## Confirmed answers: Batch 1
 
@@ -1352,6 +1352,31 @@ Planner ruling, 28 December 2026, from RULE-11, RULE-35, UI-45 and the ticket.
 - **Roll numbers:** use the same way a new student gets a roll number at admission today. If admission has no such way, order by name within the new section.
 - **Undo (RULE-35):** "can be undone until money is paid or attendance is marked" is not part of TASK-066 (no acceptance criterion or test needs it). Do not build it now; the Planner records it as a later item.
 - **Left students** are not moved. **Students on the waiting list or with a transfer certificate** are not in the moving-up list.
+
+### DEC-129: T-52 part 2 questions (TASK-078, QA on PR 153)
+
+Planner ruling, 28 December 2026.
+- **Machine time on Test connection (BUG-475):** the reading protocol has no clock request, so part 2 shows the PC time and says "the machine's own time comes with Fix Clock". The machine time and the difference are added by TASK-082, when the clock layout is written into `docs/T52_READ_PROTOCOL.md`.
+- **Who must be signed in:** the timer reads only while somebody is signed in who may import punches (Principal, Admin, Accountant or Receptionist, the roles that may import punches in the rights table). With only a teacher or an admission clerk signed in nothing is read. That is accepted: the next read gets every missed punch, so nothing is lost, and the late-punch decisions need the Principal anyway.
+
+### DEC-130: New school year: streams and new fee amounts (TASK-066, QA on PR 155)
+
+Planner ruling, 28 December 2026, answering QA.
+- **Streams:** a student moving from a class without streams into a class with streams is placed by the Principal in the Moving up step, for each student or for a whole section with changes for single students (written into UI-45). Until placed, Check names the student and Start is refused.
+- **Fee amounts:** fees usually go up in a new year, so the step "copy fee amounts" lets the Principal type the new amount for each copied fee line (whole rupees) before Start. After Start, DEC-53 applies as usual, so no page needs to tell the school to start early.
+- **Undo (BUG-469):** unchanged, DEC-128: not built in TASK-066; the page honestly says "This cannot be undone".
+
+### DEC-131: Staff today view choices (TASK-085, Coder A)
+
+Planner ruling, 28 December 2026, accepting the coder's choices.
+- The **Today** tab is the last tab of UI-27, after Review punches, so existing tab positions stay.
+- "Off today" staff are listed but not counted. A half-day hand mark counts as Present with the note "Half day".
+- With no machine on the link, the Absent and Not arrived yet counts still show, from hand marks and imported punches.
+- The setting `home.staff_today_order` sits on the Leave tab of Settings, next to the first punch cut-off. Its table row goes into BUSINESS_RULES section 12 in the same pull request as the code (TEST-210 checks both). The Planner's docs PR cannot carry it first, because the test then fails without the code.
+
+### DEC-132: Undo of the new school year comes after version 1
+
+PO ruling (Waver), 28 December 2026: undo of "Start new school year" (RULE-35) is not built in version 1. It is planned for v1.1 or v1.2. Until then the page says "This cannot be undone" and the way back is restoring the backup made before Start (DEC-128). Stage 2 gate and TASK-066 are not held for it.
 
 ## Fee rules requested in the Batch 2 review
 

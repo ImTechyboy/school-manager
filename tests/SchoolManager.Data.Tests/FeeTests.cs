@@ -1,3 +1,4 @@
+using SchoolManager.Application.Backup;
 using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Common;
@@ -153,6 +154,28 @@ public abstract class FeeTests : IDisposable
     }
 
     private protected static DateOnly Date(string text) => DateOnly.ParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private protected sealed class TestBackups : IBackups
+    {
+        public bool Fails { get; init; }
+
+        public int Made { get; private set; }
+
+        public Result<BackupInfo> Make(BackupKind kind, string folder, CurrentUser user)
+        {
+            if (Fails)
+            {
+                return Result.Failure<BackupInfo>(new AppError(AppErrorKind.Rule, "No space"));
+            }
+
+            Made++;
+            return Result.Success(new BackupInfo(folder + "\\x.smbak", 1, "00"));
+        }
+
+        public Result<IOpenedBackup> Open(string file, string secret, CurrentUser user) => throw new NotSupportedException();
+
+        public Result Restore(IOpenedBackup backup, CurrentUser user) => throw new NotSupportedException();
+    }
 
     private protected sealed class MovingClock : IClock
     {

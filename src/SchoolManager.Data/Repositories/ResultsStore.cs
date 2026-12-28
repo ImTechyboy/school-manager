@@ -246,7 +246,8 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
                     row.Percent is { } percent ? (int)percent : null, row.Grade,
                     row.Outcome switch { "PASS" => ResultOutcome.Pass, "FAIL" => ResultOutcome.Fail, _ => ResultOutcome.NoResult },
                     row.Suggestion switch { "PROMOTE" => ResultSuggestion.Promote, "REPEAT" => ResultSuggestion.Repeat, _ => ResultSuggestion.PrincipalToDecide },
-                    PassLine(row.Detail!) * 100, [], [])))));
+                    PassLine(row.Detail!) * 100, [], []),
+                row.Outcome is null ? null : ScaleOf(row.Detail!)))));
     });
 
     public Result Decide(long sectionId, long enrolmentId, string? decision, string? reason, CurrentUser user)
@@ -414,6 +415,23 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
         passLine = $"{passLine}%",
         decision = Word(decision),
     };
+
+    // The grade names as they were when the result was saved, so a finalised report card keeps them whatever is changed later.
+    private static IReadOnlyList<GradeBand>? ScaleOf(string detail)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(detail);
+
+        if (!document.RootElement.TryGetProperty("scale", out var scale) || scale.ValueKind != System.Text.Json.JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var bands = scale.EnumerateArray()
+            .Select(band => new GradeBand(band.GetProperty("grade").GetString() ?? string.Empty, band.GetProperty("minimumX100").GetInt32()))
+            .ToList();
+
+        return bands.Count == 0 || GradeScale.Check(bands) is not null ? null : bands;
+    }
 
     private static int PassLine(string detail)
     {

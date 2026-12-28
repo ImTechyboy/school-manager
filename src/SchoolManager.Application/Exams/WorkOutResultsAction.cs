@@ -43,7 +43,7 @@ public sealed record ResultClass(long SectionId, string Name);
 /// <param name="Decision">PROMOTE or REPEAT, or null.</param>
 /// <param name="SavedSuggestion">The suggestion saved with the result: a decision made against an older one is asked for again.</param>
 /// <param name="Saved">What was saved with the result, or null if it was never worked out. A finalised class shows this.</param>
-public sealed record SavedDecision(string? Decision, string? Reason, long UnpaidPaise, string? SavedSuggestion = null, ResultOutput? Saved = null);
+public sealed record SavedDecision(string? Decision, string? Reason, long UnpaidPaise, string? SavedSuggestion = null, ResultOutput? Saved = null, IReadOnlyList<GradeBand>? Scale = null);
 
 /// <param name="SharesProblem">"Class 8 shares total 90%. They must total 100% before results are finalised.", or null if they total 100.</param>
 public sealed record SavedResults(string Section, bool Finalised, string? SharesProblem, IReadOnlyDictionary<long, SavedDecision> Students);
@@ -114,12 +114,12 @@ public sealed class WorkOutResultsAction(IResultsStore store) : IAction
         {
             var output = ResultCalculator.Work(student.Subjects, inputs.PassX100, grades);
 
-            return new WorkedResult(student.EnrolmentId, student.Name, output, Detail(output));
+            return new WorkedResult(student.EnrolmentId, student.Name, output, Detail(output, inputs.Grades));
         })];
     }
 
     /// <summary>The working of one result, as saved: every subject with its papers, the overall figures and what is missing.</summary>
-    public static string Detail(ResultOutput output)
+    public static string Detail(ResultOutput output, IReadOnlyList<GradeBand>? scale = null)
     {
         ArgumentNullException.ThrowIfNull(output);
 
@@ -131,6 +131,7 @@ public sealed class WorkOutResultsAction(IResultsStore store) : IAction
             outcome = output.Outcome.ToString(),
             suggestion = output.Suggestion.ToString(),
             missing = output.Missing,
+            scale = scale?.Select(band => new { grade = band.Grade, minimumX100 = band.MinimumX100 }),
             subjects = output.Subjects.Select(subject => new
             {
                 subject = subject.Subject,
