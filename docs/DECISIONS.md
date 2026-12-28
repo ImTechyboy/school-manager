@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-127
+**Last updated:** 28 December 2026, with DEC-128
 
 ## Confirmed answers: Batch 1
 
@@ -1344,6 +1344,14 @@ Planner ruling, 28 December 2026, answering QA's questions on PR 149.
 - **Plain Mark selected by the Principal** on a day that waits for a late-punch decision is allowed. It is a hand mark by the Principal, so it counts as the decision (RULE-33). Both ways are fine: the decision window writes "Late first punch decided" with a reason, and the plain mark writes "Staff day marked" without one. Nobody else may mark that day.
 - **Mark everyone present by the Principal in the morning** counts as the approval for anybody who comes late that day, because a hand mark by the Principal made earlier always wins.
 - The setting row `attendance.first_punch_cutoff_minutes` moves from the "Settings that tickets add" list into the table when PR 149 merges; the Planner removes the list line after the merge (BUG-459).
+
+### DEC-128: Start a new school year: Coder B's readings confirmed (TASK-066)
+
+Planner ruling, 28 December 2026, from RULE-11, RULE-35, UI-45 and the ticket.
+- **Confirmed as Coder B read them:** UI-45 is a Principal-only tab in Settings; steps are saved as rows of a new year that is not current until Start; a student with no decision (neither the Principal's nor a finalised class's suggestion) blocks Start and is listed in Check; a promoted student goes to the same section name of the next class, and a missing section is listed in Check and can be added in the Classes step; Class 12 pass is PASSED_OUT and Class 12 repeat stays; sections, class teachers, class subjects, section teachers, fee plans (due dates moved by whole years, 29 February becomes 28 February) and sibling discount rules are copied, exams are not; the old academic year is not closed; the last step is a backup and then one transaction; old charges are untouched.
+- **Roll numbers:** use the same way a new student gets a roll number at admission today. If admission has no such way, order by name within the new section.
+- **Undo (RULE-35):** "can be undone until money is paid or attendance is marked" is not part of TASK-066 (no acceptance criterion or test needs it). Do not build it now; the Planner records it as a later item.
+- **Left students** are not moved. **Students on the waiting list or with a transfer certificate** are not in the moving-up list.
 
 ## Fee rules requested in the Batch 2 review
 

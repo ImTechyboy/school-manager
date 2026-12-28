@@ -257,7 +257,7 @@ For each staff member and day, in this order:
 - Unpaid fees show a warning. If promoted, the dues stay on the student with their original due dates and show as arrears from the earlier year.
 - Moving up creates the new year's enrolment and its fees. Repeating does the same in the same class.
 - Class 12 students who pass become PASSED_OUT.
-- It can be undone until money is paid or attendance is marked in the new year.
+- It can be undone until money is paid or attendance is marked in the new year (a later ticket, not TASK-066, DEC-128).
 
 ## 7. Students and certificates
 
