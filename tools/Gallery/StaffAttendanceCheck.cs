@@ -67,6 +67,30 @@ internal static class StaffAttendanceCheck
             yield return $"{name}: Mark selected is off after a row is chosen";
         }
 
+        // The direct link is not made in the Gallery, so there is nothing to get from a machine (TASK-078 part 2).
+        if (page.GetButton.Visibility == Visibility.Visible)
+        {
+            yield return $"{name}: Get from machine is shown with no link to a machine";
+        }
+
+        // The Review tab lists nothing when no punch is wrong, and the Principal may match an ID.
+        page.Tabs.SelectedIndex = 2;
+        SettingsCheck.Until(() => GalleryCheck.Elements(page).OfType<TextBlock>().Any(text => text.Text == "Bad dates: none"));
+        ShellCheck.Pump();
+
+        if (!GalleryCheck.Elements(page).OfType<TextBlock>().Any(text => text.Text == "IDs not matched to anyone: none"))
+        {
+            yield return $"{name}: the Review tab does not say that no ID is waiting";
+        }
+
+        if (page.MatchIdButton.Visibility != Visibility.Visible)
+        {
+            yield return $"{name}: the Principal has no Match this ID button";
+        }
+
+        page.Tabs.SelectedIndex = 0;
+        ShellCheck.Pump();
+
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}.png"));
         window.Close();
     }
