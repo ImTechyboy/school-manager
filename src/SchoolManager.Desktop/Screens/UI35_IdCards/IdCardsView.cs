@@ -37,7 +37,7 @@ public sealed class IdCardsView : UserControl
     private readonly Button _back;
     private IReadOnlySet<long> _doNotFit = new HashSet<long>();
     private readonly Button _saveLook;
-    private readonly Image _picture = new() { Width = 250, Stretch = System.Windows.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Image _picture = new() { Width = 180, Stretch = System.Windows.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _pictureNote = FormParts.Text(string.Empty, "Label", 8);
     private readonly bool _mayChooseLook;
     private IdCardLook _saved = new();
@@ -124,7 +124,11 @@ public sealed class IdCardsView : UserControl
         page.Children.Add(FormParts.Text(
             "Choose a class or type a name, tick the students and print. 9 cards go on each A4 page, 54 x 85.6 mm, with a line to cut along. "
             + "Students with no photo, or with an address that nobody has checked, are listed first. A student whose card has a line that does not fit in the chosen look is marked \"Does not fit\": check these before printing.", "Label", 8));
-        page.Children.Add(LookPanel());
+        // The preview sits beside the look, so the list of students keeps the whole width (BUG-582).
+        var previewSide = new StackPanel { Margin = new Thickness(24, 0, 0, 12), VerticalAlignment = VerticalAlignment.Top };
+        previewSide.Children.Add(_pictureNote);
+        previewSide.Children.Add(_picture);
+        page.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { LookPanel(), previewSide } });
         page.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8),
@@ -136,17 +140,7 @@ public sealed class IdCardsView : UserControl
             Children = { all, none, new FrameworkElement { Width = 16 }, _print },
         });
         page.Children.Add(_count);
-        var beside = new Grid();
-        beside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        beside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(_lines, 0);
-        var previewSide = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-        previewSide.Children.Add(_pictureNote);
-        previewSide.Children.Add(_picture);
-        Grid.SetColumn(previewSide, 1);
-        beside.Children.Add(_lines);
-        beside.Children.Add(previewSide);
-        page.Children.Add(beside);
+        page.Children.Add(_lines);
         Content = page;
         Loaded += async (_, _) => await PrepareAsync();
     }

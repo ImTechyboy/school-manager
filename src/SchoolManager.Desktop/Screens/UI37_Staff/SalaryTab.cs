@@ -35,6 +35,8 @@ public sealed class SalaryTab : UserControl
     private IReadOnlyList<StaffSalary> _salaries = [];
     private long _staffId;
     private bool _mayChange;
+    private bool _mayAsked;
+    private bool _choosing;
     private bool _busy;
     private bool _filling;
     private string _baseline = string.Empty;
@@ -57,7 +59,7 @@ public sealed class SalaryTab : UserControl
         _done.KeepInView();
         _problem.KeepInView();
         _fromField = new FieldLabel { Label = "Starts on", Content = _from, Margin = new Thickness(0, 8, 0, 8) };
-        _form.Children.Add(FormParts.Text("A change counts from its day. Old salaries stay in the list above, and payslips already made do not change.", "Label", 8));
+        _form.Children.Add(FormParts.Text("A change in the middle of a month counts from the next month. A new person's first salary counts from their first day. Old salaries stay in the list above, and payslips already made do not change.", "Label", 8));
         _form.Children.Add(_fromField);
         _form.Children.Add(_lines);
         _form.Children.Add(FormParts.Row(_new, _save));
@@ -77,7 +79,11 @@ public sealed class SalaryTab : UserControl
         _save.Click += async (_, _) => await SaveAsync();
         _new.Click += (_, _) => NewSalary();
         _from.SelectedDateChanged += (_, _) => Typed();
-        _again.Click += async (_, _) => await ShowAsync(_staffId, _mayChange);
+        _again.Click += async (_, _) =>
+        {
+            await ShowAsync(_staffId, _mayAsked);
+            (_mayChange ? _boxes.FirstOrDefault().Box ?? (UIElement)_table : _table).Focus();
+        };
         MayView = RolePermissions.For(user.Role, ReadStaffSalariesAction.Permission) == Grant.Yes;
     }
 
@@ -109,13 +115,31 @@ public sealed class SalaryTab : UserControl
 
     public IReadOnlyList<TextBox> Boxes => [.. _boxes.Select(one => one.Box)];
 
+    /// <summary>Asks "Leave without saving?" and gives true for Leave. Replaced only by checks.</summary>
+    public Func<Window?, bool> AskToLeave { get; set; } = ConfirmBox.LeaveWithoutSaving;
+
+    /// <summary>Asks before a salary that starts on the same day is replaced. Gives true for Replace. Replaced only by checks.</summary>
+    public Func<Window?, bool> AskToReplace { get; set; } = window => ConfirmBox.Ask(
+        window, "Replace this salary?", "A salary already starts on this day. Saving replaces its amounts. The old amounts stay in the history.", "Replace", "Keep it");
+
     /// <summary>Shows the salaries of this staff member. A staff member who left has no form, because nothing new can be saved for them.</summary>
     public async Task ShowAsync(long staffId, bool mayChange)
     {
         _staffId = staffId;
+        _mayAsked = mayChange;
+
+        // Nothing of the person before can be saved while this one is read (BUG-596).
+        _mayChange = false;
+        _form.Visibility = Visibility.Collapsed;
+        _rows.Replace([]);
         _done.Text = _problem.Text = _detail.Text = _warning.Text = string.Empty;
         _again.Visibility = Visibility.Collapsed;
         var read = await new ReadStaffSalariesAction(_work).RunAsync(_user, staffId);
+
+        if (staffId != _staffId)
+        {
+            return;
+        }
 
         if (!read.IsSuccess)
         {
@@ -130,18 +154,32 @@ public sealed class SalaryTab : UserControl
         _salaries = read.Value.Salaries;
         _mayChange = mayChange && read.Value.MayChange;
         _form.Visibility = _mayChange ? Visibility.Visible : Visibility.Collapsed;
+        _choosing = true;
         _rows.Replace(_salaries.Select(one => new SalaryLine_(one, _parts)));
+        _choosing = false;
         _detail.Text = _salaries.Count == 0 ? "No salary has been set for this person yet." : string.Empty;
-        NewSalary();
+        NewSalary(ask: false);
     }
+
+    private SalaryLine_? _shownLine;
 
     private void Chosen()
     {
-        if (_table.SelectedItem is not SalaryLine_ line)
+        if (_choosing || _table.SelectedItem is not SalaryLine_ line)
         {
             return;
         }
 
+        // Typed amounts are not thrown away without a question (BUG-594). If they stay, so does the old choice.
+        if (_mayChange && !MayDrop())
+        {
+            _choosing = true;
+            _table.SelectedItem = _shownLine;
+            _choosing = false;
+            return;
+        }
+
+        _shownLine = line;
         _detail.Text = line.Detail;
 
         if (_mayChange)
@@ -150,9 +188,17 @@ public sealed class SalaryTab : UserControl
         }
     }
 
+    private bool MayDrop() => !HasChanges || AskToLeave(Window.GetWindow(this));
+
     // The latest salary is the starting point of a new one. A first salary starts with every box at 0 (DEC-30).
-    private void NewSalary()
+    private void NewSalary(bool ask = true)
     {
+        if (ask && _mayChange && !MayDrop())
+        {
+            return;
+        }
+
+        _shownLine = null;
         _done.Text = _warning.Text = string.Empty;
         Fill(_clock.Today, _salaries.FirstOrDefault()?.Lines ?? []);
     }
@@ -181,6 +227,9 @@ public sealed class SalaryTab : UserControl
 
         _filling = false;
         _baseline = Snapshot;
+
+        // Nothing is typed now, so the drawer must not say that something is not saved (BUG-594).
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private void Typed()
@@ -231,12 +280,21 @@ public sealed class SalaryTab : UserControl
             lines.Add(new SalaryLine(part.Id, money.Amount.Value.Paise, null));
         }
 
+        var day = _from.SelectedDate is { } picked ? DateOnly.FromDateTime(picked) : (DateOnly?)null;
+
+        // A salary that starts on this day is replaced, so that is asked first.
+        if (day is { } chosen && _salaries.Any(one => one.From == chosen) && !AskToReplace(Window.GetWindow(this)))
+        {
+            return;
+        }
+
+        // What is typed while it saves is not saved, so the drawer keeps saying so.
+        var asSaved = Snapshot;
         _busy = true;
         _save.IsEnabled = false;
 
         try
         {
-            var day = _from.SelectedDate is { } picked ? DateOnly.FromDateTime(picked) : (DateOnly?)null;
             var saved = await new SaveStaffSalaryAction(_work, _clock).RunAsync(_user, _staffId, day, lines);
 
             if (!saved.IsSuccess)
@@ -257,6 +315,7 @@ public sealed class SalaryTab : UserControl
             }
 
             _done.Text = "The salary was saved.";
+            _detail.Text = string.Empty;
             _warning.Text = string.Join(' ', saved.Value.Warnings);
             var again = await new ReadStaffSalariesAction(_work).RunAsync(_user, _staffId);
 
@@ -266,13 +325,14 @@ public sealed class SalaryTab : UserControl
                 _rows.Replace(_salaries.Select(one => new SalaryLine_(one, _parts)));
             }
 
-            _baseline = Snapshot;
+            _baseline = asSaved;
             Changed?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
             _busy = false;
             _save.IsEnabled = true;
+            _save.Focus();
         }
     }
 

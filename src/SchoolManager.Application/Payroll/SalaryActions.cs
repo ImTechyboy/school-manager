@@ -1,6 +1,7 @@
 using System.Globalization;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Students;
 
 namespace SchoolManager.Application.Payroll;
@@ -85,7 +86,7 @@ public static class SalaryRules
     {
         ArgumentNullException.ThrowIfNull(line);
 
-        return line.AmountPaise ?? ((basicPaise * (line.PercentBp ?? 0)) + 500_000L) / 1_000_000L * 100L;
+        return line.AmountPaise ?? Rounding.Percent(new Money(basicPaise), line.PercentBp ?? 0).Paise;
     }
 
     /// <summary>The earnings and the deductions of a salary in paise.</summary>
@@ -130,9 +131,24 @@ public static class SalaryRules
 
     /// <summary>
     /// The salary of a month: the one that starts on the 1st, or the latest one before it. A change in the middle of a month starts
-    /// to count in the next month, so two changes in one month never mix.
+    /// to count in the next month, so two changes in one month never mix. A person with no earlier salary, who joins in the middle of
+    /// the month, has the first salary that starts in that month, so that the days from joining are paid (BUG-588, RULE-39).
     /// </summary>
-    public static StaffSalary? ForMonth(IReadOnlyList<StaffSalary> salaries, int year, int month) => InForce(salaries, new DateOnly(year, month, 1));
+    public static StaffSalary? ForMonth(IReadOnlyList<StaffSalary> salaries, int year, int month)
+    {
+        ArgumentNullException.ThrowIfNull(salaries);
+        var first = new DateOnly(year, month, 1);
+
+        return InForce(salaries, first)
+            ?? salaries.Where(one => one.From.Year == year && one.From.Month == month).OrderBy(one => one.From).FirstOrDefault();
+    }
+
+    /// <summary>The amounts of a salary in words, for the history: "Basic Rs 20,000; PF 12.5%".</summary>
+    internal static string Words(IReadOnlyList<SalaryPart> parts, IReadOnlyList<SalaryLine> lines) => string.Join(
+        "; ",
+        lines.Select(line => (Part: parts.FirstOrDefault(one => one.Id == line.PartId), Line: line))
+            .Where(one => one.Part is not null)
+            .Select(one => $"{one.Part!.Name} " + (one.Line.PercentBp is { } bp ? ShowPercent(bp) + "%" : IndianFormat.Rupees(new Money(one.Line.AmountPaise ?? 0)))));
 
     internal static IReadOnlyList<string> Warnings(IReadOnlyList<SalaryPart> parts, IReadOnlyList<SalaryLine> lines)
     {
@@ -493,16 +509,21 @@ public sealed class SaveStaffSalaryAction(IUnitOfWorkFactory data, IClock clock)
 
             made = [.. made.OrderBy(line => parts.ToList().FindIndex(part => part.Id == line.PartId))];
             var (earnings, deductions) = SalaryRules.Totals(parts, made);
-            var existed = unit.Salaries.SalaryOn(staffId, day) is not null;
+            var before = unit.Salaries.SalariesOf(staffId).FirstOrDefault(one => one.From == day);
             var id = unit.Salaries.Save(staffId, day, made, user.Id, clock.UtcNow);
+
+            // The old amounts are replaced, so the history keeps them: the totals and every part (BUG-590).
+            var (oldEarnings, oldDeductions) = before is null ? (0L, 0L) : SalaryRules.Totals(parts, before.Lines);
             unit.History.Add(user, new HistoryEntry(
-                existed ? "EDIT" : "ADD", "staff_salary", id,
+                before is not null ? "EDIT" : "ADD", "staff_salary", id,
+                OldValues: before is null ? null : new { earningsPaise = oldEarnings, deductionsPaise = oldDeductions, parts = SalaryRules.Words(parts, before.Lines) },
                 NewValues: new
                 {
                     staff = staff.FullName,
                     from = SalaryRules.Day(day),
                     earningsPaise = earnings,
                     deductionsPaise = deductions,
+                    parts = SalaryRules.Words(parts, made),
                 }));
             unit.Commit();
 

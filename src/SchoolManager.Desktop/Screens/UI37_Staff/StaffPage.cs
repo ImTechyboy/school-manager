@@ -201,7 +201,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
     public Button? NewButton => _onParts ? null : _add;
 
-    public bool HasUnsavedWork => _busy || ((IUnsavedWork)_side).HasUnsavedWork;
+    public bool HasUnsavedWork => _busy || ((IUnsavedWork)_side).HasUnsavedWork || _setup is { HasUnsavedWork: true };
 
     private DateOnly Today => _clock.Today;
 

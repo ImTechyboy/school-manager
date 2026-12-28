@@ -383,6 +383,14 @@ internal static partial class StudentsCheck
         Named<RadioButton>(page, "LookClassic").IsChecked = true;
         Settle(window);
 
+        foreach (var problem in SlowLookChecks(page, window, paper))
+        {
+            yield return problem;
+        }
+
+        Named<RadioButton>(page, "LookClassic").IsChecked = true;
+        Settle(window);
+
         // The school's own letterhead: choose a picture, see the two spaces shaded grey, save, and print a test page.
         var look = GalleryCheck.Elements(page).OfType<LookView>().Single();
         var sample = CertificateLookRules.Sample(
@@ -492,6 +500,117 @@ internal static partial class StudentsCheck
         {
             yield return $"{role}: a new search drops the students who were ticked, or lists one twice";
         }
+
+        foreach (var problem in IdCardLookChecks(page, window, paper, role))
+        {
+            yield return problem;
+        }
+    }
+
+    // BUG-478 and BUG-480: a slow save and a slow picture. What was chosen when Save was pressed is what is saved, and the newest drawing wins.
+    private static IEnumerable<string> SlowLookChecks(CertificatesPage page, ShellWindow window, Certificates paper)
+    {
+        Named<RadioButton>(page, "LookStandard").IsChecked = true;
+        Settle(window);
+        paper.HoldSave = new ManualResetEventSlim(false);
+        ShellCheck.Click(Named<Button>(page, "SaveLook"));
+        Until(() => paper.SaveWaiting);
+        Named<RadioButton>(page, "LookModern").IsChecked = true;
+        Settle(window);
+        paper.HoldSave.Set();
+        Until(() => Says(page, "The look was saved"));
+        Settle(window);
+        paper.HoldSave = null;
+
+        if (paper.SavedLook.Design != CertificateDesign.Standard)
+        {
+            yield return "A choice made while the look saves is saved instead of the choice at the time of Save";
+        }
+
+        if (!UnsavedWork.In(page))
+        {
+            yield return "A design chosen while the look saved is counted as saved, but it is not";
+        }
+
+        // Classic draws slowly, then Modern is chosen at once: the picture stays the one of Modern.
+        var shown = GalleryCheck.Elements(page).OfType<Image>().Single(one => one.Width == 420);
+        paper.HoldClassic = new ManualResetEventSlim(false);
+        var before = paper.Drawn.Count;
+        Named<RadioButton>(page, "LookClassic").IsChecked = true;
+        Settle(window);
+        Named<RadioButton>(page, "LookModern").IsChecked = true;
+        Until(() => paper.Drawn.Skip(before).Contains(CertificateDesign.Modern));
+        Settle(window);
+        var modern = Pixels(shown);
+        paper.HoldClassic.Set();
+        Until(() => paper.Drawn.Skip(before).Contains(CertificateDesign.Classic));
+        Settle(window);
+        Settle(window);
+        paper.HoldClassic = null;
+
+        if (!Pixels(shown).AsSpan().SequenceEqual(modern))
+        {
+            yield return "The preview shows a slow drawing of the design chosen before, not the design chosen last";
+        }
+    }
+
+    private static byte[] Pixels(System.Windows.Controls.Image image)
+    {
+        var source = (System.Windows.Media.Imaging.BitmapSource)image.Source;
+        var converted = new System.Windows.Media.Imaging.FormatConvertedBitmap(source, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        var bytes = new byte[source.PixelWidth * source.PixelHeight * 4];
+        converted.CopyPixels(bytes, source.PixelWidth * 4, 0);
+        return bytes;
+    }
+
+    // UI-35 look panel: only the principal saves the look, a look that is not saved says so and is not printed, and Back restores it.
+    private static IEnumerable<string> IdCardLookChecks(CertificatesPage page, ShellWindow window, Certificates paper, Role role)
+    {
+        var canSave = GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "SaveIdCardLook");
+
+        if (canSave != (role == Role.Principal))
+        {
+            yield return $"{role}: Save look is {(canSave ? "there" : "missing")}";
+        }
+
+        // One student is ticked: the preview shows the card, and the student whose line does not fit is marked.
+        if (!Waits(() => GalleryCheck.Elements(page).OfType<System.Windows.Controls.Image>().Any(one => one.Name == "IdCardPreview" && one.Source is not null)))
+        {
+            yield return $"{role}: the preview of the card does not appear when a student is ticked";
+        }
+
+        if (StudentBoxes(page).Count(one => one.Content.ToString()!.Contains("Does not fit", StringComparison.Ordinal)) != 1)
+        {
+            yield return $"{role}: the student whose line does not fit is not marked, or another is";
+        }
+
+        var style = Named<ComboBox>(page, "IdCardStyle");
+        var printed = paper.IdCardSheets.Count;
+        style.SelectedIndex = 1;
+        Settle(window);
+
+        if (!Says(page, "This look is not saved") || !GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "BackToSavedIdCardLook" && one.IsVisible))
+        {
+            yield return $"{role}: a look that is only tried does not say that it is not saved";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "PrintIdCards"));
+        Settle(window);
+
+        if (paper.IdCardSheets.Count != printed || !Says(page, "is not saved, and the cards print in the saved look"))
+        {
+            yield return $"{role}: the cards are printed in the saved look without a word, or the refusal says nothing";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "BackToSavedIdCardLook"));
+        Settle(window);
+
+        if (style.SelectedIndex != 0 || Says(page, "This look is not saved"))
+        {
+            yield return $"{role}: Back to the saved look does not bring the saved look back";
+        }
+
+        Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, style));
     }
 
     // The tick boxes of the students: the box of the look ("Use house colours") is not one of them.
@@ -517,10 +636,11 @@ internal static partial class StudentsCheck
     {
         Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates,
         CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates,
+        IdCardLooks = certificates, IdCardPreview = certificates, IdCardFit = certificates,
     };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper, IIdCardLookStore, IIdCardPreview, IIdCardFit
     {
         public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
 
@@ -529,8 +649,23 @@ internal static partial class StudentsCheck
         Result<CertificateLook> ICertificateLookStore.Read() =>
             LookFails ? Result.Failure<CertificateLook>(new AppError(AppErrorKind.Rule, "The data is busy. Please try again.")) : Result.Success(SavedLook);
 
+        public ManualResetEventSlim? HoldSave { get; set; }
+
+        public bool SaveWaiting { get; private set; }
+
+        public ManualResetEventSlim? HoldClassic { get; set; }
+
+        public List<CertificateDesign> Drawn { get; } = [];
+
         public Result Save(CertificateLook look, LetterheadPicture? picture, CurrentUser user)
         {
+            if (HoldSave is { } hold)
+            {
+                SaveWaiting = true;
+                hold.Wait(TimeSpan.FromSeconds(20));
+                SaveWaiting = false;
+            }
+
             SavedLook = picture is null ? look : look with { LetterheadId = 7 };
             return Result.Success();
         }
@@ -538,7 +673,41 @@ internal static partial class StudentsCheck
         public Result<SchoolSnapshot?> School() =>
             Result.Success<SchoolSnapshot?>(new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"));
 
-        public byte[] Picture(CertificatePrint certificate, int dotsPerInch) => new CertificatePictures().Picture(certificate, dotsPerInch);
+        public byte[] Picture(CertificatePrint certificate, int dotsPerInch)
+        {
+            var design = certificate.Saved.Design;
+
+            if (design == CertificateDesign.Classic)
+            {
+                HoldClassic?.Wait(TimeSpan.FromSeconds(20));
+            }
+
+            var picture = new CertificatePictures().Picture(certificate, dotsPerInch);
+            lock (Drawn)
+            {
+                Drawn.Add(design);
+            }
+
+            return picture;
+        }
+
+        public IdCardLook IdCardLook { get; private set; } = new(IdCardStyle.Band, 1, false);
+
+        Result<IdCardLook> IIdCardLookStore.Read() => Result.Success(IdCardLook);
+
+        public Result Save(IdCardLook look, CurrentUser user)
+        {
+            IdCardLook = look;
+            return Result.Success();
+        }
+
+        public byte[] Picture(IdCardSheet sheet, int dotsPerInch) => new CertificatePictures().Picture(
+            CertificateLookRules.Sample(
+                CertificateKind.Transfer, new(CertificateDesign.Standard), new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"), null, null, hindi: false),
+            dotsPerInch);
+
+        // The first student has a line that does not fit: UI-35 marks "Does not fit".
+        public IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look, bool hindi) => new HashSet<long> { 1 };
 
         public List<IdCardSheet> IdCardSheets { get; } = [];
 

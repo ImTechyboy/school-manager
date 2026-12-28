@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.IdCards;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Fees;
 
@@ -41,6 +42,7 @@ public static class HistoryText
         ["calculation"] = "How it is worked out",
         ["reducesWithAbsence"] = "Reduces with absence",
         ["earningsPaise"] = "Earnings",
+        ["parts"] = "Amounts",
         ["deductionsPaise"] = "Deductions",
         ["monthlyRecoveryPaise"] = "Taken back each month",
         ["day"] = "Day",
@@ -283,7 +285,10 @@ public static class HistoryText
         [Settings.LetterheadTopMm.Key] = ("Space kept at the top of a letterhead (mm)", null),
         [Settings.LetterheadBottomMm.Key] = ("Space kept at the bottom of a letterhead (mm)", null),
         [Settings.IdCardsStyle.Key] = ("Style of the ID cards", Choice(("BAND", "Band header"), ("ROUND", "Round photo"), ("STRIPE", "Side stripe"))),
-        [Settings.IdCardsColour.Key] = ("Colour of the ID cards", null),
+        [Settings.IdCardsColour.Key] = ("Colour of the ID cards", text =>
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var colour) && colour is >= 1 and <= 10
+                ? IdCardColours.Name(colour)
+                : text),
         [Settings.IdCardsUseHouses.Key] = ("House colours on the ID cards", OnOff),
         [Settings.FirstValidDate.Key] = ("First day a punch can be right", Day),
     };

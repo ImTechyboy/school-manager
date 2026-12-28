@@ -241,6 +241,10 @@ public sealed class IdCardA4Tests
     public void A_long_house_name_a_long_name_and_a_long_admission_number_are_whole_on_the_card_or_the_student_is_named(IdCardStyle style)
     {
         var look = new IdCardLook(style, 1, true);
+
+        // BUG-582: M and W are the widest capitals, wider than the other capitals.
+        Assert.True(IdCardMeasure.WidthMm("MWMW", 8) > IdCardMeasure.WidthMm("ABAB", 8));
+        Assert.True(IdCardMeasure.WidthMm("mwmw", 8, bold: true) > IdCardMeasure.WidthMm("abab", 8, bold: true));
         var long59 = "Venkatanarasimharajuvaripeta Subrahmanyam Chandrasekhara Rao";
         var normal = Face(1, house: "Subhash Chandra Bose", colour: HouseColour.Red, name: long59);
         var fitting = new IdCardFace(normal.Student with { AdmissionNo = "ADM/2026/0123" }, Portrait);
@@ -331,6 +335,23 @@ public sealed class IdCardA4Tests
         Assert.DoesNotContain(1L, printer.DoNotFit([face.Student], look, false));
         Assert.Contains(7L, printer.DoNotFit([hindi], look, true));
         Assert.DoesNotContain(7L, printer.DoNotFit([hindi], look, false));
+    }
+
+    // BUG-547 (TEST-170): a name that needs two lines, with Hindi on, shrinks until the address ends above the strip, in all three styles.
+    [Theory]
+    [InlineData(IdCardStyle.Band, "Krishna Kshetrapal Singh")]
+    [InlineData(IdCardStyle.Band, "Mohammed Abdul Rahman Khan")]
+    [InlineData(IdCardStyle.Round, "Krishna Kshetrapal Singh")]
+    [InlineData(IdCardStyle.Round, "Mohammed Abdul Rahman Khan")]
+    [InlineData(IdCardStyle.Stripe, "Krishna Kshetrapal Singh")]
+    [InlineData(IdCardStyle.Stripe, "Mohammed Abdul Rahman Khan")]
+    public void A_two_line_name_with_hindi_leaves_the_address_above_the_strip(IdCardStyle style, string name)
+    {
+        var look = new IdCardLook(style, 1, true);
+        var student = Face(1, name: name, house: "Subhash Chandra Bose", colour: HouseColour.Red).Student;
+
+        // The check "Does not fit" is true only when a line would be lost or would run into the strip.
+        Assert.DoesNotContain(1L, new IdCardPrinter(new NoPrinter()).DoNotFit([student], look, true));
     }
 
     private sealed class NoPrinter : IPrinterService

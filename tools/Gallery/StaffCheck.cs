@@ -259,6 +259,45 @@ internal static class StaffCheck
             yield return "After saving, the salary is not in the list, or the drawer still says that something is not saved";
         }
 
+        if (Words(page).Any(one => one.Contains("No salary has been set", StringComparison.Ordinal)))
+        {
+            yield return "\"No salary has been set\" stays after the first salary is saved";
+        }
+
+        // BUG-594: typed amounts are not thrown away without a question.
+        tab.AskToLeave = _ => false;
+        ((MoneyBox)tab.Boxes[0]).Text = "30,000";
+        ShellCheck.Click(tab.NewButton);
+        Settle(window);
+
+        if (((MoneyBox)tab.Boxes[0]).Amount?.Paise != 3_000_000 || !page.Side.HasChanges)
+        {
+            yield return "A typed amount is thrown away by New salary without a question, or the drawer does not say that it is not saved";
+        }
+
+        tab.AskToLeave = _ => true;
+        ShellCheck.Click(tab.NewButton);
+        Settle(window);
+
+        if (((MoneyBox)tab.Boxes[0]).Amount?.Paise != 2_000_000 || page.Side.HasChanges)
+        {
+            yield return "After leaving what was typed, the saved amounts are not back, or the drawer still says that something is not saved";
+        }
+
+        // A salary that starts on the same day is replaced only after a question.
+        tab.AskToReplace = _ => false;
+        ((MoneyBox)tab.Boxes[0]).Text = "25,000";
+        ShellCheck.Click(tab.SaveButton);
+        Settle(window);
+
+        if (office.SalaryStore.Saved.Single().Lines.Single(line => line.PartId == 1).AmountPaise != 2_000_000)
+        {
+            yield return "A salary of the same day is replaced although the answer was to keep it";
+        }
+
+        tab.AskToReplace = _ => true;
+        ((MoneyBox)tab.Boxes[0]).Text = "20,000";
+
         tab.Boxes[2].Text = "abc";
         ShellCheck.Click(tab.SaveButton);
         Settle(window);
@@ -294,6 +333,20 @@ internal static class StaffCheck
         {
             yield return "A new salary part is not added, or the page does not say so";
         }
+
+        // BUG-594: a part that is typed is not thrown away by choosing another part without a question.
+        setup.AskToLeave = _ => false;
+        setup.NameBox.Text = "Typed part";
+        setup.Table.SelectedIndex = 1;
+        Settle(window);
+
+        if (setup.NameBox.Text != "Typed part" || !setup.HasUnsavedWork || !UnsavedWork.In(page))
+        {
+            yield return "A typed salary part is lost by choosing another part, or leaving the page does not count it as unsaved";
+        }
+
+        setup.AskToLeave = _ => true;
+        setup.NameBox.Text = string.Empty;
 
         foreach (var problem in GalleryCheck.Cut(setup))
         {
