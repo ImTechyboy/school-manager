@@ -228,7 +228,7 @@ For each staff member and day, in this order:
 - Shifts that pass midnight are not supported. **[NEW]**
 - Never store fingerprint or face data. If a file has such columns, they are not read.
 - **Bad dates (DEC-124, TASK-078):** a punch before the setting `attendance.first_valid_date`, or later than the PC time plus 5 minutes, is a bad date. It is always stored as it came (the raw punches never change) and is NOT marked in the table: whether it is bad is worked out again each time a day is worked out, using the PC time of that moment. A punch that is a few minutes ahead of the PC is left out now and counts as soon as the PC time catches up. Bad dates are listed for review and left out of the day.
-- **Late first punch (DEC-124, TASK-086):** only when the setting `attendance.first_punch_cutoff_minutes` is set. After steps 1 to 3, if the first good punch is later than shift start plus that number of minutes, the day is ABSENT, needs review, and says "Late punch needs approval: first punch 11:42". Only the Principal can choose Late, Half day or Keep absent (a hand mark with a reason). While a day waits for this, a hand mark for it by anyone but the Principal is refused. A hand mark that the office made before the late punch was read does not count as the approval: the day still shows the review reason, with "Office marked Present" in the note, until the Principal decides. The day cannot be finalised before that.
+- **Late first punch (DEC-124, TASK-086):** only when the setting `attendance.first_punch_cutoff_minutes` is set. After steps 1 to 3, if the first good punch is later than shift start plus that number of minutes, the day is ABSENT, needs review, and says "Late punch needs approval: first punch 11:42". Only the Principal can choose Late, Half day or Keep absent (a hand mark with a reason). The Principal may also mark Present with the normal Mark selected, without a reason (DEC-127). While a day waits for this, a hand mark for it by anyone but the Principal is refused. A hand mark that the office made before the late punch was read does not count as the approval: the day still shows the review reason, with "Office marked Present" in the note, until the Principal decides. The day cannot be finalised before that.
 - **Live view of today (DEC-124, TASK-085):** a display only. It never changes a stored day. The final day is worked out by steps 1 to 5.
 
 ## 6. Exams and results
@@ -257,7 +257,7 @@ For each staff member and day, in this order:
 - Unpaid fees show a warning. If promoted, the dues stay on the student with their original due dates and show as arrears from the earlier year.
 - Moving up creates the new year's enrolment and its fees. Repeating does the same in the same class.
 - Class 12 students who pass become PASSED_OUT.
-- It can be undone until money is paid or attendance is marked in the new year.
+- It can be undone until money is paid or attendance is marked in the new year (a later ticket, not TASK-066, DEC-128).
 
 ## 7. Students and certificates
 
@@ -399,13 +399,11 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `attendance.first_punch_cutoff_minutes` | (empty = off) | P | Minutes after the shift start (1 to 480) after which a first punch waits for the Principal (TASK-086) |
 | `attendance.first_valid_date` | 2020-01-01 | P | Punches before this date are bad dates (TASK-078) |
 
-**Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
+**Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. Each ticket adds its rows and its code together, and the Planner puts the rows into the table on the coder's branch in the same pull request; the line here is then removed.
 
 - `idcards.style`: default BAND, changed by P. BAND, ROUND or STRIPE (TASK-088, DEC-125)
 - `idcards.colour`: default 1, changed by P. One of the 10 school colours, 1 to 10 (TASK-088)
 - `idcards.use_houses`: default OFF, changed by P. ON or OFF (TASK-088)
-- `attendance.first_valid_date`: default 2020-01-01, changed by P (TASK-078). Punches before it are bad dates.
-- `attendance.first_punch_cutoff_minutes`: default empty (off), changed by P, 1 to 480 (TASK-086).
 - `home.staff_today_order`: default PROBLEMS_FIRST, changed by P: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085).
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.

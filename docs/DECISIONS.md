@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-125
+**Last updated:** 28 December 2026, with DEC-128
 
 ## Confirmed answers: Batch 1
 
@@ -1329,6 +1329,29 @@ Requested by the Product Owner on 27 and 28 December 2026. The design details an
 - **A line that does not fit** shrinks down to 6 pt; if it still does not fit, the student is listed under "Check these before printing" and the line is never cut silently. Cards are placed with a 4 mm gap (170 x 264.8 mm on A4), so a colour that runs 2 mm past the cut line never touches the next card. Only the 10 school colours are offered, not a school's own colour.
 - **TASK-068 keeps its own scope.** The first-card preview on UI-35 that QA asked for (BUG-448) moves to TASK-088.
 - **QA's two questions on PR 131:** the **Enter marks** button on the teacher's Home is added by TASK-064 (until then teachers use Exams). DEC-122 stays as it is: any teacher of the section (with or without a subject) may write the remark, there is one remark for each student and exam, and the history shows who changed it. No change to the program.
+
+### DEC-126: Report cards use the Marks permissions (TASK-065)
+
+Planner ruling, 28 December 2026, answering Coder B.
+- **No new permission row.** Viewing and printing a report card need only **V** of the existing "Marks and remarks" row in the section 8 table (printing needs no O, so a teacher who may view a card may print it). Principal and Admin see every class. A teacher sees and prints cards only for sections where they have a `section_teacher` row or are the class teacher (a class teacher with no `section_teacher` row keeps access, because the report card is the class teacher's document, DEC-122). The Accountant and clerks have no access.
+- **Why:** a new row would add a permission area in code and in the hard-coded permission test, for the same people who may already read the marks. Nothing is printed that a person could not already see on screen.
+- **Cards before all marks are in (QA BUG-510):** the card leaves out the result line and shows the percentage of the exams that have marks per subject, with the note "Not all marks are in yet"; written into UI-33.
+- **TEST-163 pictures:** the coder makes the pictures for Marks, Grades and Both (the Printing tests write PNGs when `SCHOOLMANAGER_SAVE_RECEIPTS` is set), hands them to the Planner, who shows them to the Product Owner. After approval the Planner adds them under `docs/approved/task-065/` and the test compares with them. **Approved by the Product Owner on 28 December 2026** (Marks, Grades and Both pictures; they are in `docs/approved/task-065/`).
+
+### DEC-127: Hand marks by the Principal on a waiting late day (TASK-086)
+
+Planner ruling, 28 December 2026, answering QA's questions on PR 149.
+- **Plain Mark selected by the Principal** on a day that waits for a late-punch decision is allowed. It is a hand mark by the Principal, so it counts as the decision (RULE-33). Both ways are fine: the decision window writes "Late first punch decided" with a reason, and the plain mark writes "Staff day marked" without one. Nobody else may mark that day.
+- **Mark everyone present by the Principal in the morning** counts as the approval for anybody who comes late that day, because a hand mark by the Principal made earlier always wins.
+- The setting row `attendance.first_punch_cutoff_minutes` moves from the "Settings that tickets add" list into the table when PR 149 merges; the Planner removes the list line after the merge (BUG-459).
+
+### DEC-128: Start a new school year: Coder B's readings confirmed (TASK-066)
+
+Planner ruling, 28 December 2026, from RULE-11, RULE-35, UI-45 and the ticket.
+- **Confirmed as Coder B read them:** UI-45 is a Principal-only tab in Settings; steps are saved as rows of a new year that is not current until Start; a student with no decision (neither the Principal's nor a finalised class's suggestion) blocks Start and is listed in Check; a promoted student goes to the same section name of the next class, and a missing section is listed in Check and can be added in the Classes step; Class 12 pass is PASSED_OUT and Class 12 repeat stays; sections, class teachers, class subjects, section teachers, fee plans (due dates moved by whole years, 29 February becomes 28 February) and sibling discount rules are copied, exams are not; the old academic year is not closed; the last step is a backup and then one transaction; old charges are untouched.
+- **Roll numbers:** use the same way a new student gets a roll number at admission today. If admission has no such way, order by name within the new section.
+- **Undo (RULE-35):** "can be undone until money is paid or attendance is marked" is not part of TASK-066 (no acceptance criterion or test needs it). Do not build it now; the Planner records it as a later item.
+- **Left students** are not moved. **Students on the waiting list or with a transfer certificate** are not in the moving-up list.
 
 ## Fee rules requested in the Batch 2 review
 
