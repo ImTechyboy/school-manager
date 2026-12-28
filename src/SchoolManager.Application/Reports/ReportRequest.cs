@@ -22,6 +22,8 @@ public enum ReportKind
     Birthdays,
     MonthlyRegister,
     LowAttendance,
+    ClassResults,
+    SubjectAverages,
 }
 
 /// <summary>What the user can choose for a report.</summary>
@@ -34,6 +36,7 @@ public enum ReportChoice
     PeriodAndCheque,
     ClassSectionAndMonth,
     PeriodAndClass,
+    SectionAndExam,
 }
 
 /// <summary>The period that a report opens with.</summary>
@@ -72,9 +75,10 @@ public sealed record ReportInfo(
 
 /// <param name="ClassId">Null for all classes.</param>
 /// <param name="Month">1 to 12, only for the birthdays.</param>
+/// <param name="ExamId">Only for the exam reports, which are for one section (<paramref name="SectionId"/>) and one exam.</param>
 public sealed record ReportRequest(
     ReportKind Kind, ReportPeriod Period, long? ClassId = null, long? SectionId = null, int Month = 1,
-    ChequeStatus? Cheque = null);
+    ChequeStatus? Cheque = null, long? ExamId = null);
 
 /// <summary>The list of reports, in the order of the page.</summary>
 public static class ReportList
@@ -83,6 +87,7 @@ public static class ReportList
     public const string Money = "Money";
     public const string Students = "Students";
     public const string Attendance = "Attendance";
+    public const string Exams = "Exams";
 
     private static readonly ReportInfo[] All =
     [
@@ -116,6 +121,10 @@ public static class ReportList
             ReportChoice.ClassSectionAndMonth, AttendanceReportsAction.Permission),
         new(ReportKind.LowAttendance, Attendance, "Low attendance", $"Students below {AttendanceReportsAction.LowBelow}% in a period",
             ReportChoice.PeriodAndClass, AttendanceReportsAction.Permission, FirstPeriod.SchoolYear),
+        new(ReportKind.ClassResults, Exams, "Class result sheet", "The subject totals and the result of each student, as on the report cards",
+            ReportChoice.SectionAndExam, ExamReportsAction.Permission),
+        new(ReportKind.SubjectAverages, Exams, "Subject averages", "The average, highest and lowest total of each subject",
+            ReportChoice.SectionAndExam, ExamReportsAction.Permission),
     ];
 
     /// <summary>Only the reports this role may export.</summary>

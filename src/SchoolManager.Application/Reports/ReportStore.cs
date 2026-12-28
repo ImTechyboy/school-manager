@@ -11,7 +11,8 @@ public sealed record ReportYears(
     DateOnly Today, IReadOnlyList<ReportPeriod> Financial, IReadOnlyList<ReportPeriod> School, ReportPeriod? CurrentSchool);
 
 /// <summary>What the Reports page offers to choose from.</summary>
-public sealed record ReportStart(ReportYears Years, IReadOnlyList<SectionChoice> Sections);
+/// <param name="Exams">The sections that have an exam, for the exam reports. Null when this user has none of those.</param>
+public sealed record ReportStart(ReportYears Years, IReadOnlyList<SectionChoice> Sections, IReadOnlyList<Exams.CardClass>? Exams = null);
 
 /// <summary>The money received for one fee type.</summary>
 /// <param name="Received">Without cheques that still wait.</param>

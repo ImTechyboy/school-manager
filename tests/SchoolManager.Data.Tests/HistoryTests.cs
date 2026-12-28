@@ -135,7 +135,7 @@ public sealed class HistoryTests : FeeTests
     private static readonly string[] SaveNothing =
     [
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
-        nameof(Application.Reports.AttendanceReportsAction),
+        nameof(Application.Reports.AttendanceReportsAction), nameof(Application.Reports.ExamReportsAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),

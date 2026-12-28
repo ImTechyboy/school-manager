@@ -21,7 +21,7 @@ public interface IReportPaper
 /// <summary>Makes any report of the page. Each group checks its own permission.</summary>
 public sealed class ReportMaker(
     IReportStore store, FeeReportsAction fees, DiscountReportAction discounts, StudentReportsAction students,
-    MoneyReportsAction money, AttendanceReportsAction? attendance = null)
+    MoneyReportsAction money, AttendanceReportsAction? attendance = null, ExamReportsAction? exams = null)
 {
     public FeeReportsAction Fees => fees;
 
@@ -34,10 +34,23 @@ public sealed class ReportMaker(
     {
         ArgumentNullException.ThrowIfNull(user);
 
-        return ReportList.For(user.Role) is [var first, ..]
-            ? await FeeSetupAccess.IfAllowedAsync(user, first.Needed, () => ReportSteps.With(
-                store.Years(), years => ReportSteps.With(students.Sections(), sections => new ReportStart(years, sections))))
-            : Result.Failure<ReportStart>(RolePermissions.Check(user, FeeReportsAction.Permission).Error!);
+        if (ReportList.For(user.Role) is not [var first, ..])
+        {
+            return Result.Failure<ReportStart>(RolePermissions.Check(user, FeeReportsAction.Permission).Error!);
+        }
+
+        var start = await FeeSetupAccess.IfAllowedAsync(user, first.Needed, () => ReportSteps.With(
+            store.Years(), years => ReportSteps.With(students.Sections(), sections => new ReportStart(years, sections))));
+
+        // The sections with an exam are only read for a role that has the exam reports.
+        if (!start.IsSuccess || exams is null || RolePermissions.For(user.Role, ExamReportsAction.Permission) != Grant.Yes)
+        {
+            return start;
+        }
+
+        var choices = await exams.ChoicesAsync(user);
+
+        return Result.Success(start.Value with { Exams = choices.IsSuccess ? choices.Value : [] });
     }
 
     public Task<Result<ReportTable>> MakeAsync(CurrentUser user, ReportRequest request)
@@ -49,6 +62,9 @@ public sealed class ReportMaker(
             ReportKind.MonthlyRegister or ReportKind.LowAttendance => attendance is null
                 ? Task.FromResult(Result.Failure<ReportTable>(new AppError(AppErrorKind.Rule, "Attendance reports are not ready.")))
                 : attendance.RunAsync(user, request),
+            ReportKind.ClassResults or ReportKind.SubjectAverages => exams is null
+                ? Task.FromResult(Result.Failure<ReportTable>(new AppError(AppErrorKind.Rule, "Exam reports are not ready.")))
+                : exams.RunAsync(user, request),
             ReportKind.Discounts => discounts.RunAsync(user, request),
             ReportKind.DailyBook or ReportKind.Expenses => money.RunAsync(user, request),
             ReportKind.ClassList or ReportKind.Admissions or ReportKind.Left or ReportKind.Birthdays => students.RunAsync(user, request),
