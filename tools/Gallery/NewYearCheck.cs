@@ -42,7 +42,7 @@ internal static class NewYearCheck
             "• 1 student has no moving-up decision: Class 8 A (1). Decide on the Results page.",
             "• 2 students need a stream in the next class: Asha Verma (Class 10 A), Bina Rao (Class 10 A). Choose it in the step for moving up.",
             "Class 9 A has no class teacher because the teacher has left. Choose one under Classes.",
-            "Class 10 A goes to the next class. Choose where:", "Class 8: Tuition", "Asha Verma",
+            "Class 10 A goes to the next class. Choose where:", "Class 8: Tuition",
         })
         {
             if (!words.Contains(word))
