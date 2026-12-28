@@ -444,11 +444,7 @@ internal static partial class StudentsCheck
         }
 
         Named<TextBox>(page, "FindIdCards").Text = "Asha";
-
-        // The page reads its classes when it is opened and then chooses "All classes". Show students pressed before that drops its answer,
-        // because the class box changes under it: so wait until the classes are read, then press once.
-        Until(() => Named<ComboBox>(page, "IdCardClass").SelectedIndex >= 0);
-        Settle(window);
+        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
         ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
         Until(() => StudentBoxes(page).Any());
         Settle(window);

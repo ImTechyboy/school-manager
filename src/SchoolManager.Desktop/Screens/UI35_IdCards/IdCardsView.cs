@@ -156,14 +156,23 @@ public sealed class IdCardsView : UserControl
     /// <summary>The keyboard goes to the class box (DEC-48).</summary>
     public void FocusStart() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => _class.Focus());
 
-    private async Task PrepareAsync()
+    private Task _preparing = Task.CompletedTask;
+
+    /// <summary>Reads the classes once. A second call while it is still reading waits for the same read, so that Show students
+    /// pressed at once does not run before the class box is filled (BUG-612).</summary>
+    private Task PrepareAsync()
     {
         if (_prepared)
         {
-            return;
+            return _preparing;
         }
 
         _prepared = true;
+        return _preparing = PrepareNowAsync();
+    }
+
+    private async Task PrepareNowAsync()
+    {
         _sectionsRead = false;
         await ReadLookAsync();
         var sections = await new ReadStudentsAction(_parts.Queries).SectionsAsync(_user);
