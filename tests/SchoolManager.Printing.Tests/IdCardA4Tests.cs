@@ -97,6 +97,26 @@ public sealed class IdCardA4Tests
         Assert.Single(PdfText.Pages(new IdCardA4(sheet with { Logo = Picture }).GeneratePdf()));
     }
 
+    // BUG-438 and BUG-440: a long school name with a Hindi name, and a long class, keep 10 cards on one page, with the number.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_long_school_name_with_a_hindi_name_and_a_long_class_stay_on_one_page(bool logo)
+    {
+        var school = School with
+        {
+            Name = "Shri Guru Nanak Dev Senior Secondary Public School and Junior College",
+            NameHindi = "श्री गुरु नानक देव वरिष्ठ माध्यमिक पब्लिक स्कूल एवं जूनियर कॉलेज",
+            Phone = "0141-000000, 0141-111111, 0141-222222, 0141-333333",
+        };
+        var student = new IdCardStudent(1, "Krishna Kshetrapal", "कृष्ण क्षेत्रपाल", "2026/12", "Class 12 Science with Computers A", "Sunita Kshetrapal", "9876543210", true);
+        var sheet = new IdCardSheet(school, logo ? Picture : null, "2026-27", true, [.. Enumerable.Range(1, 10).Select(_ => new IdCardFace(student, Picture))]);
+        var pdf = new IdCardA4(sheet).GeneratePdf();
+
+        Assert.Single(PdfText.Pages(pdf));
+        Assert.Contains("Adm.no.2026/12", string.Concat(PdfText.Read(pdf).Where(c => !char.IsWhiteSpace(c))), StringComparison.Ordinal);
+    }
+
     private static int LongestRun(Png page, int at, bool vertical)
     {
         int best = 0, run = 0;

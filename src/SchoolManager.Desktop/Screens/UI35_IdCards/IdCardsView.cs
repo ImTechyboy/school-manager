@@ -31,6 +31,7 @@ public sealed class IdCardsView : UserControl
     private IReadOnlyList<SectionChoice> _sections = [];
     private bool _busy;
     private bool _prepared;
+    private bool _sectionsRead;
 
     public IdCardsView(StudentParts parts, CurrentUser user)
     {
@@ -49,6 +50,18 @@ public sealed class IdCardsView : UserControl
         _print = FormParts.Button("Print cards", "MainButton", () => _ = PrintAsync());
         _print.Name = "PrintIdCards";
         _print.IsEnabled = false;
+        _class.SelectionChanged += (_, _) =>
+        {
+            // The list shows the students of the class that was chosen when it was made. A new class empties it, so that
+            // nobody prints the old students under the name of the new class (BUG-446).
+            if (_prepared && _rows.Count > 0)
+            {
+                _lines.Children.Clear();
+                _rows.Clear();
+                _message.Text = string.Empty;
+                Update();
+            }
+        };
         _find.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
@@ -93,6 +106,7 @@ public sealed class IdCardsView : UserControl
         }
 
         _prepared = true;
+        _sectionsRead = false;
         var sections = await new ReadStudentsAction(_parts.Queries).SectionsAsync(_user);
         _sections = sections.IsSuccess ? [.. sections.Value.Where(one => one.InUse)] : [];
         var choices = new List<object> { "All classes" };
@@ -102,7 +116,13 @@ public sealed class IdCardsView : UserControl
 
         if (!sections.IsSuccess)
         {
-            ShowProblem(sections.Error!.Message);
+            // Show students tries again to read the classes.
+            _prepared = false;
+            ShowProblem(sections.Error!.Message + " Press Show students to try again.");
+        }
+        else
+        {
+            _sectionsRead = true;
         }
     }
 
@@ -121,10 +141,18 @@ public sealed class IdCardsView : UserControl
 
         try
         {
+            if (!_sectionsRead)
+            {
+                await PrepareAsync();
+            }
+
             var section = _class.SelectedIndex > 0 ? _sections[_class.SelectedIndex - 1] : null;
             var text = _find.Text.Trim();
             var read = await new ReadIdCardStudentsAction(_parts.IdCards!)
                 .RunAsync(_user, new StudentFilter(SectionId: section?.Id, Text: text.Length == 0 ? null : text));
+
+            // The students who are ticked stay, above the ones found now, so that a search never drops them (BUG-446).
+            var kept = _rows.Where(row => row.Box.IsChecked == true).Select(row => row.Student).ToList();
 
             // Cleared after the reading, so that a student is never listed twice.
             _lines.Children.Clear();
@@ -137,21 +165,25 @@ public sealed class IdCardsView : UserControl
                 return;
             }
 
-            if (read.Value.Count == 0)
+            if (read.Value.Count == 0 && kept.Count == 0)
             {
                 _lines.Children.Add(FormParts.Text("No student was found.", below: 8));
             }
 
-            foreach (var student in read.Value.Take(MostShown))
+            var listed = kept.Select(student => (Student: student, Ticked: true))
+                .Concat(read.Value.Where(student => kept.All(one => one.Id != student.Id)).Take(MostShown).Select(student => (Student: student, Ticked: false)));
+
+            foreach (var (student, ticked) in listed)
             {
                 var box = new CheckBox
                 {
-                    Content = $"{student.Name}  ·  {student.ClassName}  ·  Adm. no. {student.AdmissionNo}{(student.HasPhoto ? string.Empty : "  ·  No photo")}",
+                    Content = $"{(student.HasPhoto ? string.Empty : "No photo  ·  ")}{student.Name}  ·  {student.ClassName}  ·  Adm. no. {student.AdmissionNo}",
                     Margin = new Thickness(0, 0, 0, 6),
+                    IsChecked = ticked,
                 }.With("Tick");
                 System.Windows.Automation.AutomationProperties.SetName(box, $"Card of {student.Name}, admission no. {student.AdmissionNo}");
-                box.Checked += (_, _) => Update();
-                box.Unchecked += (_, _) => Update();
+                box.Checked += (_, _) => Changed();
+                box.Unchecked += (_, _) => Changed();
                 _rows.Add((box, student));
                 _lines.Children.Add(box);
             }
@@ -167,7 +199,18 @@ public sealed class IdCardsView : UserControl
         {
             _busy = false;
             _show.IsEnabled = true;
+            Update();
+
+            // The button was switched off while it read, so the keyboard goes to the first tick box, or back to the button (DEC-48).
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => (_rows.Count > 0 ? (UIElement)_rows[0].Box : _show).Focus());
         }
+    }
+
+    // A tick that changes makes the last message old: it no longer says what will be printed (BUG-444).
+    private void Changed()
+    {
+        _message.Text = string.Empty;
+        Update();
     }
 
     private void Tick(bool on)
@@ -182,7 +225,7 @@ public sealed class IdCardsView : UserControl
     {
         var chosen = _rows.Count(row => row.Box.IsChecked == true);
         var pages = IdCardRules.Pages(chosen);
-        _print.IsEnabled = chosen > 0;
+        _print.IsEnabled = chosen > 0 && !_busy;
         _count.Text = _rows.Count == 0
             ? string.Empty
             : $"{chosen} chosen of {_rows.Count}  ·  {pages} {(pages == 1 ? "page" : "pages")}"

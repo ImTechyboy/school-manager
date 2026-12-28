@@ -329,6 +329,26 @@ internal static partial class StudentsCheck
         {
             yield return $"{role}: the ID cards were not printed once";
         }
+
+        // A tick that changes makes the old message go (BUG-444), and the keyboard stays on the page after Show students (DEC-48).
+        boxes[0].IsChecked = false;
+        Settle(window);
+
+        if (Says(page, "were sent to the printer"))
+        {
+            yield return $"{role}: the message about the last print stays after a tick changes";
+        }
+
+        // Searching again keeps the students who are ticked (BUG-446).
+        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+        Until(() => GalleryCheck.Elements(page).OfType<CheckBox>().Any());
+        Settle(window);
+
+        if (GalleryCheck.Elements(page).OfType<CheckBox>().Count(one => one.IsChecked == true) != 1
+            || GalleryCheck.Elements(page).OfType<CheckBox>().Count() != 2)
+        {
+            yield return $"{role}: a new search drops the students who were ticked, or lists one twice";
+        }
     }
 
     private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));

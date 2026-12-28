@@ -88,9 +88,13 @@ public sealed class IdCardA4 : IDocument
     private void Card(IContainer card, IdCardFace face) => card
         .Border(0.4f).BorderColor(PrintTheme.Ink)
         .Padding(2.5f, Unit.Millimetre)
+
+        // Whatever the names are, a card never grows past its place and never pushes a row onto a new page (BUG-438).
+        .ScaleToFit()
         .Column(inside =>
         {
-            inside.Item().Height(11, Unit.Millimetre).Row(top =>
+            // Two lines of the school's name and a Hindi line need about 12 mm (BUG-438).
+            inside.Item().Height(14, Unit.Millimetre).Row(top =>
             {
                 if (_logo is not null)
                 {
@@ -133,7 +137,7 @@ public sealed class IdCardA4 : IDocument
                         details.Item().Text(hindi).FontSize(9).ClampLines(1);
                     }
 
-                    details.Item().PaddingTop(1, Unit.Millimetre).Text($"{student.ClassName}  ·  Adm. no. {student.AdmissionNo}").ClampLines(1);
+                    details.Item().PaddingTop(1, Unit.Millimetre).Text($"Adm. no. {student.AdmissionNo}  ·  {student.ClassName}").ClampLines(1);
 
                     if (!string.IsNullOrWhiteSpace(student.Parent))
                     {
@@ -157,7 +161,7 @@ public sealed class IdCardA4 : IDocument
 
                 if (_sheet.School.Phone.Length > 0)
                 {
-                    bottom.RelativeItem().AlignRight().Text($"Phone {_sheet.School.Phone}").FontSize(7);
+                    bottom.RelativeItem().AlignRight().Text($"Phone {_sheet.School.Phone}").FontSize(7).ClampLines(1);
                 }
             });
         });
