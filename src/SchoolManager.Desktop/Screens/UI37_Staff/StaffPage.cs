@@ -78,6 +78,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly StackPanel _backPart = new() { Visibility = Visibility.Collapsed };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal };
     private readonly LeaveTab _leaveTab;
+    private readonly PayslipsTab? _payslipsTab;
     private readonly SegmentedChoice _tabs = new() { Name = "StaffTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
     private bool _saveShown;
     private readonly Dictionary<string, FieldLabel> _fields = [];
@@ -97,7 +98,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private bool _busy;
     private Window? _window;
 
-    public StaffPage(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    public StaffPage(IUnitOfWorkFactory work, IClock clock, CurrentUser user, IPayrollStore? payroll = null)
     {
         _work = work;
         _clock = clock;
@@ -113,6 +114,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _cancel.SetResourceReference(StyleProperty, "SecondButton");
         _leaveTab = new LeaveTab(work, clock, user) { Visibility = Visibility.Collapsed };
         _leaveTab.Changed += (_, _) => Typed();
+        _payslipsTab = payroll is null ? null : new PayslipsTab(payroll, user) { Visibility = Visibility.Collapsed };
         _name.Name = "StaffName";
         _add.Name = "AddStaff";
 
@@ -214,6 +216,12 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         var form = new StackPanel();
         _tabs.Items.Add("Details");
         _tabs.Items.Add("Leave");
+
+        if (_payslipsTab is { MayView: true })
+        {
+            _tabs.Items.Add("Payslips");
+        }
+
         _tabs.SelectedIndex = 0;
         _tabs.SelectionChanged += (_, _) => ShowTabs();
         form.Children.Add(_tabs);
@@ -222,6 +230,12 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         form.Children.Add(_leavePart);
         form.Children.Add(_backPart);
         form.Children.Add(_leaveTab);
+
+        if (_payslipsTab is not null)
+        {
+            form.Children.Add(_payslipsTab);
+        }
+
         _side.Content = form;
 
         var top = new DockPanel();
@@ -374,6 +388,11 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         {
             var mayChange = RolePermissions.For(_user.Role, AddLeaveAction.Permission) == Grant.Yes;
             await _leaveTab.ShowAsync(row.Id, mayChange && !row.HasLeft, mayChange);
+
+            if (_payslipsTab is { MayView: true })
+            {
+                await _payslipsTab.ShowAsync(row.Id);
+            }
         }
 
         _asOpened = Snapshot();
@@ -419,13 +438,21 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     // The Details tab holds the form, the Leave tab the leave of this staff member (UI-37, DEC-114).
     private void ShowTabs()
     {
-        var onLeave = _tabs.Visibility == Visibility.Visible && _tabs.SelectedIndex == 1;
+        var shown = _tabs.Visibility == Visibility.Visible && _tabs.SelectedIndex >= 0 ? _tabs.Items[_tabs.SelectedIndex] as string : null;
+        var onLeave = shown == "Leave";
+        var onPayslips = shown == "Payslips";
         _leaveTab.Visibility = Shown(onLeave);
-        _save.Visibility = Shown(_saveShown && !onLeave);
+
+        if (_payslipsTab is not null)
+        {
+            _payslipsTab.Visibility = Shown(onPayslips);
+        }
+
+        _save.Visibility = Shown(_saveShown && !onLeave && !onPayslips);
 
         if (_tabs.Visibility == Visibility.Visible)
         {
-            _details.Visibility = Shown(!onLeave);
+            _details.Visibility = Shown(!onLeave && !onPayslips);
         }
     }
 

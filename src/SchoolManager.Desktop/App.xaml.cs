@@ -34,6 +34,8 @@ using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
+using SchoolManager.Printing.Payslips;
+using SchoolManager.Desktop.Screens.UI39_Payroll;
 using SchoolManager.Desktop.Screens.UI31_Marks;
 using SchoolManager.Desktop.Screens.UI33_ReportCards;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
@@ -909,7 +911,7 @@ public partial class App : System.Windows.Application
                 ExamsScreen(database, user, clock),
             PageId.Attendance when MayMarkStudents(user) || MayReadStaffDays(user) => AttendanceScreen(database, user, clock),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
-                new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
+                StaffAndPayroll(database, user, clock),
             _ => null,
         };
     }
@@ -964,6 +966,21 @@ public partial class App : System.Windows.Application
         };
 
     private static bool MayMarkStudents(CurrentUser user) => RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No;
+
+    // The staff, and for those who may see salaries the payroll too.
+    private StaffPayrollPage StaffAndPayroll(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var payroll = new PayrollRepository(database, clock);
+        var staff = new StaffPage(new UnitOfWorkFactory(database, clock), clock, user, payroll);
+        var mayPayroll = RolePermissions.For(user.Role, PayrollRules.View) != Grant.No;
+
+        return new(
+            staff,
+            mayPayroll
+                ? new PayrollPage(new PayrollParts(payroll, new PayslipPrinter(new PrinterService(), InPractice), new PcSettingsFile(PcFile), clock), user)
+                : null,
+            _ => _window?.Go(PageId.Attendance));
+    }
 
     private static bool MayReadStaffDays(CurrentUser user) => RolePermissions.For(user.Role, ReadStaffDayAction.Permission) != Grant.No;
 
