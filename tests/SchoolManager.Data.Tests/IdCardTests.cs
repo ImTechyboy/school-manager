@@ -83,6 +83,12 @@ public sealed class IdCardTests : FeeTests
         Assert.True((await save.RunAsync(Principal, new(IdCardStyle.Stripe, 7, true))).Value);
         Assert.Equal(new IdCardLook(IdCardStyle.Stripe, 7, true), (await read.RunAsync(Clerk)).Value);
 
+        // The test page and preview of a certificate follow the Hindi names setting of the receipts (BUG-486).
+        var certificates = new CertificateLookStore(_pc.Database, _clock);
+        Assert.False(certificates.HindiNames().Value);
+        _pc.Execute("UPDATE app_setting SET value = 'ON' WHERE key = 'print.receipt_hindi';");
+        Assert.True(certificates.HindiNames().Value);
+
         var student = await Admit("2026-04-01");
         var sheet = _cards.Read([student], Clerk).Value;
 
