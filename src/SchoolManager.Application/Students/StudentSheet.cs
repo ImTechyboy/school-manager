@@ -26,12 +26,17 @@ public enum StudentColumn
     SrnApaarId,
     Address,
     PreviousSchool,
+    House,
+    IdCardAddress,
 }
 
 /// <param name="Longest">As many letters as the same box takes on the New admission page.</param>
 /// <param name="Help">Shown in the sheet when the heading is chosen, and on its page of notes.</param>
+/// <param name="Later">
+/// A column added after the first sheets were given out. A sheet without it is still read (TASK-087).
+/// </param>
 public sealed record StudentColumnInfo(
-    StudentColumn Column, string Heading, int Longest, bool MustFill, string Example, string Help);
+    StudentColumn Column, string Heading, int Longest, bool MustFill, string Example, string Help, bool Later = false);
 
 public static class StudentColumns
 {
@@ -69,6 +74,11 @@ public static class StudentColumns
         new(StudentColumn.SrnApaarId, "SRN or APAAR ID", 30, false, "", "May be left empty. Two students can never have the same one."),
         new(StudentColumn.Address, "Address", 300, false, "12 Station Road", "May be left empty."),
         new(StudentColumn.PreviousSchool, "Previous school", 100, false, "", "May be left empty."),
+        new(StudentColumn.House, "House", IdCardAddress.Longest + 2, false, "",
+            "The name of a house of the school, as in Settings. May be left empty.", Later: true),
+        new(StudentColumn.IdCardAddress, "ID card address", IdCardAddress.Longest, false, "12 Station Road",
+            "Short, 28 letters at most, for the ID card. If it is left empty, the address above is cut to fit and the student is marked to check.",
+            Later: true),
     ];
 
     public static StudentColumnInfo Info(StudentColumn column) =>

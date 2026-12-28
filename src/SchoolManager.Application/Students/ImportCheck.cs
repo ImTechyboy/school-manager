@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Students;
 
@@ -18,7 +19,11 @@ public sealed record KnownStudent(
 /// <param name="NumberDigits">Admission numbers have at least this many digits.</param>
 public sealed record ImportFacts(
     IReadOnlyList<SectionChoice> Sections, DateOnly YearEnd, IReadOnlyList<KnownStudent> Students, long NextNumber,
-    int NumberDigits);
+    int NumberDigits)
+{
+    /// <summary>The houses of the school, to match the House column by name (TASK-087).</summary>
+    public IReadOnlyList<HouseChoice> Houses { get; init; } = [];
+}
 
 /// <summary>A row that can be saved.</summary>
 /// <param name="PreviousDues">Zero if nothing was owed before the first month of fees.</param>
@@ -112,14 +117,43 @@ public sealed partial class ImportCheck
 
         var sections = facts.Sections.Where(section => section.InUse)
             .ToLookup(section => NameMatcher.NameKey(section.GroupName));
-        var lines = file.Rows.Select(row => ReadLine(row, sections, facts.YearEnd, today)).ToList();
+        var lines = file.Rows.Select(row => ReadLine(row, sections, facts.YearEnd, today, facts.Houses)).ToList();
         FindTaken(lines, facts.Students);
         FindRepeated(lines);
         FindPossible(lines, facts.Students);
         return new ImportCheck(file, facts, lines);
     }
 
-    private static Line ReadLine(SheetRow row, ILookup<string, SectionChoice> sections, DateOnly yearEnd, DateOnly today)
+    // The House column names a house of the school. An unknown house is a wrong row, never a new house (TASK-087).
+    private static long? House(Line line, IReadOnlyList<HouseChoice> houses)
+    {
+        var text = line.Text(StudentColumn.House);
+
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        var heading = StudentColumns.Info(StudentColumn.House).Heading;
+        var found = houses.FirstOrDefault(house => string.Equals(house.Name, text, StringComparison.OrdinalIgnoreCase));
+
+        if (found is null)
+        {
+            line.Wrong(StudentColumn.House, $"{heading}: \"{text}\" is not a house of the school. Add it in Settings first.");
+            return null;
+        }
+
+        if (!found.Active)
+        {
+            line.Wrong(StudentColumn.House, $"{heading}: \"{text}\" is not in use any more.");
+            return null;
+        }
+
+        return found.Id;
+    }
+
+    private static Line ReadLine(
+        SheetRow row, ILookup<string, SectionChoice> sections, DateOnly yearEnd, DateOnly today, IReadOnlyList<HouseChoice> houses)
     {
         var line = new Line(row);
         var number = line.Text(StudentColumn.AdmissionNo);
@@ -198,11 +232,21 @@ public sealed partial class ImportCheck
             }
         }
 
+        var houseId = House(line, houses);
+        var card = line.Text(StudentColumn.IdCardAddress);
+
+        if (!NameLetters.CanPrint(card))
+        {
+            line.Wrong(StudentColumn.IdCardAddress, $"{StudentColumns.Info(StudentColumn.IdCardAddress).Heading}: {StudentMessages.WrongLetters}");
+        }
+
         line.AdmissionNo = number;
+
+        // A card address that was typed is kept. Otherwise it is the full address cut, and the student is marked to check.
         line.Details = new StudentDetails(
             name, line.Text(StudentColumn.NameHindi), born, gender, admitted, line.Text(StudentColumn.Category),
             line.Text(StudentColumn.BloodGroup), id, line.Text(StudentColumn.Address),
-            line.Text(StudentColumn.PreviousSchool));
+            line.Text(StudentColumn.PreviousSchool), houseId, card, card.Length > 0, card.Length == 0);
         line.Phones = parents.Select(parent => parent.Phone).OfType<string>().Distinct().ToList();
 
         if (line.Reasons.Count > 0)

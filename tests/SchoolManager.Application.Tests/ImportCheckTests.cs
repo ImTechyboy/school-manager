@@ -1,3 +1,4 @@
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
 using SchoolManager.Domain.Amounts;
 using Xunit;
@@ -76,6 +77,9 @@ public sealed class ImportCheckTests
     [InlineData(StudentColumn.Class, "Class 11", "\"Class 11\" is not a class with a section in the app. Choose the class from the list.")]
     [InlineData(StudentColumn.Class, "Class 5", "\"Class 5\" is not a class with a section in the app. Choose the class from the list.")]
     [InlineData(StudentColumn.Class, "", "Choose the class.")]
+    [InlineData(StudentColumn.House, "Zeta", "House: \"Zeta\" is not a house of the school. Add it in Settings first.")]
+    [InlineData(StudentColumn.House, "old house", "House: \"old house\" is not in use any more.")]
+    [InlineData(StudentColumn.IdCardAddress, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "ID card address: this is too long. Use 28 letters at most.")]
     [InlineData(StudentColumn.Section, "", "Enter the section.")]
     [InlineData(StudentColumn.Section, "C", "Class 1 has no section \"C\". It has A, B.")]
     [InlineData(StudentColumn.BloodGroup, "B positive blood", "Blood group: this is too long. Use 10 letters at most.")]
@@ -175,6 +179,17 @@ public sealed class ImportCheckTests
         Assert.Equal("100000000", Run([Row(2, (StudentColumn.AdmissionNo, "99999999"))], known).NextNumber(false));
     }
 
+    // TASK-087: the House column names a house of the school, and a typed ID card address is kept.
+    [Fact]
+    public void A_house_is_matched_by_name_and_a_card_address_is_typed_or_a_copy_to_check()
+    {
+        var typed = Good((StudentColumn.House, "ASHOKA"), (StudentColumn.Address, "12 Station Road, Jaipur"), (StudentColumn.IdCardAddress, "12 Station Rd"));
+        Assert.Equal((7L, "12 Station Rd", true, false), (typed.Admission.Student.HouseId, typed.Admission.Student.IdCardAddress, typed.Admission.Student.IdCardAddressByHand, typed.Admission.Student.IdCardAddressCheck));
+
+        var copy = Good((StudentColumn.Address, "12 Station Road, Jaipur"));
+        Assert.Equal((null, false, true), (copy.Admission.Student.HouseId, copy.Admission.Student.IdCardAddressByHand, copy.Admission.Student.IdCardAddressCheck));
+    }
+
     private static ImportStudent Good(params (StudentColumn, string)[] changes)
     {
         var check = Run([Row(2, changes)]);
@@ -193,7 +208,14 @@ public sealed class ImportCheckTests
     }
 
     private static ImportCheck Run(IReadOnlyList<SheetRow> rows, params KnownStudent[] known) => ImportCheck.Run(
-        new StudentFile("students.xlsx", "", rows, []), new ImportFacts(Sections, new DateOnly(2027, 3, 31), known, 1, 4), Today);
+        new StudentFile("students.xlsx", "", rows, []),
+        new ImportFacts(Sections, new DateOnly(2027, 3, 31), known, 1, 4) { Houses = Houses }, Today);
+
+    private static readonly HouseChoice[] Houses =
+    [
+        new(7, "Ashoka", HouseColour.Red, true),
+        new(8, "Old House", HouseColour.Blue, false),
+    ];
 
     private static SheetRow Row(int number, params (StudentColumn Column, string Text)[] changes)
     {

@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
@@ -49,6 +50,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
     private StudentProfile? _profile;
     private IReadOnlyList<SectionChoice> _sections = [];
+    private IReadOnlyList<HouseChoice>? _houses;
     private IReadOnlyList<GivenDiscount> _discounts = [];
     private StudentForm? _form;
     private DocumentContent? _viewed;
@@ -70,7 +72,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
         if (May(EditStudentAction.Permission))
         {
-            EditButton = Opener("Edit", "MainButton", () => new EditForm(_parts, _user, _profile!, _sections) { ChooseFile = ChooseFile });
+            EditButton = Opener("Edit", "MainButton", () => new EditForm(_parts, _user, _profile!, _sections, _houses) { ChooseFile = ChooseFile });
             EditButton.IsEnabled = false;
         }
 
@@ -300,6 +302,19 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             }
 
             _sections = sections.Value;
+        }
+
+        // The pick-list of houses, with the student's own house even if it is not in use any more.
+        if (_parts.Houses is { } houses && May(EditStudentAction.Permission))
+        {
+            var choices = await new ReadHouseChoicesAction(houses).RunAsync(_user, read.Value.Student.HouseId);
+
+            if (!choices.IsSuccess)
+            {
+                return choices;
+            }
+
+            _houses = choices.Value;
         }
 
         // Whoever sees the fees also sees who gave which discount.
