@@ -571,7 +571,7 @@ internal static partial class StudentsCheck
         public Result<IReadOnlyList<IdCardStudent>> List(StudentFilter filter, CurrentUser user) =>
             Result.Success<IReadOnlyList<IdCardStudent>>(
             [
-                new(1, "Asha Rao", null, "1001", "Class 1 A", "Mohan", "9876500000", false),
+                new(1, "Asha Rao", null, "1001", "Class 1 A", "Mohan", "9876500000", false, AddressCheck: true),
                 new(2, "Asha Verma", null, "1002", "Class 1 A", "Ravi", null, true),
             ]);
 
