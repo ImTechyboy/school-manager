@@ -26,7 +26,7 @@ public sealed record StaffShiftRow(long Id, long StaffId, long ShiftId, DateOnly
 public sealed record MachineDetails(string Name, string? IpAddress, int? Port);
 
 public sealed record MachineRow(
-    long Id, MachineDetails Details, string AdapterCode, bool IsActive, DateTimeOffset? LastSyncAt, long Version)
+    long Id, MachineDetails Details, string AdapterCode, bool IsActive, DateTimeOffset? LastSyncAt, long Version, long? SavedBy = null)
 {
     public string Name => Details.Name;
 }
@@ -136,7 +136,13 @@ public interface IAttendanceSetup
     IReadOnlySet<(string MachineUserId, DateTime At)> StoredPunches(long machineId, DateTime from, DateTime to);
 
     /// <summary>Saves the punches of a file under a new import batch (TBL-10). A punch that is saved already is skipped.</summary>
-    PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at);
+    PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at, string source = "FILE");
+
+    /// <summary>Writes what the last read of a machine's link did: when it worked, or why it did not, and how many records the machine held (TASK-078).</summary>
+    /// <summary>The number of records the last good read found on a machine, or null if there was none yet.</summary>
+    int? LastRecordCount(long machineId);
+
+    void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at);
 
     /// <summary>Whether a file with these exact contents was imported before.</summary>
     bool WasImported(string sha256);

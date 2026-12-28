@@ -249,6 +249,7 @@ public static class HistoryText
         [Settings.StaffLeaveBy.Key] = ("Who records staff leave",
             Choice(("PRINCIPAL", "Principal only"), ("PRINCIPAL_ADMIN", "Principal and Admin"), ("ALL_OFFICE", "Principal, Admin, Accountant and Receptionist"))),
         [Settings.ReceiptHindi.Key] = ("Hindi names on receipts", OnOff),
+        [Settings.FirstValidDate.Key] = ("First day a punch can be right", Day),
     };
 
     /// <summary>The plain name of a setting, or null for one that has none.</summary>
