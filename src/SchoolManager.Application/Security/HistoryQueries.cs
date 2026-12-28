@@ -93,6 +93,8 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["setup"] = (HistoryKind.School, null),
         ["app_user"] = (HistoryKind.Users, null),
         ["staff"] = (HistoryKind.Users, Area.StaffDetails),
+        ["salary_component"] = (HistoryKind.Users, Area.Salaries),
+        ["staff_salary"] = (HistoryKind.Users, Area.Salaries),
         ["staff_leave"] = (HistoryKind.Users, Area.StaffAttendance),
         ["staff_attendance"] = (HistoryKind.Users, Area.StaffAttendance),
         ["shift_group"] = (HistoryKind.School, Area.MachinesAndShifts),
