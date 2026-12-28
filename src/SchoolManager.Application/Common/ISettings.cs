@@ -180,6 +180,32 @@ public static class Settings
 
     public static readonly Setting<bool> ReceiptHindi = OnOff("print.receipt_hindi", A);
 
+    /// <summary>
+    /// Minutes after the shift start (1 to 480) after which a first punch waits for the Principal (TASK-086). Null, kept as empty
+    /// text, means it is off.
+    /// </summary>
+    public static readonly Setting<int?> FirstPunchCutoffMinutes = new(
+        "attendance.first_punch_cutoff_minutes",
+        P,
+        (string text, out int? value) =>
+        {
+            value = null;
+
+            if (text.Length == 0)
+            {
+                return true;
+            }
+
+            if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) || minutes is < 1 or > 480)
+            {
+                return false;
+            }
+
+            value = minutes;
+            return true;
+        },
+        value => value?.ToString(CultureInfo.InvariantCulture) ?? "");
+
     /// <summary>Every setting above. It must stay below them.</summary>
     public static readonly IReadOnlyList<ISetting> All =
         typeof(Settings).GetFields().Select(field => field.GetValue(null)).OfType<ISetting>().ToList();

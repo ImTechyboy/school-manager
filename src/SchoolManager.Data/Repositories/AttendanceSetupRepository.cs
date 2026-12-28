@@ -195,8 +195,10 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
 
     public IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to) => Query<DayLine>(
             """
-            SELECT id, staff_id, attendance_date, status, first_in, last_out, worked_minutes, source, review_reason, is_final, row_version
-            FROM daily_staff_attendance WHERE attendance_date BETWEEN @from AND @to ORDER BY attendance_date, staff_id;
+            SELECT d.id, d.staff_id, d.attendance_date, d.status, d.first_in, d.last_out, d.worked_minutes, d.source, d.review_reason,
+                   d.is_final, d.row_version,
+                   COALESCE((SELECT u.role = 'PRINCIPAL' FROM app_user u WHERE u.id = COALESCE(d.updated_by, d.created_by)), 0) AS by_principal
+            FROM daily_staff_attendance d WHERE d.attendance_date BETWEEN @from AND @to ORDER BY d.attendance_date, d.staff_id;
             """,
             new { from = Text(from), to = Text(to) })
         .Select(row => new StaffDayRow(
@@ -204,7 +206,7 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
             row.first_in is null ? null : TimeOnly.ParseExact(row.first_in, "HH:mm", CultureInfo.InvariantCulture),
             row.last_out is null ? null : TimeOnly.ParseExact(row.last_out, "HH:mm", CultureInfo.InvariantCulture),
             row.worked_minutes is null ? null : (int)row.worked_minutes,
-            Enum.Parse<DaySource>(row.source, ignoreCase: true), row.review_reason, row.is_final == 1, row.row_version))
+            Enum.Parse<DaySource>(row.source, ignoreCase: true), row.review_reason, row.is_final == 1, row.row_version, row.by_principal == 1))
         .ToList();
 
     public IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to) => Query<(long StaffId, string At)>(
@@ -313,6 +315,13 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         """,
         new { staffId, day = Text(day), status = Names[status], at = Text(at), by });
 
+    public void NoteStaffDayReview(long staffId, DateOnly day, string? reason) => Run(
+        """
+        UPDATE daily_staff_attendance SET review_reason = @reason, row_version = row_version + 1
+        WHERE staff_id = @staffId AND attendance_date = @day AND is_final = 0 AND source = 'MANUAL';
+        """,
+        new { staffId, day = Text(day), reason });
+
     public string? ColumnMapJson(long machineId) => Query<string?>(
         "SELECT column_map_json FROM attendance_machine WHERE id = @machineId;", new { machineId }).FirstOrDefault();
 
@@ -402,6 +411,8 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         public long is_final { get; set; }
 
         public long row_version { get; set; }
+
+        public long by_principal { get; set; }
     }
 
     private IEnumerable<T> Query<T>(string sql, object? values)

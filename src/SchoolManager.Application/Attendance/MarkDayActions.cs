@@ -95,6 +95,12 @@ public sealed class MarkStaffDayAction(IUnitOfWorkFactory data, IClock clock) : 
             var old = unit.Attendance.StaffDays(day, day).FirstOrDefault(row => row.StaffId == staffId);
             var text = reason?.Trim() ?? "";
 
+            // A day that waits for the Principal's decision on a late first punch takes a mark of nobody else (TASK-086).
+            if (LatePunchRules.Refusal(unit, user, staffId, day, old) is { } waiting)
+            {
+                return AttendanceRules.Rule<bool>(waiting);
+            }
+
             if (old is { IsFinal: true })
             {
                 if (user.Role != Role.Principal)
@@ -290,8 +296,10 @@ internal static class StaffDayReader
         {
             var shown = WorkOutDaysAction.Effective(unit, person.Id, day, row.Status);
 
+            // A mark of the office on a late first punch still waits for the Principal, so its reason is shown (TASK-086).
             return new StaffDayLine(
-                person.Id, person.StaffNo, person.FullName, shown.Status, row.FirstIn, row.LastOut, row.WorkedMinutes, shown.Source, null, false);
+                person.Id, person.StaffNo, person.FullName, shown.Status, row.FirstIn, row.LastOut, row.WorkedMinutes, shown.Source,
+                row.ReviewReason, false);
         }
 
         return new StaffDayLine(
