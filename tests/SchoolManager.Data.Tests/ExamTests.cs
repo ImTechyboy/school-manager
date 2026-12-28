@@ -144,6 +144,9 @@ public sealed class ExamTests : IDisposable
             """);
         Assert.Equal(ExamStore.HasMarks, (await new RemoveExamClassAction(_store).RunAsync(Principal, saved.Id, saved.Version)).Error!.Message);
         _pc.Execute("DELETE FROM report_remark;");
+        _pc.Execute($"INSERT INTO activity_grade (exam_id, enrolment_id, class_subject_id, grade, created_at, created_by) VALUES ({exam.Id}, 951, {_maths}, 'A1', {By});");
+        Assert.Equal(ExamStore.HasMarks, (await new RemoveExamClassAction(_store).RunAsync(Principal, saved.Id, saved.Version)).Error!.Message);
+        _pc.Execute("DELETE FROM activity_grade;");
         Assert.True((await new RemoveExamClassAction(_store).RunAsync(Principal, saved.Id, saved.Version)).IsSuccess);
         Assert.True((await new RemoveExamAction(_store).RunAsync(Principal, exam.Id, exam.Version)).IsSuccess);
         Assert.Empty(Setup().Exams);

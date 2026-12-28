@@ -156,6 +156,20 @@ internal static class MarksCheck
             yield return "Keyboard: the activity grade was saved as it was chosen, before the line was left";
         }
 
+        // Opening the grade list again is not leaving the line either.
+        grade.IsDropDownOpen = true;
+        Settle(window);
+        (grade.ItemContainerGenerator.ContainerFromIndex(0) as ComboBoxItem)?.Focus();
+        Settle(window);
+        Thread.Sleep(250);
+        Settle(window);
+
+        if (store.Grades.ContainsKey(1))
+        {
+            yield return "Keyboard: opening the grade list saved the line";
+        }
+
+        grade.IsDropDownOpen = false;
         Named<ComboBox>(page, "Grade2").Focus();
         SettingsCheck.Until(() => store.Grades.ContainsKey(1));
 
@@ -215,6 +229,25 @@ internal static class MarksCheck
         {
             yield return "Steps: the wheel over a closed status list changed it or was not passed to the page";
         }
+
+        // Opening the list again, as with the mouse, moves the keyboard to a choice in the pop-up. That is not leaving the line.
+        status.SelectedIndex = 1;
+        status.IsDropDownOpen = true;
+        Settle(window);
+        Thread.Sleep(150);
+        (status.ItemContainerGenerator.ContainerFromIndex(0) as ComboBoxItem)?.Focus();
+        Settle(window);
+        Thread.Sleep(250);
+        Settle(window);
+
+        if (store.Saved[1].Status != MarkStatus.Scored || marks.Text != "60")
+        {
+            yield return "Steps: opening the status list again saved the line or emptied the marks";
+        }
+
+        status.IsDropDownOpen = false;
+        status.SelectedIndex = 0;
+        Settle(window);
 
         // Absent is saved when the line is left, and then its marks box is empty.
         status.SelectedIndex = 1;
