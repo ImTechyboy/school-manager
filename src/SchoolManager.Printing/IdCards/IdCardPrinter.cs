@@ -26,7 +26,7 @@ public sealed class IdCardPrinter(IPrinterService printing, bool practice = fals
         return new IdCardPreviewPage(sheet).GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dotsPerInch }).First();
     }
 
-    public IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look)
+    public IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look, bool hindi)
     {
         ArgumentNullException.ThrowIfNull(students);
         ArgumentNullException.ThrowIfNull(look);
@@ -35,7 +35,7 @@ public sealed class IdCardPrinter(IPrinterService printing, bool practice = fals
 
         // The school's own name and logo are the same on every card, so the check needs only what is the student's.
         var school = new SchoolSnapshot("School", null, string.Empty, null, string.Empty, null, null, null, string.Empty);
-        var design = new IdCardDesign(new IdCardSheet(school, null, "2026-27", false, [], look), practice);
+        var design = new IdCardDesign(new IdCardSheet(school, null, "2026-27", hindi, [], look), practice);
 
         return students.Where(student => !design.Fits(student)).Select(student => student.Id).ToHashSet();
     }

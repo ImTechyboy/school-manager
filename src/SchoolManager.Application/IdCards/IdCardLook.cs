@@ -36,6 +36,9 @@ public interface IIdCardLookStore
 
     /// <summary>Saves the look and writes who changed each setting, with the old and new choice. The caller checks the permission.</summary>
     Result Save(IdCardLook look, CurrentUser user);
+
+    /// <summary>Whether Hindi names are printed on the cards (the setting of the receipts). The check before printing needs it.</summary>
+    Result<bool> HindiNames() => Result.Success(false);
 }
 
 /// <summary>Draws one card as a picture, the same drawing as the print, for the preview of UI-35.</summary>
@@ -49,7 +52,7 @@ public interface IIdCardPreview
 public interface IIdCardFit
 {
     /// <summary>The ids of the students who have a line that does not fit at 6 pt, or whose photo would be smaller than the least size.</summary>
-    IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look);
+    IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look, bool hindi);
 }
 
 public static class IdCardLookRules

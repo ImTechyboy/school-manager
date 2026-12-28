@@ -11,6 +11,8 @@ public sealed class IdCardLookStore(DbConnectionFactory connections, IClock cloc
 
     public Result<IdCardLook> Read() => _work.Run(work => Result.Success(Look((UnitOfWork)work)));
 
+    public Result<bool> HindiNames() => _work.Run(work => Result.Success(((UnitOfWork)work).Settings.Get(Settings.ReceiptHindi)));
+
     public Result Save(IdCardLook look, CurrentUser user)
     {
         ArgumentNullException.ThrowIfNull(look);

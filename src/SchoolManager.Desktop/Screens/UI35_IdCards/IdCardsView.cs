@@ -43,6 +43,7 @@ public sealed class IdCardsView : UserControl
     private IdCardLook _saved = new();
     private bool _lookRead;
     private bool _lookQuiet;
+    private bool _hindi;
     private int _previewRun;
     private readonly List<(CheckBox Box, IdCardStudent Student)> _rows = [];
     private IReadOnlyList<SectionChoice> _sections = [];
@@ -73,6 +74,7 @@ public sealed class IdCardsView : UserControl
         _back.Name = "BackToSavedIdCardLook";
         _back.Visibility = Visibility.Collapsed;
         _back.Margin = new Thickness(0, 0, 0, 8);
+        _back.HorizontalAlignment = HorizontalAlignment.Left;
         _notSaved.Name = "IdCardLookNotSaved";
         System.Windows.Automation.AutomationProperties.SetName(_style, "Style of the ID cards");
         System.Windows.Automation.AutomationProperties.SetName(_colour, "Colour of the ID cards");
@@ -289,7 +291,7 @@ public sealed class IdCardsView : UserControl
     // The students with a line that does not fit in the look chosen now (DEC-125). It changes with the style and the houses.
     private void RefreshFit()
     {
-        _doNotFit = _parts.IdCardFit is null ? new HashSet<long>() : _parts.IdCardFit.DoNotFit([.. _rows.Select(row => row.Student)], Chosen());
+        _doNotFit = _parts.IdCardFit is null ? new HashSet<long>() : _parts.IdCardFit.DoNotFit([.. _rows.Select(row => row.Student)], Chosen(), _hindi);
 
         foreach (var (box, student) in _rows)
         {
@@ -345,6 +347,7 @@ public sealed class IdCardsView : UserControl
         }
 
         _saved = read.Value;
+        _hindi = _parts.IdCardLooks.HindiNames() is { IsSuccess: true, Value: true };
         _lookQuiet = true;
         _style.SelectedIndex = (int)_saved.Style;
         _colour.SelectedIndex = _saved.Colour - 1;
@@ -384,6 +387,8 @@ public sealed class IdCardsView : UserControl
 
     private void ShowSavedLook()
     {
+        // The button hides itself, so the keyboard goes to the style box first (BUG-580, DEC-48).
+        _style.Focus();
         _lookQuiet = true;
         _style.SelectedIndex = (int)_saved.Style;
         _colour.SelectedIndex = _saved.Colour - 1;

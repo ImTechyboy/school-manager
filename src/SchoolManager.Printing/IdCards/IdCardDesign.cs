@@ -146,7 +146,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
         plan.Draw = (layers, face, colour) =>
         {
-            Header(layers, Left, Bleed + KeepOut + 0.5f, Width, colour, 2, false);
+            Header(layers, Left, Bleed + KeepOut, Width, colour, 2, false);
             Place(layers, Bleed + (CardWidth - diameter) / 2, CircleTop, diameter, diameter, box => RoundPhoto(box, face));
 
             var y = CircleTop + diameter + 1.2f + 1.2f;
@@ -265,7 +265,17 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
             }
         }
 
-        return (Balanced(name, 6f, width, maxLines), 6f, maxLines);
+        // The last step: one more line at 6 pt (the header has the room for three lines of that size), as on the third style.
+        var last = Math.Min(maxLines + 1, 3);
+        var three = Balanced(name, 6f, width, last);
+
+        if (three.Split('\n').Length <= last && three.Split('\n').All(line => IdCardMeasure.WidthMm(line, 6f, true) <= width))
+        {
+            return (three, 6f, last);
+        }
+
+        // Too long even then: it ends in dots, with all its words in the order they have.
+        return (name, 6f, last);
     }
 
     private static void PhotoBox(IContainer box, IdCardFace face, CardColour colour)
@@ -306,7 +316,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
             if (sheet.Hindi && !string.IsNullOrWhiteSpace(student.NameHindi))
             {
-                var hindi = lines.Item().Text(student.NameHindi).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(7.5f).FontColor(PrintTheme.IdCards.Text).ClampLines(1);
+                var hindi = lines.Item().Text(student.NameHindi).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(name.Second).FontColor(PrintTheme.IdCards.Text).ClampLines(1);
 
                 if (centre)
                 {
@@ -453,7 +463,8 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         }
 
         // Two lines at 6 pt: the house, then PRACTICE.
-        var two = house is not null && practice ? house + "\n" + PrintTheme.Practice : Balanced(noYear, 6f, width, 2);
+        // PRACTICE stands first, so that a long house name can never push it out of the strip (BUG-562).
+        var two = Balanced(practice && house is not null ? PrintTheme.Practice + " · " + house : noYear, 6f, width, 2);
         var fits = two.Split('\n').All(line => Spaced(line, 6f, 0.06f) <= width) && two.Split('\n').Length <= 2;
 
         return new(two, 6f, 5.4f, 2, fits);
@@ -484,7 +495,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
     // ---- Fitting long texts ---------------------------------------------------------------------------------
 
-    private sealed record TextFit(string Text, float Size, float Height, int Lines, bool Fits = true);
+    private sealed record TextFit(string Text, float Size, float Height, int Lines, bool Fits = true, float Second = 7.5f);
 
     private static TextFit Fit(string text, float size, int lines) => new(text, size, lines * size * 0.4234f + (lines == 1 ? 0.3f : 0f), lines);
 
@@ -493,7 +504,15 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
     {
         var name = Name(student, width);
 
-        return sheet.Hindi && !string.IsNullOrWhiteSpace(student.NameHindi) ? name with { Height = name.Height + 3.3f } : name;
+        if (!sheet.Hindi || string.IsNullOrWhiteSpace(student.NameHindi))
+        {
+            return name;
+        }
+
+        // The Hindi name is one line under the name, from 7.5 pt down to 6 pt like the other lines (BUG-564).
+        var size = IdCardMeasure.OneLine(student.NameHindi, width, false, 7.5f, 7f, 6.5f, 6f);
+
+        return name with { Height = name.Height + 3.3f, Second = size, Fits = name.Fits && IdCardMeasure.WidthMm(student.NameHindi, size, false) <= width };
     }
 
     private static float NameHeight(int lines, float size) => lines == 1 ? 5.4f : lines * size * 0.4234f * 1.1f + 0.4f;

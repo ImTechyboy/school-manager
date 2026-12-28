@@ -275,8 +275,8 @@ public sealed class IdCardA4Tests
         var printer = new IdCardPrinter(new NoPrinter());
         var wide = fitting.Student with { Id = 2, Address = new string('W', 28), AdmissionNo = new string('M', 30) };
 
-        Assert.DoesNotContain(1L, printer.DoNotFit([fitting.Student], look));
-        Assert.Contains(2L, printer.DoNotFit([wide], look));
+        Assert.DoesNotContain(1L, printer.DoNotFit([fitting.Student], look, false));
+        Assert.Contains(2L, printer.DoNotFit([wide], look, false));
     }
 
     // TEST-170 (BUG-566): a school name takes the fewest lines, two on the first two styles and three on the third at most.
@@ -291,6 +291,46 @@ public sealed class IdCardA4Tests
         var text = Words(new IdCardA4(sheet).GeneratePdf());
 
         Assert.Contains("HarbourviewHeightsSeniorSecondarySchool", text, StringComparison.Ordinal);
+
+        // BUG-578: a name of 68 letters loses no word, with a logo beside it (three lines at 6 pt are the last step).
+        var longest = School with { Name = "Shri Guru Nanak Dev Senior Secondary Public School and Junior College" };
+        var withLogo = new IdCardSheet(longest, Picture, "2026-27", false, [Face(1)], new IdCardLook(style));
+        var all = Words(new IdCardA4(withLogo).GeneratePdf());
+
+        if (Environment.GetEnvironmentVariable("SCHOOLMANAGER_SAVE_RECEIPTS") is { Length: > 0 } folder)
+        {
+            File.WriteAllBytes(
+                Path.Combine(folder, $"id-cards-school-{style}.png"),
+                new IdCardA4(withLogo).GenerateImages(new() { ImageFormat = ImageFormat.Png, RasterDpi = 200 }).Single());
+        }
+
+        foreach (var word in longest.Name.Split(' '))
+        {
+            Assert.Contains(word, all, StringComparison.Ordinal);
+        }
+    }
+
+    // TEST-170 (BUG-562, BUG-564): PRACTICE stays on a practice card with the longest house name, and a long Hindi name is named by the check.
+    [Theory]
+    [InlineData(IdCardStyle.Band)]
+    [InlineData(IdCardStyle.Round)]
+    [InlineData(IdCardStyle.Stripe)]
+    public void Practice_stays_with_the_longest_house_and_a_long_hindi_name_is_named(IdCardStyle style)
+    {
+        var look = new IdCardLook(style, 1, true);
+        var face = Face(1, house: "Netaji Subhash Chandra Bose II", colour: HouseColour.Blue);
+        var sheet = new IdCardSheet(School, null, "2026-27", true, [face], look);
+        var text = Words(new IdCardA4(sheet, practice: true).GeneratePdf()).ToUpperInvariant();
+
+        Assert.Contains("PRACTICE", text, StringComparison.Ordinal);
+        Assert.Contains("NETAJISUBHASHCHANDRABOSEIIHOUSE", text, StringComparison.Ordinal);
+
+        var printer = new IdCardPrinter(new NoPrinter());
+        var hindi = face.Student with { Id = 7, NameHindi = string.Concat(Enumerable.Repeat("कृष्णक्षेत्रपाल", 9)) };
+
+        Assert.DoesNotContain(1L, printer.DoNotFit([face.Student], look, false));
+        Assert.Contains(7L, printer.DoNotFit([hindi], look, true));
+        Assert.DoesNotContain(7L, printer.DoNotFit([hindi], look, false));
     }
 
     private sealed class NoPrinter : IPrinterService
