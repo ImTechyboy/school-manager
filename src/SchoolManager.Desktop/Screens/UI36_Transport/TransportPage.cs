@@ -62,7 +62,9 @@ public sealed class TransportPage : UserControl, IUnsavedWork
 
     private void Show()
     {
-        _body.Content = Tab == RoutesTab ? _routes : _vehicles;
+        TransportView shown = Tab == RoutesTab ? _routes : _vehicles;
+        _body.Content = shown;
+        _ = shown.RefreshAsync();
         _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, FocusStart);
     }
 }

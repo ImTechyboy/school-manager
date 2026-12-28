@@ -122,6 +122,25 @@ public sealed class TransportTests : FeeTests
         Assert.True((await new ChangeRouteAction(_transport).RunAsync(Principal, route.Id, route.Version, "North", vehicles[1].Id)).IsSuccess);
         Assert.True((await new SetVehicleActiveAction(_transport).RunAsync(Principal, vehicles[0].Id, vehicles[0].Version, false)).IsSuccess);
         Assert.Equal([vehicles[1].Id], _transport.VehicleChoices(null).Value.Select(choice => choice.Id));
+
+        // The same number written without its spaces is the same vehicle (BUG-581).
+        Assert.Equal(TransportRules.RegistrationTaken, (await new AddVehicleAction(_transport).RunAsync(Principal, Bus("rj14pa9999"))).Error!.Message);
+
+        // A switched-off change with an old version of the row is refused too (BUG-581).
+        Assert.Equal(
+            ConcurrentChange.Message,
+            (await new SetRouteActiveAction(_transport).RunAsync(Principal, route.Id, route.Version, false)).Error!.Message);
+
+        // A route does not take a vehicle that is not in use, new or changed, and cannot be switched on with one (BUG-579).
+        Assert.Equal(TransportRules.VehicleNotInUse, (await new AddRouteAction(_transport).RunAsync(Principal, "South", vehicles[0].Id)).Error!.Message);
+        var again = _transport.Routes().Value.Single();
+        Assert.Equal(
+            TransportRules.VehicleNotInUse, (await new ChangeRouteAction(_transport).RunAsync(Principal, again.Id, again.Version, "North", vehicles[0].Id)).Error!.Message);
+        Assert.True((await new SetRouteActiveAction(_transport).RunAsync(Principal, again.Id, again.Version, false)).IsSuccess);
+        var current = _transport.Vehicles().Value.Single(one => one.Id == vehicles[1].Id);
+        Assert.True((await new SetVehicleActiveAction(_transport).RunAsync(Principal, current.Id, current.Version, false)).IsSuccess);
+        var off = _transport.Routes().Value.Single();
+        Assert.Equal(TransportRules.VehicleNotInUse, (await new SetRouteActiveAction(_transport).RunAsync(Principal, off.Id, off.Version, true)).Error!.Message);
     }
 
     [Fact]
