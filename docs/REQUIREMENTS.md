@@ -83,7 +83,7 @@
 | REQ-45 | Teachers can correct 7 days back. After that, only the principal or an admin can, with a reason. | Q-32, RULE-09 |
 | REQ-46 | Each school sets its weekly days off and holidays. | Brief |
 | REQ-47 | The office can always mark staff attendance by hand. | Q-33 |
-| REQ-48 | Staff punches can be imported from machine files, with a one-click Realtime T-52 preset. | DEC-06 |
+| REQ-48 | Staff punches can be imported from machine files, and the Realtime T-52 is read directly over the network (REQ-49, DEC-124). | DEC-06 |
 | REQ-49 | The first version also links directly to the Realtime T-52 over the school network. A failure there cannot crash the app. | Q-38, DEC-06 |
 | REQ-50 | No fingerprint or face data is ever stored. | DEC-06 |
 | REQ-51 | Shift groups set working hours, late grace time and half-day limits. Missing OUT punches are flagged for review. | Q-39, DEC-06 |
@@ -156,6 +156,6 @@ These stages were approved on 24 December 2026.
 
 ## Still to check
 
-1. **T-52 machine:** A sample export file and the maker's SDK are needed. The direct link cannot be promised until it works with the real machine.
+1. **T-52 machine:** No sample file or SDK is needed any more: the app reads the machine directly (DEC-124). The direct link is not ready for staff until the large-log test passes (TASK-084).
 2. **GST:** An accountant should confirm which fees are taxed, the rates and what the receipt must show.
 3. **Lost backup password:** If the password and recovery code are both lost, nobody can open the backup.
