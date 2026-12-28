@@ -11,7 +11,7 @@ public sealed class CertificatePrinter(IPrinterService printing, bool practice =
     {
         ArgumentNullException.ThrowIfNull(certificate);
 
-        var result = printing.Print(new CertificateA4(certificate.Saved, certificate.Logo, certificate.Duplicate, practice), printer);
+        var result = printing.Print(new CertificateA4(certificate.Saved, certificate.Logo, certificate.Duplicate, practice, certificate.Letterhead), printer);
 
         return new(result.Printed, result.Message);
     }

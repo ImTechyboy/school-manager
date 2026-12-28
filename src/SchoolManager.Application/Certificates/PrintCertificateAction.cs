@@ -8,8 +8,9 @@ namespace SchoolManager.Application.Certificates;
 
 /// <summary>What the printing needs besides the saved certificate.</summary>
 /// <param name="Logo">Null if the school has none.</param>
+/// <param name="Letterhead">The school's picture for the LETTERHEAD design. Null for the ready designs.</param>
 /// <param name="Duplicate">True for every print after the one made when it was issued (RULE-37).</param>
-public sealed record CertificatePrint(CertificateSnapshot Saved, byte[]? Logo, bool Duplicate);
+public sealed record CertificatePrint(CertificateSnapshot Saved, byte[]? Logo, bool Duplicate, byte[]? Letterhead = null);
 
 public interface ICertificatePaper
 {
@@ -38,7 +39,22 @@ public sealed class PrintCertificateAction(ICertificateStore store, IPcSettings 
             // A logo that cannot be read never stops a certificate.
             var logo = saved.School.LogoId is { } id && store.Logo(id) is { IsSuccess: true, Value: var picture } ? picture : null;
 
-            return Result.Success(paper.Print(new CertificatePrint(saved, logo, duplicate), here.Printer));
+            // A duplicate prints on the picture it was issued on, even if the school has chosen another one since (RULE-37).
+            byte[]? letterhead = null;
+
+            if (saved.Design == CertificateDesign.Letterhead && saved.Letterhead is { } info)
+            {
+                var found = store.Logo(info.AttachmentId);
+
+                if (!found.IsSuccess || found.Value is null)
+                {
+                    return CertificateAccess.Wrong<TestPrint>("The letterhead picture of this certificate could not be read.");
+                }
+
+                letterhead = found.Value;
+            }
+
+            return Result.Success(paper.Print(new CertificatePrint(saved, logo, duplicate, letterhead), here.Printer));
         }, LicenceUse.Export);
     }
 }

@@ -47,6 +47,8 @@ public sealed record StudentParts(
 
     public ICertificatePictures? CertificatePictures { get; init; }
 
+    public ICertificateFit? CertificateFit { get; init; }
+
     public bool HasLook => CertificateLook is not null && CertificatePictures is not null && CertificatePaper is not null && Pc is not null;
 
     /// <summary>ID cards (UI-35, TASK-068). The tab is not shown without both and a printer setting.</summary>

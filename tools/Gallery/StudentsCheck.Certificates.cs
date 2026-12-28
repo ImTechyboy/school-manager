@@ -382,6 +382,45 @@ internal static partial class StudentsCheck
 
         Named<RadioButton>(page, "LookClassic").IsChecked = true;
         Settle(window);
+
+        // The school's own letterhead: choose a picture, see the two spaces shaded grey, save, and print a test page.
+        var look = GalleryCheck.Elements(page).OfType<LookView>().Single();
+        var sample = CertificateLookRules.Sample(
+            CertificateKind.Transfer, new(CertificateDesign.Standard), new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"), null, null, hindi: false);
+        var a4 = new CertificatePictures().Picture(sample, 40);
+        look.PickPicture = () => new LetterheadPicture("letterhead.png", a4);
+        ShellCheck.Click(Named<Button>(page, "ChoosePicture"));
+        Until(() => Named<RadioButton>(page, "LookLetterhead").IsChecked.GetValueOrDefault());
+        Until(() => GalleryCheck.Elements(page).OfType<System.Windows.Shapes.Rectangle>().Count() >= 2);
+        Settle(window);
+
+        if (!UnsavedWork.In(page))
+        {
+            yield return "A chosen letterhead picture that is not saved is not counted as unsaved work";
+        }
+
+        Named<TextBox>(page, "LetterheadTop").Text = "101";
+        ShellCheck.Click(Named<Button>(page, "SaveLook"));
+        Until(() => Says(page, "whole millimetres"));
+        Named<TextBox>(page, "LetterheadTop").Text = "30";
+        ShellCheck.Click(Named<Button>(page, "PrintTestPage"));
+        Until(() => paper.Printed[^1].Saved.Design == CertificateDesign.Letterhead);
+
+        if (paper.Printed[^1].Letterhead is null || paper.Printed[^1].Saved.Letterhead?.TopMm != 30)
+        {
+            yield return "The test page does not print on the chosen letterhead with its spaces";
+        }
+
+        // Wait for the page to finish saving (its message), not only for the store: leaving the tab while the page still thinks
+        // the look is unsaved would ask a question that nobody answers.
+        ShellCheck.Click(Named<Button>(page, "SaveLook"));
+        Until(() => Says(page, "The look was saved") && paper.SavedLook.Design == CertificateDesign.Letterhead);
+        Settle(window);
+
+        if (paper.SavedLook.TopMm != 30 || paper.SavedLook.LetterheadId is null || UnsavedWork.In(page))
+        {
+            yield return "Save does not keep the letterhead and its spaces";
+        }
     }
 
     // UI-35: find students, those with no photo first, tick them and print once.
@@ -486,9 +525,9 @@ internal static partial class StudentsCheck
         Result<CertificateLook> ICertificateLookStore.Read() =>
             LookFails ? Result.Failure<CertificateLook>(new AppError(AppErrorKind.Rule, "The data is busy. Please try again.")) : Result.Success(SavedLook);
 
-        public Result Save(CertificateLook look, CurrentUser user)
+        public Result Save(CertificateLook look, LetterheadPicture? picture, CurrentUser user)
         {
-            SavedLook = look;
+            SavedLook = picture is null ? look : look with { LetterheadId = 7 };
             return Result.Success();
         }
 
