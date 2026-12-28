@@ -299,10 +299,13 @@ public sealed class NewYearTests : FeeTests
         Assert.True((await new SaveNewYearDatesAction(_store).RunAsync(Principal, Dates)).IsSuccess);
         Assert.Equal(3, (await new CopyNewYearFeesAction(_store).RunAsync(Principal)).Value);
 
-        // Another start month: the copied amounts have the old due dates, so they are dropped and made again by the next copy.
+        // A chosen amount is kept when the first day changes (BUG-503); only the due dates move.
+        var plan = Number("SELECT min(id) FROM fee_plan WHERE academic_year_id = 2;");
+        Assert.True((await new SaveNewYearFeesAction(_store).RunAsync(Principal, [new NewYearFeeChange(plan, 110000)])).IsSuccess);
         Assert.True((await new SaveNewYearDatesAction(_store).RunAsync(Principal, Dates with { From = new DateOnly(2027, 5, 1), To = new DateOnly(2028, 4, 30) })).IsSuccess);
-        Assert.Equal(0, Number("SELECT count(*) FROM fee_plan WHERE academic_year_id = 2;"));
-        Assert.Equal(3, (await new CopyNewYearFeesAction(_store).RunAsync(Principal)).Value);
+        Assert.Equal(3, Number("SELECT count(*) FROM fee_plan WHERE academic_year_id = 2;"));
+        Assert.Equal(1, Number("SELECT count(*) FROM fee_plan p WHERE p.academic_year_id = 2 AND (SELECT min(amount_paise) FROM fee_plan_due WHERE fee_plan_id = p.id) = 110000;"));
+        Assert.Equal(0, (await new CopyNewYearFeesAction(_store).RunAsync(Principal)).Value);
         Assert.Equal("2027-05-10", Rows("SELECT min(d.due_date) FROM fee_plan_due d JOIN fee_plan p ON p.id = d.fee_plan_id WHERE p.academic_year_id = 2;")[0]);
 
         // The name of another school year cannot be taken.

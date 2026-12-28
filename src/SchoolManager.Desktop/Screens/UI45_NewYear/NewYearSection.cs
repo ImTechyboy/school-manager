@@ -35,7 +35,7 @@ public sealed record NewYearParts(INewYearStore Store, IBackups Backups)
 /// done, so the page can be left and continued later. The new year becomes the current one only at the last step, which is one piece
 /// of work for the whole school (RULE-35). The rules are in the actions: this page shows what they say.
 /// </summary>
-public sealed class NewYearSection : UserControl, IPageFooter
+public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
 {
     public const string NotReady = "Finish the steps above first.";
 
@@ -151,7 +151,12 @@ public sealed class NewYearSection : UserControl, IPageFooter
         Loaded += async (_, _) => await LoadAsync();
     }
 
+    internal const string SaveFirst = "Save the changed fee amounts and places first, then start.";
+
     public Button? MainButton => _start;
+
+    /// <summary>Typed fee amounts or places that are not saved yet (BUG-501).</summary>
+    public bool HasUnsavedWork => ChangedFees().Count > 0 || ChangedPlaces().Count > 0;
 
     public string Status => _status;
 
@@ -290,6 +295,9 @@ public sealed class NewYearSection : UserControl, IPageFooter
 
     private void ShowPlaces(NewYearState state)
     {
+        // What was chosen and not saved yet stays when the page is drawn again (BUG-505).
+        var keptSections = _sectionBoxes.ToDictionary(one => one.Key, one => one.Value.SelectedIndex);
+        var keptStudents = _studentBoxes.ToDictionary(one => one.Key, one => one.Value.SelectedIndex);
         _places.Children.Clear();
         _sectionBoxes.Clear();
         _studentBoxes.Clear();
@@ -298,12 +306,24 @@ public sealed class NewYearSection : UserControl, IPageFooter
         {
             var whole = Choices(place, $"PlaceSection{place.SectionId}", "Choose", place.Chosen);
             _sectionBoxes[place.SectionId] = whole;
+
+            if (keptSections.TryGetValue(place.SectionId, out var wholeIndex) && wholeIndex >= 0 && wholeIndex < whole.Items.Count)
+            {
+                whole.SelectedIndex = wholeIndex;
+            }
+
             var students = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
 
             foreach (var student in place.Students)
             {
                 var own = Choices(place, $"PlaceStudent{student.EnrolmentId}", "Same as the section", student.Own);
                 _studentBoxes[(place.SectionId, student.EnrolmentId)] = own;
+
+                if (keptStudents.TryGetValue((place.SectionId, student.EnrolmentId), out var ownIndex) && ownIndex >= 0 && ownIndex < own.Items.Count)
+                {
+                    own.SelectedIndex = ownIndex;
+                }
+
                 students.Children.Add(Row(new TextBlock { Text = student.Name, Width = 240, VerticalAlignment = VerticalAlignment.Center }.With("Body"), own));
             }
 
@@ -342,7 +362,20 @@ public sealed class NewYearSection : UserControl, IPageFooter
         _copyFees.IsEnabled = !_busy && _state is { Next: not null, FeePlansToCopy: > 0 };
         _saveFees.IsEnabled = !_busy && _state is not null && ChangedFees().Count > 0;
         _savePlaces.IsEnabled = !_busy && _state is not null && ChangedPlaces().Count > 0;
-        _start.IsEnabled = !_busy && ready;
+
+        // What is typed but not saved would be left out of the year, and the start cannot be undone (BUG-501).
+        var unsaved = HasUnsavedWork;
+
+        if (unsaved && ready)
+        {
+            _status = SaveFirst;
+        }
+        else if (!unsaved && _status == SaveFirst)
+        {
+            _status = "Ready to start.";
+        }
+
+        _start.IsEnabled = !_busy && ready && !unsaved;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
 

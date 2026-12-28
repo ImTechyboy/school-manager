@@ -177,6 +177,18 @@ internal static class NewYearCheck
         SettingsCheck.Until(() => page.IsReady && page.Message.StartsWith("Added", StringComparison.Ordinal));
         Settle(window);
 
+        // A fee amount that is typed and not saved is not in the year, so Start waits for the save (BUG-501).
+        Named<TextBox>(page, "FeeAmount1").Text = "1200";
+        Settle(window);
+
+        if (page.MainButton!.IsEnabled || page.Status != NewYearSection.SaveFirst || !page.HasUnsavedWork)
+        {
+            yield return $"Steps: Start is on, or does not say what to save, while a fee amount is not saved (\"{page.Status}\")";
+        }
+
+        Named<TextBox>(page, "FeeAmount1").Text = "1100";
+        Settle(window);
+
         if (!page.MainButton!.IsEnabled)
         {
             yield return $"Steps: Start is off when every step is done (\"{page.Status}\")";

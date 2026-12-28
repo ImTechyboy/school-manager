@@ -94,9 +94,19 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
             }
             else if (next.Label != dates.Label || next.From != dates.From || next.To != dates.To)
             {
-                // Copied fee amounts have due dates of the old start, so they are made again by the next copy (the fees are not made yet).
+                // Copied fee amounts have due dates of the old start, so they are made again for the new start (the fees are not made yet).
+                // The amounts the Principal chose are kept (BUG-503).
+                var kept = new List<(long Class, long? Stream, long Head, long Paise)>();
+
                 if (next.From != dates.From)
                 {
+                    kept = Query<(long Class, long? Stream, long Head, long Paise)>(
+                        unit,
+                        """
+                        SELECT p.class_level_id, p.stream_id, p.fee_head_id, ifnull((SELECT max(d.amount_paise) FROM fee_plan_due d WHERE d.fee_plan_id = p.id), 0)
+                        FROM fee_plan p WHERE p.academic_year_id = @year;
+                        """,
+                        new { year = next.Id }).ToList();
                     DropCopiedFees(unit, next.Id);
                 }
 
@@ -110,6 +120,24 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                     "EDIT", "academic_year", next.Id,
                     OldValues: new { label = next.Label, start = Text(next.From), to = Text(next.To) },
                     NewValues: new { label = dates.Label, start = Text(dates.From), to = Text(dates.To) }));
+
+                if (kept.Count > 0)
+                {
+                    _fees.CopyPlans(unit, user, current.Id, next.Id, dates.From);
+
+                    foreach (var one in kept)
+                    {
+                        var plan = Query<long?>(
+                            unit,
+                            "SELECT id FROM fee_plan WHERE academic_year_id = @year AND class_level_id = @cls AND stream_id IS @stream AND fee_head_id = @head;",
+                            new { year = next.Id, cls = one.Class, stream = one.Stream, head = one.Head }).FirstOrDefault();
+
+                        if (plan is { } id)
+                        {
+                            _fees.ChangeAmount(unit, user, next.Id, id, one.Paise);
+                        }
+                    }
+                }
             }
 
             work.Commit();
