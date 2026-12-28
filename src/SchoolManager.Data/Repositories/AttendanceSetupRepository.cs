@@ -334,7 +334,7 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         succeeded
             ? """
               UPDATE attendance_machine SET last_read_ok_at = @at, last_sync_at = @at, last_error = NULL, last_record_count = @recordCount,
-                  failed_reads = 0, last_warning = @warning WHERE id = @machineId;
+                  failed_reads = 0, last_warning = coalesce(@warning, last_warning) WHERE id = @machineId;
               """
             : "UPDATE attendance_machine SET last_error = @error, failed_reads = failed_reads + 1 WHERE id = @machineId;",
         new { machineId, error, recordCount, warning, at = Text(at) });
@@ -363,7 +363,7 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
 
     public void SetMachineLinkOn(long id, bool on, long by, DateTimeOffset at) => Run(
         """
-        UPDATE attendance_machine SET link_on = @on, failed_reads = 0, updated_at = @at, updated_by = @by, row_version = row_version + 1
+        UPDATE attendance_machine SET link_on = @on, failed_reads = 0, last_warning = NULL, updated_at = @at, updated_by = @by, row_version = row_version + 1
         WHERE id = @id;
         """,
         new { id, on, by, at = Text(at) });

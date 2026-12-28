@@ -367,7 +367,7 @@ public sealed class MachinesTab : SetupTab
         _ipField = Field("IP address", _ip, optional: true);
         _portField = Field("Port", _port, optional: true);
         _howField = Field("How this machine is read", _how);
-        _numberField = Field("Machine number", _number);
+        _numberField = Field("Machine number (not used yet)", _number);
         _minutesField = Field("Check every (minutes)", _minutes);
         _off.SetResourceReference(StyleProperty, "SecondButton");
         _off.Click += async (_, _) =>
@@ -458,6 +458,18 @@ public sealed class MachinesTab : SetupTab
     private async Task SaveAsync()
     {
         int? port = int.TryParse(_port.Text, out var number) ? number : string.IsNullOrWhiteSpace(_port.Text) ? null : 0;
+        var settings = new MachineLinkSettings(
+            _how.SelectedIndex == 1 ? GetFromMachineAction.LanCodeText : MachineLinkRules.FileCode,
+            int.TryParse(_number.Text, out var machineNumber) ? machineNumber : 0,
+            int.TryParse(_minutes.Text, out var minutes) ? minutes : 0);
+
+        // Every box is checked before anything is saved, so a mistake in the link leaves the machine as it was.
+        if (MachineLinkRules.Problem(settings) is { } wrong)
+        {
+            Fail(wrong);
+            return;
+        }
+
         var saved = await new SaveMachineAction(Work, Clock).RunAsync(User, _machine?.Id, new MachineDetails(_name.Text, _ip.Text, port));
 
         if (!saved.IsSuccess)
@@ -466,10 +478,6 @@ public sealed class MachinesTab : SetupTab
             return;
         }
 
-        var settings = new MachineLinkSettings(
-            _how.SelectedIndex == 1 ? GetFromMachineAction.LanCodeText : MachineLinkRules.FileCode,
-            int.TryParse(_number.Text, out var machineNumber) ? machineNumber : 0,
-            int.TryParse(_minutes.Text, out var minutes) ? minutes : 0);
         var link = await new SaveMachineLinkAction(Work, Clock).RunAsync(User, saved.Value, settings);
 
         if (!link.IsSuccess)

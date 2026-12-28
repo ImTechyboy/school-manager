@@ -20,7 +20,7 @@ public sealed class MachineJob(IUnitOfWorkFactory data, GetFromMachineAction rea
             .Where(machine => machine.IsActive && machine.AdapterCode == GetFromMachineAction.LanCodeText
                 && machine.Details.IpAddress is not null && machine.Details.Port is not null)
             .Join(links.Where(link => link.LinkOn), machine => machine.Id, link => link.MachineId, (machine, link) => (machine, link))
-            .Where(pair => !tried.TryGetValue(pair.machine.Id, out var last) || now - last >= TimeSpan.FromMinutes(pair.link.CheckMinutes))
+            .Where(pair => !tried.TryGetValue(pair.machine.Id, out var last) || now < last || now - last >= TimeSpan.FromMinutes(pair.link.CheckMinutes))
             .Select(pair => pair.machine.Id)];
 
     /// <summary>Reads the machines that are due, one after the other, as the signed-in user. Gives how many reads were tried.</summary>

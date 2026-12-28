@@ -78,6 +78,9 @@ public sealed class SaveMachineAction(IUnitOfWorkFactory data, IClock clock) : I
             }
 
             var old = machines.FirstOrDefault(machine => machine.Id == id);
+            // A new address or port switches the direct link off, and the history says so.
+            var switchedOff = old is not null && (old.Details.IpAddress != clean.IpAddress || old.Details.Port != clean.Port)
+                && unit.Attendance.MachineLinks().Any(link => link.MachineId == old.Id && link.LinkOn);
             var saved = id ?? unit.Attendance.AddMachine(clean, user.Id, clock.UtcNow);
 
             if (id is not null)
@@ -87,8 +90,8 @@ public sealed class SaveMachineAction(IUnitOfWorkFactory data, IClock clock) : I
 
             unit.History.Add(user, new HistoryEntry(
                 old is null ? "ADD" : "EDIT", "attendance_machine", saved,
-                OldValues: old is null ? null : Describe(old.Details),
-                NewValues: Describe(clean)));
+                OldValues: old is null ? null : switchedOff ? new { name = old.Details.Name, ipAddress = old.Details.IpAddress, port = old.Details.Port, linkOn = true } : Describe(old.Details),
+                NewValues: switchedOff ? new { name = clean.Name, ipAddress = clean.IpAddress, port = clean.Port, linkOn = false } : Describe(clean)));
             unit.Commit();
             return Result.Success(saved);
         }));

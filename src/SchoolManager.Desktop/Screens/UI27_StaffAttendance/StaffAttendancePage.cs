@@ -62,6 +62,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private readonly TextBlock _badTitle = FormParts.Text("Bad dates", "SectionTitle", 4);
     private readonly TextBlock _unmatchedTitle = FormParts.Text("IDs not matched to anyone", "SectionTitle", 4);
     private readonly MachineLinkServices? _link;
+    private readonly System.Windows.Threading.DispatcherTimer _bannerTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private PunchReview? _punchReview;
     private readonly Button _previous = new() { Content = "Previous day", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _next = new() { Content = "Next day", Margin = new Thickness(0, 0, 8, 0) };
@@ -162,7 +163,10 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         {
             await LoadDayAsync();
             await ReadBannerAsync();
+            _bannerTimer.Start();
         };
+        Unloaded += (_, _) => _bannerTimer.Stop();
+        _bannerTimer.Tick += async (_, _) => await ReadBannerAsync();
     }
 
     /// <summary>The day to open on, when the Principal comes from "Late punches to approve" on Home (TASK-086).</summary>
@@ -405,9 +409,15 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _busy = true;
         _done.Text = _problem.Text = string.Empty;
 
+        // A big log or a machine that is off takes many seconds, so the page says that it is reading.
+        _done.Text = "Reading the machine...";
+        _get.IsEnabled = false;
+
         try
         {
             var read = await new GetFromMachinesAction(_work, new GetFromMachineAction(_work, _link.Link, _link.Gate, _clock)).RunAsync(_user);
+
+            _done.Text = string.Empty;
 
             if (!read.IsSuccess)
             {
@@ -423,6 +433,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         finally
         {
             _busy = false;
+            _get.IsEnabled = true;
         }
 
         await ReadDayAsync();

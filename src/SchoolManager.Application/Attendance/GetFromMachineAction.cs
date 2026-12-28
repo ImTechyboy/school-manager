@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Application.Attendance;
 
@@ -185,7 +186,7 @@ public sealed class GetFromMachineAction(IUnitOfWorkFactory data, IMachineLink l
         smaller = LastCount(unit, machine.Id) is { } last && held.Count < last;
         unit.Attendance.NoteMachineRead(
             machine.Id, true, null, held.Count, clock.UtcNow,
-            smaller ? $"The machine holds fewer punches than at the last read ({LastCount(unit, machine.Id)} before, {held.Count} now)." : null);
+            smaller ? $"On {IndianFormat.Date(DateOnly.FromDateTime(clock.UtcNow.ToLocalTime().DateTime))} the machine held fewer punches than at the read before ({LastCount(unit, machine.Id)} before, {held.Count} now). Was it cleared? It stays here until the link is switched on again." : null);
 
         if (done.Added > 0)
         {

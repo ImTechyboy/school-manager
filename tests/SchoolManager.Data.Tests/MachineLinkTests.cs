@@ -2,6 +2,7 @@ using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Attendance;
 using Xunit;
 
@@ -122,6 +123,40 @@ public sealed class MachineLinkTests : IDisposable
         Assert.Equal([1L, 7L], MachineJob.Due(machines, links, new Dictionary<long, DateTimeOffset>(), now));
         Assert.Equal([1L], MachineJob.Due(machines, links, new Dictionary<long, DateTimeOffset> { [1] = now.AddMinutes(-5), [7] = now.AddMinutes(-9) }, now));
         Assert.Empty(MachineJob.Due(machines, links, new Dictionary<long, DateTimeOffset> { [1] = now.AddMinutes(-4), [7] = now.AddMinutes(-9) }, now));
+
+        // The clock of the PC was put back after the last try (BUG-477): the machine is read again at once.
+        Assert.Equal([1L, 7L], MachineJob.Due(machines, links, new Dictionary<long, DateTimeOffset> { [1] = now.AddHours(3), [7] = now.AddMinutes(1) }, now));
+    }
+
+    [Fact]
+    public async Task A_new_address_says_in_the_history_that_the_link_was_switched_off_and_the_boxes_are_checked_in_one_place()
+    {
+        await SwitchLink("principal", true);
+        var saved = await new SaveMachineAction(_school.Data, _school.Clock).RunAsync(Who("admin"), _machine, new MachineDetails("Gate", "127.0.0.2", 5005));
+        Assert.True(saved.IsSuccess);
+        Assert.False(LinkRow().LinkOn);
+        Assert.Equal(1, _school.Read<long>(
+            "SELECT count(*) FROM audit_log WHERE entity = 'attendance_machine' AND action = 'EDIT' AND old_json LIKE '%\"linkOn\":true%' AND new_json LIKE '%\"linkOn\":false%';"));
+
+        Assert.Null(MachineLinkRules.Problem(new MachineLinkSettings(GetFromMachineAction.LanCodeText, 1, 5)));
+        Assert.Equal(MachineLinkRules.WrongMinutes, MachineLinkRules.Problem(new MachineLinkSettings(GetFromMachineAction.LanCodeText, 1, 99)));
+        Assert.Equal(MachineLinkRules.WrongNumber, MachineLinkRules.Problem(new MachineLinkSettings(MachineLinkRules.FileCode, 0, 5)));
+    }
+
+    [Fact]
+    public async Task The_banner_also_shows_the_warning_of_a_machine_that_holds_fewer_punches()
+    {
+        await SwitchLink("principal", true);
+        _link.Punches = [new(At(Today.AddDays(-1), "08:05:00"), "5", "01000090"), new(At(Today.AddDays(-1), "14:00:00"), "5", "01000090")];
+        var read = new GetFromMachineAction(_school.Data, _link, _gate, _school.Clock);
+        await read.RunAsync(Who("principal"), _machine, TestContext.Current.CancellationToken);
+        _link.Punches = [_link.Punches[0]];
+        await read.RunAsync(Who("principal"), _machine, TestContext.Current.CancellationToken);
+        await read.RunAsync(Who("principal"), _machine, TestContext.Current.CancellationToken);
+
+        var shown = (await new ReadLinkAlertsAction(_school.Data).RunAsync(Who("principal"))).Value;
+        Assert.Single(shown);
+        Assert.Contains("fewer punches", shown[0], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -205,7 +240,7 @@ public sealed class MachineLinkTests : IDisposable
 
         var shown = (await alerts.RunAsync(Who("reception"))).Value;
         var since = LinkRow().LastReadOkAt!.Value.ToLocalTime();
-        Assert.Equal([$"The machine has not answered since {since:HH:mm}"], shown);
+        Assert.Equal([$"The machine has not answered since {IndianFormat.Date(DateOnly.FromDateTime(since.DateTime))}, {since:HH:mm}"], shown);
 
         _link.Failure = null;
         _school.Clock.UtcNow = _school.Clock.UtcNow.AddMinutes(5);
@@ -214,7 +249,7 @@ public sealed class MachineLinkTests : IDisposable
     }
 
     [Fact]
-    public async Task A_drop_in_the_record_count_is_kept_as_a_warning_until_the_next_good_read()
+    public async Task A_drop_in_the_record_count_is_kept_as_a_warning_until_the_link_is_switched_on_again()
     {
         _link.Punches = [new(At(Today.AddDays(-1), "08:05:00"), "5", "01000090"), new(At(Today.AddDays(-1), "14:00:00"), "5", "01000090")];
         var read = new GetFromMachineAction(_school.Data, _link, _gate, _school.Clock);
@@ -226,7 +261,11 @@ public sealed class MachineLinkTests : IDisposable
         Assert.Contains("fewer punches", LinkRow().LastWarning, StringComparison.Ordinal);
         Assert.Equal(1, LinkRow().LastRecordCount);
 
+        // The next good read does not wipe it (BUG-471): it stays until the link is switched on again.
         await read.RunAsync(Who("principal"), _machine, TestContext.Current.CancellationToken);
+        await read.RunAsync(Who("principal"), _machine, TestContext.Current.CancellationToken);
+        Assert.Contains("fewer punches", LinkRow().LastWarning, StringComparison.Ordinal);
+        await SwitchLink("principal", true);
         Assert.Null(LinkRow().LastWarning);
     }
 
@@ -318,12 +357,14 @@ public sealed class MachineLinkTests : IDisposable
     [Fact]
     public async Task Get_from_machine_has_nothing_to_read_when_no_machine_is_on_the_network_and_is_refused_for_others()
     {
+        // Somebody who may not import is refused while a network machine is there to read.
+        var refused = await GetFromMachines().RunAsync(Who("admissions"), TestContext.Current.CancellationToken);
+        Assert.False(refused.IsSuccess);
+        Assert.Equal(0, _link.Calls);
+
         _school.Execute($"UPDATE attendance_machine SET adapter_code = 'FILE_ONLY' WHERE id = {_machine};");
         var none = await GetFromMachines().RunAsync(Who("principal"), TestContext.Current.CancellationToken);
         Assert.Equal(GetFromMachinesAction.NoneToRead, none.Error!.Message);
-
-        var refused = await GetFromMachines().RunAsync(Who("accountant"), TestContext.Current.CancellationToken);
-        Assert.False(refused.IsSuccess);
     }
 
     private sealed class Link : IMachineLink

@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Application.Attendance;
 
@@ -11,6 +12,17 @@ public static class MachineLinkRules
     public const string WrongType = "Choose how this machine is read.";
     public const string WrongNumber = "The machine number is a whole number from 1 to 65535.";
     public const string WrongMinutes = "Check every 1 to 60 minutes.";
+    /// <summary>What is wrong with the settings of a link, or null. The screen asks it before anything is saved.</summary>
+    public static string? Problem(MachineLinkSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return settings.AdapterCode is not (FileCode or GetFromMachineAction.LanCodeText) ? WrongType
+            : settings.MachineNumber is < 1 or > 65535 ? WrongNumber
+            : settings.CheckMinutes is < 1 or > 60 ? WrongMinutes
+            : null;
+    }
+
     public const string OnlyPrincipal = "Only the Principal can switch the direct link on or off.";
     public const string NeedsAddress = "Save the address and the port of the machine first.";
     public const string NotOnNetwork = "Choose the type Realtime T-52 on the network first.";
@@ -42,10 +54,7 @@ public sealed class SaveMachineLinkAction(IUnitOfWorkFactory data, IClock clock)
             return allowed;
         }
 
-        var problem = settings.AdapterCode is not (MachineLinkRules.FileCode or GetFromMachineAction.LanCodeText) ? MachineLinkRules.WrongType
-            : settings.MachineNumber is < 1 or > 65535 ? MachineLinkRules.WrongNumber
-            : settings.CheckMinutes is < 1 or > 60 ? MachineLinkRules.WrongMinutes
-            : null;
+        var problem = MachineLinkRules.Problem(settings);
 
         if (problem is not null)
         {
@@ -213,7 +222,11 @@ public sealed class ReadLinkAlertsAction(IUnitOfWorkFactory data) : IAction
                 var machines = unit.Attendance.Machines();
                 var links = unit.Attendance.MachineLinks().Where(link => link.LinkOn).ToList();
                 var late = links.Where(link => link.FailedReads >= MachineLinkRules.FailedReadsForBanner).ToList();
-                IReadOnlyList<string> lines = [.. late.Select(link => Line(machines.First(one => one.Id == link.MachineId).Name, link, links.Count > 1))];
+                IReadOnlyList<string> lines =
+                [
+                    .. late.Select(link => Line(machines.First(one => one.Id == link.MachineId).Name, link, links.Count > 1)),
+                    .. links.Where(link => link.LastWarning is not null).Select(link => Warning(machines.First(one => one.Id == link.MachineId).Name, link, links.Count > 1)),
+                ];
                 return Result.Success(lines);
             }));
     }
@@ -222,9 +235,11 @@ public sealed class ReadLinkAlertsAction(IUnitOfWorkFactory data) : IAction
     {
         var who = several ? $"The machine {name}" : "The machine";
         return link.LastReadOkAt is { } at
-            ? $"{who} has not answered since {at.ToLocalTime():HH:mm}"
+            ? $"{who} has not answered since {IndianFormat.Date(DateOnly.FromDateTime(at.ToLocalTime().DateTime))}, {at.ToLocalTime():HH:mm}"
             : $"{who} has not answered since it was switched on";
     }
+
+    private static string Warning(string name, MachineLinkRow link, bool several) => several ? $"{name}: {link.LastWarning}" : link.LastWarning!;
 }
 
 /// <summary>An ID that has punched but is not matched yet, with the name of its machine, for the Review list.</summary>
