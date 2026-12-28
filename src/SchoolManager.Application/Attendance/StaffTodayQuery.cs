@@ -60,6 +60,9 @@ public sealed class ReadStaffTodayAction(IUnitOfWorkFactory data, IClock clock) 
         var marked = unit.Attendance.StaffDays(today, today).Where(day => day.Source == DaySource.Manual).ToDictionary(day => day.StaffId);
         var rows = new List<StaffTodayRow>();
 
+        var machine = MachineOf(unit, local);
+        var fresh = machine is not { HasMachine: true, Fresh: false };
+
         foreach (var person in unit.Staff.List())
         {
             // Not at the school today: after they left and until they came back, and before they joined (DEC-112, DEC-119).
@@ -72,12 +75,22 @@ public sealed class ReadStaffTodayAction(IUnitOfWorkFactory data, IClock clock) 
             }
 
             var leave = leaves[person.Id].FirstOrDefault(one => one.From <= today && one.To >= today);
+            var hasMark = marked.TryGetValue(person.Id, out var hand);
             var facts = WorkOutDaysAction.FactsOf(
-                unit, person.Id, today, calendarOff, holidays, leave, [.. punches[person.Id]], marked.TryGetValue(person.Id, out var hand) ? hand.Status : null, cutoff);
+                unit, person.Id, today, calendarOff, holidays, leave, [.. punches[person.Id]], hasMark ? hand!.Status : null, cutoff) with
+            {
+                ByPrincipal = hasMark && hand!.ByPrincipal,
+            };
 
             if (StaffTodayRules.WorkOut(facts, now) is not { } result)
             {
                 continue;
+            }
+
+            // Without a punch and without a hand mark, "not arrived" and "absent" are guesses while the machine is not read in time.
+            if (!fresh && result.Status is TodayStatus.NotArrivedYet or TodayStatus.Absent && result.In is null && !hasMark)
+            {
+                result = result with { Status = TodayStatus.NotKnown };
             }
 
             var shift = facts.Shift;
@@ -86,13 +99,11 @@ public sealed class ReadStaffTodayAction(IUnitOfWorkFactory data, IClock clock) 
                 result.Note));
         }
 
-        var machine = MachineOf(unit, local);
         var count = (TodayStatus status) => rows.Count(row => row.Status == status);
 
         return new StaffToday(
             local, Sorted(rows, order), count(TodayStatus.Present), count(TodayStatus.Late), count(TodayStatus.OnLeave),
-            machine is { HasMachine: true, Fresh: false } ? null : count(TodayStatus.NotArrivedYet),
-            machine is { HasMachine: true, Fresh: false } ? null : count(TodayStatus.Absent), machine, order);
+            fresh ? count(TodayStatus.NotArrivedYet) : null, fresh ? count(TodayStatus.Absent) : null, machine, order);
     }
 
     // On the direct link, every machine must have been read today, not longer than 3 check intervals ago, and without a failed read since.
@@ -128,9 +139,10 @@ public sealed class ReadStaffTodayAction(IUnitOfWorkFactory data, IClock clock) 
         TodayStatus.Absent => 0,
         TodayStatus.Late => 1,
         TodayStatus.NotArrivedYet => 2,
-        TodayStatus.OnLeave => 3,
-        TodayStatus.Present => 4,
-        _ => 5,
+        TodayStatus.NotKnown => 3,
+        TodayStatus.OnLeave => 4,
+        TodayStatus.Present => 5,
+        _ => 6,
     };
 
     private static string Clock(TimeOnly time) => time.ToString("h:mm tt", CultureInfo.InvariantCulture);

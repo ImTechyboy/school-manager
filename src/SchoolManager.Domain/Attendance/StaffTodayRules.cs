@@ -11,6 +11,9 @@ public enum TodayStatus
     NotArrivedYet,
     Absent,
 
+    /// <summary>Nobody can say: no punch and no hand mark, and the machine has not been read in time. Listed, and not counted.</summary>
+    NotKnown,
+
     /// <summary>A holiday or a weekly day off. It is listed, and not counted in the five boxes.</summary>
     OffToday,
 }
@@ -52,11 +55,16 @@ public static class StaffTodayRules
         // 3. A hand mark for today.
         if (day.ByHand is { } mark)
         {
+            // The same warning as the stored day: the office said so, but the first punch came after the cut-off and only the Principal ends that wait.
+            var after = !day.ByPrincipal && PunchDay.LateFirstPunch(day) is { } late
+                ? $"{PunchDay.LatePunch}{At(late)} (Office marked {PunchDay.Words(mark)})"
+                : null;
+
             return mark switch
             {
-                DayStatus.Present => new TodayResult(TodayStatus.Present, first, last, null),
+                DayStatus.Present => new TodayResult(TodayStatus.Present, first, last, after),
                 DayStatus.HalfDay => new TodayResult(TodayStatus.Present, first, last, "Half day"),
-                DayStatus.Late => new TodayResult(TodayStatus.Late, first, last, null),
+                DayStatus.Late => new TodayResult(TodayStatus.Late, first, last, after),
                 DayStatus.PaidLeave or DayStatus.UnpaidLeave => new TodayResult(TodayStatus.OnLeave, null, null, null),
                 DayStatus.Holiday or DayStatus.WeeklyOff => new TodayResult(TodayStatus.OffToday, null, null, null),
                 _ => new TodayResult(TodayStatus.Absent, first, last, null),

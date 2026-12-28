@@ -210,7 +210,11 @@ public sealed class StaffTodayCard : UserControl
         }
         else if (rows.Count == 0)
         {
-            _list.Children.Add(FormParts.Text($"Nobody is {Words(Filter!.Value).ToLowerInvariant()} now."));
+            // While the machine is not read, an empty Absent or Not arrived list says nothing.
+            _list.Children.Add(FormParts.Text(
+                Filter is TodayStatus.Absent or TodayStatus.NotArrivedYet && today.Absent is null
+                    ? "Not known until the machine is read again."
+                    : $"Nobody is {Words(Filter!.Value).ToLowerInvariant()} now."));
         }
         else
         {
@@ -233,19 +237,25 @@ public sealed class StaffTodayCard : UserControl
 
         if (machine.Fresh)
         {
-            return ($"✓ Machine connected. Last read {IndianFormat.Time(TimeOnly.FromDateTime(machine.LastRead!.Value))}", true);
+            return ($"✓ Machine connected. Last read {ReadAt(machine.LastRead!.Value, today.Now)}", true);
         }
 
         return machine.LastRead is { } at
-            ? ($"! Machine last read {IndianFormat.Time(TimeOnly.FromDateTime(at))}. Absent numbers are not shown until it is read again.", false)
+            ? ($"! Machine last read {ReadAt(at, today.Now)}. Absent numbers are not shown until it is read again.", false)
             : ("! The machine has not been read yet. Absent numbers are not shown until it is read.", false);
     }
+
+    // The date is added when the read was not today, so that "4:55 PM" on a Monday morning is not taken for this morning.
+    private static string ReadAt(DateTime at, DateTime now) => at.Date == now.Date
+        ? IndianFormat.Time(TimeOnly.FromDateTime(at))
+        : $"{IndianFormat.Date(DateOnly.FromDateTime(at))}, {IndianFormat.Time(TimeOnly.FromDateTime(at))}";
 
     private static string Words(TodayStatus status) => status switch
     {
         TodayStatus.NotArrivedYet => "Not arrived yet",
         TodayStatus.OnLeave => "On leave",
         TodayStatus.OffToday => "Off today",
+        TodayStatus.NotKnown => "Not known",
         _ => status.ToString(),
     };
 

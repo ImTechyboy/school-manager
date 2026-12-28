@@ -148,6 +148,7 @@ public sealed class StaffTodayTests : IDisposable
         LinkOn(Stamp("11:44"));
         var old = await Read();
         Assert.Equal((false, null, null), (old.Machine.Fresh, old.Absent, old.NotArrived));
+        Assert.Equal(TodayStatus.NotKnown, Of(old, "Rohit Bhatt"));
         Assert.Equal(new TimeOnly(11, 44), TimeOnly.FromDateTime(old.Machine.LastRead!.Value));
 
         LinkOn(Stamp("11:58"), failed: 1);
@@ -189,5 +190,75 @@ public sealed class StaffTodayTests : IDisposable
 
         Assert.False(refused.IsSuccess);
         Assert.Equal(StaffTodayOrder.ProblemsFirst, (await new SaveStaffTodayOrderAction(_school.Data).ReadAsync(Who("principal"))).Value);
+    }
+
+    [Fact]
+    public async Task While_the_machine_is_not_read_nobody_without_a_punch_or_a_hand_mark_is_called_absent()
+    {
+        Person("Rohit Bhatt");
+        Person("Farhan Sheikh");
+        Person("Meera Iyer");
+        Person("Kunal Das");
+        Punch("Farhan Sheikh", "08:50");
+        Assert.True((await new MarkStaffDayAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff["Meera Iyer"], Monday, DayStatus.Absent)).IsSuccess);
+        At("16:00");
+
+        // The machine was last read three days ago.
+        LinkOn(new DateTimeOffset(Monday.AddDays(-3).ToDateTime(new TimeOnly(11, 58), DateTimeKind.Local)).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture));
+        var today = await Read();
+
+        Assert.Equal((null, null), (today.Absent, today.NotArrived));
+        Assert.Equal(TodayStatus.NotKnown, Of(today, "Rohit Bhatt"));
+        Assert.Equal(TodayStatus.NotKnown, Of(today, "Kunal Das"));
+        Assert.Equal(TodayStatus.Present, Of(today, "Farhan Sheikh"));
+        Assert.Equal(TodayStatus.Absent, Of(today, "Meera Iyer"));
+        Assert.Empty(today.Filter(TodayStatus.NotArrivedYet));
+        Assert.Equal(["Meera Iyer", "Kunal Das", "Rohit Bhatt", "Farhan Sheikh"], today.Rows.Select(row => row.Name));
+    }
+
+    [Fact]
+    public async Task A_hand_mark_wins_over_a_punch_a_future_punch_is_ignored_and_a_person_is_listed_from_the_joining_day()
+    {
+        Person("Rohit Bhatt");
+        Person("Farhan Sheikh");
+        Person("Meera Iyer");
+        _school.Execute($"UPDATE staff SET joined_on = '{Monday.AddDays(1):yyyy-MM-dd}' WHERE id = {_staff["Meera Iyer"]};");
+        Punch("Rohit Bhatt", "08:50");
+        Punch("Farhan Sheikh", "23:00");
+        Assert.True((await new MarkStaffDayAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff["Rohit Bhatt"], Monday, DayStatus.Absent)).IsSuccess);
+        At("12:00");
+        var today = await Read();
+
+        Assert.Equal(TodayStatus.Absent, Of(today, "Rohit Bhatt"));
+        Assert.Equal(TodayStatus.NotArrivedYet, Of(today, "Farhan Sheikh"));
+        Assert.DoesNotContain(today.Rows, row => row.Name == "Meera Iyer");
+    }
+
+    [Fact]
+    public async Task A_hand_mark_of_present_with_a_first_punch_after_the_cutoff_says_that_it_needs_approval()
+    {
+        Person("Rohit Bhatt");
+        Punch("Rohit Bhatt", "11:42");
+        Assert.True((await new SaveFirstPunchCutoffAction(_school.Data, _school.Clock).RunAsync(Who("principal"), 120)).IsSuccess);
+        Assert.True((await new MarkStaffDayAction(_school.Data, _school.Clock).RunAsync(Who("admin"), _staff["Rohit Bhatt"], Monday, DayStatus.Present)).IsSuccess);
+        At("12:00");
+        var row = (await Read()).Rows.Single();
+
+        Assert.Equal((TodayStatus.Present, "Late punch needs approval: first punch 11:42 (Office marked Present)"), (row.Status, row.Note));
+
+        // The Principal's own mark approves it: the note belongs to the office's mark only.
+        Assert.True((await new MarkStaffDayAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff["Rohit Bhatt"], Monday, DayStatus.Present)).IsSuccess);
+        row = (await Read()).Rows.Single();
+
+        Assert.Equal((TodayStatus.Present, null), (row.Status, row.Note));
+    }
+
+    [Fact]
+    public async Task An_admission_clerk_cannot_read_the_view_and_a_receptionist_can()
+    {
+        Person("Rohit Bhatt");
+
+        Assert.False((await new ReadStaffTodayAction(_school.Data, _school.Clock).RunAsync(Who("admissions"))).IsSuccess);
+        Assert.True((await new ReadStaffTodayAction(_school.Data, _school.Clock).RunAsync(Who("reception"))).IsSuccess);
     }
 }
