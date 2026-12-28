@@ -1,6 +1,8 @@
 using Dapper;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Reports;
+using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Security;
 using SchoolManager.Data.Connection;
 using SchoolManager.Domain.Attendance;
 
@@ -45,14 +47,32 @@ public sealed partial class AttendanceStore
         });
     }
 
-    public Result<IReadOnlyList<AttendanceTrack>> OfStudent(long studentId) => _work.Run(work =>
+    public Result<IReadOnlyList<AttendanceTrack>> OfStudent(long studentId, long? teacherId) => _work.Run(work =>
     {
         var unit = (UnitOfWork)work;
+
+        if (teacherId is not null && !unit.Settings.Get(Settings.TeacherLogins))
+        {
+            return Result.Failure<IReadOnlyList<AttendanceTrack>>(TeacherScope.Off());
+        }
+
+        // A teacher sees the sections where they are the class teacher or take a subject, and nothing else.
         var rows = Query<TrackRow>(
                 unit,
-                $"SELECT {TrackColumns} {TrackTables} WHERE s.id = @studentId ORDER BY y.start_date DESC, e.id DESC;",
-                new { studentId })
+                $"""
+                SELECT {TrackColumns} {TrackTables} WHERE s.id = @studentId
+                    AND (@teacherId IS NULL OR EXISTS (SELECT 1 FROM app_user u WHERE u.id = @teacherId AND u.staff_id IS NOT NULL
+                        AND (o.class_teacher_id = u.staff_id
+                            OR EXISTS (SELECT 1 FROM section_teacher k WHERE k.class_section_id = o.id AND k.staff_id = u.staff_id))))
+                ORDER BY y.start_date DESC, e.id DESC;
+                """,
+                new { studentId, teacherId })
             .ToList();
+
+        if (teacherId is not null && rows.Count == 0)
+        {
+            return Result.Failure<IReadOnlyList<AttendanceTrack>>(new AppError(AppErrorKind.Rule, "This student was not found."));
+        }
 
         return Result.Success(Tracked(unit, rows, null, null));
     });

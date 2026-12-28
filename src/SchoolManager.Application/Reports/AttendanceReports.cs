@@ -27,8 +27,11 @@ public interface IAttendanceReads
     /// </summary>
     Result<IReadOnlyList<AttendanceTrack>> Tracks(ReportPeriod period, long? classId, long? sectionId);
 
-    /// <summary>One student's enrolments, newest year first, each with all its marks.</summary>
-    Result<IReadOnlyList<AttendanceTrack>> OfStudent(long studentId);
+    /// <summary>
+    /// One student's enrolments, newest year first, each with all its marks. For a teacher (<paramref name="teacherId"/>) only the
+    /// enrolments in their own sections, and a refusal while teacher logins are off.
+    /// </summary>
+    Result<IReadOnlyList<AttendanceTrack>> OfStudent(long studentId, long? teacherId);
 }
 
 /// <summary>The monthly register (UI-26) and the low attendance list, for those who may export student attendance (REQ-75).</summary>
@@ -80,12 +83,12 @@ public sealed class AttendanceReportsAction(IReportStore store, IAttendanceReads
         }
 
         columns.Add(new("Roll", 3, true));
-        columns.Add(new("Student", 16));
+        columns.Add(new("Student", 12));
         columns.AddRange(days.Select(day => new ReportColumn(day.Day.ToString(CultureInfo.InvariantCulture), 1.6, false, false, Tight: true)));
         columns.AddRange(
         [
-            new("P", 2.2, true, true, Tight: true), new("A", 2.2, true, true, Tight: true), new("L", 2.2, true, true, Tight: true),
-            new("H", 2.2, true, true, Tight: true), new("V", 2.2, true, true, Tight: true), new("%", 3.2, true, false, Tight: true),
+            new("P", 3.8, true, true, Tight: true), new("A", 3.8, true, true, Tight: true), new("L", 3.8, true, true, Tight: true),
+            new("H", 3.8, true, true, Tight: true), new("V", 3.8, true, true, Tight: true), new("%", 3.5, true, false, Tight: true),
         ]);
 
         var rows = tracks.Select(track =>
@@ -169,8 +172,8 @@ public sealed class AttendanceReportsAction(IReportStore store, IAttendanceReads
         reads.Rules(), rules => ReportSteps.With(reads.Tracks(request.Period, request.ClassId, null), tracks =>
         {
             var low = tracks
+                .Where(track => AttendancePercent.Below(track.Marks, rules.Calendar, LowBelow, track.JoinedOn, track.LeftOn))
                 .Select(track => (Track: track, Percent: AttendancePercent.Of(track.Marks, rules.Calendar, track.JoinedOn, track.LeftOn)))
-                .Where(pair => pair.Percent is < LowBelow)
                 .OrderBy(pair => pair.Percent).ThenBy(pair => pair.Track.Class, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(pair => pair.Track.RollNo ?? int.MaxValue)
                 .ToList();
@@ -215,9 +218,21 @@ public sealed class ReadStudentAttendanceAction(IAttendanceReads reads) : IActio
 {
     public static Permission Permission => new(Area.StudentAttendance, Verb.View);
 
-    public Task<Result<IReadOnlyList<AttendanceYear>>> RunAsync(CurrentUser user, long studentId) =>
-        FeeSetupAccess.IfAllowedAsync(user, Permission, () => ReportSteps.With(
-            reads.Rules(), rules => ReportSteps.With(reads.OfStudent(studentId), tracks => Years(rules.Calendar, tracks))));
+    public async Task<Result<IReadOnlyList<AttendanceYear>>> RunAsync(CurrentUser user, long studentId)
+    {
+        var allowed = RolePermissions.Check(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return Result.Failure<IReadOnlyList<AttendanceYear>>(allowed.Error!);
+        }
+
+        // A teacher reads the students of their own classes only, as the profile does (BUG-401).
+        var teacherId = TeacherScope.Id(user, allowed.Value);
+
+        return await Task.Run(() => ReportSteps.With(
+            reads.Rules(), rules => ReportSteps.With(reads.OfStudent(studentId, teacherId), tracks => Years(rules.Calendar, tracks))));
+    }
 
     private static Result<IReadOnlyList<AttendanceYear>> Years(SchoolCalendar calendar, IReadOnlyList<AttendanceTrack> tracks) =>
         Result.Success<IReadOnlyList<AttendanceYear>>([.. tracks.Select(track =>

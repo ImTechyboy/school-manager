@@ -115,6 +115,14 @@ public sealed class AttendanceReportsTests : IDisposable
         Assert.Equal(27, Total(totals + 2));
         Assert.Equal(1, Total(totals + 4));
         Assert.Contains("60 students", table.Notes);
+
+        // A holiday added on a day that is marked takes the day out of the totals, and it shows a dash (BUG-411).
+        _pc.Execute($"INSERT INTO holiday (name, from_date, to_date, applies_to, created_at, created_by) VALUES ('Fair', '2026-07-13', '2026-07-13', 'STUDENTS', {By});");
+        var holiday = await Register(7);
+        Assert.Equal("-", Text(holiday.Rows[0], 2 + 12));
+        Assert.Equal("16", Text(holiday.Rows[0], totals));
+        Assert.Equal("26", Text(holiday.Rows[1], totals + 2));
+        Assert.Equal("100%", Text(holiday.Rows[1], totals + 5));
     }
 
     // The edge cases of the ticket: a class with no marks, a student who joined or left in the month, and February.
@@ -203,6 +211,14 @@ public sealed class AttendanceReportsTests : IDisposable
 
         // One class only, and nobody when the period has no marks.
         Assert.Empty((await _reports.RunAsync(Admin, request with { ClassId = 2 })).Value.Rows);
+
+        // 38 present days of 51 is 74.51%: below 75 although it rounds to 75 (BUG-405).
+        var calendar = new SchoolCalendar([7], []);
+        var lowDays = Enumerable.Range(0, 200).Select(at => new DateOnly(2026, 4, 1).AddDays(at)).Where(day => day.DayOfWeek != DayOfWeek.Sunday).Take(51).ToList();
+        var marks = lowDays.Select((day, at) => new DayMark(day, at < 38 ? AttendanceStatus.Present : AttendanceStatus.Absent)).ToList();
+        Assert.Equal(75, AttendancePercent.Of(marks, calendar));
+        Assert.True(AttendancePercent.Below(marks, calendar, 75));
+        Assert.False(AttendancePercent.Below(marks.Take(38), calendar, 75));
         Assert.Empty((await _reports.RunAsync(Principal, new ReportRequest(ReportKind.LowAttendance, new ReportPeriod(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30))))).Value.Rows);
     }
 
@@ -246,5 +262,21 @@ public sealed class AttendanceReportsTests : IDisposable
         Assert.Equal(new[] { 63, 100 }, year.Months.Select(month => month.Percent ?? -1));
         Assert.Equal([new DateOnly(2026, 7, 2)], year.AbsentOn);
         Assert.Equal(AppErrorKind.Permission, (await read.RunAsync(new CurrentUser(9, "Gita", Role.Accountant), asha)).Error!.Kind);
+
+        // A teacher reads only the students of their own classes, and not while teacher logins are off (BUG-401).
+        _pc.Execute($"""
+            INSERT INTO staff (id, staff_no, full_name, designation, joined_on, created_at, created_by)
+            VALUES (81, 'E81', 'Tara', 'Teacher', '2026-04-01', {By}), (82, 'E82', 'Ravi', 'Teacher', '2026-04-01', {By});
+            INSERT INTO app_user (id, username, display_name, role, password_hash, staff_id, created_at, created_by)
+            VALUES (81, 'tara', 'Tara', 'TEACHER', 'x', 81, {By}), (82, 'ravi', 'Ravi', 'TEACHER', 'x', 82, {By});
+            UPDATE class_section SET class_teacher_id = 81 WHERE id = 31;
+            UPDATE app_setting SET value = 'ON' WHERE key = 'security.teacher_logins';
+            """);
+        var tara = new CurrentUser(81, "Tara", Role.Teacher);
+        var ravi = new CurrentUser(82, "Ravi", Role.Teacher);
+        Assert.Single((await read.RunAsync(tara, asha)).Value);
+        Assert.Equal("This student was not found.", (await read.RunAsync(ravi, asha)).Error!.Message);
+        _pc.Execute("UPDATE app_setting SET value = 'OFF' WHERE key = 'security.teacher_logins';");
+        Assert.Equal(TeacherScope.LoginsOff, (await read.RunAsync(tara, asha)).Error!.Message);
     }
 }

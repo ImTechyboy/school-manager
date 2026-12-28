@@ -113,7 +113,14 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _year.SelectionChanged += async (_, _) => await LoadMonthAsync();
         _tabs.SelectionChanged += async (_, e) =>
         {
-            if (e.OriginalSource == _tabs && _tabs.SelectedIndex == 1)
+            if (e.OriginalSource != _tabs)
+            {
+                return;
+            }
+
+            MainButtonChanged?.Invoke(this, EventArgs.Empty);
+
+            if (_tabs.SelectedIndex == 1)
             {
                 await LoadMonthAsync();
             }
@@ -138,10 +145,13 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     public event EventHandler? MainButtonChanged;
 
     /// <summary>The main button of the footer. A person who may not mark has none.</summary>
-    public Button? MainButton => _mayEdit ? _markOne : null;
+    public Button? MainButton => _mayEdit && DayShown ? _markOne : null;
 
     /// <summary>Finalise day stands left of the main button.</summary>
-    public Button? SecondButton => _mayEdit ? _finalise : null;
+    public Button? SecondButton => _mayEdit && DayShown ? _finalise : null;
+
+    // The two buttons are for the day on the screen, so the Month tab has none (BUG-407).
+    private bool DayShown => _tabs.SelectedIndex <= 0;
 
     public Button MarkButton => _markOne;
 

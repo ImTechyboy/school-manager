@@ -19,6 +19,9 @@ public sealed class PaperTable : DockPanel
     // The margins of a cell, and a pixel for rounding.
     private const double Beside = 9;
 
+    // A narrow column, such as a day of a register, has less space beside its words.
+    internal const double Narrow = 3;
+
     private readonly StackPanel _top = new() { Margin = new Thickness(16, 12, 16, 8) };
     private readonly Border _headings = new() { BorderThickness = new Thickness(0, 1, 0, 1), Margin = new Thickness(16, 0, 28, 0) };
     private readonly ListBox _lines = new ListBox { Name = "PaperLines", Margin = new Thickness(13, 0, 13, 12) }.With("PaperList");
@@ -78,13 +81,14 @@ public sealed class PaperTable : DockPanel
             // count: its "Total" stands under a column of dates or numbers.
             var whole = column.IsNumber
                 || (rows.Count > 0 && rows.All(cells => cells[at].Length == 0 || cells[at].Any(char.IsAsciiDigit)));
-            var head = Beside + Widest([headings[at]], "TableHeading", column.IsNumber);
+            var beside = column.Tight ? Narrow : Beside;
+            var head = beside + Widest([headings[at]], "TableHeading", column.IsNumber);
             // The totals are in the bolder letters of the headings.
-            var word = Beside + Math.Max(
+            var word = beside + Math.Max(
                 Widest(rows.Select(cells => cells[at]), whole ? "TableHeading" : "Label", column.IsNumber),
                 totals.Count > 0 ? Widest([totals[at]], "TableHeading", column.IsNumber) : 0);
             return new PaperColumn(
-                column.Width, Math.Max(head, whole ? word : Math.Min(WidestWord, word)), head, column.IsNumber, whole);
+                column.Width, Math.Max(head, whole ? word : Math.Min(WidestWord, word)), head, column.IsNumber, whole) { Tight = column.Tight };
         })];
     }
 
@@ -150,7 +154,10 @@ public sealed class PaperTable : DockPanel
 /// <param name="Least">The room for its longest word, in pixels.</param>
 /// <param name="Heading">The room for its heading.</param>
 /// <param name="IsWhole">Numbers, which are not broken while the others can give way.</param>
-internal sealed record PaperColumn(double Share, double Least, double Heading, bool IsNumber, bool IsWhole);
+internal sealed record PaperColumn(double Share, double Least, double Heading, bool IsNumber, bool IsWhole)
+{
+    public bool Tight { get; init; }
+}
 
 /// <param name="Columns">Null for a line of words across the page.</param>
 internal sealed record PaperLine(IReadOnlyList<PaperColumn>? Columns, IReadOnlyList<string> Cells, bool IsStrong)
@@ -204,7 +211,12 @@ internal sealed class PaperCells : Grid
                 Width = new GridLength(column?.Share ?? 1, GridUnitType.Star),
             });
             var words = PaperTable.Ink(FormParts.Text(line.Cells[at], line.IsStrong ? "TableHeading" : "Label"));
-            words.Margin = new Thickness(4, 3, 4, 3);
+            words.Margin = column?.Tight == true ? new Thickness(1, 3, 1, 3) : new Thickness(4, 3, 4, 3);
+
+            if (column?.Tight == true)
+            {
+                words.TextAlignment = TextAlignment.Center;
+            }
 
             if (column?.IsNumber == true)
             {

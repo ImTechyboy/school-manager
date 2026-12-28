@@ -54,10 +54,10 @@ public sealed class TableReportTests : IDisposable
     [Fact]
     public void A_register_of_60_students_and_31_days_is_landscape_and_repeats_its_headings()
     {
-        List<ReportColumn> columns = [new("Roll", 3, true), new("Student", 16)];
+        List<ReportColumn> columns = [new("Roll", 3, true), new("Student", 12)];
         columns.AddRange(Enumerable.Range(1, 31).Select(day => new ReportColumn(day.ToString(System.Globalization.CultureInfo.InvariantCulture), 1.6, false, false, Tight: true)));
-        columns.AddRange(new[] { "P", "A", "L", "H", "V" }.Select(letter => new ReportColumn(letter, 2.2, true, true, Tight: true)));
-        columns.Add(new("%", 3.2, true, false, Tight: true));
+        columns.AddRange(new[] { "P", "A", "L", "H", "V" }.Select(letter => new ReportColumn(letter, 3.8, true, true, Tight: true)));
+        columns.Add(new("%", 3.5, true, false, Tight: true));
         var table = new ReportTable(
             "Monthly register", "Class 3 A, July 2026", new ReportHead("Vidya Public School", new(2026, 12, 24)), columns,
             [
@@ -86,6 +86,9 @@ public sealed class TableReportTests : IDisposable
         // The totals: 60 students with 26 present days is 1,560.
         Assert.Single(pages, page => page.Contains("Total", StringComparison.Ordinal));
         Assert.Contains("1,560", pages[^1], StringComparison.Ordinal);
+
+        // The total is on one line, so it is found in the words as they are, with the spaces and line ends in (BUG-403).
+        Assert.Contains("1,560", PdfText.Pages(pdf)[^1], StringComparison.Ordinal);
     }
 
     // TEST-128: PRACTICE is on every page, and nowhere in the school's own prints.
