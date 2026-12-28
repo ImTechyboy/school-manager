@@ -339,7 +339,8 @@ internal static class HomeCheck
         var plain = GalleryCheck.Elements(none).OfType<StaffTodayCard>().Single();
         SettingsCheck.Until(() => plain.IsReady && plain.Shown.Count == 3);
 
-        if (Part<TextBlock>(plain, "StaffTodayMachine").Visibility == Visibility.Visible)
+        // The line is collapsed, so a check that walks the visible parts may not find it at all.
+        if (GalleryCheck.Elements(plain).OfType<TextBlock>().Any(text => text.Name == "StaffTodayMachine" && text.Visibility == Visibility.Visible))
         {
             yield return "A school with no machine sees a line about the machine on Staff today";
         }
