@@ -38,7 +38,7 @@ Already passed, leave out: TEST-130, 131, 197 (Windows 11 on 26 Dec, Issue 76; W
 
 ## TEST-221: closing the app when a backup is due
 
-**When a backup counts as due when you close.** The daily backup time is 13:00 (the Backup page shows "Next backup 1:00 PM"). When you close the app, a backup is due if there is no DAILY backup made on today's date, or the last one is older than the latest 13:00 that has passed. A backup made with **Back up now** or **Copy to USB** does not count. On the Windows 10 PC a DAILY backup was made at 10:45 on 27 Dec, so closing on that day is not due and shows nothing.
+**When a backup counts as due when you close.** The daily backup time is 13:00 (the Backup page shows "Next backup 1:00 PM"). When you close the app, a backup is due if there is no DAILY backup made on today's date, or the last one is older than the latest 13:00 that has passed. A backup made with **Back up now** counts as today's backup (so after pressing it, closing makes no new one); a copy made with **Copy to USB** does not. **Do not press Back up now before this check.** On the Windows 10 PC a DAILY backup was made at 10:45 on 27 Dec, so closing on that day is not due and shows nothing.
 
 The app also makes a due backup by itself a few seconds after login and then every 3 minutes. That is why the check needs the right day: the backup must not already have been made when you open the app.
 
@@ -47,7 +47,7 @@ The app also makes a due backup by itself a few seconds after login and then eve
 2. Day 2, before 1:00 PM (any hour in the morning). Start the app and log in. Go to the **Backup** page and check that "Last backup" still shows yesterday. If it already shows today, the app made it by itself, and this check can only be done on another morning. If it shows yesterday, close the app by clicking the **X** at the top right.
 3. **Expect the first time:** a message over the page, "Making today's backup. Please wait.", then the program closes by itself. Start the app again and look at the Backup page: there is one new DAILY file made at the closing time in `C:\ProgramData\SchoolManager\backups`.
 
-**The second try (backup cannot be written), on another day with the same start (the app open before 1:00 PM and yesterday's last DAILY backup made after 1:00 PM):**
+**The second try (backup cannot be written). It can be done the same morning if it goes first, and nothing is pressed in between: close with the file in place (no backup is made, today stays due), put the folder back, start the app (nothing is made before 1:00 PM), close it (the backup is made). Otherwise use another day with the same start (the app open before 1:00 PM and yesterday's last DAILY backup made after 1:00 PM):**
 Do not just rename the folder: the program then makes a new `backups` folder by itself and the backup works (BUG-358). Put a **file** with the name `backups` in its place instead.
 1. Close the app. Open Command Prompt (Windows key, type `cmd`, Enter) and run these three lines:
 ```
