@@ -323,6 +323,117 @@ public sealed class MachineLinkTests : IDisposable
         Assert.Equal(GetFromMachineAction.NotLan, (await test.RunAsync(Who("admin"), _machine, TestContext.Current.CancellationToken)).Error!.Message);
     }
 
+    private DateTime PcNow => _school.Clock.UtcNow.ToLocalTime().DateTime;
+
+    private FixMachineClockAction FixClock() => new(_school.Data, _link, _gate, _school.Clock);
+
+    [Fact]
+    public async Task Test_connection_shows_the_time_of_the_machine_and_warns_when_it_is_more_than_two_minutes_wrong()
+    {
+        var test = new TestMachineAction(_school.Data, _link, _gate, _school.Clock);
+
+        _link.MachineTime = PcNow.AddSeconds(-90);
+        var near = (await test.RunAsync(Who("admin"), _machine, TestContext.Current.CancellationToken)).Value;
+        Assert.Equal(-90, near.SecondsOff);
+        Assert.False(near.ClockIsWrong);
+
+        _link.MachineTime = PcNow.AddSeconds(125);
+        var far = (await test.RunAsync(Who("admin"), _machine, TestContext.Current.CancellationToken)).Value;
+        Assert.Equal(125, far.SecondsOff);
+        Assert.True(far.ClockIsWrong);
+
+        Assert.Equal($"The time of this PC is {far.PcTime:HH:mm:ss}. The machine shows {far.MachineTime:HH:mm:ss}. The machine is 2 minutes 5 seconds ahead of this PC.", far.ClockWords);
+        Assert.Contains("The machine is 1 minute 30 seconds behind this PC.", near.ClockWords, StringComparison.Ordinal);
+
+        _link.MachineTime = null;
+        var none = (await test.RunAsync(Who("admin"), _machine, TestContext.Current.CancellationToken)).Value;
+        Assert.Null(none.SecondsOff);
+        Assert.False(none.ClockIsWrong);
+        Assert.EndsWith("The time of the machine could not be read.", none.ClockWords, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Fix_clock_is_for_the_principal_and_the_admin_and_a_refused_attempt_is_logged()
+    {
+        _link.Fix = new(true, PcNow, PcNow, true, string.Empty);
+
+        foreach (var who in new[] { "reception", "accountant", "admissions" })
+        {
+            var refused = await FixClock().RunAsync(Who(who), _machine, true, TestContext.Current.CancellationToken);
+            Assert.Equal(AppErrorKind.Permission, refused.Error!.Kind);
+        }
+
+        Assert.Equal(0, _link.Fixes);
+        Assert.Equal(3, Count<int>("SELECT count(*) FROM audit_log WHERE entity = 'attendance_machine' AND action = 'FIX_CLOCK' AND new_json LIKE '%refused%';"));
+
+        foreach (var who in new[] { "principal", "admin" })
+        {
+            Assert.True((await FixClock().RunAsync(Who(who), _machine, true, TestContext.Current.CancellationToken)).IsSuccess, who);
+        }
+
+        Assert.Equal(2, _link.Fixes);
+    }
+
+    [Fact]
+    public async Task Fix_clock_needs_the_confirmation_and_sets_the_pc_time_and_logs_who_which_machine_and_the_result()
+    {
+        var pc = PcNow;
+        _link.Fix = new(true, pc.AddSeconds(3), pc, true, string.Empty);
+
+        var unconfirmed = await FixClock().RunAsync(Who("principal"), _machine, false, TestContext.Current.CancellationToken);
+        Assert.Equal(MachineLinkRules.ConfirmPc, unconfirmed.Error!.Message);
+        Assert.Equal(0, _link.Fixes);
+
+        var fixedClock = await FixClock().RunAsync(Who("principal"), _machine, true, TestContext.Current.CancellationToken);
+
+        Assert.True(fixedClock.IsSuccess, fixedClock.Error?.Message);
+        Assert.Equal(3, fixedClock.Value.SecondsOff);
+        Assert.Equal(pc, _link.PcSent);
+
+        var logged = Count<string>("SELECT new_json FROM audit_log WHERE entity = 'attendance_machine' AND action = 'FIX_CLOCK' ORDER BY id DESC LIMIT 1;");
+        Assert.Contains("\"name\":\"Gate\"", logged, StringComparison.Ordinal);
+        Assert.Contains("\"result\":\"done\"", logged, StringComparison.Ordinal);
+        Assert.DoesNotContain("127.0.0.1", logged, StringComparison.Ordinal);
+        Assert.Equal(1, Count<int>($"SELECT count(*) FROM audit_log WHERE action = 'FIX_CLOCK' AND user_id = {Who("principal").Id};"));
+    }
+
+    [Fact]
+    public async Task Fix_clock_fails_plainly_when_the_machine_is_still_more_than_five_seconds_off_or_the_link_fails()
+    {
+        var pc = PcNow;
+        _link.Fix = new(true, pc.AddSeconds(30), pc, true, string.Empty);
+        var off = await FixClock().RunAsync(Who("admin"), _machine, true, TestContext.Current.CancellationToken);
+        Assert.False(off.IsSuccess);
+        Assert.Contains("30 seconds ahead", off.Error!.Message, StringComparison.Ordinal);
+
+        _link.Fix = new(false, null, null, false, "The machine closed the link before it finished.");
+        var failed = await FixClock().RunAsync(Who("admin"), _machine, true, TestContext.Current.CancellationToken);
+        Assert.Equal("The machine closed the link before it finished.", failed.Error!.Message);
+
+        Assert.Equal(1, Count<int>("SELECT count(*) FROM audit_log WHERE action = 'FIX_CLOCK' AND new_json LIKE '%failed%' AND new_json LIKE '%30%';"));
+        Assert.Equal(2, Count<int>("SELECT count(*) FROM audit_log WHERE action = 'FIX_CLOCK' AND new_json LIKE '%failed%';"));
+    }
+
+    [Fact]
+    public async Task Fix_clock_does_not_run_while_a_read_runs_or_for_a_pc_time_before_the_first_valid_date_or_a_file_machine()
+    {
+        _link.Fix = new(true, PcNow, PcNow, true, string.Empty);
+
+        Assert.True(_gate.TryEnter());
+        Assert.Equal(MachineLinkRules.Busy, (await FixClock().RunAsync(Who("admin"), _machine, true, TestContext.Current.CancellationToken)).Error!.Message);
+        _gate.Leave();
+        Assert.Equal(0, _link.Fixes);
+
+        _school.Execute("UPDATE app_setting SET value = '2090-01-01' WHERE key = 'attendance.first_valid_date';");
+        Assert.Equal(MachineLinkRules.PcBeforeFirstValid, (await FixClock().RunAsync(Who("admin"), _machine, true, TestContext.Current.CancellationToken)).Error!.Message);
+        _school.Execute("UPDATE app_setting SET value = '2020-01-01' WHERE key = 'attendance.first_valid_date';");
+        Assert.Equal(0, _link.Fixes);
+
+        _school.Execute($"UPDATE attendance_machine SET adapter_code = 'FILE_ONLY' WHERE id = {_machine};");
+        Assert.Equal(GetFromMachineAction.NotLan, (await FixClock().RunAsync(Who("admin"), _machine, true, TestContext.Current.CancellationToken)).Error!.Message);
+        Assert.Equal(0, _link.Fixes);
+    }
+
     private T Count<T>(string sql) => _school.Read<T>(sql);
 
     private GetFromMachinesAction GetFromMachines() => new(_school.Data, new GetFromMachineAction(_school.Data, _link, _gate, _school.Clock));
@@ -379,7 +490,22 @@ public sealed class MachineLinkTests : IDisposable
 
         public bool TestWorks { get; set; } = true;
 
-        public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkTest(TestWorks, TestMessage));
+        public DateTime? MachineTime { get; set; }
+
+        public LinkClockFix Fix { get; set; } = new(false, null, null, false, "No fix was set up.");
+
+        public int Fixes { get; private set; }
+
+        public DateTime? PcSent { get; private set; }
+
+        public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkTest(TestWorks, TestMessage, MachineTime));
+
+        public Task<LinkClockFix> FixClockAsync(MachineRow machine, Func<DateTime> pcNow, CancellationToken cancellationToken)
+        {
+            Fixes++;
+            PcSent = pcNow();
+            return Task.FromResult(Fix);
+        }
 
         public Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken)
         {

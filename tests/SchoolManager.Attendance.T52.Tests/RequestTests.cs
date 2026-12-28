@@ -35,7 +35,7 @@ public sealed class RequestTests
         Assert.True((await reader.ReadRecordsAsync(TestContext.Current.CancellationToken)).Succeeded);
         Assert.True((await reader.TestConnectionAsync(TestContext.Current.CancellationToken)).Succeeded);
 
-        var allowed = new List<byte[]>([.. T52Requests.Fixed, T52Requests.AskForBlock(3)]);
+        var allowed = new List<byte[]>([.. T52Requests.Fixed, T52Requests.AskForBlock(3), T52ClockRequests.ReadClock()]);
 
         foreach (var request in machine.Requests)
         {
@@ -49,7 +49,8 @@ public sealed class RequestTests
     public void The_reader_source_names_only_two_commands()
     {
         var folder = Path.Combine(FindRoot(), "src", "SchoolManager.Attendance.T52");
-        var text = string.Join('\n', Directory.GetFiles(folder, "*.cs").Select(File.ReadAllText));
+        // The clock requests are in files of their own (TASK-082); their commands are counted in ClockTests.
+        var text = string.Join('\n', Directory.GetFiles(folder, "*.cs").Where(file => !Path.GetFileName(file).StartsWith("T52Clock", StringComparison.Ordinal)).Select(File.ReadAllText));
         var commands = System.Text.RegularExpressions.Regex.Matches(text, @"Command = (0x[0-9A-Fa-f]+)")
             .Select(m => m.Groups[1].Value).Order().ToArray();
 

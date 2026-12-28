@@ -29,6 +29,14 @@ public static class MachineLinkRules
     public const string OffMachine = "Switch the machine on first.";
     public const string Busy = "A read of the machine is running now. Try again in a moment.";
     public const string NotProven = "Not yet proven with a full log.";
+    public const string ConfirmPc = "Confirm that the time of this PC is right first.";
+    public const string PcBeforeFirstValid = "The time of this PC is before the first date that is accepted. Fix the PC clock first.";
+
+    /// <summary>The page warns when the machine is more than this many seconds away from the PC (DEC-129).</summary>
+    public const int ClockWarnSeconds = 120;
+
+    /// <summary>Fix Clock is a success only when the machine is within this many seconds of the PC after the set.</summary>
+    public const int ClockOkSeconds = 5;
 
     /// <summary>After this many failed reads in a row the banner shows.</summary>
     public const int FailedReadsForBanner = 3;
@@ -151,8 +159,36 @@ public sealed class SetMachineLinkAction(IUnitOfWorkFactory data, IClock clock) 
     }
 }
 
-/// <summary>What "Test connection" found. The T-52 reads give no clock, so the machine's own time is not shown (see the ticket notes).</summary>
-public sealed record MachineTest(bool Succeeded, string Message, DateTime PcTime);
+/// <summary>What "Test connection" found: the answer of the machine, the PC time, and the machine's own time when it gave it (TASK-082).</summary>
+public sealed record MachineTest(bool Succeeded, string Message, DateTime PcTime, DateTime? MachineTime = null)
+{
+    /// <summary>Seconds the machine is ahead of the PC (negative: behind), or null if its time was not read.</summary>
+    public int? SecondsOff => MachineTime is { } machine ? (int)Math.Round((machine - PcTime).TotalSeconds) : null;
+
+    /// <summary>The machine is more than 2 minutes wrong. The page says so; it never fixes it by itself (DEC-129).</summary>
+    public bool ClockIsWrong => SecondsOff is { } off && Math.Abs(off) > MachineLinkRules.ClockWarnSeconds;
+
+    /// <summary>The time of this PC, the time of the machine and the difference, in plain words.</summary>
+    public string ClockWords
+    {
+        get
+        {
+            var pc = $"The time of this PC is {PcTime:HH:mm:ss}.";
+
+            if (SecondsOff is not { } off || MachineTime is not { } machine)
+            {
+                return $"{pc} The time of the machine could not be read.";
+            }
+
+            var away = Math.Abs(off);
+            var minutes = away / 60 == 1 ? "1 minute" : $"{away / 60} minutes";
+            var size = away < 60 ? $"{away} seconds" : away % 60 == 0 ? minutes : $"{minutes} {away % 60} seconds";
+            var how = away <= MachineLinkRules.ClockOkSeconds ? "The machine is right." : $"The machine is {size} {(off > 0 ? "ahead of" : "behind")} this PC.";
+
+            return $"{pc} The machine shows {machine:HH:mm:ss}. {how}";
+        }
+    }
+}
 
 /// <summary>Opens the link to a machine and nothing more (UI-29 Test connection). It does not run while a read runs.</summary>
 public sealed class TestMachineAction(IUnitOfWorkFactory data, IMachineLink link, MachineReadGate gate, IClock clock) : IAction
@@ -198,13 +234,119 @@ public sealed class TestMachineAction(IUnitOfWorkFactory data, IMachineLink link
         try
         {
             var test = await link.TestAsync(row, cancellationToken);
-            return Result.Success(new MachineTest(test.Succeeded, test.Message, clock.UtcNow.ToLocalTime().DateTime));
+            return Result.Success(new MachineTest(test.Succeeded, test.Message, clock.UtcNow.ToLocalTime().DateTime, test.MachineTime));
         }
         finally
         {
             gate.Leave();
         }
     }
+}
+
+/// <summary>What Fix Clock did: the times it read back and the plain words for the person.</summary>
+public sealed record ClockFixed(DateTime MachineTime, DateTime PcTime, int SecondsOff, string Message);
+
+/// <summary>
+/// Sets the clock of a machine right (TASK-082, DEC-129). The Principal and the Admin only, never on a timer, never while a read runs (the
+/// one shared gate), and only after the person confirmed that the time of this PC is right: the app has no other time source. It refuses
+/// a PC time before the first date that is accepted. Success only if the machine is within 5 seconds of the PC when it is read back.
+/// Who pressed it, when, which machine and the result are written to the history, a refused attempt too, and never the address.
+/// </summary>
+public sealed class FixMachineClockAction(IUnitOfWorkFactory data, IMachineLink link, MachineReadGate gate, IClock clock) : IAction
+{
+    public const string Done = "The clock of the machine is right now.";
+
+    public static Permission Permission => SaveMachineLinkAction.Permission;
+
+    public async Task<Result<ClockFixed>> RunAsync(CurrentUser user, long machineId, bool pcTimeIsRight, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var allowed = AttendanceRules.Allowed<ClockFixed>(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            // A role without the right is logged. Without a licence key nothing is written at all (TEST-213).
+            if (RolePermissions.For(user.Role, Permission) == Grant.No)
+            {
+                await Log(user, machineId, "refused: not allowed", null, cancellationToken);
+            }
+
+            return allowed;
+        }
+
+        if (!pcTimeIsRight)
+        {
+            return AttendanceRules.Wrong<ClockFixed>(MachineLinkRules.ConfirmPc);
+        }
+
+        var loaded = await Task.Run(() => data.Run(unit => Result.Success((
+            Machine: unit.Attendance.Machines().FirstOrDefault(one => one.Id == machineId), First: unit.Settings.Get(Settings.FirstValidDate)))), cancellationToken);
+
+        if (!loaded.IsSuccess)
+        {
+            return Result.Failure<ClockFixed>(loaded.Error!);
+        }
+
+        if (loaded.Value.Machine is not { } row)
+        {
+            return AttendanceRules.Rule<ClockFixed>(AttendanceRules.NotFound);
+        }
+
+        if (row.AdapterCode != GetFromMachineAction.LanCodeText)
+        {
+            return AttendanceRules.Rule<ClockFixed>(GetFromMachineAction.NotLan);
+        }
+
+        if (row.Details.IpAddress is null)
+        {
+            return AttendanceRules.Rule<ClockFixed>(GetFromMachineAction.NoAddress);
+        }
+
+        if (DateOnly.FromDateTime(PcNow()) < loaded.Value.First)
+        {
+            return AttendanceRules.Rule<ClockFixed>(MachineLinkRules.PcBeforeFirstValid);
+        }
+
+        if (!gate.TryEnter())
+        {
+            return AttendanceRules.Rule<ClockFixed>(MachineLinkRules.Busy);
+        }
+
+        try
+        {
+            var fix = await link.FixClockAsync(row, PcNow, cancellationToken);
+
+            if (!fix.Succeeded || fix.MachineTime is not { } machineTime || fix.PcTime is not { } pcTime)
+            {
+                await Log(user, machineId, "failed", null, cancellationToken);
+                return AttendanceRules.Rule<ClockFixed>(fix.Message.Length > 0 ? fix.Message : "The clock of the machine could not be set.");
+            }
+
+            var off = (int)Math.Round((machineTime - pcTime).TotalSeconds);
+            var good = Math.Abs(off) <= MachineLinkRules.ClockOkSeconds;
+            await Log(user, machineId, good ? "done" : "failed", off, cancellationToken);
+
+            return good
+                ? Result.Success(new ClockFixed(machineTime, pcTime, off, Done))
+                : AttendanceRules.Rule<ClockFixed>($"The clock was set, but the machine is still {Math.Abs(off)} seconds {(off > 0 ? "ahead of" : "behind")} this PC. Try again.");
+        }
+        finally
+        {
+            gate.Leave();
+        }
+    }
+
+    private DateTime PcNow() => clock.UtcNow.ToLocalTime().DateTime;
+
+    private async Task Log(CurrentUser user, long machineId, string result, int? seconds, CancellationToken cancellationToken) =>
+        await Task.Run(() => data.Run(unit =>
+        {
+            var name = unit.Attendance.Machines().FirstOrDefault(one => one.Id == machineId)?.Name ?? string.Empty;
+            unit.History.Add(user, new HistoryEntry(
+                "FIX_CLOCK", "attendance_machine", machineId, NewValues: new { name, result, seconds }));
+            unit.Commit();
+            return Result.Success(true);
+        }), cancellationToken);
 }
 
 /// <summary>The machines the banner on UI-27 and the Principal's Home speaks of: on a timer and silent for 3 reads in a row.</summary>
