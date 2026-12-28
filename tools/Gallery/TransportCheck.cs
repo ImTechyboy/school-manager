@@ -1,0 +1,222 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using SchoolManager.Application.Common;
+using SchoolManager.Application.Security;
+using SchoolManager.Application.Transport;
+using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI36_Transport;
+using SchoolManager.Desktop.Shell;
+using SchoolManager.Desktop.Theme;
+using SchoolManager.Domain.Amounts;
+
+namespace SchoolManager.Gallery;
+
+/// <summary>The checks of TASK-071: UI-36 Transport, its two tabs, who may change, and the refusal for a stop that students use.</summary>
+internal static class TransportCheck
+{
+    public static IEnumerable<string> Run(ThemeService themes, string folder)
+    {
+        var problems = new List<string>();
+
+        foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+        {
+            problems.AddRange(Look(themes, theme, folder));
+        }
+
+        problems.AddRange(Changes(themes));
+        problems.AddRange(ViewOnly(themes));
+        themes.Apply(AppTheme.Light);
+        return problems;
+    }
+
+    private static IEnumerable<string> Look(ThemeService themes, AppTheme theme, string folder)
+    {
+        var name = $"transport-{theme}";
+        var (window, page, _) = Open(themes, new Store(), Role.Principal, theme == AppTheme.Dark);
+        var tabs = Named<SegmentedChoice>(page, "TransportTabs");
+        var words = SettingsCheck.Words(page);
+
+        if (!tabs.Items.Cast<object>().SequenceEqual(["Routes and stops", "Vehicles"]))
+        {
+            yield return $"{name}: the tabs are not Routes and stops and Vehicles";
+        }
+
+        if (!words.Any(one => one.StartsWith("North  ·  RJ14 PA 1234 (Big bus)", StringComparison.Ordinal)))
+        {
+            yield return $"{name}: the route is not listed with its vehicle";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"{name}: {problem}";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}.png"));
+        tabs.SelectedItem = "Vehicles";
+        Settle(window);
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.Contains("RJ14 PA 1234", StringComparison.Ordinal)));
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"{name} (Vehicles): {problem}";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-vehicles.png"));
+        window.Close();
+    }
+
+    // A route and a stop are added with one press each, and a stop that students use is refused with their number.
+    private static IEnumerable<string> Changes(ThemeService themes)
+    {
+        var store = new Store();
+        var (window, page, _) = Open(themes, store, Role.Principal, false);
+
+        Named<TextBox>(page, "RouteName").Text = "East";
+        ShellCheck.Click(Named<Button>(page, "AddRoute"));
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("East  ·  no vehicle yet", StringComparison.Ordinal)));
+        Settle(window);
+
+        if (store.Routes().Value.Count(one => one.Name == "East") != 1 || Named<TextBox>(page, "RouteName").Text.Length != 0)
+        {
+            yield return "Transport: a route was not added once, or its box was not emptied";
+        }
+
+        // The first route has a stop with students: show it, and try to switch it off.
+        var show = GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Show stops"));
+        ShellCheck.Click(show);
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("Stops of ", StringComparison.Ordinal)));
+        Settle(window);
+        var stops = Named<StackPanel>(page, "Stops");
+        var toggle = GalleryCheck.Elements(stops).OfType<Button>().First(one => Equals(one.Content, "Make inactive"));
+        ShellCheck.Click(toggle);
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.Contains("2 students use this stop", StringComparison.Ordinal)));
+
+        if (!store.Stops(1).Value[0].Active)
+        {
+            yield return "Transport: a stop that students use was switched off";
+        }
+
+        // A new stop with a fee of whole rupees.
+        Named<TextBox>(page, "StopName").Text = "Mansarovar";
+        Named<TextBox>(page, "StopOrder").Text = "2";
+        Named<TextBox>(page, "StopPickup").Text = "7:40";
+        Named<MoneyBox>(page, "StopFee").Text = "1,200";
+        ShellCheck.Click(Named<Button>(page, "AddStop"));
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.Contains("Mansarovar", StringComparison.Ordinal)));
+        Settle(window);
+
+        if (store.Stops(1).Value.FirstOrDefault(one => one.Name == "Mansarovar") is not { Fee.Paise: 120000, Pickup: "07:40" })
+        {
+            yield return "Transport: the new stop was not saved with its fee and time";
+        }
+
+        // Half a rupee is refused and nothing is added.
+        Named<TextBox>(page, "StopName").Text = "Half";
+        Named<MoneyBox>(page, "StopFee").Text = "10.50";
+        ShellCheck.Click(Named<Button>(page, "AddStop"));
+        Settle(window);
+
+        if (store.Stops(1).Value.Any(one => one.Name == "Half"))
+        {
+            yield return "Transport: a fee with paise was saved";
+        }
+
+        window.Close();
+    }
+
+    // The accountant and the receptionist see the lists and no boxes or buttons to change them.
+    private static IEnumerable<string> ViewOnly(ThemeService themes)
+    {
+        foreach (var role in new[] { Role.Accountant, Role.Receptionist })
+        {
+            var (window, page, _) = Open(themes, new Store(), role, false);
+
+            if (GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name is "AddRoute" or "AddStop" or "AddVehicle" || Equals(one.Content, "Make inactive")))
+            {
+                yield return $"{role}: the transport page offers to change something";
+            }
+
+            if (!SettingsCheck.Words(page).Any(one => one.StartsWith("North", StringComparison.Ordinal)))
+            {
+                yield return $"{role}: the routes are not shown";
+            }
+
+            window.Close();
+        }
+    }
+
+    private static (Window Window, TransportPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark)
+    {
+        var page = new TransportPage(store, new CurrentUser(1, "Test user", role));
+        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? page : null);
+        SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("North", StringComparison.Ordinal)));
+        Settle(window);
+        return (window, page, store);
+    }
+
+    private static T Named<T>(FrameworkElement root, string name)
+        where T : FrameworkElement => GalleryCheck.Elements(root).OfType<T>().First(part => part.Name == name);
+
+    private static void Settle(Window window)
+    {
+        ShellCheck.Pump();
+        window.UpdateLayout();
+        ShellCheck.Pump();
+    }
+
+    /// <summary>One vehicle, one route with a stop that 2 students use.</summary>
+    private sealed class Store : ITransportStore
+    {
+        private readonly List<Vehicle> _vehicles = [new(1, "RJ14 PA 1234", "Big bus", 40, "Ramesh", "9876500001", true, 1, 1)];
+        private readonly List<BusRoute> _routes = [new(1, "North", 1, "RJ14 PA 1234 (Big bus)", true, 1, 2, 1)];
+        private readonly List<BusStop> _stops = [new(1, 1, "Gandhi Nagar", 1, "07:15", "14:30", Money.FromRupees(800), true, 2, 1)];
+
+        public Result<IReadOnlyList<Vehicle>> Vehicles() => Result.Success<IReadOnlyList<Vehicle>>([.. _vehicles]);
+
+        public Result<IReadOnlyList<VehicleChoice>> VehicleChoices(long? alsoId) =>
+            Result.Success<IReadOnlyList<VehicleChoice>>([new(1, "RJ14 PA 1234 (Big bus)", true)]);
+
+        public Result<IReadOnlyList<BusRoute>> Routes() => Result.Success<IReadOnlyList<BusRoute>>([.. _routes]);
+
+        public Result<IReadOnlyList<BusStop>> Stops(long routeId) =>
+            Result.Success<IReadOnlyList<BusStop>>([.. _stops.Where(one => one.RouteId == routeId).OrderBy(one => one.Order)]);
+
+        public Result AddVehicle(VehicleDetails details, CurrentUser user) => Result.Success();
+
+        public Result ChangeVehicle(long id, long version, VehicleDetails details, CurrentUser user) => Result.Success();
+
+        public Result SetVehicleActive(long id, long version, bool active, CurrentUser user) => Result.Success();
+
+        public Result AddRoute(string name, long? vehicleId, CurrentUser user)
+        {
+            _routes.Add(new(_routes.Count + 1, name, null, null, true, 0, 0, 1));
+            return Result.Success();
+        }
+
+        public Result ChangeRoute(long id, long version, string name, long? vehicleId, CurrentUser user) => Result.Success();
+
+        public Result SetRouteActive(long id, long version, bool active, CurrentUser user) => Result.Success();
+
+        public Result AddStop(long routeId, StopDetails details, CurrentUser user)
+        {
+            _stops.Add(new(_stops.Count + 1, routeId, details.Name, details.Order, details.Pickup, details.Drop, details.Fee, true, 0, 1));
+            return Result.Success();
+        }
+
+        public Result ChangeStop(long id, long version, StopDetails details, CurrentUser user) => Result.Success();
+
+        public Result SetStopActive(long id, long version, bool active, CurrentUser user)
+        {
+            var stop = _stops.Single(one => one.Id == id);
+
+            if (!active && stop.Students > 0)
+            {
+                return Result.Failure(new AppError(AppErrorKind.Rule, TransportRules.StopHasStudents(stop.Students)));
+            }
+
+            _stops[_stops.IndexOf(stop)] = stop with { Active = active };
+            return Result.Success();
+        }
+    }
+}
