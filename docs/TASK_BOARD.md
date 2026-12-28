@@ -122,11 +122,11 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-061 | Exams, shares and grades | 2 | P0 | TASK-053 | Done (PR 114) |
 | TASK-062 | Enter marks | 2 | P0 | TASK-061 | Done (PR 131) |
 | TASK-063 | Work out results | 2 | P0 | TASK-062 | Done (PR 132) |
-| TASK-064 | Results and moving up | 2 | P0 | TASK-063 | In progress (Coder B, draft PR 135) |
-| TASK-065 | Report cards | 2 | P0 | TASK-064 | To do |
+| TASK-064 | Results and moving up | 2 | P0 | TASK-063 | Done (PR 135) |
+| TASK-065 | Report cards | 2 | P0 | TASK-064 | In progress (Coder B, PR 152) |
 | TASK-066 | Start a new school year | 2 | P0 | TASK-064 | To do |
 | TASK-067 | Certificates | 2 | P1 | TASK-054 | Done (PR 125, PR 126) |
-| TASK-068 | Student ID cards | 2 | P2 | TASK-067 | In QA (Coder C, PR 136) |
+| TASK-068 | Student ID cards | 2 | P2 | TASK-067 | Done (PR 136) |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
 | TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | Done (PR 117) |
