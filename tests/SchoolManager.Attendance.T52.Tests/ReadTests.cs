@@ -237,6 +237,7 @@ public sealed class ReadTests
         var result = await Reader(machine, new T52Options { Idle = TimeSpan.FromSeconds(3) }).ReadRecordsAsync(TestContext.Current.CancellationToken);
 
         NothingSaved(result);
+        await WaitForAsync(() => machine.Fallbacks == 1);
         Assert.Equal(1, machine.Fallbacks);
     }
 
@@ -249,6 +250,7 @@ public sealed class ReadTests
 
         Assert.True(result.Succeeded);
         Assert.Equal(3, result.Records.Count);
+        await WaitForAsync(() => machine.Fallbacks == 1);
         Assert.Equal(1, machine.Fallbacks);
     }
 
@@ -387,6 +389,7 @@ public sealed class ReadTests
 
         Assert.True(result.Succeeded, result.Message);
         Assert.Equal(3, result.Records.Count);
+        await WaitForAsync(() => machine.Fallbacks == 1);
         Assert.Equal(1, machine.Fallbacks);
     }
 
@@ -406,6 +409,7 @@ public sealed class ReadTests
 
         Assert.True(result.Succeeded, result.Message);
         Assert.Equal(3, result.Records.Count);
+        await WaitForAsync(() => machine.Fallbacks == 1);
         Assert.Equal(1, machine.Fallbacks);
     }
 
@@ -417,5 +421,14 @@ public sealed class ReadTests
         Assert.True((await Reader(machine).TestConnectionAsync(TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.Equal([T52Requests.OpenFirst(), T52Requests.OpenSecond()], machine.Requests.ToArray());
+    }
+
+    /// <summary>BUG-490: the pretend machine writes down the request after it answers, so wait a few seconds for it.</summary>
+    private static async Task WaitForAsync(Func<bool> done)
+    {
+        for (var tries = 0; tries < 100 && !done(); tries++)
+        {
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
     }
 }

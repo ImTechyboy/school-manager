@@ -138,11 +138,12 @@ public sealed class GetFromMachineAction(IUnitOfWorkFactory data, IMachineLink l
         var smaller = false;
         PunchesAdded done = new(0, 0, 0);
         var days = 0;
+        List<FilePunch> fresh = [];
 
         if (all.Count > 0)
         {
             var stored = unit.Attendance.StoredPunches(machine.Id, all.Min(punch => punch.At), all.Max(punch => punch.At));
-            var fresh = all.Where(punch => !stored.Contains((punch.MachineUserId, punch.At))).ToList();
+            fresh = all.Where(punch => !stored.Contains((punch.MachineUserId, punch.At))).ToList();
 
             // A read that adds nothing makes no batch.
             done = fresh.Count == 0
@@ -154,27 +155,27 @@ public sealed class GetFromMachineAction(IUnitOfWorkFactory data, IMachineLink l
         var matched = unit.Attendance.MachineUsers().Where(one => one.MachineId == machine.Id).ToDictionary(one => one.MachineUserId, StringComparer.Ordinal);
         var today = clock.Today;
 
-        // Everyone is worked out for the last 2 days, and for the days of the new punches for the people who have them.
+        // BUG-492 and BUG-494: everyone is worked out for the last 2 days, and for everyone from the first to the last day of the
+        // punches added now (not bad dates), so that staff who did not punch are Absent like after a file import.
+        var firstValid = unit.Settings.Get(Settings.FirstValidDate);
+        var now = clock.UtcNow.ToLocalTime().DateTime;
         days += WorkOutDaysAction.Refresh(unit, user, clock, today.AddDays(-2), today).Saved;
 
-        if (done.Added > 0 && matched.Count > 0)
+        if (done.Added > 0)
         {
-            var newOnes = all.Where(punch => matched.ContainsKey(punch.MachineUserId)).ToList();
+            var good = fresh.Where(punch => !BadDates.IsBad(punch.At, firstValid, now)).ToList();
 
-            if (newOnes.Count > 0)
+            if (good.Count > 0)
             {
-                var people = newOnes.Select(punch => matched[punch.MachineUserId].StaffId).ToHashSet();
                 days += WorkOutDaysAction.Refresh(
-                    unit, user, clock, DateOnly.FromDateTime(newOnes.Min(punch => punch.At)), DateOnly.FromDateTime(newOnes.Max(punch => punch.At)), people).Saved;
+                    unit, user, clock, DateOnly.FromDateTime(good.Min(punch => punch.At)), DateOnly.FromDateTime(good.Max(punch => punch.At))).Saved;
             }
         }
 
-        var firstValid = unit.Settings.Get(Settings.FirstValidDate);
-        var now = clock.UtcNow.ToLocalTime().DateTime;
         var bad = all.Count(punch => BadDates.IsBad(punch.At, firstValid, now));
         var before = unit.Attendance.Machines().First(one => one.Id == machine.Id);
-        smaller = LastCount(unit, machine.Id) is { } last && all.Count < last;
-        unit.Attendance.NoteMachineRead(machine.Id, true, null, all.Count, clock.UtcNow);
+        smaller = LastCount(unit, machine.Id) is { } last && held.Count < last;
+        unit.Attendance.NoteMachineRead(machine.Id, true, null, held.Count, clock.UtcNow);
 
         if (done.Added > 0)
         {

@@ -18,6 +18,7 @@ public sealed class GetFromMachineTests : IDisposable
     private readonly MachineReadGate _gate = new();
     private readonly long _staff;
     private readonly long _machine;
+    private readonly long _shift;
 
     public GetFromMachineTests()
     {
@@ -25,6 +26,7 @@ public sealed class GetFromMachineTests : IDisposable
             Who("principal"), new StaffDetails("Sunita Verma", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1))).GetAwaiter().GetResult().Value;
         var shift = new SaveShiftAction(_school.Data, _school.Clock).RunAsync(
             Who("principal"), null, new ShiftDetails("Early", new TimeOnly(8, 0), new TimeOnly(14, 0), 20, 240, 2, [7])).GetAwaiter().GetResult().Value;
+        _shift = shift;
         Assert.True(new AssignShiftAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff, shift, Monday).GetAwaiter().GetResult().IsSuccess);
         _machine = new SaveMachineAction(_school.Data, _school.Clock).RunAsync(Who("admin"), null, new MachineDetails("Gate", "127.0.0.1", 5005)).GetAwaiter().GetResult().Value;
         _school.Execute($"UPDATE attendance_machine SET adapter_code = 'REALTIME_T52_LAN' WHERE id = {_machine};");
@@ -164,6 +166,22 @@ public sealed class GetFromMachineTests : IDisposable
         var fromFile = other.Data.Run(unit => Result.Success(unit.Attendance.StaffDays(Today.AddDays(-1), Today.AddDays(-1)))).Value.Single();
         var fromLan = Day(Today.AddDays(-1))!;
         Assert.Equal((fromFile.Status, fromFile.FirstIn, fromFile.LastOut, fromFile.WorkedMinutes), (fromLan.Status, fromLan.FirstIn, fromLan.LastOut, fromLan.WorkedMinutes));
+    }
+
+    [Fact]
+    public async Task After_a_gap_staff_who_did_not_punch_are_absent_on_the_days_of_the_new_punches()
+    {
+        var second = (await new AddStaffAction(_school.Data, _school.Clock).RunAsync(
+            Who("principal"), new StaffDetails("Meena Rao", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1)))).Value;
+        await new AssignShiftAction(_school.Data, _school.Clock).RunAsync(Who("principal"), second, _shift, Monday);
+        _link.Punches = [new(At(Today.AddDays(-6), "08:05:00"), "5", "01000090"), new(At(Today.AddDays(-5), "08:05:00"), "5", "01000090")];
+
+        await Read();
+
+        var rows = _school.Data.Run(unit => Result.Success(unit.Attendance.StaffDays(Today.AddDays(-6), Today.AddDays(-5)))).Value
+            .Where(row => row.StaffId == second).ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.Equal(DayStatus.Absent, row.Status));
     }
 
     private static CurrentUser OtherWho(LoginSchool school)
