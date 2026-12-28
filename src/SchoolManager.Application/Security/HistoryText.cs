@@ -267,6 +267,8 @@ public static class HistoryText
         [Settings.ExamPassPercent.Key] = ("Pass percentage", Percent),
         [Settings.StaffLeaveBy.Key] = ("Who records staff leave",
             Choice(("PRINCIPAL", "Principal only"), ("PRINCIPAL_ADMIN", "Principal and Admin"), ("ALL_OFFICE", "Principal, Admin, Accountant and Receptionist"))),
+        [Settings.HomeStaffTodayOrder.Key] = ("Order of the staff on Home",
+            Choice(("PROBLEMS_FIRST", "Problems first"), ("BY_NAME", "By name"), ("BY_IN_TIME", "By IN time"))),
         [Settings.ReceiptHindi.Key] = ("Hindi names on receipts", OnOff),
         [Settings.FirstPunchCutoffMinutes.Key] = ("Minutes after the shift start when a first punch needs the Principal",
             text => text.Length == 0 ? "Off" : text),
