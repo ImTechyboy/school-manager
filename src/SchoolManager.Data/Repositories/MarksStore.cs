@@ -17,6 +17,10 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
     public const string PrincipalOnly = "Only the principal can change this mark.";
     public const string BadGrade = "Choose one of the grades of the school.";
 
+    // Finalised is decided for the section, not for the class: results are finalised one section at a time (BUG-387).
+    private const string SectionLocked =
+        "EXISTS (SELECT 1 FROM final_result f JOIN enrolment n ON n.id = f.enrolment_id WHERE n.class_section_id = o.id AND f.finalised_at IS NOT NULL)";
+
     private const string ClassName = "l.name || ifnull(' ' || t.name, '') || ' ' || o.name";
 
     private readonly UnitOfWorkFactory _work = new(connections, clock);
@@ -33,7 +37,7 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
         var sections = Query<(long ExamId, string Exam, long ExamClass, long SectionId, string Name, long Locked, long ClassLevel, long? Stream)>(
             unit,
             $"""
-            SELECT e.id, e.name, k.id, o.id, {ClassName}, k.is_locked, o.class_level_id, o.stream_id
+            SELECT e.id, e.name, k.id, o.id, {ClassName}, {SectionLocked}, o.class_level_id, o.stream_id
             FROM exam e JOIN academic_year w ON w.id = e.academic_year_id AND w.is_current = 1
             JOIN exam_class k ON k.exam_id = e.id
             JOIN class_section o ON o.academic_year_id = w.id AND o.class_level_id = k.class_level_id AND ifnull(o.stream_id, 0) = ifnull(k.stream_id, 0)
@@ -558,7 +562,7 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
         Query<(string Exam, string Section, string Subject, long Max, long Locked, long ClassSubject)>(
                 unit,
                 $"""
-                SELECT e.name, {ClassName}, b.name, s.max_marks_x100, k.is_locked, s.class_subject_id
+                SELECT e.name, {ClassName}, b.name, s.max_marks_x100, {SectionLocked}, s.class_subject_id
                 FROM exam_subject s JOIN exam_class k ON k.id = s.exam_class_id JOIN exam e ON e.id = k.exam_id
                 JOIN academic_year w ON w.id = e.academic_year_id AND w.is_current = 1
                 JOIN class_section o ON o.id = @sectionId AND o.academic_year_id = w.id AND o.class_level_id = k.class_level_id AND ifnull(o.stream_id, 0) = ifnull(k.stream_id, 0)
@@ -574,7 +578,7 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
         Query<(string Exam, string Section, string Subject, long Locked)>(
                 unit,
                 $"""
-                SELECT e.name, {ClassName}, b.name, k.is_locked
+                SELECT e.name, {ClassName}, b.name, {SectionLocked}
                 FROM exam e JOIN academic_year w ON w.id = e.academic_year_id AND w.is_current = 1
                 JOIN class_section o ON o.id = @sectionId AND o.academic_year_id = w.id
                 JOIN exam_class k ON k.exam_id = e.id AND k.class_level_id = o.class_level_id AND ifnull(k.stream_id, 0) = ifnull(o.stream_id, 0)
@@ -591,7 +595,7 @@ public sealed class MarksStore(DbConnectionFactory connections, IClock clock) : 
         Query<(string Exam, string Section, long Locked)>(
                 unit,
                 $"""
-                SELECT e.name, {ClassName}, k.is_locked
+                SELECT e.name, {ClassName}, {SectionLocked}
                 FROM exam e JOIN academic_year w ON w.id = e.academic_year_id AND w.is_current = 1
                 JOIN class_section o ON o.id = @sectionId AND o.academic_year_id = w.id
                 JOIN exam_class k ON k.exam_id = e.id AND k.class_level_id = o.class_level_id AND ifnull(k.stream_id, 0) = ifnull(o.stream_id, 0)

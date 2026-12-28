@@ -23,6 +23,7 @@ public enum HomeAsk
     ImportStudents,
     OpenStudents,
     MarkAttendance,
+    EnterMarks,
     StaffAttendance,
     Search,
     CountCash,
@@ -63,7 +64,7 @@ public abstract class HomeView : UserControl
     /// <summary>The day of the last <see cref="HomeAsk.CashDay"/>.</summary>
     public DateOnly AskedDay { get; private set; }
 
-    /// <summary>The section of the last <see cref="HomeAsk.MarkAttendance"/> or <see cref="HomeAsk.OpenStudents"/>, if a class card asked.</summary>
+    /// <summary>The section of the last <see cref="HomeAsk.MarkAttendance"/>, <see cref="HomeAsk.EnterMarks"/> or <see cref="HomeAsk.OpenStudents"/>, if a class card asked.</summary>
     public long? AskedSection { get; private set; }
 
     protected StackPanel Page { get; } = new();

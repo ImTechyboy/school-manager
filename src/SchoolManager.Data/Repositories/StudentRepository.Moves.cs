@@ -32,6 +32,21 @@ public sealed partial class StudentRepository : IStudentMoves
                 return ChangeSectionAction.SameSection;
             }
 
+            // A finalised result belongs to its section: moving the student would make the new section look finalised (BUG-397).
+            if (Query<long>(unit, "SELECT count(*) FROM final_result WHERE enrolment_id = @Id AND finalised_at IS NOT NULL;", new { enrolment.Id }).Single() > 0)
+            {
+                return ChangeSectionAction.ResultsFinalised;
+            }
+
+            // A student must not join a section whose results are finalised: that one would have no result (BUG-419).
+            if (Query<long>(
+                unit,
+                "SELECT count(*) FROM final_result f JOIN enrolment e ON e.id = f.enrolment_id WHERE e.class_section_id = @SectionId AND f.finalised_at IS NOT NULL;",
+                new { change.SectionId }).Single() > 0)
+            {
+                return ChangeSectionAction.NewSectionFinalised;
+            }
+
             var section = Query<(long ClassId, long? StreamId)>(
                     unit,
                     """
