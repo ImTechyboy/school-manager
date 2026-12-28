@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-121
+**Last updated:** 28 December 2026, with DEC-125
 
 ## Confirmed answers: Batch 1
 
@@ -1289,6 +1289,46 @@ Requested by the Product Owner on 27 December 2026: "Keep 1 and 3 as a choice. E
 - **Print area:** the school sets the space its header and footer need (defaults 40 mm and 25 mm). Nothing is printed in that space. If the details do not fit, the app refuses to issue and says why (TASK-081 step 4).
 - **Separate ticket:** TASK-081, Stage 3, P2, holds up no gate. TASK-067 is not delayed. It is built after TASK-067 is merged.
 - **Counts:** 81 tickets. There are still 256 tests, because the examples go into TEST-168 and TEST-169.
+
+### DEC-122: Who may enter marks (TASK-062, Coder B's question)
+
+Planner ruling of 27 December, from the specification: UI-31 says "T for own subjects" and TASK-062 says "A teacher can enter marks only for their own subjects and sections".
+- "Own" means a `section_teacher` row for that exact section and subject. Being the class teacher of a section (`class_section.class_teacher_id`) alone does not allow marks. That teacher can type remarks and activity grades for the section's students. Any teacher listed in `section_teacher` for a section, with or without a subject, can also type remarks and activity grades for that section (UI-33, "T for own classes").
+- The Principal and Admin can enter marks for every subject. The Principal can list a class teacher for a subject in the section setup, to give them that subject.
+- The check is in the action, not only on the screen. TEST-155 gets the example "a class teacher with no listed subject is refused marks and allowed remarks" (no new test IDs).
+- If the Product Owner prefers that class teachers enter marks for every subject of their class, it is a small change later.
+
+### DEC-123: TEST-214 on the Windows 11 PC, and the damaged zip
+
+Reported by the Product Owner on 27 December 2026 (late evening India time).
+- **TEST-214 with the licence maker window:** a key made in the window for the Product Owner's own school name was entered in Settings, Licence and gave "✓ The licence key for (the school's name) is entered and works." The name warning was then shown on Settings, School after adding an `s` ("Change the school's name?", with **Change name** and **Keep the old name**). He pressed **Keep the old name**, and Settings, Licence still said the key is entered and works. **TEST-214 passed on the Windows 11 PC.** The same key should also work on the Windows 10 PC, because it is made from only the school's name and the private key. This was explained to the Product Owner, not tried on that PC.
+- **The first licence maker zip was damaged on the way to the PC** (it had the right size and a different SHA-256, so GitHub's copy was fine). A later download worked. To avoid a repeat, the steps now say to compare the size and `Get-FileHash` with the numbers the Planner gives, and to extract to `C:\LicenceMaker`.
+- The keys and codes visible in the Product Owner's photos are not copied into any document.
+
+### DEC-124: The T-52 is read directly, inside the app (changes DEC-06; TASK-060, TASK-077, TASK-078)
+
+Requested by the Product Owner on 27 December 2026, after tests on his own machine (read-only reads over the network; a plain TCP link with no file or DLL of the maker). Facts are in the Planner's plan in the project folder; they are not copied here.
+- **DEC-06 is changed by this decision:** the built-in preset and the maker's SDK are not used any more; the direct read is built into the app.
+- **No separate helper for the T-52.** The reader is built into the app with time limits and size limits. The Product Owner agreed on the condition that other machines can be added later: one interface, `IAttendanceMachineAdapter`, is used for all machines, and the helper program is kept for a later machine that needs a maker's file (ARCHITECTURE section 10).
+- **Start now.** The T-52 tickets may start in parallel with Stage 2 (like DEC-110).
+- **Tickets:** TASK-077 (reader and pretend machine), TASK-078 (storage, job, screens), TASK-082 (Fix Clock), TASK-083 (Reset Admin, waits), TASK-084 (large-log test and trial, before the release), TASK-085 (Staff today view), TASK-086 (late first punch). **TASK-060 is closed:** there is no sample file, and column matching (TASK-059) is the file route. 86 tickets, one closed. There are still 256 tests (examples go into existing tests).
+- **Protocol notes for reading are public** in `docs/T52_READ_PROTOCOL.md` (no address, no data of persons, no Reset Admin), so QA and the coder use the same text. The clock layout is added there before TASK-082 starts.
+- **Reading never changes the machine.** The only changes the software may ever make are Fix Clock and Reset Admin, each started by an authorised person, never on a timer and never during a read. No request that deletes punches, users or fingerprints exists.
+- **Not ready for staff** until a large log has been read on the real machine (TASK-084). Until then the schedule is off by default and the Machines tab says so.
+- **Bad dates and repeats are stored,** not dropped. A bad date is not marked in the table (raw punches never change): it is decided each time a day is worked out, against the PC time of that moment, left out of the day and listed for review. No new attendance rule otherwise (RULE-33).
+- **Staff today view and late first punch (agreed by the Product Owner):** the Home card shows Present, Late, On leave, Not arrived yet and Absent from the punches. A first punch after a cut-off set by the Principal (minutes after the shift start) is saved with its real time, the day is Absent and needs approval, and the Principal chooses Late, Half day or Keep absent with a reason. Nobody punches again. An undecided day cannot be finalised and blocks the salary run. The Home order of staff is a Principal setting (problems first by default).
+- **The repository:** the Product Owner keeps it public until version 1 is finished (he cannot pay for a private one now) and then makes it private. Until then the Reset Admin commands, the machine's address and any network detail stay out of the repository, and TASK-083 waits until the repository is private. "Make the repository private" is a step after the release of version 1 (TASK-079). Before that the Planner reduces the CI minutes, because a private repository has a free limit and the Windows job is long.
+
+### DEC-125: ID card houses, styles and printer PDFs; marks questions (TASK-087, TASK-088, TASK-089, TASK-064, TASK-068)
+
+Requested by the Product Owner on 27 and 28 December 2026. The design details and pictures are in `docs/approved/task-088/` (`design-spec.md` and the pictures); the tickets carry what the coders need.
+- **A House field on the student.** A school defines its houses once (name and one of six colours); each student may have one. Cards print in the house colour and always carry the house name in words, so they work in black and white. A school without houses uses one school colour (the default).
+- **Three upright card styles ship** (Band header, Round photo, Side stripe), and the school picks one style and one colour (10 school colours) in settings (TASK-088).
+- **ID card address:** a separate short address of at most 28 characters on one line, required at admission (an old or imported student with no full address is saved with it empty and the "check" flag), copied from the full address until edited by hand, and never changing the full address. Old students get a cut copy and a "check" flag; the school fixes them before printing. The Product Owner accepted 28 characters because a longer address makes the photo smaller. No back side.
+- **Printer PDFs** (TASK-089): a school that uses an outside printer exports finished cards class by class, as A4 sheets of 9 (default) or one card per page with bleed. The Excel list and photo folder were offered but not asked for, so they are not built.
+- **A line that does not fit** shrinks down to 6 pt; if it still does not fit, the student is listed under "Check these before printing" and the line is never cut silently. Cards are placed with a 4 mm gap (170 x 264.8 mm on A4), so a colour that runs 2 mm past the cut line never touches the next card. Only the 10 school colours are offered, not a school's own colour.
+- **TASK-068 keeps its own scope.** The first-card preview on UI-35 that QA asked for (BUG-448) moves to TASK-088.
+- **QA's two questions on PR 131:** the **Enter marks** button on the teacher's Home is added by TASK-064 (until then teachers use Exams). DEC-122 stays as it is: any teacher of the section (with or without a subject) may write the remark, there is one remark for each student and exam, and the history shows who changed it. No change to the program.
 
 ## Fee rules requested in the Batch 2 review
 

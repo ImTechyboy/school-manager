@@ -3,6 +3,7 @@ using SchoolManager.Application.Certificates;
 using SchoolManager.Application.IdCards;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
@@ -30,6 +31,9 @@ public sealed record StudentParts(
 {
     /// <summary>For Excel and Print of the list.</summary>
     public ReportParts? Reports { get; init; }
+
+    /// <summary>For the Attendance tab of the profile (UI-11). Null if there is none.</summary>
+    public ReadStudentAttendanceAction? Attendance { get; init; }
 
     /// <summary>Certificates (UI-34, TASK-067). The tab is not shown without all three.</summary>
     public ICertificateStore? Certificates { get; init; }

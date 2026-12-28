@@ -81,7 +81,7 @@ public sealed class TableReport : IDocument
         {
             foreach (var column in _table.Columns)
             {
-                columns.RelativeColumn(column.Width);
+                columns.RelativeColumn((float)column.Width);
             }
         });
 
@@ -140,6 +140,12 @@ public sealed class TableReport : IDocument
 
     private static IContainer Side(IContainer cell, ReportColumn column)
     {
+        // A narrow column, such as a day of a register, has little room and is centred.
+        if (column.Tight)
+        {
+            return cell.PaddingVertical(2).PaddingHorizontal(0.5f).AlignCenter();
+        }
+
         var inside = cell.PaddingVertical(2).PaddingHorizontal(3);
         return column.IsNumber ? inside.AlignRight() : inside;
     }
