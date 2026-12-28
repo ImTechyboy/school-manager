@@ -375,6 +375,142 @@ public sealed class IdCardA4Tests
         Assert.InRange(png.Height, 345, 360);
     }
 
+    // TEST-170 (TASK-089): the files for an outside printer. Page type 1, A4 sheets of 9 with cut marks in the margin and no line round the cards.
+    [Fact]
+    public void A_class_of_eleven_is_saved_as_two_A4_sheets_with_cut_marks_outside_the_cards()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+
+        try
+        {
+            var path = Path.Combine(folder, "Class 8 A - ID cards.pdf");
+            var sheet = Sheet(11, logo: Picture, look: new IdCardLook(IdCardStyle.Band));
+
+            Assert.True(new IdCardPdfWriter().Save(sheet, IdCardPageType.Sheet, path).IsSuccess);
+
+            var pdf = File.ReadAllBytes(path);
+            Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+            Assert.Equal(2, PdfText.Pages(pdf).Count);
+            Assert.Equal((595, 842), PageSize(pdf));
+            Assert.Contains("1001", Words(pdf), StringComparison.Ordinal);
+
+            var page = Pictures(new IdCardPrinterSheets(sheet, false)).First();
+
+            // Ten dots to the millimetre. The left cut of the first card is 20 mm in, and its mark is 4 mm long, 3 mm above the cut (above the colour that runs past it).
+            Assert.True(Enumerable.Range(198, 5).Min(x => page.Shade(x, 111)) < 170, "the mark above the first card is drawn");
+
+            // The colour runs 2 mm past the cut at the foot of the first card, and nothing is drawn round the card itself.
+            Assert.True(page.Shade(180 + 290, 141 + 886) < 140, "the colour runs past the cut");
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // TEST-170 (TASK-089): every mark is outside the 3 x 3 cells (so outside the bleed too), 4 mm long, and each cut has one at both ends.
+    [Theory]
+    [InlineData(9, 24)]
+    [InlineData(4, 20)]
+    [InlineData(1, 8)]
+    public void The_cut_marks_are_four_millimetres_long_and_never_touch_a_card(int cards, int marks)
+    {
+        var svg = IdCardPrinterSheets.Marks(cards);
+        var lines = System.Text.RegularExpressions.Regex.Matches(svg, "<line x1=\"([-\\d.]+)\" y1=\"([-\\d.]+)\" x2=\"([-\\d.]+)\" y2=\"([-\\d.]+)\"")
+            .Select(one => one.Groups.Cast<System.Text.RegularExpressions.Group>().Skip(1).Select(group => float.Parse(group.Value, System.Globalization.CultureInfo.InvariantCulture)).ToArray())
+            .ToList();
+        var rows = (cards + 2) / 3;
+        var columns = Math.Min(cards, 3);
+        var (left, top) = (IdCardPrinterSheets.Left, IdCardPrinterSheets.Top);
+        var (right, bottom) = (left + columns * IdCardDesign.CellWidth, top + rows * IdCardDesign.CellHeight);
+
+        Assert.Equal(marks, lines.Count);
+        Assert.All(lines, line =>
+        {
+            Assert.Equal(4f, Math.Abs(line[2] - line[0]) + Math.Abs(line[3] - line[1]), 0.01);
+
+            foreach (var (x, y) in new[] { (line[0], line[1]), (line[2], line[3]) })
+            {
+                Assert.False(x > left - 0.01 && x < right + 0.01 && y > top - 0.01 && y < bottom + 0.01, $"the mark at {x}, {y} is on a card");
+            }
+        });
+    }
+
+    // TEST-170 (TASK-089): page type 2, one card on each page at the card size with 2 mm of bleed (58 x 89.6 mm), nothing drawn round the card.
+    [Fact]
+    public void A_class_of_eleven_is_saved_as_eleven_pages_of_one_card_with_bleed()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+
+        try
+        {
+            var path = Path.Combine(folder, "Class 8 A - ID cards (single cards).pdf");
+            var sheet = Sheet(11, logo: Picture, look: new IdCardLook(IdCardStyle.Stripe, 2));
+
+            Assert.True(new IdCardPdfWriter().Save(sheet, IdCardPageType.Card, path).IsSuccess);
+
+            var pdf = File.ReadAllBytes(path);
+            Assert.Equal(11, PdfText.Pages(pdf).Count);
+            Assert.Equal((164, 254), PageSize(pdf));
+
+            var page = Pictures(new IdCardBleedPages(sheet, false)).First();
+
+            // Ten dots to the millimetre: 580 x 896. The stripe down the left runs to the edge of the page, past the cut.
+            Assert.Equal((580, 896), (page.Width, page.Height));
+            Assert.True(page.Shade(5, 400) < 140, "the colour runs to the edge of the page");
+            Assert.Contains("1001", Words(pdf), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // TEST-170 (TASK-089): a folder that cannot be written to says so, and a class with no card still makes a file that opens.
+    [Fact]
+    public void A_folder_that_cannot_be_written_to_is_refused_and_an_empty_class_still_makes_a_file()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+
+        try
+        {
+            var refused = new IdCardPdfWriter().Save(Sheet(3), IdCardPageType.Sheet, Path.Combine(folder, "nothing here", "Class 1 - ID cards.pdf"));
+
+            Assert.False(refused.IsSuccess);
+            Assert.Equal("This folder was not found. Choose a folder that exists.", refused.Error!.Message);
+
+            // A path that is a folder cannot be written to, and the message says so (BUG-549).
+            var asked = new IdCardPdfWriter().Save(Sheet(3), IdCardPageType.Sheet, folder);
+            Assert.Equal("This folder cannot be written to. Choose another folder.", asked.Error!.Message);
+            Assert.False(new IdCardPdfWriter().Exists(Path.Combine(folder, "nothing.pdf")));
+
+            foreach (var type in new[] { IdCardPageType.Sheet, IdCardPageType.Card })
+            {
+                var path = Path.Combine(folder, $"{type}.pdf");
+
+                Assert.True(new IdCardPdfWriter().Save(Sheet(0), type, path).IsSuccess);
+                Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path), 0, 4));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // The size of the first page in points, rounded: A4 is 595 x 842 and 58 x 89.6 mm is 164 x 254.
+    private static (int Width, int Height) PageSize(byte[] pdf)
+    {
+        var box = System.Text.RegularExpressions.Regex.Match(
+            System.Text.Encoding.Latin1.GetString(pdf), @"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]");
+
+        Assert.True(box.Success, "the page has a size");
+
+        return (
+            (int)Math.Round(double.Parse(box.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)),
+            (int)Math.Round(double.Parse(box.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
     private static Png[] Pictures(IDocument document) =>
         document.GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = Dpi })
             .Select(Png.Read)
