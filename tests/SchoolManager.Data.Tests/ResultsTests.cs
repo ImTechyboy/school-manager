@@ -254,10 +254,16 @@ public sealed class ResultsTests : IDisposable
             VALUES (914, 'R914', 'Dina', 'dina', '2015-01-01', 'FEMALE', '2026-04-01', 'ACTIVE', {By});
             INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, roll_no, joined_on, created_at, created_by)
             VALUES (914, 914, 1, 53, 1, '2026-04-01', {By});
+            INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+            VALUES (915, 'R915', 'Eli', 'eli', '2015-01-01', 'MALE', '2026-04-01', 'ACTIVE', {By});
+            INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, roll_no, joined_on, created_at, created_by)
+            VALUES (915, 915, 1, 53, 2, '2026-04-01', {By});
             """);
         await EnterAll();
         await Enter(_half, "Maths", 914, new(MarkStatus.Scored, 3000), 53);
         await Enter(_final, "Maths", 914, new(MarkStatus.Scored, 3000), 53);
+        await Enter(_half, "Maths", 915, new(MarkStatus.Scored, 3000), 53);
+        await Enter(_final, "Maths", 915, new(MarkStatus.Scored, 3000), 53);
         var students = new StudentRepository(_pc.Database, _clock);
         var paper = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == _final)
             .Sections.Single(one => one.SectionId == Section).Papers.Single(one => one.Subject == "Maths").ExamSubjectId;
@@ -274,15 +280,26 @@ public sealed class ResultsTests : IDisposable
         Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paperS, 53, 914, 1, new MarkEntry(MarkStatus.Scored, 9000))).IsSuccess);
         var again = (await new ReadResultsAction(_store).RunAsync(Principal, 53)).Value;
         Assert.Contains("Dina has a new suggestion: Promote. Decide again.", again.NotReady);
-        Assert.Null(again.Lines.Single().Decision);
+        Assert.Null(again.Lines.Single(line => line.EnrolmentId == 914).Decision);
+
+        // Saving the decision of another student must not remove the question about Dina (BUG-417).
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, 53, 915, "REPEAT", null)).IsSuccess);
+        Assert.Contains("Dina has a new suggestion: Promote. Decide again.", (await new ReadResultsAction(_store).RunAsync(Principal, 53)).Value.NotReady);
         Assert.StartsWith("Dina has a new suggestion", (await new FinaliseResultsAction(_store).RunAsync(Principal, 53)).Error!.Message, StringComparison.Ordinal);
         Assert.True((await new WorkOutResultsAction(_store).RunAsync(Principal, 53)).IsSuccess);
         Assert.Null(_pc.Read<string?>("SELECT decision FROM final_result WHERE enrolment_id = 914;"));
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, 53, 914, "PROMOTE", null)).IsSuccess);
         Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, 53)).IsSuccess);
 
         // Section S is finalised, section R is not: marks of R can still be entered, and it can be worked out (BUG-387).
         Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paper, Section, 911, 1, new MarkEntry(MarkStatus.Scored, 7100))).IsSuccess);
         Assert.Equal(1, _pc.Read<long>("SELECT min(is_locked) FROM exam_class;"));
+
+        // Nobody can join a finalised section (BUG-419).
+        var chitra = students.Profile(913, new ProfileScope(null, false, false, false, false)).Value;
+        Assert.Equal(
+            ChangeSectionAction.NewSectionFinalised,
+            (await new ChangeSectionAction(students).RunAsync(Admin, new SectionChange(913, chitra.RowVersion, 53))).Error!.Message);
         Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 913, "REPEAT", null)).IsSuccess);
         Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).IsSuccess);
 

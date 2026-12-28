@@ -62,7 +62,8 @@ public sealed class WorkOutResultsAction(IResultsStore store) : IAction
 
     public static string Percent(int percentX100) => (percentX100 / 100m).ToString("0.00", CultureInfo.InvariantCulture);
 
-    public async Task<Result<int>> RunAsync(CurrentUser user, long sectionId)
+    /// <param name="onlyEnrolmentId">When given, only this student's result is saved; the others keep what was saved before.</param>
+    public async Task<Result<int>> RunAsync(CurrentUser user, long sectionId, long? onlyEnrolmentId = null)
     {
         var allowed = RolePermissions.Check(user, Permission);
 
@@ -93,6 +94,11 @@ public sealed class WorkOutResultsAction(IResultsStore store) : IAction
             }
 
             var worked = WorkOut(inputs);
+
+            if (onlyEnrolmentId is { } only)
+            {
+                worked = [.. worked.Where(result => result.EnrolmentId == only)];
+            }
 
             return store.SaveResults(sectionId, worked, user);
         });

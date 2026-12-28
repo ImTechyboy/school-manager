@@ -109,7 +109,7 @@ public sealed class DecideResultAction(IResultsStore store) : IAction
         }
 
         // The result must be saved before there is something to decide about.
-        var worked = await new WorkOutResultsAction(store).RunAsync(user, sectionId);
+        var worked = await new WorkOutResultsAction(store).RunAsync(user, sectionId, enrolmentId);
 
         if (!worked.IsSuccess)
         {
