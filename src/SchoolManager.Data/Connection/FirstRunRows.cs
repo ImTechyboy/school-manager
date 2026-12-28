@@ -40,6 +40,7 @@ internal static class FirstRunRows
         ("exam.pass_percent", "33"),
         ("print.receipt_hindi", "OFF"),
         ("staff.leave_by", "PRINCIPAL"),
+        ("home.staff_today_order", "PROBLEMS_FIRST"),
         ("attendance.first_punch_cutoff_minutes", ""),
         ("attendance.first_valid_date", "2020-01-01"),
         ("certificates.design", "STANDARD"),

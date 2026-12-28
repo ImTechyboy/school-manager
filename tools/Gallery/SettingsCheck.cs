@@ -35,6 +35,7 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.MarksCheck.Run", () => MarksCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.ResultsCheck.Run", () => ResultsCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.ReportCardsCheck.Run", () => ReportCardsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.NewYearCheck.Run", () => NewYearCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.AttendanceCheck.Run", () => AttendanceCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.FeeSetupCheck.Run", () => FeeSetupCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.AutoFillCheck.Run", () => AutoFillCheck.Run(themes, folder)));

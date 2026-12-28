@@ -166,7 +166,7 @@ public static class PunchDay
 
     private static string At(TimeOnly time) => time.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string Words(DayStatus status) => status switch
+    internal static string Words(DayStatus status) => status switch
     {
         DayStatus.HalfDay => "Half day",
         DayStatus.PaidLeave => "Paid leave",

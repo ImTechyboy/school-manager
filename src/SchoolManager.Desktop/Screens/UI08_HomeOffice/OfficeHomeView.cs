@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
@@ -19,12 +20,14 @@ public sealed class OfficeHomeView : HomeView
 
     private readonly Func<Task<Result<IReadOnlyList<StudentMove>>>>? _read;
     private readonly Func<Task<Result<IReadOnlyList<AbsentStudent>>>>? _absent;
+    private readonly Func<Task<Result<StaffToday>>>? _staffToday;
 
     /// <param name="read">Null for a receptionist, who admits nobody.</param>
     public OfficeHomeView(string name, IClock clock, Func<Task<Result<IReadOnlyList<StudentMove>>>>? read,
-        Func<Task<Result<IReadOnlyList<AbsentStudent>>>>? absent = null)
+        Func<Task<Result<IReadOnlyList<AbsentStudent>>>>? absent = null, Func<Task<Result<StaffToday>>>? staffToday = null)
         : base(name, clock)
     {
+        _staffToday = staffToday;
         _read = read;
         _absent = absent;
 
@@ -42,6 +45,14 @@ public sealed class OfficeHomeView : HomeView
     protected override async Task<string?> ShowNumbersAsync(Panel into)
     {
         ArgumentNullException.ThrowIfNull(into);
+
+        // The receptionist sees who is in today, as the Principal does (TASK-085).
+        if (_staffToday is not null)
+        {
+            var staff = new StaffTodayCard(_staffToday, limit: 3) { Margin = new Thickness(0, 0, 0, 12) };
+            staff.SeeAll += (_, filter) => AskToday(filter);
+            into.Children.Add(staff);
+        }
 
         string? unread = null;
 

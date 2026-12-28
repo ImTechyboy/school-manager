@@ -401,6 +401,7 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `idcards.use_houses` | OFF | P | ON or OFF: show the house colour and name on student ID cards (TASK-088) |
 | `attendance.first_punch_cutoff_minutes` | (empty = off) | P | Minutes after the shift start (1 to 480) after which a first punch waits for the Principal (TASK-086) |
 | `attendance.first_valid_date` | 2020-01-01 | P | Punches before this date are bad dates (TASK-078) |
+| `home.staff_today_order` | PROBLEMS_FIRST | P | Order of the Staff today card and Today tab: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085) |
 
 **Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. Each ticket adds its rows and its code together, and the Planner puts the rows into the table on the coder's branch in the same pull request; the line here is then removed.
 

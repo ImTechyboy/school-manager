@@ -62,6 +62,14 @@ public enum LeaveBy
     AllOffice,
 }
 
+/// <summary>How the first rows of "Staff today" on Home are put (TASK-085).</summary>
+public enum StaffTodayOrder
+{
+    ProblemsFirst,
+    ByName,
+    ByInTime,
+}
+
 /// <summary>How a certificate looks (DEC-121). The first three are ready designs. LETTERHEAD prints on the school's own picture.</summary>
 public enum CertificateDesign
 {
@@ -194,6 +202,10 @@ public static class Settings
 
     public static readonly Setting<LeaveBy> StaffLeaveBy = Choice("staff.leave_by", P,
         ("PRINCIPAL", LeaveBy.Principal), ("PRINCIPAL_ADMIN", LeaveBy.PrincipalAdmin), ("ALL_OFFICE", LeaveBy.AllOffice));
+
+    /// <summary>The order of the staff on the "Staff today" card of Home and in the Today tab of staff attendance (TASK-085). Changed by the Principal.</summary>
+    public static readonly Setting<StaffTodayOrder> HomeStaffTodayOrder = Choice("home.staff_today_order", P,
+        ("PROBLEMS_FIRST", StaffTodayOrder.ProblemsFirst), ("BY_NAME", StaffTodayOrder.ByName), ("BY_IN_TIME", StaffTodayOrder.ByInTime));
 
     public static readonly Setting<bool> ReceiptHindi = OnOff("print.receipt_hindi", A);
 

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using SchoolManager.Domain.Attendance;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Backup;
@@ -41,6 +42,7 @@ using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
 using SchoolManager.Desktop.Screens.UI42_Settings;
+using SchoolManager.Desktop.Screens.UI45_NewYear;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Domain.Licence;
@@ -71,6 +73,7 @@ public partial class App : System.Windows.Application
     private HomeAsk? _homeAsked;
 
     private DateOnly _homeDay;
+    private TodayStatus? _homeFilter;
     private long? _homeSection;
     private ShellWindow? _window;
     private ScreenLock? _lock;
@@ -464,13 +467,15 @@ public partial class App : System.Windows.Application
                 SkippedSteps(database, user, clock),
                 () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user),
                 () => new ReadLatePunchesAction(new UnitOfWorkFactory(database, clock), clock).RunAsync(user),
-                () => new ReadLinkAlertsAction(new UnitOfWorkFactory(database, clock)).RunAsync(user)),
+                () => new ReadLinkAlertsAction(new UnitOfWorkFactory(database, clock)).RunAsync(user),
+                () => new ReadStaffTodayAction(new UnitOfWorkFactory(database, clock), clock).RunAsync(user)),
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
             Role.Receptionist => new OfficeHomeView(
                 user.Name, clock, null,
-                () => new ReadAbsentTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
+                () => new ReadAbsentTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user),
+                () => new ReadStaffTodayAction(new UnitOfWorkFactory(database, clock), clock).RunAsync(user)),
             Role.Teacher => new TeacherHomeView(
                 user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user),
                 () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
@@ -479,7 +484,7 @@ public partial class App : System.Windows.Application
 
         if (home is not null)
         {
-            home.Asked += (_, what) => OpenFromHome(what, home.AskedDay, home.AskedSection);
+            home.Asked += (_, what) => OpenFromHome(what, home.AskedDay, home.AskedSection, home.AskedTodayFilter);
 
             if (!InPractice)
             {
@@ -490,7 +495,7 @@ public partial class App : System.Windows.Application
         return home;
     }
 
-    private void OpenFromHome(HomeAsk what, DateOnly day, long? section = null)
+    private void OpenFromHome(HomeAsk what, DateOnly day, long? section = null, TodayStatus? filter = null)
     {
         if (_window is not { } window)
         {
@@ -512,18 +517,20 @@ public partial class App : System.Windows.Application
         _homeAsked = what;
         _homeDay = day;
         _homeSection = section;
+        _homeFilter = filter;
         window.Go(what switch
         {
             HomeAsk.Backup => PageId.Backup,
             HomeAsk.AddExpense or HomeAsk.CountCash or HomeAsk.CashInHand or HomeAsk.CashDay => PageId.DailyBook,
             HomeAsk.CollectedToday or HomeAsk.CollectedMonth => PageId.Reports,
-            HomeAsk.MarkAttendance or HomeAsk.StaffAttendance => PageId.Attendance,
+            HomeAsk.MarkAttendance or HomeAsk.StaffAttendance or HomeAsk.StaffToday => PageId.Attendance,
             HomeAsk.EnterMarks => PageId.Exams,
             HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
             _ => PageId.Fees,
         });
         _homeAsked = null;
         _homeSection = null;
+        _homeFilter = null;
     }
 
     private DailyBookView DailyBookScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
@@ -965,8 +972,10 @@ public partial class App : System.Windows.Application
         MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user, new SchoolManager.Printing.Reports.PunchSheets(), MachineLink)
         {
             StartDay = _homeAsked == HomeAsk.StaffAttendance && _homeDay != default ? _homeDay : null,
+            StartToday = _homeAsked == HomeAsk.StaffToday,
+            StartFilter = _homeFilter,
         } : null,
-        _homeAsked == HomeAsk.StaffAttendance);
+        _homeAsked is HomeAsk.StaffAttendance or HomeAsk.StaffToday);
 
     private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
     {
@@ -1131,7 +1140,41 @@ public partial class App : System.Windows.Application
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
 
     private SettingsPage SettingsScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
-        new(SettingsFor(database, clock), user);
+        new(SettingsFor(database, clock) with { NewYear = NewYearFor(database, user, clock) }, user);
+
+    // "New school year": its last step makes a backup first, in the folder of the backups (DEC-37).
+    private NewYearParts? NewYearFor(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        if (InPractice || _data is not { } data)
+        {
+            return null;
+        }
+
+        return new NewYearParts(new NewYearStore(database, clock), data)
+        {
+            BackupFolder = async () =>
+            {
+                var overview = await new ShowBackupsAction(data, data, clock).RunAsync(user);
+
+                if (overview.IsSuccess && overview.Value.Status.SetUp && Directory.Exists(Path.GetPathRoot(overview.Value.Facts.Folder)))
+                {
+                    return overview.Value.Facts.Folder;
+                }
+
+                var box = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder for the backups" };
+
+                if (box.ShowDialog() != true)
+                {
+                    return null;
+                }
+
+                var saved = await new ChooseBackupFolderAction(new UnitOfWorkFactory(database, clock)).RunAsync(user, box.FolderName);
+                return saved.IsSuccess ? box.FolderName : null;
+            },
+            Alone = work => _backups is { } runner ? runner.AloneAsync(work) : work(),
+            Today = () => clock.Today,
+        };
+    }
 
     private SettingsParts SettingsFor(DbConnectionFactory database, IClock clock)
     {

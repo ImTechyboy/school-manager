@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
+using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
 using SchoolManager.Desktop.Screens.UI28_ImportPunches;
 using SchoolManager.Desktop.Shell;
@@ -88,6 +89,16 @@ internal static class StaffAttendanceCheck
         if (page.MatchIdButton.Visibility != Visibility.Visible)
         {
             yield return $"{name}: the Principal has no Match this ID button";
+        }
+
+        // The Today tab (TASK-085): nobody has a shift in the pretend school, so nobody is listed.
+        page.Tabs.SelectedIndex = StaffAttendancePage.TodayTab;
+        SettingsCheck.Until(() => page.TodayCard.IsReady);
+        ShellCheck.Pump();
+
+        if (!GalleryCheck.Elements(page).OfType<TextBlock>().Any(text => text.Text == StaffTodayCard.NoStaff) || page.TodayCard.Shown.Count != 0)
+        {
+            yield return $"{name}: the Today tab does not say that no staff are listed";
         }
 
         page.Tabs.SelectedIndex = 0;

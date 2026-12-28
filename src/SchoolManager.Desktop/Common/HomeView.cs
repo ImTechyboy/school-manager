@@ -25,6 +25,7 @@ public enum HomeAsk
     MarkAttendance,
     EnterMarks,
     StaffAttendance,
+    StaffToday,
     Search,
     CountCash,
     CashInHand,
@@ -64,6 +65,9 @@ public abstract class HomeView : UserControl
     /// <summary>The day of the last <see cref="HomeAsk.CashDay"/>.</summary>
     public DateOnly AskedDay { get; private set; }
 
+    /// <summary>The status that was chosen on the "Staff today" card when it asked for <see cref="HomeAsk.StaffToday"/>, or null.</summary>
+    public SchoolManager.Domain.Attendance.TodayStatus? AskedTodayFilter { get; private set; }
+
     /// <summary>The section of the last <see cref="HomeAsk.MarkAttendance"/>, <see cref="HomeAsk.EnterMarks"/> or <see cref="HomeAsk.OpenStudents"/>, if a class card asked.</summary>
     public long? AskedSection { get; private set; }
 
@@ -95,6 +99,13 @@ public abstract class HomeView : UserControl
     {
         AskedDay = day;
         Ask(what);
+    }
+
+    /// <summary>Opens the Today tab of staff attendance, with the status that the card has chosen.</summary>
+    protected void AskToday(SchoolManager.Domain.Attendance.TodayStatus? filter)
+    {
+        AskedTodayFilter = filter;
+        Ask(HomeAsk.StaffToday);
     }
 
     protected void Ask(HomeAsk what, long section)

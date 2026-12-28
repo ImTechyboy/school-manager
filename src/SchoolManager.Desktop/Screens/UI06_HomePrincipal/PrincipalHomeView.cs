@@ -29,15 +29,17 @@ public sealed class PrincipalHomeView : HomeView
     private readonly Func<Task<Result<AttendanceToday>>>? _attendance;
     private readonly Func<Task<Result<IReadOnlyList<string>>>>? _linkAlerts;
     private readonly Func<Task<Result<IReadOnlyList<LatePunchLine>>>>? _latePunches;
+    private readonly Func<Task<Result<StaffToday>>>? _staffToday;
 
     /// <param name="finishSetup">The card of the skipped steps, or null.</param>
     public PrincipalHomeView(
         string name, IClock clock, Func<Task<Result<MoneyHome>>> read, Func<Task<BackupStatus?>> backup,
         FrameworkElement? finishSetup = null, Func<Task<Result<AttendanceToday>>>? attendance = null,
         Func<Task<Result<IReadOnlyList<LatePunchLine>>>>? latePunches = null,
-        Func<Task<Result<IReadOnlyList<string>>>>? linkAlerts = null)
+        Func<Task<Result<IReadOnlyList<string>>>>? linkAlerts = null, Func<Task<Result<StaffToday>>>? staffToday = null)
         : base(name, clock)
     {
+        _staffToday = staffToday;
         _latePunches = latePunches;
         _linkAlerts = linkAlerts;
         _read = read;
@@ -77,6 +79,15 @@ public sealed class PrincipalHomeView : HomeView
         }
 
         into.Children.Add(numbers);
+
+        // Who is in, late, on leave, not here yet or absent today (TASK-085).
+        if (_staffToday is not null)
+        {
+            var staff = new StaffTodayCard(_staffToday, limit: 3) { Margin = new Thickness(0, 0, 0, 12) };
+            staff.SeeAll += (_, filter) => AskToday(filter);
+            into.Children.Add(staff);
+        }
+
         into.Children.Add(FormParts.Card("Collected in the last 14 days", new DayBars(home.Days)));
 
         var needs = new StackPanel();

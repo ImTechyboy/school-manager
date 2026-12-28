@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Exams;
 using SchoolManager.Application.Students;
@@ -299,6 +300,13 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal(("66.00%", "B2"), (final[0].Subjects[0].Percent, final[0].Subjects[0].Grade));
         Assert.Equal(("76.00%", "B1", "Pass"), (final[0].OverallPercent, final[0].OverallGrade, final[0].Result));
 
+        // The grade names and the scale can change later, and a finalised card still shows the grades it was saved with (BUG-522).
+        _pc.Execute("UPDATE grade_band SET grade = 'G' || min_percent_x100, min_percent_x100 = min_percent_x100 / 2 WHERE min_percent_x100 > 0;");
+        var renamed = (await cards.RunAsync(Admin, Section, _final)).Value;
+        Assert.Equal(new CardCell("60 / 100", "C1"), renamed[0].Subjects[0].Exams[0]);
+        Assert.Equal(("66.00%", "B2", "76.00%", "B1"), (renamed[0].Subjects[0].Percent, renamed[0].Subjects[0].Grade, renamed[0].OverallPercent, renamed[0].OverallGrade));
+        Assert.Equal(final.Select(card => card.Subjects.Select(subject => subject.Grade)), renamed.Select(card => card.Subjects.Select(subject => subject.Grade)));
+
         // The profile shows the finalised result with each paper behind it (UI-11).
         var shown = students.Profile(911, new ProfileScope(null, false, false, false, false, true)).Value.Results!.Single();
         Assert.Equal(("76.00%", "B1", "Pass", "Promote"), (shown.Percent, shown.Grade, shown.Outcome, shown.Decision));
@@ -410,5 +418,28 @@ public sealed class ResultsTests : IDisposable
     private sealed class NoPhotos : IPhotoShrinker
     {
         public Result<byte[]> Shrink(byte[] photo) => throw new NotSupportedException();
+    }
+
+    // TEST-165: the new school year counts a decision of the principal only while it fits the suggestion of the marks as they are now (BUG-485).
+    [Fact]
+    public async Task The_new_year_does_not_count_a_decision_made_before_the_marks_changed()
+    {
+        await EnterAll();
+        Assert.Equal(3, (await new WorkOutResultsAction(_store).RunAsync(Principal, Section)).Value);
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 911, "REPEAT", "Needs more time")).IsSuccess);
+        var year = new NewYearStore(_pc.Database, _clock);
+        Assert.True(year.SaveDates(new NewYearDates("2027-28", new DateOnly(2027, 4, 1), new DateOnly(2028, 3, 31)), Principal).IsSuccess);
+
+        // Asha stays in the class, as the principal decided.
+        var move = year.Read().Value.Moves.Single(one => one.Class == _pc.Read<string>("SELECT name FROM class_level ORDER BY id LIMIT 1;"));
+        Assert.Equal(1, move.Repeat);
+
+        // A mark is put right so that Asha now fails: the old decision was made against another suggestion, so it is asked for again.
+        await Change(_final, "Maths", 911, new(MarkStatus.Scored, 1000));
+        await Change(_half, "Maths", 911, new(MarkStatus.Scored, 1000));
+        await Change(_final, "Sanskrit", 911, new(MarkStatus.Scored, 1000));
+        await Change(_half, "Sanskrit", 911, new(MarkStatus.Scored, 1000));
+        var after = year.Read().Value.Moves.Single(one => one.Class == move.Class);
+        Assert.Equal((0, move.NoDecision + 1), (after.Repeat, after.NoDecision));
     }
 }
