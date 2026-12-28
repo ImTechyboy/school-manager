@@ -397,6 +397,37 @@ public sealed class PayrollTests : IDisposable
     }
 
     [Fact]
+    public async Task The_staff_reports_show_the_final_runs_and_the_advances_for_those_who_may_export_salaries()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 28000);
+        Days(asha, Feb1, Feb28);
+        _school.Execute(
+            $"""
+            INSERT INTO staff_advance (staff_id, advance_date, amount_paise, monthly_recovery_paise, mode, approved_by, created_at, created_by)
+            VALUES ({asha}, '2027-01-15', 1000000, 400000, 'CASH', 1, '2027-01-15T00:00:00Z', 1);
+            """);
+        var reports = new PayrollReportsAction(new ReportRepository(_school.Database(), _school.Clock), _store);
+        var period = new ReportPeriod(new DateOnly(2027, 1, 1), Feb28);
+
+        Assert.Empty((await reports.RunAsync(Who("accountant"), new ReportRequest(ReportKind.SalaryRegister, period))).Value!.Rows);
+        Assert.True((await Prepare()).IsSuccess);
+        Assert.True((await Finalise()).IsSuccess);
+
+        var register = (await reports.RunAsync(Who("accountant"), new ReportRequest(ReportKind.SalaryRegister, period))).Value!;
+        var row = Assert.Single(register.Rows);
+        Assert.Equal("February 2027", row.Cells[0]);
+        Assert.Equal(new Money(2_400_000), row.Cells[7]);
+
+        var advances = (await reports.RunAsync(Who("principal"), new ReportRequest(ReportKind.Advances, period))).Value!;
+        var advance = Assert.Single(advances.Rows).Cells;
+        Assert.Equal(new Money(400_000), advance[5]);
+        Assert.Equal(new Money(600_000), advance[6]);
+
+        Assert.False((await reports.RunAsync(Who("admin"), new ReportRequest(ReportKind.Advances, period))).IsSuccess);
+    }
+
+    [Fact]
     public async Task The_staff_tab_and_the_reports_read_only_what_is_final()
     {
         var asha = await Staff("Asha Rao");

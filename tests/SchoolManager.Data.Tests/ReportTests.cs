@@ -32,7 +32,8 @@ public sealed class ReportTests : FeeTests
             _store, new FeeReportsAction(_store, _receipts, _students, _receipts), new DiscountReportAction(_store),
             new StudentReportsAction(_store, _students),
             new MoneyReportsAction(_store, new DailyBookRepository(_pc.Database, _clock)),
-            new AttendanceReportsAction(_store, new AttendanceStore(_pc.Database, _clock)));
+            new AttendanceReportsAction(_store, new AttendanceStore(_pc.Database, _clock)),
+            payroll: new PayrollReportsAction(_store, new PayrollRepository(_pc.Database, _clock)));
 
         // The test school has records of December 2026, and these tests start in April.
         Assert.True(new DailyData(_pc.Database, _pc.Reader(), _clock).ConfirmClock(Principal).Value);
@@ -363,8 +364,8 @@ public sealed class ReportTests : FeeTests
     }
 
     [Theory]
-    [InlineData(Role.Principal, 17)]
-    [InlineData(Role.Accountant, 12)]
+    [InlineData(Role.Principal, 19)]
+    [InlineData(Role.Accountant, 14)]
     [InlineData(Role.Admin, 8)]
     [InlineData(Role.AdmissionClerk, 4)]
     [InlineData(Role.Receptionist, 0)]

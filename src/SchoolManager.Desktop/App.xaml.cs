@@ -1103,7 +1103,8 @@ public partial class App : System.Windows.Application
                 new StudentReportsAction(store, students),
                 new MoneyReportsAction(store, new DailyBookRepository(database, clock)),
                 new AttendanceReportsAction(store, new AttendanceStore(database, clock)),
-                ExamReports(database, clock, store)),
+                ExamReports(database, clock, store),
+                new PayrollReportsAction(store, new PayrollRepository(database, clock))),
             new ReportOutput(new ReportFiles(new PrinterService(), InPractice), new PcSettingsFile(PcFile)));
     }
 
