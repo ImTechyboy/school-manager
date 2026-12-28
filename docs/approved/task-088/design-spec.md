@@ -1,15 +1,15 @@
 # Upright student ID card: design spec
 
-Source: the pictures in `pro/` (renders made with a script; no app code written). Written for the Planner. Not a ticket.
+Source: the pictures in `` (renders made with a script; no app code written). Written for the Planner. Not a ticket.
 
 ## What the Product Owner decided
 - A **House** field on the student. The school defines its houses once (name + colour); each student gets one. Cards print in the house colour and carry the house name in words (works in black and white).
 - Schools without houses use one school colour.
-- Each school picks its own card style and colour in settings. Coordinator's reading (to be confirmed with the Product Owner): all three styles are offered, and the school picks both style and colour.
+- Each school picks its own card style and colour in settings. The Product Owner confirmed: all three styles are offered, and the school picks both style and colour.
 - the Product Owner confirmed: ship all three styles. the Product Owner decided the address: a separate short ID card address field (see Long-name rules).
 
 ## Card and page
-- CR80 size, upright: 54 x 85.6 mm (trim), corner radius 3.2 mm. 9 per A4 page, 3 across x 3 down (162 x 256.8 mm, no gap; keep cut marks outside the cards).
+- CR80 size, upright: 54 x 85.6 mm (trim), corner radius 3.2 mm. 9 per A4 page, 3 across x 3 down (with a 4 mm gap between cards: 170 x 264.8 mm, decided in DEC-125; cut marks outside the cards).
 - Bleed: fills (header, bottom strip, side stripe) run 2 mm past the cut line. Pictures show the trimmed card only.
 - Safe margin: no text, logo or photo closer than 3 mm to the trim edge (3.2 mm recommended by card printers).
 - Lanyard slot: 14.7 x 3.2 mm pill, centred, top edge 5 mm from the card top. Keep-out: the top 13.3 mm, 24.9 mm wide, centred. Nothing but plain colour or background there. The slot is not punched by the A4 print; draw a faint marker or leave it to the printer.
@@ -69,11 +69,11 @@ Each colour is a set: main colour (header, strip, photo frame, blazer tint), tin
 Rules: a school that uses houses chooses a style and its houses' colours; the card takes the main colour from the student's house, and prints the house name in words in the bottom strip or footer. A school without houses chooses one of the 10 school colours (or its own). Every card must stay readable in black and white: colour is never the only way to tell houses apart.
 
 ## Files
-- `pro/pro-styles-side-by-side.png`, `pro/pro-style-1-large.png` to `-3-large.png`: the three styles.
-- `pro/pro-10-colours-on-style-1.png`, `pro/pro-colours-on-style-1.png` (first six): school colours.
-- `pro/pro-house-colours-bold.png`, `pro/pro-house-long-names-test.png`: house colours.
-- `pro/pro-styles-with-address.png` (typical) and `pro/pro-styles-with-address-long-test.png` (worst case): the address row on all three styles.
-- `pro/pro-styles-long-names-test.png`, `pro/pro-lanyard-true-size.png`.
+- `pro-styles-side-by-side.png`, `pro-style-1-large.png` to `-3-large.png`: the three styles.
+- `pro-10-colours-on-style-1.png`, `pro-colours-on-style-1.png` (first six): school colours.
+- `pro-house-colours-bold.png`, `pro-house-long-names-test.png`: house colours.
+- `pro-styles-with-address.png` (typical) and `pro-styles-with-address-long-test.png` (worst case): the address row on all three styles.
+- `pro-styles-long-names-test.png`, `pro-lanyard-true-size.png`.
 - Earlier rounds: `upright-options/`, and the landscape designs A and B in the top folder.
 
 ## Export PDFs for printers (the Product Owner: offer both, A4 is the default)

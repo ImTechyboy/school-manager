@@ -2693,6 +2693,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 3. Realsoft and School Manager are never used on the machine at the same time.
 4. When (a) passes, the text "Not yet proven with a full log" is taken away (one small ticket for the coder).
 
+**Also check (ruling on PR 142):** do all status replies of a read carry the same record count, as the strict reader requires? Write the result in the report.
+
 **Acceptance Criteria**
 - [ ] (a) to (i) are done and written down, or the failures are fixed and repeated. Nothing is marked ready for staff before (a) passes.
 
@@ -2779,7 +2781,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. Houses: name (unique, at most 30 letters) and one of six colours: Red, Green, Blue, Yellow, Orange, Purple. A house with students can be made inactive but not deleted. Principal and Admin only, checked in the action, with history.
 2. House on the student is optional. The import matches the House column by name; an unknown house is a row error, not a new house.
-3. ID card address: at most **28 characters** on one line, shown with a counter "23 of 28". It is required when a student is admitted. When the full address is typed it is copied into this box, cut at the last word end that fits, until the user edits the box by hand; after a hand edit it is never filled again. Text over the limit cannot be saved. Editing it never changes the full address.
+3. ID card address: at most **28 characters** on one line, shown with a counter "23 of 28". It is required when a student is admitted, except that a student with no full address (old or imported) is saved with it empty and the "check" flag; at admission with an address typed it cannot be empty. When the full address is typed it is copied into this box, cut at the last word end that fits, until the user edits the box by hand; after a hand edit it is never filled again. Text over the limit cannot be saved. Editing it never changes the full address.
 4. Students already saved: the migration fills the box from the full address cut at a word end within 28 characters and sets a flag "check". The flag is shown on the student and in the print list of TASK-088 until a user saves the box by hand. The import without the column does the same cut.
 5. If the full address changes later: a box that was never edited by hand is refreshed; a hand-edited box stays, and the edit screen shows "Full address changed. Check the ID card address."
 6. Examples go into existing tests (no new test IDs). Nothing logs an address or a name.
@@ -2805,19 +2807,19 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Files to Create / Modify**
 - src/SchoolManager.Printing/IdCards/ : the three styles (Band header, Round photo, Side stripe), colours, long-name rules; the Inter font in the Printing project
-- the settings `idcards.style` (BAND, ROUND or STRIPE; default BAND), `idcards.colour` (one of 10 school colours; default 1) and `idcards.use_houses` (ON or OFF; default OFF); the code and the table rows in the same pull request (TEST-210)
+- the settings (changed by the Principal only) `idcards.style` (BAND, ROUND or STRIPE; default BAND), `idcards.colour` (one of 10 school colours; default 1) and `idcards.use_houses` (ON or OFF; default OFF); the code and the table rows in the same pull request (TEST-210)
 - src/SchoolManager.Desktop/Screens/UI35_IdCards : style and colour choice, preview of the first selected card, the list of students whose card address needs checking
 
 **Detailed Implementation Instructions**
-1. Card size 54 x 85.6 mm upright, 9 per A4 page (3 x 3), corner radius 3.2 mm, bleed 2 mm, safe margin 3 mm, lanyard keep-out in the top 13.3 mm. Fonts Inter (and Noto Sans Devanagari as now), nothing under 6 pt. Colours and sizes are in the design spec and its pictures.
-2. All three styles show the same details: school logo and name, photo, name, class, admission number, parent, phone, the **ID card address** (one line, 28 characters, at the bottom of the details) and the session year. Adding the address costs photo height (Style 1: 25 mm, Style 3: 26.5 mm, Style 2: round 21.6 mm). The photo shrinks only down to those sizes; long names follow the design spec rules.
+1. Card size 54 x 85.6 mm upright, 9 per A4 page (3 x 3, with a 4 mm gap between cards, 170 x 264.8 mm), corner radius 3.2 mm, bleed 2 mm, safe margin 3 mm, lanyard keep-out in the top 13.3 mm. Fonts Inter (and Noto Sans Devanagari as now), nothing under 6 pt. Colours and sizes are in the design spec and its pictures.
+2. All three styles show the same details: school logo and name, photo, name, class, admission number, parent, phone, the **ID card address** (one line, 28 characters, at the bottom of the details) and the session year. Adding the address costs photo height (Style 1: 25 mm, Style 3: 26.5 mm, Style 2: round 21.6 mm). These are the photo sizes when everything is normal. A long name, class or parent name may shrink the photo further, down to 20.5 mm tall (Style 2: 19 mm across), by the design spec rules; nothing else may shrink it. The address line shrinks down to 6 pt and the house name is never cut (the session year is dropped from the strip first); a line that still does not fit puts the student in the "Check these before printing" list. The coder adds one preview picture that shows the address and the taller strip with the session year together, on the longest sample (the Planner has no picture of this case).
 3. With `idcards.use_houses` ON, a student with a house takes the house colour and the house name is printed in words in the bottom strip (Style 2: footer band); a student without a house takes the school colour. Colour is never the only cue: the house name is always in words, and the card must stay readable in black and white.
 4. UI-35 shows a preview of the first selected card in the chosen style (moved from TASK-068, DEC-125), and a list "Check these before printing" with the students whose card address is flagged.
 5. Only the Principal and Admin change the settings. Print and preview are in the actions with the same permission as TASK-068.
 6. Examples go into TEST-170 and the Gallery check of UI-35 (no new test IDs).
 
 **DO NOT Touch / Out of Scope**
-- No back side, no barcodes, no card printer. The school address is only the one-line card address.
+- No back side, no barcodes, no card printer. The school address is only the one-line card address. No school's own colour: only the 10 school colours and the 6 house colours. TASK-088 replaces the landscape card of TASK-068; the old design goes away when it is merged.
 
 **Acceptance Criteria**
 - [ ] The three styles print at the right size with the long-name examples of the design spec, with and without a photo, in a school colour and in each of the six house colours.

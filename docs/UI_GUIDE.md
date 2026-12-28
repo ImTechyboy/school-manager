@@ -496,7 +496,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Look tab (P only, stage 3, TASK-081):** four choices with a small picture each: the standard design, two more ready designs, or the school's own letterhead (**Choose picture...** and the space kept empty at the top and bottom, shown in grey). **Preview** and **Print test page** use made-up details (DEC-121).
 
 #### UI-35 Student ID cards
-- **Pattern:** Report. Choose a class or students. 10 cards on each A4 page, 85.6 x 54 mm. Students with no photo are listed first.
+- **Pattern:** Report. Choose a class or students. 10 cards on each A4 page, 85.6 x 54 mm (TASK-068; TASK-088 changes this to 9 upright cards of 54 x 85.6 mm with a 4 mm gap, and the old landscape card goes away). Students with no photo are listed first.
 - **Preview, styles and houses (stage 3, TASK-088):** the preview of the first selected card comes with TASK-088 (DEC-125); TASK-068 has none. TASK-088 also adds the style and colour choice and the list "Check these before printing" (card address flagged); TASK-089 adds **Export for printer** (class-wise PDFs). Pictures and sizes: `docs/approved/task-088/`.
 
 ### Transport (stage 3)

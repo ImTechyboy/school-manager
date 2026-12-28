@@ -1321,13 +1321,14 @@ Requested by the Product Owner on 27 December 2026, after tests on his own machi
 
 ### DEC-125: ID card houses, styles and printer PDFs; marks questions (TASK-087, TASK-088, TASK-089, TASK-064, TASK-068)
 
-Requested by the Product Owner on 27 and 28 December 2026. The design details and pictures are in the project folder (`id-card-designs/spec.md`); the tickets carry what the coders need.
+Requested by the Product Owner on 27 and 28 December 2026. The design details and pictures are in `docs/approved/task-088/` (`design-spec.md` and the pictures); the tickets carry what the coders need.
 - **A House field on the student.** A school defines its houses once (name and one of six colours); each student may have one. Cards print in the house colour and always carry the house name in words, so they work in black and white. A school without houses uses one school colour (the default).
 - **Three upright card styles ship** (Band header, Round photo, Side stripe), and the school picks one style and one colour (10 school colours) in settings (TASK-088).
-- **ID card address:** a separate short address of at most 28 characters on one line, required at admission, copied from the full address until edited by hand, and never changing the full address. Old students get a cut copy and a "check" flag; the school fixes them before printing. The Product Owner accepted 28 characters because a longer address makes the photo smaller. No back side.
+- **ID card address:** a separate short address of at most 28 characters on one line, required at admission (an old or imported student with no full address is saved with it empty and the "check" flag), copied from the full address until edited by hand, and never changing the full address. Old students get a cut copy and a "check" flag; the school fixes them before printing. The Product Owner accepted 28 characters because a longer address makes the photo smaller. No back side.
 - **Printer PDFs** (TASK-089): a school that uses an outside printer exports finished cards class by class, as A4 sheets of 9 (default) or one card per page with bleed. The Excel list and photo folder were offered but not asked for, so they are not built.
+- **A line that does not fit** shrinks down to 6 pt; if it still does not fit, the student is listed under "Check these before printing" and the line is never cut silently. Cards are placed with a 4 mm gap (170 x 264.8 mm on A4), so a colour that runs 2 mm past the cut line never touches the next card. Only the 10 school colours are offered, not a school's own colour.
 - **TASK-068 keeps its own scope.** The first-card preview on UI-35 that QA asked for (BUG-448) moves to TASK-088.
-- **QA's two questions on PR 131:** the **Enter marks** button on the teacher's Home is added by TASK-064 (until then teachers use Exams). A subject teacher cannot change the class teacher's remark; only the class teacher, the Principal and the Admin can (with DEC-122).
+- **QA's two questions on PR 131:** the **Enter marks** button on the teacher's Home is added by TASK-064 (until then teachers use Exams). DEC-122 stays as it is: any teacher of the section (with or without a subject) may write the remark, there is one remark for each student and exam, and the history shows who changed it. No change to the program.
 
 ## Fee rules requested in the Batch 2 review
 

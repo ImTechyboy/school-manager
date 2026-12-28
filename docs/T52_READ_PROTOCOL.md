@@ -43,4 +43,5 @@ Then close. The meaning of steps 1 and 2 is Assumed. No login or encryption was 
 ## E. Failure rules and data problems
 - Accept a read only if count, length and every checksum agree. Otherwise save nothing and try again at the next check.
 - Seen in a real log: many records with a reset clock date, exact repeats (same person, same second, sometimes another flag), and punches a few seconds apart. Reading does not remove punches from the machine; every read returns all stored records. The machine does not announce punches.
+- The reader is strict (DEC-125 ruling for PR 142): all status replies of one read must carry the same record count, and a block or a later status after a count of zero is refused. **Check on the real machine** (TASK-084): do all statuses carry the same count? If not, the Planner rules a relaxation.
 - Use only invented data in tests and logs.
