@@ -127,7 +127,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-066 | Start a new school year | 2 | P0 | TASK-064 | In progress (Coder B) |
 | TASK-067 | Certificates | 2 | P1 | TASK-054 | Done (PR 125, PR 126) |
 | TASK-068 | Student ID cards | 2 | P2 | TASK-067 | Done (PR 136) |
-| TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
+| TASK-069 | Exam reports | 2 | P2 | TASK-065 | Done (PR 156) |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
 | TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | Done (PR 117) |
 | TASK-081 | Certificate look: ready designs or the school's own letterhead | 3 | P2 | TASK-067 | Done (PR 138, PR 139) |
@@ -135,8 +135,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-083 | Reset Admin for the T-52 | 3 | P2 | TASK-082 | Waits until the repository is private, after version 1 (DEC-124) |
 | TASK-084 | Large-log test and trial of the T-52 link (with the real machine) | 3 | P0 | TASK-078 | To do |
 | TASK-085 | Staff today view | 3 | P2 | TASK-078, TASK-086 | To do |
-| TASK-086 | Late first punch needs the Principal's approval | 3 | P2 | TASK-058 | To do |
-| TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | To do |
+| TASK-086 | Late first punch needs the Principal's approval | 3 | P2 | TASK-058 | Done (PR 149) |
+| TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | Done (PR 154) |
 | TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | To do |
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
@@ -146,7 +146,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-075 | Work out a payslip | 3 | P0 | TASK-074 | To do |
 | TASK-076 | Payroll run and payslips | 3 | P0 | TASK-075 | To do |
 | TASK-077 | T-52 reader, pretend machine and machine interface | 3 | P0 | TASK-056 | Done (PR 142) |
-| TASK-078 | Direct link to the Realtime T-52: storage, job and screens | 3 | P1 | TASK-077, TASK-059 | To do |
+| TASK-078 | Direct link to the Realtime T-52: storage, job and screens | 3 | P1 | TASK-077, TASK-059 | Done (PR 144, 153) |
 | TASK-079 | Final check and version 1 release | 3 | P0 | TASK-072, TASK-076, TASK-078, TASK-084 | To do |
 
 
