@@ -138,10 +138,10 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-086 | Late first punch needs the Principal's approval | 3 | P2 | TASK-058 | Done (PR 149) |
 | TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | Done (PR 154) |
 | TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | Done (PR 160) |
-| TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | To do |
+| TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | Done (PR 167) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
-| TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
+| TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
 | TASK-074 | Staff advances | 3 | P1 | TASK-073 | To do |
 | TASK-075 | Work out a payslip | 3 | P0 | TASK-074 | Done (PR 172) |
 | TASK-076 | Payroll run and payslips | 3 | P0 | TASK-075 | To do |
