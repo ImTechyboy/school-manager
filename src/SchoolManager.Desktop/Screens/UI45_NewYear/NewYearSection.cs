@@ -63,6 +63,8 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
     private readonly StackPanel _places = new() { Name = "YearPlaces" };
     private readonly Button _savePlaces = new() { Content = "Save where they go", Name = "SaveYearPlaces", IsEnabled = false };
     private readonly Dictionary<long, TextBox> _feeBoxes = [];
+    private Dictionary<string, string> _shownFees = [];
+    private List<NewYearPlace> _shownPlaces = [];
     private readonly Dictionary<long, ComboBox> _sectionBoxes = [];
     private readonly Dictionary<(long Section, long Enrolment), ComboBox> _studentBoxes = [];
     private readonly StackPanel _moves = new() { Name = "YearMoves" };
@@ -97,6 +99,9 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
         _saveDates.HorizontalAlignment = HorizontalAlignment.Left;
         _copyClasses.HorizontalAlignment = HorizontalAlignment.Left;
         _copyFees.HorizontalAlignment = HorizontalAlignment.Left;
+        _label.TextChanged += (_, _) => Enable();
+        _from.SelectedDateChanged += (_, _) => Enable();
+        _to.SelectedDateChanged += (_, _) => Enable();
         _saveDates.Click += async (_, _) => await DoAsync(_saveDates, SaveDatesAsync);
         _copyClasses.Click += async (_, _) => await DoAsync(_copyClasses, CopyClassesAsync);
         _addSection.Click += async (_, _) => await DoAsync(_addSection, AddSectionAsync);
@@ -156,7 +161,13 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
     public Button? MainButton => _start;
 
     /// <summary>Typed fee amounts or places that are not saved yet (BUG-501).</summary>
-    public bool HasUnsavedWork => ChangedFees().Count > 0 || ChangedPlaces().Count > 0;
+    public bool HasUnsavedWork => ChangedFees().Count > 0 || ChangedPlaces().Count > 0 || DatesChanged();
+
+    // The name or the days in the boxes are not the ones saved (BUG-521).
+    private bool DatesChanged() => _state?.Next is { } next
+        && (_label.Text != next.Label
+            || _from.SelectedDate?.Date != next.From.ToDateTime(TimeOnly.MinValue)
+            || _to.SelectedDate?.Date != next.To.ToDateTime(TimeOnly.MinValue));
 
     public string Status => _status;
 
@@ -209,10 +220,11 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
 
     private void Show(NewYearState state)
     {
+        var edited = DatesChanged();
         _state = state;
         _now.Text = $"The school works in {state.Current.Label} now ({IndianFormat.Date(state.Current.From)} to {IndianFormat.Date(state.Current.To)}).";
 
-        if (!_busy && state.Next is { } next)
+        if (!_busy && !edited && state.Next is { } next)
         {
             _label.Text = next.Label;
             _from.SelectedDate = next.From.ToDateTime(TimeOnly.MinValue);
@@ -278,13 +290,25 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
     private void ShowFees(NewYearState state)
     {
         // What was typed stays, so an amount that was refused can be corrected.
-        var typed = _feeBoxes.ToDictionary(one => one.Key, one => one.Value.Text);
+        // Only what differs from the amount that was shown, and by the class and the kind of fee, not by a number that can be given out again (BUG-519).
+        var typed = new Dictionary<string, string>();
+
+        foreach (var shown in _state is null ? [] : _lastFees)
+        {
+            if (_feeBoxes.TryGetValue(shown.PlanId, out var old) && _shownFees.TryGetValue(FeeKey(shown), out var was) && old.Text != was)
+            {
+                typed[FeeKey(shown)] = old.Text;
+            }
+        }
+
+        _lastFees = [.. state.Fees];
+        _shownFees = state.Fees.ToDictionary(FeeKey, fee => (fee.Paise / 100).ToString(System.Globalization.CultureInfo.InvariantCulture));
         _feeLines.Children.Clear();
         _feeBoxes.Clear();
 
         foreach (var fee in state.Fees)
         {
-            var box = Box(typed.GetValueOrDefault(fee.PlanId) ?? (fee.Paise / 100).ToString(System.Globalization.CultureInfo.InvariantCulture), 9);
+            var box = Box(typed.GetValueOrDefault(FeeKey(fee)) ?? _shownFees[FeeKey(fee)], 9);
             box.Name = $"FeeAmount{fee.PlanId}";
             box.Width = 110;
             box.TextChanged += (_, _) => Enable();
@@ -293,11 +317,37 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
         }
     }
 
+    private List<NewYearFee> _lastFees = [];
+
+    private static string FeeKey(NewYearFee fee) => $"{fee.Class}|{fee.Fee}";
+
     private void ShowPlaces(NewYearState state)
     {
-        // What was chosen and not saved yet stays when the page is drawn again (BUG-505).
-        var keptSections = _sectionBoxes.ToDictionary(one => one.Key, one => one.Value.SelectedIndex);
-        var keptStudents = _studentBoxes.ToDictionary(one => one.Key, one => one.Value.SelectedIndex);
+        // What was chosen and not saved yet stays, kept by the section it names and not by its place in the list (BUG-505, BUG-519).
+        var keptSections = new Dictionary<long, long?>();
+        var keptStudents = new Dictionary<(long, long), long?>();
+
+        foreach (var old in _shownPlaces)
+        {
+            long? Picked(ComboBox box) => box.SelectedIndex > 0 && box.SelectedIndex - 1 < old.Choices.Count ? old.Choices[box.SelectedIndex - 1].SectionId : null;
+
+            if (_sectionBoxes.TryGetValue(old.SectionId, out var wholeBox) && Picked(wholeBox) != old.Chosen)
+            {
+                keptSections[old.SectionId] = Picked(wholeBox);
+            }
+
+            foreach (var student in old.Students.Where(one => _studentBoxes.ContainsKey((old.SectionId, one.EnrolmentId))))
+            {
+                var ownBox = _studentBoxes[(old.SectionId, student.EnrolmentId)];
+
+                if (Picked(ownBox) != student.Own)
+                {
+                    keptStudents[(old.SectionId, student.EnrolmentId)] = Picked(ownBox);
+                }
+            }
+        }
+
+        _shownPlaces = [.. state.Places];
         _places.Children.Clear();
         _sectionBoxes.Clear();
         _studentBoxes.Clear();
@@ -306,11 +356,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
         {
             var whole = Choices(place, $"PlaceSection{place.SectionId}", "Choose", place.Chosen);
             _sectionBoxes[place.SectionId] = whole;
-
-            if (keptSections.TryGetValue(place.SectionId, out var wholeIndex) && wholeIndex >= 0 && wholeIndex < whole.Items.Count)
-            {
-                whole.SelectedIndex = wholeIndex;
-            }
+            Keep(whole, place, keptSections.TryGetValue(place.SectionId, out var wholeId), wholeId);
 
             var students = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
 
@@ -319,10 +365,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
                 var own = Choices(place, $"PlaceStudent{student.EnrolmentId}", "Same as the section", student.Own);
                 _studentBoxes[(place.SectionId, student.EnrolmentId)] = own;
 
-                if (keptStudents.TryGetValue((place.SectionId, student.EnrolmentId), out var ownIndex) && ownIndex >= 0 && ownIndex < own.Items.Count)
-                {
-                    own.SelectedIndex = ownIndex;
-                }
+                Keep(own, place, keptStudents.TryGetValue((place.SectionId, student.EnrolmentId), out var ownId), ownId);
 
                 students.Children.Add(Row(new TextBlock { Text = student.Name, Width = 240, VerticalAlignment = VerticalAlignment.Center }.With("Body"), own));
             }
@@ -330,6 +373,24 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
             _places.Children.Add(Text($"{place.Class} goes to the next class. Choose where:", "Label", 4));
             _places.Children.Add(whole);
             _places.Children.Add(new Expander { Header = "A student who goes somewhere else", Content = students, Margin = new Thickness(0, 4, 0, 8) });
+        }
+    }
+
+    // A choice that was made and not saved is picked again by the section it names. If that section is gone, the saved choice shows.
+    private static void Keep(ComboBox box, NewYearPlace place, bool kept, long? section)
+    {
+        if (!kept)
+        {
+            return;
+        }
+
+        if (section is null)
+        {
+            box.SelectedIndex = 0;
+        }
+        else if (place.Choices.ToList().FindIndex(one => one.SectionId == section) is >= 0 and var at)
+        {
+            box.SelectedIndex = at + 1;
         }
     }
 

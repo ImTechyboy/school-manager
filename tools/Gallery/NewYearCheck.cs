@@ -189,6 +189,20 @@ internal static class NewYearCheck
         Named<TextBox>(page, "FeeAmount1").Text = "1100";
         Settle(window);
 
+        // The same for dates that are changed and not saved (BUG-521).
+        var from = Named<DatePicker>(page, "YearFrom");
+        var savedFrom = from.SelectedDate;
+        from.SelectedDate = savedFrom!.Value.AddDays(1);
+        Settle(window);
+
+        if (page.MainButton!.IsEnabled || page.Status != NewYearSection.SaveFirst || !page.HasUnsavedWork)
+        {
+            yield return $"Steps: Start is on while the first day is not saved (\"{page.Status}\")";
+        }
+
+        from.SelectedDate = savedFrom;
+        Settle(window);
+
         if (!page.MainButton!.IsEnabled)
         {
             yield return $"Steps: Start is off when every step is done (\"{page.Status}\")";
