@@ -50,7 +50,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
     private readonly MessageBar _pageProblem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
     private readonly MessageBar _problem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
-    private readonly Drawer _side = new();
+    // Four tabs of 100 pixels each are wider than the usual drawer, so this one is wider (TASK-074).
+    private readonly Drawer _side = new() { Width = 480 };
     private readonly Button _add = new() { Content = "Add staff", IsEnabled = false };
 
     private readonly TextBox _name = FormParts.Box();
@@ -225,14 +226,6 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _shownButtons = both;
 
         var form = new StackPanel();
-
-        // Four tabs of the Segment style, each 100 wide at least, are wider than the drawer: the tabs here may be narrower.
-        if (System.Windows.Application.Current?.TryFindResource("Segment") is Style segment)
-        {
-            var narrow = new Style(typeof(ListBoxItem), segment);
-            narrow.Setters.Add(new Setter(MinWidthProperty, 80.0));
-            _tabs.ItemContainerStyle = narrow;
-        }
 
         _tabs.Items.Add("Details");
         _tabs.Items.Add("Leave");
