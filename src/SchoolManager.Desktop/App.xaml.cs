@@ -920,7 +920,7 @@ public partial class App : System.Windows.Application
     // Students and staff, each for those who have the right to it. The Receptionist's Home button opens the staff tab.
     private AttendancePages AttendanceScreen(DbConnectionFactory database, CurrentUser user, IClock clock) => new(
         MayMarkStudents(user) ? new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection) : null,
-        MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user) : null,
+        MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user, new SchoolManager.Printing.Reports.PunchSheets()) : null,
         _homeAsked == HomeAsk.StaffAttendance);
 
     private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)

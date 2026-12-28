@@ -313,6 +313,52 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         """,
         new { staffId, day = Text(day), status = Names[status], at = Text(at), by });
 
+    public string? ColumnMapJson(long machineId) => Query<string?>(
+        "SELECT column_map_json FROM attendance_machine WHERE id = @machineId;", new { machineId }).FirstOrDefault();
+
+    public void SaveColumnMap(long machineId, string json, long by, DateTimeOffset at) => Run(
+        "UPDATE attendance_machine SET column_map_json = @json, updated_at = @at, updated_by = @by, row_version = row_version + 1 WHERE id = @machineId;",
+        new { machineId, json, at = Text(at), by });
+
+    public IReadOnlySet<(string MachineUserId, DateTime At)> StoredPunches(long machineId, DateTime from, DateTime to) => Query<(string Id, string At)>(
+        "SELECT machine_user_id, punched_at FROM raw_punches WHERE machine_id = @machineId AND punched_at BETWEEN @from AND @to;",
+        new { machineId, from = Stamp(from), to = Stamp(to) })
+        .Select(row => (row.Id, DateTime.ParseExact(row.At, "yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)))
+        .ToHashSet();
+
+    public bool WasImported(string sha256) => Query<long>(
+        "SELECT COUNT(*) FROM import_batch WHERE kind = 'PUNCHES' AND file_sha256 = @sha256;", new { sha256 }).Single() > 0;
+
+    public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at)
+    {
+        unit.EnsureOpen();
+        var batch = unit.Connection.ExecuteScalar<long>(
+            """
+            INSERT INTO import_batch (kind, file_name, file_sha256, rows_total, rows_added, rows_skipped, created_at, created_by)
+            VALUES ('PUNCHES', @fileName, @sha256, @total, 0, @total, @at, @by) RETURNING id;
+            """,
+            new { fileName, sha256, total = punches.Count, at = Text(at), by },
+            unit.Transaction);
+        var added = unit.Connection.Execute(
+            """
+            INSERT OR IGNORE INTO raw_punches (machine_id, machine_user_id, punched_at, direction, source, import_batch_id, created_at, created_by)
+            VALUES (@machineId, @id, @stamp, @direction, 'FILE', @batch, @at, @by);
+            """,
+            punches.Select(punch => new
+            {
+                machineId, id = punch.MachineUserId, stamp = Stamp(punch.At), direction = punch.Direction, batch, at = Text(at), by,
+            }),
+            unit.Transaction);
+        unit.Connection.Execute(
+            "UPDATE import_batch SET rows_added = @added, rows_skipped = @skipped WHERE id = @batch;",
+            new { added, skipped = punches.Count - added, batch },
+            unit.Transaction);
+
+        return new PunchesAdded(batch, added, punches.Count - added);
+    }
+
+    private static string Stamp(DateTime at) => at.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+
     public bool PayrollIsFinal(DateOnly day) => unit.Connection.ExecuteScalar<long>(
         "SELECT COUNT(*) FROM payroll_run WHERE month = @month AND status = 'FINAL';",
         new { month = day.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture) },

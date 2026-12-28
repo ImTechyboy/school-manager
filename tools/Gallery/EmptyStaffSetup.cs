@@ -85,4 +85,14 @@ internal sealed class EmptyStaffSetup : IStaff, IAttendanceSetup
     public void MarkStaffDay(long staffId, DateOnly day, SchoolManager.Domain.Attendance.DayStatus status, long by, DateTimeOffset at) => throw new NotSupportedException();
 
     public bool PayrollIsFinal(DateOnly day) => false;
+
+    public string? ColumnMapJson(long machineId) => null;
+
+    public void SaveColumnMap(long machineId, string json, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public IReadOnlySet<(string MachineUserId, DateTime At)> StoredPunches(long machineId, DateTime from, DateTime to) => new HashSet<(string, DateTime)>();
+
+    public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at) => throw new NotSupportedException();
+
+    public bool WasImported(string sha256) => false;
 }
