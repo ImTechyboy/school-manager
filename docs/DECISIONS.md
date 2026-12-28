@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-126
+**Last updated:** 28 December 2026, with DEC-127
 
 ## Confirmed answers: Batch 1
 
@@ -1336,6 +1336,13 @@ Planner ruling, 28 December 2026, answering Coder B.
 - **No new permission row.** Viewing and printing a report card use the existing "Marks and remarks" row (V and O) in the section 8 table. Principal and Vice-Principal see every class. A teacher sees and prints cards only for sections where they have a `section_teacher` row or are the class teacher (a class teacher with no `section_teacher` row keeps access, because the report card is the class teacher's document, DEC-122). The Accountant and clerks have no access.
 - **Why:** a new row would add a permission area in code and in the hard-coded permission test, for the same people who may already read the marks. Nothing is printed that a person could not already see on screen.
 - **TEST-163 pictures:** the coder makes the pictures for Marks, Grades and Both (the Printing tests write PNGs when `SCHOOLMANAGER_SAVE_RECEIPTS` is set), puts them in `/mnt/project-files/`, and the Planner shows them to the Product Owner. After approval the Planner adds them under `docs/approved/task-065/` and the test compares with them.
+
+### DEC-127: Hand marks by the Principal on a waiting late day (TASK-086)
+
+Planner ruling, 28 December 2026, answering QA's questions on PR 149.
+- **Plain Mark selected by the Principal** on a day that waits for a late-punch decision is allowed. It is a hand mark by the Principal, so it counts as the decision (RULE-33) and writes the same history line. Nobody else may mark that day.
+- **Mark everyone present by the Principal in the morning** counts as the approval for anybody who comes late that day, because a hand mark by the Principal made earlier always wins.
+- The setting row `attendance.first_punch_cutoff_minutes` moves from the "Settings that tickets add" list into the table when PR 149 merges; the Planner removes the list line after the merge (BUG-459).
 
 ## Fee rules requested in the Batch 2 review
 
