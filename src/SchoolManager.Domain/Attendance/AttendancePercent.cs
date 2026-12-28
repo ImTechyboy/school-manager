@@ -38,4 +38,33 @@ public static class AttendancePercent
         // Leave is a marked day that is not present: it only adds to the days.
         return (int)((halves * 100L + counted.Count) / (2L * counted.Count));
     }
+
+    /// <summary>
+    /// Whether the percentage, before it is rounded, is under <paramref name="limit"/>. A student with 74.51% is under 75, although
+    /// <see cref="Of"/> rounds that to 75. False if no day is counted.
+    /// </summary>
+    public static bool Below(IEnumerable<DayMark> marks, SchoolCalendar calendar, int limit, DateOnly? from = null, DateOnly? to = null)
+    {
+        ArgumentNullException.ThrowIfNull(marks);
+        ArgumentNullException.ThrowIfNull(calendar);
+        var counted = marks
+            .Where(mark => calendar.IsSchoolDay(mark.Day, forStudents: true)
+                && (from is not { } start || mark.Day >= start) && (to is not { } end || mark.Day <= end))
+            .ToList();
+
+        if (counted.Count == 0)
+        {
+            return false;
+        }
+
+        var halves = counted.Sum(mark => mark.Status switch
+        {
+            AttendanceStatus.Present or AttendanceStatus.Late => 2,
+            AttendanceStatus.HalfDay => 1,
+            _ => 0,
+        });
+
+        // halves / (2 days) < limit / 100, without any division.
+        return halves * 100L < limit * 2L * counted.Count;
+    }
 }
