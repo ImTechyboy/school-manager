@@ -9,7 +9,7 @@ using SchoolManager.Domain.Amounts;
 namespace SchoolManager.Data.Repositories;
 
 /// <summary>Vehicles, routes and stops (TASK-071, TBL-62 to TBL-64). Nothing is deleted: a row is made inactive.</summary>
-public sealed class TransportStore(DbConnectionFactory connections, IClock clock) : ITransportStore
+public sealed partial class TransportStore(DbConnectionFactory connections, IClock clock) : ITransportStore, ITransportStudents
 {
     private readonly UnitOfWorkFactory _work = new(connections, clock);
 
@@ -44,45 +44,48 @@ public sealed class TransportStore(DbConnectionFactory connections, IClock clock
         return Result.Success(choices);
     });
 
-    public Result<IReadOnlyList<BusRoute>> Routes() => _work.Run(work =>
+    public Result<IReadOnlyList<BusRoute>> Routes() => _work.Run(work => RoutesOf((UnitOfWork)work, clock.Today));
+
+    internal static Result<IReadOnlyList<BusRoute>> RoutesOf(UnitOfWork unit, DateOnly today)
     {
-        var unit = (UnitOfWork)work;
         IReadOnlyList<BusRoute> routes = unit.Connection
             .Query<(long Id, string Name, long? VehicleId, string? Registration, string? VehicleName, long Active, long Stops, long Students, long Version)>(
-                """
+                $"""
                 SELECT r.id, r.name, r.vehicle_id, v.registration_no, v.name, r.is_active,
                        (SELECT count(*) FROM bus_stop s WHERE s.route_id = r.id AND s.is_active = 1),
-                       (SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = r.id AND t.to_date IS NULL),
+                       (SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = r.id AND {Riding} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1))),
                        r.row_version
                 FROM bus_route r LEFT JOIN vehicle v ON v.id = r.vehicle_id
                 ORDER BY r.name COLLATE NOCASE, r.id;
                 """,
-                transaction: unit.Transaction)
+                new { today = Text(today) },
+                unit.Transaction)
             .Select(row => new BusRoute(
                 row.Id, row.Name, row.VehicleId, row.Registration is null ? null : Words(row.Registration, row.VehicleName), row.Active == 1,
                 (int)row.Stops, (int)row.Students, row.Version))
             .ToList();
 
         return Result.Success(routes);
-    });
+    }
 
-    public Result<IReadOnlyList<BusStop>> Stops(long routeId) => _work.Run(work =>
+    public Result<IReadOnlyList<BusStop>> Stops(long routeId) => _work.Run(work => StopsOf((UnitOfWork)work, routeId, clock.Today));
+
+    internal static Result<IReadOnlyList<BusStop>> StopsOf(UnitOfWork unit, long routeId, DateOnly today)
     {
-        var unit = (UnitOfWork)work;
         IReadOnlyList<BusStop> stops = unit.Connection
             .Query<(long Id, long RouteId, string Name, long Order, string? Pickup, string? Drop, long Fee, long Active, long Students, long Version)>(
-                """
+                $"""
                 SELECT s.id, s.route_id, s.name, s.stop_order, s.pickup_time, s.drop_time, s.monthly_fee_paise, s.is_active,
-                       (SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = s.id AND t.to_date IS NULL), s.row_version
+                       (SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = s.id AND {Riding} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1))), s.row_version
                 FROM bus_stop s WHERE s.route_id = @routeId ORDER BY s.stop_order, s.name COLLATE NOCASE, s.id;
                 """,
-                new { routeId },
+                new { routeId, today = Text(today) },
                 unit.Transaction)
             .Select(row => new BusStop(row.Id, row.RouteId, row.Name, (int)row.Order, row.Pickup, row.Drop, new Money(row.Fee), row.Active == 1, (int)row.Students, row.Version))
             .ToList();
 
         return Result.Success(stops);
-    });
+    }
 
     public Result AddVehicle(VehicleDetails details, CurrentUser user)
     {
@@ -238,7 +241,7 @@ public sealed class TransportStore(DbConnectionFactory connections, IClock clock
                 : null
             : Using(
                 unit,
-                "SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND t.to_date IS NULL;",
+                $"SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND {Open} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));",
                 id,
                 TransportRules.RouteHasStudents));
 
@@ -314,6 +317,13 @@ public sealed class TransportStore(DbConnectionFactory connections, IClock clock
                 new { details.Name, details.Order, details.Pickup, details.Drop, fee = details.Fee.Paise, now = Now(), user = user.Id, id },
                 unit.Transaction);
             work.History.Add(user, new HistoryEntry("EDIT", "bus_stop", id, OldValues: Shown(before), NewValues: Shown(details)));
+
+            // A new fee counts from the next month that is not billed yet (RULE-38).
+            if (before.Fee != details.Fee && FitStudentsOf(unit, user, id) is { IsSuccess: false } failed)
+            {
+                return Result.Failure<bool>(failed.Error!);
+            }
+
             work.Commit();
             return Result.Success(true);
         });
@@ -321,7 +331,7 @@ public sealed class TransportStore(DbConnectionFactory connections, IClock clock
 
     public Result SetStopActive(long id, long version, bool active, CurrentUser user) => SetActive(
         "bus_stop", id, version, active, user,
-        unit => active ? null : Using(unit, "SELECT count(*) FROM student_transport WHERE bus_stop_id = @id AND to_date IS NULL;", id, TransportRules.StopHasStudents));
+        unit => active ? null : Using(unit, $"SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = @id AND {Open} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));", id, TransportRules.StopHasStudents));
 
     // The table name is one of three fixed words written in this file, never typed text.
     private Result SetActive(string table, long id, long version, bool active, CurrentUser user, Func<UnitOfWork, string?> refusal)
@@ -361,8 +371,8 @@ public sealed class TransportStore(DbConnectionFactory connections, IClock clock
     }
 
     // The message for a count above 0, or null when nothing uses it.
-    private static string? Using(UnitOfWork unit, string countSql, long id, Func<int, string> message) =>
-        unit.Connection.ExecuteScalar<long>(countSql, new { id }, unit.Transaction) is var count and > 0 ? message((int)count) : null;
+    private string? Using(UnitOfWork unit, string countSql, long id, Func<int, string> message) =>
+        unit.Connection.ExecuteScalar<long>(countSql, new { id, today = Text(clock.Today) }, unit.Transaction) is var count and > 0 ? message((int)count) : null;
 
     private static object Shown(VehicleDetails details) => new
     {

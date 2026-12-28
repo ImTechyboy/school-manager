@@ -217,6 +217,19 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             AddDocument(unit, user, id, document, now);
         }
 
+        // A bus stop from the joining day, or from the first of this month if that is earlier. The fees below follow it (RULE-24).
+        if (admission.BusStopId is { } busStop)
+        {
+            var first = new DateOnly(clock.Today.Year, clock.Today.Month, 1);
+            var assigned = TransportStore.AssignIn(
+                unit, clock, user, id, busStop, student.AdmissionDate!.Value < first ? first : student.AdmissionDate.Value, fees: false);
+
+            if (!assigned.IsSuccess)
+            {
+                return Refuse<AdmitOutcome>(assigned.Error!.Message);
+            }
+        }
+
         // The student and the fees are saved together, or not at all (RULE-24).
         var fees = ChargeRepository.Fit(unit, clock, user, id);
 

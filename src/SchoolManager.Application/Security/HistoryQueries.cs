@@ -97,6 +97,7 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["vehicle"] = (HistoryKind.School, Area.Transport),
         ["bus_route"] = (HistoryKind.School, Area.Transport),
         ["bus_stop"] = (HistoryKind.School, Area.Transport),
+        ["student_transport"] = (HistoryKind.Students, Area.Transport),
         ["setup"] = (HistoryKind.School, null),
         ["app_user"] = (HistoryKind.Users, null),
         ["staff"] = (HistoryKind.Users, Area.StaffDetails),

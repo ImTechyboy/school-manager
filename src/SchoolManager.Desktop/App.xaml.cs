@@ -913,7 +913,7 @@ public partial class App : System.Windows.Application
                 ExamsScreen(database, user, clock),
             PageId.Attendance when MayMarkStudents(user) || MayReadStaffDays(user) => AttendanceScreen(database, user, clock),
             PageId.Transport when RolePermissions.For(user.Role, TransportRules.View) != Grant.No =>
-                new TransportPage(new TransportStore(database, clock), user),
+                new TransportPage(new TransportStore(database, clock), new TransportStore(database, clock), user, () => clock.Today),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 StaffAndPayroll(database, user, clock),
             _ => null,
@@ -968,6 +968,7 @@ public partial class App : System.Windows.Application
             IdCardPreview = new IdCardPrinter(new PrinterService(), InPractice),
             IdCardFit = new IdCardPrinter(new PrinterService(), InPractice),
             Houses = new HouseStore(database, clock),
+            Transport = new TransportStore(database, clock),
         };
 
     private static bool MayMarkStudents(CurrentUser user) => RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No;

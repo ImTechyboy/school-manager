@@ -14,7 +14,7 @@ namespace SchoolManager.Data.Repositories;
 /// already open, so that admission, import and fee setup save their fees together with the rest.
 /// Permissions are checked by the actions, not here.
 /// </summary>
-public sealed class ChargeRepository(DbConnectionFactory connections, IClock clock) : IChargeStore
+public sealed partial class ChargeRepository(DbConnectionFactory connections, IClock clock) : IChargeStore
 {
     internal const string PaidTowards =
         """
@@ -31,6 +31,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
     private const string LeftSchool = "Left school";
     private const string DoesNotPay = "Does not pay this fee";
     private const string NoLongerFits = "Class or joining day changed";
+    private const string NoLongerRides = "Does not use the bus";
     private const string Dates = "yyyy-MM-dd";
 
     private readonly UnitOfWorkFactory _work = new(connections, clock);
@@ -276,6 +277,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
         var charges = Charges(unit, scope);
         var ended = back is null ? [] : EndedByLeaving(unit, studentId!.Value);
         var newestBefore = DiscountRepository.LastFee(unit);
+        var bus = BusSetup(unit, year, scope);
         var made = 0;
         var cancelled = 0;
 
@@ -329,6 +331,13 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
                 .ToList();
             Add(unit, clock, user, student, missing, gst);
             made += missing.Count;
+
+            if (bus is not null)
+            {
+                var (busMade, busCancelled) = FitBus(unit, clock, user, student, bus, plan, live, gst, start, today, back);
+                made += busMade;
+                cancelled += busCancelled;
+            }
 
             bool IsMoved(StudentFee fee) => moved.Contains((fee.Planned.FeeTypeId, fee.Planned.Label));
         }
@@ -711,11 +720,11 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
     // The fees that are not cancelled, by enrolment. Fees are found by student, because that has an index.
     private static ILookup<long, Charge> Charges(UnitOfWork unit, object scope) =>
         Query<(long Id, long Enrolment, long TypeId, long? DueId, string Label, string DueOn, string Source, long Paid,
-                string? PlannedOn)>(
+                string? PlannedOn, long Gross)>(
                 unit,
                 $"""
                 SELECT c.id, c.enrolment_id, c.fee_head_id, c.fee_plan_due_id, c.period_label, c.due_date, c.source,
-                    {PaidTowards}, d.due_date
+                    {PaidTowards}, d.due_date, c.gross_paise
                 FROM enrolment e JOIN class_section s ON s.id = e.class_section_id
                 JOIN charge c ON c.student_id = e.student_id AND c.enrolment_id = e.id
                 LEFT JOIN fee_plan_due d ON d.id = c.fee_plan_due_id
@@ -728,7 +737,7 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
                 row => row.Enrolment,
                 row => new Charge(
                     row.Id, row.TypeId, row.DueId, row.Label, Date(row.DueOn), row.Source == "PLAN", row.Paid == 1,
-                    row.PlannedOn is { } planned ? Date(planned) : null));
+                    row.PlannedOn is { } planned ? Date(planned) : null, row.Gross));
 
     // By fee type and period, in this school year.
     private static HashSet<(long, string)> EndedByLeaving(UnitOfWork unit, long studentId) =>
@@ -801,5 +810,5 @@ public sealed class ChargeRepository(DbConnectionFactory connections, IClock clo
 
     /// <param name="PlannedOn">The due date in the class's plan. The student's own can be later.</param>
     private sealed record Charge(
-        long Id, long FeeTypeId, long? DueId, string Label, DateOnly DueOn, bool FromPlan, bool PaidTowards, DateOnly? PlannedOn);
+        long Id, long FeeTypeId, long? DueId, string Label, DateOnly DueOn, bool FromPlan, bool PaidTowards, DateOnly? PlannedOn, long Gross);
 }

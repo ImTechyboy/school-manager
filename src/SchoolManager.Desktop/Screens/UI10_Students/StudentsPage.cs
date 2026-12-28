@@ -7,6 +7,7 @@ using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
+using SchoolManager.Application.Transport;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI11_Profile;
 using SchoolManager.Desktop.Screens.UI12_Admission;
@@ -70,6 +71,9 @@ public sealed record StudentParts(
 
     /// <summary>The houses of the school (TASK-087). Without it the House box is not shown.</summary>
     public IHouseStore? Houses { get; init; }
+
+    /// <summary>The bus stops, for the box of the new admission (UI-12, TASK-072). Without it the box is not shown.</summary>
+    public ITransportStore? Transport { get; init; }
 
     public bool HasCertificates => Certificates is not null && CertificatePaper is not null && Pc is not null;
 }

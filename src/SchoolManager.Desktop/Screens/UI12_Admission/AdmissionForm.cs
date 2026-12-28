@@ -55,12 +55,15 @@ public sealed class AdmissionForm : StudentForm
     private readonly FieldLabel _cardField;
     private readonly CardAddressBox _card = new(null, string.Empty);
     private readonly ComboBox? _house;
+    private readonly ComboBox? _busStop;
+    private readonly IReadOnlyList<(long Id, string Text)>? _busStops;
 
     // Which parent is the main contact follows the phones until the user chooses.
     private bool _mainChosen;
 
     public AdmissionForm(
-        StudentParts parts, CurrentUser user, IReadOnlyList<SectionChoice> sections, IReadOnlyList<HouseChoice>? houses = null)
+        StudentParts parts, CurrentUser user, IReadOnlyList<SectionChoice> sections, IReadOnlyList<HouseChoice>? houses = null,
+        IReadOnlyList<(long Id, string Text)>? busStops = null)
         : base("New admission", "Save")
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -92,6 +95,14 @@ public sealed class AdmissionForm : StudentForm
         {
             _house = HousePick.Make(houses, null);
             Put(student, "House", _house, optional: true);
+        }
+
+        if (busStops is { Count: > 0 })
+        {
+            _busStops = busStops;
+            _busStop = FormParts.List(new object[] { "No bus" }.Concat(busStops.Select(stop => (object)stop.Text)), "No bus");
+            _busStop.Name = "BusStop";
+            Put(student, "Bus stop", _busStop, optional: true);
         }
 
         var who = new Grid();
@@ -198,7 +209,8 @@ public sealed class AdmissionForm : StudentForm
                 Section?.Id,
                 _subjectList.Children.OfType<CheckBox>().Where(tick => tick.IsChecked == true).Select(tick => (long)tick.Tag).ToList(),
                 SiblingIds,
-                _photo.Photo),
+                _photo.Photo,
+                BusStopId: _busStop is { SelectedIndex: > 0 } ? _busStops![_busStop.SelectedIndex - 1].Id : null),
             ContinueAnyway);
         Outcome = saved.IsSuccess ? saved.Value : null;
         return saved;

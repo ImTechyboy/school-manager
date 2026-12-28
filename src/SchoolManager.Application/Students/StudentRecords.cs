@@ -72,7 +72,8 @@ public sealed record Admission(
     IReadOnlyList<long>? OptionalSubjectIds = null,
     IReadOnlyList<long>? SiblingIds = null,
     byte[]? Photo = null,
-    IReadOnlyList<DocumentFile>? Documents = null);
+    IReadOnlyList<DocumentFile>? Documents = null,
+    long? BusStopId = null);
 
 /// <summary>A change to a student. Class, section and leaving have their own actions.</summary>
 /// <param name="RowVersion">As read, so that two people cannot overwrite each other.</param>

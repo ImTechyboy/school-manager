@@ -15,9 +15,10 @@ public abstract class TransportView : UserControl
     private readonly MessageBar _refused = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8), KeepsInView = true };
     private bool _loaded;
 
-    protected TransportView(ITransportStore store, CurrentUser user, bool may)
+    protected TransportView(ITransportStore store, CurrentUser user, bool may, ITransportStudents? students = null)
     {
         Store = store;
+        Students = students;
         User = user;
         May = may;
         Page.Children.Add(_done);
@@ -45,6 +46,8 @@ public abstract class TransportView : UserControl
     }
 
     protected ITransportStore Store { get; }
+
+    protected ITransportStudents? Students { get; }
 
     protected CurrentUser User { get; }
 
