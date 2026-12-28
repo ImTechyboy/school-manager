@@ -52,6 +52,18 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private readonly Button _leave = new() { Content = "Leave for selected" };
     private readonly Button _late = new() { Content = "Decide late punch", Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _import = new() { Content = "Import punches" };
+    private readonly Button _get = new() { Content = "Get from machine", Margin = new Thickness(8, 0, 0, 0) };
+    private readonly Button _matchId = new() { Content = "Match this ID" };
+    private readonly MessageBar _banner = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly PagedRows<object> _badRows = new([], 500);
+    private readonly PagedRows<object> _unmatchedRows = new([], 500);
+    private readonly ListTable _badTable;
+    private readonly ListTable _unmatchedTable;
+    private readonly TextBlock _badTitle = FormParts.Text("Bad dates", "SectionTitle", 4);
+    private readonly TextBlock _unmatchedTitle = FormParts.Text("IDs not matched to anyone", "SectionTitle", 4);
+    private readonly MachineLinkServices? _link;
+    private readonly System.Windows.Threading.DispatcherTimer _bannerTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private PunchReview? _punchReview;
     private readonly Button _previous = new() { Content = "Previous day", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _next = new() { Content = "Next day", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _today = new() { Content = "Today" };
@@ -63,8 +75,9 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private bool _mayRecordLeave = true;
     private bool _leaveRead;
 
-    public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user, IPunchSheets sheets)
+    public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user, IPunchSheets sheets, MachineLinkServices? link = null)
     {
+        _link = link;
         _sheets = sheets;
         _work = work;
         _clock = clock;
@@ -91,6 +104,12 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
             ("Unpaid leave", nameof(MonthRow.UnpaidLeave), 1.5), ("Holidays", nameof(MonthRow.Holidays), 1.3),
             ("Days off", nameof(MonthRow.DaysOff), 1.2), ("Hours", nameof(MonthRow.Hours), 1.2), ("To review", nameof(MonthRow.ToReview), 1.3));
 
+        _badTable = SmallTable.Make(
+            _badRows, 200, ("Time", nameof(BadRow.Time), 2), ("Machine", nameof(BadRow.Machine), 2), ("Machine User ID", nameof(BadRow.MachineUserId), 1.6),
+            ("Staff", nameof(BadRow.Staff), 3));
+        _unmatchedTable = SmallTable.Make(
+            _unmatchedRows, 200, ("Machine", nameof(UnmatchedRow.Machine), 2), ("Machine User ID", nameof(UnmatchedRow.MachineUserId), 1.6), ("Punches", nameof(UnmatchedRow.Punches), 1));
+        _banner.KeepInView();
         _done.KeepInView();
         _problem.KeepInView();
         _reasonField = new FieldLabel { Label = "Reason for changing a final day", Content = _reason, Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
@@ -116,6 +135,8 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _leave.Click += (_, _) => OpenLeave();
         _late.Click += async (_, _) => await DecideLateAsync();
         _import.Click += async (_, _) => await OpenImportAsync();
+        _get.Click += async (_, _) => await GetFromMachineAsync();
+        _matchId.Click += async (_, _) => await MatchIdAsync();
         _monthName.SelectionChanged += async (_, _) => await LoadMonthAsync();
         _year.SelectionChanged += async (_, _) => await LoadMonthAsync();
         _tabs.SelectionChanged += async (_, e) =>
@@ -131,9 +152,21 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
             {
                 await LoadMonthAsync();
             }
+
+            if (_tabs.SelectedIndex == 2)
+            {
+                await ReadReviewAsync();
+            }
         };
         PageRoom.Fill(this);
-        Loaded += async (_, _) => await LoadDayAsync();
+        Loaded += async (_, _) =>
+        {
+            await LoadDayAsync();
+            await ReadBannerAsync();
+            _bannerTimer.Start();
+        };
+        Unloaded += (_, _) => _bannerTimer.Stop();
+        _bannerTimer.Tick += async (_, _) => await ReadBannerAsync();
     }
 
     /// <summary>The day to open on, when the Principal comes from "Late punches to approve" on Home (TASK-086).</summary>
@@ -184,6 +217,16 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
 
     public Button ImportButton => _import;
 
+    public Button GetButton => _get;
+
+    public Button MatchIdButton => _matchId;
+
+    public MessageBar Banner => _banner;
+
+    public ListTable BadTable => _badTable;
+
+    public ListTable UnmatchedTable => _unmatchedTable;
+
     public MessageBar Done => _done;
 
     public MessageBar Problem => _problem;
@@ -201,7 +244,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private UIElement BuildPage()
     {
         var dayTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        dayTab.Children.Add(FormParts.Row(_previous, _day, new FrameworkElement { Width = 8 }, _next, _today, new FrameworkElement { Width = 24 }, _import));
+        dayTab.Children.Add(FormParts.Row(_previous, _day, new FrameworkElement { Width = 8 }, _next, _today, new FrameworkElement { Width = 24 }, _import, _get));
         dayTab.Children.Add(new FrameworkElement { Height = 8 });
         dayTab.Children.Add(_done);
         dayTab.Children.Add(_problem);
@@ -223,8 +266,20 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
 
         _tabs.Items.Add(new TabItem { Header = "Day", Content = dayTab });
         _tabs.Items.Add(new TabItem { Header = "Month", Content = monthTab });
+
+        // Punches that could not count, and IDs of a machine that nobody owns yet (TASK-078).
+        var reviewTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        reviewTab.Children.Add(_badTitle);
+        reviewTab.Children.Add(_badTable);
+        reviewTab.Children.Add(new FrameworkElement { Height = 12 });
+        reviewTab.Children.Add(_unmatchedTitle);
+        reviewTab.Children.Add(_unmatchedTable);
+        reviewTab.Children.Add(new FrameworkElement { Height = 8 });
+        reviewTab.Children.Add(_matchId);
+        _tabs.Items.Add(new TabItem { Header = "Review punches", Content = reviewTab });
         var page = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
         page.Children.Add(FormParts.Text("Staff attendance", "SectionTitle", 8));
+        page.Children.Add(_banner);
         page.Children.Add(_tabs);
 
         return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -332,6 +387,106 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _late.Visibility = _user.Role == Role.Principal && _chosen is { NeedsReview: true, ReviewReason: { } reason }
             && reason.StartsWith(PunchDay.LatePunch, StringComparison.Ordinal) ? Visibility.Visible : Visibility.Collapsed;
         _import.Visibility = RolePermissions.For(_user.Role, PunchImportRules.Permission) == Grant.Yes ? Visibility.Visible : Visibility.Collapsed;
+        _get.Visibility = _link is not null && RolePermissions.For(_user.Role, GetFromMachinesAction.Permission) == Grant.Yes ? Visibility.Visible : Visibility.Collapsed;
+        _matchId.Visibility = RolePermissions.For(_user.Role, MatchMachineUserAction.Permission) == Grant.Yes ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // The banner of a machine that has been silent for 3 reads in a row (TASK-078).
+    private async Task ReadBannerAsync()
+    {
+        var alerts = await new ReadLinkAlertsAction(_work).RunAsync(_user);
+        _banner.Text = alerts.IsSuccess ? string.Join(" ", alerts.Value) : string.Empty;
+    }
+
+    // "Get from machine": reads every machine that is read over the network, then the day and the lists are read again.
+    private async Task GetFromMachineAsync()
+    {
+        if (_busy || _link is null)
+        {
+            return;
+        }
+
+        _busy = true;
+        _done.Text = _problem.Text = string.Empty;
+
+        // A big log or a machine that is off takes many seconds, so the page says that it is reading.
+        _done.Text = "Reading the machine...";
+        var keepFocus = KeyboardPlace.IsOn(_get);
+        _get.IsEnabled = false;
+
+        try
+        {
+            var read = await new GetFromMachinesAction(_work, new GetFromMachineAction(_work, _link.Link, _link.Gate, _clock)).RunAsync(_user);
+
+            _done.Text = string.Empty;
+
+            if (!read.IsSuccess)
+            {
+                _problem.Text = read.Error!.Message;
+            }
+            else
+            {
+                var (done, problem) = read.Value.Words();
+                _done.Text = done;
+                _problem.Text = problem;
+            }
+        }
+        finally
+        {
+            _busy = false;
+            _get.IsEnabled = true;
+
+            // WPF takes the keyboard from a switched-off button and does not give it back (DEC-48).
+            if (keepFocus)
+            {
+                KeyboardPlace.Return(_get, _get);
+            }
+        }
+
+        await ReadDayAsync();
+        await ReadBannerAsync();
+
+        if (_tabs.SelectedIndex == 2)
+        {
+            await ReadReviewAsync();
+        }
+    }
+
+    private async Task ReadReviewAsync()
+    {
+        var read = await new ReadPunchReviewAction(_work, _clock).RunAsync(_user);
+
+        if (!read.IsSuccess)
+        {
+            _problem.Text = read.Error!.Message;
+            return;
+        }
+
+        _punchReview = read.Value;
+        _badRows.Replace(read.Value.BadDates.Select(bad => new BadRow(bad)));
+        _unmatchedRows.Replace(read.Value.Unmatched.Select(one => new UnmatchedRow(one)));
+        _badTitle.Text = read.Value.BadDates.Count == 0 ? "Bad dates: none"
+            : read.Value.MoreBadDates ? $"Bad dates (the newest {read.Value.BadDates.Count})" : $"Bad dates ({read.Value.BadDates.Count})";
+        _unmatchedTitle.Text = read.Value.Unmatched.Count == 0 ? "IDs not matched to anyone: none" : $"IDs not matched to anyone ({read.Value.Unmatched.Count})";
+    }
+
+    private async Task MatchIdAsync()
+    {
+        if (_unmatchedTable.SelectedItem is not UnmatchedRow row || _punchReview is not { } review)
+        {
+            _problem.Text = "Choose the ID to match.";
+            return;
+        }
+
+        var window = new MatchIdWindow(_work, _clock, _user, row.Line, review.Staff) { Owner = Window.GetWindow(this) };
+        window.ShowDialog();
+
+        if (window.Matched)
+        {
+            _done.Text = "Matched.";
+            await ReadReviewAsync();
+            await ReadDayAsync();
+        }
     }
 
     // UI-28 opens over this page. When it is closed, the day is read again, as the new punches may have changed it.
@@ -533,6 +688,26 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         }
 
         _month.Replace(read.Value.Select(line => new MonthRow(line)));
+    }
+
+    private sealed record BadRow(BadPunch Line)
+    {
+        public string Time => Line.At.ToString("dd MMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture);
+
+        public string Machine => Line.Machine;
+
+        public string MachineUserId => Line.MachineUserId;
+
+        public string Staff => Line.Staff ?? "Not matched";
+    }
+
+    private sealed record UnmatchedRow(UnmatchedLine Line)
+    {
+        public string Machine => Line.Machine;
+
+        public string MachineUserId => Line.MachineUserId;
+
+        public string Punches => Line.Punches.ToString(CultureInfo.InvariantCulture);
     }
 
     private sealed record Row(StaffDayLine Line)
