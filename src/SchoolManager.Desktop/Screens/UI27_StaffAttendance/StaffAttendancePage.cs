@@ -411,6 +411,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
 
         // A big log or a machine that is off takes many seconds, so the page says that it is reading.
         _done.Text = "Reading the machine...";
+        var keepFocus = KeyboardPlace.IsOn(_get);
         _get.IsEnabled = false;
 
         try
@@ -434,6 +435,12 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         {
             _busy = false;
             _get.IsEnabled = true;
+
+            // WPF takes the keyboard from a switched-off button and does not give it back (DEC-48).
+            if (keepFocus)
+            {
+                KeyboardPlace.Return(_get, _get);
+            }
         }
 
         await ReadDayAsync();
