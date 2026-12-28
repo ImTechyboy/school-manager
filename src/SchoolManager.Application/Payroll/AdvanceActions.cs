@@ -1,5 +1,6 @@
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Students;
@@ -26,6 +27,7 @@ public static class AdvanceRules
     public const string NoReason = "Enter the reason for cancelling.";
     public const string AlreadyCancelled = "This advance is already cancelled.";
     public const string Recovered = "Part of this advance is already taken back on a payslip, so it cannot be cancelled.";
+    public const string BeforeJoining = "The day cannot be before the day this person joined.";
     public const string CountClosed = "The cash of this day is already counted. Choose a later day, or reopen the count first.";
     public const string CancelClosed = "Today's cash is already counted. Reopen the count first, then cancel the advance.";
 
@@ -41,30 +43,6 @@ public static class AdvanceRules
         ArgumentNullException.ThrowIfNull(advances);
 
         return advances.Sum(advance => advance.LeftPaise);
-    }
-
-    /// <summary>
-    /// What a payslip takes back, for payroll (TASK-076). The older advance is taken first. Each one takes its monthly amount, or what is
-    /// left of it if that is less, and never more than the pay still free. What is not taken stays owed and is taken in a later month (RULE-39).
-    /// </summary>
-    public static IReadOnlyList<(long AdvanceId, long Paise)> Recover(IEnumerable<StaffAdvance> advances, long availablePaise)
-    {
-        ArgumentNullException.ThrowIfNull(advances);
-        var free = Math.Max(0, availablePaise);
-        var taken = new List<(long, long)>();
-
-        foreach (var advance in advances.Where(one => one.LeftPaise > 0).OrderBy(one => one.Date).ThenBy(one => one.Id))
-        {
-            var paise = Math.Min(Math.Min(advance.MonthlyRecoveryPaise, advance.LeftPaise), free);
-
-            if (paise > 0)
-            {
-                taken.Add((advance.Id, paise));
-                free -= paise;
-            }
-        }
-
-        return taken;
     }
 
     internal static string Clean(string? note) => TextCleaner.Clean(note ?? string.Empty);
@@ -177,6 +155,17 @@ public sealed class AddStaffAdvanceAction(IUnitOfWorkFactory data, IClock clock)
                 return SalaryRules.Rule<long>(AdvanceRules.HasLeft);
             }
 
+            if (staff.Details.JoinedOn is { } joined && day < joined)
+            {
+                return SalaryRules.Wrong<long>(AdvanceRules.BeforeJoining);
+            }
+
+            // The same first day as an expense has (BUG-589).
+            if (day < DailyBookRules.Earliest(clock.Today))
+            {
+                return SalaryRules.Wrong<long>(DailyBookRules.TooOldFor(clock.Today));
+            }
+
             if (mode == PaymentMode.Cash && unit.Salaries.CashClosedFrom(day))
             {
                 return SalaryRules.Rule<long>(AdvanceRules.CountClosed);
@@ -256,7 +245,7 @@ public sealed class CancelStaffAdvanceAction(IUnitOfWorkFactory data, IClock clo
             unit.History.Add(user, new HistoryEntry(
                 "CANCEL", "staff_advance", advanceId, why,
                 new { status = "ACTIVE" },
-                new { status = "CANCELLED", amountPaise = advance.AmountPaise }));
+                new { status = "CANCELLED", staff = unit.Staff.Get(advance.StaffId)?.FullName, amountPaise = advance.AmountPaise }));
             unit.Commit();
 
             return Result.Success(true);

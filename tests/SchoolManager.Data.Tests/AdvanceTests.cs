@@ -105,6 +105,12 @@ public sealed class AdvanceTests : IDisposable
         Assert.Equal(AdvanceRules.WrongMode, await Why(today, 1000, 100, PaymentMode.Card));
         Assert.Equal(AdvanceRules.LongNote, await Why(today, 1000, 100, note: new string('a', 201)));
         Assert.Equal(AdvanceRules.NotFoundStaff, await Why(today, 1000, 100, who: 9999));
+
+        // The first day is the same as for an expense, and nobody is given money before joining (BUG-589).
+        var noJoin = (await new AddStaffAction(_school.Data, _school.Clock).RunAsync(
+            principal, new("Meera Das", null, "Clerk", null, null, null, new DateOnly(2000, 1, 1)))).Value;
+        Assert.Equal(SchoolManager.Application.DailyBook.DailyBookRules.TooOldFor(today), await Why(new DateOnly(2001, 4, 11), 1000, 100, who: noJoin));
+        Assert.Equal(AdvanceRules.BeforeJoining, await Why(new DateOnly(2020, 3, 31), 1000, 100));
         Assert.Empty(Advances(staff));
     }
 
@@ -153,7 +159,7 @@ public sealed class AdvanceTests : IDisposable
         var read = (await new ReadStaffAdvancesAction(_school.Data).RunAsync(principal, staff)).Value;
         Assert.Equal(2, read.Advances.Count);
         Assert.Equal(300_000, read.OwedPaise);
-        Assert.Equal(1, _school.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'staff_advance' AND action = 'CANCEL';"));
+        Assert.Equal(1, _school.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'staff_advance' AND action = 'CANCEL' AND json_extract(new_json, '$.staff') = 'Sunita Verma';"));
 
         Recover(staff, second, 50_000, "2027-01", final: true);
         Assert.Equal(AdvanceRules.Recovered, (await cancel.RunAsync(principal, second, "Too late")).Error!.Message);
@@ -172,29 +178,6 @@ public sealed class AdvanceTests : IDisposable
         Assert.True(read.HasLeft);
         Assert.Equal(400_000, read.OwedPaise);
         Assert.Equal(AdvanceRules.HasLeft, (await Give("principal", staff, 100, 100)).Error!.Message);
-    }
-
-    [Fact]
-    public void The_older_advance_is_taken_first_and_nothing_goes_below_the_pay()
-    {
-        StaffAdvance Make(long id, int day, long rupees, long monthly, long recovered = 0) => new(
-            id, 1, new DateOnly(2027, 1, day), rupees * 100, monthly * 100, PaymentMode.Cash, null, false, null, recovered * 100);
-
-        var older = Make(1, 5, 3000, 1000);
-        var newer = Make(2, 20, 2000, 1500);
-
-        // Each takes its monthly amount, the older one first.
-        Assert.Equal([(1L, 100_000L), (2L, 150_000L)], AdvanceRules.Recover([newer, older], 1_000_000));
-
-        // Not enough pay: the older one is paid first, the newer one gets what is free, and the rest stays owed.
-        Assert.Equal([(1L, 100_000L), (2L, 20_000L)], AdvanceRules.Recover([newer, older], 120_000));
-        Assert.Equal([(1L, 50_000L)], AdvanceRules.Recover([newer, older], 50_000));
-        Assert.Empty(AdvanceRules.Recover([newer, older], 0));
-        Assert.Empty(AdvanceRules.Recover([newer, older], -5));
-
-        // What is left, if less than the month, is all that is taken. A cancelled or paid-off advance takes nothing.
-        Assert.Equal([(1L, 3_000L)], AdvanceRules.Recover([Make(1, 5, 3000, 1000, recovered: 2970)], 1_000_000));
-        Assert.Empty(AdvanceRules.Recover([Make(1, 5, 3000, 1000, recovered: 3000), older with { Cancelled = true }], 1_000_000));
     }
 
     [Fact]

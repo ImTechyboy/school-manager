@@ -422,6 +422,12 @@ internal static class StaffCheck
             yield return "After giving an advance, it is not in the list with what is owed, or the drawer says that something is not saved";
         }
 
+        // BUG-585: the form is on again after it saves, and the keyboard is in the first box, not on the button.
+        if (!tab.AmountBox.IsEnabled || !tab.GiveButton.IsEnabled || tab.GiveButton.IsKeyboardFocused)
+        {
+            yield return "After giving an advance the form is still off, or the keyboard is on Give advance";
+        }
+
         tab.Table.SelectedIndex = 0;
         tab.AskToCancel = () => true;
         ShellCheck.Click(tab.CancelButton);

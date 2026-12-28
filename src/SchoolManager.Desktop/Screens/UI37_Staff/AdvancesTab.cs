@@ -152,10 +152,20 @@ public sealed class AdvancesTab : UserControl
     public async Task ShowAsync(long staffId)
     {
         _staffId = staffId;
+
+        // Nothing of the person before can be given or cancelled while this one is read (BUG-583).
+        _mayChange = false;
+        _form.Visibility = Visibility.Collapsed;
+        _rows.Replace([]);
         _done.Text = _problem.Text = _detail.Text = _owed.Text = string.Empty;
         _again.Visibility = Visibility.Collapsed;
         ResetForm();
         var read = await new ReadStaffAdvancesAction(_work).RunAsync(_user, staffId);
+
+        if (staffId != _staffId)
+        {
+            return;
+        }
 
         if (!read.IsSuccess)
         {
@@ -226,32 +236,53 @@ public sealed class AdvancesTab : UserControl
             return;
         }
 
-        _busy = true;
-        _give.IsEnabled = false;
+        var staffId = _staffId;
+        var day = _on.SelectedDate is { } picked ? DateOnly.FromDateTime(picked) : (DateOnly?)null;
+        var mode = (_mode.SelectedItem as Pick<PaymentMode>)?.Value ?? PaymentMode.Cash;
+        Control next = _amount;
+        Begin();
 
         try
         {
-            var day = _on.SelectedDate is { } picked ? DateOnly.FromDateTime(picked) : (DateOnly?)null;
-            var mode = (_mode.SelectedItem as Pick<PaymentMode>)?.Value ?? PaymentMode.Cash;
             var saved = await new AddStaffAdvanceAction(_work, _clock).RunAsync(
-                _user, _staffId, day, _amount.Amount.Value.Paise, _monthly.Amount.Value.Paise, mode, _note.Text);
+                _user, staffId, day, _amount.Amount.Value.Paise, _monthly.Amount.Value.Paise, mode, _note.Text);
+
+            if (staffId != _staffId)
+            {
+                return;
+            }
 
             if (!saved.IsSuccess)
             {
-                Refused(saved.Error!.Message);
+                next = Refused(saved.Error!.Message);
                 return;
             }
 
             ResetForm();
-            _done.Text = mode == PaymentMode.Cash ? "The advance was saved. It is in today's daily book." : "The advance was saved.";
+            _done.Text = mode == PaymentMode.Cash
+                ? (day == _clock.Today ? "The advance was saved. It is in today's daily book." : "The advance was saved. It is in the daily book of its day.")
+                : "The advance was saved.";
             await ReloadAsync();
             Changed?.Invoke(this, EventArgs.Empty);
         }
         finally
         {
-            _busy = false;
-            _give.IsEnabled = true;
+            End(next);
         }
+    }
+
+    // The form is off while it saves, so that nothing typed then is emptied afterwards (BUG-585).
+    private void Begin()
+    {
+        _busy = true;
+        _form.IsEnabled = false;
+    }
+
+    private void End(Control next)
+    {
+        _busy = false;
+        _form.IsEnabled = true;
+        KeyboardPlace.Return(_give, next);
     }
 
     private async Task CancelAsync()
@@ -287,15 +318,23 @@ public sealed class AdvancesTab : UserControl
             return;
         }
 
-        _busy = true;
+        var staffId = _staffId;
+        Control next = _table;
+        Begin();
 
         try
         {
             var result = await new CancelStaffAdvanceAction(_work, _clock).RunAsync(_user, line.Advance.Id, _reason.Text);
 
+            if (staffId != _staffId)
+            {
+                return;
+            }
+
             if (!result.IsSuccess)
             {
-                Refused(result.Error!.Message);
+                _problem.Text = result.Error!.Message;
+                next = _reason;
                 return;
             }
 
@@ -306,40 +345,39 @@ public sealed class AdvancesTab : UserControl
         }
         finally
         {
-            _busy = false;
+            End(next);
         }
     }
 
     private async Task ReloadAsync()
     {
-        var read = await new ReadStaffAdvancesAction(_work).RunAsync(_user, _staffId);
+        var staffId = _staffId;
+        var read = await new ReadStaffAdvancesAction(_work).RunAsync(_user, staffId);
 
-        if (read.IsSuccess)
+        if (read.IsSuccess && staffId == _staffId)
         {
             Show(read.Value);
         }
     }
 
-    // A mistake in a box stands under the box, and the cursor goes there (UI_GUIDE section 6).
-    private void Refused(string message)
+    // A mistake in a box stands under the box, and the keyboard goes there (UI_GUIDE section 6). Gives the box.
+    private Control Refused(string message)
     {
         switch (message)
         {
-            case AdvanceRules.NoDate or AdvanceRules.WrongDate or AdvanceRules.FutureDate or AdvanceRules.CountClosed:
+            case AdvanceRules.NoDate or AdvanceRules.WrongDate or AdvanceRules.FutureDate or AdvanceRules.CountClosed or AdvanceRules.BeforeJoining:
+            case { } when message.StartsWith("That date is too long ago", StringComparison.Ordinal):
                 _onField.Error = message;
-                _on.Focus();
-                break;
+                return _on;
             case AdvanceRules.WrongAmount:
                 _amountField.Error = message;
-                _amount.Focus();
-                break;
+                return _amount;
             case AdvanceRules.NoRecovery or AdvanceRules.RecoveryTooBig:
                 _monthlyField.Error = message;
-                _monthly.Focus();
-                break;
+                return _monthly;
             default:
-                _problem.Text = message;
-                break;
+                _problem.Text = message ?? string.Empty;
+                return _amount;
         }
     }
 

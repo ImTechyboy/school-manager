@@ -655,6 +655,12 @@ public sealed class DailyBookTests : FeeTests
         Assert.Equal(Rupees(6_700 + 2_500), back.Expected);
         Assert.Contains(back.Entries, entry => entry.Source == BookSource.StaffAdvance && entry.IsReversal && entry.IsIn);
         Assert.Equal(Rupees(6_700), (await Day(Accountant, "2026-04-10")).Expected);
+
+        // BUG-587: the day after the cancelling opens with the cash that came back, and the list of the month has both days.
+        Assert.Equal(Rupees(9_200), (await Day(Accountant, "2026-04-12")).Opening);
+        var month = _book.ReadDays(Date("2026-04-01"), Date("2026-04-30"), Accountant).Value;
+        Assert.Equal([Date("2026-04-10"), Date("2026-04-11")], month.Select(one => one.Date).Where(one => one >= Date("2026-04-10") && one <= Date("2026-04-11")));
+        Assert.Equal(Rupees(9_200), month.Single(one => one.Date == Date("2026-04-11")).Expected);
     }
 
     private long Category() => _book.Categories().Value[0].Id;
