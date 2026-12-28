@@ -431,6 +431,8 @@ internal static class LoginCheck
     // One user in memory. It stands in for the data, which the Gallery does not use.
     private sealed class FakeSchool : IUnitOfWorkFactory, IUnitOfWork, IUsers, IHistory, ISettings, IClock
     {
+        public SchoolManager.Application.Payroll.ISalaries Salaries => throw new NotSupportedException();
+
         private UserAccount _user = new(
             2, "principal", "Test principal", Role.Principal, PasswordHasher.Hash(Right), PasswordHasher.Hash(LoginCheck.Pin),
             false, 0, 0, null, true);

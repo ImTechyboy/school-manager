@@ -363,6 +363,16 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(RejoinStaffAction), Head,
                 () => new RejoinStaffAction(_work, _clock).RunAsync(Head, Sunita().Id, Sunita().Version, _clock.Today));
 
+            var bonus = new SalaryPartInput("Bonus", SalaryKind.Earning, false, false);
+            await watch.Step(nameof(AddSalaryPartAction), Head, () => new AddSalaryPartAction(_work, _clock).RunAsync(Head, bonus));
+            (long Id, long Version) Bonus() => (Number("SELECT id FROM salary_component WHERE name = 'Bonus';"), Number("SELECT row_version FROM salary_component WHERE name = 'Bonus';"));
+            await watch.Step(nameof(ChangeSalaryPartAction), Head,
+                () => new ChangeSalaryPartAction(_work, _clock).RunAsync(Head, Bonus().Id, Bonus().Version, bonus with { ReducesWithAbsence = true }));
+            await watch.Step(nameof(SetSalaryPartActiveAction), Head,
+                () => new SetSalaryPartActiveAction(_work, _clock).RunAsync(Head, Bonus().Id, Bonus().Version, false));
+            await watch.Step(nameof(SaveStaffSalaryAction), Head,
+                () => new SaveStaffSalaryAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, [new(Number("SELECT id FROM salary_component WHERE is_basic = 1;"), 2_000_000, null)]));
+
             var shift = new ShiftDetails("Early", new(7, 0), new(13, 0), 10, 240, 2, [7]);
             await watch.Step(nameof(SaveShiftAction), Head, () => new SaveShiftAction(_work, _clock).RunAsync(Head, null, shift));
             var early = Number("SELECT id FROM shift_group WHERE name = 'Early';");
