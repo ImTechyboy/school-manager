@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.IO;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using SchoolManager.Application.Security;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.IdCards;
@@ -11,8 +14,8 @@ using SchoolManager.Desktop.Screens.UI10_Students;
 namespace SchoolManager.Desktop.Screens.UI35_IdCards;
 
 /// <summary>
-/// UI-35: choose a class or search, tick the students and print their ID cards, 10 to an A4 page. Students with
-/// no photo are listed first and marked, so that they are not forgotten. It is a tab of the Certificates page.
+/// UI-35: choose a class or search, tick the students and print their ID cards, 9 to an A4 page, in the look the principal chose. Students
+/// with no photo, or with an address that does not fit, are listed first and marked, so that they are not forgotten. It is a tab of the Certificates page.
 /// </summary>
 public sealed class IdCardsView : UserControl
 {
@@ -27,6 +30,17 @@ public sealed class IdCardsView : UserControl
     private readonly TextBlock _count = FormParts.Text(string.Empty, "Label");
     private readonly Button _print;
     private readonly Button _show;
+    private readonly ComboBox _style = FormParts.List([]);
+    private readonly ComboBox _colour = FormParts.List([]);
+    private readonly CheckBox _houses = new() { Content = "Use house colours", Margin = new Thickness(0, 0, 0, 8) };
+    private readonly Button _saveLook;
+    private readonly Image _picture = new() { Width = 250, Stretch = System.Windows.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock _pictureNote = FormParts.Text(string.Empty, "Label", 8);
+    private readonly bool _mayChooseLook;
+    private IdCardLook _saved = new();
+    private bool _lookRead;
+    private bool _lookQuiet;
+    private int _previewRun;
     private readonly List<(CheckBox Box, IdCardStudent Student)> _rows = [];
     private IReadOnlyList<SectionChoice> _sections = [];
     private bool _busy;
@@ -40,6 +54,23 @@ public sealed class IdCardsView : UserControl
         _parts = parts;
         _user = user;
         Focusable = false;
+        _mayChooseLook = parts.IdCardLooks is not null && RolePermissions.For(user.Role, IdCardLookRules.Change) == Grant.Yes;
+        _style.Name = "IdCardStyle";
+        _style.Width = 180;
+        _style.ItemsSource = new object[] { IdCardStyle.Band, IdCardStyle.Round, IdCardStyle.Stripe }.Select(one => (object)IdCardColours.Name((IdCardStyle)one)).ToList();
+        _colour.Name = "IdCardColour";
+        _colour.Width = 240;
+        _colour.ItemsSource = IdCardColours.Names.Select((name, index) => (object)$"{index + 1}. {name}").ToList();
+        _houses.Name = "IdCardUseHouses";
+        _saveLook = FormParts.Button("Save look", "SecondButton", () => _ = SaveLookAsync());
+        _saveLook.Name = "SaveIdCardLook";
+        _saveLook.Margin = new Thickness(8, 0, 0, 0);
+        _picture.Name = "IdCardPreview";
+        System.Windows.Automation.AutomationProperties.SetName(_picture, "Preview of the first chosen card");
+        _style.SelectionChanged += (_, _) => LookChanged();
+        _colour.SelectionChanged += (_, _) => LookChanged();
+        _houses.Checked += (_, _) => LookChanged();
+        _houses.Unchecked += (_, _) => LookChanged();
         _class.Name = "IdCardClass";
         _class.Width = 220;
         _find.Name = "FindIdCards";
@@ -77,8 +108,9 @@ public sealed class IdCardsView : UserControl
         var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(_message);
         page.Children.Add(FormParts.Text(
-            "Choose a class or type a name, tick the students and print. 10 cards go on each A4 page, 85.6 x 54 mm, with a line to cut along. "
-            + "Students with no photo are listed first.", "Label", 8));
+            "Choose a class or type a name, tick the students and print. 9 cards go on each A4 page, 54 x 85.6 mm, with a line to cut along. "
+            + "Students with no photo, or with an address that does not fit, are listed first under \"Check these before printing\".", "Label", 8));
+        page.Children.Add(LookPanel());
         page.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8),
@@ -90,6 +122,8 @@ public sealed class IdCardsView : UserControl
             Children = { all, none, new FrameworkElement { Width = 16 }, _print },
         });
         page.Children.Add(_count);
+        page.Children.Add(_pictureNote);
+        page.Children.Add(_picture);
         page.Children.Add(_lines);
         Content = page;
         Loaded += async (_, _) => await PrepareAsync();
@@ -107,6 +141,7 @@ public sealed class IdCardsView : UserControl
 
         _prepared = true;
         _sectionsRead = false;
+        await ReadLookAsync();
         var sections = await new ReadStudentsAction(_parts.Queries).SectionsAsync(_user);
         _sections = sections.IsSuccess ? [.. sections.Value.Where(one => one.InUse)] : [];
         var choices = new List<object> { "All classes" };
@@ -178,6 +213,12 @@ public sealed class IdCardsView : UserControl
                 _lines.Children.Add(FormParts.Text("No student was found.", below: 8));
             }
 
+            if (read.Value.Any(student => student.AddressCheck))
+            {
+                _lines.Children.Add(FormParts.Text(
+                    "Check these before printing: a student marked \"Check address\" has a card address that does not fit on the card. Open the student and shorten it.", "Label", 8));
+            }
+
             var listed = kept.Select(student => (Student: student, Ticked: true))
                 .Concat(read.Value.Where(student => kept.All(one => one.Id != student.Id)).Take(MostShown).Select(student => (Student: student, Ticked: false)));
 
@@ -185,7 +226,7 @@ public sealed class IdCardsView : UserControl
             {
                 var box = new CheckBox
                 {
-                    Content = $"{(student.HasPhoto ? string.Empty : "No photo  ·  ")}{student.Name}  ·  {student.ClassName}  ·  Adm. no. {student.AdmissionNo}",
+                    Content = $"{(student.HasPhoto ? string.Empty : "No photo  ·  ")}{(student.AddressCheck ? "Check address  ·  " : string.Empty)}{student.Name}  ·  {student.ClassName}  ·  Adm. no. {student.AdmissionNo}",
                     Margin = new Thickness(0, 0, 0, 6),
                     IsChecked = ticked,
                 }.With("Tick");
@@ -216,11 +257,136 @@ public sealed class IdCardsView : UserControl
 
     private void OnTick(object? sender, RoutedEventArgs e) => Changed();
 
+    private StackPanel LookPanel()
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        panel.Children.Add(FormParts.Text("Look of the cards", "Label", 4));
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        row.Children.Add(_style);
+        row.Children.Add(new FrameworkElement { Width = 8 });
+        row.Children.Add(_colour);
+
+        if (_mayChooseLook)
+        {
+            row.Children.Add(_saveLook);
+        }
+
+        panel.Children.Add(row);
+        panel.Children.Add(_houses);
+
+        if (!_mayChooseLook)
+        {
+            panel.Children.Add(FormParts.Text("Only the principal saves the look of the cards. You can try the choices and see the preview.", "Label", 8));
+        }
+
+        return panel;
+    }
+
+    private IdCardLook Chosen() => new(
+        (IdCardStyle)Math.Max(0, _style.SelectedIndex), Math.Max(0, _colour.SelectedIndex) + 1, _houses.IsChecked == true);
+
+    private async Task ReadLookAsync()
+    {
+        if (_parts.IdCardLooks is null)
+        {
+            return;
+        }
+
+        var read = await new ReadIdCardLookAction(_parts.IdCardLooks).RunAsync(_user);
+
+        if (!read.IsSuccess)
+        {
+            ShowProblem(read.Error!.Message);
+            return;
+        }
+
+        _saved = read.Value;
+        _lookQuiet = true;
+        _style.SelectedIndex = (int)_saved.Style;
+        _colour.SelectedIndex = _saved.Colour - 1;
+        _houses.IsChecked = _saved.UseHouses;
+        _lookQuiet = false;
+        _lookRead = true;
+        await ShowPictureAsync();
+    }
+
+    private void LookChanged()
+    {
+        if (_lookQuiet || !_lookRead)
+        {
+            return;
+        }
+
+        _message.Text = string.Empty;
+        _ = ShowPictureAsync();
+    }
+
+    private async Task SaveLookAsync()
+    {
+        if (_parts.IdCardLooks is null || _busy)
+        {
+            return;
+        }
+
+        var look = Chosen();
+        var saved = await new SaveIdCardLookAction(_parts.IdCardLooks).RunAsync(_user, look);
+
+        if (saved.IsSuccess)
+        {
+            _saved = look;
+            _message.Kind = MessageKind.Success;
+            _message.Text = "The look of the ID cards was saved.";
+        }
+        else
+        {
+            ShowProblem(saved.Error!.Message);
+        }
+    }
+
+    // The first ticked card, drawn like the print, in the look that is chosen now (BUG-448).
+    private async Task ShowPictureAsync()
+    {
+        var run = ++_previewRun;
+        var first = _rows.FirstOrDefault(row => row.Box.IsChecked == true).Student;
+
+        if (first is null || _parts.IdCards is null || _parts.IdCardPreview is null)
+        {
+            _picture.Source = null;
+            _pictureNote.Text = _parts.IdCardPreview is null ? string.Empty : "Tick a student to see how the card will look.";
+            return;
+        }
+
+        var shown = await new PreviewIdCardAction(_parts.IdCards, _parts.IdCardPreview).RunAsync(_user, first.Id, Chosen());
+
+        if (run != _previewRun)
+        {
+            return;
+        }
+
+        if (!shown.IsSuccess)
+        {
+            _picture.Source = null;
+            ShowProblem(shown.Error!.Message);
+            return;
+        }
+
+        var image = new BitmapImage();
+        using var stream = new MemoryStream(shown.Value);
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        _picture.Source = image;
+        _pictureNote.Text = $"Preview of the card of {first.Name}.";
+    }
+
     // A tick that changes makes the last message old: it no longer says what will be printed (BUG-444).
     private void Changed()
     {
         _message.Text = string.Empty;
         Update();
+        _ = ShowPictureAsync();
     }
 
     private void Tick(bool on)

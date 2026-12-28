@@ -74,7 +74,8 @@ public sealed class MigrationTests : IDisposable
             [(1L, "0001_initial.sql", AppVersion, "2026-12-25T09:00:05Z"), (2L, "0002_staff_leave_by.sql", AppVersion, "2026-12-25T09:00:05Z"),
              (3L, "0003_t52_link.sql", AppVersion, "2026-12-25T09:00:05Z"), (4L, "0004_certificate_look.sql", AppVersion, "2026-12-25T09:00:05Z"),
              (5L, "0005_first_punch_cutoff.sql", AppVersion, "2026-12-25T09:00:05Z"),
-             (6L, "0006_t52_job.sql", AppVersion, "2026-12-25T09:00:05Z"), (7L, "0007_houses.sql", AppVersion, "2026-12-25T09:00:05Z")],
+             (6L, "0006_t52_job.sql", AppVersion, "2026-12-25T09:00:05Z"), (7L, "0007_houses.sql", AppVersion, "2026-12-25T09:00:05Z"),
+             (8L, "0008_id_card_look.sql", AppVersion, "2026-12-25T09:00:05Z")],
             rows);
         Assert.All(connection.Query<string>("SELECT script_sha256 FROM schema_version;"), sha => Assert.Equal(64, sha.Length));
     }
@@ -121,7 +122,7 @@ public sealed class MigrationTests : IDisposable
                 "fees.accountant_limit_paise=0", "fees.bounce_charge_paise=0", "fees.fine_amount_paise=0",
                 "fees.fine_grace_days=0", "fees.fine_max_paise=0", "fees.fine_type=NONE",
                 "fees.mid_year_joiner=FROM_JOINING_MONTH", "fees.sibling_leaves=KEEP_TO_YEAR_END", "fees.split_mode=A",
-                "fees.split_others_percent=10", "fees.start_date=", "print.receipt_hindi=OFF", "security.attendance_edit_days=7",
+                "fees.split_others_percent=10", "fees.start_date=", "idcards.colour=1", "idcards.style=BAND", "idcards.use_houses=OFF", "print.receipt_hindi=OFF", "security.attendance_edit_days=7",
                 "security.auto_lock_minutes=10", "security.teacher_logins=OFF", "staff.leave_by=PRINCIPAL",
             ],
             Names(connection, "SELECT key || '=' || value FROM app_setting ORDER BY key;"));

@@ -36,7 +36,7 @@ public sealed partial class StudentRepository : IIdCardStore
                         more.GetValueOrDefault(row.Id).Colour is { } colour ? HouseStore.Colour(colour) : null,
                         more.GetValueOrDefault(row.Id).Address,
                         more.GetValueOrDefault(row.Id).Check == 1))
-                    .OrderBy(card => card.HasPhoto),
+                    .OrderBy(card => card.HasPhoto && !card.AddressCheck),
             ];
 
             return Result.Success(cards);
