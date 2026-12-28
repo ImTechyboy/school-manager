@@ -16,8 +16,8 @@ public sealed partial class ProjectRulesTests
         ["SchoolManager.Attendance.Contracts"] = [],
         ["SchoolManager.Attendance.Helper"] = ["SchoolManager.Attendance.Contracts"],
         ["SchoolManager.Attendance.T52"] = ["SchoolManager.Attendance.Contracts"],
-        // Data and Printing are for joining the parts in App.xaml.cs only.
-        ["SchoolManager.Desktop"] = ["SchoolManager.Application", "SchoolManager.Data", "SchoolManager.Printing"],
+        // Data, Printing and the T-52 reader are for joining the parts in App.xaml.cs only.
+        ["SchoolManager.Desktop"] = ["SchoolManager.Application", "SchoolManager.Data", "SchoolManager.Printing", "SchoolManager.Attendance.T52"],
     };
 
     [Fact]
@@ -64,6 +64,9 @@ public sealed partial class ProjectRulesTests
     [InlineData("Shell/ShellWindow.xaml", "xmlns:p=\"clr-namespace:SchoolManager.Printing;assembly=SchoolManager.Printing\"", false)]
     [InlineData("Screens/App.xaml.cs", "using SchoolManager.Data;", false)]
     [InlineData("Screens/View.xaml.cs", "// SchoolManager.Data is joined in App.xaml.cs", true)]
+    [InlineData("App.xaml.cs", "using SchoolManager.Attendance.T52;", true)]
+    [InlineData("Screens/Page.cs", "using SchoolManager.Attendance.T52;", false)]
+    [InlineData("Common/Link.cs", "var x = new SchoolManager.Attendance.Contracts.MachineRecord(default, \"\", \"\");", false)]
     [InlineData("SchoolManager.Desktop.csproj", "<Project><ItemGroup><Using Include=\"SchoolManager.Data\" /></ItemGroup></Project>", false)]
     [InlineData("SchoolManager.Desktop.csproj", "<Project><ItemGroup><Using Include=\"SchoolManager.Printing.Common\" /></ItemGroup></Project>", false)]
     [InlineData("SchoolManager.Desktop.csproj", "<Project><ItemGroup><ProjectReference Include=\"..\\SchoolManager.Data\\SchoolManager.Data.csproj\" /></ItemGroup></Project>", true)]
@@ -113,6 +116,6 @@ public sealed partial class ProjectRulesTests
             .ToArray();
     }
 
-    [GeneratedRegex(@"\bSchoolManager\s*\.\s*(?:Data|Printing)\b")]
+    [GeneratedRegex(@"\bSchoolManager\s*\.\s*(?:Data|Printing|Attendance\s*\.\s*(?:T52|Contracts))\b")]
     private static partial Regex DataOrPrinting();
 }
