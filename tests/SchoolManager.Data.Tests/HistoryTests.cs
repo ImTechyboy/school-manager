@@ -624,7 +624,7 @@ public sealed class HistoryTests : FeeTests
                 return issued;
             });
             await watch.Step(nameof(SaveIdCardLookAction), Head, () => new SaveIdCardLookAction(new IdCardLookStore(_pc.Database, _clock)).RunAsync(Head, new(IdCardStyle.Round, 4, true)));
-            await watch.Step(nameof(ExportIdCardsAction), Head, () => new ExportIdCardsAction(_students, new NoPdf()).RunAsync(Head, new("cards", IdCardPageType.Sheet), null, TestContext.Current.CancellationToken), worksWithoutAKey: true);
+            await watch.Step(nameof(ExportIdCardsAction), Head, () => new ExportIdCardsAction(_students, new NoPdf()).RunAsync(Head, new(Path.GetTempPath(), IdCardPageType.Sheet), null, TestContext.Current.CancellationToken), worksWithoutAKey: true);
             await watch.Step(nameof(SaveCertificateLookAction), Head, () => new SaveCertificateLookAction(new CertificateLookStore(_pc.Database, _clock)).RunAsync(Head, new(CertificateDesign.Classic)));
             await watch.Step(nameof(CancelCertificateAction), Head, () => new CancelCertificateAction(_students).RunAsync(Head, certificate.Id, "Wrong name"));
             await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
@@ -842,5 +842,7 @@ public sealed class HistoryTests : FeeTests
     private sealed class NoPdf : IIdCardPdf
     {
         public Result Save(IdCardSheet sheet, IdCardPageType pageType, string path) => Result.Success();
+
+        public bool Exists(string path) => false;
     }
 }

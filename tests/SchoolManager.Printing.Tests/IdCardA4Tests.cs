@@ -456,7 +456,12 @@ public sealed class IdCardA4Tests
             var refused = new IdCardPdfWriter().Save(Sheet(3), IdCardPageType.Sheet, Path.Combine(folder, "nothing here", "Class 1 - ID cards.pdf"));
 
             Assert.False(refused.IsSuccess);
-            Assert.Equal("The file could not be saved in this folder. Choose another folder.", refused.Error!.Message);
+            Assert.Equal("This folder was not found. Choose a folder that exists.", refused.Error!.Message);
+
+            // A path that is a folder cannot be written to, and the message says so (BUG-549).
+            var asked = new IdCardPdfWriter().Save(Sheet(3), IdCardPageType.Sheet, folder);
+            Assert.Equal("This folder cannot be written to. Choose another folder.", asked.Error!.Message);
+            Assert.False(new IdCardPdfWriter().Exists(Path.Combine(folder, "nothing.pdf")));
 
             foreach (var type in new[] { IdCardPageType.Sheet, IdCardPageType.Card })
             {

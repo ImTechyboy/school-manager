@@ -25,11 +25,21 @@ public sealed class IdCardPdfWriter(bool practice = false) : IIdCardPdf
 
             return Result.Success();
         }
-        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+        catch (DirectoryNotFoundException)
         {
-            return Result.Failure(new AppError(AppErrorKind.Outside, "The file could not be saved in this folder. Choose another folder."));
+            return Result.Failure(new AppError(AppErrorKind.Outside, "This folder was not found. Choose a folder that exists."));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Result.Failure(new AppError(AppErrorKind.Outside, "This folder cannot be written to. Choose another folder."));
+        }
+        catch (IOException)
+        {
+            return Result.Failure(new AppError(AppErrorKind.Outside, "The file could not be saved. It may be open in another program: close it, or choose another folder."));
         }
     }
+
+    public bool Exists(string path) => File.Exists(path);
 }
 
 /// <summary>

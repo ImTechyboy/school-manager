@@ -32,10 +32,13 @@ public sealed class IdCardExportPanel : StackPanel
     private readonly TextBlock _progress = FormParts.Text(string.Empty, "Label", 8);
     private readonly TextBlock _warning = FormParts.Text(string.Empty, "Label", 8);
     private List<(string Text, long? Section, string? House)> _scopes = [(WholeSchool, null, null)];
+    private readonly Func<string?>? _lookNote;
     private CancellationTokenSource? _running;
 
-    public IdCardExportPanel(StudentParts parts, CurrentUser user)
+    /// <param name="lookNote">Says that the look on the screen is not saved, when it is not: the files are made in the saved look (BUG-551).</param>
+    public IdCardExportPanel(StudentParts parts, CurrentUser user, Func<string?>? lookNote = null)
     {
+        _lookNote = lookNote;
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(user);
         _parts = parts;
@@ -142,7 +145,7 @@ public sealed class IdCardExportPanel : StackPanel
         {
             var progress = new Progress<IdCardExportProgress>(
                 step => _progress.Text = step.Done >= step.Total ? string.Empty : $"Saving {step.ClassName}: {step.Done + 1} of {step.Total} classes");
-            var result = await new ExportIdCardsAction(_parts.IdCards!, _parts.IdCardPdf!)
+            var result = await new ExportIdCardsAction(_parts.IdCards!, _parts.IdCardPdf!, _parts.IdCardFit)
                 .RunAsync(_user, new IdCardExportRequest(_folder.Text, type, section, house), progress, run.Token);
 
             if (!result.IsSuccess)
@@ -155,16 +158,35 @@ public sealed class IdCardExportPanel : StackPanel
 
             var done = result.Value;
             var cards = done.Files.Sum(one => one.Cards);
-            _message.Kind = done.Cancelled ? MessageKind.Problem : MessageKind.Success;
+            _message.Kind = done.Cancelled || done.Problem is not null ? MessageKind.Problem : MessageKind.Success;
             _message.Text = (done.Cancelled ? "Stopped. " : string.Empty)
-                + $"{done.Files.Count} {(done.Files.Count == 1 ? "file" : "files")} with {cards} {(cards == 1 ? "card" : "cards")} saved in {_folder.Text}."
+                + (done.Problem is null ? string.Empty : $"It stopped after {done.Files.Count} {(done.Files.Count == 1 ? "file" : "files")}: {done.Problem} ")
+                + $"{done.Files.Count} {(done.Files.Count == 1 ? "file" : "files")} with {cards} {(cards == 1 ? "card" : "cards")} saved in {_folder.Text.Trim()}."
                 + (done.Files.Count > 0 ? " " + string.Join(", ", done.Files.Take(5).Select(one => one.FileName)) + (done.Files.Count > 5 ? ", and more." : ".") : string.Empty);
+
+            var warnings = new List<string>();
+
+            if (_lookNote?.Invoke() is { Length: > 0 } note)
+            {
+                warnings.Add(note);
+            }
 
             if (done.Flagged.Count > 0)
             {
-                _warning.Text = $"Check the card address of {done.Flagged.Count} {(done.Flagged.Count == 1 ? "student" : "students")} before the cards are printed: "
-                    + string.Join(", ", done.Flagged.Take(20).Select(one => $"{one.Name} ({one.ClassName})")) + (done.Flagged.Count > 20 ? ", and more." : ".");
+                warnings.Add($"Check the card address of {Names(done.Flagged)} before the cards are printed.");
             }
+
+            if (done.DoNotFit is { Count: > 0 } wide)
+            {
+                warnings.Add($"A line does not fit on the card of {Names(wide)}. Check these before the cards are printed.");
+            }
+
+            if (done.NoPhoto > 0)
+            {
+                warnings.Add($"{done.NoPhoto} {(done.NoPhoto == 1 ? "card has" : "cards have")} an empty photo box.");
+            }
+
+            _warning.Text = string.Join(' ', warnings);
         }
         finally
         {
@@ -173,6 +195,13 @@ public sealed class IdCardExportPanel : StackPanel
             run.Dispose();
             _cancel.Visibility = Visibility.Collapsed;
             _export.IsEnabled = true;
+
+            // Export was off while it ran and Stop saving hides itself: the keyboard comes back to Export for printer (BUG-545, DEC-48).
+            _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => _export.Focus());
         }
     }
+
+    private static string Names(IReadOnlyList<IdCardStudent> students) =>
+        $"{students.Count} {(students.Count == 1 ? "student" : "students")}: "
+        + string.Join(", ", students.Take(20).Select(one => $"{one.Name} ({one.ClassName})")) + (students.Count > 20 ? ", and more" : string.Empty);
 }

@@ -110,8 +110,8 @@ public sealed class IdCardTests : FeeTests
         Assert.True((await new AddHouseAction(houses).RunAsync(Principal, "Ashoka", HouseColour.Red)).IsSuccess);
         _pc.Execute($"UPDATE student SET house_id = {houses.Read().Value.Single().Id} WHERE id = {third};");
         var pdf = new Pdf();
-        var export = new ExportIdCardsAction(_cards, pdf);
-        var folder = Path.Combine("cards", "for the printer");
+        var export = new ExportIdCardsAction(_cards, pdf, new Fit(second));
+        var folder = Path.Combine(Path.GetTempPath(), "cards for the printer");
         Task<Result<IdCardExport>> Run(CurrentUser user, IdCardExportRequest request, IProgress<IdCardExportProgress>? progress = null) => export.RunAsync(user, request, progress, TestContext.Current.CancellationToken);
         long Rows() => _pc.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'id_card_export';");
 
@@ -119,6 +119,7 @@ public sealed class IdCardTests : FeeTests
         Assert.Equal(ExportIdCardsAction.OnlyPrincipalOrAdmin, (await Run(Clerk, new(folder, IdCardPageType.Sheet))).Error!.Message);
         Assert.Equal("You are not allowed to do this.", (await Run(new CurrentUser(83, "Teacher", Role.Teacher), new(folder, IdCardPageType.Sheet))).Error!.Message);
         Assert.Equal(ExportIdCardsAction.NoFolder, (await Run(Principal, new(" ", IdCardPageType.Sheet))).Error!.Message);
+        Assert.Equal(ExportIdCardsAction.NoFullFolder, (await Run(Principal, new("cards", IdCardPageType.Sheet))).Error!.Message);
         Assert.Equal(ExportIdCardsAction.NoCards, (await Run(Principal, new(folder, IdCardPageType.Sheet, House: "Nobody"))).Error!.Message);
         Assert.Empty(pdf.Saved);
         Assert.Equal(0, Rows());
@@ -134,7 +135,12 @@ public sealed class IdCardTests : FeeTests
         Assert.Equal(whole.Files.Select(file => Path.Combine(folder, file.FileName)), pdf.Saved.Select(one => one.Path));
         Assert.All(pdf.Saved, one => Assert.Equal(IdCardPageType.Sheet, one.Type));
         Assert.Equal([second], whole.Flagged.Select(student => student.Id));
+
+        // A student whose line does not fit in the saved look is named too, and the cards with no photo are counted (BUG-543, BUG-551).
+        Assert.Equal([second], whole.DoNotFit!.Select(student => student.Id));
+        Assert.Equal(whole.Files.Sum(file => file.Cards), whole.NoPhoto);
         Assert.False(whole.Cancelled);
+        Assert.Null(whole.Problem);
         Assert.Equal([(0, 3), (1, 3), (2, 3), (3, 3)], seen.Select(step => (step.Done, step.Total)));
 
         // One row in the history for each class: the class and the number of cards. No student's name and no parent's name.
@@ -144,14 +150,28 @@ public sealed class IdCardTests : FeeTests
         Assert.DoesNotContain(whole.Files, file => file.FileName.Contains("Asha", StringComparison.Ordinal));
         Assert.Subset(pdf.Saved.SelectMany(one => one.Sheet.Cards).Select(card => card.Student.Id).ToHashSet(), new[] { first, second, third }.ToHashSet());
 
-        // An admin saves one class with a card on each page, and a house is saved class by class too.
+        // An admin saves one class with a card on each page, and a house is saved class by class too. The house has its own file names, and
+        // a file that is already in the folder is never replaced (BUG-541).
+        foreach (var one in pdf.Saved)
+        {
+            pdf.There.Add(one.Path);
+        }
+
+        var before = pdf.Saved.Select(one => one.Path).ToList();
         pdf.Saved.Clear();
         var section = (await Run(admin, new(folder, IdCardPageType.Card, SectionId: 12))).Value;
         Assert.Equal([$"{section.Files[0].ClassName} - ID cards (single cards).pdf"], section.Files.Select(file => file.FileName));
         Assert.Equal(IdCardPageType.Card, pdf.Saved.Single().Type);
         var house = (await Run(Principal, new(folder, IdCardPageType.Sheet, House: "ashoka"))).Value;
         Assert.Equal([1], house.Files.Select(file => file.Cards));
-        Assert.Equal(5, Rows());
+        Assert.Equal($"{house.Files[0].ClassName} - ashoka house - ID cards.pdf", house.Files[0].FileName);
+        Assert.DoesNotContain(Path.Combine(folder, house.Files[0].FileName), before);
+
+        // The same export again does not replace the files of the first one: the names get a number.
+        var again = (await Run(Principal, new(folder, IdCardPageType.Sheet))).Value;
+        Assert.All(again.Files, file => Assert.EndsWith(" - ID cards (2).pdf", file.FileName, StringComparison.Ordinal));
+        Assert.Empty(again.Files.Select(file => Path.Combine(folder, file.FileName)).Intersect(before));
+        Assert.Equal(8, Rows());
 
         // Stopped by the person: what was done stays, and nothing more is written. A folder that cannot be written to stops the rest.
         var stop = new CancellationTokenSource();
@@ -160,12 +180,21 @@ public sealed class IdCardTests : FeeTests
         var stopped = (await export.RunAsync(Principal, new(folder, IdCardPageType.Sheet), null, stop.Token)).Value;
         Assert.True(stopped.Cancelled);
         Assert.Empty(stopped.Files);
-        Assert.Equal(5, Rows());
+        Assert.Equal(8, Rows());
 
+        // A folder that stops the export half way keeps the first file, says so and says why (BUG-549). With no file made, it is an error.
+        pdf.Saved.Clear();
+        pdf.There.Clear();
         pdf.FailAfter = 1;
-        var failed = await Run(Principal, new(folder, IdCardPageType.Sheet));
-        Assert.Equal("The file could not be saved in this folder. Choose another folder.", failed.Error!.Message);
-        Assert.Equal(6, Rows());
+        var half = await Run(Principal, new(folder, IdCardPageType.Sheet));
+        Assert.True(half.IsSuccess, half.Error?.Message);
+        Assert.Single(half.Value.Files);
+        Assert.Equal("The file could not be saved in this folder. Choose another folder.", half.Value.Problem);
+        Assert.Equal(9, Rows());
+
+        pdf.FailAfter = 0;
+        Assert.Equal("The file could not be saved in this folder. Choose another folder.", (await Run(Principal, new(folder, IdCardPageType.Sheet))).Error!.Message);
+        Assert.Equal(9, Rows());
     }
 
     [Fact]
@@ -179,6 +208,12 @@ public sealed class IdCardTests : FeeTests
         Assert.Equal("Class - ID cards (single cards).pdf", ExportIdCardsAction.FileName("  ", IdCardPageType.Card, used));
     }
 
+    private sealed class Fit(long notFitting) : IIdCardFit
+    {
+        public IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look, bool hindi) =>
+            students.Where(student => student.Id == notFitting).Select(student => student.Id).ToHashSet();
+    }
+
     private sealed class Direct(List<IdCardExportProgress> seen) : IProgress<IdCardExportProgress>
     {
         public void Report(IdCardExportProgress value) => seen.Add(value);
@@ -189,6 +224,10 @@ public sealed class IdCardTests : FeeTests
         public List<(IdCardSheet Sheet, IdCardPageType Type, string Path)> Saved { get; } = [];
 
         public int? FailAfter { get; set; }
+
+        public HashSet<string> There { get; } = [];
+
+        public bool Exists(string path) => There.Contains(path);
 
         public Result Save(IdCardSheet sheet, IdCardPageType pageType, string path)
         {

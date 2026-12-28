@@ -148,7 +148,7 @@ public sealed class IdCardsView : UserControl
         beside.Children.Add(_lines);
         beside.Children.Add(previewSide);
         page.Children.Add(beside);
-        _export = parts.IdCardPdf is not null && user.Role is Role.Principal or Role.Admin ? new IdCardExportPanel(parts, user) : null;
+        _export = parts.IdCardPdf is not null && user.Role is Role.Principal or Role.Admin ? new IdCardExportPanel(parts, user, () => LookIsSaved() ? null : $"The look on the screen is not saved. The files are made in the saved look: {SavedWords()}.") : null;
 
         if (_export is not null)
         {

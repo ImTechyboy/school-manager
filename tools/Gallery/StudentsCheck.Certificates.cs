@@ -507,16 +507,26 @@ internal static partial class StudentsCheck
             ShellCheck.Click(exports[0]);
             Until(() => Says(page, "Choose a folder to save the files in."));
             Named<TextBox>(page, "ExportIdCardFolder").Text = @"C:\Gallery\Cards";
+            paper.DoNotFitIds.Add(2);
             ShellCheck.Click(exports[0]);
             Until(() => paper.Exported.Count == 1);
             Until(() => Says(page, "1 file with 2 cards saved"));
             Settle(window);
 
             if (paper.Exported[0].Cards != 2 || paper.Exported[0].Type != IdCardPageType.Sheet || !Says(page, "Class 1 A - ID cards.pdf")
-                || !Says(page, "Check the card address of 1 student"))
+                || !Says(page, "Check the card address of 1 student") || !Says(page, "A line does not fit on the card of 1 student")
+                || !Says(page, "1 card has an empty photo box"))
             {
-                yield return $"{role}: the export is not written down once, does not name the file, or does not warn about the address that is not checked";
+                yield return $"{role}: the export is not written down once, does not name the file, or does not warn about the address, the line that does not fit and the empty photo box";
             }
+
+            // The keyboard comes back to Export for printer after it ran (BUG-545, DEC-48).
+            if (!Waits(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, exports[0])))
+            {
+                yield return $"{role}: the keyboard is not on Export for printer after an export";
+            }
+
+            paper.DoNotFitIds.Clear();
         }
     }
 
@@ -542,11 +552,11 @@ internal static partial class StudentsCheck
     private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with
     {
         Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates,
-        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates, IdCardPdf = certificates,
+        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates, IdCardPdf = certificates, IdCardFit = certificates,
     };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper, IIdCardPdf
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper, IIdCardPdf, IIdCardFit
     {
         public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
 
@@ -590,6 +600,13 @@ internal static partial class StudentsCheck
         }
 
         public Result Save(IdCardSheet sheet, IdCardPageType pageType, string path) => Result.Success();
+
+        public bool Exists(string path) => false;
+
+        /// <summary>The students whose line does not fit. None until a check sets it.</summary>
+        public HashSet<long> DoNotFitIds { get; } = [];
+
+        public IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look, bool hindi) => DoNotFitIds;
 
         public TestPrint Print(IdCardSheet sheet, string printer)
         {

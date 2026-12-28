@@ -120,6 +120,9 @@ public interface IIdCardPdf
 {
     /// <summary>Writes the cards of one class as one PDF file. Slow, so it is not called on the screen's thread.</summary>
     Result Save(IdCardSheet sheet, IdCardPageType pageType, string path);
+
+    /// <summary>True if a file is already there. A file that is there is never replaced (BUG-541).</summary>
+    bool Exists(string path);
 }
 
 /// <summary>What to export: the whole school, or one class, or one house. Each class is saved as a file of its own in <paramref name="Folder"/>.</summary>
@@ -130,7 +133,12 @@ public sealed record IdCardExported(string ClassName, string FileName, int Cards
 /// <param name="Files">The classes that were saved, in order.</param>
 /// <param name="Cancelled">True if the person stopped it: the files already made stay.</param>
 /// <param name="Flagged">The students whose card address nobody has checked. Their cards are in the files too.</param>
-public sealed record IdCardExport(IReadOnlyList<IdCardExported> Files, bool Cancelled, IReadOnlyList<IdCardStudent> Flagged);
+/// <param name="DoNotFit">The students who have a line that does not fit on their card in the saved look (DEC-125), also in the files.</param>
+/// <param name="NoPhoto">How many of the cards that were saved have an empty photo box.</param>
+/// <param name="Problem">Why it stopped half way. The files made before that stay, and are in <paramref name="Files"/>.</param>
+public sealed record IdCardExport(
+    IReadOnlyList<IdCardExported> Files, bool Cancelled, IReadOnlyList<IdCardStudent> Flagged,
+    IReadOnlyList<IdCardStudent>? DoNotFit = null, int NoPhoto = 0, string? Problem = null);
 
 public sealed record IdCardExportProgress(int Done, int Total, string ClassName);
 
@@ -138,9 +146,10 @@ public sealed record IdCardExportProgress(int Done, int Total, string ClassName)
 /// Saves finished ID cards class by class for an outside printer (TASK-089). Only the principal and an admin may. Each class is one
 /// file named after the class, with no student's name, and one row in the history for it (who, when, class, number of cards).
 /// </summary>
-public sealed class ExportIdCardsAction(IIdCardStore store, IIdCardPdf pdf) : IAction
+public sealed class ExportIdCardsAction(IIdCardStore store, IIdCardPdf pdf, IIdCardFit? fit = null) : IAction
 {
     public const string NoFolder = "Choose a folder to save the files in.";
+    public const string NoFullFolder = "Type the whole path of the folder, with its drive, such as C:\\Cards.";
     public const string NoCards = "There are no students to make cards for.";
     public const string OnlyPrincipalOrAdmin = "Only the principal or an admin can save the cards for a printer.";
 
@@ -163,6 +172,11 @@ public sealed class ExportIdCardsAction(IIdCardStore store, IIdCardPdf pdf) : IA
                 return CertificateAccess.Wrong<IdCardExport>(NoFolder);
             }
 
+            if (!Path.IsPathFullyQualified(request.Folder.Trim()))
+            {
+                return CertificateAccess.Wrong<IdCardExport>(NoFullFolder);
+            }
+
             var listed = store.List(new StudentFilter(SectionId: request.SectionId, Status: StudentStatus.Active), user);
 
             if (!listed.IsSuccess)
@@ -181,14 +195,22 @@ public sealed class ExportIdCardsAction(IIdCardStore store, IIdCardPdf pdf) : IA
 
             var classes = students.GroupBy(student => student.ClassName).ToList();
             var flagged = students.Where(student => student.AddressCheck).ToList();
+            var doNotFit = new List<IdCardStudent>();
+            var noPhoto = 0;
             var files = new List<IdCardExported>();
             var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var folder = request.Folder.Trim();
+
+            // What was made stays and is told, whatever stops the rest: nobody is left to guess which classes have a file (BUG-549).
+            Result<IdCardExport> Stopped(AppError error) => files.Count == 0
+                ? Result.Failure<IdCardExport>(error)
+                : Result.Success(new IdCardExport(files, false, flagged, doNotFit, noPhoto, error.Message));
 
             foreach (var group in classes)
             {
                 if (cancel.IsCancellationRequested)
                 {
-                    return Result.Success(new IdCardExport(files, true, flagged));
+                    return Result.Success(new IdCardExport(files, true, flagged, doNotFit, noPhoto));
                 }
 
                 progress?.Report(new IdCardExportProgress(files.Count, classes.Count, group.Key));
@@ -197,47 +219,65 @@ public sealed class ExportIdCardsAction(IIdCardStore store, IIdCardPdf pdf) : IA
 
                 if (!sheet.IsSuccess)
                 {
-                    return Result.Failure<IdCardExport>(sheet.Error!);
+                    return Stopped(sheet.Error!);
                 }
 
-                var name = FileName(group.Key, request.PageType, used);
-                var saved = pdf.Save(sheet.Value, request.PageType, Path.Combine(request.Folder, name));
+                var name = FileName(group.Key, request.PageType, used, request.House, candidate => pdf.Exists(Path.Combine(folder, candidate)));
+                var saved = pdf.Save(sheet.Value, request.PageType, Path.Combine(folder, name));
 
                 if (!saved.IsSuccess)
                 {
-                    return Result.Failure<IdCardExport>(saved.Error!);
+                    return Stopped(saved.Error!);
                 }
 
                 var logged = store.RecordExport(user, group.Key, cards.Count, request.PageType);
 
                 if (!logged.IsSuccess)
                 {
-                    return Result.Failure<IdCardExport>(logged.Error!);
+                    return Stopped(logged.Error!);
                 }
 
                 files.Add(new IdCardExported(group.Key, name, cards.Count));
+                noPhoto += group.Count(student => !student.HasPhoto);
+
+                // The cards are made in the saved look, so the lines that do not fit are found in that look (DEC-125).
+                if (fit is not null)
+                {
+                    var bad = fit.DoNotFit([.. sheet.Value.Cards.Select(card => card.Student)], sheet.Value.Look ?? new IdCardLook(), sheet.Value.Hindi);
+                    doNotFit.AddRange(group.Where(student => bad.Contains(student.Id)));
+                }
             }
 
             progress?.Report(new IdCardExportProgress(files.Count, classes.Count, string.Empty));
 
-            return Result.Success(new IdCardExport(files, false, flagged));
+            return Result.Success(new IdCardExport(files, false, flagged, doNotFit, noPhoto));
         }, LicenceUse.Export);
     }
 
-    /// <summary>"Class 8 B - ID cards.pdf": the class and nothing of any student. A letter that a file name may not have becomes a dash.</summary>
-    public static string FileName(string className, IdCardPageType pageType, ISet<string> used)
+    /// <summary>
+    /// "Class 8 B - ID cards.pdf": the class and nothing of any student. A house export has the house in the name, so that it never
+    /// replaces the file of a whole class. A name that is taken, here or in the folder, gets the next number (2), (3) and so on.
+    /// </summary>
+    public static string FileName(string className, IdCardPageType pageType, ISet<string> used, string? house = null, Func<string, bool>? taken = null)
     {
         ArgumentNullException.ThrowIfNull(className);
         ArgumentNullException.ThrowIfNull(used);
-        var clean = new string([.. className.Select(letter => (Path.GetInvalidFileNameChars().Contains(letter) || "\\/:*?\"<>|".Contains(letter)) ? '-' : letter)]).Trim();
-        var stem = $"{(clean.Length == 0 ? "Class" : clean)} - ID cards{(pageType == IdCardPageType.Card ? " (single cards)" : string.Empty)}";
+        var clean = Letters(className);
+        var houseWords = string.IsNullOrWhiteSpace(house) ? string.Empty : $" - {Letters(house)} house";
+        var stem = $"{(clean.Length == 0 ? "Class" : clean)}{houseWords} - ID cards{(pageType == IdCardPageType.Card ? " (single cards)" : string.Empty)}";
         var name = $"{stem}.pdf";
 
-        for (var number = 2; !used.Add(name); number++)
+        for (var number = 2; used.Contains(name) || taken?.Invoke(name) == true; number++)
         {
             name = $"{stem} ({number}).pdf";
         }
 
+        used.Add(name);
+
         return name;
     }
+
+    // A letter that a file name may not have becomes a dash.
+    private static string Letters(string text) =>
+        new string([.. text.Select(letter => (Path.GetInvalidFileNameChars().Contains(letter) || "\\/:*?\"<>|".Contains(letter)) ? '-' : letter)]).Trim();
 }
