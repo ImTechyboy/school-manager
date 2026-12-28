@@ -2213,6 +2213,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build the steps of UI-45. Make a backup before the last step.
 2. The last step is one transaction for the whole school.
 3. Old unpaid fees keep their due dates and show as arrears.
+4. **Streams (DEC-130):** a student going from a class without streams into one with streams is placed by the Principal in the Moving up step, for each student or for a whole section with changes for single students. Start is refused until everybody has a place.
+5. **New fee amounts (DEC-130):** the step "copy fee amounts" lets the Principal type a new whole-rupee amount for each copied fee line before Start.
 
 **DO NOT Touch / Out of Scope**
 - Do not close the financial year here.
@@ -2220,6 +2222,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] Old report cards and receipts still print exactly as before.
 - [ ] The total owed by the school is the same before and after, except for the new year's fees.
+- [ ] Students going from Class 10 into both streams of Class 11 are placed and get the fees of their stream (an example in TEST-165). A new amount typed before Start is the amount charged in the new year (an example in TEST-166).
 
 **Edge Cases to Handle**
 - Students with no decision, Class 12, sections that grew, and stopping halfway.

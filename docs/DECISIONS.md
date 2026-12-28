@@ -1357,7 +1357,7 @@ Planner ruling, 28 December 2026, from RULE-11, RULE-35, UI-45 and the ticket.
 
 Planner ruling, 28 December 2026.
 - **Machine time on Test connection (BUG-475):** the reading protocol has no clock request, so part 2 shows the PC time and says "the machine's own time comes with Fix Clock". The machine time and the difference are added by TASK-082, when the clock layout is written into `docs/T52_READ_PROTOCOL.md`.
-- **Who must be signed in:** the timer reads only while somebody is signed in who may import punches (Principal or Admin). With only a teacher or a clerk signed in nothing is read. That is accepted: the next read gets every missed punch, so nothing is lost, and the late-punch decisions need the Principal anyway.
+- **Who must be signed in:** the timer reads only while somebody is signed in who may import punches (Principal, Admin, Accountant or Receptionist, the roles that may import punches in the rights table). With only a teacher or an admission clerk signed in nothing is read. That is accepted: the next read gets every missed punch, so nothing is lost, and the late-punch decisions need the Principal anyway.
 
 ### DEC-130: New school year: streams and new fee amounts (TASK-066, QA on PR 155)
 
