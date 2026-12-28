@@ -280,11 +280,11 @@ public sealed class AdvancesTab : UserControl
         _form.IsEnabled = false;
     }
 
-    private void End(Control next)
+    private void End(Control next, Control? was = null)
     {
         _busy = false;
         _form.IsEnabled = true;
-        KeyboardPlace.Return(_give, next);
+        KeyboardPlace.Return(was ?? _give, next);
     }
 
     private async Task CancelAsync()
@@ -347,7 +347,8 @@ public sealed class AdvancesTab : UserControl
         }
         finally
         {
-            End(next);
+            // The reason is cleared and its keyboard goes to the list; after a refusal it stays in the box that was asked about.
+            End(next, next == _table ? _reason : null);
         }
     }
 
