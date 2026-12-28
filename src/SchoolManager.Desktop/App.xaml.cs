@@ -459,7 +459,8 @@ public partial class App : System.Windows.Application
                 user.Name, clock, money,
                 () => !InPractice && _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
                 SkippedSteps(database, user, clock),
-                () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
+                () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user),
+                () => new ReadLatePunchesAction(new UnitOfWorkFactory(database, clock), clock).RunAsync(user)),
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
@@ -944,7 +945,10 @@ public partial class App : System.Windows.Application
     // Students and staff, each for those who have the right to it. The Receptionist's Home button opens the staff tab.
     private AttendancePages AttendanceScreen(DbConnectionFactory database, CurrentUser user, IClock clock) => new(
         MayMarkStudents(user) ? new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection) : null,
-        MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user, new SchoolManager.Printing.Reports.PunchSheets()) : null,
+        MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user, new SchoolManager.Printing.Reports.PunchSheets())
+        {
+            StartDay = _homeAsked == HomeAsk.StaffAttendance && _homeDay != default ? _homeDay : null,
+        } : null,
         _homeAsked == HomeAsk.StaffAttendance);
 
     private StudentsPage StudentScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
