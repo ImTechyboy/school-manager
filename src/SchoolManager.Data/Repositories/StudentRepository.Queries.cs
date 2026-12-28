@@ -194,6 +194,7 @@ public sealed partial class StudentRepository : IStudentQueries
                         place.IsCurrent == 1, place.RollNo, Day(place.JoinedOn!), DayOrNull(place.LeftOn)),
                 subjects)
             {
+                House = HouseName(unit, saved.Student.HouseId),
                 Siblings = scope.Siblings
                     ? Summaries(
                         unit,

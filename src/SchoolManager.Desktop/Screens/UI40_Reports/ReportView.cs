@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Exams;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Reports;
 using SchoolManager.Desktop.Common;
@@ -35,6 +36,8 @@ public sealed class ReportView : UserControl
     private readonly ComboBox _section = FormParts.List([]);
     private readonly ComboBox _month = FormParts.List([]);
     private readonly ComboBox _cheque = FormParts.List([]);
+    private readonly ComboBox _examSection = FormParts.List([]);
+    private readonly ComboBox _exam = FormParts.List([]);
     private readonly DispatcherTimer _wait = new() { Interval = ListPage.WaitBeforeLoadingText };
     private readonly Button _back;
     private readonly StackPanel _choices;
@@ -61,6 +64,8 @@ public sealed class ReportView : UserControl
         _section.Name = "Section";
         _month.Name = "Month";
         _cheque.Name = "Cheque";
+        _examSection.Name = "ExamSection";
+        _exam.Name = "Exam";
         _state.Name = "State";
         _fromField.Content = _from;
         _toField.Content = _to;
@@ -123,6 +128,8 @@ public sealed class ReportView : UserControl
         _section.SelectionChanged += async (_, _) => await ChosenAsync();
         _month.SelectionChanged += async (_, _) => await ChosenAsync();
         _cheque.SelectionChanged += async (_, _) => await ChosenAsync();
+        _examSection.SelectionChanged += async (_, _) => await ChosenAsync(FillExams);
+        _exam.SelectionChanged += async (_, _) => await ChosenAsync();
         _wait.Tick += (_, _) =>
         {
             _wait.Stop();
@@ -154,7 +161,7 @@ public sealed class ReportView : UserControl
 
     private async Task RetryAsync()
     {
-        await (_start is null ? StartAsync() : MakeAsync());
+        await (_start is null || _start.ExamsFailed is not null ? StartAsync() : MakeAsync());
 
         // The button is gone when it helped.
         if (!_retry.IsVisible)
@@ -187,6 +194,9 @@ public sealed class ReportView : UserControl
         _month.ItemsSource = Enumerable.Range(1, 12)
             .Select(month => new Pick<int>(month, CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(month))).ToList();
         _month.SelectedIndex = _start.Years.Today.Month - 1;
+        _examSection.ItemsSource = (_start.Exams ?? []).Select(one => new Pick<CardClass>(one, one.Name)).ToList();
+        _examSection.SelectedIndex = _examSection.Items.Count > 0 ? 0 : -1;
+        FillExams();
         _filling = false;
         await MakeAsync();
     }
@@ -207,6 +217,7 @@ public sealed class ReportView : UserControl
             ReportChoice.ClassAndSection => [Field("Class", _class), Field("Section", _section)],
             ReportChoice.ClassSectionAndMonth => [Field("Class", _class), Field("Section", _section), Field("Month", _month)],
             ReportChoice.PeriodAndClass => [.. period, Field("Class", _class)],
+            ReportChoice.SectionAndExam => [Field("Class and section", _examSection), Field("Exam", _exam)],
             _ => [Field("Month", _month)],
         };
 
@@ -273,6 +284,15 @@ public sealed class ReportView : UserControl
         _section.IsEnabled = classId is not null;
     }
 
+    // The exams of the chosen section, the last one first because it is the one that is asked for most, and then the whole year.
+    private void FillExams()
+    {
+        var section = (_examSection.SelectedItem as Pick<CardClass>)?.Value;
+        _exam.ItemsSource = (section?.Exams ?? []).Reverse().Select(one => new Pick<long>(one.ExamId, one.Name))
+            .Concat(section is null ? [] : [new Pick<long>(ExamReportsAction.WholeYear, "Whole year")]).ToList();
+        _exam.SelectedIndex = _exam.Items.Count > 0 ? 0 : -1;
+    }
+
     private static long? Chosen(ComboBox box) => (box.SelectedItem as Pick<long?>)?.Value;
 
     private static DateOnly? Day(DatePicker box) => box.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
@@ -308,11 +328,21 @@ public sealed class ReportView : UserControl
             return;
         }
 
+        var forExam = _report.Choice == ReportChoice.SectionAndExam;
+
+        if (forExam && _exam.SelectedItem is null)
+        {
+            _reading = false;
+            Say(_start?.ExamsFailed?.Message ?? "This school has no exam with marks to make this report from.", mayRetry: _start?.ExamsFailed is not null);
+            return;
+        }
+
         _reading = true;
         _wait.Start();
         var made = await _parts.Maker.MakeAsync(_user, new ReportRequest(
-            _report.Kind, Period() ?? new(from.Value, to.Value), Chosen(_class), Chosen(_section),
-            (_month.SelectedItem as Pick<int>)!.Value, (_cheque.SelectedItem as Pick<ChequeStatus?>)?.Value));
+            _report.Kind, Period() ?? new(from.Value, to.Value), Chosen(_class), forExam ? (_examSection.SelectedItem as Pick<CardClass>)?.Value.SectionId : Chosen(_section),
+            (_month.SelectedItem as Pick<int>)!.Value, (_cheque.SelectedItem as Pick<ChequeStatus?>)?.Value,
+            forExam ? (_exam.SelectedItem as Pick<long>)?.Value : null));
 
         if (asked != _asked)
         {

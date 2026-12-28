@@ -135,7 +135,7 @@ public sealed class HistoryTests : FeeTests
     private static readonly string[] SaveNothing =
     [
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
-        nameof(Application.Reports.AttendanceReportsAction), nameof(TestMachineAction), nameof(GetFromMachinesAction),
+        nameof(Application.Reports.AttendanceReportsAction), nameof(Application.Reports.ExamReportsAction), nameof(TestMachineAction), nameof(GetFromMachinesAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
@@ -329,6 +329,14 @@ public sealed class HistoryTests : FeeTests
                 () => new ChangeHolidayAction(holidays).RunAsync(Office, saved.Id, saved.Version, diwali with { Name = "Deepavali" }, true));
             await watch.Step(nameof(RemoveHolidayAction), Office,
                 () => new RemoveHolidayAction(holidays).RunAsync(Office, saved.Id, saved.Version + 1));
+
+            var houses = new HouseStore(_pc.Database, _clock);
+            await watch.Step(nameof(AddHouseAction), Office, () => new AddHouseAction(houses).RunAsync(Office, "Ashoka", HouseColour.Red));
+            var ashoka = houses.Read().Value.Single(one => one.Name == "Ashoka");
+            await watch.Step(nameof(ChangeHouseAction), Office,
+                () => new ChangeHouseAction(houses).RunAsync(Office, ashoka.Id, ashoka.Version, "Ashok", HouseColour.Blue));
+            await watch.Step(nameof(SetHouseActiveAction), Office,
+                () => new SetHouseActiveAction(houses).RunAsync(Office, ashoka.Id, ashoka.Version + 1, false));
         }
 
         async Task People()

@@ -19,7 +19,19 @@ public enum ParentRelation
     Guardian,
 }
 
-/// <summary>What is typed about the student. Everything from the category on may be left empty.</summary>
+/// <summary>
+/// What is typed about the student. Everything from the category on may be left empty.
+/// </summary>
+/// <param name="HouseId">The house of the school, or null for none (TASK-087).</param>
+/// <param name="IdCardAddress">
+/// The short address for the ID card. Only used if <paramref name="IdCardAddressByHand"/> is true, else it is
+/// the full address cut at a word end (see <see cref="CardAddress"/>).
+/// </param>
+/// <param name="IdCardAddressByHand">True if a user typed the box in this session. When read, true once it was ever typed.</param>
+/// <param name="IdCardAddressCheck">
+/// When read: the address is to be checked. When written: true flags a copy that nobody has looked at (an import
+/// without the column).
+/// </param>
 public sealed record StudentDetails(
     string FullName,
     string? NameHindi,
@@ -30,7 +42,11 @@ public sealed record StudentDetails(
     string? BloodGroup = null,
     string? SrnApaarId = null,
     string? Address = null,
-    string? PreviousSchool = null);
+    string? PreviousSchool = null,
+    long? HouseId = null,
+    string? IdCardAddress = null,
+    bool IdCardAddressByHand = false,
+    bool IdCardAddressCheck = false);
 
 /// <param name="Id">Null for a parent not saved yet.</param>
 public sealed record ParentDetails(
@@ -183,6 +199,9 @@ public static class StudentMessages
     public const string NoTitle = "Enter a name for the document.";
     public const string TooLarge = "This file is larger than 2 MB.";
     public const string WrongKind = "Only JPG, PNG or PDF files can be added.";
+    public const string NoCardAddress = IdCardAddress.Empty;
+    public const string LongCardAddress = IdCardAddress.TooLong;
+    public const string NoHouse = "Choose a house of the school.";
 }
 
 /// <summary>RULE-36 and RULE-44: what must be filled in, and how it is tidied before saving.</summary>
@@ -216,6 +235,7 @@ internal static class StudentRules
             SrnApaarId = OrNull(student.SrnApaarId),
             Address = TextCleaner.Clean(student.Address),
             PreviousSchool = OrNull(student.PreviousSchool),
+            IdCardAddress = TextCleaner.Clean(student.IdCardAddress),
         };
 
         var missing =
@@ -226,6 +246,9 @@ internal static class StudentRules
             : tidy.Gender is null ? StudentMessages.NoGender
             : tidy.AdmissionDate is null ? StudentMessages.NoAdmissionDate
             : tidy.AdmissionDate < tidy.DateOfBirth ? StudentMessages.AdmittedBeforeBirth
+            : tidy.IdCardAddressByHand && tidy.IdCardAddress.Length == 0 && tidy.Address?.Length > 0 ? StudentMessages.NoCardAddress
+            : tidy.IdCardAddressByHand && IdCardAddress.Length(tidy.IdCardAddress) > IdCardAddress.Longest ? StudentMessages.LongCardAddress
+            : tidy.IdCardAddressByHand && !NameLetters.CanPrint(tidy.IdCardAddress) ? StudentMessages.WrongLetters
             : null;
 
         return missing is null ? Result.Success(tidy) : Refuse<StudentDetails>(missing);

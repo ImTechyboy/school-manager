@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI10_Students;
@@ -106,12 +107,17 @@ public sealed class EditForm : StudentForm
     private readonly FieldLabel _bornField;
     private readonly FieldLabel _admittedField;
     private readonly FieldLabel _srnField;
+    private readonly FieldLabel _cardField;
+    private readonly CardAddressBox _card;
+    private readonly ComboBox? _house;
     private readonly PhotoChoice _photo;
     private readonly List<ParentBoxes> _parents = [];
     private readonly StackPanel _parentList = new();
     private readonly List<CheckBox> _subjects = [];
 
-    public EditForm(StudentParts parts, CurrentUser user, StudentProfile saved, IReadOnlyList<SectionChoice> sections)
+    public EditForm(
+        StudentParts parts, CurrentUser user, StudentProfile saved, IReadOnlyList<SectionChoice> sections,
+        IReadOnlyList<HouseChoice>? houses = null)
         : base("Edit student", "Save")
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -144,6 +150,18 @@ public sealed class EditForm : StudentForm
         Add("Blood group", _blood, optional: true);
         _srnField = Add("SRN or APAAR ID", _srn, optional: true);
         Add("Address", _address, optional: true);
+
+        // The short address for the ID card follows the full one until a user has typed it (TASK-087).
+        _card = new CardAddressBox(student, student.Address ?? string.Empty);
+        _cardField = Add("Address for ID card", _card, () => _card.Problem(_address.Text));
+        _address.TextChanged += (_, _) => _card.Follow(_address.Text);
+
+        if (houses is not null)
+        {
+            _house = HousePick.Make(houses, student.HouseId);
+            Add("House", _house, optional: true);
+        }
+
         Add("Previous school", _school, optional: true);
 
         Fields.Children.Add(FormParts.Text("Photo", "SectionTitle", 8));
@@ -210,6 +228,11 @@ public sealed class EditForm : StudentForm
                 SrnApaarId = _srn.Text,
                 Address = _address.Text,
                 PreviousSchool = _school.Text,
+
+                // Without a house list the house stays as it was.
+                HouseId = _house is null ? _saved.Student.HouseId : HousePick.Chosen(_house),
+                IdCardAddress = _card.Text,
+                IdCardAddressByHand = _card.ByHand,
             },
             _parents.Select(boxes => boxes.Read()).ToList(),
             _subjects.Count == 0 ? null : _subjects.Where(tick => tick.IsChecked == true).Select(tick => (long)tick.Tag).ToList(),
@@ -220,7 +243,8 @@ public sealed class EditForm : StudentForm
         new object?[]
             {
                 _name.Text, _nameHindi.Text, _born.SelectedDate, _gender.SelectedItem, _admitted.SelectedDate, _category.Text,
-                _blood.Text, _srn.Text, _address.Text, _school.Text, _photo.Photo?.Length,
+                _blood.Text, _srn.Text, _address.Text, _school.Text, _photo.Photo?.Length, _card.Text, _card.ByHand,
+                _house is null ? null : HousePick.Chosen(_house),
             }
             .Concat(_parents.Select(boxes => boxes.Read()))
             .Concat(_subjects.Select(tick => (object?)tick.IsChecked)));
@@ -229,6 +253,7 @@ public sealed class EditForm : StudentForm
     {
         StudentMessages.FutureBirthDate => _bornField,
         StudentMessages.AdmittedBeforeBirth => _admittedField,
+        IdCardAddress.Empty or IdCardAddress.TooLong => _cardField,
         _ when message.Contains("SRN", StringComparison.Ordinal) => _srnField,
         _ => null,
     };

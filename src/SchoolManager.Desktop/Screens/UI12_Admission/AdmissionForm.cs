@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI10_Students;
@@ -51,11 +52,15 @@ public sealed class AdmissionForm : StudentForm
     private readonly FieldLabel _admittedField;
     private readonly FieldLabel _classField;
     private readonly FieldLabel _streamField;
+    private readonly FieldLabel _cardField;
+    private readonly CardAddressBox _card = new(null, string.Empty);
+    private readonly ComboBox? _house;
 
     // Which parent is the main contact follows the phones until the user chooses.
     private bool _mainChosen;
 
-    public AdmissionForm(StudentParts parts, CurrentUser user, IReadOnlyList<SectionChoice> sections)
+    public AdmissionForm(
+        StudentParts parts, CurrentUser user, IReadOnlyList<SectionChoice> sections, IReadOnlyList<HouseChoice>? houses = null)
         : base("New admission", "Save")
     {
         ArgumentNullException.ThrowIfNull(parts);
@@ -78,6 +83,17 @@ public sealed class AdmissionForm : StudentForm
         Put(student, "Blood group", _blood, optional: true);
         _srnField = Put(student, "SRN or APAAR ID", _srn, optional: true);
         Put(student, "Address", _address, optional: true);
+
+        // The short address for the ID card follows the full one until the user types in it (TASK-087).
+        _cardField = Put(student, "Address for ID card", _card, () => _card.Problem(_address.Text));
+        _address.TextChanged += (_, _) => _card.Follow(_address.Text);
+
+        if (houses is not null)
+        {
+            _house = HousePick.Make(houses, null);
+            Put(student, "House", _house, optional: true);
+        }
+
         var who = new Grid();
         who.ColumnDefinitions.Add(new ColumnDefinition());
         who.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -176,7 +192,8 @@ public sealed class AdmissionForm : StudentForm
             new Admission(
                 new StudentDetails(
                     _name.Text, _nameHindi.Text, DayOf(_born), (Gender?)_gender.SelectedItem, DayOf(_admitted), _category.Text,
-                    _blood.Text, _srn.Text, _address.Text, _school.Text),
+                    _blood.Text, _srn.Text, _address.Text, _school.Text, _house is null ? null : HousePick.Chosen(_house),
+                    _card.Text, _card.ByHand),
                 _parents.Select(parent => parent.Read()).ToList(),
                 Section?.Id,
                 _subjectList.Children.OfType<CheckBox>().Where(tick => tick.IsChecked == true).Select(tick => (long)tick.Tag).ToList(),
@@ -267,6 +284,7 @@ public sealed class AdmissionForm : StudentForm
             {
                 _name.Text, _nameHindi.Text, _born.SelectedDate, _gender.SelectedItem, _category.Text, _blood.Text, _srn.Text,
                 _address.Text, _photo.Photo?.Length, _admitted.SelectedDate, Chosen(_class), Chosen(_stream), Section?.Id, _school.Text,
+                _card.Text, _card.ByHand, _house is null ? null : HousePick.Chosen(_house),
             }
             .Concat(_parents.Select(parent => parent.Read()))
             .Concat(_subjectList.Children.OfType<CheckBox>().Where(tick => tick.IsChecked == true).Select(tick => tick.Tag))
@@ -275,6 +293,7 @@ public sealed class AdmissionForm : StudentForm
     protected override FieldLabel? FieldFor(string message) => message switch
     {
         StudentMessages.FutureBirthDate => _bornField,
+        IdCardAddress.Empty or IdCardAddress.TooLong => _cardField,
         NoSection => _classField,
         _ when message.StartsWith("The admission date", StringComparison.Ordinal) => _admittedField,
         _ when message.Contains("SRN", StringComparison.Ordinal) => _srnField,

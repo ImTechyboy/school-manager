@@ -2,6 +2,7 @@ using System.Text.Json;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Connection;
 using SchoolManager.Domain.Amounts;
@@ -148,6 +149,9 @@ public sealed partial class StudentRepository : IImportStore
         var next = Query<(long Next, long Digits)>(
                 unit, "SELECT next_number, min_digits FROM number_series WHERE series = 'ADMISSION' AND scope = 'ALL';")
             .DefaultIfEmpty((1, 4)).Single();
-        return Result.Success(new ImportFacts(Sections(unit, null), year.End, students, next.Next, (int)next.Digits));
+        var houses = Query<(long Id, string Name, string Colour, long Active)>(unit, "SELECT id, name, colour, is_active FROM house ORDER BY id;")
+            .Select(row => new HouseChoice(row.Id, row.Name, HouseStore.Colour(row.Colour), row.Active == 1))
+            .ToList();
+        return Result.Success(new ImportFacts(Sections(unit, null), year.End, students, next.Next, (int)next.Digits) { Houses = houses });
     }
 }
