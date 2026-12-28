@@ -396,6 +396,9 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `exam.pass_percent` | 33 | P | Lowest pass in each subject |
 | `print.receipt_layout` | A4 | Any | A4 or THERMAL. Saved for each PC, not in the database |
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
+| `idcards.style` | BAND | P | ID card look: BAND, ROUND or STRIPE (TASK-088) |
+| `idcards.colour` | 1 | P | School colour of the ID cards, 1 to 10 (TASK-088) |
+| `idcards.use_houses` | OFF | P | ON or OFF: show the house colour and name on student ID cards (TASK-088) |
 | `attendance.first_punch_cutoff_minutes` | (empty = off) | P | Minutes after the shift start (1 to 480) after which a first punch waits for the Principal (TASK-086) |
 | `attendance.first_valid_date` | 2020-01-01 | P | Punches before this date are bad dates (TASK-078) |
 
