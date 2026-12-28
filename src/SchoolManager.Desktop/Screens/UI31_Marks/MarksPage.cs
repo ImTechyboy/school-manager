@@ -18,6 +18,8 @@ namespace SchoolManager.Desktop.Screens.UI31_Marks;
 /// </summary>
 public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
 {
+    public const string NoExamForClass = "No exam is set up for this class yet. Another class is shown.";
+
     public const string NoChoices = "No exam is set up for you yet. Ask the principal.";
     public const string NoStudents = "There are no students to enter here.";
     public const string BadNumber = "Type the marks as a number such as 80 or 79.25.";
@@ -152,6 +154,12 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         _shownExam = _exam.SelectedItem;
         _filling = false;
         await ShowAsync(focusFirst: true);
+
+        // The class on the card has no exam yet: say so, and do not leave the teacher in another class unawares (BUG-449).
+        if (oldExam is null && WantedSection is { } wanted && !exams.Any(one => one.Value.Sections.Any(section => section.SectionId == wanted)))
+        {
+            Say(NoExamForClass);
+        }
     }
 
     private void FillSections(long? wanted = null)

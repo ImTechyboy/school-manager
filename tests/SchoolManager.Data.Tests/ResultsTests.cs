@@ -300,6 +300,14 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal(
             ChangeSectionAction.NewSectionFinalised,
             (await new ChangeSectionAction(students).RunAsync(Admin, new SectionChange(913, chitra.RowVersion, 53))).Error!.Message);
+
+        var admission = new Admission(
+            new StudentDetails("Newcomer", null, new DateOnly(2012, 5, 1), Gender.Female, new DateOnly(2026, 4, 1)),
+            [new ParentDetails(ParentRelation.Father, "Mohan", "9876500000")],
+            53);
+        Assert.Equal(
+            ChangeSectionAction.NewSectionFinalised,
+            (await new AdmitStudentAction(students, new NoPhotos(), new LoginSchool.Hands { UtcNow = new DateTimeOffset(2026, 12, 1, 6, 0, 0, TimeSpan.Zero) }).RunAsync(Admin, admission, true)).Error!.Message);
         Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 913, "REPEAT", null)).IsSuccess);
         Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).IsSuccess);
 
@@ -319,5 +327,10 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal(
             ChangeSectionAction.ResultsFinalised,
             (await new ChangeSectionAction(students).RunAsync(Admin, new SectionChange(911, asha.RowVersion, 53))).Error!.Message);
+    }
+
+    private sealed class NoPhotos : IPhotoShrinker
+    {
+        public Result<byte[]> Shrink(byte[] photo) => throw new NotSupportedException();
     }
 }
