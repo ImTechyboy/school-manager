@@ -79,7 +79,7 @@ public static class ExcelExport
         for (var i = 0; i < table.Columns.Count; i++)
         {
             // A share of the page, as about so many letters.
-            page.Column(i + 1).Width = Math.Max(12, table.Columns[i].Width + 6);
+            page.Column(i + 1).Width = table.Columns[i].Tight ? 4 + table.Columns[i].Width : Math.Max(12, table.Columns[i].Width + 6);
             Heading(page.Cell(Headings, i + 1), table.Columns[i].Heading);
         }
 

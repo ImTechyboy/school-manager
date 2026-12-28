@@ -227,6 +227,9 @@ For each staff member and day, in this order:
 - The database refuses the same machine, ID and time twice, so importing a file again adds nothing.
 - Shifts that pass midnight are not supported. **[NEW]**
 - Never store fingerprint or face data. If a file has such columns, they are not read.
+- **Bad dates (DEC-124, TASK-078):** a punch before the setting `attendance.first_valid_date`, or later than the PC time plus 5 minutes, is a bad date. It is always stored as it came (the raw punches never change) and is NOT marked in the table: whether it is bad is worked out again each time a day is worked out, using the PC time of that moment. A punch that is a few minutes ahead of the PC is left out now and counts as soon as the PC time catches up. Bad dates are listed for review and left out of the day.
+- **Late first punch (DEC-124, TASK-086):** only when the setting `attendance.first_punch_cutoff_minutes` is set. After steps 1 to 3, if the first good punch is later than shift start plus that number of minutes, the day is ABSENT, needs review, and says "Late punch needs approval: first punch 11:42". Only the Principal can choose Late, Half day or Keep absent (a hand mark with a reason). While a day waits for this, a hand mark for it by anyone but the Principal is refused. A hand mark that the office made before the late punch was read does not count as the approval: the day still shows the review reason, with "Office marked Present" in the note, until the Principal decides. The day cannot be finalised before that.
+- **Live view of today (DEC-124, TASK-085):** a display only. It never changes a stored day. The final day is worked out by steps 1 to 5.
 
 ## 6. Exams and results
 
@@ -259,7 +262,7 @@ For each staff member and day, in this order:
 ## 7. Students and certificates
 
 ### RULE-17 and RULE-36: Student records
-- Required: name, date of birth, gender, admission date, class, and one parent's name and phone. The main contact must have a phone (DEC-50).
+- Required: name, date of birth, gender, admission date, class, and one parent's name and phone. The main contact must have a phone (DEC-50). From TASK-087 (DEC-125) the **ID card address** (28 characters at most) is also required at admission; an old or imported student with no full address is saved with it empty and flagged "check".
 - **Possible duplicate:** same name and date of birth, or same parent phone and first name, or same SRN/APAAR ID. Warn and let staff continue. The exception is the SRN/APAAR ID, which the database refuses twice.
 - Names are compared after removing extra spaces and ignoring capital letters.
 - Admission numbers come from the app and are never reused. When importing, the school's own numbers are kept.
@@ -393,6 +396,15 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `exam.pass_percent` | 33 | P | Lowest pass in each subject |
 | `print.receipt_layout` | A4 | Any | A4 or THERMAL. Saved for each PC, not in the database |
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
+
+**Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
+
+- `idcards.style`: default BAND, changed by P. BAND, ROUND or STRIPE (TASK-088, DEC-125)
+- `idcards.colour`: default 1, changed by P. One of the 10 school colours, 1 to 10 (TASK-088)
+- `idcards.use_houses`: default OFF, changed by P. ON or OFF (TASK-088)
+- `attendance.first_valid_date`: default 2020-01-01, changed by P (TASK-078). Punches before it are bad dates.
+- `attendance.first_punch_cutoff_minutes`: default empty (off), changed by P, 1 to 480 (TASK-086).
+- `home.staff_today_order`: default PROBLEMS_FIRST, changed by P: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085).
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
 
