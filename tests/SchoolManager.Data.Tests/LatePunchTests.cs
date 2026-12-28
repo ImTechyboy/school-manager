@@ -114,6 +114,21 @@ public sealed class LatePunchTests : IDisposable
         Assert.True((await new FinaliseDayAction(_school.Data, _school.Clock).RunAsync(Who("principal"), _staff, Monday)).IsSuccess);
     }
 
+    [Fact]
+    public async Task A_decision_stays_when_the_account_of_the_principal_gets_another_role_later()
+    {
+        await Cutoff(120);
+        Punch(Monday, "11:42", "14:00");
+        await WorkOut(Monday);
+        Assert.True((await Decide("principal", Monday, LateChoice.HalfDay)).IsSuccess);
+
+        _school.Execute("UPDATE app_user SET role = 'ADMIN' WHERE username = 'principal';");
+        await new WorkOutDaysAction(_school.Data, _school.Clock).RunAsync(Who("admin"), Monday, Monday);
+
+        var day = Day(Monday);
+        Assert.Equal((DayStatus.HalfDay, DaySource.Manual, null), (day.Status, day.Source, day.ReviewReason));
+    }
+
     [Theory]
     [InlineData("admin")]
     [InlineData("accountant")]

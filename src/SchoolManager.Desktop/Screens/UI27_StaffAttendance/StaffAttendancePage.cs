@@ -50,7 +50,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private readonly Button _markAll = new() { Content = "Mark everyone present", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _finalise = new() { Content = "Finalise day" };
     private readonly Button _leave = new() { Content = "Leave for selected" };
-    private readonly Button _late = new() { Content = "Decide late punch" };
+    private readonly Button _late = new() { Content = "Decide late punch", Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _import = new() { Content = "Import punches" };
     private readonly Button _previous = new() { Content = "Previous day", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _next = new() { Content = "Next day", Margin = new Thickness(0, 0, 8, 0) };

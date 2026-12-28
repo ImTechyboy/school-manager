@@ -40,6 +40,7 @@ public sealed class LatePunchWindow : Window
         save.IsDefault = true;
         page.Children.Add(FormParts.Row(save, FormParts.Button("Cancel", "SecondButton", Close)));
         Content = page;
+        Loaded += (_, _) => _choice.Focus();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)

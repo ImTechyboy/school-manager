@@ -83,6 +83,11 @@ internal static class MachinesCheck
             yield return $"{name}: the Leave tab does not show the choice and Add leave";
         }
 
+        if (!leave.CutoffBox.IsEnabled || !GalleryCheck.Elements(leave).OfType<Button>().Any(button => Equals(button.Content, "Save") && button.IsVisible))
+        {
+            yield return $"{name}: the Principal cannot change the late first punch cutoff";
+        }
+
         foreach (var problem in GalleryCheck.Cut(section))
         {
             yield return $"{name} leave tab: {problem}";

@@ -198,7 +198,7 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
             """
             SELECT d.id, d.staff_id, d.attendance_date, d.status, d.first_in, d.last_out, d.worked_minutes, d.source, d.review_reason,
                    d.is_final, d.row_version,
-                   COALESCE((SELECT u.role = 'PRINCIPAL' FROM app_user u WHERE u.id = COALESCE(d.updated_by, d.created_by)), 0) AS by_principal
+                   d.marked_by_principal AS by_principal
             FROM daily_staff_attendance d WHERE d.attendance_date BETWEEN @from AND @to ORDER BY d.attendance_date, d.staff_id;
             """,
             new { from = Text(from), to = Text(to) })
@@ -248,7 +248,8 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         VALUES (@staffId, @day, @status, @firstIn, @lastOut, @worked, @source, @reason, 0, @at, @by)
         ON CONFLICT (staff_id, attendance_date) DO UPDATE SET
             status = excluded.status, first_in = excluded.first_in, last_out = excluded.last_out, worked_minutes = excluded.worked_minutes,
-            source = excluded.source, review_reason = excluded.review_reason, updated_at = @at, updated_by = @by, row_version = row_version + 1
+            source = excluded.source, review_reason = excluded.review_reason, marked_by_principal = 0,
+            updated_at = @at, updated_by = @by, row_version = row_version + 1
         WHERE is_final = 0 AND source <> 'MANUAL';
         """,
         new
@@ -308,10 +309,10 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
     public void MarkStaffDay(long staffId, DateOnly day, DayStatus status, long by, DateTimeOffset at) => Run(
         """
         INSERT INTO daily_staff_attendance
-            (staff_id, attendance_date, status, source, review_reason, is_final, created_at, created_by)
-        VALUES (@staffId, @day, @status, 'MANUAL', NULL, 0, @at, @by)
+            (staff_id, attendance_date, status, source, review_reason, is_final, created_at, created_by, marked_by_principal)
+        VALUES (@staffId, @day, @status, 'MANUAL', NULL, 0, @at, @by, COALESCE((SELECT role = 'PRINCIPAL' FROM app_user WHERE id = @by), 0))
         ON CONFLICT (staff_id, attendance_date) DO UPDATE SET
-            status = excluded.status, source = 'MANUAL', review_reason = NULL,
+            status = excluded.status, source = 'MANUAL', review_reason = NULL, marked_by_principal = excluded.marked_by_principal,
             updated_at = @at, updated_by = @by, row_version = row_version + 1;
         """,
         new { staffId, day = Text(day), status = Names[status], at = Text(at), by });

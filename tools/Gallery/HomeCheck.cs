@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
@@ -37,6 +38,7 @@ internal static class HomeCheck
 
         problems.AddRange(Narrow(themes));
         problems.AddRange(Asks(themes));
+        problems.AddRange(LatePunches(themes));
         return problems;
     }
 
@@ -84,6 +86,51 @@ internal static class HomeCheck
     }
 
     // Each button and number asks for its own list.
+    // TASK-086 (BUG-455): days that wait for the Principal are counted on Home, and the button opens staff attendance on that day.
+    private static IEnumerable<string> LatePunches(ThemeService themes)
+    {
+        var waiting = Result.Success<IReadOnlyList<LatePunchLine>>(
+        [
+            new(1, "S0001", "Sunita Verma", Today.AddDays(-1), "Late punch needs approval: first punch 11:42"),
+            new(2, "S0003", "Meena Rao", Today, "Late punch needs approval: first punch 10:30"),
+        ]);
+        var view = new PrincipalHomeView(
+            "Meera", new Morning(), () => Task.FromResult(Ok(Money())),
+            () => Task.FromResult<BackupStatus?>(new BackupStatus(true, null, false, false, false)),
+            latePunches: () => Task.FromResult(waiting));
+        var window = Open(themes, Role.Principal, view, dark: false);
+        var asked = new List<HomeAsk>();
+        view.Asked += (_, what) => asked.Add(what);
+
+        if (!GalleryCheck.Elements(view).OfType<TextBlock>().Any(text => text.Text == "Late punches to approve (2)"))
+        {
+            yield return "The Principal's Home does not count the late punches";
+        }
+
+        ShellCheck.Click(Part<Button>(view, "HomeLatePunches"));
+        ShellCheck.Pump();
+
+        if (string.Join(' ', asked) != "StaffAttendance" || view.AskedDay != Today.AddDays(-1))
+        {
+            yield return $"The late punches button asks for {string.Join(' ', asked)} on {view.AskedDay}";
+        }
+
+        window.Close();
+
+        var none = new PrincipalHomeView(
+            "Meera", new Morning(), () => Task.FromResult(Ok(Money())),
+            () => Task.FromResult<BackupStatus?>(new BackupStatus(true, null, false, false, false)),
+            latePunches: () => Task.FromResult(Result.Success<IReadOnlyList<LatePunchLine>>([])));
+        window = Open(themes, Role.Principal, none, dark: false);
+
+        if (GalleryCheck.Elements(none).OfType<Button>().Any(button => button.Name == "HomeLatePunches"))
+        {
+            yield return "The Principal's Home offers late punches when none wait";
+        }
+
+        window.Close();
+    }
+
     private static IEnumerable<string> Asks(ThemeService themes)
     {
         var view = Accountant(Ok(Money()));
