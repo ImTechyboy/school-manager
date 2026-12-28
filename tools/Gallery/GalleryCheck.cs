@@ -35,7 +35,11 @@ internal static class GalleryCheck
     internal static List<string> Noted(string what, Func<IEnumerable<string>> check)
     {
         Note(what);
-        return [.. check()];
+        Watchdog.Begin(what);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var found = new List<string>(check());
+        Note($"{what} took {watch.Elapsed.TotalSeconds:0.0} seconds");
+        return found;
     }
 
     public static int Run(ThemeService themes, string folder)
@@ -43,6 +47,7 @@ internal static class GalleryCheck
         var problems = new List<string>();
         Directory.CreateDirectory(folder);
         _progress = Path.Combine(folder, "progress.txt");
+        Watchdog.Start(folder);
 
         try
         {
@@ -105,6 +110,8 @@ internal static class GalleryCheck
             problems.Add(error.ToString());
         }
 
+        Watchdog.Stop();
+        problems.AddRange(Watchdog.Problems);
         File.WriteAllLines(Path.Combine(folder, "report.txt"), problems.Distinct());
         return problems.Count == 0 ? 0 : 1;
     }

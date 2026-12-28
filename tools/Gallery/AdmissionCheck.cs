@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
@@ -28,6 +29,7 @@ internal static partial class StudentsCheck
         problems.AddRange(AdmissionLook(themes, AppTheme.Dark, 1366, 720, folder));
         problems.AddRange(AdmissionLook(themes, AppTheme.Light, 1080, 560, folder));
         problems.AddRange(AdmitWithTheLeast(themes, folder));
+        problems.AddRange(HouseAndCardAddress(themes));
         problems.AddRange(AdmitDuplicate(themes, folder));
         problems.AddRange(WrongBoxes(themes, folder));
         problems.AddRange(ClassAndFees(themes));
@@ -68,6 +70,66 @@ internal static partial class StudentsCheck
         if (page.MainButton is not { Content: "Save", IsVisible: true })
         {
             yield return $"{name}: Save is not in the footer";
+        }
+
+        Leave(window, view);
+    }
+
+    // TASK-087: the House list, and the address for the ID card that follows the full address until it is typed.
+    private static IEnumerable<string> HouseAndCardAddress(ThemeService themes)
+    {
+        var school = new School();
+        var (window, page) = Open(themes, school, Role.Principal, parts: Parts(school) with { Houses = new HouseList() });
+        ShellCheck.Click(page.MainButton!);
+        Until(() => page.Admission?.IsReady == true);
+        Settle(window);
+        var view = page.Admission!;
+        FillAdmission(page, NewPhone);
+        var address = Named<TextBox>(page, "Address");
+        var card = Named<TextBox>(page, "IdCardAddress");
+        var count = Named<TextBlock>(page, "IdCardAddressCount");
+        address.Text = "House 214, Gandhi Nagar, Near Water Tank, Jaipur";
+
+        if (card.Text != "House 214, Gandhi Nagar," || count.Text != "24 of 28" || card.MaxLength != 28)
+        {
+            yield return $"The ID card address does not follow the full address, cut at a word end with its count: {card.Text} {count.Text}";
+        }
+
+        card.Text = "Gandhi Nagar";
+        address.Text = "7 Park Street, Ajmer";
+
+        if (card.Text != "Gandhi Nagar" || count.Text != "12 of 28")
+        {
+            yield return "The ID card address is filled again after it was typed by hand";
+        }
+
+        // BUG-524: a card address that is wrong gets the keyboard, like an empty name.
+        card.Text = string.Empty;
+        ShellCheck.Click(page.MainButton!);
+        Settle(window);
+
+        if (!IsOn(window, card) || Named<CheckBox>(page, "IdCardAddressRight").Visibility == Visibility.Visible)
+        {
+            yield return "A wrong ID card address does not get the keyboard, or a new student is asked whether it is right";
+        }
+
+        card.Text = "Gandhi Nagar";
+        var house = Named<ComboBox>(page, "HouseBox");
+
+        if (house.Items.Cast<object>().Select(item => item.ToString()).SequenceEqual(["No house", "Ashoka", "Bose"]) is false)
+        {
+            yield return "The House list is not No house and then the houses of the school";
+        }
+
+        Pick(house, "Bose");
+        Until(() => view.IsReady);
+        ShellCheck.Click(page.MainButton!);
+        Until(() => view.Form is null);
+        Settle(window);
+
+        if (school.Admitted?.Student is not { HouseId: 2, IdCardAddress: "Gandhi Nagar", IdCardAddressByHand: true, Address: "7 Park Street, Ajmer" })
+        {
+            yield return $"The house and the ID card address were not saved as chosen: {school.Admitted?.Student}";
         }
 
         Leave(window, view);
@@ -614,6 +676,22 @@ internal static partial class StudentsCheck
     {
         view.AskToLeave = window.AskToLeave = () => true;
         window.Close();
+    }
+
+    /// <summary>Two houses of the school, for the House list.</summary>
+    private sealed class HouseList : IHouseStore
+    {
+        private static readonly HouseChoice[] All = [new(1, "Ashoka", HouseColour.Red, true), new(2, "Bose", HouseColour.Green, true)];
+
+        public Result<IReadOnlyList<House>> Read() => throw new NotSupportedException();
+
+        public Result<IReadOnlyList<HouseChoice>> Choices(long? alsoId) => Result.Success<IReadOnlyList<HouseChoice>>(All);
+
+        public Result Add(string name, HouseColour colour, CurrentUser user) => throw new NotSupportedException();
+
+        public Result Change(long id, long version, string name, HouseColour colour, CurrentUser user) => throw new NotSupportedException();
+
+        public Result SetActive(long id, long version, bool active, CurrentUser user) => throw new NotSupportedException();
     }
 
     private sealed partial class School

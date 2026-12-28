@@ -88,6 +88,7 @@ public sealed record HistoryAccess(bool Everything, IReadOnlyList<string> Entiti
         ["final_result"] = (HistoryKind.Students, Area.FinalResults),
         ["grade_scale"] = (HistoryKind.School, Area.ExamSetup),
         ["holiday"] = (HistoryKind.School, null),
+        ["house"] = (HistoryKind.School, null),
         ["setup"] = (HistoryKind.School, null),
         ["app_user"] = (HistoryKind.Users, null),
         ["staff"] = (HistoryKind.Users, Area.StaffDetails),

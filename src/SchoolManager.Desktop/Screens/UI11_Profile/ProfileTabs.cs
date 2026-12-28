@@ -35,6 +35,8 @@ internal sealed class DetailsTab : UserControl
             ("Blood group", details.BloodGroup),
             ("SRN or APAAR ID", details.SrnApaarId),
             ("Address", details.Address),
+            ("ID card address", CardAddressFact(details)),
+            ("House", student.House),
             ("Previous school", details.PreviousSchool));
         Card("Student", who);
 
@@ -113,6 +115,12 @@ internal sealed class DetailsTab : UserControl
     }
 
     private static string? Day(DateOnly? day) => day is { } date ? IndianFormat.Date(date) : null;
+
+    // A copy that nobody has checked says so, so that it is fixed before the cards are printed (TASK-087).
+    private static string? CardAddressFact(StudentDetails details) =>
+        string.IsNullOrEmpty(details.IdCardAddress)
+            ? details.IdCardAddressCheck ? "Not filled in. Check it." : null
+            : details.IdCardAddressCheck ? $"{details.IdCardAddress} (check it)" : details.IdCardAddress;
 }
 
 /// <summary>One fee of the table.</summary>

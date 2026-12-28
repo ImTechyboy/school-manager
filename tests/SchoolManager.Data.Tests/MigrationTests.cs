@@ -39,10 +39,10 @@ public sealed class MigrationTests : IDisposable
     {
         using var connection = Create();
 
-        Assert.Equal(73, Count(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';"));
+        Assert.Equal(74, Count(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';"));
         Assert.Equal(2, Count(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'view';"));
         // The indexes SQLite makes by itself have no SQL text.
-        Assert.Equal(94, Count(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL;"));
+        Assert.Equal(96, Count(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL;"));
         Assert.Equal(35, Count(connection, "SELECT count(*) FROM sqlite_master WHERE type = 'trigger';"));
         Assert.Equal("ok", connection.ExecuteScalar<string>("PRAGMA integrity_check;"));
         Assert.Empty(connection.Query("PRAGMA foreign_key_check;"));
@@ -74,7 +74,8 @@ public sealed class MigrationTests : IDisposable
             [(1L, "0001_initial.sql", AppVersion, "2026-12-25T09:00:05Z"), (2L, "0002_staff_leave_by.sql", AppVersion, "2026-12-25T09:00:05Z"),
              (3L, "0003_t52_link.sql", AppVersion, "2026-12-25T09:00:05Z"), (4L, "0004_certificate_look.sql", AppVersion, "2026-12-25T09:00:05Z"),
              (5L, "0005_first_punch_cutoff.sql", AppVersion, "2026-12-25T09:00:05Z"),
-             (6L, "0006_t52_job.sql", AppVersion, "2026-12-25T09:00:05Z"), (7L, "0007_staff_today_order.sql", AppVersion, "2026-12-25T09:00:05Z")],
+             (6L, "0006_t52_job.sql", AppVersion, "2026-12-25T09:00:05Z"), (7L, "0007_houses.sql", AppVersion, "2026-12-25T09:00:05Z"),
+             (8L, "0008_staff_today_order.sql", AppVersion, "2026-12-25T09:00:05Z")],
             rows);
         Assert.All(connection.Query<string>("SELECT script_sha256 FROM schema_version;"), sha => Assert.Equal(64, sha.Length));
     }
@@ -138,9 +139,33 @@ public sealed class MigrationTests : IDisposable
         connection.Execute("UPDATE app_setting SET value = 'B' WHERE key = 'fees.split_mode';");
         connection.Execute(
             "INSERT INTO staff (staff_no, full_name, designation, joined_on, created_at, created_by) VALUES ('S0001', 'Sunita Verma', 'Teacher', '2020-04-01', '2026-12-01T00:00:00Z', 1);");
+        // TASK-087: every student already saved gets the full address cut at a word end, in SQL, and is marked to check.
+        string[] addresses =
+        [
+            "12 Station Road", "House 214, Gandhi Nagar, Near Water Tank, Jaipur", "1234567890123456789012345678 Road", new string('A', 40), "",
+            "मकान नंबर 12 गांधी नगर जयपुर राजस्थान भारत", "Exactly twenty-eight chars!!!!",
+        ];
+
+        for (var i = 0; i < addresses.Length; i++)
+        {
+            connection.Execute(
+                "INSERT INTO student (admission_no, full_name, search_text, date_of_birth, gender, address, admission_date, created_at, created_by) VALUES (@no, 'Asha', 'asha', '2016-02-29', 'FEMALE', @address, '2026-04-01', '2026-12-01T00:00:00Z', 1);",
+                new { no = $"A{i}", address = addresses[i] });
+        }
+
         var backedUp = 0L;
 
         new MigrationRunner(AppVersion).Upgrade(connection, open => backedUp = Count(open, "SELECT count(*) FROM app_setting WHERE key = 'staff.leave_by';"));
+
+        foreach (var (address, card, check, byHand) in connection.Query<(string, string, long, long)>("SELECT address, id_card_address, id_card_address_check, id_card_address_by_hand FROM student;"))
+        {
+            Assert.Equal(SchoolManager.Application.Students.IdCardAddress.Cut(address), card);
+            Assert.InRange(SchoolManager.Application.Students.IdCardAddress.Length(card), 0, SchoolManager.Application.Students.IdCardAddress.Longest);
+            Assert.Equal((1L, 0L), (check, byHand));
+        }
+
+        Assert.Equal("House 214, Gandhi Nagar,", connection.ExecuteScalar<string>("SELECT id_card_address FROM student WHERE admission_no = 'A1';"));
+        Assert.Equal("1234567890123456789012345678", connection.ExecuteScalar<string>("SELECT id_card_address FROM student WHERE admission_no = 'A2';"));
 
         Assert.Equal(0, backedUp);
         var kept = connection.Query<(string, string)>("SELECT key, value FROM app_setting;").ToDictionary(row => row.Item1, row => row.Item2);

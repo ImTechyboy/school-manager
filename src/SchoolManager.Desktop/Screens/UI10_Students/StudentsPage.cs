@@ -58,6 +58,9 @@ public sealed record StudentParts(
 
     public bool HasIdCards => IdCards is not null && IdCardPaper is not null && Pc is not null;
 
+    /// <summary>The houses of the school (TASK-087). Without it the House box is not shown.</summary>
+    public IHouseStore? Houses { get; init; }
+
     public bool HasCertificates => Certificates is not null && CertificatePaper is not null && Pc is not null;
 }
 
