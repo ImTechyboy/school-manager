@@ -122,6 +122,9 @@ internal static class TransportCheck
             yield return "Transport: a fee with paise was saved";
         }
 
+        // Typed work would make the window ask "Leave without saving?" when it closes.
+        Named<TextBox>(page, "StopName").Text = "";
+        Named<MoneyBox>(page, "StopFee").Text = "";
         window.Close();
     }
 
