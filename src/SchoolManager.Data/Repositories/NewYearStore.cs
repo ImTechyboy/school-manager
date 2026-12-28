@@ -398,6 +398,19 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                 JOIN enrolment ne ON ne.student_id = m.student_id AND ne.academic_year_id = @next;
                 """,
                 values, unit.Transaction);
+            // A student who has a bus stop keeps it in the new year, from its first day, if the stop and its route are still in use
+            // (RULE-38: a stop belongs to the student, not to a year). A student who stopped the bus or left has none. The bus fees
+            // follow below, by the same rules as at any other time.
+            unit.Connection.Execute(
+                """
+                INSERT INTO student_transport (enrolment_id, bus_stop_id, from_date, created_at, created_by)
+                SELECT ne.id, t.bus_stop_id, @start, @now, @user
+                FROM student_transport t JOIN ny_move m ON m.old_enrolment = t.enrolment_id AND m.kind IN ('PROMOTED', 'REPEATED')
+                JOIN enrolment ne ON ne.student_id = m.student_id AND ne.academic_year_id = @next
+                JOIN bus_stop b ON b.id = t.bus_stop_id JOIN bus_route r ON r.id = b.route_id
+                WHERE t.to_date IS NULL AND b.is_active = 1 AND r.is_active = 1;
+                """,
+                values, unit.Transaction);
             // Admission gives no roll number, so the students of each new section are numbered by name, from 1 (DEC-128).
             unit.Connection.Execute(
                 """

@@ -63,7 +63,8 @@ public sealed class StudentsView : TransportView
         Page.Children.Add(_old);
     }
 
-    public override bool HasUnsavedWork => _admissionNo.Text.Length > 0 && _student is null;
+    // A number not yet searched, or a found student with a stop chosen that was not given, is not saved (BUG-577).
+    public override bool HasUnsavedWork => (_admissionNo.Text.Length > 0 && _student is null) || (_student is not null && _stop.SelectedIndex >= 0);
 
     public override void FocusStart() => (May ? _admissionNo : (FrameworkElement)_route).Focus();
 
@@ -289,6 +290,7 @@ public sealed class StudentsView : TransportView
     private void Reset()
     {
         _student = null;
+        _stop.SelectedIndex = -1;
         _admissionNo.Text = string.Empty;
         _found.Text = string.Empty;
         _give.IsEnabled = false;
