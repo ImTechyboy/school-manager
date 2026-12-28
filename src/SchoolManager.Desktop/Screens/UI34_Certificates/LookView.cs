@@ -228,7 +228,7 @@ public sealed class LookView : UserControl
         _again.Visibility = Visibility.Collapsed;
 
         var logo = school.Value.LogoId is { } id && await Task.Run(() => _parts.CertificateLook!.Logo(id)) is { IsSuccess: true } read ? read.Value : null;
-        _school = new SchoolSnapshotHolder(school.Value, logo);
+        _school = new SchoolSnapshotHolder(school.Value, logo, _parts.CertificateLook!.HindiNames() is { IsSuccess: true, Value: true });
         _saved = look.Value;
         _chosen = _saved.Design;
         _loaded = true;
@@ -286,7 +286,7 @@ public sealed class LookView : UserControl
         if (design == CertificateDesign.Letterhead && spaces is var (shownTop, shownBottom) && _parts.CertificateFit is { } fit && _school is not null)
         {
             var sample = CertificateLookRules.Sample(
-                CertificateKind.Transfer, _saved with { Design = design, TopMm = shownTop, BottomMm = shownBottom }, _school.School, null, null, hindi: false);
+                CertificateKind.Transfer, _saved with { Design = design, TopMm = shownTop, BottomMm = shownBottom }, _school.School, null, null, _school.Hindi);
 
             if (!await Task.Run(() => fit.Fits(sample.Saved)))
             {
@@ -409,7 +409,7 @@ public sealed class LookView : UserControl
     {
         var (top, bottom) = SpacesFromBoxes() ?? (_saved.TopMm, _saved.BottomMm);
         var sample = CertificateLookRules.Sample(
-            kind, _saved with { Design = design, TopMm = top, BottomMm = bottom }, _school!.School, _school.Logo, _pending?.Content ?? _kept, hindi: false);
+            kind, _saved with { Design = design, TopMm = top, BottomMm = bottom }, _school!.School, _school.Logo, _pending?.Content ?? _kept, _school.Hindi);
         var png = await Task.Run(() => _parts.CertificatePictures!.Picture(sample, dots));
         var image = new BitmapImage();
 
@@ -522,5 +522,5 @@ public sealed class LookView : UserControl
         _message.Text = text;
     }
 
-    private sealed record SchoolSnapshotHolder(SchoolManager.Application.Fees.SchoolSnapshot School, byte[]? Logo);
+    private sealed record SchoolSnapshotHolder(SchoolManager.Application.Fees.SchoolSnapshot School, byte[]? Logo, bool Hindi);
 }

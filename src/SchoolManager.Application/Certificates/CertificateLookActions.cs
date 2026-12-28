@@ -24,6 +24,9 @@ public interface ICertificateLookStore
 
     /// <summary>The school's picture for the top of a certificate. Null if there is none.</summary>
     Result<byte[]?> Logo(long logoId);
+
+    /// <summary>Whether Hindi names are printed: the same setting as for receipts (print.receipt_hindi). A test page and the preview follow it (BUG-486).</summary>
+    Result<bool> HindiNames() => Result.Success(false);
 }
 
 /// <summary>Draws one certificate as a picture, for the small pictures and the preview of the Look tab.</summary>
@@ -168,7 +171,7 @@ public sealed class PrintCertificateTestAction(ICertificateLookStore store, IPcS
                 }
             }
 
-            var sample = CertificateLookRules.Sample(kind, look, school.Value, logo, letterhead, hindi: false);
+            var sample = CertificateLookRules.Sample(kind, look, school.Value, logo, letterhead, store.HindiNames() is { IsSuccess: true, Value: true });
 
             // The same words as when a certificate is issued: nothing is printed that would be refused later (BUG-439).
             if (look.Design == CertificateDesign.Letterhead && fit is not null && !fit.Fits(sample.Saved))
