@@ -1372,7 +1372,7 @@ Planner ruling, 28 December 2026, accepting the coder's choices.
 - The **Today** tab is the last tab of UI-27, after Review punches, so existing tab positions stay.
 - "Off today" staff are listed but not counted. A half-day hand mark counts as Present with the note "Half day".
 - With no machine on the link, the Absent and Not arrived yet counts still show, from hand marks and imported punches.
-- The setting `home.staff_today_order` sits on the Leave tab of Settings, next to the first punch cut-off. Its table row is in BUSINESS_RULES section 12.
+- The setting `home.staff_today_order` sits on the Leave tab of Settings, next to the first punch cut-off. Its table row goes into BUSINESS_RULES section 12 in the same pull request as the code (TEST-210 checks both). The Planner's docs PR cannot carry it first, because the test then fails without the code.
 
 ## Fee rules requested in the Batch 2 review
 
