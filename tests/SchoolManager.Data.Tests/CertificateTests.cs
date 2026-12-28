@@ -3,6 +3,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
+using SchoolManager.Data.Repositories;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -169,6 +170,41 @@ public sealed class CertificateTests : FeeTests
         Assert.Equal(CertificateRules.ConductTooLong, (await Issue(Clerk, Transfer(student, "Moved") with { Conduct = new string('x', 201) })).Error!.Message);
         Assert.Equal(0, Count("certificate WHERE certificate_no <> 'B1'"));
         Assert.True((await Issue(Clerk, Transfer(student, "Moved") with { LeftOn = Date("2026-04-12") })).IsSuccess);
+    }
+
+    // TEST-168 (TASK-081): only the principal changes the look, it is saved with each certificate, and a duplicate keeps it.
+    [Fact]
+    public async Task Only_the_principal_changes_the_look_and_a_duplicate_keeps_the_look_it_was_issued_in()
+    {
+        var student = await Student(("Tuition", 2000));
+        Pay(student, "2026-04-10", 2000);
+        On("2026-04-12");
+        var look = new CertificateLookStore(_pc.Database, _clock);
+        var admin = new CurrentUser(84, "Admin", Role.Admin);
+
+        Assert.Equal(CertificateDesign.Standard, (await new ReadCertificateLookAction(look).RunAsync(Head)).Value.Design);
+        Assert.Equal("You are not allowed to do this.", (await new ReadCertificateLookAction(look).RunAsync(admin)).Error!.Message);
+
+        foreach (var other in new[] { Clerk, admin, new CurrentUser(83, "Teacher", Role.Teacher) })
+        {
+            Assert.Equal("You are not allowed to do this.", (await new SaveCertificateLookAction(look).RunAsync(other, new(CertificateDesign.Modern))).Error!.Message);
+        }
+
+        Assert.Equal(CertificateLookRules.UseReadyDesign, (await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Letterhead))).Error!.Message);
+        Assert.Equal(CertificateDesign.Standard, look.Read().Value.Design);
+        Assert.Equal(0, Count("audit_log WHERE entity = 'app_setting' AND user_id = 82"));
+
+        Assert.True((await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Classic))).IsSuccess);
+        Assert.Equal(1, Count("audit_log WHERE entity = 'app_setting' AND action = 'EDIT' AND user_id = 82 AND old_json LIKE '%STANDARD%' AND new_json LIKE '%CLASSIC%'"));
+
+        var first = (await Issue(Clerk, new(student, 0, CertificateKind.Character, null, null, "Good"))).Value;
+        Assert.True((await new SaveCertificateLookAction(look).RunAsync(Head, new(CertificateDesign.Modern))).IsSuccess);
+        var second = (await Issue(Clerk, new(student, 0, CertificateKind.Bonafide, null, "A bank account", null))).Value;
+        var listed = await List(student);
+
+        Assert.Equal(CertificateDesign.Classic, first.Print.Design);
+        Assert.Equal(CertificateDesign.Modern, second.Print.Design);
+        Assert.Equal([CertificateDesign.Modern, CertificateDesign.Classic], listed.Select(row => row.Print.Design));
     }
 
     private static IssueCertificate Transfer(long student, string reason) =>

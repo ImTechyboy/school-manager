@@ -249,6 +249,11 @@ public static class HistoryText
         [Settings.StaffLeaveBy.Key] = ("Who records staff leave",
             Choice(("PRINCIPAL", "Principal only"), ("PRINCIPAL_ADMIN", "Principal and Admin"), ("ALL_OFFICE", "Principal, Admin, Accountant and Receptionist"))),
         [Settings.ReceiptHindi.Key] = ("Hindi names on receipts", OnOff),
+        [Settings.CertificateDesign.Key] = ("Look of the certificates",
+            Choice(("STANDARD", "Standard"), ("CLASSIC", "Classic"), ("MODERN", "Modern"), ("LETTERHEAD", "The school's letterhead"))),
+        [Settings.LetterheadId.Key] = ("Letterhead picture", null),
+        [Settings.LetterheadTopMm.Key] = ("Space kept at the top of a letterhead (mm)", null),
+        [Settings.LetterheadBottomMm.Key] = ("Space kept at the bottom of a letterhead (mm)", null),
         [Settings.FirstValidDate.Key] = ("First day a punch can be right", Day),
     };
 
