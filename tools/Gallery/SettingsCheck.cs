@@ -34,6 +34,7 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("ExamCheck", () => ExamCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("MarksCheck", () => MarksCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("ResultsCheck", () => ResultsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("ReportCardsCheck", () => ReportCardsCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("AttendanceCheck", () => AttendanceCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("FeeSetupCheck", () => FeeSetupCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("AutoFillCheck", () => AutoFillCheck.Run(themes, folder)));
