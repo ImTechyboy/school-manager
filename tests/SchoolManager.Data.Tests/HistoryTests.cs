@@ -135,7 +135,7 @@ public sealed class HistoryTests : FeeTests
     private static readonly string[] SaveNothing =
     [
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
-        nameof(Application.Reports.AttendanceReportsAction),
+        nameof(Application.Reports.AttendanceReportsAction), nameof(TestMachineAction), nameof(GetFromMachinesAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
@@ -387,9 +387,12 @@ public sealed class HistoryTests : FeeTests
             var file = PunchFileReader.Read("back.csv", System.Text.Encoding.UTF8.GetBytes($"User ID,Date,Time\n9,{_clock.Today.AddDays(-1):yyyy-MM-dd},08:00\n"), null).Value;
             await watch.Step(nameof(ImportPunchesAction), Head,
                 () => new ImportPunchesAction(_work, _clock).RunAsync(Head, back, file, new ColumnMap(true, "User ID", "Date", "Time", null, DateOrder.DayFirst)));
-            _pc.Execute($"UPDATE attendance_machine SET adapter_code = 'REALTIME_T52_LAN', ip_address = '127.0.0.1' WHERE id = {back};");
+            _pc.Execute($"UPDATE attendance_machine SET adapter_code = 'REALTIME_T52_LAN', ip_address = '127.0.0.1', port = 5005 WHERE id = {back};");
             await watch.Step(nameof(GetFromMachineAction), Head,
                 () => new GetFromMachineAction(_work, new OneLanPunch(_clock.Today.AddDays(-1).ToDateTime(new TimeOnly(8, 30))), new MachineReadGate(), _clock).RunAsync(Head, back));
+            await watch.Step(nameof(SaveMachineLinkAction), Head,
+                () => new SaveMachineLinkAction(_work, _clock).RunAsync(Head, back, new MachineLinkSettings(GetFromMachineAction.LanCodeText, 2, 10)));
+            await watch.Step(nameof(SetMachineLinkAction), Head, () => new SetMachineLinkAction(_work, _clock).RunAsync(Head, back, true));
             await watch.Step(nameof(FinaliseDateAction), Head, () => new FinaliseDateAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
         }
 
@@ -785,6 +788,8 @@ public sealed class HistoryTests : FeeTests
     {
         public Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken) =>
             Task.FromResult(new LinkRead(true, [new LanPunch(at, "9", "01000090")], string.Empty));
+
+        public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkTest(true, "ok"));
     }
 
     private sealed class Pc : IPcSettings

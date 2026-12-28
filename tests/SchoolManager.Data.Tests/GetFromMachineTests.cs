@@ -283,6 +283,12 @@ public sealed class GetFromMachineTests : IDisposable
 
         public TaskCompletionSource Started { get; } = new();
 
+        public string TestMessage { get; set; } = "The machine answered.";
+
+        public bool TestWorks { get; set; } = true;
+
+        public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkTest(TestWorks, TestMessage));
+
         public async Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken)
         {
             Calls++;
