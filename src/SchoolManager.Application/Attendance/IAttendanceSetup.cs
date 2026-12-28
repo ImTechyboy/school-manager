@@ -31,6 +31,14 @@ public sealed record MachineRow(
     public string Name => Details.Name;
 }
 
+/// <summary>The direct link of one machine: how it is read, whether the timer reads it, and what the last reads said (TBL-47).</summary>
+public sealed record MachineLinkRow(
+    long MachineId, int MachineNumber, int CheckMinutes, bool LinkOn, DateTimeOffset? LastReadOkAt, string? LastError, int? LastRecordCount,
+    int FailedReads, string? LastWarning);
+
+/// <summary>One punch with a bad date, for the Review list on UI-27.</summary>
+public sealed record BadPunch(string Machine, string MachineUserId, DateTime At, string? Staff);
+
 /// <summary>A Machine User ID on one machine, matched to a staff member (TBL-48).</summary>
 public sealed record MachineUserRow(long Id, long MachineId, string MachineUserId, long StaffId, long Version);
 
@@ -146,7 +154,22 @@ public interface IAttendanceSetup
     /// <summary>The number of records the last good read found on a machine, or null if there was none yet.</summary>
     int? LastRecordCount(long machineId);
 
-    void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at);
+    /// <summary>
+    /// Writes what a read did. A good read clears the error and the count of failed reads in a row; a failed one adds to it. The
+    /// warning is a drop in the record count, or null.
+    /// </summary>
+    void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at, string? warning = null);
+
+    /// <summary>The link settings and the last result of every machine (TBL-47, TASK-078 part 2).</summary>
+    IReadOnlyList<MachineLinkRow> MachineLinks();
+
+    /// <summary>Changes the type, the number and the minutes. A machine that is no longer read over the network is switched off.</summary>
+    void ChangeMachineLink(long id, string adapterCode, int machineNumber, int checkMinutes, long by, DateTimeOffset at);
+
+    void SetMachineLinkOn(long id, bool on, long by, DateTimeOffset at);
+
+    /// <summary>Punches before the first valid day or later than <paramref name="latest"/>, newest first, at most <paramref name="limit"/>.</summary>
+    IReadOnlyList<BadPunch> BadPunches(DateOnly firstValid, DateTime latest, int limit);
 
     /// <summary>Whether a file with these exact contents was imported before.</summary>
     bool WasImported(string sha256);

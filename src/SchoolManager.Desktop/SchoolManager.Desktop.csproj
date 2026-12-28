@@ -14,6 +14,7 @@
     <ProjectReference Include="..\SchoolManager.Application\SchoolManager.Application.csproj" />
     <ProjectReference Include="..\SchoolManager.Data\SchoolManager.Data.csproj" />
     <ProjectReference Include="..\SchoolManager.Printing\SchoolManager.Printing.csproj" />
+    <ProjectReference Include="..\SchoolManager.Attendance.T52\SchoolManager.Attendance.T52.csproj" />
 
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />

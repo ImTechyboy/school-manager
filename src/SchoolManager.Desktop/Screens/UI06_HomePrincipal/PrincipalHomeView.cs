@@ -27,16 +27,19 @@ public sealed class PrincipalHomeView : HomeView
     private readonly Func<Task<Result<MoneyHome>>> _read;
     private readonly Func<Task<BackupStatus?>> _backup;
     private readonly Func<Task<Result<AttendanceToday>>>? _attendance;
+    private readonly Func<Task<Result<IReadOnlyList<string>>>>? _linkAlerts;
     private readonly Func<Task<Result<IReadOnlyList<LatePunchLine>>>>? _latePunches;
 
     /// <param name="finishSetup">The card of the skipped steps, or null.</param>
     public PrincipalHomeView(
         string name, IClock clock, Func<Task<Result<MoneyHome>>> read, Func<Task<BackupStatus?>> backup,
         FrameworkElement? finishSetup = null, Func<Task<Result<AttendanceToday>>>? attendance = null,
-        Func<Task<Result<IReadOnlyList<LatePunchLine>>>>? latePunches = null)
+        Func<Task<Result<IReadOnlyList<LatePunchLine>>>>? latePunches = null,
+        Func<Task<Result<IReadOnlyList<string>>>>? linkAlerts = null)
         : base(name, clock)
     {
         _latePunches = latePunches;
+        _linkAlerts = linkAlerts;
         _read = read;
         _backup = backup;
         _attendance = attendance;
@@ -120,6 +123,17 @@ public sealed class PrincipalHomeView : HomeView
             decide.HorizontalAlignment = HorizontalAlignment.Left;
             decide.Margin = new Thickness(0, 0, 0, 12);
             needs.Children.Add(decide);
+        }
+
+        // A machine on the timer that has not answered for 3 reads in a row (TASK-078).
+        if (_linkAlerts is not null && await _linkAlerts() is { IsSuccess: true } alerts)
+        {
+            foreach (var alert in alerts.Value)
+            {
+                var line = FormParts.Text(alert, below: 8);
+                line.Name = "HomeMachineAlert";
+                needs.Children.Add(line);
+            }
         }
 
         AddCashDays(needs, home.CashDays, flag => flag.Gap is { } gap

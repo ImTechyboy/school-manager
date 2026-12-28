@@ -39,6 +39,9 @@ public sealed record SettingsParts(
 
     /// <summary>Houses (TASK-087). Null leaves the section out.</summary>
     public IHouseStore? Houses { get; init; }
+
+    /// <summary>The link to the machines, for Test connection. Null in Practice mode, which never reads a machine.</summary>
+    public MachineLinkServices? MachineLink { get; init; }
 }
 
 /// <summary>
@@ -88,7 +91,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Section(
             "Staff attendance",
             RolePermissions.For(user.Role, ReadMachinesAction.Permission) != Grant.No,
-            () => new MachinesSection(parts.Work, parts.Clock, user));
+            () => new MachinesSection(parts.Work, parts.Clock, user, parts.MachineLink));
         Section(
             "History",
             RolePermissions.For(user.Role, ReadHistoryAction.Permission) != Grant.No,
