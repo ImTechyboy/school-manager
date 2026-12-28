@@ -564,6 +564,8 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 #### UI-45 Start a new school year
 - **Who:** P. **Steps:** dates, copy classes and sections, copy fee amounts, moving up (UI-32), check, start.
 - Each step can be left and continued later. The new year becomes current only at the last step.
+- **Moving up into a class with streams (DEC-130):** a student of a class without streams who goes to a class with streams (for example Class 10 to Class 11) has no stream yet. The step shows, for each such student, a choice of stream and section, and a choice for a whole section at once with changes for single students. Until each student has one, Check names the student and Start is refused.
+- **Fee amounts (DEC-130):** the step "copy fee amounts" shows every copied fee line with its new amount (whole rupees) that the Principal may change before Start. Dates move by whole years. Nothing in the old year changes. After Start, DEC-53 applies as usual.
 
 #### UI-46 About and problem report
 - **Who:** everyone, from the info button in the top bar (DEC-44). Version, licence and **Save problem report**. It shows a list of what is inside before saving.
