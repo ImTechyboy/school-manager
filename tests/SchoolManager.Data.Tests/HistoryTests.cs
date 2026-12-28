@@ -543,6 +543,8 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(FinalisePayrollRunAction), Head, () => new FinalisePayrollRunAction(payroll, _clock).RunAsync(Head, 2026, 5));
             await watch.Step(nameof(MarkPayslipPaidAction), Ravi,
                 () => new MarkPayslipPaidAction(payroll, _clock).RunAsync(Ravi, slip, _clock.Today, PaymentMode.Upi, "UPI 55"));
+            await watch.Step(nameof(UndoPayslipPaymentAction), Head,
+                () => new UndoPayslipPaymentAction(payroll).RunAsync(Head, slip, "Paid another way"));
         }
 
         async Task Attendance()

@@ -979,7 +979,15 @@ public partial class App : System.Windows.Application
             mayPayroll
                 ? new PayrollPage(new PayrollParts(payroll, new PayslipPrinter(new PrinterService(), InPractice), new PcSettingsFile(PcFile), clock), user)
                 : null,
-            _ => _window?.Go(PageId.Attendance));
+            day =>
+            {
+                // Staff attendance opens on the day that is not final.
+                _homeAsked = HomeAsk.StaffAttendance;
+                _homeDay = day;
+                _window?.Go(PageId.Attendance);
+                _homeAsked = null;
+                _homeDay = default;
+            });
     }
 
     private static bool MayReadStaffDays(CurrentUser user) => RolePermissions.For(user.Role, ReadStaffDayAction.Permission) != Grant.No;

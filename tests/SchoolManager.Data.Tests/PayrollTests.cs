@@ -1,4 +1,5 @@
 using SchoolManager.Application.Common;
+using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Reports;
@@ -451,6 +452,174 @@ public sealed class PayrollTests : IDisposable
         Assert.Equal("Asha Rao", print.Snapshot.Name);
         Assert.Equal(new Money(2_800_000), print.Snapshot.Net);
         Assert.False((await new ReadPayslipPrintAction(_store).RunAsync(Who("admin"), Year, Feb)).IsSuccess);
+    }
+
+    private void Advance(long staff, string day, long amount, long monthly) =>
+        _school.Execute(
+            $"""
+            INSERT INTO staff_advance (staff_id, advance_date, amount_paise, monthly_recovery_paise, mode, approved_by, created_at, created_by)
+            VALUES ({staff}, '{day}', {amount}, {monthly}, 'CASH', 1, '{day}T00:00:00Z', 1);
+            """);
+
+    // BUG-591: months made final out of order take an advance back once only.
+    [Fact]
+    public async Task An_advance_is_never_taken_back_twice_when_months_are_made_final_out_of_order()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 28000);
+        Days(asha, new DateOnly(Year, 1, 1), Feb28);
+        Advance(asha, "2027-01-05", 500_000, 500_000);
+
+        Assert.True((await Prepare()).IsSuccess);
+        Assert.True((await Finalise()).IsSuccess);
+        Assert.Equal(new Money(500_000), (await View()).Payslips.Single().Advance);
+
+        Assert.True((await Prepare(month: 1)).IsSuccess);
+        Assert.Equal(Money.Zero, (await View(1)).Payslips.Single().Advance);
+        Assert.True((await Finalise(month: 1)).IsSuccess);
+
+        var row = Assert.Single(await _store.AdvancesAsync());
+        Assert.Equal(new Money(500_000), row.Recovered);
+        Assert.Equal(Money.Zero, row.Left);
+    }
+
+    // BUG-591: a month prepared before another is made final no longer matches, so it must be worked out again.
+    [Fact]
+    public async Task A_draft_prepared_before_another_month_was_made_final_is_refused()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 28000);
+        Days(asha, new DateOnly(Year, 1, 1), Feb28);
+        Advance(asha, "2027-01-05", 500_000, 500_000);
+        Assert.True((await Prepare(month: 1)).IsSuccess);
+        Assert.True((await Prepare()).IsSuccess);
+        Assert.True((await Finalise()).IsSuccess);
+
+        Assert.Equal(PayrollRules.Changed, (await Finalise(month: 1)).Error!.Message);
+        Assert.True((await Prepare(month: 1)).IsSuccess);
+        Assert.True((await Finalise(month: 1)).IsSuccess);
+        Assert.Equal(new Money(500_000), Assert.Single(await _store.AdvancesAsync()).Recovered);
+    }
+
+    // BUG-593: an advance that was cancelled and given again after preparing stops the finalising.
+    [Fact]
+    public async Task An_advance_changed_after_preparing_stops_the_finalising()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 28000);
+        Days(asha, Feb1, Feb28);
+        Advance(asha, "2027-01-15", 5_000_000, 100_000);
+        Assert.True((await Prepare()).IsSuccess);
+
+        _school.Execute("UPDATE staff_advance SET cancelled_at = '2027-03-01T00:00:00Z', cancel_reason = 'Typed wrong';");
+        Advance(asha, "2027-01-15", 500_000, 100_000);
+
+        Assert.Equal(PayrollRules.Changed, (await Finalise()).Error!.Message);
+        Assert.True((await Prepare()).IsSuccess);
+        Assert.True((await Finalise()).IsSuccess);
+
+        var rows = await _store.AdvancesAsync();
+        Assert.Equal(Money.Zero, rows.Single(one => one.IsCancelled).Recovered);
+        Assert.Equal(new Money(100_000), rows.Single(one => !one.IsCancelled).Recovered);
+    }
+
+    // BUG-603: a line added by hand takes less money back for an advance instead of being refused.
+    [Fact]
+    public async Task A_correction_that_takes_money_off_makes_the_advance_take_less()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 5000);
+        Days(asha, Feb1, Feb28);
+        Advance(asha, "2027-01-15", 600_000, 600_000);
+        Assert.True((await Prepare()).IsSuccess);
+        var slip = (await View()).Payslips.Single();
+        Assert.Equal(Money.Zero, slip.Net);
+        Assert.Equal(new Money(500_000), slip.Advance);
+
+        var added = await new AddPayslipCorrectionAction(_store).RunAsync(
+            Who("accountant"), slip.Id, "Over paid in January", PartKind.Deduction, new Money(50_000));
+        Assert.True(added.IsSuccess, added.Error?.Message);
+        var after = (await View()).Payslips.Single();
+        Assert.Equal(Money.Zero, after.Net);
+        Assert.Equal(new Money(450_000), after.Advance);
+
+        // More than the advance can give is still refused.
+        Assert.Equal(
+            PayrollRules.NegativeNet,
+            (await new AddPayslipCorrectionAction(_store).RunAsync(Who("accountant"), slip.Id, "Too much", PartKind.Deduction, new Money(500_000))).Error!.Message);
+
+        Assert.True((await Finalise()).IsSuccess);
+        var row = Assert.Single(await _store.AdvancesAsync());
+        Assert.Equal(new Money(450_000), row.Recovered);
+        Assert.Equal(new Money(150_000), row.Left);
+    }
+
+    // BUG-595: a payment marked by mistake is taken back by the principal, with the cash entry, and the daily book cannot do it alone.
+    [Fact]
+    public async Task A_wrong_payment_is_taken_back_with_a_reason_and_the_cash_entry_goes_with_it()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 28000);
+        Days(asha, Feb1, Feb28);
+        Assert.True((await Prepare()).IsSuccess);
+        Assert.True((await Finalise()).IsSuccess);
+        var slip = (await View()).Payslips.Single();
+        var pay = new MarkPayslipPaidAction(_store, _school.Clock);
+        var undo = new UndoPayslipPaymentAction(_store);
+
+        Assert.StartsWith("That date is too long ago", (await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(2007, 1, 2), PaymentMode.Cash, null)).Error!.Message);
+        Assert.Equal(0, Count("SELECT count(*) FROM expense;"));
+        Assert.Equal(PayrollRules.NotPaid, (await undo.RunAsync(Who("principal"), slip.Id, "Wrong person")).Error!.Message);
+
+        Assert.True((await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(Year, 3, 9), PaymentMode.Cash, null)).IsSuccess);
+        var expense = Count("SELECT id FROM expense;");
+        var book = new CancelExpenseAction(new DailyBookRepository(_school.Database(), _school.Clock));
+        Assert.Equal(DailyBookRules.SalaryEntry, (await book.RunAsync(Who("principal"), expense, "Wrong")).Error!.Message);
+
+        Assert.False((await undo.RunAsync(Who("accountant"), slip.Id, "Paid by bank")).IsSuccess);
+        Assert.False((await undo.RunAsync(Who("admin"), slip.Id, "Paid by bank")).IsSuccess);
+        Assert.Equal(PayrollRules.NoReason, (await undo.RunAsync(Who("principal"), slip.Id, "  ")).Error!.Message);
+        Assert.True((await undo.RunAsync(Who("principal"), slip.Id, "Paid by bank")).IsSuccess);
+
+        Assert.False((await View()).Payslips.Single().IsPaid);
+        Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NOT NULL AND cancel_reason = 'Paid by bank';"));
+        Assert.Equal(1, Count("SELECT count(*) FROM audit_log WHERE entity = 'payslip' AND action = 'UNPAY';"));
+
+        // It can now be marked again the right way.
+        Assert.True((await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(Year, 3, 9), PaymentMode.Bank, "NEFT 1")).IsSuccess);
+        Assert.Equal(0, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL;"));
+        Assert.Equal(PaymentMode.Bank, (await View()).Payslips.Single().PaidMode);
+    }
+
+    // BUG-601: the days before the first row of someone who came back are listed, and the days before they joined are not.
+    [Fact]
+    public async Task The_first_stay_of_someone_who_came_back_starts_on_the_day_they_joined()
+    {
+        var joined = new DateOnly(Year, 1, 10);
+        var withRows = await Staff("Fatima Khan", joined);
+        var noRows = await Staff("Gopal Das", joined);
+        Salary(withRows, 14000);
+        Salary(noRows, 14000);
+        Days(withRows, new DateOnly(Year, 1, 20), new DateOnly(Year, 1, 24));
+
+        foreach (var one in new[] { withRows, noRows })
+        {
+            _school.Clock.UtcNow = new(Year, 1, 24, 9, 0, 0, TimeSpan.Zero);
+            Assert.True((await new MarkStaffLeftAction(_school.Data, _school.Clock).RunAsync(
+                Who("principal"), one, Version(one), new DateOnly(Year, 1, 24), "Away", false)).IsSuccess);
+            _school.Clock.UtcNow = new(Year, 2, 1, 9, 0, 0, TimeSpan.Zero);
+            Assert.True((await new RejoinStaffAction(_school.Data, _school.Clock).RunAsync(
+                Who("principal"), one, Version(one), new DateOnly(Year, 2, 1))).IsSuccess);
+        }
+
+        _school.Clock.UtcNow = new(Year, 3, 10, 9, 0, 0, TimeSpan.Zero);
+        var blocked = (await View(1)).Blocked.ToDictionary(one => one.Name);
+
+        Assert.Equal(10, blocked["Fatima Khan"].Days.Count);
+        Assert.Equal(new DateOnly(Year, 1, 10), blocked["Fatima Khan"].Days[0]);
+        Assert.Equal(new DateOnly(Year, 1, 19), blocked["Fatima Khan"].Days[^1]);
+        Assert.Equal(15, blocked["Gopal Das"].Days.Count);
+        Assert.Equal(new DateOnly(Year, 1, 10), blocked["Gopal Das"].Days[0]);
     }
 }
 

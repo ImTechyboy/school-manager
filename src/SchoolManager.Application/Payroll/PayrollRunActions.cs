@@ -35,6 +35,9 @@ public static class PayrollRules
     public const string NoLine = "This line was not found.";
     public const string NotCorrection = "Only a line that was added by hand can be removed.";
     public const string CashClosed = "The cash of that day is already counted. Choose a later day, or ask the principal to reopen the count.";
+    public const string NoReason = "Enter the reason.";
+    public const string NotPaid = "This payslip is not marked as paid.";
+    public const string UndoClosed = "Today's cash count is closed, so a cash payment cannot be taken back today. Reopen the count first.";
     public const string WrongClock = "The date of this PC looks wrong. Fix it before paying.";
 
     public const int LongestName = 60;
@@ -136,14 +139,29 @@ public static class PayrollRules
         fresh.Count == saved.Count
         && fresh.All(one => saved.FirstOrDefault(row => row.StaffId == one.Person.StaffId) is { } row
             && row.PayableHalfDays == one.Result.PayableHalfDays
-            && Basic(row) == One(one.Result));
+            && Basic(row) == One(one.Result)
+            && AdvancesMatch(one.Result, row));
 
-    // The lines worked out from the salary and the advances. A line added by hand is not compared.
+    // The lines worked out from the salary, with the salary part each one comes from. The advance lines are compared on their own.
     private static string One(PayslipResult result) =>
-        string.Join('|', result.Lines.Select(line => $"{line.Name}:{line.Kind}:{line.Amount.Paise}"));
+        string.Join('|', result.Lines.Where(line => line.AdvanceId is null).Select(line => $"{line.ComponentId}:{line.Name}:{line.Kind}:{line.Amount.Paise}"));
 
     private static string Basic(PayslipRow row) =>
-        string.Join('|', row.Lines.Where(line => !line.IsCorrection).Select(line => $"{line.Name}:{line.Kind}:{line.Amount.Paise}"));
+        string.Join('|', row.Lines.Where(line => !line.IsCorrection && line.AdvanceId is null)
+            .Select(line => $"{line.ComponentId}:{line.Name}:{line.Kind}:{line.Amount.Paise}"));
+
+    // Each advance taken back must be the same advance as when the run was prepared (a cancelled one is never taken back). Less may be
+    // taken only when a line added by hand left too little pay for the whole advance (RULE-39); the rest stays owed.
+    private static bool AdvancesMatch(PayslipResult result, PayslipRow row)
+    {
+        var fresh = result.Lines.Where(line => line.AdvanceId is not null).ToDictionary(line => line.AdvanceId!.Value, line => line.Amount.Paise);
+        var saved = row.Lines.Where(line => line.AdvanceId is not null).ToList();
+        var corrected = row.Lines.Any(line => line.IsCorrection);
+
+        return saved.All(line => fresh.TryGetValue(line.AdvanceId!.Value, out var wanted)
+                && (line.Amount.Paise == wanted || (corrected && line.Amount.Paise < wanted)))
+            && (saved.Count == fresh.Count || (corrected && saved.Count < fresh.Count));
+    }
 }
 
 internal sealed record PayrollWork(
@@ -291,12 +309,32 @@ public sealed class MarkPayslipPaidAction(IPayrollStore store, IClock clock) : I
             var problem = !PayrollRules.PayModes.Contains(mode) ? PayrollRules.WrongMode
                 : on == default ? PayrollRules.NoPayDate
                 : on > clock.Today ? PayrollRules.FuturePayDate
+                : on < DailyBook.DailyBookRules.Earliest(clock.Today) ? DailyBook.DailyBookRules.TooOldFor(clock.Today)
                 : clean.Length > DailyBook.DailyBookRules.LongestName ? PayrollRules.LongName
                 : null;
 
             return problem is null
                 ? store.MarkPaid(payslipId, on, mode, clean.Length > 0 ? clean : null, user)
                 : PayrollRules.Wrong<bool>(problem);
+        });
+}
+
+/// <summary>
+/// Takes back a wrong "paid" mark, with a reason. Only the principal. The cash expense in the daily book is cancelled with it, and a
+/// salary payment can only be cancelled from here, so the book and the register never disagree.
+/// </summary>
+public sealed class UndoPayslipPaymentAction(IPayrollStore store) : IAction
+{
+    public static Permission Permission => PayrollRules.Finalise;
+
+    public Task<Result<bool>> RunAsync(CurrentUser user, long payslipId, string reason) =>
+        FeeSetupAccess.IfAllowedAsync(user, Permission, () =>
+        {
+            var clean = TextCleaner.Clean(reason ?? string.Empty);
+
+            return clean.Length == 0 ? PayrollRules.Wrong<bool>(PayrollRules.NoReason)
+                : clean.Length > DailyBook.DailyBookRules.LongestNote ? PayrollRules.Wrong<bool>(DailyBook.DailyBookRules.TooLong)
+                : store.UndoPaid(payslipId, clean, user);
         });
 }
 

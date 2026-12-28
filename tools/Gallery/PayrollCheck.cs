@@ -297,6 +297,13 @@ internal static class PayrollCheck
             return Result.Success(true);
         }
 
+        public Result<bool> UndoPaid(long payslipId, string reason, CurrentUser user)
+        {
+            var at = _slips.FindIndex(row => row.Id == payslipId);
+            _slips[at] = _slips[at] with { PaidOn = null, PaidMode = null };
+            return Result.Success(true);
+        }
+
         public Result<bool> MarkPaid(long payslipId, DateOnly on, PaymentMode mode, string? reference, CurrentUser user)
         {
             var at = _slips.FindIndex(row => row.Id == payslipId);

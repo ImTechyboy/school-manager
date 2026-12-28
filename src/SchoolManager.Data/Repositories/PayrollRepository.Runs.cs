@@ -70,7 +70,7 @@ public sealed partial class PayrollRepository
                 row.PaidOn is null ? null : Date(row.PaidOn), row.Mode is null ? null : ModeOf(row.Mode), row.Reference,
                 [.. lines[row.Id].Select(line => new PayslipLine(
                     line.Id, line.Name, line.Kind == "EARNING" ? PartKind.Earning : PartKind.Deduction, new Money(line.Paise),
-                    line.Advance is not null, line.Advance is null && line.Component is null))]))];
+                    line.Advance is not null, line.Advance is null && line.Component is null, line.Advance, line.Component))]))];
     }
 
     public Result<bool> SaveDraft(int year, int month, IReadOnlyList<PreparedPayslip> payslips, CurrentUser user)
@@ -290,7 +290,7 @@ public sealed partial class PayrollRepository
             var net = slip.Earnings - slip.Deductions;
             var paidReference = reference;
 
-            if (mode == PaymentMode.Cash && StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), clock.UtcNow))
+            if (StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), clock.UtcNow))
             {
                 return Refuse<bool>(PayrollRules.WrongClock);
             }
@@ -318,6 +318,80 @@ public sealed partial class PayrollRepository
             unit.History.Add(user, new HistoryEntry(
                 "PAY", "payslip", payslipId,
                 NewValues: new { payslipNo = slip.Number, amountPaise = net, mode = Code(mode), date = Text(on) }));
+            work.Commit();
+
+            return Result.Success(true);
+        });
+    }
+
+    public Result<bool> UndoPaid(long payslipId, string reason, CurrentUser user)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Query<(string Status, string? Number, long Earnings, long Deductions, string? PaidOn, string? Mode, string? Reference)>(
+                    unit,
+                    """
+                    SELECT r.status, p.payslip_no, p.earnings_paise, p.deductions_paise, p.paid_on, p.paid_mode, p.paid_reference
+                    FROM payslip p JOIN payroll_run r ON r.id = p.payroll_run_id WHERE p.id = @payslipId;
+                    """,
+                    new { payslipId }).ToList() is not [var slip])
+            {
+                return Refuse<bool>(PayrollRules.NoPayslip);
+            }
+
+            if (slip.PaidOn is null)
+            {
+                return Refuse<bool>(PayrollRules.NotPaid);
+            }
+
+            if (StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), clock.UtcNow))
+            {
+                return Refuse<bool>(PayrollRules.WrongClock);
+            }
+
+            var expense = slip.Mode == "CASH" && slip.Reference is not null
+                ? Query<(long Id, string? CancelledAt)>(
+                    unit, "SELECT id, cancelled_at FROM expense WHERE voucher_no = @voucher;", new { voucher = slip.Reference }).ToList()
+                : [];
+
+            // Cancelling a cash expense moves cash today, so a counted day would no longer match its count (RULE-30).
+            if (expense is [{ CancelledAt: null }]
+                && Query<long>(
+                    unit, "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @today AND reopened_at IS NULL);",
+                    new { today = Text(clock.Today) }).Single() == 1)
+            {
+                return Refuse<bool>(PayrollRules.UndoClosed);
+            }
+
+            unit.EnsureOpen();
+
+            if (expense is [{ CancelledAt: null } open])
+            {
+                unit.Connection.Execute(
+                    "UPDATE expense SET cancelled_at = @now, cancelled_by = @by, cancel_reason = @reason WHERE id = @id AND cancelled_at IS NULL;",
+                    new { id = open.Id, now = Now(), by = user.Id, reason },
+                    unit.Transaction);
+                unit.History.Add(user, new HistoryEntry(
+                    "CANCEL", "expense", open.Id, reason, new { status = "ACTIVE" },
+                    new { status = "CANCELLED", voucherNo = slip.Reference, amountPaise = slip.Earnings - slip.Deductions }));
+            }
+
+            unit.Connection.Execute(
+                """
+                UPDATE payslip SET paid_on = NULL, paid_mode = NULL, paid_reference = NULL, updated_at = @now, updated_by = @by,
+                    row_version = row_version + 1 WHERE id = @payslipId;
+                """,
+                new { payslipId, now = Now(), by = user.Id },
+                unit.Transaction);
+            unit.History.Add(user, new HistoryEntry(
+                "UNPAY", "payslip", payslipId, reason,
+                new { payslipNo = slip.Number, amountPaise = slip.Earnings - slip.Deductions, mode = slip.Mode, date = slip.PaidOn },
+                new { payslipNo = slip.Number }));
             work.Commit();
 
             return Result.Success(true);
@@ -397,12 +471,33 @@ public sealed partial class PayrollRepository
             var earnings = slip.Earnings + (kind == PartKind.Earning ? amount.Paise : 0);
             var deductions = slip.Deductions + (kind == PartKind.Deduction ? amount.Paise : 0);
 
+            unit.EnsureOpen();
+
+            // Money taken back for an advance gives way first: it takes less, and the rest stays owed to the school (RULE-39).
             if (earnings - deductions < 0)
             {
-                return Refuse<bool>(PayrollRules.NegativeNet);
+                var deficit = deductions - earnings;
+                var taken = Query<(long Id, long Paise)>(
+                    unit, "SELECT id, amount_paise FROM payslip_line WHERE payslip_id = @payslipId AND advance_id IS NOT NULL ORDER BY id DESC;",
+                    new { payslipId }).ToList();
+
+                if (taken.Sum(one => one.Paise) < deficit)
+                {
+                    return Refuse<bool>(PayrollRules.NegativeNet);
+                }
+
+                foreach (var one in taken.TakeWhile(_ => deficit > 0))
+                {
+                    var cut = Math.Min(one.Paise, deficit);
+                    deficit -= cut;
+                    deductions -= cut;
+                    unit.Connection.Execute(
+                        cut == one.Paise ? "DELETE FROM payslip_line WHERE id = @id;" : "UPDATE payslip_line SET amount_paise = amount_paise - @cut WHERE id = @id;",
+                        new { id = one.Id, cut },
+                        unit.Transaction);
+                }
             }
 
-            unit.EnsureOpen();
             var code = kind == PartKind.Earning ? "EARNING" : "DEDUCTION";
             var id = unit.Connection.ExecuteScalar<long>(
                 "INSERT INTO payslip_line (payslip_id, name, kind, amount_paise) VALUES (@payslipId, @name, @code, @paise) RETURNING id;",

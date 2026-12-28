@@ -271,6 +271,15 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                 return Refuse<bool>(refusal);
             }
 
+            // A salary paid in cash is taken back from its payslip, so the register and the book never disagree.
+            if (table == "expense" && Query<long>(
+                    unit,
+                    "SELECT EXISTS (SELECT 1 FROM payslip p WHERE p.paid_mode = 'CASH' AND p.paid_reference = (SELECT voucher_no FROM expense WHERE id = @id));",
+                    new { id }).Single() == 1)
+            {
+                return Refuse<bool>(DailyBookRules.SalaryEntry);
+            }
+
             // Cancelling moves cash today, so a counted day would no longer match its count (RULE-30).
             if (row.Mode == Code(PaymentMode.Cash) && IsDayClosed(unit, clock.Today))
             {

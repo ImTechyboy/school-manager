@@ -63,7 +63,7 @@ public sealed class StaffPayrollPage : UserControl, IPageFooter, IPageTitle, IUn
 
     public FrameworkElement TitlePart => _choice;
 
-    public bool HasUnsavedWork => _staff.HasUnsavedWork;
+    public bool HasUnsavedWork => _staff.HasUnsavedWork || _payroll is { HasUnsavedWork: true };
 
     private void Show()
     {

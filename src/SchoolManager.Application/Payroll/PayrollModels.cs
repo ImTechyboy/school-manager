@@ -35,7 +35,8 @@ public sealed record BlockedStaff(long StaffId, string StaffNo, string Name, IRe
 public sealed record PreparedPayslip(PayrollPerson Person, PayslipResult Result);
 
 /// <summary>One line of a payslip as shown and printed.</summary>
-public sealed record PayslipLine(long Id, string Name, PartKind Kind, Money Amount, bool IsAdvance, bool IsCorrection);
+public sealed record PayslipLine(
+    long Id, string Name, PartKind Kind, Money Amount, bool IsAdvance, bool IsCorrection, long? AdvanceId = null, long? ComponentId = null);
 
 /// <summary>One payslip of a saved run.</summary>
 /// <param name="Number">Empty until the run is final (RULE-39).</param>
@@ -106,6 +107,11 @@ public interface IPayrollStore
     Result<bool> AddCorrection(long payslipId, string name, PartKind kind, Money amount, CurrentUser user);
 
     Result<bool> RemoveCorrection(long lineId, CurrentUser user);
+
+    /// <summary>
+    /// Takes back the mark "paid" of a payslip, with a reason. A cash payment is cancelled in the daily book too, so the two stay together.
+    /// </summary>
+    Result<bool> UndoPaid(long payslipId, string reason, CurrentUser user);
 
     /// <summary>The kept snapshots of a final run, for all or for some people.</summary>
     Result<IReadOnlyList<PayslipPrint>> ForPrint(int year, int month, IReadOnlyList<long>? staffIds);

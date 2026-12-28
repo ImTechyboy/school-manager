@@ -334,6 +334,7 @@ public static class HistoryText
         ("payroll_run", "PREPARE") => "Salary run prepared",
         ("payroll_run", "FINALISE") => "Salary run made final",
         ("payslip", "PAY") => "Salary marked as paid",
+        ("payslip", "UNPAY") => "Salary payment taken back",
         ("payslip_line", "ADD") => "Line added to a payslip",
         ("payslip_line", "REMOVE") => "Line removed from a payslip",
         ("cash_movement", "ADD") => "Cash moved in the box or to the bank",

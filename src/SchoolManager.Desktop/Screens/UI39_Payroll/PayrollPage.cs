@@ -22,7 +22,7 @@ public sealed record PayrollParts(IPayrollStore Store, IPayslipPaper Paper, Appl
 /// are paid and printed. While a paid person has a day that is not final the run does not start, and the page says who and which
 /// days, with a link to Staff attendance. A final run cannot be changed.
 /// </summary>
-public sealed class PayrollPage : UserControl
+public sealed class PayrollPage : UserControl, IUnsavedWork
 {
     private const string PdfFiles = "PDF files|*.pdf";
 
@@ -49,6 +49,10 @@ public sealed class PayrollPage : UserControl
     private readonly TextBox _reference = FormParts.Box(longest: 120);
     private readonly FieldLabel _referenceField;
     private readonly Button _pay = new() { Content = "Mark selected as paid", Name = "MarkPaid" };
+    private readonly TextBox _undoReason = FormParts.Box(longest: 300);
+    private readonly FieldLabel _undoField;
+    private readonly Button _undo = new() { Content = "Take back this payment", Name = "UndoPaid", Margin = new Thickness(0, 8, 0, 0) };
+    private readonly TextBlock _payTitle = FormParts.Text("Payment of the selected payslip", "SectionTitle", 4);
     private readonly StackPanel _lineBox = new() { Name = "LineBox", Margin = new Thickness(0, 12, 0, 0) };
     private readonly TextBox _lineName = FormParts.Box(longest: PayrollRules.LongestName);
     private readonly ComboBox _lineKind = FormParts.List(["Add to pay", "Take off pay"]);
@@ -87,7 +91,7 @@ public sealed class PayrollPage : UserControl
             button.SetResourceReference(StyleProperty, "MainButton");
         }
 
-        foreach (var button in new[] { _print, _pay, _addLine, _removeLine })
+        foreach (var button in new[] { _print, _pay, _addLine, _removeLine, _undo })
         {
             button.SetResourceReference(StyleProperty, "SecondButton");
         }
@@ -111,11 +115,15 @@ public sealed class PayrollPage : UserControl
         _referenceField.Visibility = Visibility.Collapsed;
         _paidOn.SelectedDate = parts.Clock.Today.ToDateTime(TimeOnly.MinValue);
 
-        _payBox.Children.Add(FormParts.Text("Payment of the selected payslip", "SectionTitle", 4));
+        _undoReason.Name = "UndoReason";
+        _undoField = new FieldLabel { Label = "Reason for taking it back", Content = _undoReason, Margin = new Thickness(0, 12, 0, 0) };
+        _payBox.Children.Add(_payTitle);
         _payBox.Children.Add(new FieldLabel { Label = "Day paid", Content = _paidOn, Margin = new Thickness(0, 0, 0, 8) });
         _payBox.Children.Add(new FieldLabel { Label = "Paid by", Content = _mode, Margin = new Thickness(0, 0, 0, 8) });
         _payBox.Children.Add(_referenceField);
         _payBox.Children.Add(_pay);
+        _payBox.Children.Add(_undoField);
+        _payBox.Children.Add(_undo);
 
         _lineBox.Children.Add(FormParts.Text("A named line, such as a correction of an earlier month", "SectionTitle", 4));
         _lineBox.Children.Add(new FieldLabel { Label = "Name of the line", Content = _lineName, Margin = new Thickness(0, 0, 0, 8) });
@@ -167,6 +175,7 @@ public sealed class PayrollPage : UserControl
         _prepare.Click += async (_, _) => await PrepareAsync();
         _finalise.Click += async (_, _) => await FinaliseAsync();
         _pay.Click += async (_, _) => await PayAsync();
+        _undo.Click += async (_, _) => await UndoAsync();
         _addLine.Click += async (_, _) => await AddLineAsync();
         _removeLine.Click += async (_, _) => await RemoveLineAsync();
         _print.Click += async (_, _) => await AskPrinterAsync();
@@ -195,6 +204,16 @@ public sealed class PayrollPage : UserControl
     public Button PrintButton => _print;
 
     public Button PayButton => _pay;
+
+    public Button UndoButton => _undo;
+
+    public TextBox UndoReasonBox => _undoReason;
+
+    public TextBlock PayTitle => _payTitle;
+
+    /// <summary>A line that is typed and not added yet is unsaved work.</summary>
+    public bool HasUnsavedWork =>
+        _view is { Status: RunStatus.Draft } && (_lineName.Text.Trim().Length > 0 || _lineAmount.Text.Trim().Length > 0);
 
     public Button AddLineButton => _addLine;
 
@@ -243,8 +262,18 @@ public sealed class PayrollPage : UserControl
             return;
         }
 
-        var (year, month) = _months[_month.SelectedIndex];
+        var chosen = _months[_month.SelectedIndex];
+        var (year, month) = chosen;
+
+        // The same person stays chosen when the same month is read again after a step, so the next step goes to them.
+        var keep = _view is { } before && before.Year == year && before.Month == month && _table.SelectedItem is PayslipLineView one ? one.Row.StaffId : (long?)null;
         var read = await new ReadPayrollAction(_parts.Store, _parts.Clock).RunAsync(_user, year, month);
+
+        // A late answer is not shown when another month was chosen meanwhile.
+        if (_month.SelectedIndex < 0 || _months[_month.SelectedIndex] != chosen)
+        {
+            return;
+        }
 
         if (!read.IsSuccess)
         {
@@ -265,7 +294,7 @@ public sealed class PayrollPage : UserControl
 
         if (_view.Payslips.Count > 0)
         {
-            _table.SelectedIndex = 0;
+            _table.SelectedIndex = Math.Max(0, keep is { } id ? _view.Payslips.ToList().FindIndex(row => row.StaffId == id) : 0);
         }
     }
 
@@ -332,7 +361,13 @@ public sealed class PayrollPage : UserControl
         _lineBox.Visibility = draft && view!.MayPrepare ? Visibility.Visible : Visibility.Collapsed;
         _table.Visibility = view is { Payslips.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
         _removeLine.IsEnabled = _lines.SelectedItem is LineView { Line.IsCorrection: true };
-        _pay.IsEnabled = _table.SelectedItem is PayslipLineView { Row.IsPaid: false } && !_busy;
+        var selected = _table.SelectedItem as PayslipLineView;
+        var mayUndo = RolePermissions.For(_user.Role, PayrollRules.Finalise) == Grant.Yes;
+        _pay.IsEnabled = selected is { Row.IsPaid: false } && !_busy;
+        _payTitle.Text = selected is null ? "Payment of the selected payslip" : $"Payment of {selected.Row.Name}";
+        _pay.Content = selected is null ? "Mark selected as paid" : $"Mark {selected.Row.Name} as paid";
+        _undo.Visibility = _undoField.Visibility = selected is { Row.IsPaid: true } && mayUndo ? Visibility.Visible : Visibility.Collapsed;
+        _undo.IsEnabled = !_busy;
     }
 
     // The steps of the ticket: check attendance, review salaries, finalise, pay and print.
@@ -430,6 +465,23 @@ public sealed class PayrollPage : UserControl
         }
     }
 
+    private async Task UndoAsync()
+    {
+        if (_table.SelectedItem is not PayslipLineView row)
+        {
+            return;
+        }
+
+        await RunAsync(
+            () => new UndoPayslipPaymentAction(_parts.Store).RunAsync(_user, row.Row.Id, _undoReason.Text),
+            $"The payment of {row.Row.Name} is taken back.");
+
+        if (_problem.Text.Length == 0)
+        {
+            _undoReason.Text = string.Empty;
+        }
+    }
+
     private async Task RunAsync(Func<Task<Result<bool>>> work, string good)
     {
         if (_busy)
@@ -437,22 +489,39 @@ public sealed class PayrollPage : UserControl
             return;
         }
 
+        // DEC-48: a button that has the keyboard is switched off while it works, so the keyboard goes to the next sensible place after.
+        var had = new FrameworkElement[] { _prepare, _finalise, _pay, _undo, _addLine, _removeLine }.FirstOrDefault(KeyboardPlace.IsOn);
         _busy = true;
         ShowButtons();
         _done.Text = _problem.Text = string.Empty;
-        var saved = await work();
-        _busy = false;
+        Result<bool> saved;
+
+        try
+        {
+            saved = await work();
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        await LoadAsync();
 
         if (saved.IsSuccess)
         {
-            await LoadAsync();
             _done.Text = good;
-            return;
+        }
+        else
+        {
+            _problem.Text = saved.Error!.Message;
         }
 
-        _problem.Text = saved.Error!.Message;
-        await LoadAsync();
-        _problem.Text = saved.Error.Message;
+        if (had is not null)
+        {
+            var next = had == _addLine || had == _removeLine ? (FrameworkElement)_lineName
+                : _table.Visibility == Visibility.Visible ? _table : _month;
+            KeyboardPlace.Return(had, next);
+        }
     }
 
     private async Task AskPrinterAsync()

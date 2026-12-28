@@ -55,7 +55,7 @@ public sealed partial class PayrollRepository(DbConnectionFactory connections, I
             .ToDictionary(row => row.StaffId, row => Date(row.Day));
         var moves = Query<(long Id, string Action, string Json)>(
             unit,
-            "SELECT entity_id, action, new_json FROM audit_log WHERE entity = 'staff' AND action IN ('LEFT', 'BACK') ORDER BY id;")
+            "SELECT entity_id, action, new_json FROM audit_log WHERE entity = 'staff' AND action IN ('ADD', 'EDIT', 'LEFT', 'BACK') ORDER BY id;")
             .ToLookup(row => row.Id);
         var days = Query<(long StaffId, string Day, string Status, long IsFinal)>(
             unit,
@@ -98,7 +98,7 @@ public sealed partial class PayrollRepository(DbConnectionFactory connections, I
 
         if (moves.Any(move => move.Action == "BACK"))
         {
-            start = firstRow ?? FirstLeft(moves);
+            start = FirstJoined(moves) ?? firstRow ?? FirstLeft(moves);
         }
 
         foreach (var (_, action, json) in moves)
@@ -124,6 +124,33 @@ public sealed partial class PayrollRepository(DbConnectionFactory connections, I
         return [.. stays
             .Where(stay => stay.To >= stay.From && stay.From <= last && stay.To >= first)
             .Select(stay => new EmployedSpan(stay.From < first ? first : stay.From, stay.To > last ? last : stay.To))];
+    }
+
+    // The day the person first joined, as it was written when they were added or changed before they first left (joined_on is
+    // overwritten when they come back).
+    private static DateOnly? FirstJoined(List<(long Id, string Action, string Json)> moves)
+    {
+        DateOnly? joined = null;
+
+        foreach (var (_, action, json) in moves)
+        {
+            if (action == "LEFT")
+            {
+                break;
+            }
+
+            if (action is "ADD" or "EDIT")
+            {
+                using var document = JsonDocument.Parse(json);
+
+                if (document.RootElement.TryGetProperty("joinedSchool", out var on) && on.ValueKind == JsonValueKind.String)
+                {
+                    joined = Date(on.GetString()!);
+                }
+            }
+        }
+
+        return joined;
     }
 
     private static DateOnly? FirstLeft(List<(long Id, string Action, string Json)> moves)
@@ -172,7 +199,8 @@ public sealed partial class PayrollRepository(DbConnectionFactory connections, I
                 new Money(line.Paise ?? 0), line.Bp is { } bp ? (int)bp : null, line.Reduces == 1))]);
     }
 
-    // What is still owed on each advance given by the month, before this month's recovery. Only final runs of earlier months took money back.
+    // What is still owed on each advance given by the month, before this month's recovery. Every other final run took money back, also a
+    // later month made final first, so an advance is never taken back twice.
     private static Dictionary<long, IReadOnlyList<PayslipAdvance>> Advances(UnitOfWork unit, DateOnly first, DateOnly last, string firstText) =>
         Query<(long Id, long StaffId, string Day, long Amount, long Monthly, long Recovered)>(
             unit,
@@ -180,7 +208,7 @@ public sealed partial class PayrollRepository(DbConnectionFactory connections, I
             SELECT a.id, a.staff_id, a.advance_date, a.amount_paise, a.monthly_recovery_paise, ifnull((
                 SELECT sum(l.amount_paise) FROM payslip_line l JOIN payslip p ON p.id = l.payslip_id
                 JOIN payroll_run r ON r.id = p.payroll_run_id
-                WHERE l.advance_id = a.id AND r.status = 'FINAL' AND r.month < @month), 0)
+                WHERE l.advance_id = a.id AND r.status = 'FINAL' AND r.month <> @month), 0)
             FROM staff_advance a WHERE a.cancelled_at IS NULL AND a.advance_date <= @last;
             """,
             new { month = firstText[..7], last = Text(last) })
