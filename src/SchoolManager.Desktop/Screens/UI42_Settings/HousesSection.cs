@@ -172,8 +172,10 @@ public sealed class HousesSection : SettingsSection
     private async Task SetActiveAsync(House house)
     {
         Clear();
+        _list.IsEnabled = false;
         var done = await new SetHouseActiveAction(_store).RunAsync(_user, house.Id, house.Version, !house.Active);
         await ListAsync();
+        _list.IsEnabled = true;
 
         if (done.IsSuccess)
         {

@@ -17,6 +17,7 @@ internal sealed class CardAddressBox : StackPanel
     private readonly TextBlock _count = FormParts.Text(string.Empty, "Label");
     private readonly TextBlock _note = FormParts.Text(string.Empty, "Label");
     private readonly CheckBox _right = new() { Name = "IdCardAddressRight", Content = "This address is right" };
+    private string _full;
     private readonly bool _savedByHand;
     private readonly bool _savedCheck;
     private readonly string _savedAddress;
@@ -30,24 +31,31 @@ internal sealed class CardAddressBox : StackPanel
         _savedByHand = saved?.IdCardAddressByHand ?? false;
         _savedCheck = saved?.IdCardAddressCheck ?? false;
         _savedAddress = TextCleaner.Clean(saved?.Address);
+        _full = fullAddress;
         System.Windows.Automation.AutomationProperties.SetName(_box, "Address for ID card");
         System.Windows.Automation.AutomationProperties.SetName(_right, "This ID card address is right");
         _right.Margin = new Thickness(0, 4, 0, 0);
         _right.Visibility = Visibility.Collapsed;
-        _right.Click += (_, _) => Show(fullAddress);
+        _right.With("Tick");
+        _right.Click += (_, _) =>
+        {
+            Show(_full);
+            _right.Focus();
+        };
         _count.Name = "IdCardAddressCount";
         _note.Name = "IdCardAddressNote";
         Set(saved is null ? IdCardAddress.Cut(fullAddress) : saved.IdCardAddress ?? string.Empty);
         _box.TextChanged += (_, _) =>
         {
             _typed |= !_setting;
-            Show(fullAddress);
+            Show(_full);
         };
         Children.Add(_box);
         Children.Add(_count);
         Children.Add(_note);
         Children.Add(_right);
         Follow(fullAddress);
+        _full = fullAddress;
     }
 
     /// <summary>True once the user has typed in the box in this session, or said that the address is right.</summary>
@@ -60,6 +68,14 @@ internal sealed class CardAddressBox : StackPanel
     /// <summary>The full address changed: the copy follows it, unless a hand edit was ever made.</summary>
     public void Follow(string fullAddress)
     {
+        // BUG-540: a full address that changed again is not covered by an earlier "This address is right".
+        if (fullAddress != _full)
+        {
+            _right.IsChecked = false;
+        }
+
+        _full = fullAddress;
+
         if (!ByHand && !_savedByHand)
         {
             Set(IdCardAddress.Cut(fullAddress));
@@ -92,7 +108,7 @@ internal sealed class CardAddressBox : StackPanel
             : changed ? "Full address changed. Check the ID card address."
             : "Check the ID card address.";
         _note.Visibility = _note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _right.Visibility = toCheck && !_typed ? Visibility.Visible : Visibility.Collapsed;
+        _right.Visibility = toCheck && !_typed && TextCleaner.Clean(_box.Text).Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 }
 

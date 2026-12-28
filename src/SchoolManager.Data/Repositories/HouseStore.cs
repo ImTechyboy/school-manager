@@ -59,7 +59,7 @@ public sealed class HouseStore(DbConnectionFactory connections, IClock clock) : 
                 "INSERT INTO house (name, colour, created_at, created_by) VALUES (@name, @colour, @now, @user) RETURNING id;",
                 new { name, colour = Code(colour), now = Now(), user = user.Id },
                 unit.Transaction);
-            work.History.Add(user, new HistoryEntry("ADD", "house", id, NewValues: new { name, colour = Code(colour) }));
+            work.History.Add(user, new HistoryEntry("ADD", "house", id, NewValues: new { name, colour = colour.ToString() }));
             work.Commit();
             return Result.Success(true);
         });
@@ -95,8 +95,8 @@ public sealed class HouseStore(DbConnectionFactory connections, IClock clock) : 
                 unit.Transaction);
             work.History.Add(user, new HistoryEntry(
                 "EDIT", "house", id,
-                OldValues: new { name = old.Name, colour = old.Colour },
-                NewValues: new { name, colour = Code(colour) }));
+                OldValues: new { name = old.Name, colour = Colour(old.Colour).ToString() },
+                NewValues: new { name, colour = colour.ToString() }));
             work.Commit();
             return Result.Success(true);
         });
