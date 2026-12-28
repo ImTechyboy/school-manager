@@ -34,6 +34,7 @@ using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Screens.UI22_DailyBook;
 using SchoolManager.Desktop.Screens.UI31_Marks;
+using SchoolManager.Desktop.Screens.UI33_ReportCards;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
 using SchoolManager.Desktop.Screens.UI37_Staff;
@@ -47,6 +48,7 @@ using SchoolManager.Printing.Certificates;
 using SchoolManager.Printing.IdCards;
 using SchoolManager.Printing.Common;
 using SchoolManager.Printing.Receipts;
+using SchoolManager.Printing.ReportCards;
 using SchoolManager.Printing.Reports;
 
 namespace SchoolManager.Desktop;
@@ -882,9 +884,7 @@ public partial class App : System.Windows.Application
                 new CertificatesPage(StudentPartsFor(database, clock, new StudentRepository(database, clock)), user),
             PageId.Exams when RolePermissions.For(user.Role, ReadExamSetupAction.Permission) != Grant.No
                 || RolePermissions.For(user.Role, ReadMarkChoicesAction.Permission) != Grant.No =>
-                new ExamsPage(
-                    new MarksStore(database, clock), new ExamStore(database, clock), clock, user, new ResultsStore(database, clock),
-                    _homeAsked == HomeAsk.EnterMarks ? _homeSection : null),
+                ExamsScreen(database, user, clock),
             PageId.Attendance when MayMarkStudents(user) || MayReadStaffDays(user) => AttendanceScreen(database, user, clock),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 new StaffPage(new UnitOfWorkFactory(database, clock), clock, user),
@@ -904,6 +904,18 @@ public partial class App : System.Windows.Application
         });
         _found = null;
         _collectFrom = null;
+    }
+
+    private ExamsPage ExamsScreen(DbConnectionFactory database, CurrentUser user, IClock clock)
+    {
+        var marks = new MarksStore(database, clock);
+        var results = new ResultsStore(database, clock);
+
+        return new ExamsPage(
+            marks, new ExamStore(database, clock), clock, user, results, _homeAsked == HomeAsk.EnterMarks ? _homeSection : null,
+            new ReportCardsPage(
+                new ReportCardStore(database, clock), results, new AttendanceStore(database, clock), marks,
+                new PrintReportCardsAction(new PcSettingsFile(PcFile), new ReportCardPrinter(new PrinterService(), InPractice)), user));
     }
 
     private StudentParts StudentPartsFor(DbConnectionFactory database, IClock clock, StudentRepository students) =>
