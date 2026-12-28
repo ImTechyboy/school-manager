@@ -14,15 +14,15 @@ public sealed record BusMonth(string Label, DateOnly DueOn, Money Fee);
 public static class BusFees
 {
     /// <summary>
-    /// A month is charged when the student has a stop on the day that decides it, or gets one later in the month.
-    /// That day is the first of the month, or today if it is later and the month is not over: a stop changed
-    /// before the month's due date counts for that month, and one changed after it only from the next month, because
-    /// a billed month never changes (RULE-38). The fee is the monthly fee of that stop.
+    /// DEC-135: a month is charged in full when the student has a stop on the 1st of it, or gets one later in that month
+    /// (a stop that starts mid-month is charged for the whole month). The fee is the monthly fee of the stop on the 1st,
+    /// or of the first stop that starts later in the month. A stop changed mid-month counts from the next month, and a bus
+    /// stopped mid-month is still charged for that month. A month that was billed never changes (RULE-38).
     /// </summary>
     /// <param name="planDue">The due date of a month in the class's own monthly fees, or null if the class has none.</param>
     /// <param name="feesStart">Nothing due before this day is owed: previous dues cover it (DEC-32).</param>
     public static IReadOnlyList<BusMonth> For(
-        IReadOnlyList<BusSpell> spells, DateOnly yearStart, DateOnly yearEnd, StudentYear student, DateOnly feesStart, DateOnly today,
+        IReadOnlyList<BusSpell> spells, DateOnly yearStart, DateOnly yearEnd, StudentYear student, DateOnly feesStart,
         Func<DateOnly, DateOnly?> planDue)
     {
         ArgumentNullException.ThrowIfNull(spells);
@@ -39,9 +39,8 @@ public static class BusFees
         for (var first = new DateOnly(yearStart.Year, yearStart.Month, 1); first <= yearEnd; first = first.AddMonths(1))
         {
             var last = first.AddMonths(1).AddDays(-1);
-            var decides = today > last ? first : today > first ? today : first;
-            var spell = spells.FirstOrDefault(one => one.From <= decides && (one.To is null || one.To >= decides))
-                ?? spells.Where(one => one.From > decides && one.From <= last).OrderBy(one => one.From).FirstOrDefault();
+            var spell = spells.FirstOrDefault(one => one.From <= first && (one.To is null || one.To >= first))
+                ?? spells.Where(one => one.From > first && one.From <= last).OrderBy(one => one.From).FirstOrDefault();
 
             if (spell is null)
             {

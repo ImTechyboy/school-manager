@@ -4,6 +4,7 @@ using SchoolManager.Application.Students;
 using SchoolManager.Application.Transport;
 using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Fees;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -65,7 +66,7 @@ public sealed class BusFeeTests : FeeTests
     }
 
     [Fact]
-    public async Task Changing_the_stop_before_the_due_date_changes_the_month_that_is_not_billed_yet()
+    public async Task Changing_the_stop_mid_month_counts_from_next_month_even_if_this_month_is_not_billed_yet()
     {
         await Save(Plan(1, "Tuition", 2000));
         var (near, far) = await TwoStops();
@@ -76,7 +77,33 @@ public sealed class BusFeeTests : FeeTests
         On("2026-12-05");
         await Give(student, far, "2026-12-05");
 
-        Assert.Equal(["December 2026-12-10 1000", "January 2027-01-10 1000", "February 2027-02-10 1000", "March 2027-03-10 1000"], Bus(student));
+        // DEC-135: this month keeps the stop of the 1st and its fee, though it is not billed yet.
+        Assert.Equal(["December 2026-12-10 800", "January 2027-01-10 1000", "February 2027-02-10 1000", "March 2027-03-10 1000"], Bus(student));
+    }
+
+    [Fact]
+    public async Task Starting_the_bus_mid_month_charges_that_month_in_full_and_stopping_mid_month_still_charges_it()
+    {
+        // Fees due on the 15th (TEST-175, DEC-135).
+        await Save(Plan(1, "Tuition", 2000) with { Timing = new FeeTiming(FeeFrequency.Monthly, 15) });
+        var (near, far) = await TwoStops();
+        On("2026-12-03");
+        var started = await Admit("2026-04-01");
+        await Give(started, near, "2026-12-20");
+
+        // Started on the 20th: December is charged in full, due on the day it starts.
+        Assert.Equal(["December 2026-12-20 800", "January 2027-01-15 800", "February 2027-02-15 800", "March 2027-03-15 800"], Bus(started));
+
+        // Changed on the 22nd: December keeps the first stop, the new fee counts from January.
+        On("2026-12-22");
+        await Give(started, far, "2026-12-22");
+        Assert.Equal(["December 2026-12-20 800", "January 2027-01-15 1000", "February 2027-02-15 1000", "March 2027-03-15 1000"], Bus(started));
+
+        // Stopped on the 25th: December is still charged, the months after it go.
+        On("2026-12-25");
+        var stopped = await new StopBusAction(_transport).RunAsync(Office, started, Date("2026-12-25"));
+        Assert.True(stopped.IsSuccess, stopped.Error?.Message);
+        Assert.Equal(["December 2026-12-20 800"], Bus(started));
     }
 
     [Fact]

@@ -54,7 +54,7 @@ public sealed partial class ChargeRepository
         var wanted = student.Year.OptedOut.Contains(bus.HeadId)
             ? []
             : BusFees.For(
-                spells, bus.YearStart, bus.YearEnd, student.Year, feesStart, today,
+                spells, bus.YearStart, bus.YearEnd, student.Year, feesStart,
                 first => monthly.Where(fee => fee.DueOn.Year == first.Year && fee.DueOn.Month == first.Month).Select(fee => (DateOnly?)fee.DueOn).Min());
 
         bool Unbilled(Charge charge) => charge.DueOn > today && !charge.PaidTowards;

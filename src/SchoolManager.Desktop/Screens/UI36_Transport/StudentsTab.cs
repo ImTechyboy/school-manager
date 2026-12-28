@@ -37,7 +37,7 @@ public sealed class StudentsView : TransportView
         _stop.Name = "BusStopChoice";
         _day.Name = "BusDay";
         _day.SelectedDate = today().ToDateTime(TimeOnly.MinValue);
-        Page.Children.Add(Words("Choose a route to see the students of each stop and how many seats are used. A stop is given from a day: the old stop ends the day before, and the bus fee follows from the next month that is not billed yet. More students than seats is only a warning.", "Label"));
+        Page.Children.Add(Words("Choose a route to see the students of each stop and how many seats are used. A stop is given from a day: the old stop ends the day before. A month is charged by the stop on its 1st (or the stop that starts later in that month), so a change counts from the next month. More students than seats is only a warning.", "Label"));
         Page.Children.Add(Wrap(Field("Route", _route, 320)));
         Page.Children.Add(_seats);
         Page.Children.Add(_stops);
@@ -228,7 +228,7 @@ public sealed class StudentsView : TransportView
 
             Say(done.Value.OverSeats
                 ? $"The stop was given. {StopRules.SeatsWarning(done.Value.Used, done.Value.Seats)}"
-                : "The stop was given. The bus fee follows from the next month that is not billed yet.");
+                : "The stop was given. The bus fee follows it. A changed stop counts from next month.");
             Reset();
             await ShowRouteAsync();
             await ListOldAsync();
