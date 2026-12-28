@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 86 tickets (TASK-060 is closed, so 85 are to be built) and 256 tests, in 4 stages (TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
+**Size:** 89 tickets (TASK-060 is closed, so 88 are to be built) and 256 tests, in 4 stages (TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-087 to TASK-089 are the ID card houses, styles and printer PDFs added by the Product Owner, DEC-125; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -11,9 +11,9 @@
 | Stage 0: Prove the technology | TASK-001 to TASK-008 | 8 | 23 | TASK-008 is passed |
 | Stage 1: Setup, students, fees and daily book | TASK-009 to TASK-051 | 43 | 176 | TASK-051 is passed |
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 38 | TASK-070 is passed |
-| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 to TASK-086 | 16 | 19 | TASK-079 is passed (TASK-080, TASK-081, TASK-082, TASK-083, TASK-085 and TASK-086 do not hold up the gate; TASK-084 does) |
+| Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 to TASK-089 | 19 | 19 | TASK-079 is passed (TASK-080, TASK-081, TASK-082, TASK-083, TASK-085, TASK-086, TASK-087, TASK-088 and TASK-089 do not hold up the gate; TASK-084 does) |
 
-A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed. **Also (DEC-124):** the T-52 tickets TASK-077, TASK-082, TASK-085 and TASK-086 may start now in parallel; TASK-078 starts after TASK-077 and TASK-059.
+A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed. **Also (DEC-124):** the T-52 tickets TASK-077 and TASK-086 may start now in parallel; TASK-078 starts after TASK-077 and TASK-059; TASK-082, TASK-084 and TASK-085 start after TASK-078 (TASK-085 also needs TASK-086).
 
 ## 2. Rules for every ticket
 
@@ -113,20 +113,20 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-052 | Staff records | 2 | P0 | Stage 1 code merged (DEC-110) | Done (PR 103, PR 113) |
 | TASK-053 | Teacher logins and home | 2 | P0 | TASK-052 | Done (PR 108) |
 | TASK-054 | Mark student attendance | 2 | P0 | TASK-053 | Done (PR 110) |
-| TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | To do |
+| TASK-055 | Attendance register and reports | 2 | P2 | TASK-054 | Done (PR 137) |
 | TASK-056 | Machines, shifts and leave | 2 | P1 | TASK-052 | Done (PR 104) |
 | TASK-057 | Work out a staff day | 2 | P0 | TASK-056, TASK-054 | Done (PR 122) |
 | TASK-058 | Staff attendance page | 2 | P1 | TASK-057 | Done (PR 129) |
-| TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | To do (Coder A, started) |
+| TASK-059 | Import punches from a file | 2 | P0 | TASK-058 | Done (PR 133) |
 | TASK-060 | Realtime T-52 file preset | 2 | P1 | TASK-059 | Closed (DEC-124: not needed, the direct link replaces it) |
 | TASK-061 | Exams, shares and grades | 2 | P0 | TASK-053 | Done (PR 114) |
-| TASK-062 | Enter marks | 2 | P0 | TASK-061 | In QA (Coder B, PR 131; fixing QA's findings) |
+| TASK-062 | Enter marks | 2 | P0 | TASK-061 | Done (PR 131) |
 | TASK-063 | Work out results | 2 | P0 | TASK-062 | In progress (Coder B, draft PR 132) |
 | TASK-064 | Results and moving up | 2 | P0 | TASK-063 | In progress (Coder B, draft PR 135) |
 | TASK-065 | Report cards | 2 | P0 | TASK-064 | To do |
 | TASK-066 | Start a new school year | 2 | P0 | TASK-064 | To do |
 | TASK-067 | Certificates | 2 | P1 | TASK-054 | Done (PR 125, PR 126) |
-| TASK-068 | Student ID cards | 2 | P2 | TASK-067 | To do |
+| TASK-068 | Student ID cards | 2 | P2 | TASK-067 | In QA (Coder C, PR 136) |
 | TASK-069 | Exam reports | 2 | P2 | TASK-065 | To do |
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
 | TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | Done (PR 117) |
@@ -136,6 +136,9 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-084 | Large-log test and trial of the T-52 link (with the real machine) | 3 | P0 | TASK-078 | To do |
 | TASK-085 | Staff today view | 3 | P2 | TASK-078, TASK-086 | To do |
 | TASK-086 | Late first punch needs the Principal's approval | 3 | P2 | TASK-058 | To do |
+| TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | To do |
+| TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | To do |
+| TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | To do |
@@ -2154,7 +2157,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - Screens/UI11_Profile/ResultsTab
 
 **Detailed Implementation Instructions**
-1. Build the steps of UI-32, with the missing marks list and unpaid fees warning.
+1. Build the steps of UI-32, with the missing marks list and unpaid fees warning. Also add the **Enter marks** button to the class cards of the teacher's Home (UI-07, DEC-125); until then teachers reach TASK-062 through Exams.
 2. A changed suggestion needs a reason. Unlocking needs a reason.
 
 **DO NOT Touch / Out of Scope**
@@ -2266,7 +2269,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build UI-35 with cut marks at true size.
 
 **DO NOT Touch / Out of Scope**
-- No barcodes and no card printers.
+- No barcodes and no card printers. No preview of the first card on UI-35: it moves to TASK-088 (DEC-125; QA's BUG-448).
 
 **Acceptance Criteria**
 - [ ] A printed card measures 85.6 x 54 mm, give or take 1 mm.
@@ -2742,7 +2745,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Setting (Principal only): minutes after the shift start (empty = off; 1 to 480). Empty changes nothing: every existing test gives the same result.
-2. When it is set and the first good punch of the day is later than shift start plus the setting, and steps 1 to 3 of RULE-33 do not apply first, the day is ABSENT with the review reason "Late punch needs approval: first punch 11:42" and needs review. The punch is stored with its real time.
+2. When it is set and the first good punch of the day is later than shift start plus the setting, and steps 1 and 2 of RULE-33 (holiday, leave) do not apply first, the day is ABSENT with the review reason "Late punch needs approval: first punch 11:42" and needs review. The punch is stored with its real time.
 3. The Principal opens the row and chooses **Late**, **Half day** or **Keep absent**, with a short reason. It is stored as a hand mark (source MANUAL) with the old value, new value, user and time, and beats the punches from then on. Only the Principal may; Admin and the office are refused in the action. While a day waits for this, every other hand-mark action (the normal UI-27 marking) refuses a mark for that person and day by anyone but the Principal, with the message "Waiting for the Principal's approval of a late punch". A mark by someone else made before the late punch arrived does not end the wait: the day still needs the Principal's choice. Nobody punches again.
 4. A day that needs review cannot be finalised, so a month with an undecided late punch cannot have its salary run (RULE-33, RULE-39).
 5. "Needs you" on the Principal's Home gets "Late punches to approve (3)" with a button.
@@ -2754,12 +2757,105 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] With the setting empty, all existing attendance tests give the same results.
 - [ ] A late first punch gives ABSENT with the reason and the real time; the same by a file import and by the machine.
-- [ ] The Principal's choice is kept after the day is worked out again; Admin and office are refused, also through the normal marking page, and an earlier office mark does not remove the wait; a hand mark made earlier still wins; the day cannot be finalised until decided.
+- [ ] The Principal's choice is kept after the day is worked out again; Admin and office are refused, also through the normal marking page, and an earlier office mark does not remove the wait; a hand mark by the Principal made earlier still wins; the day cannot be finalised until decided.
 
 **Edge Cases to Handle**
 - A first punch exactly at the cut-off, a person on leave or on a holiday who punches late, a person with no shift, two punches before and after the cut-off, and the setting changed after a decision.
 
 **Required Tests / Verification for Tester Agent:** TEST-143 to TEST-148, TEST-187 (with the examples above; no new test IDs)
+
+### TASK-087 — Houses and the student's ID card address
+
+- **Phase / Milestone & Priority:** Stage 3, P2 (DEC-125). It holds up no gate and may start now.
+- **Depends On:** TASK-067
+- **Objective:** Let a school define its houses once (name and colour), give each student a house, and keep a short address for the ID card next to the full address.
+- **Spec References:** DEC-125, REQ-57, UI-35, `docs/approved/task-088/design-spec.md` (the pictures are in the same folder)
+
+**Files to Create / Modify**
+- a migration (the next free number; 0004 is kept for the T-52 link) and SCHEMA.md notes: table `house` (id, name, colour code, active) and on the student `house_id` (can be empty) and `id_card_address`
+- src/SchoolManager.Application/ : house actions (add, rename, change colour, deactivate) and the student save actions
+- src/SchoolManager.Desktop/ : Settings > Houses (Principal and Admin), the House pick-list and the "Address for ID card" box with a counter on the student add and edit screens, the import (optional House and ID card address columns)
+
+**Detailed Implementation Instructions**
+1. Houses: name (unique, at most 30 letters) and one of six colours: Red, Green, Blue, Yellow, Orange, Purple. A house with students can be made inactive but not deleted. Principal and Admin only, checked in the action, with history.
+2. House on the student is optional. The import matches the House column by name; an unknown house is a row error, not a new house.
+3. ID card address: at most **28 characters** on one line, shown with a counter "23 of 28". It is required when a student is admitted. When the full address is typed it is copied into this box, cut at the last word end that fits, until the user edits the box by hand; after a hand edit it is never filled again. Text over the limit cannot be saved. Editing it never changes the full address.
+4. Students already saved: the migration fills the box from the full address cut at a word end within 28 characters and sets a flag "check". The flag is shown on the student and in the print list of TASK-088 until a user saves the box by hand. The import without the column does the same cut.
+5. If the full address changes later: a box that was never edited by hand is refreshed; a hand-edited box stays, and the edit screen shows "Full address changed. Check the ID card address."
+6. Examples go into existing tests (no new test IDs). Nothing logs an address or a name.
+
+**DO NOT Touch / Out of Scope**
+- No card drawing (TASK-088). No change to the full address.
+
+**Acceptance Criteria**
+- [ ] A school can add houses and give students a house, with history; a house with students cannot be deleted.
+- [ ] The card address cannot be saved empty at admission or over 28 characters; the full address is never changed by it; old students get a cut copy with the check flag.
+
+**Edge Cases to Handle**
+- An address with no space in the first 28 characters, Hindi text (28 characters, not bytes), a house made inactive that still has students, and two PCs importing the same house name.
+
+**Required Tests / Verification for Tester Agent:** examples added to the student and import tests
+
+### TASK-088 — ID card styles, colours and preview
+
+- **Phase / Milestone & Priority:** Stage 3, P2 (DEC-125). It changes the cards of TASK-068.
+- **Depends On:** TASK-068, TASK-087
+- **Objective:** Offer three upright ID card styles in the school's colour or the student's house colour, with a preview.
+- **Spec References:** DEC-125, UI-35, REQ-57, `docs/approved/task-088/design-spec.md` and the pictures in the same folder
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/IdCards/ : the three styles (Band header, Round photo, Side stripe), colours, long-name rules; the Inter font in the Printing project
+- the settings `idcards.style` (BAND, ROUND or STRIPE; default BAND), `idcards.colour` (one of 10 school colours; default 1) and `idcards.use_houses` (ON or OFF; default OFF); the code and the table rows in the same pull request (TEST-210)
+- src/SchoolManager.Desktop/Screens/UI35_IdCards : style and colour choice, preview of the first selected card, the list of students whose card address needs checking
+
+**Detailed Implementation Instructions**
+1. Card size 54 x 85.6 mm upright, 9 per A4 page (3 x 3), corner radius 3.2 mm, bleed 2 mm, safe margin 3 mm, lanyard keep-out in the top 13.3 mm. Fonts Inter (and Noto Sans Devanagari as now), nothing under 6 pt. Colours and sizes are in the design spec and its pictures.
+2. All three styles show the same details: school logo and name, photo, name, class, admission number, parent, phone, the **ID card address** (one line, 28 characters, at the bottom of the details) and the session year. Adding the address costs photo height (Style 1: 25 mm, Style 3: 26.5 mm, Style 2: round 21.6 mm). The photo shrinks only down to those sizes; long names follow the design spec rules.
+3. With `idcards.use_houses` ON, a student with a house takes the house colour and the house name is printed in words in the bottom strip (Style 2: footer band); a student without a house takes the school colour. Colour is never the only cue: the house name is always in words, and the card must stay readable in black and white.
+4. UI-35 shows a preview of the first selected card in the chosen style (moved from TASK-068, DEC-125), and a list "Check these before printing" with the students whose card address is flagged.
+5. Only the Principal and Admin change the settings. Print and preview are in the actions with the same permission as TASK-068.
+6. Examples go into TEST-170 and the Gallery check of UI-35 (no new test IDs).
+
+**DO NOT Touch / Out of Scope**
+- No back side, no barcodes, no card printer. The school address is only the one-line card address.
+
+**Acceptance Criteria**
+- [ ] The three styles print at the right size with the long-name examples of the design spec, with and without a photo, in a school colour and in each of the six house colours.
+- [ ] A card for a student with a house prints the house name in words; the preview matches the print.
+
+**Edge Cases to Handle**
+- A very long school name (three lines in Style 3), a student without a house when houses are on, a yellow or orange house (dark text), and 10 students (two pages).
+
+**Required Tests / Verification for Tester Agent:** TEST-170 (examples added)
+
+### TASK-089 — Print-ready ID card PDFs for an outside printer
+
+- **Phase / Milestone & Priority:** Stage 3, P2 (DEC-125). It waits for the Product Owner's details on the page types if they change.
+- **Depends On:** TASK-088
+- **Objective:** Let a school that uses an outside printer export finished ID cards, class by class, so the printer only prints and fits the lanyards.
+- **Spec References:** DEC-125, UI-35, REQ-57
+
+**Files to Create / Modify**
+- src/SchoolManager.Printing/IdCards/ : two page types
+- src/SchoolManager.Desktop/Screens/UI35_IdCards : **Export for printer** with class (or house, or whole school), page type and a folder to save in
+
+**Detailed Implementation Instructions**
+1. Page type 1 (the default): A4 sheets, 9 upright cards per page with cut marks outside the cards. Page type 2: one card per page at the exact card size with the 2 mm bleed, for plastic card printers.
+2. One PDF for each class (a house or the whole school is also saved as one PDF for each class). A name like `Class 8 B - ID cards.pdf`, no student names in the file names.
+3. Permission: the same as exporting other student lists (Principal, Admin and Accountant per ARCHITECTURE.md section 8 is NOT assumed: Principal and Admin only until the Planner says otherwise). The export is written to the audit log (who, when, which class, how many cards). Nothing logs a name.
+4. The cards are those of TASK-088 (style, colour, house, card address). Students whose card address is flagged are listed first with a warning; the export is still allowed.
+
+**DO NOT Touch / Out of Scope**
+- No Excel list and no photo folder (the Product Owner has not asked for them). No upload to any service.
+
+**Acceptance Criteria**
+- [ ] Both page types come out at the right size for a class of 11 students (two pages in type 1) and open in a normal PDF viewer.
+- [ ] The audit log shows the export; a user without permission is refused in the action.
+
+**Edge Cases to Handle**
+- A class with no students, a student with no photo, a folder that cannot be written to, and a very large school (many classes in a row, with progress and a cancel button).
+
+**Required Tests / Verification for Tester Agent:** TEST-170 (examples added)
 
 ### TASK-079 — Final check and version 1 release
 

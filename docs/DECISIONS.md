@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 27 December 2026, with DEC-124
+**Last updated:** 28 December 2026, with DEC-125
 
 ## Confirmed answers: Batch 1
 
@@ -1318,6 +1318,16 @@ Requested by the Product Owner on 27 December 2026, after tests on his own machi
 - **Bad dates and repeats are stored,** not dropped. A bad date is not marked in the table (raw punches never change): it is decided each time a day is worked out, against the PC time of that moment, left out of the day and listed for review. No new attendance rule otherwise (RULE-33).
 - **Staff today view and late first punch (agreed by the Product Owner):** the Home card shows Present, Late, On leave, Not arrived yet and Absent from the punches. A first punch after a cut-off set by the Principal (minutes after the shift start) is saved with its real time, the day is Absent and needs approval, and the Principal chooses Late, Half day or Keep absent with a reason. Nobody punches again. An undecided day cannot be finalised and blocks the salary run. The Home order of staff is a Principal setting (problems first by default).
 - **The repository:** the Product Owner keeps it public until version 1 is finished (he cannot pay for a private one now) and then makes it private. Until then the Reset Admin commands, the machine's address and any network detail stay out of the repository, and TASK-083 waits until the repository is private. "Make the repository private" is a step after the release of version 1 (TASK-079). Before that the Planner reduces the CI minutes, because a private repository has a free limit and the Windows job is long.
+
+### DEC-125: ID card houses, styles and printer PDFs; marks questions (TASK-087, TASK-088, TASK-089, TASK-064, TASK-068)
+
+Requested by the Product Owner on 27 and 28 December 2026. The design details and pictures are in the project folder (`id-card-designs/spec.md`); the tickets carry what the coders need.
+- **A House field on the student.** A school defines its houses once (name and one of six colours); each student may have one. Cards print in the house colour and always carry the house name in words, so they work in black and white. A school without houses uses one school colour (the default).
+- **Three upright card styles ship** (Band header, Round photo, Side stripe), and the school picks one style and one colour (10 school colours) in settings (TASK-088).
+- **ID card address:** a separate short address of at most 28 characters on one line, required at admission, copied from the full address until edited by hand, and never changing the full address. Old students get a cut copy and a "check" flag; the school fixes them before printing. The Product Owner accepted 28 characters because a longer address makes the photo smaller. No back side.
+- **Printer PDFs** (TASK-089): a school that uses an outside printer exports finished cards class by class, as A4 sheets of 9 (default) or one card per page with bleed. The Excel list and photo folder were offered but not asked for, so they are not built.
+- **TASK-068 keeps its own scope.** The first-card preview on UI-35 that QA asked for (BUG-448) moves to TASK-088.
+- **QA's two questions on PR 131:** the **Enter marks** button on the teacher's Home is added by TASK-064 (until then teachers use Exams). A subject teacher cannot change the class teacher's remark; only the class teacher, the Principal and the Admin can (with DEC-122).
 
 ## Fee rules requested in the Batch 2 review
 
