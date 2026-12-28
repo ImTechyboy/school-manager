@@ -161,7 +161,7 @@ public sealed class ReportView : UserControl
 
     private async Task RetryAsync()
     {
-        await (_start is null ? StartAsync() : MakeAsync());
+        await (_start is null || _start.ExamsFailed is not null ? StartAsync() : MakeAsync());
 
         // The button is gone when it helped.
         if (!_retry.IsVisible)
@@ -284,11 +284,12 @@ public sealed class ReportView : UserControl
         _section.IsEnabled = classId is not null;
     }
 
-    // The exams of the chosen section, the last one first because it is the one that is asked for most.
+    // The exams of the chosen section, the last one first because it is the one that is asked for most, and then the whole year.
     private void FillExams()
     {
         var section = (_examSection.SelectedItem as Pick<CardClass>)?.Value;
-        _exam.ItemsSource = (section?.Exams ?? []).Reverse().Select(one => new Pick<long>(one.ExamId, one.Name)).ToList();
+        _exam.ItemsSource = (section?.Exams ?? []).Reverse().Select(one => new Pick<long>(one.ExamId, one.Name))
+            .Concat(section is null ? [] : [new Pick<long>(ExamReportsAction.WholeYear, "Whole year")]).ToList();
         _exam.SelectedIndex = _exam.Items.Count > 0 ? 0 : -1;
     }
 
@@ -332,7 +333,7 @@ public sealed class ReportView : UserControl
         if (forExam && _exam.SelectedItem is null)
         {
             _reading = false;
-            Say("This school has no exam with marks to make this report from.");
+            Say(_start?.ExamsFailed?.Message ?? "This school has no exam with marks to make this report from.", mayRetry: _start?.ExamsFailed is not null);
             return;
         }
 

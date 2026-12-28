@@ -50,7 +50,7 @@ public sealed class ReportMaker(
 
         var choices = await exams.ChoicesAsync(user);
 
-        return Result.Success(start.Value with { Exams = choices.IsSuccess ? choices.Value : [] });
+        return Result.Success(start.Value with { Exams = choices.IsSuccess ? choices.Value : [], ExamsFailed = choices.IsSuccess ? null : choices.Error });
     }
 
     public Task<Result<ReportTable>> MakeAsync(CurrentUser user, ReportRequest request)

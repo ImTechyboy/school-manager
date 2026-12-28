@@ -50,7 +50,7 @@ public sealed class ExamReportsTests : IDisposable
         _marks = new MarksStore(_pc.Database, _clock);
         var cardStore = new ReportCardStore(_pc.Database, _clock);
         _cards = new ReadReportCardsAction(cardStore, new ResultsStore(_pc.Database, _clock), new AttendanceStore(_pc.Database, _clock));
-        _reports = new ExamReportsAction(new ReportRepository(_pc.Database, _clock), _cards, new ReadReportCardClassesAction(cardStore));
+        _reports = new ExamReportsAction(new ReportRepository(_pc.Database, _clock), _cards, new ReadReportCardClassesAction(cardStore), new ResultsStore(_pc.Database, _clock));
     }
 
     public void Dispose() => _pc.Dispose();
@@ -85,7 +85,11 @@ public sealed class ExamReportsTests : IDisposable
     }
 
     private ReportRequest Ask(ReportKind kind, long? exam = null) =>
-        new(kind, new(new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 1)), null, Section, ExamId: exam ?? _final);
+        new(kind, new(new DateOnly(2026, 4, 1), new DateOnly(2026, 4, 1)), null, Section, ExamId: exam ?? ExamReportsAction.WholeYear);
+
+    // The averages of a class that shows marks and grades have the grade of the percentage beside it; these checks look at the percentages.
+    private static object?[] Plain(IReadOnlyList<object?> cells) =>
+        [.. cells.Select(cell => cell is string text && text.Contains('%', StringComparison.Ordinal) ? text.Split(' ')[0] : cell)];
 
     private async Task<IReadOnlyList<ReportCardData>> Cards() => (await _cards.RunAsync(Principal, Section, _final)).Value;
 
@@ -133,9 +137,10 @@ public sealed class ExamReportsTests : IDisposable
         var rows = made.Value.Rows.ToDictionary(row => (string)row.Cells[0]!, row => row.Cells);
 
         // Maths: Asha 66%, Bina 70%, and Chitra's papers are all medical, so she is not counted. Sanskrit: Asha 86% only.
-        Assert.Equal<object?[]>(["Maths", 2, "68.00%", "70.00%", "66.00%"], [.. rows["Maths"]]);
-        Assert.Equal<object?[]>(["Sanskrit", 1, "86.00%", "86.00%", "86.00%"], [.. rows["Sanskrit"]]);
+        Assert.Equal<object?[]>(["Maths", 2, "68.00%", "70.00%", "66.00%"], Plain(rows["Maths"]));
+        Assert.Equal<object?[]>(["Sanskrit", 1, "86.00%", "86.00%", "86.00%"], Plain(rows["Sanskrit"]));
 
+        Assert.Matches(@"^68\.00% \S+$", (string)rows["Maths"][2]!);
         Assert.Contains(ExamReportsAction.LeftOut, made.Value.Notes);
     }
 
@@ -151,7 +156,66 @@ public sealed class ExamReportsTests : IDisposable
         Assert.Equal("42.00%", card.Percent);
 
         var row = (await _reports.RunAsync(Principal, Ask(ReportKind.SubjectAverages))).Value.Rows.Single(one => (string)one.Cells[0]! == "Maths").Cells;
-        Assert.Equal<object?[]>(["Maths", 2, "54.00%", "66.00%", "42.00%"], [.. row]);
+        Assert.Equal<object?[]>(["Maths", 2, "54.00%", "66.00%", "42.00%"], Plain(row));
+    }
+
+    [Fact]
+    public async Task An_exam_shows_its_own_marks_and_the_whole_year_shows_the_totals_of_the_cards()
+    {
+        await EnterAll();
+
+        var half = (await _reports.RunAsync(Principal, Ask(ReportKind.ClassResults, _half))).Value;
+        Assert.Equal(["Roll no.", "Student", "Maths", "Sanskrit"], half.Columns.Select(column => column.Heading));
+        Assert.Contains("Half-yearly", half.About, StringComparison.Ordinal);
+        Assert.StartsWith("60 / ", (string)half.Rows[0].Cells[2]!, StringComparison.Ordinal);
+        Assert.StartsWith("80 / ", (string)half.Rows[0].Cells[3]!, StringComparison.Ordinal);
+        Assert.StartsWith("Medical", (string)half.Rows[1].Cells[2]!, StringComparison.Ordinal);
+
+        var final = (await _reports.RunAsync(Principal, Ask(ReportKind.ClassResults, _final))).Value;
+        Assert.StartsWith("70 / ", (string)final.Rows[0].Cells[2]!, StringComparison.Ordinal);
+        Assert.StartsWith("90 / ", (string)final.Rows[0].Cells[3]!, StringComparison.Ordinal);
+
+        var year = (await _reports.RunAsync(Principal, Ask(ReportKind.ClassResults))).Value;
+        Assert.Contains("Whole year", year.About, StringComparison.Ordinal);
+        Assert.StartsWith("66.00%", (string)year.Rows[0].Cells[2]!, StringComparison.Ordinal);
+        Assert.Equal("76.00%", year.Rows[0].Cells[4]);
+
+        // Averages of one exam: Maths in the half-yearly is Asha 60 only (Bina and Chitra are medical); in the final Asha 70 and Bina 70.
+        var rows = (await _reports.RunAsync(Principal, Ask(ReportKind.SubjectAverages, _half))).Value.Rows.ToDictionary(row => (string)row.Cells[0]!, row => row.Cells);
+        Assert.Equal<object?[]>(["Maths", 1, "60.00%", "60.00%", "60.00%"], Plain(rows["Maths"]));
+        Assert.Equal<object?[]>(["Sanskrit", 1, "80.00%", "80.00%", "80.00%"], Plain(rows["Sanskrit"]));
+        rows = (await _reports.RunAsync(Principal, Ask(ReportKind.SubjectAverages, _final))).Value.Rows.ToDictionary(row => (string)row.Cells[0]!, row => row.Cells);
+        Assert.Equal<object?[]>(["Maths", 2, "70.00%", "70.00%", "70.00%"], Plain(rows["Maths"]));
+    }
+
+    // BUG-534: when the sections cannot be read, the page says that, so it can offer Try again, and not that there is no exam.
+    [Fact]
+    public async Task When_the_sections_with_an_exam_cannot_be_read_the_start_gives_the_failure_on()
+    {
+        var store = new ReportRepository(_pc.Database, _clock);
+        var students = new StudentRepository(_pc.Database, _clock);
+        var receipts = new ReceiptRepository(_pc.Database, _clock);
+        var broken = new ExamReportsAction(store, _cards, new ReadReportCardClassesAction(new BrokenCards()), new ResultsStore(_pc.Database, _clock));
+        var maker = new ReportMaker(
+            store, new FeeReportsAction(store, receipts, students, receipts), new DiscountReportAction(store), new StudentReportsAction(store, students),
+            new MoneyReportsAction(store, new DailyBookRepository(_pc.Database, _clock)), exams: broken);
+
+        var start = await maker.StartAsync(Principal);
+
+        Assert.True(start.IsSuccess, start.Error?.Message);
+        Assert.Equal(BrokenCards.Words, start.Value.ExamsFailed?.Message);
+        Assert.Empty(start.Value.Exams!);
+    }
+
+    private sealed class BrokenCards : IReportCardStore
+    {
+        public const string Words = "The data is busy. Try again.";
+
+        public Result<IReadOnlyList<CardClass>> Classes(long? teacherUserId) =>
+            Result.Failure<IReadOnlyList<CardClass>>(new AppError(AppErrorKind.Rule, Words));
+
+        public Result<CardFacts> ReadFacts(long sectionId, long examId, long? teacherUserId) =>
+            Result.Failure<CardFacts>(new AppError(AppErrorKind.Rule, Words));
     }
 
     [Fact]

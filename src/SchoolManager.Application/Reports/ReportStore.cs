@@ -12,7 +12,8 @@ public sealed record ReportYears(
 
 /// <summary>What the Reports page offers to choose from.</summary>
 /// <param name="Exams">The sections that have an exam, for the exam reports. Null when this user has none of those.</param>
-public sealed record ReportStart(ReportYears Years, IReadOnlyList<SectionChoice> Sections, IReadOnlyList<Exams.CardClass>? Exams = null);
+/// <param name="ExamsFailed">Why the sections with an exam could not be read, so the page says that and not that there is no exam.</param>
+public sealed record ReportStart(ReportYears Years, IReadOnlyList<SectionChoice> Sections, IReadOnlyList<Exams.CardClass>? Exams = null, AppError? ExamsFailed = null);
 
 /// <summary>The money received for one fee type.</summary>
 /// <param name="Received">Without cheques that still wait.</param>

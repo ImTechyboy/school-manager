@@ -1086,7 +1086,7 @@ public partial class App : System.Windows.Application
 
         return new(
             store, new ReadReportCardsAction(cardStore, new ResultsStore(database, clock), new AttendanceStore(database, clock)),
-            new ReadReportCardClassesAction(cardStore));
+            new ReadReportCardClassesAction(cardStore), new ResultsStore(database, clock));
     }
 
     private UnpaidView UnpaidScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
