@@ -116,6 +116,10 @@ public sealed class AttendanceReportsTests : IDisposable
         Assert.Equal(1, Total(totals + 4));
         Assert.Contains("60 students", table.Notes);
 
+        // The word "Total" does not stand in the narrow Roll column of one section, which breaks it (BUG-413).
+        Assert.Equal("Total", table.Totals[table.Columns.Select((column, at) => (column, at)).First(pair => pair.column.Heading == "Student").at]);
+        Assert.Null(table.Totals[0]);
+
         // A holiday added on a day that is marked takes the day out of the totals, and it shows a dash (BUG-411).
         _pc.Execute($"INSERT INTO holiday (name, from_date, to_date, applies_to, created_at, created_by) VALUES ('Fair', '2026-07-13', '2026-07-13', 'STUDENTS', {By});");
         var holiday = await Register(7);
@@ -201,8 +205,9 @@ public sealed class AttendanceReportsTests : IDisposable
         var made = (await _reports.RunAsync(Principal, request)).Value;
 
         Assert.Equal(["Bina", "Asha"], made.Rows.Select(row => Text(row, 2)));
-        Assert.Equal("20%", Text(made.Rows[0], 5));
-        Assert.Equal("60%", Text(made.Rows[1], 5));
+        // One decimal place, so that a student just under the limit is not shown as 75% on a list of those below it.
+        Assert.Equal("20.0%", Text(made.Rows[0], 5));
+        Assert.Equal("60.0%", Text(made.Rows[1], 5));
         Assert.Equal("5", Text(made.Rows[1], 3));
         Assert.Equal("2", Text(made.Rows[1], 4));
         Assert.Equal("Mohan", Text(made.Rows[1], 6));
@@ -220,6 +225,18 @@ public sealed class AttendanceReportsTests : IDisposable
         Assert.True(AttendancePercent.Below(marks, calendar, 75));
         Assert.False(AttendancePercent.Below(marks.Take(38), calendar, 75));
         Assert.Empty((await _reports.RunAsync(Principal, new ReportRequest(ReportKind.LowAttendance, new ReportPeriod(new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 30))))).Value.Rows);
+
+        // The list itself: a student with 38 of 51 school days is on it as 74.5%, not as 75% (BUG-415).
+        var near = Student("Esha");
+
+        foreach (var (day, at) in lowDays.Select((day, at) => (day, at)))
+        {
+            await Save(day, id => id == near && at >= 38 ? AttendanceStatus.Absent : AttendanceStatus.Present);
+        }
+
+        var nearly = (await _reports.RunAsync(Principal, new ReportRequest(ReportKind.LowAttendance, new ReportPeriod(lowDays[0], lowDays[^1])))).Value;
+        Assert.Equal(["Esha"], nearly.Rows.Select(row => Text(row, 2)));
+        Assert.Equal(("51", "13", "74.5%"), (Text(nearly.Rows[0], 3), Text(nearly.Rows[0], 4), Text(nearly.Rows[0], 5)));
     }
 
     // Only the principal and an admin export student attendance (REQ-75), and the pages need no more than that.

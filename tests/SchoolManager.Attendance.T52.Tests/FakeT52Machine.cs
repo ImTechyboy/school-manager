@@ -66,6 +66,36 @@ internal sealed class FakeT52Machine : IAsyncDisposable
 
     public bool SendAckOnly { get; set; }
 
+    /// <summary>The pretend machine's own clock (TASK-082). Setting it moves it to the time that came, and it then runs on from there.</summary>
+    public DateTime Clock { get; set; } = new(2026, 12, 28, 0, 23, 40);
+
+    /// <summary>True from a pause until a resume. While it is true the machine takes no punches.</summary>
+    public bool Paused { get; private set; }
+
+    /// <summary>The 10-byte frames of "set clock, part 2" that came.</summary>
+    public ConcurrentQueue<byte[]> SetFrames { get; } = new();
+
+    /// <summary>How many resume requests are ignored (no reply) before one is answered. 1 pretends the machine needs a new connection.</summary>
+    public int ResumeIgnored { get; set; }
+
+    /// <summary>A pause that is answered with a refusal.</summary>
+    public bool RefusePause { get; set; }
+
+    /// <summary>Closes the link after the acknowledgement of part 1 (a cable pulled in the middle).</summary>
+    public bool CloseAfterPartOne { get; set; }
+
+    /// <summary>The time the machine takes when the clock is set, if not the one that came (a machine that sets it wrong).</summary>
+    public TimeSpan? SetsOff { get; set; }
+
+    /// <summary>Wait this long before the acknowledgement of part 1. Used to see whether part 2 is sent without waiting for it.</summary>
+    public TimeSpan PartOneAckDelay { get; set; }
+
+    /// <summary>True if bytes were already waiting when the acknowledgement of part 1 was sent: part 2 came before it.</summary>
+    public bool PartTwoCameEarly { get; private set; }
+
+    /// <summary>The machine does not answer a read of the clock (but still answers the other requests).</summary>
+    public bool SilentClockRead { get; set; }
+
     public int Fallbacks => Requests.Count(r => r[12] == 1 && r[6] == 0x07);
 
     public static (uint, uint, uint)[] Made(int count, uint enroll = 1) =>
@@ -120,6 +150,12 @@ internal sealed class FakeT52Machine : IAsyncDisposable
                     continue;
                 }
 
+                if (request[7] == 0x01 && request[6] is 0x0E or 0x0B or 0x0C or 0x0F)
+                {
+                    await AnswerClockAsync(stream, request[6]);
+                    continue;
+                }
+
                 var fallback = request[6] == 0x07 && request[12] == 1;
                 var ask = request[6] == 0x07 && request[12] == 0;
 
@@ -141,6 +177,52 @@ internal sealed class FakeT52Machine : IAsyncDisposable
         }
         catch (Exception ex) when (ex is EndOfStreamException or IOException or OperationCanceledException or ObjectDisposedException)
         {
+        }
+    }
+
+    private async Task AnswerClockAsync(NetworkStream stream, byte command)
+    {
+        switch (command)
+        {
+            case 0x0E when SilentClockRead:
+                break;
+            case 0x0E:
+                await SendAsync(stream, [Ack(), T52ClockRequests.TimeReply(Clock), Status(0)]);
+                break;
+            case 0x0B when RefusePause:
+                StatusResult = 0;
+                await SendAsync(stream, [Ack(), Status(0)]);
+                StatusResult = 1;
+                break;
+            case 0x0B:
+                Paused = true;
+                await SendAsync(stream, [Ack(), Status(0)]);
+                break;
+            case 0x0C when ResumeIgnored > 0:
+                ResumeIgnored--;
+                break;
+            case 0x0C:
+                Paused = false;
+                await SendAsync(stream, [Ack(), Status(0)]);
+                break;
+            default:
+                await Task.Delay(PartOneAckDelay, _stop.Token);
+                PartTwoCameEarly = stream.DataAvailable;
+                await SendAsync(stream, [Ack()]);
+
+                if (CloseAfterPartOne)
+                {
+                    stream.Socket.Close();
+                    return;
+                }
+
+                var frame = new byte[T52ClockRequests.TimeFrameLength];
+                await stream.ReadExactlyAsync(frame, _stop.Token);
+                Requests.Enqueue((byte[])frame.Clone());
+                SetFrames.Enqueue((byte[])frame.Clone());
+                Clock = new DateTime(2000, 1, 1).AddSeconds(BitConverter.ToUInt32(frame.AsSpan(4, 4))) + (SetsOff ?? TimeSpan.Zero);
+                await SendAsync(stream, [Status(0)]);
+                break;
         }
     }
 

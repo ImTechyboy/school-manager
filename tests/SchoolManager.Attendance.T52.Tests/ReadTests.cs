@@ -414,13 +414,13 @@ public sealed class ReadTests
     }
 
     [Fact]
-    public async Task The_connection_test_sends_both_opens()
+    public async Task The_connection_test_sends_both_opens_and_reads_the_clock()
     {
         await using var machine = new FakeT52Machine(FakeT52Machine.Made(2));
 
         Assert.True((await Reader(machine).TestConnectionAsync(TestContext.Current.CancellationToken)).Succeeded);
 
-        Assert.Equal([T52Requests.OpenFirst(), T52Requests.OpenSecond()], machine.Requests.ToArray());
+        Assert.Equal([T52Requests.OpenFirst(), T52Requests.OpenSecond(), T52ClockRequests.ReadClock()], machine.Requests.ToArray());
     }
 
     /// <summary>BUG-490: the pretend machine writes down the request after it answers, so wait a few seconds for it.</summary>

@@ -23,10 +23,19 @@ public interface IMachineLink
 
     /// <summary>Opens the link and asks the machine nothing else: "Test connection" on UI-29.</summary>
     Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets the clock of the machine to the PC time that <paramref name="pcNow"/> gives (TASK-082), and starts the machine again also after an error.
+    /// Only <see cref="FixMachineClockAction"/> calls it.
+    /// </summary>
+    Task<LinkClockFix> FixClockAsync(MachineRow machine, Func<DateTime> pcNow, CancellationToken cancellationToken);
 }
 
+/// <summary>What setting the clock of a machine did: its time read back, the PC time at that moment, and whether the machine takes punches again.</summary>
+public sealed record LinkClockFix(bool Succeeded, DateTime? MachineTime, DateTime? PcTime, bool Resumed, string Message);
+
 /// <summary>What a test of a machine's link said, in plain words.</summary>
-public sealed record LinkTest(bool Succeeded, string Message);
+public sealed record LinkTest(bool Succeeded, string Message, DateTime? MachineTime = null);
 
 /// <summary>
 /// One read at a time for the whole app: a second read, from the timer or from a button, is skipped while one runs (TASK-078).

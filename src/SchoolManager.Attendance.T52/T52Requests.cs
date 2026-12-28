@@ -24,7 +24,7 @@ public static class T52Requests
     /// <summary>The three fixed requests, in the order they are sent.</summary>
     public static IReadOnlyList<byte[]> Fixed { get; } = [OpenFirst(), OpenSecond(), AskForLog()];
 
-    private static byte[] Build(ushort command, uint value, ushort argument)
+    internal static byte[] Build(ushort command, uint value, ushort argument)
     {
         var frame = new byte[16];
         frame[0] = 0x55;

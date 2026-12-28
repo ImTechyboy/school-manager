@@ -1360,7 +1360,18 @@ internal sealed class T52MachineLink : IMachineLink
         }
 
         var test = await adapter.TestConnectionAsync(cancellationToken);
-        return new LinkTest(test.Succeeded, test.Message);
+        return new LinkTest(test.Succeeded, test.Message, test.MachineTime);
+    }
+
+    public async Task<LinkClockFix> FixClockAsync(MachineRow machine, Func<DateTime> pcNow, CancellationToken cancellationToken)
+    {
+        if (Adapter(machine) is not IMachineClock clock)
+        {
+            return new LinkClockFix(false, null, null, false, NoAddress);
+        }
+
+        var fix = await clock.FixClockAsync(pcNow, cancellationToken);
+        return new LinkClockFix(fix.Succeeded, fix.MachineTime, fix.PcTime, fix.Resumed, fix.Message);
     }
 
     private static IAttendanceMachineAdapter? Adapter(MachineRow machine) =>
