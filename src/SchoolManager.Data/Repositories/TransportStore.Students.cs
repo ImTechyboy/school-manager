@@ -14,13 +14,15 @@ public sealed partial class TransportStore
 
     // Students who have this stop now and have not left.
     // Only this school year: a stop of last year does not fill a seat (BUG-569).
-    private const string Live = "t.to_date IS NULL AND e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1)";
+    private const string Riding = "(t.to_date IS NULL OR t.to_date >= @today)";
+
+    private const string Live = Riding + " AND e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1)";
 
     public Result<RouteSeats> Students(long routeId) => _work.Run(work =>
     {
         var unit = (UnitOfWork)work;
 
-        if (RoutesOf(unit).Value.FirstOrDefault(one => one.Id == routeId) is not { } route)
+        if (RoutesOf(unit, clock.Today).Value.FirstOrDefault(one => one.Id == routeId) is not { } route)
         {
             return Result.Failure<RouteSeats>(new AppError(AppErrorKind.Rule, TransportRules.NoRoute));
         }
@@ -40,10 +42,10 @@ public sealed partial class TransportStore
                 WHERE b.route_id = @routeId AND {Live}
                 ORDER BY s.full_name COLLATE NOCASE, s.id;
                 """,
-                new { routeId },
+                new { routeId, today = Text(clock.Today) },
                 unit.Transaction)
             .ToLookup(row => row.Stop, row => new StopStudent(row.Id, row.Name, row.AdmissionNo, row.Class, Date(row.From)));
-        var stops = StopsOf(unit, routeId).Value
+        var stops = StopsOf(unit, routeId, clock.Today).Value
             .Select(stop => new StopWithStudents(stop, [.. students[stop.Id]]))
             .ToList();
 
@@ -155,12 +157,12 @@ public sealed partial class TransportStore
             {
                 unit.EnsureOpen();
                 unit.Connection.Execute(
-                    "UPDATE student_transport SET bus_stop_id = @stopId, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
+                    "UPDATE student_transport SET bus_stop_id = @stopId, to_date = NULL, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
                     new { stopId, now = Stamp(clock), user = user.Id, before.Id },
                     unit.Transaction);
                 unit.History.Add(user, new HistoryEntry(
                     "EDIT", "student_transport", before.Id,
-                    OldValues: new { busStopId = before.Stop }, NewValues: new { busStopId = stopId, stop = $"{found.Route}, {found.Name}" }));
+                    OldValues: new { busStopId = before.Stop, toDate = before.To }, NewValues: new { busStopId = stopId, toDate = (string?)null, stop = $"{found.Route}, {found.Name}" }));
 
                 return Finish(unit, clock, user, studentId, found.RouteId, fees);
             }
@@ -203,7 +205,7 @@ public sealed partial class TransportStore
             SELECT count(*) FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
             JOIN enrolment e ON e.id = t.enrolment_id WHERE b.route_id = @routeId AND {Live};
             """,
-            new { routeId },
+            new { routeId, today = Text(clock.Today) },
             unit.Transaction);
 
         return Result.Success(new BusAssigned(seats > 0 && used > seats, used, seats));
@@ -216,13 +218,14 @@ public sealed partial class TransportStore
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
-            var live = unit.Connection.QuerySingleOrDefault<(long Id, string From)?>(
-                """
-                SELECT t.id, t.from_date FROM student_transport t JOIN enrolment e ON e.id = t.enrolment_id
+            // A stop that has a last day still to come is the stop now: it can be ended earlier (BUG-621).
+            var live = unit.Connection.QuerySingleOrDefault<(long Id, string From, string? To)?>(
+                $"""
+                SELECT t.id, t.from_date, t.to_date FROM student_transport t JOIN enrolment e ON e.id = t.enrolment_id
                 JOIN academic_year y ON y.id = e.academic_year_id
-                WHERE e.student_id = @studentId AND y.is_current = 1 AND t.to_date IS NULL;
+                WHERE e.student_id = @studentId AND y.is_current = 1 AND {Riding};
                 """,
-                new { studentId },
+                new { studentId, today = Text(clock.Today) },
                 unit.Transaction);
 
             if (live is not { } found)
@@ -241,7 +244,7 @@ public sealed partial class TransportStore
                 new { to = Text(lastDay), now = Stamp(clock), user = user.Id, found.Id },
                 unit.Transaction);
             work.History.Add(user, new HistoryEntry(
-                "EDIT", "student_transport", found.Id, OldValues: new { toDate = (string?)null }, NewValues: new { toDate = Text(lastDay) }));
+                "EDIT", "student_transport", found.Id, OldValues: new { toDate = found.To }, NewValues: new { toDate = Text(lastDay) }));
 
             if (ChargeRepository.Fit(unit, clock, user, studentId) is { IsSuccess: false } failed)
             {
@@ -260,14 +263,14 @@ public sealed partial class TransportStore
             """
             SELECT s.id, s.full_name, s.admission_no, l.name || ifnull(' ' || m.name, '') || ' ' || c.name,
                 (SELECT r.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id JOIN bus_route r ON r.id = b.route_id
-                 WHERE t.enrolment_id = e.id AND t.to_date IS NULL),
+                 WHERE t.enrolment_id = e.id AND (t.to_date IS NULL OR t.to_date >= @today)),
                 (SELECT b.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
-                 WHERE t.enrolment_id = e.id AND t.to_date IS NULL)
+                 WHERE t.enrolment_id = e.id AND (t.to_date IS NULL OR t.to_date >= @today))
             FROM student s JOIN enrolment e ON e.student_id = s.id JOIN academic_year y ON y.id = e.academic_year_id AND y.is_current = 1
             JOIN class_section c ON c.id = e.class_section_id JOIN class_level l ON l.id = c.class_level_id LEFT JOIN stream m ON m.id = c.stream_id
             WHERE s.admission_no = @admissionNo COLLATE NOCASE AND e.left_on IS NULL;
             """,
-            new { admissionNo },
+            new { admissionNo, today = Text(clock.Today) },
             unit.Transaction);
 
         return found is { Name: not null } student
@@ -292,6 +295,7 @@ public sealed partial class TransportStore
                   AND NOT EXISTS (SELECT 1 FROM fee_opt_out o WHERE o.enrolment_id = e.id AND o.fee_head_id = h.id)
                 ORDER BY s.full_name COLLATE NOCASE, s.id;
                 """,
+                param: new { today = Text(clock.Today) },
                 transaction: unit.Transaction)
             .Select(row => new OldBusFeeStudent(row.Id, row.Name, row.Class, row.FeeType))
             .ToList();
