@@ -280,7 +280,7 @@ internal static class PayrollCheck
             _slips.AddRange(payslips.Select(one => new PayslipRow(
                 _next++, one.Person.StaffId, one.Person.StaffNo, one.Person.Name, one.Person.Designation, string.Empty, one.Result.DaysInMonth,
                 one.Result.PayableHalfDays, one.Result.Earnings, one.Result.Deductions, one.Result.Net, null, null, null,
-                [.. one.Result.Lines.Select(line => new PayslipLine(0, line.Name, line.Kind, line.Amount, line.AdvanceId is not null, false)), .. kept.GetValueOrDefault(one.Person.StaffId) ?? []])));
+                [.. one.Result.Lines.Select(line => new PayslipLine(0, line.Name, line.Kind, line.Amount, line.AdvanceId is not null, false, line.AdvanceId, line.ComponentId)), .. kept.GetValueOrDefault(one.Person.StaffId) ?? []])));
             Status = RunStatus.Draft;
             return Result.Success(true);
         }
