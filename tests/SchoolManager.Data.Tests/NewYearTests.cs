@@ -317,8 +317,12 @@ public sealed class NewYearTests : FeeTests
 
     // Three sections, three fee amounts and students in Class 1, Class 2 and the top class, with a decision for each.
     // TASK-072 (RULE-38): a bus stop stays with the student in the new year, and the bus fees of the new year follow it.
-    [Fact]
-    public async Task A_bus_stop_stays_with_the_student_in_the_new_year_and_the_bus_fees_follow_it()
+    // BUG-616: also when the principal starts the year late: every month of the year is made, the late ones due on the day it starts.
+    [Theory]
+    [InlineData("2026-04-02")]
+    [InlineData("2027-05-10")]
+    [InlineData("2027-06-02")]
+    public async Task A_bus_stop_stays_with_the_student_in_the_new_year_and_the_bus_fees_follow_it(string startedOn)
     {
         await School(12);
         _clock.Today = Date("2026-04-02");
@@ -340,8 +344,10 @@ public sealed class NewYearTests : FeeTests
 
         Decide();
         await Prepare();
+        _clock.Today = Date(startedOn);
         var started = await new StartNewYearAction(_store, new TestBackups()).RunAsync(Principal, "C:\\Backups");
         Assert.True(started.IsSuccess, started.Error?.Message);
+        Assert.Contains("\"busStopsKept\":1", Rows("SELECT new_json FROM audit_log WHERE action = 'START' ORDER BY id DESC LIMIT 1;")[0], StringComparison.Ordinal);
 
         string[] Stops(long student) => [.. Rows($"SELECT t.from_date || ' ' || b.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id JOIN enrolment e ON e.id = t.enrolment_id WHERE e.student_id = {student} AND e.academic_year_id = 2;")];
         long Fees(long student) => Number($"SELECT count(*) FROM charge WHERE student_id = {student} AND source = 'TRANSPORT' AND due_date >= '2027-04-01' AND cancelled_at IS NULL;");
@@ -353,6 +359,7 @@ public sealed class NewYearTests : FeeTests
         Assert.Empty(Stops(1003));
 
         // The stop starts with the year: it is a seat from its first day.
+        _clock.Today = Date("2027-03-31");
         Assert.Equal(0, transport.Students(route).Value.Used);
         _clock.Today = Date("2027-04-01");
         Assert.Equal(1, transport.Students(route).Value.Used);

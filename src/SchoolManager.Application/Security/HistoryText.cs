@@ -94,6 +94,7 @@ public static class HistoryText
         ["placed"] = "Placed in a stream",
         ["repeated"] = "Staying in the same class",
         ["passedOut"] = "Passed out",
+        ["busStopsKept"] = "Bus stops kept",
         ["absent"] = "Absent",
         ["changes"] = "Marks changed",
         ["classTeacher"] = "Class teacher",

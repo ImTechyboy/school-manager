@@ -401,7 +401,7 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
             // A student who has a bus stop keeps it in the new year, from its first day, if the stop and its route are still in use
             // (RULE-38: a stop belongs to the student, not to a year). A student who stopped the bus or left has none. The bus fees
             // follow below, by the same rules as at any other time.
-            unit.Connection.Execute(
+            var stopsKept = unit.Connection.Execute(
                 """
                 INSERT INTO student_transport (enrolment_id, bus_stop_id, from_date, created_at, created_by)
                 SELECT ne.id, t.bus_stop_id, @start, @now, @user
@@ -438,7 +438,7 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
             unit.History.Add(user, new HistoryEntry(
                 "START", "academic_year", next.Id,
                 OldValues: new { label = current.Label },
-                NewValues: new { label = next.Label, promoted = result.Promoted, repeated = result.Repeated, passedOut = result.PassedOut, fees = result.FeesMade }));
+                NewValues: new { label = next.Label, promoted = result.Promoted, repeated = result.Repeated, passedOut = result.PassedOut, fees = result.FeesMade, busStopsKept = stopsKept }));
             work.Commit();
             return Result.Success(result);
         });
