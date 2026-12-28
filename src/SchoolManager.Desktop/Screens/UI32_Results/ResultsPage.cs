@@ -145,7 +145,7 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         await ShowAsync(chosen.SectionId);
     }
 
-    private async Task ShowAsync(long sectionId, string? keepStatus = null)
+    private async Task ShowAsync(long sectionId, string? keepStatus = null, IReadOnlyList<Line>? keep = null)
     {
         var load = ++_load;
         _sectionId = sectionId;
@@ -173,6 +173,19 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         Say(_sheet.SharesProblem ?? string.Empty, MessageKind.Problem);
         _status = keepStatus ?? string.Empty;
         Draw(_sheet);
+
+        // Decisions changed on other lines and not saved yet stay as they were typed (BUG-393).
+        foreach (var kept in keep ?? [])
+        {
+            if (_lines.FirstOrDefault(one => one.Source.EnrolmentId == kept.Source.EnrolmentId) is { } now && now.Decision.IsEnabled)
+            {
+                now.Decision.SelectedItem = kept.Decision.SelectedItem;
+                now.Reason.Text = kept.Reason.Text;
+                Touched(now);
+            }
+        }
+
+        UpdateFinalise();
         IsReady = true;
         Changed();
     }
@@ -205,7 +218,7 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         _unlock.Visibility = _principal && sheet.Finalised ? Visibility.Visible : Visibility.Collapsed;
         _unlockReason.Text = string.Empty;
         _finalise.Content = $"Finalise {ClassName()}";
-        _finalise.IsEnabled = _principal && !sheet.Finalised && sheet.NotReady.Count == 0 && sheet.SharesProblem is null && !_busy;
+        UpdateFinalise();
         Changed();
     }
 
@@ -312,6 +325,7 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
 
         own.Dirty = Code(own.Decision.SelectedItem) != own.Source.Decision || (own.Reason.Text.Trim() != (own.Source.DecisionReason ?? string.Empty) && Code(own.Decision.SelectedItem) is not null);
         own.Save.IsEnabled = own.Dirty && !_busy;
+        UpdateFinalise();
         Changed();
     }
 
@@ -337,13 +351,19 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         }
 
         Say(string.Empty);
-        await ShowAsync(_sectionId, $"Saved {DateTime.Now:h:mm tt}");
+        await ShowAsync(_sectionId, $"Saved {DateTime.Now:h:mm tt}", [.. _lines.Where(one => one.Dirty && !ReferenceEquals(one, own))]);
     }
 
     private async Task FinaliseAsync()
     {
         if (_sheet is null || _busy)
         {
+            return;
+        }
+
+        if (HasUnsavedWork)
+        {
+            Say("Save or take back the changed decisions before finalising.");
             return;
         }
 
@@ -399,13 +419,17 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         _busy = on;
         _class.IsEnabled = !on;
         _unlockButton.IsEnabled = !on;
-        _finalise.IsEnabled = !on && _principal && _sheet is { Finalised: false, NotReady.Count: 0, SharesProblem: null };
+        UpdateFinalise();
 
         foreach (var line in _lines)
         {
             line.Save.IsEnabled = !on && line.Dirty;
         }
     }
+
+    // The class cannot be finalised while a decision on the page is not saved (BUG-393).
+    private void UpdateFinalise() =>
+        _finalise.IsEnabled = _principal && !_busy && !HasUnsavedWork && _sheet is { Finalised: false, NotReady.Count: 0, SharesProblem: null };
 
     private void Fail(string text, bool retry)
     {

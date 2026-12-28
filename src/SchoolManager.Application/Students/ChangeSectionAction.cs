@@ -31,6 +31,7 @@ public interface IStudentMoves
 public sealed class ChangeSectionAction(IStudentMoves moves) : IAction
 {
     public const string NoSection = "Choose a class and section.";
+    public const string ResultsFinalised = "The results of this student are finalised. The principal must unlock them before the section is changed.";
     public const string SameSection = "The student is already in this section.";
 
     public static Permission Permission => new(Area.StudentDetails, Verb.Edit);

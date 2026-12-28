@@ -156,7 +156,7 @@ public sealed class MarksTests : IDisposable
         Assert.Equal(MarksStore.PrincipalOnly, (await Save(Ravi, "Maths", _bina, 1, new(MarkStatus.Absent, null))).Error!.Message);
         Assert.Equal(Principal.Id, _pc.Read<long>("SELECT medical_approved_by FROM mark WHERE enrolment_id = 902;"));
 
-        _pc.Execute("UPDATE exam_class SET is_locked = 1;");
+        _pc.Execute($"INSERT INTO final_result (enrolment_id, outcome, suggestion, detail_json, finalised_at, created_at, created_by) VALUES (901, 'PASS', 'PROMOTE', '{{}}', '2026-04-02T09:00:00Z', {By});");
         Assert.Equal(MarksStore.Finalised, (await Save(Principal, "Maths", _asha, 2, new(MarkStatus.Scored, 6500))).Error!.Message);
     }
 

@@ -110,11 +110,11 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             foreach (var item in results)
             {
                 var output = item.Output;
-                var was = Query<(string Detail, long Version, long? Percent, string? Grade, string Outcome, string Suggestion)>(
+                var was = Query<(string Detail, long Version, long? Percent, string? Grade, string Outcome, string Suggestion, string? Decision)>(
                         unit,
-                        "SELECT detail_json, row_version, percent_x100, grade, outcome, suggestion FROM final_result WHERE enrolment_id = @id;",
+                        "SELECT detail_json, row_version, percent_x100, grade, outcome, suggestion, decision FROM final_result WHERE enrolment_id = @id;",
                         new { id = item.EnrolmentId })
-                    .Select(row => ((string, long, long?, string?, string, string)?)row).FirstOrDefault();
+                    .Select(row => ((string, long, long?, string?, string, string, string?)?)row).FirstOrDefault();
 
                 if (was?.Item1 == item.DetailJson)
                 {
@@ -154,7 +154,10 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
                     unit.Connection.Execute(
                         """
                         UPDATE final_result SET percent_x100 = @percent, grade = @grade, outcome = @outcome, suggestion = @suggestion,
-                            detail_json = @detail, updated_at = @now, updated_by = @user, row_version = row_version + 1
+                            detail_json = @detail, updated_at = @now, updated_by = @user, row_version = row_version + 1,
+                            decision = CASE WHEN suggestion = @suggestion THEN decision END,
+                            decision_reason = CASE WHEN suggestion = @suggestion THEN decision_reason END,
+                            decided_by = CASE WHEN suggestion = @suggestion THEN decided_by END
                         WHERE enrolment_id = @id;
                         """,
                         values, unit.Transaction);
@@ -163,11 +166,11 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
                 work.History.Add(user, new HistoryEntry(
                     was is null ? "ADD" : "EDIT", "final_result", item.EnrolmentId,
                     OldValues: was is null ? null : Shown(
-                        item.Name, was.Value.Item3 is { } before ? (int)before : null, was.Value.Item4, was.Value.Item5, was.Value.Item6, PassLine(was.Value.Item1)),
+                        item.Name, was.Value.Item3 is { } before ? (int)before : null, was.Value.Item4, was.Value.Item5, was.Value.Item6, PassLine(was.Value.Item1), was.Value.Item7),
                     NewValues: Shown(
                         item.Name, output.PercentX100, output.Grade,
                         output.Outcome switch { ResultOutcome.Pass => "PASS", ResultOutcome.Fail => "FAIL", _ => "NO_RESULT" },
-                        values.suggestion, output.PassX100 / 100)));
+                        values.suggestion, output.PassX100 / 100, was is { } stay && stay.Item6 == values.suggestion ? stay.Item7 : null)));
                 changed++;
             }
 
@@ -222,13 +225,13 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             WHERE e.academic_year_id = @year AND k.class_level_id = @level AND ifnull(k.stream_id, 0) = ifnull(@stream, 0);
             """,
             new { year, level, stream }).Single();
-        var rows = Query<(long Enrolment, string? Decision, string? Reason, long Paise, long Final)>(
+        var rows = Query<(long Enrolment, string? Decision, string? Reason, long Paise, long Final, string? Suggestion, string? Outcome, long? Percent, string? Grade, string? Detail)>(
             unit,
             """
             SELECT e.id, f.decision, f.decision_reason,
                 ifnull((SELECT sum(b.net_paise - b.paid_paise) FROM v_charge_balance b
                     WHERE b.student_id = e.student_id AND b.source <> 'LATE_FINE' AND b.due_date <= @today AND b.net_paise > b.paid_paise), 0),
-                f.finalised_at IS NOT NULL
+                f.finalised_at IS NOT NULL, f.suggestion, f.outcome, f.percent_x100, f.grade, f.detail_json
             FROM enrolment e LEFT JOIN final_result f ON f.enrolment_id = e.id WHERE e.class_section_id = @sectionId;
             """,
             new { sectionId, today = clock.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }).ToList();
@@ -237,7 +240,13 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             name,
             rows.Any(row => row.Final == 1),
             total == 100 || total == 0 ? null : $"{className} shares total {total}%. They must total 100% before results are finalised.",
-            rows.ToDictionary(row => row.Enrolment, row => new SavedDecision(row.Decision, row.Reason, row.Paise))));
+            rows.ToDictionary(row => row.Enrolment, row => new SavedDecision(
+                row.Decision, row.Reason, row.Paise, row.Suggestion,
+                row.Outcome is null ? null : new ResultOutput(
+                    row.Percent is { } percent ? (int)percent : null, row.Grade,
+                    row.Outcome switch { "PASS" => ResultOutcome.Pass, "FAIL" => ResultOutcome.Fail, _ => ResultOutcome.NoResult },
+                    row.Suggestion switch { "PROMOTE" => ResultSuggestion.Promote, "REPEAT" => ResultSuggestion.Repeat, _ => ResultSuggestion.PrincipalToDecide },
+                    PassLine(row.Detail!) * 100, [], [])))));
     });
 
     public Result Decide(long sectionId, long enrolmentId, string? decision, string? reason, CurrentUser user)
@@ -247,21 +256,21 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
-            var row = Query<(string Name, string Suggestion, string? Decision, long Final)>(
+            var row = Query<(string Name, string Suggestion, string? Decision, string? Reason, long Final)>(
                 unit,
                 """
-                SELECT s.full_name, f.suggestion, f.decision, f.finalised_at IS NOT NULL
+                SELECT s.full_name, f.suggestion, f.decision, f.decision_reason, f.finalised_at IS NOT NULL
                 FROM final_result f JOIN enrolment e ON e.id = f.enrolment_id JOIN student s ON s.id = e.student_id
                 WHERE f.enrolment_id = @enrolmentId AND e.class_section_id = @sectionId;
                 """,
-                new { enrolmentId, sectionId }).Select(one => ((string, string, string?, long)?)one).FirstOrDefault();
+                new { enrolmentId, sectionId }).Select(one => ((string, string, string?, string?, long)?)one).FirstOrDefault();
 
             if (row is null)
             {
                 return Result.Failure<bool>(new AppError(AppErrorKind.Rule, NotWorkedOut));
             }
 
-            var (student, suggestion, was, final) = row.Value;
+            var (student, suggestion, was, wasReason, final) = row.Value;
 
             if (final == 1)
             {
@@ -278,7 +287,7 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
                 return Result.Failure<bool>(new AppError(AppErrorKind.Rule, NeedsReason));
             }
 
-            if (was == decision)
+            if (was == decision && (decision is null || wasReason == reason))
             {
                 return Result.Success(true);
             }
@@ -327,7 +336,7 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             unit.Connection.Execute(
                 "UPDATE final_result SET finalised_at = @now, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE enrolment_id IN @ids;",
                 new { now = Now(), user = user.Id, ids = rows.Select(row => row.Enrolment).ToArray() }, unit.Transaction);
-            LockExams(unit, sectionId, 1);
+            SyncLock(unit, sectionId);
 
             foreach (var row in rows)
             {
@@ -363,7 +372,7 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             unit.Connection.Execute(
                 "UPDATE final_result SET finalised_at = NULL, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE enrolment_id IN @ids;",
                 new { now = Now(), user = user.Id, ids = rows.Select(row => row.Enrolment).ToArray() }, unit.Transaction);
-            LockExams(unit, sectionId, 0);
+            SyncLock(unit, sectionId);
 
             foreach (var row in rows)
             {
@@ -377,19 +386,25 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
 
     private static string Word(string? decision) => decision switch { "PROMOTE" => "Promote", "REPEAT" => "Repeat", _ => "None" };
 
-    // The marks of the class cannot be changed while its exams are locked (TBL-56).
-    private static void LockExams(UnitOfWork unit, long sectionId, int locked) =>
+    // The exam setup of a class is locked while any section of the class is finalised. The marks are locked for each section by
+    // its own finalised results (BUG-387).
+    private static void SyncLock(UnitOfWork unit, long sectionId) =>
         unit.Connection.Execute(
             """
-            UPDATE exam_class SET is_locked = @locked WHERE id IN (
+            UPDATE exam_class SET is_locked = EXISTS (
+                SELECT 1 FROM final_result f JOIN enrolment n ON n.id = f.enrolment_id JOIN class_section p ON p.id = n.class_section_id
+                JOIN exam e ON e.id = exam_class.exam_id
+                WHERE f.finalised_at IS NOT NULL AND p.academic_year_id = e.academic_year_id
+                    AND p.class_level_id = exam_class.class_level_id AND ifnull(p.stream_id, 0) = ifnull(exam_class.stream_id, 0))
+            WHERE id IN (
                 SELECT k.id FROM class_section o JOIN exam e ON e.academic_year_id = o.academic_year_id
                 JOIN exam_class k ON k.exam_id = e.id AND k.class_level_id = o.class_level_id AND ifnull(k.stream_id, 0) = ifnull(o.stream_id, 0)
                 WHERE o.id = @sectionId);
             """,
-            new { locked, sectionId }, unit.Transaction);
+            new { sectionId }, unit.Transaction);
 
     // The words of a result in the history, the same for the old and the new one (BUG-430, BUG-432).
-    private static object Shown(string student, int? percentX100, string? grade, string outcome, string suggestion, int passLine) => new
+    private static object Shown(string student, int? percentX100, string? grade, string outcome, string suggestion, int passLine, string? decision) => new
     {
         student,
         percent = percentX100 is { } percent ? WorkOutResultsAction.Percent(percent) : "None",
@@ -397,6 +412,7 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
         result = outcome switch { "PASS" => "Pass", "FAIL" => "Fail", _ => "No result" },
         suggestion = suggestion switch { "PROMOTE" => "Promote", "REPEAT" => "Repeat", _ => "Principal to decide" },
         passLine = $"{passLine}%",
+        decision = Word(decision),
     };
 
     private static int PassLine(string detail)

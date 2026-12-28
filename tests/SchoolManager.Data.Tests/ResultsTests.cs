@@ -1,6 +1,7 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Exams;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Repositories;
 using Xunit;
@@ -61,11 +62,11 @@ public sealed class ResultsTests : IDisposable
         return exams.Read().Value.Exams.Single(one => one.Name == name).Id;
     }
 
-    private async Task Enter(long exam, string subject, long enrolment, MarkEntry entry)
+    private async Task Enter(long exam, string subject, long enrolment, MarkEntry entry, long section = Section)
     {
         var paper = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == exam)
-            .Sections.Single(one => one.SectionId == Section).Papers.Single(one => one.Subject == subject).ExamSubjectId;
-        Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paper, Section, enrolment, 0, entry)).IsSuccess);
+            .Sections.Single(one => one.SectionId == section).Papers.Single(one => one.Subject == subject).ExamSubjectId;
+        Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paper, section, enrolment, 0, entry)).IsSuccess);
     }
 
     private (long? Percent, string? Grade, string Outcome, string Suggestion, string Detail) Row(long enrolment)
@@ -211,7 +212,7 @@ public sealed class ResultsTests : IDisposable
 
         // Chitra has no result, so the principal decides first. Going against a suggestion needs a reason.
         Assert.Equal(
-            "Chitra: has no result. Choose Promote or Repeat.", (await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).Error!.Message);
+            "Chitra has no result. Choose Promote or Repeat.", (await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).Error!.Message);
         Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 913, "REPEAT", null)).IsSuccess);
         Assert.Equal(ResultsStore.NeedsReason, (await new DecideResultAction(_store).RunAsync(Principal, Section, 912, "REPEAT", null)).Error!.Message);
         Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 912, "REPEAT", "Long illness")).IsSuccess);
@@ -241,5 +242,65 @@ public sealed class ResultsTests : IDisposable
         Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paper, Section, 911, 1, new MarkEntry(MarkStatus.Scored, 9000))).IsSuccess);
         Assert.False((await new ReadResultsAction(_store).RunAsync(Principal, Section)).Value.Finalised);
         Assert.Equal("Marks were wrong", _pc.Read<string>("SELECT reason FROM audit_log WHERE action = 'UNLOCK' ORDER BY id LIMIT 1"));
+    }
+
+    // TEST-162 and the acceptance criterion: results are finalised one section at a time (BUG-387, 389, 391, 395, 397).
+    [Fact]
+    public async Task Finalising_one_section_locks_only_that_section_and_a_finalised_class_keeps_its_saved_result()
+    {
+        _pc.Execute($"""
+            INSERT INTO class_section (id, academic_year_id, class_level_id, name, created_at, created_by) VALUES (53, 1, (SELECT min(id) FROM class_level), 'S', {By});
+            INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+            VALUES (914, 'R914', 'Dina', 'dina', '2015-01-01', 'FEMALE', '2026-04-01', 'ACTIVE', {By});
+            INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, roll_no, joined_on, created_at, created_by)
+            VALUES (914, 914, 1, 53, 1, '2026-04-01', {By});
+            """);
+        await EnterAll();
+        await Enter(_half, "Maths", 914, new(MarkStatus.Scored, 3000), 53);
+        await Enter(_final, "Maths", 914, new(MarkStatus.Scored, 3000), 53);
+        var students = new StudentRepository(_pc.Database, _clock);
+        var paper = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == _final)
+            .Sections.Single(one => one.SectionId == Section).Papers.Single(one => one.Subject == "Maths").ExamSubjectId;
+        var paperS = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == _final)
+            .Sections.Single(one => one.SectionId == 53).Papers.Single(one => one.Subject == "Maths").ExamSubjectId;
+
+        // Dina fails, so the suggestion is Repeat, and the principal agrees. A wrong mark is then put right and she passes: the
+        // decision is asked for again, and a changed reason is saved (BUG-389, BUG-391).
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, 53, 914, "REPEAT", null)).IsSuccess);
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, 53, 914, "PROMOTE", "Worked hard")).IsSuccess);
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, 53, 914, "PROMOTE", "Parents asked for it")).IsSuccess);
+        Assert.Equal("Parents asked for it", _pc.Read<string>("SELECT decision_reason FROM final_result WHERE enrolment_id = 914;"));
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, 53, 914, "REPEAT", null)).IsSuccess);
+        Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paperS, 53, 914, 1, new MarkEntry(MarkStatus.Scored, 9000))).IsSuccess);
+        var again = (await new ReadResultsAction(_store).RunAsync(Principal, 53)).Value;
+        Assert.Contains("Dina has a new suggestion: Promote. Decide again.", again.NotReady);
+        Assert.Null(again.Lines.Single().Decision);
+        Assert.StartsWith("Dina has a new suggestion", (await new FinaliseResultsAction(_store).RunAsync(Principal, 53)).Error!.Message, StringComparison.Ordinal);
+        Assert.True((await new WorkOutResultsAction(_store).RunAsync(Principal, 53)).IsSuccess);
+        Assert.Null(_pc.Read<string?>("SELECT decision FROM final_result WHERE enrolment_id = 914;"));
+        Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, 53)).IsSuccess);
+
+        // Section S is finalised, section R is not: marks of R can still be entered, and it can be worked out (BUG-387).
+        Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paper, Section, 911, 1, new MarkEntry(MarkStatus.Scored, 7100))).IsSuccess);
+        Assert.Equal(1, _pc.Read<long>("SELECT min(is_locked) FROM exam_class;"));
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 913, "REPEAT", null)).IsSuccess);
+        Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).IsSuccess);
+
+        // Unlocking S does not open R, and the marks of R stay locked (BUG-387).
+        Assert.True((await new UnlockResultsAction(_store).RunAsync(Principal, 53, "Check")).IsSuccess);
+        Assert.Equal(MarksStore.Finalised, (await new SaveMarkAction(_marks).RunAsync(Principal, paper, Section, 911, 2, new MarkEntry(MarkStatus.Scored, 5000))).Error!.Message);
+        Assert.Equal(1, _pc.Read<long>("SELECT min(is_locked) FROM exam_class;"));
+
+        // A finalised class shows what was saved even if the pass line changes afterwards (BUG-395).
+        _pc.Execute("UPDATE app_setting SET value = '75' WHERE key = 'exam.pass_percent';");
+        var shown = (await new ReadResultsAction(_store).RunAsync(Principal, Section)).Value;
+        Assert.True(shown.Finalised);
+        Assert.Equal(ResultOutcome.Pass, shown.Lines.Single(line => line.EnrolmentId == 911).Result.Outcome);
+
+        // A student with a finalised result cannot be moved to another section (BUG-397).
+        var asha = students.Profile(911, new ProfileScope(null, false, false, false, false)).Value;
+        Assert.Equal(
+            ChangeSectionAction.ResultsFinalised,
+            (await new ChangeSectionAction(students).RunAsync(Admin, new SectionChange(911, asha.RowVersion, 53))).Error!.Message);
     }
 }

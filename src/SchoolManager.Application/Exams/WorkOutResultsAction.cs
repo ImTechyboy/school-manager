@@ -41,7 +41,9 @@ public interface IResultsStore
 public sealed record ResultClass(long SectionId, string Name);
 
 /// <param name="Decision">PROMOTE or REPEAT, or null.</param>
-public sealed record SavedDecision(string? Decision, string? Reason, long UnpaidPaise);
+/// <param name="SavedSuggestion">The suggestion saved with the result: a decision made against an older one is asked for again.</param>
+/// <param name="Saved">What was saved with the result, or null if it was never worked out. A finalised class shows this.</param>
+public sealed record SavedDecision(string? Decision, string? Reason, long UnpaidPaise, string? SavedSuggestion = null, ResultOutput? Saved = null);
 
 /// <param name="SharesProblem">"Class 8 shares total 90%. They must total 100% before results are finalised.", or null if they total 100.</param>
 public sealed record SavedResults(string Section, bool Finalised, string? SharesProblem, IReadOnlyDictionary<long, SavedDecision> Students);

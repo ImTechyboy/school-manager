@@ -14,6 +14,10 @@ public sealed record ResultsSheet(
 
 internal static class ResultsAccess
 {
+    public static string Code(ResultSuggestion suggestion) => suggestion switch { ResultSuggestion.Promote => "PROMOTE", ResultSuggestion.Repeat => "REPEAT", _ => "PRINCIPAL_TO_DECIDE" };
+
+    public static string Word(ResultSuggestion suggestion) => suggestion switch { ResultSuggestion.Promote => "Promote", ResultSuggestion.Repeat => "Repeat", _ => "Principal decides" };
+
     public static Permission View => new(Area.FinalResults, Verb.View);
 
     public static Permission Approve => new(Area.FinalResults, Verb.Approve);
@@ -66,10 +70,23 @@ public sealed class ReadResultsAction(IResultsStore store) : IAction
             var lines = read.Value.Students.Zip(worked, (student, item) =>
             {
                 saved.Value.Students.TryGetValue(student.EnrolmentId, out var own);
-                notReady.AddRange(own?.Decision is null && item.Output.Outcome == ResultOutcome.NoResult && item.Output.Missing.Count == 0
-                    ? [$"{item.Name}: has no result. Choose Promote or Repeat."] : []);
 
-                return new StudentResult(student.EnrolmentId, student.RollNo, student.Name, item.Output, own?.Decision, own?.Reason, own?.UnpaidPaise ?? 0);
+                // A finalised class shows what was saved, not a new working out (BUG-395).
+                var output = saved.Value.Finalised && own?.Saved is { } kept ? kept : item.Output;
+                var decision = own?.Decision;
+
+                // A decision made against an older suggestion is asked for again (BUG-389).
+                if (!saved.Value.Finalised && decision is not null && own!.SavedSuggestion != ResultsAccess.Code(item.Output.Suggestion))
+                {
+                    notReady.Add($"{item.Name} has a new suggestion: {ResultsAccess.Word(item.Output.Suggestion)}. Decide again.");
+                    decision = null;
+                }
+                else if (!saved.Value.Finalised && decision is null && item.Output.Outcome == ResultOutcome.NoResult && item.Output.Missing.Count == 0)
+                {
+                    notReady.Add($"{item.Name} has no result. Choose Promote or Repeat.");
+                }
+
+                return new StudentResult(student.EnrolmentId, student.RollNo, student.Name, output, decision, decision is null ? null : own?.Reason, own?.UnpaidPaise ?? 0);
             }).ToList();
 
             return Result.Success(new ResultsSheet(read.Value.Section, saved.Value.Finalised, saved.Value.SharesProblem, lines, notReady));

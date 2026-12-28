@@ -168,13 +168,33 @@ internal static class ResultsCheck
         }
 
         Named<TextBox>(page, "Reason1").Text = "Long illness";
+
+        // Another line changed and not saved: saving the first one keeps it, and the class cannot be finalised meanwhile (BUG-393).
+        var other = Named<ComboBox>(page, "Decision2");
+        other.SelectedItem = "Repeat";
+        Settle(window);
         save.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         SettingsCheck.Until(() => store.Decisions.ContainsKey(1) && page.Status.StartsWith("Saved ", StringComparison.Ordinal));
         Settle(window);
 
-        if (store.Decisions[1] != ("REPEAT", "Long illness") || page.HasUnsavedWork || page.Problem.Length > 0)
+        if (store.Decisions[1] != ("REPEAT", "Long illness") || page.Problem.Length > 0)
         {
             yield return "Decisions: the decision was not saved with its reason";
+        }
+
+        var kept = Named<ComboBox>(page, "Decision2");
+
+        if (!ReferenceEquals(kept.SelectedItem, "Repeat") || !page.HasUnsavedWork || page.MainButton is not { IsEnabled: false })
+        {
+            yield return "Decisions: saving one decision dropped another unsaved one, or Finalise stayed on";
+        }
+
+        kept.SelectedItem = ResultsPage.NotDecided;
+        Settle(window);
+
+        if (page.HasUnsavedWork)
+        {
+            yield return "Decisions: taking a choice back left the line unsaved";
         }
 
         window.Close();
@@ -245,8 +265,8 @@ internal static class ResultsCheck
             "Class 8 A", Finalised, null,
             new Dictionary<long, SavedDecision>
             {
-                [1] = new(Decisions.TryGetValue(1, out var one) ? one.Decision : null, one.Reason, 0),
-                [2] = new(null, null, 230000),
+                [1] = new(Decisions.TryGetValue(1, out var one) ? one.Decision : null, one.Reason, 0, "PROMOTE"),
+                [2] = new(Decisions.TryGetValue(2, out var two) ? two.Decision : null, two.Reason, 230000, "PROMOTE"),
             }));
 
         public Result<int> SaveResults(long sectionId, IReadOnlyList<WorkedResult> results, CurrentUser user) => Result.Success(0);
