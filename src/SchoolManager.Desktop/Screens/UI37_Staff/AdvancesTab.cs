@@ -176,9 +176,11 @@ public sealed class AdvancesTab : UserControl
             return;
         }
 
-        _mayChange = read.Value.MayChange;
+        // The principal and the accountant give an advance, only the principal cancels it (DEC-136).
+        _mayChange = read.Value.MayGive;
         _form.Visibility = _mayChange ? Visibility.Visible : Visibility.Collapsed;
         _give.Visibility = read.Value.HasLeft ? Visibility.Collapsed : Visibility.Visible;
+        _cancel.Visibility = _reasonField.Visibility = read.Value.MayCancel ? Visibility.Visible : Visibility.Collapsed;
         Show(read.Value);
     }
 

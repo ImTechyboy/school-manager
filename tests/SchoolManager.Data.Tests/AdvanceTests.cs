@@ -62,26 +62,44 @@ public sealed class AdvanceTests : IDisposable
         Assert.Equal(500_000, advance.LeftPaise);
         Assert.Equal("School fees", advance.Note);
         Assert.Equal(500_000, read.OwedPaise);
-        Assert.True(read.MayChange);
+        Assert.True(read.MayGive);
         Assert.Equal(1, _school.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'staff_advance' AND action = 'ADD';"));
         Assert.Equal(Who("principal").Id, _school.Read<long>("SELECT approved_by FROM staff_advance;"));
     }
 
+    // DEC-136
     [Fact]
-    public async Task Only_the_principal_gives_or_cancels_and_the_accountant_views()
+    public async Task The_principal_and_the_accountant_give_and_only_the_principal_cancels()
     {
         var staff = await Staff();
         var id = (await Give("principal", staff, 1000, 500)).Value;
+        var byAccountant = await Give("accountant", staff, 2000, 500);
+        Assert.True(byAccountant.IsSuccess, byAccountant.Error?.Message);
+        Assert.Equal(Who("accountant").Id, _school.Read<long>($"SELECT created_by FROM staff_advance WHERE id = {byAccountant.Value};"));
+        Assert.Equal(1, _school.Read<long>("SELECT count(*) FROM audit_log WHERE entity = 'staff_advance' AND action = 'ADD' AND user_id = " + Who("accountant").Id + ";"));
+
+        foreach (var who in new[] { "admin", "reception" })
+        {
+            Assert.False((await Give(who, staff, 1000, 500)).IsSuccess, who);
+            Assert.False((await new ReadStaffAdvancesAction(_school.Data).RunAsync(Who(who), staff)).IsSuccess, who);
+        }
+
+        var cancel = new CancelStaffAdvanceAction(_school.Data, _school.Clock);
 
         foreach (var who in new[] { "accountant", "admin", "reception" })
         {
-            Assert.False((await Give(who, staff, 1000, 500)).IsSuccess, who);
-            Assert.False((await new CancelStaffAdvanceAction(_school.Data, _school.Clock).RunAsync(Who(who), id, "Mistake")).IsSuccess, who);
+            Assert.False((await cancel.RunAsync(Who(who), id, "Mistake")).IsSuccess, who);
+            Assert.False((await cancel.RunAsync(Who(who), byAccountant.Value, "Mistake")).IsSuccess, who);
         }
 
-        Assert.False((await new ReadStaffAdvancesAction(_school.Data).RunAsync(Who("accountant"), staff)).Value.MayChange);
-        Assert.False((await new ReadStaffAdvancesAction(_school.Data).RunAsync(Who("admin"), staff)).IsSuccess);
-        Assert.Single(Advances(staff));
+        var accountantPage = (await new ReadStaffAdvancesAction(_school.Data).RunAsync(Who("accountant"), staff)).Value;
+        Assert.True(accountantPage.MayGive);
+        Assert.False(accountantPage.MayCancel);
+        var principalPage = (await new ReadStaffAdvancesAction(_school.Data).RunAsync(Who("principal"), staff)).Value;
+        Assert.True(principalPage.MayGive);
+        Assert.True(principalPage.MayCancel);
+        Assert.Equal(2, Advances(staff).Count);
+        Assert.True((await cancel.RunAsync(Who("principal"), byAccountant.Value, "Given twice")).IsSuccess);
     }
 
     [Fact]

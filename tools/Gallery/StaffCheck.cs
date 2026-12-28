@@ -404,7 +404,7 @@ internal static class StaffCheck
         adminWindow.Close();
     }
 
-    // TASK-074: the Advances tab (UI-37). The principal gives and cancels, the accountant views, the admin does not see it.
+    // TASK-074: the Advances tab (UI-37). The principal gives and cancels, the accountant gives, the admin does not see it (DEC-136).
     private static IEnumerable<string> AdvanceFlow(ThemeService themes)
     {
         var office = new Office();
@@ -471,9 +471,9 @@ internal static class StaffCheck
         viewPage.Tabs.SelectedItem = "Advances";
         Settle(viewWindow);
 
-        if (!viewPage.AdvancesTab.IsVisible || viewPage.AdvancesTab.FormShown)
+        if (!viewPage.AdvancesTab.IsVisible || !viewPage.AdvancesTab.FormShown || !viewPage.AdvancesTab.GiveButton.IsVisible || viewPage.AdvancesTab.CancelButton.IsVisible)
         {
-            yield return "The accountant does not see the Advances tab read-only";
+            yield return "The accountant does not see the Advances tab with Give advance and without Cancel advance";
         }
 
         viewWindow.Close();

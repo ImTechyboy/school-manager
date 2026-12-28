@@ -8,8 +8,8 @@ using SchoolManager.Domain.Students;
 namespace SchoolManager.Application.Payroll;
 
 /// <summary>
-/// The rules of staff advances (REQ-61, RULE-39). An advance is money given early and taken back from salary: no interest. Only the
-/// principal gives or cancels one, and the accountant views. What is left is always the amount minus the recoveries on final payslips.
+/// The rules of staff advances (REQ-61, RULE-39, DEC-136). An advance is money given early and taken back from salary: no interest. The
+/// principal and the accountant view and give advances; only the principal cancels one, because the cash may already be out. What is left is always the amount minus the recoveries on final payslips.
 /// </summary>
 public static class AdvanceRules
 {
@@ -35,7 +35,22 @@ public static class AdvanceRules
 
     public static IReadOnlyList<PaymentMode> Modes { get; } = [PaymentMode.Cash, PaymentMode.Upi, PaymentMode.Cheque, PaymentMode.Bank];
 
-    public static bool MayChange(CurrentUser user) => SalaryRules.MayChange(user);
+    /// <summary>The principal and the accountant give advances (DEC-136).</summary>
+    public static bool MayGive(CurrentUser user) =>
+        RolePermissions.For(user.Role, new Permission(Area.Salaries, Verb.Create)) == Grant.Yes;
+
+    /// <summary>Only the principal cancels an advance.</summary>
+    public static bool MayCancel(CurrentUser user) => SalaryRules.MayChange(user);
+
+    internal static Result<T> Giving<T>(CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var check = RolePermissions.Check(user, new Permission(Area.Salaries, Verb.Create));
+
+        return check.IsSuccess && check.Value == Grant.Yes
+            ? Result.Success<T>(default!)
+            : Result.Failure<T>(check.Error ?? new AppError(AppErrorKind.Permission, "You are not allowed to do this."));
+    }
 
     /// <summary>What a staff member still owes on all advances.</summary>
     public static long Owed(IEnumerable<StaffAdvance> advances)
@@ -49,7 +64,7 @@ public static class AdvanceRules
 }
 
 /// <summary>An advance as the tab shows it, with the staff member's state.</summary>
-public sealed record AdvancesPage(IReadOnlyList<StaffAdvance> Advances, long OwedPaise, bool MayChange, bool HasLeft);
+public sealed record AdvancesPage(IReadOnlyList<StaffAdvance> Advances, long OwedPaise, bool MayGive, bool MayCancel, bool HasLeft);
 
 public sealed class ReadStaffAdvancesAction(IUnitOfWorkFactory data) : IAction
 {
@@ -72,7 +87,7 @@ public sealed class ReadStaffAdvancesAction(IUnitOfWorkFactory data) : IAction
 
                 var advances = unit.Salaries.AdvancesOf(staffId);
 
-                return Result.Success(new AdvancesPage(advances, AdvanceRules.Owed(advances), AdvanceRules.MayChange(user), staff.HasLeft));
+                return Result.Success(new AdvancesPage(advances, AdvanceRules.Owed(advances), AdvanceRules.MayGive(user), AdvanceRules.MayCancel(user), staff.HasLeft));
             }));
     }
 }
@@ -87,7 +102,7 @@ public sealed class AddStaffAdvanceAction(IUnitOfWorkFactory data, IClock clock)
 
     public async Task<Result<long>> RunAsync(CurrentUser user, long staffId, DateOnly? date, long amountPaise, long monthlyRecoveryPaise, PaymentMode mode, string? note)
     {
-        var allowed = SalaryRules.Changing<long>(user, Permission);
+        var allowed = AdvanceRules.Giving<long>(user);
 
         if (!allowed.IsSuccess)
         {
