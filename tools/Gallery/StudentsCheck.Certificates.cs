@@ -327,6 +327,23 @@ internal static partial class StudentsCheck
         {
             yield return "Save does not keep the chosen look";
         }
+
+        // A message about the last save goes when another choice is made (BUG-482), and the choice shows the theme's text (BUG-476).
+        Named<RadioButton>(page, "LookStandard").IsChecked = true;
+        Settle(window);
+
+        if (Says(page, "The look was saved"))
+        {
+            yield return "The message about the last save stays after another design is chosen";
+        }
+
+        if (Named<RadioButton>(page, "LookStandard").Style is null)
+        {
+            yield return "The choice of design has no style of the app, so it can be unreadable in the dark theme";
+        }
+
+        Named<RadioButton>(page, "LookClassic").IsChecked = true;
+        Settle(window);
     }
 
     private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));

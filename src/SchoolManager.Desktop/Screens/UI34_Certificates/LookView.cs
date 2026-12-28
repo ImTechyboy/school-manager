@@ -39,6 +39,8 @@ public sealed class LookView : UserControl
     private CertificateDesign _chosen = CertificateDesign.Standard;
     private bool _busy;
     private bool _loaded;
+    private int _drawings;
+    private readonly Button _again;
 
     public LookView(StudentParts parts, CurrentUser user)
     {
@@ -47,19 +49,27 @@ public sealed class LookView : UserControl
         _parts = parts;
         _user = user;
         Focusable = false;
+        _again = FormParts.Button("Try again", "SecondButton", () => _ = LoadAsync());
+        _again.Name = "RetryLook";
+        _again.Visibility = Visibility.Collapsed;
+        _again.Margin = new Thickness(0, 0, 0, 8);
         _kind.Name = "LookKind";
         _kind.Width = 240;
         _save = FormParts.Button("Save", "MainButton", () => _ = SaveAsync());
         _save.Name = "SaveLook";
         _test = FormParts.Button("Print test page", "SecondButton", () => _ = TestAsync());
         _test.Name = "PrintTestPage";
-        _kind.SelectionChanged += (_, _) => _ = DrawAsync();
+        _kind.SelectionChanged += (_, _) =>
+        {
+            _message.Text = string.Empty;
+            _ = DrawAsync();
+        };
 
         var choices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
 
         foreach (var (design, name, words) in Designs)
         {
-            var radio = new RadioButton { GroupName = "CertificateLook", Content = name, Name = $"Look{name}", Margin = new Thickness(0, 6, 0, 2) };
+            var radio = new RadioButton { GroupName = "CertificateLook", Content = name, Name = $"Look{name}", Margin = new Thickness(0, 6, 0, 2) }.With("Dot");
             var picture = new Image { Width = 110, Stretch = System.Windows.Media.Stretch.Uniform };
             var card = new StackPanel { Width = 140, Margin = new Thickness(0, 0, 12, 0) };
             card.Children.Add(picture);
@@ -68,6 +78,7 @@ public sealed class LookView : UserControl
             radio.Checked += (_, _) =>
             {
                 _chosen = design;
+                _message.Text = string.Empty;
                 _ = DrawAsync();
                 Changed?.Invoke(this, EventArgs.Empty);
             };
@@ -96,6 +107,7 @@ public sealed class LookView : UserControl
 
         var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(_message);
+        page.Children.Add(_again);
         var both = new StackPanel { Orientation = Orientation.Horizontal };
         both.Children.Add(left);
         both.Children.Add(right);
@@ -117,6 +129,7 @@ public sealed class LookView : UserControl
     {
         if (_loaded)
         {
+            _message.Text = string.Empty;
             _choices[_saved.Design].IsChecked = true;
         }
     }
@@ -133,6 +146,7 @@ public sealed class LookView : UserControl
         if (!look.IsSuccess)
         {
             ShowProblem(look.Error!.Message);
+            _again.Visibility = Visibility.Visible;
             return;
         }
 
@@ -141,8 +155,13 @@ public sealed class LookView : UserControl
         if (!school.IsSuccess || school.Value is null)
         {
             ShowProblem(school.IsSuccess ? "Finish the school's setup first." : school.Error!.Message);
+            _again.Visibility = Visibility.Visible;
             return;
         }
+
+        // A good load: the old problem is gone (BUG-482).
+        _message.Text = string.Empty;
+        _again.Visibility = Visibility.Collapsed;
 
         var logo = school.Value.LogoId is { } id && await Task.Run(() => _parts.CertificateLook!.Logo(id)) is { IsSuccess: true } read ? read.Value : null;
         _school = new SchoolSnapshotHolder(school.Value, logo);
@@ -166,7 +185,15 @@ public sealed class LookView : UserControl
             return;
         }
 
-        _preview.Source = await PictureAsync(_chosen, CertificateWords.KindOf((string)_kind.SelectedItem), 70);
+        // Two drawings can run at once. Only the newest one is shown (BUG-480).
+        var mine = ++_drawings;
+        var design = _chosen;
+        var picture = await PictureAsync(design, CertificateWords.KindOf((string)_kind.SelectedItem), 70);
+
+        if (mine == _drawings)
+        {
+            _preview.Source = picture;
+        }
     }
 
     private async Task<BitmapImage> PictureAsync(CertificateDesign design, CertificateKind kind, int dots)
@@ -197,11 +224,13 @@ public sealed class LookView : UserControl
 
         try
         {
-            var saved = await new SaveCertificateLookAction(_parts.CertificateLook!).RunAsync(_user, _saved with { Design = _chosen });
+            // The choice can change while it saves: what is saved is what was chosen when Save was pressed (BUG-478).
+            var choice = _chosen;
+            var saved = await new SaveCertificateLookAction(_parts.CertificateLook!).RunAsync(_user, _saved with { Design = choice });
 
             if (saved.IsSuccess)
             {
-                _saved = _saved with { Design = _chosen };
+                _saved = _saved with { Design = choice };
                 _message.Kind = MessageKind.Success;
                 _message.Text = "The look was saved. It counts for the certificates issued from now on.";
                 Changed?.Invoke(this, EventArgs.Empty);
