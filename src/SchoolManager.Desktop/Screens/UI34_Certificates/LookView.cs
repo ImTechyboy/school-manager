@@ -40,6 +40,7 @@ public sealed class LookView : UserControl
     private bool _busy;
     private bool _loaded;
     private int _drawings;
+    private bool _loading;
     private readonly Button _again;
 
     public LookView(StudentParts parts, CurrentUser user)
@@ -49,10 +50,11 @@ public sealed class LookView : UserControl
         _parts = parts;
         _user = user;
         Focusable = false;
-        _again = FormParts.Button("Try again", "SecondButton", () => _ = LoadAsync());
+        _again = FormParts.Button("Try again", "SecondButton", () => _ = LoadAsync(retry: true));
         _again.Name = "RetryLook";
         _again.Visibility = Visibility.Collapsed;
         _again.Margin = new Thickness(0, 0, 0, 8);
+        _again.HorizontalAlignment = HorizontalAlignment.Left;
         _kind.Name = "LookKind";
         _kind.Width = 240;
         _save = FormParts.Button("Save", "MainButton", () => _ = SaveAsync());
@@ -134,12 +136,28 @@ public sealed class LookView : UserControl
         }
     }
 
-    private async Task LoadAsync()
+    private async Task LoadAsync(bool retry = false)
     {
-        if (_loaded)
+        // Once at a time: Try again pressed twice reads only once.
+        if (_loaded || _loading)
         {
             return;
         }
+
+        _loading = true;
+
+        try
+        {
+            await ReadAsync(retry);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task ReadAsync(bool retry)
+    {
 
         var look = await new ReadCertificateLookAction(_parts.CertificateLook!).RunAsync(_user);
 
@@ -176,6 +194,12 @@ public sealed class LookView : UserControl
         }
 
         await DrawAsync();
+
+        // Try again was pressed: the button is gone, so the keyboard goes to the chosen design (BUG-488, DEC-48).
+        if (retry)
+        {
+            FocusStart();
+        }
     }
 
     private async Task DrawAsync()

@@ -293,8 +293,20 @@ internal static partial class StudentsCheck
     // UI-34 Look tab (DEC-121): choose a design, see it, save it, and print a test page in it.
     private static IEnumerable<string> LookFlow(CertificatesPage page, ShellWindow window, Certificates paper)
     {
+        // The look cannot be read at first: Try again reads it, and the keyboard goes to the chosen design (BUG-486, BUG-488).
+        paper.LookFails = true;
         Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Look";
+        Until(() => Says(page, "The data is busy") && GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "RetryLook" && one.IsVisible));
+        paper.LookFails = false;
+        ShellCheck.Click(Named<Button>(page, "RetryLook"));
         Until(() => GalleryCheck.Elements(page).OfType<RadioButton>().Any(one => one.Name == "LookClassic"));
+        Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, Named<RadioButton>(page, "LookStandard")));
+
+        if (Says(page, "The data is busy"))
+        {
+            yield return "The old problem stays after Try again read the look";
+        }
+
         Until(() => GalleryCheck.Elements(page).OfType<Image>().Any(one => one.Source is not null && one.ActualWidth >= 400));
         Settle(window);
 
@@ -355,7 +367,10 @@ internal static partial class StudentsCheck
     {
         public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
 
-        Result<CertificateLook> ICertificateLookStore.Read() => Result.Success(SavedLook);
+        public bool LookFails { get; set; }
+
+        Result<CertificateLook> ICertificateLookStore.Read() =>
+            LookFails ? Result.Failure<CertificateLook>(new AppError(AppErrorKind.Rule, "The data is busy. Please try again.")) : Result.Success(SavedLook);
 
         public Result Save(CertificateLook look, CurrentUser user)
         {
