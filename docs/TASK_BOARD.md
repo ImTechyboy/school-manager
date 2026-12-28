@@ -13,7 +13,7 @@
 | Stage 2: Attendance, exams and certificates | TASK-052 to TASK-070 | 19 | 38 | TASK-070 is passed |
 | Stage 3: Transport, salaries and direct T-52 link | TASK-071 to TASK-079, and TASK-080 to TASK-089 | 19 | 19 | TASK-079 is passed (TASK-080, TASK-081, TASK-082, TASK-083, TASK-085, TASK-086, TASK-087, TASK-088 and TASK-089 do not hold up the gate; TASK-084 does) |
 
-A stage does not start until the gate of the stage before it is passed. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed. **Also (DEC-124):** the T-52 tickets TASK-077 and TASK-086 may start now in parallel; TASK-078 starts after TASK-077 and TASK-059; TASK-082, TASK-084 and TASK-085 start after TASK-078 (TASK-085 also needs TASK-086).
+A stage does not start until the gate of the stage before it is passed. **Also (DEC-134, 28 December 2026):** by the Product Owner's order TASK-071 to TASK-076 may be built now that all Stage 2 code is merged; the gates TASK-070 and TASK-079 are not passed by this. A *gate* is a final check that must succeed. **One exception (DEC-110):** by the Product Owner's order of 26 December 2026, Stage 2 starts while the Stage 1 gate (TASK-051) and the installer ticket (TASK-050) stay open. The Stage 2 gate (TASK-070) still needs TASK-051 to be passed. **Also (DEC-124):** the T-52 tickets TASK-077 and TASK-086 may start now in parallel; TASK-078 starts after TASK-077 and TASK-059; TASK-082, TASK-084 and TASK-085 start after TASK-078 (TASK-085 also needs TASK-086).
 
 ## 2. Rules for every ticket
 
@@ -2416,7 +2416,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 ### TASK-071 — Bus routes, stops and vehicles
 
 - **Phase / Milestone & Priority:** Stage 3, P1
-- **Depends On:** TASK-070
+- **Depends On:** TASK-070 (may start now, DEC-134)
 - **Objective:** Record the school's transport.
 - **Spec References:** UI-36, REQ-59, RULE-38, TBL-62, TBL-63, TBL-64
 
@@ -2469,7 +2469,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 ### TASK-073 — Salary parts and staff salaries
 
 - **Phase / Milestone & Priority:** Stage 3, P0
-- **Depends On:** TASK-070
+- **Depends On:** TASK-070 (may start now, DEC-134)
 - **Objective:** Set how each person's salary is made up.
 - **Spec References:** UI-38, UI-37, REQ-60, REQ-62, DEC-05, DEC-30, TBL-67, TBL-68, TBL-69
 
