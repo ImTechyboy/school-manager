@@ -1091,8 +1091,19 @@ public partial class App : System.Windows.Application
                 store, new FeeReportsAction(store, receipts, students, receipts), new DiscountReportAction(store),
                 new StudentReportsAction(store, students),
                 new MoneyReportsAction(store, new DailyBookRepository(database, clock)),
-                new AttendanceReportsAction(store, new AttendanceStore(database, clock))),
+                new AttendanceReportsAction(store, new AttendanceStore(database, clock)),
+                ExamReports(database, clock, store)),
             new ReportOutput(new ReportFiles(new PrinterService(), InPractice), new PcSettingsFile(PcFile)));
+    }
+
+    // The class result sheet and the subject averages are made from the report cards of a section, so they use the same code.
+    private static ExamReportsAction ExamReports(DbConnectionFactory database, IClock clock, IReportStore store)
+    {
+        var cardStore = new ReportCardStore(database, clock);
+
+        return new(
+            store, new ReadReportCardsAction(cardStore, new ResultsStore(database, clock), new AttendanceStore(database, clock)),
+            new ReadReportCardClassesAction(cardStore), new ResultsStore(database, clock));
     }
 
     private UnpaidView UnpaidScreen(DbConnectionFactory database, CurrentUser user, IClock clock) =>
