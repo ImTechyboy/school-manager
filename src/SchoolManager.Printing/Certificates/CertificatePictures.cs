@@ -11,8 +11,14 @@ public sealed class CertificatePictures : ICertificatePictures
     {
         ArgumentNullException.ThrowIfNull(certificate);
 
-        return new CertificateA4(certificate.Saved, certificate.Logo, certificate.Duplicate)
+        return new CertificateA4(certificate.Saved, certificate.Logo, certificate.Duplicate, letterhead: certificate.Letterhead)
             .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dotsPerInch })
             .First();
     }
+}
+
+/// <summary>Tells whether a certificate fits on one page in the space a letterhead leaves (DEC-121).</summary>
+public sealed class CertificateFit : ICertificateFit
+{
+    public bool Fits(CertificateSnapshot saved) => CertificateA4.Fits(saved);
 }

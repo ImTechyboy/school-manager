@@ -579,7 +579,7 @@ public sealed class HistoryTests : FeeTests
             SavedCertificate certificate = null!;
             await watch.Step(nameof(IssueCertificateAction), Office, async () =>
             {
-                var issued = await new IssueCertificateAction(_students, _clock).RunAsync(
+                var issued = await new IssueCertificateAction(_students, _clock, null).RunAsync(
                     Office, new IssueCertificate(asha, version(), CertificateKind.Character, null, null, "Good"));
                 certificate = issued.IsSuccess ? issued.Value : certificate;
                 return issued;

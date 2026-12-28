@@ -1,4 +1,5 @@
 using QuestPDF.Fluent;
+using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
@@ -174,6 +175,120 @@ public sealed class CertificateA4Tests
         // The look is saved with the certificate, and an older one without it reads as the standard design.
         Assert.Equal(CertificateDesign.Modern, CertificateSnapshot.Read((standard with { Design = CertificateDesign.Modern }).Write()).Design);
         Assert.Equal(CertificateDesign.Standard, CertificateSnapshot.Read(standard.Write().Replace(",\"Design\":\"Standard\"", string.Empty, StringComparison.Ordinal)).Design);
+    }
+
+    // A made-up A4 portrait page of the school's own, with a band of colour where its name would be.
+    private static byte[] SampleLetterhead()
+    {
+        PrintFonts.Register();
+
+        return SampleDocument();
+    }
+
+    private static byte[] SampleDocument() => Document.Create(document => document.Page(page =>
+    {
+        page.Size(PageSizes.A4);
+        page.Margin(0);
+        page.Content().Column(column =>
+        {
+            column.Item().Height(30, Unit.Millimetre).Background(Colors.Blue.Medium);
+            column.Item().ExtendVertical();
+        });
+    })).GenerateImages(new() { ImageFormat = ImageFormat.Png, RasterDpi = 60 }).First();
+
+    private static CertificateSnapshot OnLetterhead(CertificateSnapshot saved, int top, int bottom) =>
+        saved with { Design = CertificateDesign.Letterhead, Letterhead = new LetterheadInfo(5, "sha", top, bottom) };
+
+    // TEST-168 and TEST-169 (TASK-081, DEC-121): a letterhead prints the same details between the header and footer spaces.
+    [Theory]
+    [InlineData(CertificateKind.Transfer)]
+    [InlineData(CertificateKind.Bonafide)]
+    [InlineData(CertificateKind.Character)]
+    public void A_letterhead_keeps_the_details_between_its_spaces_and_the_same_words(CertificateKind kind)
+    {
+        var picture = SampleLetterhead();
+        var standard = Saved(kind, "TC/0007");
+        var saved = OnLetterhead(standard, 40, 25);
+        var pdf = new CertificateA4(saved, Logo, false, false, picture).GeneratePdf();
+        var text = PdfText.Read(pdf);
+        var plain = PdfText.Read(new CertificateA4(standard).GeneratePdf());
+
+        Assert.Single(PdfText.Pages(pdf));
+
+        // The letterhead has the school's name already, so the page does not print it again. The rest is the same.
+        Assert.DoesNotContain("Vidya Public School", text, StringComparison.Ordinal);
+        Assert.Contains("Krishna Kshetrapal", text, StringComparison.Ordinal);
+        Assert.Equal(plain.Contains("Seal", StringComparison.Ordinal), text.Contains("Seal", StringComparison.Ordinal));
+        Assert.True(CertificateA4.Fits(saved));
+        Assert.Equal(12, CertificateA4.SizeFor(saved));
+
+        // The picture is printed on the page: it differs from the same page without it.
+        Assert.NotEqual(
+            new CertificatePictures().Picture(new CertificatePrint(saved, null, false, picture), 40),
+            new CertificatePictures().Picture(new CertificatePrint(saved, null, false, null), 40));
+
+        // Both spaces 0 mm: the whole page is used. Both 100 mm: not even the longest details fit, so issuing is refused.
+        Assert.True(CertificateA4.Fits(OnLetterhead(standard, 0, 0)));
+        // The short certificates may still fit in the 97 mm left. The Transfer Certificate, with its table, does not.
+        Assert.Equal(kind != CertificateKind.Transfer, CertificateA4.Fits(OnLetterhead(standard, 100, 100)));
+        Assert.True(CertificateA4.Fits(standard));
+    }
+
+    // BUG-435: nothing of the certificate is printed in the header space or the footer space (DEC-121), for any pair of spaces.
+    [Theory]
+    [InlineData(40, 25)]
+    [InlineData(0, 0)]
+    [InlineData(80, 10)]
+    [InlineData(10, 90)]
+    public void Nothing_is_printed_in_the_header_space_or_the_footer_space(int top, int bottom)
+    {
+        var saved = OnLetterhead(Saved(CertificateKind.Character, "CHR/0001"), top, bottom);
+        const int Dpi = 100;
+        var page = Png.Read(new CertificateA4(saved, null, false, false, null).GenerateImages(new() { ImageFormat = ImageFormat.Png, RasterDpi = Dpi }).Single());
+
+        // Millimetres to dots, with 1 mm to spare for the edge of a letter.
+        var headerRows = (int)((top - 1) * Dpi / 25.4);
+        var footerRows = (int)((bottom - 1) * Dpi / 25.4);
+
+        bool Inked(int row) => Enumerable.Range(0, page.Width).Any(x => page.Shade(x, row) < 200);
+
+        Assert.DoesNotContain(Enumerable.Range(0, Math.Max(0, headerRows)), Inked);
+        Assert.DoesNotContain(Enumerable.Range(page.Height - Math.Max(0, footerRows), Math.Max(0, footerRows)), Inked);
+
+        // And the page is not empty: the details are there between the spaces.
+        Assert.Contains(Enumerable.Range(0, page.Height), Inked);
+    }
+
+    [Fact]
+    public void A_letterhead_shrinks_the_text_a_step_at_a_time_to_ten_points_and_then_refuses()
+    {
+        var longest = Saved(CertificateKind.Transfer, "TC/0001") with
+        {
+            Student = Student with { Address = string.Concat(Enumerable.Repeat("१२, गांधी नगर, मालवीय नगर के पास, जयपुर, राजस्थान ", 5)).Trim() },
+            Reason = string.Concat(Enumerable.Repeat("0123456789 reason ", 12))[..200],
+            Conduct = string.Concat(Enumerable.Repeat("0123456789 conduct ", 12))[..200],
+            Hindi = true,
+            DuesPaise = 230000,
+        };
+        var sizes = Enumerable.Range(0, 101).Where(top => top % 5 == 0).Select(top => CertificateA4.SizeFor(OnLetterhead(longest, top, 25))).ToList();
+
+        // The text only gets smaller as the space grows, never below 10 pt, and a very large space refuses.
+        Assert.Equal(sizes.OrderByDescending(size => size), sizes);
+        Assert.All(sizes, size => Assert.InRange(size, 10, 12));
+        Assert.Contains(sizes, size => size < 12);
+        Assert.False(CertificateA4.Fits(OnLetterhead(longest, 100, 100)));
+
+        // A very long name still keeps the test page on one page when it fits, with the picture.
+        var name = longest with { Student = longest.Student with { Name = string.Concat(Enumerable.Repeat("Krishna ", 12)).Trim() } };
+        var saved = OnLetterhead(name, 40, 25);
+
+        if (CertificateA4.Fits(saved))
+        {
+            Assert.Single(PdfText.Pages(new CertificateA4(saved, null, false, false, SampleLetterhead()).GeneratePdf()));
+        }
+
+        // The look saved with a certificate comes back the same, so a duplicate prints on the picture it was issued on.
+        Assert.Equal(saved.Letterhead, CertificateSnapshot.Read(saved.Write()).Letterhead);
     }
 
     [Fact]

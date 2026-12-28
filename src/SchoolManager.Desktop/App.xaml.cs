@@ -919,6 +919,7 @@ public partial class App : System.Windows.Application
             Pc = new PcSettingsFile(PcFile),
             CertificateLook = new CertificateLookStore(database, clock),
             CertificatePictures = new CertificatePictures(),
+            CertificateFit = new CertificateFit(),
             IdCards = students,
             IdCardPaper = new IdCardPrinter(new PrinterService(), InPractice),
         };
