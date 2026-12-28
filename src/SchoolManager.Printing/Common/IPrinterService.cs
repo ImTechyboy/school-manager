@@ -3,7 +3,11 @@ using QuestPDF.Infrastructure;
 namespace SchoolManager.Printing.Common;
 
 /// <summary>What happened when a page was sent to a printer. <see cref="Message"/> is plain English for the screen.</summary>
-public sealed record PrintResult(bool Printed, string Message, IReadOnlyList<PrintAttempt> Attempts);
+public sealed record PrintResult(bool Printed, string Message, IReadOnlyList<PrintAttempt> Attempts)
+{
+    /// <summary>The numbers the print used, for the Stage 0 report. Null when nothing was drawn.</summary>
+    public PrintNumbers? Numbers { get; init; }
+}
 
 /// <summary>One try at one picture quality, kept so that both results can be recorded.</summary>
 public sealed record PrintAttempt(int Dpi, bool Printed, string Detail);

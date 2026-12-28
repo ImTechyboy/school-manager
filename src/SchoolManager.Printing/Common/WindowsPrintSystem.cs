@@ -48,6 +48,8 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     internal bool AnyPaper { get; init; }
 
+    public PrintNumbers? Numbers { get; private set; }
+
     public IReadOnlyList<string> Printers()
     {
         // The first call asks how much room is needed.
@@ -146,7 +148,12 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         // The length is only asked for: a driver that will not give it keeps its own, and the
         // pages were cut to what it gives.
         using var page = new DeviceContext(printer, Portrait, AnyPaper ? null : (width, length));
-        Job(page, pages.Count, i => Draw(page, pages[i].Png, 0, 0, pages[i].Width, pages[i].Height, sharp: true));
+        Numbers = null;
+        Job(page, pages.Count, i =>
+        {
+            var drawn = Draw(page, pages[i].Png, (x, y) => PrintGeometry.Dots(pages[i].Width, pages[i].Height, x, y), sharp: true);
+            Numbers ??= Note(page, drawn);
+        });
     }
 
     private static bool IsA4(double width, double height) => Math.Abs(width - 210) <= 3 && Math.Abs(height - 297) <= 3;
@@ -154,14 +161,19 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     public void Print(string printer, byte[]?[] pages)
     {
         using var page = new DeviceContext(printer, Portrait);
+        Numbers = null;
 
         // True size: the picture is of a whole A4 sheet, so it is drawn 210 x 297 mm from the paper's
-        // corner, which lies outside the printable area by the unprinted edge.
+        // corner, which lies outside the printable area by the unprinted edge. The drawing system may
+        // count its pixels differently from the printer's dots (issue 168), so each is measured, not assumed.
         Job(page, pages.Length, i =>
         {
-            var width = (int)Math.Round(210 * page.Get(DotsPerInchX) / 25.4);
-            var height = (int)Math.Round(297 * page.Get(DotsPerInchY) / 25.4);
-            Draw(page, pages[i]!, -page.Get(UnprintedLeft), -page.Get(UnprintedTop), width, height, sharp: false);
+            var drawn = Draw(
+                page,
+                pages[i]!,
+                (x, y) => PrintGeometry.A4(page.Get(DotsPerInchX), page.Get(DotsPerInchY), page.Get(UnprintedLeft), page.Get(UnprintedTop), x, y),
+                sharp: false);
+            Numbers ??= Note(page, drawn);
             pages[i] = null;
         });
     }
@@ -204,7 +216,26 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         }
     }
 
-    private static void Draw(DeviceContext page, byte[] png, int left, int top, int width, int height, bool sharp)
+    // 0 not aware, 1 system, 2 per monitor. -1 when this Windows does not say.
+    private static int ThreadAwareness()
+    {
+        try
+        {
+            return GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext());
+        }
+        catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException)
+        {
+            return -1;
+        }
+    }
+
+    private static PrintNumbers Note(DeviceContext page, Drawn drawn) => new(
+        page.Get(DotsPerInchX), page.Get(DotsPerInchY), page.Get(PrintableDotsAcross), page.Get(PrintableDotsDown),
+        page.Get(PaperWidth), page.Get(PaperHeight), page.Get(UnprintedLeft), page.Get(UnprintedTop),
+        drawn.PictureWidth, drawn.PictureHeight, drawn.DpiX, drawn.DpiY, drawn.ClipAcross, drawn.ClipDown, drawn.Where, ThreadAwareness());
+
+    /// <param name="place">Gives the rectangle, from how many of the drawing system's pixels one printer dot is, across and down.</param>
+    private static Drawn Draw(DeviceContext page, byte[] png, Func<double, double, DrawRectangle> place, bool sharp)
     {
         var stream = SHCreateMemStream(png, png.Length);
         Check(stream != IntPtr.Zero);
@@ -223,7 +254,27 @@ internal sealed class WindowsPrintSystem : IPrintSystem
                 CheckDrawing(GdipSetPixelOffsetMode(surface, HalfPixelOffset));
             }
 
-            CheckDrawing(GdipDrawImageRectI(surface, picture, left, top, width, height));
+            // How the drawing system counts the printable area, to compare with the printer's own dots.
+            var across = 0.0;
+            var down = 0.0;
+            float dpiX = 0, dpiY = 0;
+
+            if (GdipGetVisibleClipBounds(surface, out var clip) == 0)
+            {
+                across = clip.Width;
+                down = clip.Height;
+            }
+
+            _ = GdipGetDpiX(surface, out dpiX);
+            _ = GdipGetDpiY(surface, out dpiY);
+            _ = GdipGetImageWidth(picture, out var pictureWidth);
+            _ = GdipGetImageHeight(picture, out var pictureHeight);
+
+            var where = place(
+                PrintGeometry.PixelsPerDot(across, page.Get(PrintableDotsAcross)),
+                PrintGeometry.PixelsPerDot(down, page.Get(PrintableDotsDown)));
+            CheckDrawing(GdipDrawImageRectI(surface, picture, where.Left, where.Top, where.Width, where.Height));
+            return new((int)pictureWidth, (int)pictureHeight, dpiX, dpiY, across, down, where);
         }
         finally
         {
@@ -365,6 +416,17 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         public void Dispose() => DeleteDC(Handle);
     }
 
+    private sealed record Drawn(int PictureWidth, int PictureHeight, double DpiX, double DpiY, double ClipAcross, double ClipDown, DrawRectangle Where);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Bounds
+    {
+        public float X;
+        public float Y;
+        public float Width;
+        public float Height;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct PrinterName
     {
@@ -439,6 +501,12 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     [DllImport("shlwapi.dll")]
     private static extern IntPtr SHCreateMemStream(byte[] data, int length);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetThreadDpiAwarenessContext();
+
+    [DllImport("user32.dll")]
+    private static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);
+
     [DllImport("gdiplus.dll")]
     private static extern int GdiplusStartup(out IntPtr token, ref StartInput input, IntPtr output);
 
@@ -462,6 +530,21 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipDrawImageRectI(IntPtr graphics, IntPtr image, int x, int y, int width, int height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetVisibleClipBounds(IntPtr graphics, out Bounds bounds);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetDpiX(IntPtr graphics, out float dpi);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetDpiY(IntPtr graphics, out float dpi);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetImageWidth(IntPtr image, out uint width);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetImageHeight(IntPtr image, out uint height);
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipDeleteGraphics(IntPtr graphics);
