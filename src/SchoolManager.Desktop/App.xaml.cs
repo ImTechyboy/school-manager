@@ -910,6 +910,7 @@ public partial class App : System.Windows.Application
             students, new StudentTemplate(), students, clock)
         {
             Reports = ReportsFor(database, clock),
+            Attendance = new ReadStudentAttendanceAction(new AttendanceStore(database, clock)),
             Certificates = students,
             CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
             Pc = new PcSettingsFile(PcFile),
@@ -1051,7 +1052,8 @@ public partial class App : System.Windows.Application
             new ReportMaker(
                 store, new FeeReportsAction(store, receipts, students, receipts), new DiscountReportAction(store),
                 new StudentReportsAction(store, students),
-                new MoneyReportsAction(store, new DailyBookRepository(database, clock))),
+                new MoneyReportsAction(store, new DailyBookRepository(database, clock)),
+                new AttendanceReportsAction(store, new AttendanceStore(database, clock))),
             new ReportOutput(new ReportFiles(new PrinterService(), InPractice), new PcSettingsFile(PcFile)));
     }
 

@@ -15,6 +15,7 @@ public sealed partial class ProjectRulesTests
         ["SchoolManager.Printing"] = ["SchoolManager.Application", "SchoolManager.Domain"],
         ["SchoolManager.Attendance.Contracts"] = [],
         ["SchoolManager.Attendance.Helper"] = ["SchoolManager.Attendance.Contracts"],
+        ["SchoolManager.Attendance.T52"] = ["SchoolManager.Attendance.Contracts"],
         // Data and Printing are for joining the parts in App.xaml.cs only.
         ["SchoolManager.Desktop"] = ["SchoolManager.Application", "SchoolManager.Data", "SchoolManager.Printing"],
     };

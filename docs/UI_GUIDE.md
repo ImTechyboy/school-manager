@@ -276,6 +276,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 #### UI-06 Home, Principal
 - Three numbers: collected today, collected this month, students present today. Then the **Staff today** card (stage 3, TASK-085): date and time, a line about the machine, five counts (Present, Late, On leave, Not arrived yet, Absent) that filter the list, and a table of name with shift, In, Out and a status chip with an icon and a word. The first three rows follow `home.staff_today_order`. **See all staff** opens the Today tab of UI-27. Without a machine the card uses hand marks only.
 - One bar chart: money collected each day for the last 14 days, with the numbers on hover and as a small table for keyboard users.
+- **Staff today order:** the list follows the setting `home.staff_today_order`; the default is problems first. The words here win over the approved pictures (`docs/approved/task-085/`), which show present staff first only as a sample.
 - **Needs you:** approvals, results to finalise, old backups, cash gaps, late punches to approve (TASK-086). Each has a button.
 
 #### UI-07 Home, Teacher
@@ -495,7 +496,8 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - **Look tab (P only, stage 3, TASK-081):** four choices with a small picture each: the standard design, two more ready designs, or the school's own letterhead (**Choose picture...** and the space kept empty at the top and bottom, shown in grey). **Preview** and **Print test page** use made-up details (DEC-121).
 
 #### UI-35 Student ID cards
-- **Pattern:** Report. Choose a class or students. 10 cards on each A4 page, 85.6 x 54 mm. Students with no photo are listed first.
+- **Pattern:** Report. Choose a class or students. 10 cards on each A4 page, 85.6 x 54 mm (TASK-068; TASK-088 changes this to 9 upright cards of 54 x 85.6 mm with a 4 mm gap, and the old landscape card goes away). Students with no photo are listed first.
+- **Preview, styles and houses (stage 3, TASK-088):** the preview of the first selected card comes with TASK-088 (DEC-125); TASK-068 has none. TASK-088 also adds the style and colour choice and the list "Check these before printing" (card address flagged); TASK-089 adds **Export for printer** (class-wise PDFs). Pictures and sizes: `docs/approved/task-088/`.
 
 ### Transport (stage 3)
 

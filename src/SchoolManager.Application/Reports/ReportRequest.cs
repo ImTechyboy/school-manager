@@ -20,6 +20,8 @@ public enum ReportKind
     Admissions,
     Left,
     Birthdays,
+    MonthlyRegister,
+    LowAttendance,
 }
 
 /// <summary>What the user can choose for a report.</summary>
@@ -30,6 +32,8 @@ public enum ReportChoice
     ClassAndSection,
     Month,
     PeriodAndCheque,
+    ClassSectionAndMonth,
+    PeriodAndClass,
 }
 
 /// <summary>The period that a report opens with.</summary>
@@ -78,6 +82,7 @@ public static class ReportList
     public const string Fees = "Fees";
     public const string Money = "Money";
     public const string Students = "Students";
+    public const string Attendance = "Attendance";
 
     private static readonly ReportInfo[] All =
     [
@@ -107,6 +112,10 @@ public static class ReportList
             ReportChoice.Period, StudentReportsAction.Permission, FirstPeriod.SchoolYear),
         new(ReportKind.Birthdays, Students, "Birthdays", "The birthdays of a month",
             ReportChoice.Month, StudentReportsAction.Permission),
+        new(ReportKind.MonthlyRegister, Attendance, "Monthly register", "Each student's marks for the month, with totals",
+            ReportChoice.ClassSectionAndMonth, AttendanceReportsAction.Permission),
+        new(ReportKind.LowAttendance, Attendance, "Low attendance", $"Students below {AttendanceReportsAction.LowBelow}% in a period",
+            ReportChoice.PeriodAndClass, AttendanceReportsAction.Permission, FirstPeriod.SchoolYear),
     ];
 
     /// <summary>Only the reports this role may export.</summary>

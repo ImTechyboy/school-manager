@@ -19,7 +19,7 @@ namespace SchoolManager.Desktop.Screens.UI27_StaffAttendance;
 /// "Finalise day". A school with no machine marks everyone present in one step and fixes the few who were not (REQ-47).
 /// A second tab shows the month for each staff member. The rules are in the actions.
 /// </summary>
-public sealed class StaffAttendancePage : UserControl
+public sealed class StaffAttendancePage : UserControl, IPageFooter
 {
     private static readonly DayStatus[] Markable = [DayStatus.Present, DayStatus.Late, DayStatus.HalfDay, DayStatus.Absent];
 
@@ -46,9 +46,9 @@ public sealed class StaffAttendancePage : UserControl
     private readonly TabControl _tabs = new();
     private readonly MessageBar _done = new() { Kind = MessageKind.Success, Margin = new Thickness(0, 0, 0, 8) };
     private readonly MessageBar _problem = new() { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) };
-    private readonly Button _markOne = new() { Content = "Mark selected", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _markOne = new() { Content = "Mark selected" };
     private readonly Button _markAll = new() { Content = "Mark everyone present", Margin = new Thickness(0, 0, 8, 0) };
-    private readonly Button _finalise = new() { Content = "Finalise day", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly Button _finalise = new() { Content = "Finalise day" };
     private readonly Button _leave = new() { Content = "Leave for selected" };
     private readonly Button _late = new() { Content = "Decide late punch" };
     private readonly Button _import = new() { Content = "Import punches" };
@@ -60,6 +60,8 @@ public sealed class StaffAttendancePage : UserControl
     private bool _busy;
     private bool _loading;
     private bool _again;
+    private bool _mayRecordLeave = true;
+    private bool _leaveRead;
 
     public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user, IPunchSheets sheets)
     {
@@ -70,12 +72,10 @@ public sealed class StaffAttendancePage : UserControl
         Focusable = false;
         _mayEdit = RolePermissions.For(user.Role, MarkStaffDayAction.Permission) == Grant.Yes;
 
-        foreach (var main in new[] { _markOne, _markAll, _finalise })
-        {
-            main.SetResourceReference(StyleProperty, "MainButton");
-        }
+        // One main button, in the footer: Mark selected, so Ctrl+S saves the mark (BUG-347). Finalise day stands beside it.
+        _markOne.SetResourceReference(StyleProperty, "MainButton");
 
-        foreach (var second in new[] { _leave, _late, _previous, _next, _today, _import })
+        foreach (var second in new[] { _finalise, _markAll, _leave, _late, _previous, _next, _today, _import })
         {
             second.SetResourceReference(StyleProperty, "SecondButton");
         }
@@ -120,7 +120,14 @@ public sealed class StaffAttendancePage : UserControl
         _year.SelectionChanged += async (_, _) => await LoadMonthAsync();
         _tabs.SelectionChanged += async (_, e) =>
         {
-            if (e.OriginalSource == _tabs && _tabs.SelectedIndex == 1)
+            if (e.OriginalSource != _tabs)
+            {
+                return;
+            }
+
+            MainButtonChanged?.Invoke(this, EventArgs.Empty);
+
+            if (_tabs.SelectedIndex == 1)
             {
                 await LoadMonthAsync();
             }
@@ -153,6 +160,17 @@ public sealed class StaffAttendancePage : UserControl
     public ComboBox StatusBox => _status;
 
     public TextBox ReasonBox => _reason;
+
+    public event EventHandler? MainButtonChanged;
+
+    /// <summary>The main button of the footer. A person who may not mark has none.</summary>
+    public Button? MainButton => _mayEdit && DayShown ? _markOne : null;
+
+    /// <summary>Finalise day stands left of the main button.</summary>
+    public Button? SecondButton => _mayEdit && DayShown ? _finalise : null;
+
+    // The two buttons are for the day on the screen, so the Month tab has none (BUG-407).
+    private bool DayShown => _tabs.SelectedIndex <= 0;
 
     public Button MarkButton => _markOne;
 
@@ -196,7 +214,7 @@ public sealed class StaffAttendancePage : UserControl
         dayTab.Children.Add(_selected);
         dayTab.Children.Add(new FieldLabel { Label = "Mark as", Content = _status, Margin = new Thickness(0, 0, 0, 8) });
         dayTab.Children.Add(_reasonField);
-        dayTab.Children.Add(FormParts.Row(_markOne, _markAll, _finalise, _leave, _late));
+        dayTab.Children.Add(FormParts.Row(_markAll, _leave, _late));
 
         var monthTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         monthTab.Children.Add(FormParts.Row(_monthName, new FrameworkElement { Width = 8 }, _year));
@@ -253,6 +271,14 @@ public sealed class StaffAttendancePage : UserControl
 
                 var read = await new ReadStaffDayAction(_work, _clock).RunAsync(_user, day);
 
+                // Leave for selected is shown only to those who may add leave (BUG-349).
+                if (!_leaveRead)
+                {
+                    _leaveRead = true;
+                    var rights = await new ReadLeaveRightsAction(_work).RunAsync(_user);
+                    _mayRecordLeave = !rights.IsSuccess || rights.Value.MayRecord;
+                }
+
                 if (_again)
                 {
                     continue;
@@ -299,7 +325,8 @@ public sealed class StaffAttendancePage : UserControl
         _markAll.IsEnabled = _mayEdit && past && _page is { PayrollFinal: false };
         _finalise.IsEnabled = _mayEdit && _page is { CanFinalise: true };
         _reasonField.Visibility = final && _user.Role == Role.Principal ? Visibility.Visible : Visibility.Collapsed;
-        _leave.Visibility = _chosen is null ? Visibility.Collapsed : Visibility.Visible;
+        _leave.Visibility = _chosen is null || !_mayRecordLeave ? Visibility.Collapsed : Visibility.Visible;
+        MainButtonChanged?.Invoke(this, EventArgs.Empty);
 
         // Only the Principal decides a late first punch, and only for a row that waits for it (TASK-086).
         _late.Visibility = _user.Role == Role.Principal && _chosen is { NeedsReview: true, ReviewReason: { } reason }

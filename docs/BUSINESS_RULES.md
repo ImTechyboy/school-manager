@@ -262,7 +262,7 @@ For each staff member and day, in this order:
 ## 7. Students and certificates
 
 ### RULE-17 and RULE-36: Student records
-- Required: name, date of birth, gender, admission date, class, and one parent's name and phone. The main contact must have a phone (DEC-50).
+- Required: name, date of birth, gender, admission date, class, and one parent's name and phone. The main contact must have a phone (DEC-50). From TASK-087 (DEC-125) the **ID card address** (28 characters at most) is also required at admission; an old or imported student with no full address is saved with it empty and flagged "check".
 - **Possible duplicate:** same name and date of birth, or same parent phone and first name, or same SRN/APAAR ID. Warn and let staff continue. The exception is the SRN/APAAR ID, which the database refuses twice.
 - Names are compared after removing extra spaces and ignoring capital letters.
 - Admission numbers come from the app and are never reused. When importing, the school's own numbers are kept.
@@ -400,6 +400,9 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 - `certificates.letterhead_id`: default empty, changed by P. The attachment of the school's letterhead picture (JPEG or PNG, A4 portrait, 2 MB at most)
 - `certificates.letterhead_top_mm`: default 40, changed by P. Header space kept empty on a letterhead, 0 to 100 mm
 - `certificates.letterhead_bottom_mm`: default 25, changed by P. Footer space kept empty on a letterhead, 0 to 100 mm
+- `idcards.style`: default BAND, changed by P. BAND, ROUND or STRIPE (TASK-088, DEC-125)
+- `idcards.colour`: default 1, changed by P. One of the 10 school colours, 1 to 10 (TASK-088)
+- `idcards.use_houses`: default OFF, changed by P. ON or OFF (TASK-088)
 - `attendance.first_valid_date`: default 2020-01-01, changed by P (TASK-078). Punches before it are bad dates.
 - `attendance.first_punch_cutoff_minutes`: default empty (off), changed by P, 1 to 480 (TASK-086).
 - `home.staff_today_order`: default PROBLEMS_FIRST, changed by P: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085).
