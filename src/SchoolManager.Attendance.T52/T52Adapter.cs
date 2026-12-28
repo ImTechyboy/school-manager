@@ -35,7 +35,7 @@ public sealed class T52Adapter(string host, int port, T52Options? options = null
         try
         {
             using var client = await ConnectAsync(cancellationToken);
-            await new T52Exchange(client.GetStream(), _options).ProveAsync(cancellationToken);
+            await new T52Exchange(client.GetStream(), _options).OpenAsync(cancellationToken);
             return MachineTestResult.Success();
         }
         catch (T52Failure failure)

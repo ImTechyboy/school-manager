@@ -18,6 +18,8 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
     private int _start;
     private int _end;
     private TimeSpan _limit = options.OverallBase;
+    private byte[]? _firstBlock;
+    private bool _fallbackSent;
 
     private enum Wait { Got, Quiet }
 
@@ -30,13 +32,6 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
     {
         await SendAsync(T52Requests.OpenFirst(), cancellationToken);
         await TakeAckAndStatusAsync(cancellationToken);
-        await SendAsync(T52Requests.OpenSecond(), cancellationToken);
-        await TakeAckAndStatusAsync(cancellationToken);
-    }
-
-    /// <summary>Only the second open: enough to prove the link.</summary>
-    public async Task ProveAsync(CancellationToken cancellationToken)
-    {
         await SendAsync(T52Requests.OpenSecond(), cancellationToken);
         await TakeAckAndStatusAsync(cancellationToken);
     }
@@ -54,13 +49,15 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
 
         _limit = Min(options.OverallMax, options.OverallBase + options.PerRecord * count);
 
+        // Every later status must give the same count, and an empty log has no block: anything else behind it is refused (BUG-468).
         if (count == 0)
         {
+            await TakeTrailingAsync(0, cancellationToken);
             return [];
         }
 
         var records = await TakeBlockAsync(count, cancellationToken);
-        await TakeTrailingAsync(cancellationToken);
+        await TakeTrailingAsync(count, cancellationToken);
         return records;
     }
 
@@ -123,11 +120,26 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
     private async Task<IReadOnlyList<MachineRecord>> TakeBlockAsync(uint count, CancellationToken cancellationToken)
     {
         var length = T52Frames.BlockLength((int)count);
-        var fallbackSent = false;
+        var ackTaken = false;
 
         while (true)
         {
-            if (T52Frames.StartsAsBlock(Bytes))
+            // The machine may answer the fallback as it answers every request: an acknowledgement first (BUG-472). A block is at
+            // least 18 bytes, so with 8 bytes held, a good acknowledgement checksum means it is the acknowledgement.
+            var maybeAck = _fallbackSent && !ackTaken && T52Frames.StartsAsAck(Bytes);
+
+            if (maybeAck && Held >= T52Frames.AckLength && T52Frames.CheckedOk(Bytes[..T52Frames.AckLength]))
+            {
+                Consume(T52Frames.AckLength);
+                ackTaken = true;
+                continue;
+            }
+
+            if (maybeAck && Held < T52Frames.AckLength)
+            {
+                // Not yet known: wait for more bytes.
+            }
+            else if (T52Frames.StartsAsBlock(Bytes))
             {
                 if (Held >= length)
                 {
@@ -138,7 +150,11 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
             {
                 if (Held >= T52Frames.StatusLength)
                 {
-                    ReadStatus();
+                    if (ReadStatus() != count)
+                    {
+                        throw T52Failure.Unreadable();
+                    }
+
                     continue;
                 }
             }
@@ -148,25 +164,33 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
             }
 
             // The fallback needs silence after a complete count reply with no byte of the block started.
-            var quiet = !fallbackSent && Held == 0 ? options.FallbackQuiet : (TimeSpan?)null;
+            var quiet = !_fallbackSent && Held == 0 ? options.FallbackQuiet : (TimeSpan?)null;
 
             if (await FillAsync(quiet, cancellationToken) == Wait.Quiet)
             {
                 await SendAsync(T52Requests.AskForBlock((int)count), cancellationToken);
-                fallbackSent = true;
+                _fallbackSent = true;
             }
         }
     }
 
-    private async Task TakeTrailingAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// What may come after the block, or after the count of an empty log: statuses with the same count, and, once the fallback was
+    /// sent, the acknowledgement of its answer and a block exactly like the first (a slow machine that answers twice, BUG-472).
+    /// Anything else is refused.
+    /// </summary>
+    private async Task TakeTrailingAsync(uint count, CancellationToken cancellationToken)
     {
         var closing = false;
+        var length = T52Frames.BlockLength((int)count);
 
         while (true)
         {
             if (Held == 0)
             {
-                if (closing)
+                // After the records, the closing status ends the reply. An empty log has no block, so the quiet wait shows that nothing
+                // else follows (BUG-468).
+                if (closing && count != 0)
                 {
                     return;
                 }
@@ -183,11 +207,42 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
                 continue;
             }
 
-            if (T52Frames.StartsAsStatus(Bytes) || (Held < 6 && IsStartOfKnownFrame(Bytes)))
+            if (T52Frames.StartsAsStatus(Bytes) || (Held < 6 && IsStatusPrefix(Bytes)))
             {
                 await NeedAsync(T52Frames.StatusLength, cancellationToken);
-                ReadStatus();
+
+                if (ReadStatus() != count)
+                {
+                    throw T52Failure.Unreadable();
+                }
+
                 closing = true;
+                continue;
+            }
+
+            if (_fallbackSent && _firstBlock is not null && T52Frames.StartsAsAck(Bytes))
+            {
+                await NeedAsync(T52Frames.AckLength, cancellationToken);
+
+                if (!T52Frames.CheckedOk(Bytes[..T52Frames.AckLength]))
+                {
+                    throw T52Failure.Unreadable();
+                }
+
+                Consume(T52Frames.AckLength);
+                continue;
+            }
+
+            if (_fallbackSent && _firstBlock is not null && T52Frames.StartsAsBlock(Bytes))
+            {
+                await NeedAsync(length, cancellationToken);
+
+                if (!Bytes[..length].SequenceEqual(_firstBlock))
+                {
+                    throw T52Failure.Unreadable();
+                }
+
+                Consume(length);
                 continue;
             }
 
@@ -218,8 +273,16 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
                 Convert.ToHexString(record.Slice(8, 4))));
         }
 
+        _firstBlock = _fallbackSent ? block.ToArray() : null;
         Consume(length);
         return records;
+    }
+
+    private static bool IsStatusPrefix(ReadOnlySpan<byte> held)
+    {
+        ReadOnlySpan<byte> status = [0xAA, 0x55, 0x01, 0x00, 0x00, 0x00];
+
+        return held.Length < status.Length && held.SequenceEqual(status[..held.Length]);
     }
 
     private static bool IsStartOfKnownFrame(ReadOnlySpan<byte> held)
@@ -287,9 +350,18 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
 
     private void Append(int read)
     {
+        // The most a good reply can hold: a block of the largest log, with a little room for the frames around it (BUG-470).
+        var most = T52Frames.BlockLength(T52Frames.MaxRecords) + 4096;
+
         if (_end + read > _buffer.Length)
         {
             var kept = Held;
+
+            if (kept + read > most)
+            {
+                throw T52Failure.Unreadable();
+            }
+
             var size = Math.Max(_buffer.Length, 1024);
 
             while (size < kept + read)
@@ -297,11 +369,7 @@ internal sealed class T52Exchange(Stream stream, T52Options options)
                 size *= 2;
             }
 
-            if (size > T52Frames.BlockLength(T52Frames.MaxRecords) + 4096)
-            {
-                throw T52Failure.Unreadable();
-            }
-
+            size = Math.Min(size, most);
             var grown = size == _buffer.Length ? _buffer : new byte[size];
             Buffer.BlockCopy(_buffer, _start, grown, 0, kept);
             _buffer = grown;

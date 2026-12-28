@@ -335,4 +335,85 @@ public sealed class ReadTests
             Assert.DoesNotContain("Exception", message);
         }
     }
+
+    // BUG-468: every status must give the same count, and an empty log has nothing behind it.
+    [Theory]
+    [InlineData(0u, 5u, 5u)]
+    [InlineData(0u, 0u, 5u)]
+    [InlineData(5u, 7u, 5u)]
+    [InlineData(5u, 5u, 7u)]
+    public async Task Statuses_that_do_not_agree_with_the_count_give_a_plain_error(uint first, uint second, uint closing)
+    {
+        await using var machine = new FakeT52Machine(FakeT52Machine.Made(5))
+        {
+            FirstStatus = first, SecondStatus = second, ClosingStatus = closing, AnnouncedCount = null,
+        };
+
+        var result = await Reader(machine).ReadRecordsAsync(TestContext.Current.CancellationToken);
+
+        NothingSaved(result);
+        Assert.Equal("The machine sent a reply that could not be read.", result.Message);
+    }
+
+    [Fact]
+    public async Task Bytes_behind_the_count_of_an_empty_log_give_a_plain_error()
+    {
+        await using var machine = new FakeT52Machine([]) { Rubbish = [1, 2, 3, 4, 5, 6, 7, 8] };
+
+        NothingSaved(await Reader(machine).ReadRecordsAsync(TestContext.Current.CancellationToken));
+    }
+
+    // BUG-470: the largest log the limit allows can be read.
+    [Theory]
+    [InlineData(175_000)]
+    [InlineData(200_000)]
+    public async Task A_log_of_up_to_200000_records_is_read_in_full(int count)
+    {
+        await using var machine = new FakeT52Machine(FakeT52Machine.Made(count));
+
+        var result = await Reader(machine, new T52Options()).ReadRecordsAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(count, result.Records.Count);
+    }
+
+    // BUG-472: the fallback may be answered like any other request, and a slow machine may answer twice.
+    [Fact]
+    public async Task A_fallback_answered_with_an_acknowledgement_and_a_status_first_is_read()
+    {
+        await using var machine = new FakeT52Machine(FakeT52Machine.Made(3)) { SendBlockOnAsk = false, AckOnFallback = true };
+
+        var result = await Reader(machine, new T52Options { Idle = TimeSpan.FromSeconds(3) }).ReadRecordsAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(3, result.Records.Count);
+        Assert.Equal(1, machine.Fallbacks);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Records_that_come_twice_after_a_slow_start_are_read_once(bool ackOnFallback)
+    {
+        await using var machine = new FakeT52Machine(FakeT52Machine.Made(3))
+        {
+            BlockDelay = TimeSpan.FromMilliseconds(2400), AckOnFallback = ackOnFallback,
+        };
+
+        var result = await Reader(machine, new T52Options { Idle = TimeSpan.FromSeconds(4) }).ReadRecordsAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.Succeeded, result.Message);
+        Assert.Equal(3, result.Records.Count);
+        Assert.Equal(1, machine.Fallbacks);
+    }
+
+    [Fact]
+    public async Task The_connection_test_sends_both_opens()
+    {
+        await using var machine = new FakeT52Machine(FakeT52Machine.Made(2));
+
+        Assert.True((await Reader(machine).TestConnectionAsync(TestContext.Current.CancellationToken)).Succeeded);
+
+        Assert.Equal([T52Requests.OpenFirst(), T52Requests.OpenSecond()], machine.Requests.ToArray());
+    }
 }

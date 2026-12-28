@@ -41,6 +41,19 @@ internal sealed class FakeT52Machine : IAsyncDisposable
 
     public ushort StatusResult { get; set; } = 1;
 
+    /// <summary>The values of the first status, the second status and the closing status, if not the count (BUG-468).</summary>
+    public uint? FirstStatus { get; set; }
+
+    public uint? SecondStatus { get; set; }
+
+    public uint? ClosingStatus { get; set; }
+
+    /// <summary>The answer to the fallback starts with an acknowledgement and a status, as every other answer does (BUG-472).</summary>
+    public bool AckOnFallback { get; set; }
+
+    /// <summary>Bytes sent after the count of an empty log, and after everything else.</summary>
+    public byte[] Rubbish { get; set; } = [];
+
     public bool Silent { get; set; }
 
     public bool CloseAfterBlockStarts { get; set; }
@@ -120,7 +133,9 @@ internal sealed class FakeT52Machine : IAsyncDisposable
                 }
                 else if (fallback && SendBlockOnFallback)
                 {
-                    await SendAsync(stream, [Block(), Status((uint)Records.Count)]);
+                    await SendAsync(stream, AckOnFallback
+                        ? [Ack(), Status((uint)Records.Count), Block(), Status((uint)Records.Count)]
+                        : [Block(), Status((uint)Records.Count)]);
                 }
             }
         }
@@ -132,7 +147,12 @@ internal sealed class FakeT52Machine : IAsyncDisposable
     private async Task AnswerAskAsync(NetworkStream stream)
     {
         var count = AnnouncedCount ?? (uint)Records.Count;
-        await SendAsync(stream, SendAckOnly ? [Ack()] : [Ack(), Status(count), Status(count)]);
+        await SendAsync(stream, SendAckOnly ? [Ack()] : [Ack(), Status(FirstStatus ?? count), Status(SecondStatus ?? count)]);
+
+        if (Rubbish.Length > 0 && Records.Count == 0)
+        {
+            await SendAsync(stream, [Rubbish]);
+        }
 
         if (SendAckOnly || !SendBlockOnAsk || Records.Count == 0)
         {
@@ -140,7 +160,7 @@ internal sealed class FakeT52Machine : IAsyncDisposable
         }
 
         await Task.Delay(BlockDelay, _stop.Token);
-        await SendAsync(stream, [Block(), Status(count)]);
+        await SendAsync(stream, [Block(), Status(ClosingStatus ?? count)]);
 
         if (CloseAfterBlockStarts)
         {
