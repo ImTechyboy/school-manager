@@ -14,7 +14,7 @@ public sealed partial class TransportStore
 
     // Students who have this stop now and have not left.
     // Only this school year: a stop of last year does not fill a seat (BUG-569).
-    private const string Riding = "(t.to_date IS NULL OR t.to_date >= @today)";
+    private const string Riding = "(t.from_date <= @today AND (t.to_date IS NULL OR t.to_date >= @today))";
 
     private const string Live = Riding + " AND e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1)";
 
@@ -218,33 +218,68 @@ public sealed partial class TransportStore
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
-            // A stop that has a last day still to come is the stop now: it can be ended earlier (BUG-621).
+            // The stop that runs today, even if it has a last day still to come (BUG-621). Stops given from a later day have not started.
+            var today = Text(clock.Today);
             var live = unit.Connection.QuerySingleOrDefault<(long Id, string From, string? To)?>(
                 $"""
                 SELECT t.id, t.from_date, t.to_date FROM student_transport t JOIN enrolment e ON e.id = t.enrolment_id
                 JOIN academic_year y ON y.id = e.academic_year_id
                 WHERE e.student_id = @studentId AND y.is_current = 1 AND {Riding};
                 """,
-                new { studentId, today = Text(clock.Today) },
+                new { studentId, today },
                 unit.Transaction);
+            var later = unit.Connection.Query<(long Id, string From, long Stop)>(
+                    """
+                    SELECT t.id, t.from_date, t.bus_stop_id FROM student_transport t JOIN enrolment e ON e.id = t.enrolment_id
+                    JOIN academic_year y ON y.id = e.academic_year_id
+                    WHERE e.student_id = @studentId AND y.is_current = 1 AND t.from_date > @today ORDER BY t.from_date;
+                    """,
+                    new { studentId, today },
+                    unit.Transaction)
+                .ToList();
 
-            if (live is not { } found)
+            if (live is null && later.Count == 0)
             {
                 return Refused<bool>(StopRules.NoBus);
             }
 
-            if (lastDay < Date(found.From))
+            unit.EnsureOpen();
+
+            // Stops that start after the last day are taken away. If one starts on or before it, that one is the last stop: it ends
+            // on the last day, and the one that runs today already ended the day before it (RULE-38).
+            var away = later.Where(one => Date(one.From) > lastDay).ToList();
+            var last = later.Where(one => Date(one.From) <= lastDay).Select(one => ((long Id, string From, long Stop)?)one).LastOrDefault();
+
+            if (last is { } ends)
             {
-                return Refused<bool>(StopRules.BeforeStart(found.From));
+                unit.Connection.Execute(
+                    "UPDATE student_transport SET to_date = @to, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
+                    new { to = Text(lastDay), now = Stamp(clock), user = user.Id, ends.Id },
+                    unit.Transaction);
+                work.History.Add(user, new HistoryEntry(
+                    "EDIT", "student_transport", ends.Id, OldValues: new { toDate = (string?)null }, NewValues: new { toDate = Text(lastDay) }));
+            }
+            else if (live is { } found)
+            {
+                if (lastDay < Date(found.From))
+                {
+                    return Refused<bool>(StopRules.BeforeStart(found.From));
+                }
+
+                unit.Connection.Execute(
+                    "UPDATE student_transport SET to_date = @to, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
+                    new { to = Text(lastDay), now = Stamp(clock), user = user.Id, found.Id },
+                    unit.Transaction);
+                work.History.Add(user, new HistoryEntry(
+                    "EDIT", "student_transport", found.Id, OldValues: new { toDate = found.To }, NewValues: new { toDate = Text(lastDay) }));
             }
 
-            unit.EnsureOpen();
-            unit.Connection.Execute(
-                "UPDATE student_transport SET to_date = @to, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
-                new { to = Text(lastDay), now = Stamp(clock), user = user.Id, found.Id },
-                unit.Transaction);
-            work.History.Add(user, new HistoryEntry(
-                "EDIT", "student_transport", found.Id, OldValues: new { toDate = found.To }, NewValues: new { toDate = Text(lastDay) }));
+            // A stop that was given from a later day, and has not started, is taken away with the bus.
+            foreach (var one in away)
+            {
+                unit.Connection.Execute("DELETE FROM student_transport WHERE id = @Id;", new { one.Id }, unit.Transaction);
+                work.History.Add(user, new HistoryEntry("REMOVE", "student_transport", one.Id, OldValues: new { fromDate = one.From, busStopId = one.Stop }));
+            }
 
             if (ChargeRepository.Fit(unit, clock, user, studentId) is { IsSuccess: false } failed)
             {
@@ -263,9 +298,9 @@ public sealed partial class TransportStore
             """
             SELECT s.id, s.full_name, s.admission_no, l.name || ifnull(' ' || m.name, '') || ' ' || c.name,
                 (SELECT r.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id JOIN bus_route r ON r.id = b.route_id
-                 WHERE t.enrolment_id = e.id AND (t.to_date IS NULL OR t.to_date >= @today)),
+                 WHERE t.enrolment_id = e.id AND t.from_date <= @today AND (t.to_date IS NULL OR t.to_date >= @today)),
                 (SELECT b.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
-                 WHERE t.enrolment_id = e.id AND (t.to_date IS NULL OR t.to_date >= @today))
+                 WHERE t.enrolment_id = e.id AND t.from_date <= @today AND (t.to_date IS NULL OR t.to_date >= @today))
             FROM student s JOIN enrolment e ON e.student_id = s.id JOIN academic_year y ON y.id = e.academic_year_id AND y.is_current = 1
             JOIN class_section c ON c.id = e.class_section_id JOIN class_level l ON l.id = c.class_level_id LEFT JOIN stream m ON m.id = c.stream_id
             WHERE s.admission_no = @admissionNo COLLATE NOCASE AND e.left_on IS NULL;

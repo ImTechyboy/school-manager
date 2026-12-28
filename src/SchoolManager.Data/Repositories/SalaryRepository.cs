@@ -1,6 +1,9 @@
 using System.Globalization;
 using Dapper;
+using SchoolManager.Application.Backup;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Payroll;
+using SchoolManager.Data.Backup;
 using SchoolManager.Data.Connection;
 
 namespace SchoolManager.Data.Repositories;
@@ -172,6 +175,103 @@ internal sealed class SalaryRepository(UnitOfWork unit) : ISalaries
 
         return id.Value;
     }
+
+    // ---- Advances (TBL-70) ----
+
+    private const string AdvanceSelect = """
+        SELECT a.id, a.staff_id AS StaffId, a.advance_date AS Day, a.amount_paise AS Amount, a.monthly_recovery_paise AS Monthly,
+            a.mode, a.note, a.cancelled_at AS CancelledAt, a.cancel_reason AS Reason
+        FROM staff_advance a
+        """;
+
+    public IReadOnlyList<StaffAdvance> AdvancesOf(long staffId)
+    {
+        unit.EnsureOpen();
+
+        return unit.Connection
+            .Query<AdvanceRow>($"{AdvanceSelect} WHERE a.staff_id = @staffId ORDER BY a.advance_date DESC, a.id DESC;", new { staffId }, unit.Transaction)
+            .Select(MakeAdvance)
+            .ToList();
+    }
+
+    public StaffAdvance? Advance(long id)
+    {
+        unit.EnsureOpen();
+
+        return unit.Connection
+            .Query<AdvanceRow>($"{AdvanceSelect} WHERE a.id = @id;", new { id }, unit.Transaction)
+            .Select(MakeAdvance)
+            .FirstOrDefault();
+    }
+
+    public long AddAdvance(NewAdvance advance, long by, DateTimeOffset at)
+    {
+        unit.EnsureOpen();
+
+        return unit.Connection.ExecuteScalar<long>(
+            """
+            INSERT INTO staff_advance
+                (staff_id, advance_date, amount_paise, monthly_recovery_paise, mode, note, approved_by, created_at, created_by)
+            VALUES (@StaffId, @day, @AmountPaise, @MonthlyRecoveryPaise, @mode, @Note, @by, @at, @by)
+            RETURNING id;
+            """,
+            new { advance.StaffId, day = Day(advance.Date), advance.AmountPaise, advance.MonthlyRecoveryPaise, mode = ModeCode(advance.Mode), advance.Note, by, at = At(at) },
+            unit.Transaction);
+    }
+
+    public void CancelAdvance(long id, string reason, long by, DateTimeOffset at)
+    {
+        unit.EnsureOpen();
+        unit.Connection.Execute(
+            "UPDATE staff_advance SET cancelled_at = @at, cancel_reason = @reason WHERE id = @id AND cancelled_at IS NULL;",
+            new { id, reason, at = At(at) },
+            unit.Transaction);
+    }
+
+    // The same test as the daily book's: no new cash on or before the day of the latest count (DEC-96).
+    public bool CashClosedFrom(DateOnly day)
+    {
+        unit.EnsureOpen();
+
+        return unit.Connection.ExecuteScalar<long>(
+            "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @on AND reopened_at IS NULL);",
+            new { on = Day(day) },
+            unit.Transaction) == 1;
+    }
+
+    public bool ClockWrong(DateTimeOffset now)
+    {
+        unit.EnsureOpen();
+
+        return StartupCheck.IsClockWrong(DailyData.LastRecordAt(unit), now);
+    }
+
+    private static string ModeCode(PaymentMode mode) => mode switch
+    {
+        PaymentMode.Cash => "CASH",
+        PaymentMode.Upi => "UPI",
+        PaymentMode.Cheque => "CHEQUE",
+        PaymentMode.Bank => "BANK",
+        _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+    };
+
+    // What final payslips have taken back (TBL-73). Drafts do not count.
+    private long RecoveredOf(long advanceId) => unit.Connection.ExecuteScalar<long>(
+        """
+        SELECT ifnull(sum(l.amount_paise), 0) FROM payslip_line l
+        JOIN payslip p ON p.id = l.payslip_id JOIN payroll_run r ON r.id = p.payroll_run_id
+        WHERE l.advance_id = @advanceId AND r.status = 'FINAL';
+        """,
+        new { advanceId },
+        unit.Transaction);
+
+    private StaffAdvance MakeAdvance(AdvanceRow row) => new(
+        row.Id, row.StaffId, DateOnly.ParseExact(row.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture), row.Amount, row.Monthly,
+        row.Mode switch { "UPI" => PaymentMode.Upi, "CHEQUE" => PaymentMode.Cheque, "BANK" => PaymentMode.Bank, _ => PaymentMode.Cash },
+        row.Note, row.CancelledAt is not null, row.Reason, RecoveredOf(row.Id));
+
+    private sealed record AdvanceRow(
+        long Id, long StaffId, string Day, long Amount, long Monthly, string Mode, string? Note, string? CancelledAt, string? Reason);
 
     private static string Kind(SalaryKind kind) => kind == SalaryKind.Earning ? "EARNING" : "DEDUCTION";
 

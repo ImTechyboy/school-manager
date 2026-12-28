@@ -11,6 +11,9 @@ public enum BookSource
     Refund,
     Expense,
     CashMovement,
+
+    /// <summary>An advance given to a staff member (TBL-70).</summary>
+    StaffAdvance,
 }
 
 /// <summary>The three kinds of cash movement (TBL-40).</summary>
