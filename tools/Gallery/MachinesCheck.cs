@@ -88,6 +88,12 @@ internal static class MachinesCheck
             yield return $"{name}: the Principal cannot change the late first punch cutoff";
         }
 
+        // TASK-085: how the staff are put on Home.
+        if (!leave.OrderBox.IsEnabled || !leave.SaveOrderButton.IsEnabled || !Equals(leave.OrderBox.SelectedItem, "Problems first"))
+        {
+            yield return $"{name}: the Principal cannot choose how the staff are put on Home, or it does not start on Problems first";
+        }
+
         foreach (var problem in GalleryCheck.Cut(section))
         {
             yield return $"{name} leave tab: {problem}";
@@ -315,6 +321,7 @@ internal static class MachinesCheck
             : setting.Key == Settings.WeeklyOffDays.Key && setting.TryRead("7", out var off) ? off
             : setting.Key == Settings.FirstPunchCutoffMinutes.Key && setting.TryRead(string.Empty, out var cutoff) ? cutoff
             : setting.Key == Settings.FirstValidDate.Key && setting.TryRead("2020-01-01", out var first) ? first
+            : setting.Key == Settings.HomeStaffTodayOrder.Key && setting.TryRead("PROBLEMS_FIRST", out var order) ? order
             : throw new NotSupportedException();
 
         public Result Set<T>(Setting<T> setting, T value, CurrentUser user) => throw new NotSupportedException();

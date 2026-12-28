@@ -16,6 +16,7 @@ using SchoolManager.Desktop.Screens.UI08_HomeOffice;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Domain.Amounts;
+using SchoolManager.Domain.Attendance;
 
 namespace SchoolManager.Gallery;
 
@@ -39,6 +40,7 @@ internal static class HomeCheck
         problems.AddRange(Narrow(themes));
         problems.AddRange(Asks(themes));
         problems.AddRange(LatePunches(themes));
+        problems.AddRange(StaffTodayCards(themes));
         return problems;
     }
 
@@ -222,6 +224,129 @@ internal static class HomeCheck
         }
     }
 
+    // The sample of the approved pictures (docs/approved/task-085): 12 staff, put with the problems first as the setting says.
+    private static StaffToday SampleToday(bool fresh, bool machine = true)
+    {
+        var now = new DateTime(2026, 12, 24, 10, 16, 0);
+        var last = new DateTime(2026, 12, 24, fresh ? 10 : 9, fresh ? 14 : 10, 0);
+        StaffTodayRow Row(long id, string name, string shift, TodayStatus status, int hour = 0, int minute = 0, string? note = null) =>
+            new(id, name, shift, hour == 0 ? null : new TimeOnly(hour, minute), null, status, note);
+
+        const string Morning = "8:00 AM - 2:00 PM";
+        const string Late = "10:00 AM - 4:00 PM";
+        IReadOnlyList<StaffTodayRow> rows =
+        [
+            Row(1, "Mahesh Pawar", "7:00 AM - 10:00 AM", TodayStatus.Absent), Row(2, "Farhan Sheikh", Morning, TodayStatus.Late, 8, 34),
+            Row(3, "Divya Joshi", Morning, TodayStatus.Late, 9, 12), Row(4, "Rohit Bhatt", Late, TodayStatus.NotArrivedYet),
+            Row(5, "Lata Iyer", Late, TodayStatus.NotArrivedYet), Row(6, "Anita Deshmukh", Morning, TodayStatus.OnLeave),
+            Row(7, "Kavita Rao", Morning, TodayStatus.Present, 7, 48), Row(8, "Suresh Patil", Morning, TodayStatus.Present, 7, 41),
+            Row(9, "Imran Qureshi", Morning, TodayStatus.Present, 7, 55), Row(10, "Neha Kulkarni", Morning, TodayStatus.Present, 7, 58),
+            Row(11, "Arjun Menon", Morning, TodayStatus.Present, 8, 2), Row(12, "Pooja Nair", Morning, TodayStatus.Present, 8, 5),
+        ];
+        var shown = machine && !fresh;
+
+        return new StaffToday(
+            now, rows, 6, 2, 1, shown ? null : 2, shown ? null : 1, machine ? new TodayMachine(true, fresh, last) : new TodayMachine(false, true, null),
+            StaffTodayOrder.ProblemsFirst);
+    }
+
+    private static List<string> Words(FrameworkElement root) => [.. GalleryCheck.Elements(root).OfType<TextBlock>().Select(text => text.Text)];
+
+    // TASK-085: the Staff today card on Home, its filters, "See all staff", a machine that was not read, and a school with no machine.
+    private static IEnumerable<string> StaffTodayCards(ThemeService themes)
+    {
+        var view = new PrincipalHomeView(
+            "Meera", new Morning(), () => Task.FromResult(Ok(Money())), () => Task.FromResult<BackupStatus?>(null),
+            staffToday: () => Task.FromResult(Result.Success(SampleToday(fresh: true))));
+        var window = Open(themes, Role.Principal, view, dark: false);
+        var card = GalleryCheck.Elements(view).OfType<StaffTodayCard>().Single();
+        SettingsCheck.Until(() => card.IsReady && card.Shown.Count == 3);
+        var words = Words(card);
+
+        foreach (var wanted in new[] { "Staff today", "Thursday, 24 Dec 2026 · 10:16 AM", "✓ Machine connected. Last read 10:14 AM", "Showing 3 of 12", "Mahesh Pawar" })
+        {
+            if (!words.Contains(wanted))
+            {
+                yield return $"The Staff today card does not say \"{wanted}\"";
+            }
+        }
+
+        foreach (var (status, count) in new[] { (TodayStatus.Present, "6"), (TodayStatus.Late, "2"), (TodayStatus.OnLeave, "1"), (TodayStatus.NotArrivedYet, "2"), (TodayStatus.Absent, "1") })
+        {
+            if (!Words(Part<Button>(card, $"TodayFilter{status}")).Contains(count))
+            {
+                yield return $"The {status} box of Staff today does not show {count}";
+            }
+        }
+
+        var asked = new List<HomeAsk>();
+        view.Asked += (_, what) => asked.Add(what);
+        ShellCheck.Click(Part<Button>(card, "TodayFilterLate"));
+        ShellCheck.Pump();
+
+        if (!Words(card).Contains("Showing 2 of 2") || card.Filter != TodayStatus.Late || card.Shown.Any(row => row.Status != TodayStatus.Late))
+        {
+            yield return "Late does not limit the Staff today list to the two who are late";
+        }
+
+        ShellCheck.Click(Part<Button>(card, "StaffTodaySeeAll"));
+        ShellCheck.Pump();
+
+        if (string.Join(' ', asked) != "StaffToday" || view.AskedTodayFilter != TodayStatus.Late)
+        {
+            yield return $"See all staff asks for {string.Join(' ', asked)} with {view.AskedTodayFilter}";
+        }
+
+        ShellCheck.Click(Part<Button>(card, "TodayFilterLate"));
+        ShellCheck.Pump();
+
+        if (!Words(card).Contains("Showing 3 of 12") || card.Filter is not null)
+        {
+            yield return "Choosing Late again does not show everybody";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(view))
+        {
+            yield return $"Staff today: {problem}";
+        }
+
+        window.Close();
+
+        // A machine that was not read in time: the counts of Absent and Not arrived yet are not shown, and the line says why.
+        var stale = new PrincipalHomeView(
+            "Meera", new Morning(), () => Task.FromResult(Ok(Money())), () => Task.FromResult<BackupStatus?>(null),
+            staffToday: () => Task.FromResult(Result.Success(SampleToday(fresh: false))));
+        window = Open(themes, Role.Principal, stale, dark: true);
+        var old = GalleryCheck.Elements(stale).OfType<StaffTodayCard>().Single();
+        SettingsCheck.Until(() => old.IsReady && old.Shown.Count == 3);
+
+        if (!Words(old).Contains("! Machine last read 9:10 AM. Absent numbers are not shown until it is read again."))
+        {
+            yield return "A machine that was not read in time does not say so on Staff today";
+        }
+
+        if (!Words(Part<Button>(old, "TodayFilterAbsent")).Contains("-") || !Words(Part<Button>(old, "TodayFilterNotArrivedYet")).Contains("-"))
+        {
+            yield return "A machine that was not read in time still shows the Absent and Not arrived yet counts";
+        }
+
+        window.Close();
+
+        // No machine: no line about it.
+        var none = new OfficeHomeView(
+            "Rita", new Morning(), null, staffToday: () => Task.FromResult(Result.Success(SampleToday(fresh: true, machine: false))));
+        window = Open(themes, Role.Receptionist, none, dark: false);
+        var plain = GalleryCheck.Elements(none).OfType<StaffTodayCard>().Single();
+        SettingsCheck.Until(() => plain.IsReady && plain.Shown.Count == 3);
+
+        if (Part<TextBlock>(plain, "StaffTodayMachine").Visibility == Visibility.Visible)
+        {
+            yield return "A school with no machine sees a line about the machine on Staff today";
+        }
+
+        window.Close();
+    }
+
     private static ShellWindow Open(ThemeService themes, Role role, HomeView view, bool dark)
     {
         var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? view : null);
@@ -240,7 +365,8 @@ internal static class HomeCheck
 
     private static PrincipalHomeView Principal(Result<MoneyHome> read, bool old) => new(
         "Meera", new Morning(), () => Task.FromResult(read),
-        () => Task.FromResult<BackupStatus?>(new BackupStatus(true, null, old, false, false)));
+        () => Task.FromResult<BackupStatus?>(new BackupStatus(true, null, old, false, false)),
+        staffToday: () => Task.FromResult(Result.Success(SampleToday(fresh: true))));
 
     private static OfficeHomeView Office() => new("Cara", new Morning(), () => Task.FromResult(
         Result.Success<IReadOnlyList<StudentMove>>(
