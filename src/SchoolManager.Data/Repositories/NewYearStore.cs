@@ -1,6 +1,8 @@
 using System.Globalization;
 using Dapper;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Exams;
+using SchoolManager.Domain.Exams;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Connection;
@@ -21,20 +23,30 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
     public const string Exists = "That year name is already used by another school year.";
     public const string SectionExists = "That section is already in the new year.";
     public const string NoClass = "That class was not found.";
+    public const string NoPlace = "That section is not a section of the next class.";
+    public const string NoFee = "That fee is not in the new year.";
+
+    private const string PlaceKey = "new_year.placements";
 
     private const string Format = "yyyy-MM-dd";
 
     private readonly UnitOfWorkFactory _work = new(connections, clock);
     private readonly FeeSetupStore _fees = new(connections, clock);
+    private readonly ResultsStore _results = new(connections, clock);
 
-    public Result<NewYearState> Read() => _work.Run(work =>
+    public Result<NewYearState> Read()
     {
-        var unit = (UnitOfWork)work;
+        var stale = StaleDecisions();
 
-        return Current(unit) is not { } current
-            ? Failure<NewYearState>(NoYear)
-            : Result.Success(State(unit, current, Next(unit, current)));
-    });
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            return Current(unit) is not { } current
+                ? Failure<NewYearState>(NoYear)
+                : Result.Success(State(unit, current, Next(unit, current), stale));
+        });
+    }
 
     public Result SaveDates(NewYearDates dates, CurrentUser user)
     {
@@ -53,6 +65,12 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
             if (dates.From <= current.To)
             {
                 return Failure<bool>(SaveNewYearDatesAction.AfterCurrent(current.To));
+            }
+
+            // No months between the years, so no fees and no days are lost.
+            if (dates.From.DayNumber - current.To.DayNumber > 31)
+            {
+                return Failure<bool>(SaveNewYearDatesAction.Gap(current.To));
             }
 
             var next = Next(unit, current);
@@ -121,7 +139,8 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
             var sections = unit.Connection.Execute(
                 """
                 INSERT INTO class_section (academic_year_id, class_level_id, stream_id, name, class_teacher_id, created_at, created_by)
-                SELECT @next, o.class_level_id, o.stream_id, o.name, o.class_teacher_id, @now, @user
+                SELECT @next, o.class_level_id, o.stream_id, o.name,
+                    (SELECT f.id FROM staff f WHERE f.id = o.class_teacher_id AND f.left_on IS NULL), @now, @user
                 FROM class_section o
                 WHERE o.academic_year_id = @cur AND NOT EXISTS (
                     SELECT 1 FROM class_section n WHERE n.academic_year_id = @next AND n.class_level_id = o.class_level_id
@@ -149,7 +168,8 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                 FROM section_teacher t JOIN class_section o ON o.id = t.class_section_id AND o.academic_year_id = @cur
                 JOIN class_section n ON n.academic_year_id = @next AND n.class_level_id = o.class_level_id
                     AND ifnull(n.stream_id, 0) = ifnull(o.stream_id, 0) AND n.name = o.name
-                WHERE NOT EXISTS (SELECT 1 FROM section_teacher x WHERE x.class_section_id = n.id);
+                WHERE NOT EXISTS (SELECT 1 FROM section_teacher x WHERE x.class_section_id = n.id)
+                    AND EXISTS (SELECT 1 FROM staff f WHERE f.id = t.staff_id AND f.left_on IS NULL);
                 """,
                 values, unit.Transaction);
 
@@ -266,6 +286,8 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
 
     private Result<NewYearStarted> StartInside(CurrentUser user)
     {
+        var stale = StaleDecisions();
+
         return _work.Run(work =>
         {
             var unit = (UnitOfWork)work;
@@ -276,14 +298,14 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
             }
 
             var next = Next(unit, current);
-            var state = State(unit, current, next);
+            var state = State(unit, current, next, stale);
 
             if (state.Problems.Count > 0 || next is null)
             {
                 return Failure<NewYearStarted>(state.Problems.Count > 0 ? state.Problems[0] : NoDraft);
             }
 
-            var moves = Moves(unit, current, next);
+            var moves = Moves(unit, current, next, stale);
             var now = Now();
             var lastEnrolment = Query<long>(unit, "SELECT ifnull(max(id), 0) FROM enrolment;").Single();
 
@@ -348,6 +370,17 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                 JOIN enrolment ne ON ne.student_id = m.student_id AND ne.academic_year_id = @next;
                 """,
                 values, unit.Transaction);
+            // Admission gives no roll number, so the students of each new section are numbered by name, from 1 (DEC-128).
+            unit.Connection.Execute(
+                """
+                CREATE TEMP TABLE ny_roll AS
+                SELECT e.id AS id, ROW_NUMBER() OVER (PARTITION BY e.class_section_id ORDER BY s.full_name COLLATE NOCASE, s.id) AS roll
+                FROM enrolment e JOIN student s ON s.id = e.student_id WHERE e.academic_year_id = @next AND e.roll_no IS NULL;
+                """,
+                values, unit.Transaction);
+            unit.Connection.Execute("UPDATE enrolment SET roll_no = (SELECT r.roll FROM ny_roll r WHERE r.id = enrolment.id) WHERE id IN (SELECT id FROM ny_roll);", transaction: unit.Transaction);
+            unit.Connection.Execute("DROP TABLE ny_roll;", transaction: unit.Transaction);
+            unit.Connection.Execute("DELETE FROM app_setting WHERE key = @key;", new { key = PlaceKey }, unit.Transaction);
             unit.Connection.Execute("DROP TABLE ny_move;", transaction: unit.Transaction);
 
             // The fees of the new year, by RULE-24, for the students who were just put in a class.
@@ -370,11 +403,164 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
         });
     }
 
+    public Result SavePlace(long sectionId, long? enrolmentId, long? newSectionId, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Current(unit) is not { } current)
+            {
+                return Failure<bool>(NoYear);
+            }
+
+            if (Next(unit, current) is not { } next)
+            {
+                return Failure<bool>(NoDraft);
+            }
+
+            if (newSectionId is { } wanted && Query<long>(
+                unit,
+                "SELECT count(*) FROM class_section WHERE id = @wanted AND academic_year_id = @year AND stream_id IS NOT NULL;",
+                new { wanted, year = next.Id }).Single() == 0)
+            {
+                return Failure<bool>(NoPlace);
+            }
+
+            var placed = Placements(unit);
+            var all = enrolmentId is null ? placed.Sections : placed.Students;
+            var key = enrolmentId ?? sectionId;
+
+            if (newSectionId is { } to)
+            {
+                all[key] = to;
+            }
+            else
+            {
+                all.Remove(key);
+            }
+
+            unit.Connection.Execute(
+                """
+                INSERT INTO app_setting (key, value, updated_at, updated_by) VALUES (@key, @value, @now, @user)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at, updated_by = excluded.updated_by;
+                """,
+                new { key = PlaceKey, value = System.Text.Json.JsonSerializer.Serialize(placed), now = Now(), user = user.Id }, unit.Transaction);
+            unit.History.Add(user, new HistoryEntry(
+                "PLACE", "academic_year", next.Id,
+                NewValues: new { placed = placed.Sections.Count + placed.Students.Count }));
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    public Result SaveFees(IReadOnlyList<NewYearFeeChange> changes, CurrentUser user)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(user);
+
+        return _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            if (Current(unit) is not { } current)
+            {
+                return Failure<bool>(NoYear);
+            }
+
+            if (Next(unit, current) is not { } next)
+            {
+                return Failure<bool>(NoDraft);
+            }
+
+            foreach (var change in changes)
+            {
+                if (!_fees.ChangeAmount(unit, user, next.Id, change.PlanId, change.Paise))
+                {
+                    return Failure<bool>(NoFee);
+                }
+            }
+
+            work.Commit();
+            return Result.Success(true);
+        });
+    }
+
+    // The decisions of the principal that are older than the suggestion of the marks as they are now (BUG-389, BUG-485). A finalised
+    // class is left alone. This reads with its own connections, before the one piece of work that may write.
+    private HashSet<long> StaleDecisions()
+    {
+        var saved = _work.Run(work =>
+        {
+            var unit = (UnitOfWork)work;
+
+            return Result.Success(Query<(long Enrolment, long Section, string Suggestion)>(
+                    unit,
+                    """
+                    SELECT e.id, e.class_section_id, f.suggestion FROM enrolment e JOIN final_result f ON f.enrolment_id = e.id
+                    JOIN academic_year y ON y.id = e.academic_year_id AND y.is_current = 1
+                    WHERE f.decision IS NOT NULL AND f.finalised_at IS NULL;
+                    """)
+                .ToList());
+        });
+
+        var stale = new HashSet<long>();
+
+        if (!saved.IsSuccess)
+        {
+            return stale;
+        }
+
+        foreach (var section in saved.Value.GroupBy(one => one.Section))
+        {
+            var inputs = _results.ReadInputs(section.Key);
+
+            if (!inputs.IsSuccess)
+            {
+                continue;
+            }
+
+            var now = WorkOutResultsAction.WorkOut(inputs.Value).ToDictionary(
+                one => one.EnrolmentId,
+                one => one.Output.Suggestion switch { ResultSuggestion.Promote => "PROMOTE", ResultSuggestion.Repeat => "REPEAT", _ => "PRINCIPAL_TO_DECIDE" });
+
+            foreach (var one in section.Where(one => !now.TryGetValue(one.Enrolment, out var current) || current != one.Suggestion))
+            {
+                stale.Add(one.Enrolment);
+            }
+        }
+
+        return stale;
+    }
+
+    private static Placed Placements(UnitOfWork unit)
+    {
+        var value = Query<string>(unit, "SELECT value FROM app_setting WHERE key = @key;", new { key = PlaceKey }).FirstOrDefault();
+
+        try
+        {
+            return value is null
+                ? new Placed([], [])
+                : System.Text.Json.JsonSerializer.Deserialize<Placed>(value) ?? new Placed([], []);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return new Placed([], []);
+        }
+    }
+
     // What is read: the year now, and the new one if its dates are saved.
 
     private sealed record Year(long Id, string Label, DateOnly From, DateOnly To);
 
-    private sealed record Move(long Enrolment, long StudentId, long? Target, string? Kind, string Class, string Section, string? Missing);
+    private sealed record Move(
+        long Enrolment, long StudentId, long? Target, string? Kind, string Class, string Section, string? Missing,
+        long OldSection, string Student, bool NeedsPlace, List<(long Id, string Name)>? Choices);
+
+    // Where the principal has placed students: whole sections by their old section, and single students by their enrolment.
+    private sealed record Placed(Dictionary<long, long> Sections, Dictionary<long, long> Students);
 
     private static Year? Current(UnitOfWork unit) => Query<(long Id, string Label, string From, string To)>(
             unit, "SELECT id, label, start_date, end_date FROM academic_year WHERE is_current = 1;")
@@ -387,9 +573,10 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
             new { start = Text(current.From) })
         .Select(row => new Year(row.Id, row.Label, Date(row.From), Date(row.To))).FirstOrDefault();
 
-    private static NewYearState State(UnitOfWork unit, Year current, Year? next)
+    private static NewYearState State(UnitOfWork unit, Year current, Year? next, HashSet<long> stale)
     {
-        var moves = Moves(unit, current, next);
+        var moves = Moves(unit, current, next, stale);
+        var places = Placements(unit);
         var classes = Query<(long Id, string Name, long? Stream, string? StreamName)>(
                 unit,
                 """
@@ -445,8 +632,54 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
         return new NewYearState(
             new NewYearDates(current.Label, current.From, current.To),
             next is null ? null : new NewYearDates(next.Label, next.From, next.To),
-            (int)sectionsToCopy, (int)subjectsToCopy, (int)plansToCopy, classes, nextSections, byClass, Problems(next, moves));
+            (int)sectionsToCopy, (int)subjectsToCopy, (int)plansToCopy, classes, nextSections, byClass, Problems(next, moves),
+            Places(moves, places), next is null ? [] : FeeLines(unit, next), Notes(unit, current, next));
     }
+
+    // The sections that lost their class teacher because the teacher has left. The year can start, but the principal should know.
+    private static List<string> Notes(UnitOfWork unit, Year current, Year? next)
+    {
+        if (next is null)
+        {
+            return [];
+        }
+
+        var names = Query<string>(
+                unit,
+                $"""
+                SELECT {ClassOf} || ' ' || n.name FROM class_section n JOIN class_level l ON l.id = n.class_level_id LEFT JOIN stream t ON t.id = n.stream_id
+                JOIN class_section o ON o.academic_year_id = @cur AND o.class_level_id = n.class_level_id
+                    AND ifnull(o.stream_id, 0) = ifnull(n.stream_id, 0) AND o.name = n.name
+                WHERE n.academic_year_id = @next AND n.class_teacher_id IS NULL AND o.class_teacher_id IS NOT NULL
+                ORDER BY l.sort_order, ifnull(n.stream_id, 0), n.name;
+                """,
+                new { cur = current.Id, next = next.Id })
+            .ToList();
+
+        return names.Count == 0
+            ? []
+            : [$"{string.Join(", ", names)} {(names.Count == 1 ? "has" : "have")} no class teacher because the teacher has left. Choose one under Classes."];
+    }
+
+    private static List<NewYearFee> FeeLines(UnitOfWork unit, Year next) => Query<(long Id, string Class, string Fee, long Paise)>(
+            unit,
+            $"""
+            SELECT p.id, {ClassOf}, h.name, ifnull((SELECT max(d.amount_paise) FROM fee_plan_due d WHERE d.fee_plan_id = p.id), 0)
+            FROM fee_plan p JOIN class_level l ON l.id = p.class_level_id LEFT JOIN stream t ON t.id = p.stream_id JOIN fee_head h ON h.id = p.fee_head_id
+            WHERE p.academic_year_id = @year ORDER BY l.sort_order, ifnull(p.stream_id, 0), h.priority;
+            """,
+            new { year = next.Id })
+        .Select(row => new NewYearFee(row.Id, row.Class, row.Fee, row.Paise))
+        .ToList();
+
+    private static List<NewYearPlace> Places(List<Move> moves, Placed placed) => moves
+        .Where(one => one.Choices is not null)
+        .GroupBy(one => one.OldSection)
+        .Select(group => new NewYearPlace(
+            group.Key, group.First().Section, group.First().Choices!.Select(one => new NewYearChoice(one.Id, one.Name)).ToList(),
+            placed.Sections.TryGetValue(group.Key, out var whole) ? whole : null,
+            group.Select(one => new NewYearStudentPlace(one.Enrolment, one.Student, placed.Students.TryGetValue(one.Enrolment, out var own) ? own : null)).ToList()))
+        .ToList();
 
     // The check of UI-45. Starting the year is refused while it finds anything.
     private static List<string> Problems(Year? next, List<Move> moves)
@@ -469,6 +702,16 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                 $"{total} {(total == 1 ? "student has" : "students have")} no moving-up decision: {string.Join(", ", undecided.Select(group => $"{group.Key} ({group.Count()})"))}. Decide on the Results page."));
         }
 
+        var unplaced = moves.Where(one => one.NeedsPlace).ToList();
+
+        if (unplaced.Count > 0)
+        {
+            var names = unplaced.Take(5).Select(one => $"{one.Student} ({one.Section})");
+            problems.Add(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{unplaced.Count} {(unplaced.Count == 1 ? "student needs" : "students need")} a stream in the next class: {string.Join(", ", names)}{(unplaced.Count > 5 ? $" and {unplaced.Count - 5} more" : string.Empty)}. Choose it in the step for moving up."));
+        }
+
         foreach (var group in moves.Where(one => one.Missing is not null).GroupBy(one => one.Missing!).OrderBy(one => one.Key, StringComparer.Ordinal))
         {
             problems.Add(string.Create(
@@ -479,8 +722,9 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
         return problems;
     }
 
-    private static List<Move> Moves(UnitOfWork unit, Year current, Year? next)
+    private static List<Move> Moves(UnitOfWork unit, Year current, Year? next, HashSet<long> stale)
     {
+        var placed = Placements(unit);
         var levels = Query<(long Id, long Order)>(unit, "SELECT id, sort_order FROM class_level WHERE is_active = 1 ORDER BY sort_order;").ToList();
         var nextSections = next is null
             ? []
@@ -490,13 +734,26 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                     new { year = next.Id })
                 .ToDictionary(row => (row.Level, row.Stream ?? 0, row.Name.ToUpperInvariant()), row => row.Id);
 
+        // The sections of the new year that belong to a stream, by class.
+        var streamed = next is null
+            ? []
+            : Query<(long Id, long Level, string Name)>(
+                    unit,
+                    $"""
+                    SELECT o.id, o.class_level_id, {ClassOf} || ' ' || o.name FROM class_section o JOIN class_level l ON l.id = o.class_level_id
+                    JOIN stream t ON t.id = o.stream_id WHERE o.academic_year_id = @year ORDER BY t.name, o.name;
+                    """,
+                    new { year = next.Id })
+                .GroupBy(row => row.Level)
+                .ToDictionary(group => group.Key, group => group.Select(row => (row.Id, row.Name)).ToList());
+
         var list = new List<Move>();
 
-        foreach (var row in Query<(long Id, long StudentId, long Level, long? Stream, string Name, long Order, string Class, string Section, string? Decision, string? Suggestion, long Finalised)>(
+        foreach (var row in Query<(long Id, long StudentId, long Level, long? Stream, string Name, long Order, string Class, string Section, string? Decision, string? Suggestion, long Finalised, long OldSection, string Student)>(
                 unit,
                 $"""
                 SELECT e.id, e.student_id, o.class_level_id, o.stream_id, o.name, l.sort_order,
-                    {ClassOf}, {ClassOf} || ' ' || o.name, f.decision, f.suggestion, f.finalised_at IS NOT NULL
+                    {ClassOf}, {ClassOf} || ' ' || o.name, f.decision, f.suggestion, f.finalised_at IS NOT NULL, o.id, s.full_name
                 FROM enrolment e JOIN student s ON s.id = e.student_id JOIN class_section o ON o.id = e.class_section_id
                 JOIN class_level l ON l.id = o.class_level_id LEFT JOIN stream t ON t.id = o.stream_id
                 LEFT JOIN final_result f ON f.enrolment_id = e.id
@@ -506,8 +763,11 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                 """,
                 new { year = current.Id }))
         {
-            // The principal's decision wins. Without one, a finalised result suggests, and a pass line decides nothing before that.
-            var decision = row.Decision ?? (row.Finalised == 1 && row.Suggestion is "PROMOTE" or "REPEAT" ? row.Suggestion : null);
+            // The principal's decision wins, if the result is final or the decision was made on the suggestion as it is now (BUG-485).
+            // Without a decision, a finalised result suggests, and a pass line decides nothing before that.
+            var decision = row.Finalised == 0 && stale.Contains(row.Id)
+                ? null
+                : row.Decision ?? (row.Finalised == 1 && row.Suggestion is "PROMOTE" or "REPEAT" ? row.Suggestion : null);
             var place = levels.FindIndex(one => one.Id == row.Level);
             long? after = place >= 0 && place + 1 < levels.Count ? levels[place + 1].Id : null;
 
@@ -520,6 +780,8 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
 
             long? target = null;
             string? missing = null;
+            var needsPlace = false;
+            List<(long Id, string Name)>? choices = null;
 
             if (kind is "PROMOTED" or "REPEATED" && next is not null)
             {
@@ -528,6 +790,21 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                 if (nextSections.TryGetValue((level, row.Stream ?? 0, row.Name.ToUpperInvariant()), out var found))
                 {
                     target = found;
+                }
+                else if (row.Stream is null && streamed.TryGetValue(level, out var options))
+                {
+                    // A class without streams moving into one with streams: the principal says where each student goes.
+                    choices = options;
+                    var wanted = placed.Students.TryGetValue(row.Id, out var own) ? own : placed.Sections.TryGetValue(row.OldSection, out var whole) ? whole : (long?)null;
+
+                    if (wanted is { } chosen && options.Any(one => one.Id == chosen))
+                    {
+                        target = chosen;
+                    }
+                    else
+                    {
+                        needsPlace = true;
+                    }
                 }
                 else
                 {
@@ -538,7 +815,7 @@ public sealed class NewYearStore(DbConnectionFactory connections, IClock clock) 
                 }
             }
 
-            list.Add(new Move(row.Id, row.StudentId, target, kind, row.Class, row.Section, missing));
+            list.Add(new Move(row.Id, row.StudentId, target, kind, row.Class, row.Section, missing, row.OldSection, row.Student, needsPlace, choices));
         }
 
         return list;

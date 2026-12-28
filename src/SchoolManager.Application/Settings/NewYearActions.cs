@@ -27,6 +27,9 @@ public sealed record NewYearMove(string Class, int Promote, int Repeat, int Pass
 /// <param name="FeePlansToCopy">Fee amounts of this year that the new year does not have yet.</param>
 /// <param name="NextSections">The sections of the new year, such as "Class 9 A".</param>
 /// <param name="Problems">What the check found. Starting the year is refused while there is one.</param>
+/// <param name="Places">The classes whose students must be placed in a stream of the next class (Class 10 to Class 11).</param>
+/// <param name="Fees">The fee amounts copied into the new year, which can be changed until it starts.</param>
+/// <param name="Notes">What the principal should know, which does not stop the year.</param>
 public sealed record NewYearState(
     NewYearDates Current,
     NewYearDates? Next,
@@ -36,7 +39,28 @@ public sealed record NewYearState(
     IReadOnlyList<NewYearClass> Classes,
     IReadOnlyList<string> NextSections,
     IReadOnlyList<NewYearMove> Moves,
-    IReadOnlyList<string> Problems);
+    IReadOnlyList<string> Problems,
+    IReadOnlyList<NewYearPlace> Places,
+    IReadOnlyList<NewYearFee> Fees,
+    IReadOnlyList<string> Notes);
+
+/// <summary>A section of the next class that students can be placed in.</summary>
+public sealed record NewYearChoice(long SectionId, string Name);
+
+/// <param name="Own">The section chosen for this student alone, or null if the student follows the whole section.</param>
+public sealed record NewYearStudentPlace(long EnrolmentId, string Name, long? Own);
+
+/// <summary>
+/// A class that moves up into a class with streams (RULE-11): where its students go. The whole section can be placed at once, and a
+/// single student can be placed differently.
+/// </summary>
+/// <param name="Chosen">Where the whole section goes, or null.</param>
+public sealed record NewYearPlace(long SectionId, string Class, IReadOnlyList<NewYearChoice> Choices, long? Chosen, IReadOnlyList<NewYearStudentPlace> Students);
+
+/// <param name="Paise">The amount of each instalment, in whole rupees.</param>
+public sealed record NewYearFee(long PlanId, string Class, string Fee, long Paise);
+
+public sealed record NewYearFeeChange(long PlanId, long Paise);
 
 /// <param name="Promoted">Students who moved to the next class.</param>
 /// <param name="Repeated">Students who stay in the same class.</param>
@@ -59,6 +83,12 @@ public interface INewYearStore
 
     /// <summary>Copies the fee amounts and the sibling discount that the new year lacks. Gives the number of fee amounts made.</summary>
     Result<int> CopyFees(CurrentUser user);
+
+    /// <summary>Places the students of a section (or one student, if <paramref name="enrolmentId"/> is given) in a section of the next class. Null takes the place away.</summary>
+    Result SavePlace(long sectionId, long? enrolmentId, long? newSectionId, CurrentUser user);
+
+    /// <summary>Changes the amounts of the fees copied into the new year. They can still be changed after the year has started, as always (DEC-53).</summary>
+    Result SaveFees(IReadOnlyList<NewYearFeeChange> changes, CurrentUser user);
 
     /// <summary>
     /// The last step, in one transaction for the whole school: moves the students up, makes their fees, and makes the new year current.
@@ -96,6 +126,11 @@ public sealed class SaveNewYearDatesAction(INewYearStore store) : IAction
 
     public static Permission Permission => NewYearAccess.Permission;
 
+    public const string NotAYear = "A school year is about 12 months long. Check the first and the last day.";
+
+    public static string Gap(DateOnly end) =>
+        string.Create(CultureInfo.InvariantCulture, $"The new year must start right after the current year ends on {end:d MMMM yyyy}, with no months between.");
+
     public static string AfterCurrent(DateOnly end) =>
         string.Create(CultureInfo.InvariantCulture, $"The new year must start after the current year ends on {end:d MMMM yyyy}.");
 
@@ -119,9 +154,53 @@ public sealed class SaveNewYearDatesAction(INewYearStore store) : IAction
             return Result.Failure(new AppError(AppErrorKind.Input, NotFirstDay));
         }
 
-        return dates.To <= dates.From
-            ? Result.Failure(new AppError(AppErrorKind.Input, EndBeforeStart))
+        if (dates.To <= dates.From)
+        {
+            return Result.Failure(new AppError(AppErrorKind.Input, EndBeforeStart));
+        }
+
+        // Between 11 and 13 months, so a typing mistake in the year is caught.
+        var days = dates.To.DayNumber - dates.From.DayNumber + 1;
+
+        return days is < 330 or > 400
+            ? Result.Failure(new AppError(AppErrorKind.Input, NotAYear))
             : await Task.Run(() => store.SaveDates(dates with { Label = dates.Label.Trim() }, user));
+    }
+}
+
+/// <summary>Step 4: where the students of a class go when the next class has streams.</summary>
+public sealed class SaveNewYearPlaceAction(INewYearStore store) : IAction
+{
+    public static Permission Permission => NewYearAccess.Permission;
+
+    public async Task<Result> RunAsync(CurrentUser user, long sectionId, long? enrolmentId, long? newSectionId)
+    {
+        var allowed = RolePermissions.Check(user, Permission);
+
+        return allowed.IsSuccess ? await Task.Run(() => store.SavePlace(sectionId, enrolmentId, newSectionId, user)) : allowed;
+    }
+}
+
+/// <summary>Step 3: the amounts of the fees in the new year.</summary>
+public sealed class SaveNewYearFeesAction(INewYearStore store) : IAction
+{
+    public const string WholeRupees = "A fee amount is a whole number of rupees, more than 0.";
+
+    public static Permission Permission => NewYearAccess.Permission;
+
+    public async Task<Result> RunAsync(CurrentUser user, IReadOnlyList<NewYearFeeChange> changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        var allowed = RolePermissions.Check(user, Permission);
+
+        if (!allowed.IsSuccess)
+        {
+            return allowed;
+        }
+
+        return changes.Any(one => one.Paise <= 0 || one.Paise % 100 != 0 || one.Paise > 100_000_000)
+            ? Result.Failure(new AppError(AppErrorKind.Input, WholeRupees))
+            : await Task.Run(() => store.SaveFees(changes, user));
     }
 }
 

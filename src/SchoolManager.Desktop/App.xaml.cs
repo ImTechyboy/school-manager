@@ -1132,6 +1132,7 @@ public partial class App : System.Windows.Application
                 return saved.IsSuccess ? box.FolderName : null;
             },
             Alone = work => _backups is { } runner ? runner.AloneAsync(work) : work(),
+            Today = () => clock.Today,
         };
     }
 

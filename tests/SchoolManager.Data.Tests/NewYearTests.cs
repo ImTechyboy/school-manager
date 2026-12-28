@@ -5,6 +5,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
+using SchoolManager.Domain.Amounts;
 using Xunit;
 
 namespace SchoolManager.Data.Tests;
@@ -54,6 +55,9 @@ public sealed class NewYearTests : FeeTests
         Assert.Equal(SaveNewYearDatesAction.NotFirstDay, (await dates.RunAsync(Principal, Dates with { From = new DateOnly(2027, 4, 2) })).Error!.Message);
         Assert.Equal(SaveNewYearDatesAction.EndBeforeStart, (await dates.RunAsync(Principal, Dates with { To = new DateOnly(2027, 4, 1) })).Error!.Message);
         Assert.Equal(SaveNewYearDatesAction.AfterCurrent(new DateOnly(2027, 3, 31)), (await dates.RunAsync(Principal, Dates with { From = new DateOnly(2027, 3, 1) })).Error!.Message);
+        Assert.Equal(SaveNewYearDatesAction.NotAYear, (await dates.RunAsync(Principal, Dates with { To = new DateOnly(2090, 1, 31) })).Error!.Message);
+        Assert.Equal(SaveNewYearDatesAction.NotAYear, (await dates.RunAsync(Principal, Dates with { To = new DateOnly(2027, 9, 30) })).Error!.Message);
+        Assert.Equal(SaveNewYearDatesAction.Gap(new DateOnly(2027, 3, 31)), (await dates.RunAsync(Principal, new("2028-29", new DateOnly(2028, 4, 1), new DateOnly(2029, 3, 31)))).Error!.Message);
         Assert.Equal(SaveNewYearDatesAction.NoLabel, (await dates.RunAsync(Principal, Dates with { Label = " " })).Error!.Message);
         Assert.Equal(NewYearStore.NoDraft, (await new CopyNewYearClassesAction(_store).RunAsync(Principal)).Error!.Message);
         Assert.True((await dates.RunAsync(Principal, Dates)).IsSuccess);
@@ -149,8 +153,9 @@ public sealed class NewYearTests : FeeTests
     [Fact]
     public async Task The_total_owed_by_each_student_is_the_same_before_and_after_except_for_the_new_years_fees()
     {
-        await School(30);
-        var dues = (await Admit("2026-04-01", 12)) ;
+        await Save(Plan(1, "Tuition", 1000), Plan(2, "Tuition", 1200), Plan(_top, "Tuition", 2000));
+        var dues = await Admit("2026-04-01", 12);
+        await School(30, plans: false);
         await Dues(dues, 500);
         _clock.Today = Date("2026-04-02");
         await Create(null);
@@ -209,6 +214,82 @@ public sealed class NewYearTests : FeeTests
         Assert.Equal(12 - again.Value.PassedOut, Number("SELECT count(*) FROM enrolment WHERE academic_year_id = 2;"));
     }
 
+    // TEST-165: Class 1 moves into a class with streams. The principal places the students, the whole section or one by one, each pays
+    // the fees of their stream, and the roll numbers of a new section go by name (BUG-483, BUG-487, BUG-491).
+    [Fact]
+    public async Task Students_are_placed_in_a_stream_and_get_the_fees_and_roll_numbers_of_their_new_section()
+    {
+        var (science, commerce) = (Number("SELECT min(id) FROM stream;"), Number("SELECT max(id) FROM stream;"));
+        var (scienceName, commerceName) = (Rows($"SELECT name FROM stream WHERE id = {science};")[0], Rows($"SELECT name FROM stream WHERE id = {commerce};")[0]);
+        _pc.Execute("UPDATE class_section SET stream_id = " + science + " WHERE id = 12;");
+        await Save(
+            Plan(1, "Tuition", 1000),
+            new FeePlan(new FeePlanKey(2, science, Type("Tuition")), Tenth, false, Money.FromRupees(1500)),
+            new FeePlan(new FeePlanKey(2, commerce, Type("Tuition")), Tenth, false, Money.FromRupees(1800)));
+        _pc.Execute(
+            $"""
+            INSERT INTO student (id, admission_no, full_name, search_text, date_of_birth, gender, admission_date, status, created_at, created_by)
+            VALUES (7001, 'S1', 'Zed', 'zed', '2015-01-01', 'MALE', '2026-04-01', 'ACTIVE', {By}), (7002, 'S2', 'Amit', 'amit', '2015-01-01', 'MALE', '2026-04-01', 'ACTIVE', {By}),
+                   (7003, 'S3', 'Kiran', 'kiran', '2015-01-01', 'MALE', '2026-04-01', 'ACTIVE', {By});
+            INSERT INTO enrolment (id, student_id, academic_year_id, class_section_id, joined_on, created_at, created_by)
+            VALUES (7001, 7001, 1, 11, '2026-04-01', {By}), (7002, 7002, 1, 11, '2026-04-01', {By}), (7003, 7003, 1, 11, '2026-04-01', {By});
+            INSERT INTO final_result (enrolment_id, outcome, suggestion, decision, detail_json, finalised_at, created_at, created_by)
+            SELECT id, 'PASS', 'PROMOTE', 'PROMOTE', {Json}, '2027-03-20T09:00:00Z', {By} FROM enrolment WHERE id > 7000;
+            INSERT INTO staff (id, staff_no, full_name, designation, joined_on, left_on, created_at, created_by) VALUES (91, 'E91', 'Old Teacher', 'Teacher', '2020-04-01', '2026-12-01', {By});
+            UPDATE class_section SET class_teacher_id = 91 WHERE id = 11;
+            """);
+        Assert.True((await new SaveNewYearDatesAction(_store).RunAsync(Principal, Dates)).IsSuccess);
+        Assert.True((await new CopyNewYearClassesAction(_store).RunAsync(Principal)).IsSuccess);
+        Assert.True((await new AddNewYearSectionAction(_store).RunAsync(Principal, 2, commerce, "Q")).IsSuccess);
+        Assert.True((await new CopyNewYearFeesAction(_store).RunAsync(Principal)).IsSuccess);
+
+        // The teacher who has left is not copied, and the principal is told.
+        Assert.Null(_pc.Read<long?>("SELECT class_teacher_id FROM class_section WHERE academic_year_id = 2 AND class_level_id = 1 AND name = 'Q';"));
+        var state = (await new ReadNewYearAction(_store).RunAsync(Principal)).Value;
+        Assert.Contains(state.Notes, note => note.Contains("no class teacher because the teacher has left", StringComparison.Ordinal));
+
+        // Until they are placed, the check names the students and the year does not start.
+        var need = state.Problems.Single(problem => problem.Contains("need a stream", StringComparison.Ordinal));
+        Assert.StartsWith("3 students need a stream in the next class: ", need, StringComparison.Ordinal);
+        Assert.Contains("Amit", need, StringComparison.Ordinal);
+        var place = state.Places.Single();
+        Assert.Equal(2, place.Choices.Count);
+        var (inScience, inCommerce) = (place.Choices.Single(one => one.Name.Contains(scienceName, StringComparison.Ordinal)).SectionId, place.Choices.Single(one => one.Name.Contains(commerceName, StringComparison.Ordinal)).SectionId);
+        var refused = await new StartNewYearAction(_store, new TestBackups()).RunAsync(Principal, "C:\\Backups");
+        Assert.Equal(state.Problems[0], refused.Error!.Message);
+
+        // Only the principal places students, and only in a section of the next class that belongs to a stream.
+        var save = new SaveNewYearPlaceAction(_store);
+        Assert.Equal(AppErrorKind.Permission, (await save.RunAsync(Admin, 11, null, inScience)).Error!.Kind);
+        Assert.Equal(NewYearStore.NoPlace, (await save.RunAsync(Principal, 11, null, 11)).Error!.Message);
+        Assert.True((await save.RunAsync(Principal, 11, null, inScience)).IsSuccess);
+        Assert.True((await save.RunAsync(Principal, 11, 7003, inCommerce)).IsSuccess);
+        Assert.Empty((await new ReadNewYearAction(_store).RunAsync(Principal)).Value.Problems);
+
+        // Fees can be changed in the new year before it starts, in whole rupees.
+        var fees = (await new ReadNewYearAction(_store).RunAsync(Principal)).Value.Fees;
+        var commerceFee = fees.Single(one => one.Class.EndsWith(commerceName, StringComparison.Ordinal));
+        Assert.Equal(180000, commerceFee.Paise);
+        Assert.Equal(SaveNewYearFeesAction.WholeRupees, (await new SaveNewYearFeesAction(_store).RunAsync(Principal, [new(commerceFee.PlanId, 190050)])).Error!.Message);
+        Assert.Equal(AppErrorKind.Permission, (await new SaveNewYearFeesAction(_store).RunAsync(Admin, [new(commerceFee.PlanId, 190000)])).Error!.Kind);
+        Assert.Equal(NewYearStore.NoFee, (await new SaveNewYearFeesAction(_store).RunAsync(Principal, [new(Number("SELECT min(id) FROM fee_plan WHERE academic_year_id = 1;"), 190000)])).Error!.Message);
+        Assert.True((await new SaveNewYearFeesAction(_store).RunAsync(Principal, [new(commerceFee.PlanId, 190000)])).IsSuccess);
+
+        var started = await new StartNewYearAction(_store, new TestBackups()).RunAsync(Principal, "C:\\Backups");
+        Assert.True(started.IsSuccess, started.Error?.Message);
+
+        // Two in Science and one in Commerce, each with the fees of the stream, and numbered by name from 1.
+        Assert.Equal(
+            [$"Amit|{scienceName}|1|150000", $"Kiran|{commerceName}|1|190000", $"Zed|{scienceName}|2|150000"],
+            Rows(
+                """
+                SELECT s.full_name || '|' || t.name || '|' || e.roll_no || '|' || (SELECT max(c.net_paise) FROM charge c WHERE c.student_id = s.id AND c.due_date >= '2027-04-01')
+                FROM enrolment e JOIN student s ON s.id = e.student_id JOIN class_section o ON o.id = e.class_section_id JOIN stream t ON t.id = o.stream_id
+                WHERE e.academic_year_id = 2 AND s.id > 7000 ORDER BY s.full_name;
+                """));
+        Assert.Equal(0, Number("SELECT count(*) FROM app_setting WHERE key = 'new_year.placements';"));
+    }
+
     // Changed dates make the fee amounts be copied again, and a year that has started cannot be started again.
     [Fact]
     public async Task The_steps_can_be_left_and_the_dates_changed_before_the_year_starts()
@@ -219,10 +300,10 @@ public sealed class NewYearTests : FeeTests
         Assert.Equal(3, (await new CopyNewYearFeesAction(_store).RunAsync(Principal)).Value);
 
         // Another start month: the copied amounts have the old due dates, so they are dropped and made again by the next copy.
-        Assert.True((await new SaveNewYearDatesAction(_store).RunAsync(Principal, Dates with { From = new DateOnly(2027, 6, 1), To = new DateOnly(2028, 5, 31) })).IsSuccess);
+        Assert.True((await new SaveNewYearDatesAction(_store).RunAsync(Principal, Dates with { From = new DateOnly(2027, 5, 1), To = new DateOnly(2028, 4, 30) })).IsSuccess);
         Assert.Equal(0, Number("SELECT count(*) FROM fee_plan WHERE academic_year_id = 2;"));
         Assert.Equal(3, (await new CopyNewYearFeesAction(_store).RunAsync(Principal)).Value);
-        Assert.Equal("2027-06-10", Rows("SELECT min(d.due_date) FROM fee_plan_due d JOIN fee_plan p ON p.id = d.fee_plan_id WHERE p.academic_year_id = 2;")[0]);
+        Assert.Equal("2027-05-10", Rows("SELECT min(d.due_date) FROM fee_plan_due d JOIN fee_plan p ON p.id = d.fee_plan_id WHERE p.academic_year_id = 2;")[0]);
 
         // The name of another school year cannot be taken.
         Assert.Equal(NewYearStore.Exists, (await new SaveNewYearDatesAction(_store).RunAsync(Principal, Dates with { Label = Rows("SELECT label FROM academic_year WHERE id = 1;")[0] })).Error!.Message);
@@ -231,9 +312,13 @@ public sealed class NewYearTests : FeeTests
     }
 
     // Three sections, three fee amounts and students in Class 1, Class 2 and the top class, with a decision for each.
-    private async Task School(int pupils)
+    private async Task School(int pupils, bool plans = true)
     {
-        await Save(Plan(1, "Tuition", 1000), Plan(2, "Tuition", 1200), Plan(_top, "Tuition", 2000));
+        if (plans)
+        {
+            await Save(Plan(1, "Tuition", 1000), Plan(2, "Tuition", 1200), Plan(_top, "Tuition", 2000));
+        }
+
         _pc.Execute(
             $"""
             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {pupils})
@@ -250,13 +335,13 @@ public sealed class NewYearTests : FeeTests
             $"""
             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {pupils})
             INSERT INTO final_result (enrolment_id, outcome, suggestion, decision, detail_json, finalised_at, created_at, created_by)
-            SELECT 1000 + i, 'PASS', 'PROMOTE', CASE WHEN i % 10 = 0 THEN 'REPEAT' ELSE 'PROMOTE' END, {Json}, NULL, {By} FROM n;
+            SELECT 1000 + i, 'PASS', 'PROMOTE', CASE WHEN i % 10 = 0 THEN 'REPEAT' ELSE 'PROMOTE' END, {Json}, '2027-03-20T09:00:00Z', {By} FROM n;
             """);
     }
 
     // The principal's decision for each student who has none: moving up.
     private void Decide() => _pc.Execute(
-        $"INSERT INTO final_result (enrolment_id, outcome, suggestion, decision, detail_json, created_at, created_by) SELECT id, 'PASS', 'PROMOTE', 'PROMOTE', {Json}, {By} FROM enrolment WHERE id NOT IN (SELECT enrolment_id FROM final_result);");
+        $"INSERT INTO final_result (enrolment_id, outcome, suggestion, decision, detail_json, finalised_at, created_at, created_by) SELECT id, 'PASS', 'PROMOTE', 'PROMOTE', {Json}, '2027-03-20T09:00:00Z', {By} FROM enrolment WHERE id NOT IN (SELECT enrolment_id FROM final_result);");
 
     // The first three steps.
     private async Task Prepare()

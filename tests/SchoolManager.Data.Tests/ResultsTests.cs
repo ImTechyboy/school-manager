@@ -1,5 +1,6 @@
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Exams;
 using SchoolManager.Application.Students;
@@ -417,5 +418,28 @@ public sealed class ResultsTests : IDisposable
     private sealed class NoPhotos : IPhotoShrinker
     {
         public Result<byte[]> Shrink(byte[] photo) => throw new NotSupportedException();
+    }
+
+    // TEST-165: the new school year counts a decision of the principal only while it fits the suggestion of the marks as they are now (BUG-485).
+    [Fact]
+    public async Task The_new_year_does_not_count_a_decision_made_before_the_marks_changed()
+    {
+        await EnterAll();
+        Assert.Equal(3, (await new WorkOutResultsAction(_store).RunAsync(Principal, Section)).Value);
+        Assert.True((await new DecideResultAction(_store).RunAsync(Principal, Section, 911, "REPEAT", "Needs more time")).IsSuccess);
+        var year = new NewYearStore(_pc.Database, _clock);
+        Assert.True(year.SaveDates(new NewYearDates("2027-28", new DateOnly(2027, 4, 1), new DateOnly(2028, 3, 31)), Principal).IsSuccess);
+
+        // Asha stays in the class, as the principal decided.
+        var move = year.Read().Value.Moves.Single(one => one.Class == _pc.Read<string>("SELECT name FROM class_level ORDER BY id LIMIT 1;"));
+        Assert.Equal(1, move.Repeat);
+
+        // A mark is put right so that Asha now fails: the old decision was made against another suggestion, so it is asked for again.
+        await Change(_final, "Maths", 911, new(MarkStatus.Scored, 1000));
+        await Change(_half, "Maths", 911, new(MarkStatus.Scored, 1000));
+        await Change(_final, "Sanskrit", 911, new(MarkStatus.Scored, 1000));
+        await Change(_half, "Sanskrit", 911, new(MarkStatus.Scored, 1000));
+        var after = year.Read().Value.Moves.Single(one => one.Class == move.Class);
+        Assert.Equal((0, move.NoDecision + 1), (after.Repeat, after.NoDecision));
     }
 }

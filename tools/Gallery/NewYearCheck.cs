@@ -40,6 +40,9 @@ internal static class NewYearCheck
             "The school works in 2026-27 now (1 Apr 2026 to 31 Mar 2027).", "1. Dates of the new year", "2. Classes and sections",
             "3. Fee amounts", "4. Moving up", "5. Check", "6. Start", "Class 8 A: 28 move up, 2 stay, 0 pass out, 1 with no decision",
             "• 1 student has no moving-up decision: Class 8 A (1). Decide on the Results page.",
+            "• 2 students need a stream in the next class: Asha Verma (Class 10 A), Bina Rao (Class 10 A). Choose it in the step for moving up.",
+            "Class 9 A has no class teacher because the teacher has left. Choose one under Classes.",
+            "Class 10 A goes to the next class. Choose where:", "Class 8: Tuition", "Asha Verma",
         })
         {
             if (!words.Contains(word))
@@ -124,7 +127,40 @@ internal static class NewYearCheck
             yield return "Steps: Start is on while a student has no decision";
         }
 
+        // The fee amounts can be changed before the year starts, in whole rupees.
+        Named<TextBox>(page, "FeeAmount1").Text = "11a";
+        SettingsCheck.Until(() => Named<Button>(page, "SaveYearFees").IsEnabled);
+        ShellCheck.Click(Named<Button>(page, "SaveYearFees"));
+        SettingsCheck.Until(() => page.Problem.Length > 0);
+        Settle(window);
+
+        if (page.Problem != SaveNewYearFeesAction.WholeRupees || year.Fee != 100000 || Named<TextBox>(page, "FeeAmount1").Text != "11a")
+        {
+            yield return $"Steps: an amount that is not whole rupees was saved, or not explained, or lost (\"{page.Problem}\")";
+        }
+
+        Named<TextBox>(page, "FeeAmount1").Text = "1100";
+        SettingsCheck.Until(() => Named<Button>(page, "SaveYearFees").IsEnabled);
+        ShellCheck.Click(Named<Button>(page, "SaveYearFees"));
+        SettingsCheck.Until(() => year.Fee == 110000);
+        SettingsCheck.Until(() => page.Message == "Fee amounts saved.");
+        Settle(window);
+
+        // The students of Class 10 are placed in a stream, the whole section at once. Until then the year does not start.
         year.Decided = true;
+        Settle(window);
+
+        if (page.MainButton!.IsEnabled)
+        {
+            yield return "Steps: Start is on while students have no stream";
+        }
+
+        Named<ComboBox>(page, "PlaceSection10").SelectedIndex = 1;
+        SettingsCheck.Until(() => Named<Button>(page, "SaveYearPlaces").IsEnabled);
+        ShellCheck.Click(Named<Button>(page, "SaveYearPlaces"));
+        SettingsCheck.Until(() => year.Chosen == 101);
+        SettingsCheck.Until(() => page.Message == "Saved.");
+        Settle(window);
         ShellCheck.Click(Named<Button>(page, "AddYearSection"));
         SettingsCheck.Until(() => page.Problem.Length > 0);
         Settle(window);
@@ -143,7 +179,7 @@ internal static class NewYearCheck
 
         if (!page.MainButton!.IsEnabled)
         {
-            yield return "Steps: Start is off when every step is done";
+            yield return $"Steps: Start is off when every step is done (\"{page.Status}\")";
         }
 
         ShellCheck.Click(page.MainButton!);
@@ -166,7 +202,8 @@ internal static class NewYearCheck
             new NewYearParts(year, backups)
             {
                 BackupFolder = () => Task.FromResult<string?>("D:\\Backups"),
-                AskToStart = (_, _) => ask?.Invoke() ?? true,
+                AskToStart = (_, _, _) => ask?.Invoke() ?? true,
+                Today = () => new DateOnly(2027, 3, 20),
             },
             new CurrentUser(1, "Test user", Role.Principal));
         var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, dark, at => at == PageId.Home ? page : null);
@@ -217,6 +254,12 @@ internal static class NewYearCheck
 
         public string? Added { get; private set; }
 
+        public long? Chosen { get; private set; }
+
+        public long? Own { get; private set; }
+
+        public long Fee { get; private set; } = 100000;
+
         public Result<NewYearState> Read()
         {
             var sections = SectionsToCopy == 0 ? new List<string> { "Class 8 A", "Class 9 A" } : [];
@@ -233,6 +276,11 @@ internal static class NewYearCheck
                 problems.Add("Save the dates of the new year first.");
             }
 
+            if (Chosen is null && Own is null)
+            {
+                problems.Add("2 students need a stream in the next class: Asha Verma (Class 10 A), Bina Rao (Class 10 A). Choose it in the step for moving up.");
+            }
+
             if (!Decided)
             {
                 problems.Add("1 student has no moving-up decision: Class 8 A (1). Decide on the Results page.");
@@ -241,7 +289,12 @@ internal static class NewYearCheck
             return Result.Success(new NewYearState(
                 Now, Next, SectionsToCopy, SectionsToCopy * 4, FeePlansToCopy,
                 [new NewYearClass(8, null, "Class 8"), new NewYearClass(9, null, "Class 9")], sections,
-                [new NewYearMove("Class 8 A", 28, 2, 0, Decided ? 0 : 1), new NewYearMove("Class 9 A", 30, 0, 0, 0)], problems));
+                [new NewYearMove("Class 8 A", 28, 2, 0, Decided ? 0 : 1), new NewYearMove("Class 9 A", 30, 0, 0, 0)], problems,
+                [new NewYearPlace(
+                    10, "Class 10 A", [new NewYearChoice(101, "Class 11 Science A"), new NewYearChoice(102, "Class 11 Commerce A")], Chosen,
+                    [new NewYearStudentPlace(1, "Asha Verma", Own), new NewYearStudentPlace(2, "Bina Rao", null)])],
+                [new NewYearFee(1, "Class 8", "Tuition", Fee), new NewYearFee(2, "Class 9", "Tuition", 120000)],
+                ["Class 9 A has no class teacher because the teacher has left. Choose one under Classes."]));
         }
 
         public Result SaveDates(NewYearDates dates, CurrentUser user)
@@ -268,6 +321,26 @@ internal static class NewYearCheck
             var made = FeePlansToCopy;
             FeePlansToCopy = 0;
             return Result.Success(made);
+        }
+
+        public Result SavePlace(long sectionId, long? enrolmentId, long? newSectionId, CurrentUser user)
+        {
+            if (enrolmentId is null)
+            {
+                Chosen = newSectionId;
+            }
+            else
+            {
+                Own = newSectionId;
+            }
+
+            return Result.Success();
+        }
+
+        public Result SaveFees(IReadOnlyList<NewYearFeeChange> changes, CurrentUser user)
+        {
+            Fee = changes.Single(one => one.PlanId == 1).Paise;
+            return Result.Success();
         }
 
         public Result<NewYearStarted> Start(CurrentUser user)

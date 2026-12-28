@@ -19,10 +19,14 @@ public sealed record NewYearParts(INewYearStore Store, IBackups Backups)
     /// <summary>Runs the last step while no other backup is running.</summary>
     public Func<Func<Task<Result<NewYearStarted>>>, Task<Result<NewYearStarted>>> Alone { get; init; } = work => work();
 
-    /// <summary>Asks whether to start the year. Gets the new year's name.</summary>
-    public Func<System.Windows.Window?, string, bool> AskToStart { get; init; } = (owner, label) => ConfirmBox.Ask(
+    /// <summary>Today, to see whether the new year is far away.</summary>
+    public Func<DateOnly> Today { get; init; } = () => DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>Asks whether to start the year. Gets the new year's name, and whether its first day is still far away.</summary>
+    public Func<System.Windows.Window?, string, bool, bool> AskToStart { get; init; } = (owner, label, early) => ConfirmBox.Ask(
         owner, $"Start the school year {label}?",
-        "A backup is made first. Then every student moves up or stays, the new fees are made, and the school works in the new year. This cannot be undone.",
+        (early ? "The first day of this year is still far away: until then the school would work in a year that has not begun. " : string.Empty)
+        + "A backup is made first. Then every student moves up or stays, the new fees are made, and the school works in the new year. This cannot be undone.",
         "Start the new year", "Not yet");
 }
 
@@ -53,6 +57,14 @@ public sealed class NewYearSection : UserControl, IPageFooter
     private readonly Button _addSection = new() { Content = "Add section", Name = "AddYearSection" };
     private readonly TextBlock _feesState = Text(string.Empty, "Body", 8);
     private readonly Button _copyFees = new() { Content = "Copy fee amounts", Name = "CopyYearFees" };
+    private readonly StackPanel _notes = new() { Name = "YearNotes" };
+    private readonly StackPanel _feeLines = new() { Name = "YearFees" };
+    private readonly Button _saveFees = new() { Content = "Save fee amounts", Name = "SaveYearFees", IsEnabled = false };
+    private readonly StackPanel _places = new() { Name = "YearPlaces" };
+    private readonly Button _savePlaces = new() { Content = "Save where they go", Name = "SaveYearPlaces", IsEnabled = false };
+    private readonly Dictionary<long, TextBox> _feeBoxes = [];
+    private readonly Dictionary<long, ComboBox> _sectionBoxes = [];
+    private readonly Dictionary<(long Section, long Enrolment), ComboBox> _studentBoxes = [];
     private readonly StackPanel _moves = new() { Name = "YearMoves" };
     private readonly StackPanel _problems = new() { Name = "YearProblems" };
     private readonly Button _start = new() { Content = "Start the new school year", Name = "StartYear", IsEnabled = false };
@@ -75,6 +87,12 @@ public sealed class NewYearSection : UserControl, IPageFooter
         _copyClasses.SetResourceReference(StyleProperty, "SecondButton");
         _addSection.SetResourceReference(StyleProperty, "SecondButton");
         _copyFees.SetResourceReference(StyleProperty, "SecondButton");
+        _saveFees.SetResourceReference(StyleProperty, "SecondButton");
+        _savePlaces.SetResourceReference(StyleProperty, "SecondButton");
+        _saveFees.HorizontalAlignment = HorizontalAlignment.Left;
+        _savePlaces.HorizontalAlignment = HorizontalAlignment.Left;
+        _saveFees.Click += async (_, _) => await DoAsync(_saveFees, SaveFeesAsync);
+        _savePlaces.Click += async (_, _) => await DoAsync(_savePlaces, SavePlacesAsync);
         _start.SetResourceReference(StyleProperty, "MainButton");
         _saveDates.HorizontalAlignment = HorizontalAlignment.Left;
         _copyClasses.HorizontalAlignment = HorizontalAlignment.Left;
@@ -99,6 +117,7 @@ public sealed class NewYearSection : UserControl, IPageFooter
 
         var classes = new StackPanel();
         classes.Children.Add(_classesState);
+        classes.Children.Add(_notes);
         classes.Children.Add(_copyClasses);
         classes.Children.Add(_sections);
         classes.Children.Add(Text("A class that grew needs a section of its own. Add it here.", "Label", 4));
@@ -108,11 +127,16 @@ public sealed class NewYearSection : UserControl, IPageFooter
         var fees = new StackPanel();
         fees.Children.Add(_feesState);
         fees.Children.Add(_copyFees);
+        fees.Children.Add(Text("Fees often go up in a new year. Change an amount here before the year starts (whole rupees for each instalment).", "Label", 8));
+        fees.Children.Add(_feeLines);
+        fees.Children.Add(_saveFees);
         page.Children.Add(Step("3. Fee amounts", fees));
 
         var moving = new StackPanel();
         moving.Children.Add(Text("Who moves up, who stays and who passes out. The principal decides on the Results page.", "Label", 8));
         moving.Children.Add(_moves);
+        moving.Children.Add(_places);
+        moving.Children.Add(_savePlaces);
         page.Children.Add(Step("4. Moving up", moving));
 
         var check = new StackPanel();
@@ -233,8 +257,76 @@ public sealed class NewYearSection : UserControl, IPageFooter
             _problems.Children.Add(Text("✓ Nothing stops the new year.", "Body"));
         }
 
+        _notes.Children.Clear();
+
+        foreach (var note in state.Notes)
+        {
+            _notes.Children.Add(Text(note, "Label", 4));
+        }
+
+        ShowFees(state);
+        ShowPlaces(state);
         _status = state.Problems.Count == 0 ? "Ready to start." : NotReady;
         Enable();
+    }
+
+    private void ShowFees(NewYearState state)
+    {
+        // What was typed stays, so an amount that was refused can be corrected.
+        var typed = _feeBoxes.ToDictionary(one => one.Key, one => one.Value.Text);
+        _feeLines.Children.Clear();
+        _feeBoxes.Clear();
+
+        foreach (var fee in state.Fees)
+        {
+            var box = Box(typed.GetValueOrDefault(fee.PlanId) ?? (fee.Paise / 100).ToString(System.Globalization.CultureInfo.InvariantCulture), 9);
+            box.Name = $"FeeAmount{fee.PlanId}";
+            box.Width = 110;
+            box.TextChanged += (_, _) => Enable();
+            _feeBoxes[fee.PlanId] = box;
+            _feeLines.Children.Add(Row(new TextBlock { Text = $"{fee.Class}: {fee.Fee}", Width = 300, VerticalAlignment = VerticalAlignment.Center }.With("Body"), Text("₹", "Body"), box));
+        }
+    }
+
+    private void ShowPlaces(NewYearState state)
+    {
+        _places.Children.Clear();
+        _sectionBoxes.Clear();
+        _studentBoxes.Clear();
+
+        foreach (var place in state.Places)
+        {
+            var whole = Choices(place, $"PlaceSection{place.SectionId}", "Choose", place.Chosen);
+            _sectionBoxes[place.SectionId] = whole;
+            var students = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
+
+            foreach (var student in place.Students)
+            {
+                var own = Choices(place, $"PlaceStudent{student.EnrolmentId}", "Same as the section", student.Own);
+                _studentBoxes[(place.SectionId, student.EnrolmentId)] = own;
+                students.Children.Add(Row(new TextBlock { Text = student.Name, Width = 240, VerticalAlignment = VerticalAlignment.Center }.With("Body"), own));
+            }
+
+            _places.Children.Add(Text($"{place.Class} goes to the next class. Choose where:", "Label", 4));
+            _places.Children.Add(whole);
+            _places.Children.Add(new Expander { Header = "A student who goes somewhere else", Content = students, Margin = new Thickness(0, 4, 0, 8) });
+        }
+    }
+
+    // The first entry takes the place away, so the student follows the whole section again, or the section is not placed.
+    private ComboBox Choices(NewYearPlace place, string name, string none, long? chosen)
+    {
+        var box = new ComboBox { Name = name, MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Left }.With("DropDown");
+        box.Items.Add(none);
+
+        foreach (var choice in place.Choices)
+        {
+            box.Items.Add(choice.Name);
+        }
+
+        box.SelectedIndex = chosen is { } id ? 1 + place.Choices.ToList().FindIndex(one => one.SectionId == id) : 0;
+        box.SelectionChanged += (_, _) => Enable();
+        return box;
     }
 
     private void Enable()
@@ -248,6 +340,8 @@ public sealed class NewYearSection : UserControl, IPageFooter
 
         _copyClasses.IsEnabled = !_busy && _state is { Next: not null, SectionsToCopy: > 0 } or { Next: not null, SubjectsToCopy: > 0 };
         _copyFees.IsEnabled = !_busy && _state is { Next: not null, FeePlansToCopy: > 0 };
+        _saveFees.IsEnabled = !_busy && _state is not null && ChangedFees().Count > 0;
+        _savePlaces.IsEnabled = !_busy && _state is not null && ChangedPlaces().Count > 0;
         _start.IsEnabled = !_busy && ready;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -344,6 +438,71 @@ public sealed class NewYearSection : UserControl, IPageFooter
         return copied.IsSuccess ? Result.Success() : Result.Failure(copied.Error!);
     }
 
+    // The fee lines whose box holds another amount than the one saved. A box that is not a whole number is kept as it is for the action to refuse.
+    private List<NewYearFeeChange> ChangedFees() => _state is null
+        ? []
+        : [.. _state.Fees
+            .Select(fee => (Fee: fee, Text: _feeBoxes.TryGetValue(fee.PlanId, out var box) ? box.Text.Trim() : null))
+            .Where(one => one.Text is not null && one.Text != (one.Fee.Paise / 100).ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Select(one => new NewYearFeeChange(one.Fee.PlanId, long.TryParse(one.Text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var rupees) ? rupees * 100 : -1))];
+
+    // Each place that was changed: (old section, one student or null, the new section or null).
+    private List<(long Section, long? Enrolment, long? To)> ChangedPlaces()
+    {
+        var changes = new List<(long, long?, long?)>();
+
+        foreach (var place in _state?.Places ?? [])
+        {
+            long? Picked(ComboBox box) => box.SelectedIndex > 0 ? place.Choices[box.SelectedIndex - 1].SectionId : null;
+
+            if (_sectionBoxes.TryGetValue(place.SectionId, out var whole) && Picked(whole) != place.Chosen)
+            {
+                changes.Add((place.SectionId, null, Picked(whole)));
+            }
+
+            foreach (var student in place.Students.Where(one => _studentBoxes.ContainsKey((place.SectionId, one.EnrolmentId))))
+            {
+                if (Picked(_studentBoxes[(place.SectionId, student.EnrolmentId)]) != student.Own)
+                {
+                    changes.Add((place.SectionId, student.EnrolmentId, Picked(_studentBoxes[(place.SectionId, student.EnrolmentId)])));
+                }
+            }
+        }
+
+        return changes;
+    }
+
+    private async Task<Result> SaveFeesAsync()
+    {
+        var changes = ChangedFees();
+        var saved = await Task.Run(() => new SaveNewYearFeesAction(_parts.Store).RunAsync(_user, changes));
+
+        if (saved.IsSuccess)
+        {
+            _done.Text = "Fee amounts saved.";
+        }
+
+        return saved;
+    }
+
+    private async Task<Result> SavePlacesAsync()
+    {
+        var changes = ChangedPlaces();
+
+        foreach (var (section, enrolment, to) in changes)
+        {
+            var saved = await Task.Run(() => new SaveNewYearPlaceAction(_parts.Store).RunAsync(_user, section, enrolment, to));
+
+            if (!saved.IsSuccess)
+            {
+                return saved;
+            }
+        }
+
+        _done.Text = "Saved.";
+        return Result.Success();
+    }
+
     private async Task<Result> StartAsync()
     {
         if (_state?.Next is not { } next)
@@ -351,7 +510,7 @@ public sealed class NewYearSection : UserControl, IPageFooter
             return Result.Failure(new AppError(AppErrorKind.Rule, NewYearSection.NotReady));
         }
 
-        if (!_parts.AskToStart(System.Windows.Window.GetWindow(this), next.Label))
+        if (!_parts.AskToStart(System.Windows.Window.GetWindow(this), next.Label, next.From.DayNumber - _parts.Today().DayNumber > 21))
         {
             return Result.Success();
         }

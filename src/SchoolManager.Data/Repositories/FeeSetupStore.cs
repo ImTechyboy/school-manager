@@ -360,6 +360,30 @@ public sealed class FeeSetupStore(DbConnectionFactory connections, IClock clock)
     /// For a new school year (TASK-066): makes the fee amounts that one year has and another lacks, with due dates for the new start.
     /// Hidden fee types are left out (DEC-53). Gives the number made.
     /// </summary>
+    // The amount of every instalment of a plan of the new year, which is not current yet. False if the plan is not in that year.
+    internal bool ChangeAmount(UnitOfWork unit, CurrentUser user, long year, long plan, long paise)
+    {
+        var old = Query<long>(unit, "SELECT ifnull(max(d.amount_paise), 0) FROM fee_plan p LEFT JOIN fee_plan_due d ON d.fee_plan_id = p.id WHERE p.id = @plan AND p.academic_year_id = @year;", new { plan, year }).Single();
+
+        if (Count(unit, "SELECT count(*) FROM fee_plan WHERE id = @plan AND academic_year_id = @year;", new { plan, year }) == 0)
+        {
+            return false;
+        }
+
+        if (old != paise)
+        {
+            Execute(unit, "UPDATE fee_plan_due SET amount_paise = @paise WHERE fee_plan_id = @plan;", new { plan, paise });
+            Execute(
+                unit,
+                "UPDATE fee_plan SET updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @plan;",
+                new { plan, now = Now(), user = user.Id });
+            unit.History.Add(user, new HistoryEntry(
+                "EDIT", "fee_plan", plan, OldValues: new { amountPaise = old }, NewValues: new { amountPaise = paise }));
+        }
+
+        return true;
+    }
+
     internal int CopyPlans(UnitOfWork unit, CurrentUser user, long from, long to, DateOnly toStart)
     {
         var have = Plans(unit, to).Select(row => row.Plan.Key).ToHashSet();
