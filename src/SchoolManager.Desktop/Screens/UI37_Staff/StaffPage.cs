@@ -6,6 +6,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens.UI38_SalarySetup;
 
 namespace SchoolManager.Desktop.Screens.UI37_Staff;
 
@@ -79,6 +80,12 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal };
     private readonly LeaveTab _leaveTab;
     private readonly PayslipsTab? _payslipsTab;
+    private readonly SalaryTab _salaryTab;
+    private readonly SalarySetupView? _setup;
+    private readonly SegmentedChoice _payroll = new() { Name = "PayrollTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
+    private Grid _staffView = new();
+    private bool _setupLoaded;
+    private bool _onParts;
     private readonly SegmentedChoice _tabs = new() { Name = "StaffTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
     private bool _saveShown;
     private readonly Dictionary<string, FieldLabel> _fields = [];
@@ -115,6 +122,9 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _leaveTab = new LeaveTab(work, clock, user) { Visibility = Visibility.Collapsed };
         _leaveTab.Changed += (_, _) => Typed();
         _payslipsTab = payroll is null ? null : new PayslipsTab(payroll, user) { Visibility = Visibility.Collapsed };
+        _salaryTab = new SalaryTab(work, clock, user) { Visibility = Visibility.Collapsed };
+        _salaryTab.Changed += (_, _) => Typed();
+        _setup = _salaryTab.MayView ? new SalarySetupView(work, clock, user) { Visibility = Visibility.Collapsed } : null;
         _name.Name = "StaffName";
         _add.Name = "AddStaff";
 
@@ -186,11 +196,11 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
     public IReadOnlyDictionary<string, FieldLabel> Fields => _fields;
 
-    public Button? MainButton => _add;
+    public Button? MainButton => _onParts ? null : _add;
 
-    public Button? NewButton => _add;
+    public Button? NewButton => _onParts ? null : _add;
 
-    public bool HasUnsavedWork => _busy || ((IUnsavedWork)_side).HasUnsavedWork;
+    public bool HasUnsavedWork => _busy || ((IUnsavedWork)_side).HasUnsavedWork || _setup is { HasUnsavedWork: true };
 
     private DateOnly Today => _clock.Today;
 
@@ -217,6 +227,12 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _tabs.Items.Add("Details");
         _tabs.Items.Add("Leave");
 
+        // The Salary tab is for the roles that may see salaries. It is after Leave so that the tabs that are there keep their places.
+        if (_salaryTab.MayView)
+        {
+            _tabs.Items.Add("Salary");
+        }
+
         if (_payslipsTab is { MayView: true })
         {
             _tabs.Items.Add("Payslips");
@@ -230,6 +246,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         form.Children.Add(_leavePart);
         form.Children.Add(_backPart);
         form.Children.Add(_leaveTab);
+        form.Children.Add(_salaryTab);
 
         if (_payslipsTab is not null)
         {
@@ -247,7 +264,26 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         var grid = new Grid();
         grid.Children.Add(top);
         grid.Children.Add(_side);
-        Content = grid;
+        _staffView = grid;
+
+        // UI-38 Salary setup is the second part of this page, for the roles that may see salaries.
+        if (_setup is null)
+        {
+            Content = grid;
+            return;
+        }
+
+        _payroll.Items.Add("Staff");
+        _payroll.Items.Add("Salary parts");
+        _payroll.SelectedIndex = 0;
+        _payroll.Visibility = Visibility.Visible;
+        _payroll.SelectionChanged += async (_, _) => await ShowPayrollAsync();
+        var shell = new DockPanel();
+        DockPanel.SetDock(_payroll, Dock.Top);
+        shell.Children.Add(_payroll);
+        shell.Children.Add(_staffView);
+        shell.Children.Add(_setup);
+        Content = shell;
     }
 
     private StackPanel? _shownButtons;
@@ -388,6 +424,10 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         {
             var mayChange = RolePermissions.For(_user.Role, AddLeaveAction.Permission) == Grant.Yes;
             await _leaveTab.ShowAsync(row.Id, mayChange && !row.HasLeft, mayChange);
+            if (_salaryTab.MayView)
+            {
+                await _salaryTab.ShowAsync(row.Id, !row.HasLeft);
+            }
 
             if (_payslipsTab is { MayView: true })
             {
@@ -400,6 +440,29 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _side.HasChanges = false;
         _add.IsEnabled = false;
         _side.IsOpen = true;
+    }
+
+    // Staff and Salary parts (UI-38) are two parts of this page. Nothing is left behind in the drawer.
+    private async Task ShowPayrollAsync()
+    {
+        var toParts = _payroll.SelectedIndex == 1;
+
+        if (toParts && _side.IsOpen && !_side.RequestClose())
+        {
+            _payroll.SelectedIndex = 0;
+            return;
+        }
+
+        _onParts = toParts;
+        _staffView.Visibility = Shown(!toParts);
+        _setup!.Visibility = Shown(toParts);
+        MainButtonChanged?.Invoke(this, EventArgs.Empty);
+
+        if (toParts && !_setupLoaded)
+        {
+            _setupLoaded = true;
+            await _setup.LoadAsync();
+        }
     }
 
     private async Task<StaffBank?> ReadBankAsync(long id)
@@ -416,7 +479,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
 
     private void ShowPart(StackPanel part)
     {
-        _tabs.Visibility = Shown(part == _details && _editing is not null && _leaveTab.MayView);
+        _tabs.Visibility = Shown(part == _details && _editing is not null && (_leaveTab.MayView || _salaryTab.MayView));
         _details.Visibility = Shown(part == _details);
         _leavePart.Visibility = Shown(part == _leavePart);
         _backPart.Visibility = Shown(part == _backPart);
@@ -440,24 +503,33 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     {
         var shown = _tabs.Visibility == Visibility.Visible && _tabs.SelectedIndex >= 0 ? _tabs.Items[_tabs.SelectedIndex] as string : null;
         var onLeave = shown == "Leave";
+        var onSalary = shown == "Salary";
         var onPayslips = shown == "Payslips";
         _leaveTab.Visibility = Shown(onLeave);
+        _salaryTab.Visibility = Shown(onSalary);
 
         if (_payslipsTab is not null)
         {
             _payslipsTab.Visibility = Shown(onPayslips);
         }
 
-        _save.Visibility = Shown(_saveShown && !onLeave && !onPayslips);
+        _save.Visibility = Shown(_saveShown && !onLeave && !onSalary && !onPayslips);
 
         if (_tabs.Visibility == Visibility.Visible)
         {
-            _details.Visibility = Shown(!onLeave && !onPayslips);
+            _details.Visibility = Shown(!onLeave && !onSalary && !onPayslips);
         }
     }
 
     /// <summary>The Details and Leave tabs of the drawer, for a check.</summary>
     public SegmentedChoice Tabs => _tabs;
+
+    /// <summary>The Salary tab and Salary parts (UI-38), for a check.</summary>
+    public SalaryTab SalaryTab => _salaryTab;
+
+    public SalarySetupView? SalarySetup => _setup;
+
+    public SegmentedChoice PayrollTabs => _payroll;
 
     private string Snapshot() => string.Join(
         '|',
@@ -469,7 +541,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     {
         if (!_filling)
         {
-            _side.HasChanges = Snapshot() != _asOpened;
+            _side.HasChanges = Snapshot() != _asOpened || _salaryTab.HasChanges;
         }
     }
 

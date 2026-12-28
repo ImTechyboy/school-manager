@@ -29,6 +29,7 @@ internal static class StaffCheck
         problems.AddRange(BankReadFails(themes));
         problems.AddRange(LeaveAsks(themes));
         problems.AddRange(Hidden(themes));
+        problems.AddRange(SalaryFlow(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -58,9 +59,9 @@ internal static class StaffCheck
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-list.png"));
         OpenRow(page, "Sunita Verma");
 
-        if (!page.Tabs.IsVisible || page.Tabs.Items.Count != 2)
+        if (!page.Tabs.IsVisible || page.Tabs.Items.Count != 3)
         {
-            yield return $"{name}: the drawer of a staff member has no Details and Leave tabs";
+            yield return $"{name}: the drawer of a staff member has no Details, Leave and Salary tabs";
         }
 
         page.Tabs.SelectedIndex = 1;
@@ -219,6 +220,189 @@ internal static class StaffCheck
         window.Close();
     }
 
+    // TASK-073: the Salary tab (UI-37) and the Salary parts (UI-38). The principal changes, the accountant views, the admin sees neither.
+    private static IEnumerable<string> SalaryFlow(ThemeService themes)
+    {
+        var office = new Office();
+        var (window, page, _) = Open(themes, office, Role.Principal);
+        OpenRow(page, "Sunita Verma");
+        page.Tabs.SelectedItem = "Salary";
+        Settle(window);
+        var tab = page.SalaryTab;
+
+        if (!tab.IsVisible || page.NameBox.IsVisible || page.SaveButton.IsVisible || !tab.SaveButton.IsVisible)
+        {
+            yield return "The Salary tab does not replace the details and Save, or has no Save salary for the principal";
+        }
+
+        if (tab.Boxes.Count != 3 || tab.Boxes.Any(box => box is MoneyBox { Amount: not null } money && money.Amount.Value.Paise != 0)
+            || tab.Boxes[2].Text != "0")
+        {
+            yield return $"A first salary does not start with every box at 0 ({tab.Boxes.Count} boxes)";
+        }
+
+        tab.Boxes[0].Text = "20,000";
+        tab.Boxes[2].Text = "12.5";
+        ShellCheck.Click(tab.SaveButton);
+        Until(() => office.SalaryStore.Saved.Count == 1 && Words(page).Any(one => one.Contains("The salary was saved", StringComparison.Ordinal)));
+        Settle(window);
+        var saved = office.SalaryStore.Saved.Single();
+
+        if (saved.Lines.Single(line => line.PartId == 1).AmountPaise != 2_000_000 || saved.Lines.Single(line => line.PartId == 3).PercentBp != 1250)
+        {
+            yield return "The salary is not saved with the amounts and the share that were typed";
+        }
+
+        if (tab.Table.Items.Count != 1 || page.Side.HasChanges)
+        {
+            yield return "After saving, the salary is not in the list, or the drawer still says that something is not saved";
+        }
+
+        if (Words(page).Any(one => one.Contains("No salary has been set", StringComparison.Ordinal)))
+        {
+            yield return "\"No salary has been set\" stays after the first salary is saved";
+        }
+
+        // BUG-594: typed amounts are not thrown away without a question.
+        tab.AskToLeave = _ => false;
+        ((MoneyBox)tab.Boxes[0]).Text = "30,000";
+        ShellCheck.Click(tab.NewButton);
+        Settle(window);
+
+        if (((MoneyBox)tab.Boxes[0]).Amount?.Paise != 3_000_000 || !page.Side.HasChanges)
+        {
+            yield return "A typed amount is thrown away by New salary without a question, or the drawer does not say that it is not saved";
+        }
+
+        tab.AskToLeave = _ => true;
+        ShellCheck.Click(tab.NewButton);
+        Settle(window);
+
+        if (((MoneyBox)tab.Boxes[0]).Amount?.Paise != 2_000_000 || page.Side.HasChanges)
+        {
+            yield return "After leaving what was typed, the saved amounts are not back, or the drawer still says that something is not saved";
+        }
+
+        // A salary that starts on the same day is replaced only after a question.
+        tab.AskToReplace = _ => false;
+        ((MoneyBox)tab.Boxes[0]).Text = "25,000";
+        ShellCheck.Click(tab.SaveButton);
+        Settle(window);
+
+        if (office.SalaryStore.Saved.Single().Lines.Single(line => line.PartId == 1).AmountPaise != 2_000_000)
+        {
+            yield return "A salary of the same day is replaced although the answer was to keep it";
+        }
+
+        tab.AskToReplace = _ => true;
+        ((MoneyBox)tab.Boxes[0]).Text = "20,000";
+
+        // BUG-606: after an empty day the keyboard is not on Save salary.
+        tab.FromBox.SelectedDate = null;
+        ShellCheck.Click(tab.SaveButton);
+        Settle(window);
+
+        if (tab.SaveButton.IsKeyboardFocused)
+        {
+            yield return "After an empty day the keyboard is on Save salary, not in the day box";
+        }
+
+        tab.FromBox.SelectedDate = DateTime.Today;
+
+        tab.Boxes[2].Text = "abc";
+        ShellCheck.Click(tab.SaveButton);
+        Settle(window);
+
+        if (office.SalaryStore.Saved.Count != 1 || !Words(page).Any(one => one.Contains("A share must be from 0 to 100", StringComparison.Ordinal)))
+        {
+            yield return "A share that is not a number is saved, or the box does not say what is wrong";
+        }
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"salary tab: {problem}";
+        }
+
+        // UI-38: the parts. The principal adds one, and the table shows it.
+        page.Tabs.SelectedIndex = 0;
+        page.Side.IsOpen = false;
+        Settle(window);
+        page.PayrollTabs.SelectedIndex = 1;
+        var setup = page.SalarySetup!;
+        Until(() => setup.Table.Items.Count == 3);
+
+        if (!setup.IsEditable || page.NewButton is not null)
+        {
+            yield return "Salary parts is not editable for the principal, or Add staff is still the main button";
+        }
+
+        setup.NameBox.Text = "Bonus";
+        ShellCheck.Click(setup.AddButton);
+        Until(() => setup.Table.Items.Count == 4);
+
+        if (office.SalaryStore.Items.All(part => part.Name != "Bonus") || !Words(setup).Any(one => one.Contains("The part was added", StringComparison.Ordinal)))
+        {
+            yield return "A new salary part is not added, or the page does not say so";
+        }
+
+        if (setup.HasUnsavedWork)
+        {
+            yield return "Salary parts says that something is not saved after a part was added";
+        }
+
+        // BUG-594: a part that is typed is not thrown away by choosing another part without a question.
+        setup.AskToLeave = _ => false;
+        setup.NameBox.Text = "Typed part";
+        setup.Table.SelectedIndex = 1;
+        Settle(window);
+
+        if (setup.NameBox.Text != "Typed part" || !setup.HasUnsavedWork || !UnsavedWork.In(page))
+        {
+            yield return "A typed salary part is lost by choosing another part, or leaving the page does not count it as unsaved";
+        }
+
+        setup.AskToLeave = _ => true;
+        setup.NameBox.Text = string.Empty;
+
+        foreach (var problem in GalleryCheck.Cut(setup))
+        {
+            yield return $"salary parts: {problem}";
+        }
+
+        window.Close();
+
+        var (viewWindow, viewPage, _) = Open(themes, new Office(), Role.Accountant);
+        OpenRow(viewPage, "Sunita Verma");
+        viewPage.Tabs.SelectedItem = "Salary";
+        Settle(viewWindow);
+
+        if (!viewPage.SalaryTab.IsVisible || viewPage.SalaryTab.SaveButton.IsVisible)
+        {
+            yield return "The accountant does not see the Salary tab read-only";
+        }
+
+        viewPage.Side.IsOpen = false;
+        viewPage.PayrollTabs.SelectedIndex = 1;
+        Until(() => viewPage.SalarySetup!.Table.Items.Count == 3);
+
+        if (viewPage.SalarySetup!.IsEditable)
+        {
+            yield return "The accountant can change the salary parts";
+        }
+
+        viewWindow.Close();
+
+        var (adminWindow, adminPage, _) = Open(themes, new Office(), Role.Admin);
+        OpenRow(adminPage, "Sunita Verma");
+
+        if (adminPage.Tabs.Items.Contains("Salary") || adminPage.SalarySetup is not null || adminPage.PayrollTabs.IsVisible)
+        {
+            yield return "The admin sees the Salary tab or the Salary parts";
+        }
+
+        adminWindow.Close();
+    }
+
     private static (ShellWindow Window, StaffPage Page, Office Office) Open(
         ThemeService themes, Office office, Role role, int width = 1366, int height = 720, bool dark = false)
     {
@@ -274,9 +458,69 @@ internal static class StaffCheck
     private static List<string> Words(FrameworkElement root) =>
         GalleryCheck.Elements(root).OfType<TextBlock>().Select(text => text.Text).ToList();
 
+    /// <summary>The salary parts and salaries in memory (TASK-073).</summary>
+    internal sealed class SalaryStore : SchoolManager.Application.Payroll.ISalaries
+    {
+        public List<SalaryPart> Items { get; } =
+        [
+            new(1, "Basic", SalaryKind.Earning, false, true, true, true, 1),
+            new(2, "HRA", SalaryKind.Earning, false, true, false, true, 1),
+            new(3, "PF", SalaryKind.Deduction, true, false, false, true, 1),
+        ];
+
+        public List<StaffSalary> Saved { get; } = [];
+
+        public IReadOnlyList<SalaryPart> Parts() => [.. Items];
+
+        public SalaryPart? Part(long id) => Items.FirstOrDefault(part => part.Id == id);
+
+        public long AddPart(SalaryPartInput part, long by, DateTimeOffset at)
+        {
+            var id = Items.Max(one => one.Id) + 1;
+            Items.Add(new(id, part.Name, part.Kind, part.PercentOfBasic, part.ReducesWithAbsence, part.IsBasic, true, 1));
+
+            return id;
+        }
+
+        public void ChangePart(long id, SalaryPartInput part, long by, DateTimeOffset at)
+        {
+            var index = Items.FindIndex(one => one.Id == id);
+            Items[index] = Items[index] with
+            {
+                Name = part.Name, Kind = part.Kind, PercentOfBasic = part.PercentOfBasic, ReducesWithAbsence = part.ReducesWithAbsence,
+                Version = Items[index].Version + 1,
+            };
+        }
+
+        public void SetPartActive(long id, bool active, long by, DateTimeOffset at)
+        {
+            var index = Items.FindIndex(one => one.Id == id);
+            Items[index] = Items[index] with { Active = active, Version = Items[index].Version + 1 };
+        }
+
+        public bool PartUsed(long id) => Saved.Any(one => one.Lines.Any(line => line.PartId == id));
+
+        public IReadOnlyList<StaffSalary> SalariesOf(long staffId) => [.. Saved.Where(one => one.StaffId == staffId).OrderByDescending(one => one.From)];
+
+        public long? SalaryOn(long staffId, DateOnly from) => Saved.FirstOrDefault(one => one.StaffId == staffId && one.From == from)?.Id;
+
+        public long Save(long staffId, DateOnly from, IReadOnlyList<SalaryLine> lines, long by, DateTimeOffset at)
+        {
+            var id = SalaryOn(staffId, from) ?? (Saved.Count == 0 ? 1 : Saved.Max(one => one.Id) + 1);
+            Saved.RemoveAll(one => one.Id == id);
+            Saved.Add(new StaffSalary(id, staffId, from, lines, 1));
+
+            return id;
+        }
+    }
+
     /// <summary>The staff and their logins in memory, with a real transaction in miniature: nothing stays unless it is committed.</summary>
     internal sealed class Office : IUnitOfWorkFactory, IUnitOfWork, IStaff, IHistory, IClock, INumberSeries
     {
+        public SalaryStore SalaryStore { get; } = new();
+
+        public SchoolManager.Application.Payroll.ISalaries Salaries => SalaryStore;
+
         private readonly UsersCheck.People _people = new();
 
     public UsersCheck.People People => _people;

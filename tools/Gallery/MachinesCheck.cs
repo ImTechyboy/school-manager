@@ -367,6 +367,8 @@ internal static class MachinesCheck
     /// <summary>The staff, three starter shifts that are not confirmed, and one machine, in memory.</summary>
     private sealed class Hub : IUnitOfWorkFactory, IUnitOfWork, IClock
     {
+        public SchoolManager.Application.Payroll.ISalaries Salaries => throw new NotSupportedException();
+
         private readonly StaffCheck.Office _staff = new();
         private readonly Setup _setup;
 

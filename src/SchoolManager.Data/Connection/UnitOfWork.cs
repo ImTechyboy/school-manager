@@ -38,6 +38,7 @@ public sealed class UnitOfWork : IUnitOfWork
         Settings = new SettingsRepository(this, clock);
         Users = new UserRepository(this, clock);
         Staff = new StaffRepository(this);
+        Salaries = new SalaryRepository(this);
         Attendance = new AttendanceSetupRepository(this);
     }
 
@@ -54,6 +55,8 @@ public sealed class UnitOfWork : IUnitOfWork
     public IUsers Users { get; }
 
     public IStaff Staff { get; }
+
+    public ISalaries Salaries { get; }
 
     public IAttendanceSetup Attendance { get; }
 

@@ -389,6 +389,8 @@ internal static class UsersCheck
     /// <summary>The people in memory. It stands in for the data, which the Gallery does not use.</summary>
     internal sealed class People : IUnitOfWorkFactory, IUnitOfWork, IUsers, IHistory, IClock
     {
+        public SchoolManager.Application.Payroll.ISalaries Salaries => throw new NotSupportedException();
+
         private readonly List<UserRow> _users =
         [
             new(2, "principal", "Asha Principal", Role.Principal, null, null, true, 1),

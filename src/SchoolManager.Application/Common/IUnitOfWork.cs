@@ -18,6 +18,8 @@ public interface IUnitOfWork : IDisposable
 
     IStaff Staff { get; }
 
+    ISalaries Salaries { get; }
+
     IAttendanceSetup Attendance { get; }
 
     void Commit();

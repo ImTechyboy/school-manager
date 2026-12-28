@@ -493,6 +493,8 @@ internal static class SectionsCheck
     internal sealed class Office : ISchoolStore, IHolidayStore, IUnitOfWorkFactory, IUnitOfWork, ISettings, IHistory,
         IPcSettings, IReceiptPrinter, ILicenceStore
     {
+        public SchoolManager.Application.Payroll.ISalaries Salaries => throw new NotSupportedException();
+
         public Dictionary<string, string> Values { get; } = new()
         {
             ["security.auto_lock_minutes"] = "10",

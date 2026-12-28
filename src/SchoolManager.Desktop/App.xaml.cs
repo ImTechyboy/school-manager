@@ -959,6 +959,7 @@ public partial class App : System.Windows.Application
             CertificateFit = new CertificateFit(),
             IdCards = students,
             IdCardPaper = new IdCardPrinter(new PrinterService(), InPractice),
+            IdCardPdf = new IdCardPdfWriter(InPractice),
             IdCardLooks = new IdCardLookStore(database, clock),
             IdCardPreview = new IdCardPrinter(new PrinterService(), InPractice),
             IdCardFit = new IdCardPrinter(new PrinterService(), InPractice),

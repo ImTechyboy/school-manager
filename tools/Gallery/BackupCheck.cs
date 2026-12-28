@@ -731,6 +731,8 @@ internal static class BackupCheck
     private sealed class School(string folder) : IDailyData, IBackupPlace, IBackups, IUnitOfWorkFactory, IUnitOfWork,
         IHistory, ISettings, IRecoveryKeys, IClock
     {
+        public SchoolManager.Application.Payroll.ISalaries Salaries => throw new NotSupportedException();
+
         public const string Failure = "The backup could not be saved.";
 
         private bool _failed;

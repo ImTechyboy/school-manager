@@ -32,10 +32,11 @@ internal sealed class HistoryWatch(Func<DbConnectionFactory> database, Action<bo
     public IEnumerable<string> Ran => _ran.Order(StringComparer.Ordinal);
 
     /// <summary>It must work, and add at least one row. All its rows are by this user and have plain words.</summary>
-    public async Task<T> Step<T>(string action, CurrentUser by, Func<Task<T>> run)
+    /// <param name="worksWithoutAKey">True for an export of saved data: RULE-16 lets it work without a licence key, and it still writes its history row (TASK-089).</param>
+    public async Task<T> Step<T>(string action, CurrentUser by, Func<Task<T>> run, bool worksWithoutAKey = false)
     {
         // By their hashes, because a restore brings back an older history and adds to that.
-        if (license is not null)
+        if (license is not null && !worksWithoutAKey)
         {
             await RefusedWithoutAKey(action, run);
         }
@@ -365,6 +366,16 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(RejoinStaffAction), Head,
                 () => new RejoinStaffAction(_work, _clock).RunAsync(Head, Sunita().Id, Sunita().Version, _clock.Today));
 
+            var bonus = new SalaryPartInput("Bonus", SalaryKind.Earning, false, false);
+            await watch.Step(nameof(AddSalaryPartAction), Head, () => new AddSalaryPartAction(_work, _clock).RunAsync(Head, bonus));
+            (long Id, long Version) Bonus() => (Number("SELECT id FROM salary_component WHERE name = 'Bonus';"), Number("SELECT row_version FROM salary_component WHERE name = 'Bonus';"));
+            await watch.Step(nameof(ChangeSalaryPartAction), Head,
+                () => new ChangeSalaryPartAction(_work, _clock).RunAsync(Head, Bonus().Id, Bonus().Version, bonus with { ReducesWithAbsence = true }));
+            await watch.Step(nameof(SetSalaryPartActiveAction), Head,
+                () => new SetSalaryPartActiveAction(_work, _clock).RunAsync(Head, Bonus().Id, Bonus().Version, false));
+            await watch.Step(nameof(SaveStaffSalaryAction), Head,
+                () => new SaveStaffSalaryAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, [new(Number("SELECT id FROM salary_component WHERE is_basic = 1;"), 2_000_000, null)]));
+
             var shift = new ShiftDetails("Early", new(7, 0), new(13, 0), 10, 240, 2, [7]);
             await watch.Step(nameof(SaveShiftAction), Head, () => new SaveShiftAction(_work, _clock).RunAsync(Head, null, shift));
             var early = Number("SELECT id FROM shift_group WHERE name = 'Early';");
@@ -534,11 +545,19 @@ public sealed class HistoryTests : FeeTests
                 _pc.Execute($"INSERT INTO daily_staff_attendance (staff_id, attendance_date, status, source, is_final, created_at, created_by) VALUES ({staff}, '2026-05-{day:D2}', 'PRESENT', 'MANUAL', 1, {By});");
             }
 
+            // Other staff of this test who have a salary have final days too, or the run would wait for them (DEC-120).
+            var other = Number("SELECT min(id) FROM staff;");
+
+            for (var day = 1; day <= 31; day++)
+            {
+                _pc.Execute($"INSERT INTO daily_staff_attendance (staff_id, attendance_date, status, source, is_final, created_at, created_by) VALUES ({other}, '2026-05-{day:D2}', 'PRESENT', 'MANUAL', 1, {By}) ON CONFLICT (staff_id, attendance_date) DO UPDATE SET status = 'PRESENT', is_final = 1;");
+            }
+
             await watch.Step(nameof(PreparePayrollRunAction), Ravi, () => new PreparePayrollRunAction(payroll, _clock).RunAsync(Ravi, 2026, 5));
-            var slip = (await new ReadPayrollAction(payroll, _clock).RunAsync(Head, 2026, 5)).Value!.Payslips.Single().Id;
+            var slip = (await new ReadPayrollAction(payroll, _clock).RunAsync(Head, 2026, 5)).Value!.Payslips.Single(one => one.StaffNo == "S9001").Id;
             await watch.Step(nameof(AddPayslipCorrectionAction), Ravi,
                 () => new AddPayslipCorrectionAction(payroll).RunAsync(Ravi, slip, "April pay was short", PartKind.Earning, Money.FromRupees(100)));
-            var line = (await new ReadPayrollAction(payroll, _clock).RunAsync(Head, 2026, 5)).Value!.Payslips.Single().Lines.Single(one => one.IsCorrection).Id;
+            var line = (await new ReadPayrollAction(payroll, _clock).RunAsync(Head, 2026, 5)).Value!.Payslips.Single(one => one.StaffNo == "S9001").Lines.Single(one => one.IsCorrection).Id;
             await watch.Step(nameof(RemovePayslipCorrectionAction), Ravi, () => new RemovePayslipCorrectionAction(payroll).RunAsync(Ravi, line));
             await watch.Step(nameof(FinalisePayrollRunAction), Head, () => new FinalisePayrollRunAction(payroll, _clock).RunAsync(Head, 2026, 5));
             await watch.Step(nameof(MarkPayslipPaidAction), Ravi,
@@ -652,6 +671,7 @@ public sealed class HistoryTests : FeeTests
                 return issued;
             });
             await watch.Step(nameof(SaveIdCardLookAction), Head, () => new SaveIdCardLookAction(new IdCardLookStore(_pc.Database, _clock)).RunAsync(Head, new(IdCardStyle.Round, 4, true)));
+            await watch.Step(nameof(ExportIdCardsAction), Head, () => new ExportIdCardsAction(_students, new NoPdf()).RunAsync(Head, new(Path.GetTempPath(), IdCardPageType.Sheet), null, TestContext.Current.CancellationToken), worksWithoutAKey: true);
             await watch.Step(nameof(SaveCertificateLookAction), Head, () => new SaveCertificateLookAction(new CertificateLookStore(_pc.Database, _clock)).RunAsync(Head, new(CertificateDesign.Classic)));
             await watch.Step(nameof(CancelCertificateAction), Head, () => new CancelCertificateAction(_students).RunAsync(Head, certificate.Id, "Wrong name"));
             await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
@@ -864,5 +884,12 @@ public sealed class HistoryTests : FeeTests
         public PcSettings Read() => new(null, ReceiptLayout.A4);
 
         public Result Save(PcSettings settings) => Result.Success();
+    }
+
+    private sealed class NoPdf : IIdCardPdf
+    {
+        public Result Save(IdCardSheet sheet, IdCardPageType pageType, string path) => Result.Success();
+
+        public bool Exists(string path) => false;
     }
 }
