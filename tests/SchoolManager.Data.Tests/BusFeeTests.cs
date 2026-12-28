@@ -151,6 +151,9 @@ public sealed class BusFeeTests : FeeTests
 
         Assert.True(stopped.IsSuccess, stopped.Error?.Message);
         Assert.Equal(["December 2026-12-10 800"], Bus(student));
+
+        // After its last day there is no stop to end (on the last day itself it still rides).
+        On("2026-12-21");
         Assert.Equal(
             StopRules.NoBus, (await new StopBusAction(_transport).RunAsync(Office, student, Date("2026-12-21"))).Error!.Message);
     }
@@ -437,5 +440,58 @@ public sealed class BusFeeTests : FeeTests
         Assert.Equal(["2026-12-05 "], Rows($"SELECT from_date || ' ' || ifnull(to_date, '') FROM student_transport WHERE enrolment_id = (SELECT id FROM enrolment WHERE student_id = {student});"));
         Assert.Equal(["December 2026-12-10 1000", "January 2027-01-10 1000", "February 2027-02-10 1000", "March 2027-03-10 1000"], Bus(student));
         Assert.Equal(1, _transport.Stops(_transport.Routes().Value.Single().Id).Value.Single(one => one.Id == far).Students);
+    }
+
+    // BUG-619: giving the stop again for the day it began clears a last day, so the months after it are charged.
+    [Fact]
+    public async Task Giving_a_stop_again_for_the_day_it_began_clears_its_last_day()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, far) = await TwoStops();
+        On("2026-12-01");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-01");
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2026-12-01"))).IsSuccess);
+        Assert.Equal(["December 2026-12-10 800"], Bus(student));
+
+        await Give(student, near, "2026-12-01");
+
+        Assert.Equal(["December 2026-12-10 800", "January 2027-01-10 800", "February 2027-02-10 800", "March 2027-03-10 800"], Bus(student));
+
+        // The same with another stop: the last day of the one that was wrong does not stay.
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2027-02-28"))).IsSuccess);
+        await Give(student, far, "2026-12-01");
+
+        Assert.Equal(["December 2026-12-10 1000", "January 2027-01-10 1000", "February 2027-02-10 1000", "March 2027-03-10 1000"], Bus(student));
+        Assert.Equal(
+            ["2026-12-01 "], Rows($"SELECT from_date || ' ' || ifnull(to_date, '') FROM student_transport WHERE enrolment_id = (SELECT id FROM enrolment WHERE student_id = {student});"));
+    }
+
+    // BUG-621: a stop with a last day still to come is the stop now: it counts, and its last day can be moved earlier.
+    [Fact]
+    public async Task A_stop_with_a_last_day_to_come_still_counts_and_can_end_earlier()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-01");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-01");
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2027-02-28"))).IsSuccess);
+        var route = _transport.Routes().Value.Single().Id;
+
+        // Rides until 28 February: counted, found with its stop, and the stop cannot be switched off.
+        Assert.Equal(1, _transport.Students(route).Value.Used);
+        Assert.Equal(1, _transport.Stops(route).Value.Single(one => one.Id == near).Students);
+        var admissionNo = Rows($"SELECT admission_no FROM student WHERE id = {student};")[0];
+        Assert.EndsWith("Near", _transport.FindStudent(admissionNo).Value.StopText!, StringComparison.Ordinal);
+
+        On("2026-12-15");
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2026-12-31"))).IsSuccess);
+
+        Assert.Equal(["December 2026-12-10 800"], Bus(student));
+
+        // Past its last day it is not counted any more.
+        On("2027-01-05");
+        Assert.Equal(0, _transport.Students(route).Value.Used);
     }
 }

@@ -66,6 +66,7 @@ public sealed class TransportTests : FeeTests
 
         // Once they are moved (their stop ended) the stop and the route can be switched off, and on again.
         _pc.Execute("UPDATE student_transport SET to_date = '2026-05-31';");
+        _clock.Today = new DateOnly(2026, 6, 1);
         stored = _transport.Stops(route).Value.Single();
         Assert.Equal(0, stored.Students);
         Assert.True((await new SetStopActiveAction(_transport).RunAsync(Principal, stored.Id, stored.Version, false)).IsSuccess);
