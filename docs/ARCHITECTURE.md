@@ -313,6 +313,7 @@ V view, C create, E edit, X cancel, A approve, O export or print. A dash means n
 | Reset the principal's password | E | E | - | - | - | - |
 
 - **Marks (DEC-122):** a teacher enters marks only for a section and subject with their own `section_teacher` row. Remarks and activity grades can be typed by any teacher listed for that section, with or without a subject, and by its class teacher.
+- **Report cards (DEC-126):** viewing and printing use the "Marks and remarks" row. A teacher sees only sections where they have a `section_teacher` row.
 
 - The table is code in `RolePermissions.cs`. Schools cannot edit it in the first version.
 - Every action checks it. A test runs each action as each role and compares the result with this table.

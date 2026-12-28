@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-125
+**Last updated:** 28 December 2026, with DEC-126
 
 ## Confirmed answers: Batch 1
 
@@ -1329,6 +1329,13 @@ Requested by the Product Owner on 27 and 28 December 2026. The design details an
 - **A line that does not fit** shrinks down to 6 pt; if it still does not fit, the student is listed under "Check these before printing" and the line is never cut silently. Cards are placed with a 4 mm gap (170 x 264.8 mm on A4), so a colour that runs 2 mm past the cut line never touches the next card. Only the 10 school colours are offered, not a school's own colour.
 - **TASK-068 keeps its own scope.** The first-card preview on UI-35 that QA asked for (BUG-448) moves to TASK-088.
 - **QA's two questions on PR 131:** the **Enter marks** button on the teacher's Home is added by TASK-064 (until then teachers use Exams). DEC-122 stays as it is: any teacher of the section (with or without a subject) may write the remark, there is one remark for each student and exam, and the history shows who changed it. No change to the program.
+
+### DEC-126: Report cards use the Marks permissions (TASK-065)
+
+Planner ruling, 28 December 2026, answering Coder B.
+- **No new permission row.** Viewing and printing a report card use the existing "Marks and remarks" row (V and O) in the section 8 table. Principal and Vice-Principal see every class. A teacher sees and prints cards only for sections where they have a `section_teacher` row. The Accountant and clerks have no access.
+- **Why:** a new row would add a permission area in code and in the hard-coded permission test, for the same people who may already read the marks. Nothing is printed that a person could not already see on screen.
+- **TEST-163 pictures:** the coder makes the pictures for Marks, Grades and Both (the Printing tests write PNGs when `SCHOOLMANAGER_SAVE_RECEIPTS` is set), puts them in `/mnt/project-files/`, and the Planner shows them to the Product Owner. After approval the Planner adds them under `docs/approved/task-065/` and the test compares with them.
 
 ## Fee rules requested in the Batch 2 review
 
