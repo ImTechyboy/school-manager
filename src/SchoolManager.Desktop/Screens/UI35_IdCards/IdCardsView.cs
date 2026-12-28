@@ -146,10 +146,17 @@ public sealed class IdCardsView : UserControl
                 await PrepareAsync();
             }
 
+            var chosenClass = _class.SelectedIndex;
             var section = _class.SelectedIndex > 0 ? _sections[_class.SelectedIndex - 1] : null;
             var text = _find.Text.Trim();
             var read = await new ReadIdCardStudentsAction(_parts.IdCards!)
                 .RunAsync(_user, new StudentFilter(SectionId: section?.Id, Text: text.Length == 0 ? null : text));
+
+            // Another class was chosen while it read: these students belong to the old choice, so they are not shown.
+            if (_class.SelectedIndex != chosenClass)
+            {
+                return;
+            }
 
             // A reading that failed leaves the list and the ticks as they were (BUG-466).
             if (!read.IsSuccess)
@@ -275,7 +282,9 @@ public sealed class IdCardsView : UserControl
             _busy = false;
             _show.IsEnabled = true;
             Update();
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => _print.Focus());
+            // After a good print nobody is ticked, so Print cards is off: the keyboard goes to the first tick box, or the button (BUG-474, DEC-48).
+            _ = Dispatcher.BeginInvoke(
+                DispatcherPriority.Input, () => (_print.IsEnabled ? _print : _rows.Count > 0 ? (UIElement)_rows[0].Box : _show).Focus());
         }
     }
 

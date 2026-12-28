@@ -135,6 +135,7 @@ internal static partial class StudentsCheck
 
         foreach (var (role, tabs) in expected)
         {
+            GalleryCheck.Note($"Certificates page, {role}");
             var paper = new Certificates();
             var page = new CertificatesPage(PartsWith(paper), User(role));
             var window = ShellCheck.Open(themes, role, 1366, 720, false, at => at == PageId.Certificates ? page : null);
@@ -342,6 +343,9 @@ internal static partial class StudentsCheck
         {
             yield return $"{role}: the students stay ticked after a good print";
         }
+
+        // After a good print nobody is ticked and Print cards is off: the keyboard goes to the first tick box (BUG-474, DEC-48).
+        Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, boxes[0]));
 
         boxes[0].IsChecked = true;
         Settle(window);
