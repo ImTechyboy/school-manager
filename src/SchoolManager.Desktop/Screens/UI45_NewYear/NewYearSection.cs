@@ -320,11 +320,12 @@ public sealed class NewYearSection : UserControl, IPageFooter
             return Result.Failure(new AppError(AppErrorKind.Input, "Choose the class for the new section."));
         }
 
-        var added = await Task.Run(() => new AddNewYearSectionAction(_parts.Store).RunAsync(_user, chosen.ClassId, chosen.StreamId, _sectionName.Text));
+        var name = _sectionName.Text;
+        var added = await Task.Run(() => new AddNewYearSectionAction(_parts.Store).RunAsync(_user, chosen.ClassId, chosen.StreamId, name));
 
         if (added.IsSuccess)
         {
-            _done.Text = $"Added {chosen.Name} {_sectionName.Text.Trim()}.";
+            _done.Text = $"Added {chosen.Name} {name.Trim()}.";
             _sectionName.Clear();
         }
 
