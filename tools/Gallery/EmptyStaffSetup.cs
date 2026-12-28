@@ -82,6 +82,10 @@ internal sealed class EmptyStaffSetup : IStaff, IAttendanceSetup
     {
     }
 
+    public void NoteStaffDayReview(long staffId, DateOnly day, string? reason)
+    {
+    }
+
     public void MarkStaffDay(long staffId, DateOnly day, SchoolManager.Domain.Attendance.DayStatus status, long by, DateTimeOffset at) => throw new NotSupportedException();
 
     public bool PayrollIsFinal(DateOnly day) => false;

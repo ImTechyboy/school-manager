@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
@@ -25,6 +26,7 @@ internal static class StaffAttendanceCheck
 
         problems.AddRange(Receptionist(themes));
         problems.AddRange(NoMachine(themes, folder));
+        problems.AddRange(LatePunch(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -85,6 +87,49 @@ internal static class StaffAttendanceCheck
             yield return "The receptionist does not have the mark buttons";
         }
 
+        window.Close();
+    }
+
+    // TASK-086 (BUG-455, BUG-457): the Principal's window for a late first punch starts on the choice, asks for a reason, and keeps what was chosen.
+    private static IEnumerable<string> LatePunch(ThemeService themes, string folder)
+    {
+        var window = new LatePunchWindow("Sunita Verma (S0001), 23 December", "Late punch needs approval: first punch 11:42");
+        window.Show();
+        ShellCheck.Pump();
+        window.UpdateLayout();
+        ShellCheck.Pump();
+
+        if (!window.ChoiceBox.IsKeyboardFocusWithin && !ReferenceEquals(Keyboard.FocusedElement, window.ChoiceBox))
+        {
+            yield return "The late punch window does not start on the choice";
+        }
+
+        if (window.ChoiceBox.Items.Count != 3 || !Equals(window.ChoiceBox.SelectedItem, LatePunchWindow.Late))
+        {
+            yield return "The late punch window does not offer Late, Half day and Keep absent";
+        }
+
+        foreach (var button in GalleryCheck.Elements(window).OfType<Button>().Where(one => Equals(one.Content, "Save decision")))
+        {
+            ShellCheck.Click(button);
+        }
+
+        ShellCheck.Pump();
+
+        if (window.Chosen is not null || window.Problem.Text.Length == 0)
+        {
+            yield return $"The late punch window saves with no reason: {window.Chosen}, \"{window.Problem.Text}\"";
+        }
+
+        window.ChoiceBox.SelectedItem = LatePunchWindow.HalfDay;
+        window.ReasonBox.Text = "Came after the meeting";
+
+        foreach (var problem in GalleryCheck.Cut((FrameworkElement)window.Content))
+        {
+            yield return $"The late punch window: {problem}";
+        }
+
+        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "staff-attendance-late-punch.png"));
         window.Close();
     }
 

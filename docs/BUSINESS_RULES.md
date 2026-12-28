@@ -396,6 +396,7 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `exam.pass_percent` | 33 | P | Lowest pass in each subject |
 | `print.receipt_layout` | A4 | Any | A4 or THERMAL. Saved for each PC, not in the database |
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
+| `attendance.first_punch_cutoff_minutes` | (empty = off) | P | Minutes after the shift start (1 to 480) after which a first punch waits for the Principal (TASK-086) |
 | `attendance.first_valid_date` | 2020-01-01 | P | Punches before this date are bad dates (TASK-078) |
 
 **Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
