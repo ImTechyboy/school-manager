@@ -147,7 +147,9 @@ internal static class TransportCheck
         ShellCheck.Click(Named<Button>(page, "AddVehicle"));
         SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("GJ01 AB 0001", StringComparison.Ordinal)));
         tabs.SelectedItem = "Routes and stops";
-        SettingsCheck.Until(() => Named<ComboBox>(page, "RouteVehicle").Items.Cast<object>().Any(one => one.ToString()!.StartsWith("GJ01 AB 0001", StringComparison.Ordinal)));
+        SettingsCheck.Until(
+            () => GalleryCheck.Elements(page).OfType<ComboBox>().FirstOrDefault(one => one.Name == "RouteVehicle") is { } box
+                && box.Items.Cast<object>().Any(one => one.ToString()!.StartsWith("GJ01 AB 0001", StringComparison.Ordinal)));
         Settle(window);
 
         if (!Named<ComboBox>(page, "RouteVehicle").Items.Cast<object>().Any(one => one.ToString()!.StartsWith("GJ01 AB 0001", StringComparison.Ordinal)))
