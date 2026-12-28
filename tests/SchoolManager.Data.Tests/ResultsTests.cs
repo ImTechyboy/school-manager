@@ -69,6 +69,16 @@ public sealed class ResultsTests : IDisposable
         Assert.True((await new SaveMarkAction(_marks).RunAsync(Principal, paper, section, enrolment, 0, entry)).IsSuccess);
     }
 
+    // Changes a mark that was entered before, with the version that the sheet shows.
+    private async Task Change(long exam, string subject, long enrolment, MarkEntry entry)
+    {
+        var paper = (await new ReadMarkChoicesAction(_marks).RunAsync(Principal)).Value.Exams.Single(one => one.ExamId == exam)
+            .Sections.Single(one => one.SectionId == Section).Papers.Single(one => one.Subject == subject).ExamSubjectId;
+        var sheet = (await new ReadMarkSheetAction(_marks).RunAsync(Principal, paper, Section)).Value;
+        Assert.True((await new SaveMarkAction(_marks).RunAsync(
+            Principal, paper, Section, enrolment, sheet.Rows.Single(row => row.EnrolmentId == enrolment).Version, entry)).IsSuccess);
+    }
+
     private (long? Percent, string? Grade, string Outcome, string Suggestion, string Detail) Row(long enrolment)
     {
         var where = $" FROM final_result WHERE enrolment_id = {enrolment};";
@@ -83,7 +93,7 @@ public sealed class ResultsTests : IDisposable
         // Asha 60 then 70 (66%). Bina is medical in the first exam and 70 in the final (70%). Chitra is medical in both (no result).
         // Asha also took Sanskrit, an optional subject, with 80 and 90: 86%.
         await Enter(_half, "Maths", 911, new(MarkStatus.Scored, 6000));
-        await Enter(_final, "Maths", 911, new(MarkStatus.Scored, 7000));
+        await Change(_final, "Maths", 911, new(MarkStatus.Scored, 7000));
         await Enter(_half, "Maths", 912, new(MarkStatus.Medical, null));
         await Enter(_final, "Maths", 912, new(MarkStatus.Scored, 7000));
         await Enter(_half, "Maths", 913, new(MarkStatus.Medical, null));
@@ -219,7 +229,75 @@ public sealed class ResultsTests : IDisposable
         var students = new StudentRepository(_pc.Database, _clock);
         Assert.Empty(students.Profile(911, new ProfileScope(null, false, false, false, false, true)).Value.Results!);
         Assert.Null(students.Profile(911, new ProfileScope(null, false, false, false, false)).Value.Results);
+        // Report cards (TASK-065): a draft until the class is finalised, in roll order, with marks, activities, the remark and attendance.
+        var level = _pc.Read<long>("SELECT min(id) FROM class_level;");
+        _pc.Execute($"""
+            INSERT INTO subject (id, name, kind, created_at, created_by) VALUES (803, 'Art', 'ACTIVITY', {By});
+            INSERT INTO class_subject (id, academic_year_id, class_level_id, subject_id, is_optional, created_at, created_by) VALUES (803, 1, {level}, 803, 0, {By});
+            INSERT INTO activity_grade (exam_id, enrolment_id, class_subject_id, grade, created_at, created_by) VALUES ({_final}, 911, 803, 'A', {By});
+            INSERT INTO report_remark (exam_id, enrolment_id, remark, created_at, created_by) VALUES ({_final}, 911, 'Works hard', {By});
+            """);
+        var cardStore = new ReportCardStore(_pc.Database, _clock);
+        var cards = new ReadReportCardsAction(cardStore, _store, new AttendanceStore(_pc.Database, _clock));
+        var draft = (await cards.RunAsync(Principal, Section, _final)).Value;
+        Assert.All(draft, card => Assert.True(card.Draft));
+        Assert.Equal(["Asha", "Bina", "Chitra"], draft.Select(card => card.Name));
+        Assert.Equal(["Half-yearly", "Final"], draft[0].Exams);
+        Assert.Equal(["Maths", "Sanskrit"], draft[0].Subjects.Select(subject => subject.Name));
+        Assert.Equal(new CardCell("60 / 100", "C1"), draft[0].Subjects[0].Exams[0]);
+        Assert.Equal(("66.00%", "B2"), (draft[0].Subjects[0].Percent, draft[0].Subjects[0].Grade));
+        Assert.Equal(["Maths"], draft[1].Subjects.Select(subject => subject.Name));
+        Assert.Equal(new CardCell("Medical", null), draft[1].Subjects[0].Exams[0]);
+        Assert.Equal(("76.00%", "B1", "Pass", null), (draft[0].OverallPercent, draft[0].OverallGrade, draft[0].Result, draft[0].Decision));
+        Assert.Equal(("No result", false), (draft[2].Result, draft[2].Incomplete));
+        Assert.Equal([911L, 912L, 913L], draft.Select(card => card.EnrolmentId));
+
+        // While the final exam is open the half-year card still shows its own percentage, and no result (BUG-510).
+        await Change(_final, "Maths", 911, new(MarkStatus.NotEntered, null));
+        var open = (await cards.RunAsync(Principal, Section, _half)).Value[0];
+        Assert.Equal(("60.00%", "C1"), (open.Subjects[0].Percent, open.Subjects[0].Grade));
+        Assert.Equal((null, null, true), (open.OverallPercent, open.Result, open.Incomplete));
+        await Enter(_final, "Maths", 911, new(MarkStatus.Scored, 7000));
+
+        // An exam with no share is still a column of its own card, with its marks (BUG-510).
+        _pc.Execute("UPDATE exam_class SET share_percent = 0 WHERE exam_id = " + _half + ";");
+        var unshared = (await cards.RunAsync(Principal, Section, _half)).Value[0];
+        Assert.Equal(["Half-yearly", "Final"], unshared.Exams);
+        Assert.Equal(new CardCell("60 / 100", "C1"), unshared.Subjects[0].Exams[0]);
+        _pc.Execute("UPDATE exam_class SET share_percent = 40 WHERE exam_id = " + _half + ";");
+        Assert.Equal(("Works hard", "Art"), (draft[0].Remark, draft[0].Activities.Single().Subject));
+        Assert.Equal(ResultStyle.Both, draft[0].Style);
+        Assert.Equal(ReadReportCardsAction.NotMarked, draft[0].Attendance);
+        Assert.Equal("Sunrise School", draft[0].School.Name);
+
+        // A teacher sees only their own class, and the classes list holds the section with its exams.
+        _pc.Execute($"""
+            INSERT INTO staff (id, staff_no, full_name, designation, joined_on, created_at, created_by)
+            VALUES (81, 'E81', 'Tara', 'Teacher', '2026-04-01', {By}), (82, 'E82', 'Ravi', 'Teacher', '2026-04-01', {By}), (83, 'E83', 'Gita', 'Teacher', '2026-04-01', {By});
+            INSERT INTO app_user (id, username, display_name, role, password_hash, staff_id, created_at, created_by)
+            VALUES (81, 'tara', 'Tara', 'TEACHER', 'x', 81, {By}), (82, 'ravi', 'Ravi', 'TEACHER', 'x', 82, {By}), (83, 'gita', 'Gita', 'TEACHER', 'x', 83, {By});
+            UPDATE class_section SET class_teacher_id = 81 WHERE id = {Section};
+            INSERT INTO section_teacher (class_section_id, staff_id, subject_id, created_at, created_by) VALUES ({Section}, 82, 801, {By});
+            """);
+        Assert.Equal(AppErrorKind.Permission, (await cards.RunAsync(new CurrentUser(7, "Other", Role.Teacher), Section, _final)).Error!.Kind);
+        Assert.Equal(AppErrorKind.Permission, (await cards.RunAsync(new CurrentUser(83, "Gita", Role.Teacher), Section, _final)).Error!.Kind);
+        Assert.Equal(3, (await cards.RunAsync(new CurrentUser(81, "Tara", Role.Teacher), Section, _final)).Value.Count);
+        Assert.Equal(3, (await cards.RunAsync(new CurrentUser(82, "Ravi", Role.Teacher), Section, _final)).Value.Count);
+        Assert.Equal(AppErrorKind.Permission, (await cards.RunAsync(new CurrentUser(8, "Clerk", Role.Accountant), Section, _final)).Error!.Kind);
+        var classes = (await new ReadReportCardClassesAction(cardStore).RunAsync(Admin)).Value;
+        Assert.Equal(["Half-yearly", "Final"], classes.Single(one => one.SectionId == Section).Exams.Select(exam => exam.Name));
+        Assert.Equal(ReportCardStore.NoExam, (await cards.RunAsync(Principal, Section, 99999)).Error!.Message);
+
         Assert.True((await new FinaliseResultsAction(_store).RunAsync(Principal, Section)).IsSuccess);
+
+        // A finalised class prints final cards with the decision (the principal's decision wins over the suggestion).
+        var final = (await cards.RunAsync(Admin, Section, _final)).Value;
+        Assert.All(final, card => Assert.False(card.Draft));
+        Assert.Equal(["Promoted to the next class", "To repeat the class", "To repeat the class"], final.Select(card => card.Decision));
+
+        // The subject totals are on the final card too (BUG-504).
+        Assert.Equal(("66.00%", "B2"), (final[0].Subjects[0].Percent, final[0].Subjects[0].Grade));
+        Assert.Equal(("76.00%", "B1", "Pass"), (final[0].OverallPercent, final[0].OverallGrade, final[0].Result));
 
         // The profile shows the finalised result with each paper behind it (UI-11).
         var shown = students.Profile(911, new ProfileScope(null, false, false, false, false, true)).Value.Results!.Single();

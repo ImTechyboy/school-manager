@@ -34,6 +34,7 @@ internal static class SettingsCheck
         problems.AddRange(ExamCheck.Run(themes, folder));
         problems.AddRange(MarksCheck.Run(themes, folder));
         problems.AddRange(ResultsCheck.Run(themes, folder));
+        problems.AddRange(ReportCardsCheck.Run(themes, folder));
         problems.AddRange(AttendanceCheck.Run(themes, folder));
         problems.AddRange(FeeSetupCheck.Run(themes, folder));
         problems.AddRange(AutoFillCheck.Run(themes, folder));
