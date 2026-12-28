@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Students;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI10_Students;
@@ -159,7 +160,23 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
             return;
         }
 
-        var form = new AdmissionForm(_parts, _user, sections.Value) { ChooseFile = kinds => ChooseFile(kinds) };
+        // The houses of the school, if the school has the box (TASK-087).
+        IReadOnlyList<HouseChoice>? houses = null;
+
+        if (_parts.Houses is { } store)
+        {
+            var read = await new ReadHouseChoicesAction(store).RunAsync(_user, null);
+
+            if (!read.IsSuccess)
+            {
+                _body.Content = Problem(read.Error!.Message, async () => await StartAsync());
+                return;
+            }
+
+            houses = read.Value;
+        }
+
+        var form = new AdmissionForm(_parts, _user, sections.Value, houses) { ChooseFile = kinds => ChooseFile(kinds) };
         form.Changed += (_, _) =>
         {
             _typing.Stop();

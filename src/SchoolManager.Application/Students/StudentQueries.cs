@@ -140,6 +140,9 @@ public sealed record StudentProfile(
 {
     public IReadOnlyList<StudentSummary>? Siblings { get; init; }
 
+    /// <summary>The name of the student's house, or null if there is none (TASK-087).</summary>
+    public string? House { get; init; }
+
     public byte[]? Photo { get; init; }
 
     public IReadOnlyList<StudentDocument>? Documents { get; init; }

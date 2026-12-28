@@ -168,7 +168,7 @@ public sealed class StudentTemplate : IStudentSheets
             }
         }
 
-        var missing = StudentColumns.All.Where(info => !columns.ContainsKey(info.Column)).Select(info => info.Heading).ToList();
+        var missing = StudentColumns.All.Where(info => !info.Later && !columns.ContainsKey(info.Column)).Select(info => info.Heading).ToList();
 
         if (missing.Count > 0)
         {

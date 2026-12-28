@@ -147,7 +147,13 @@ public abstract class StudentForm : UserControl
     public bool FocusFirstError()
     {
         var wrong = _fields.Select(one => one.Field).FirstOrDefault(field => field.ShownError.Length > 0);
-        (wrong?.Content as UIElement)?.Focus();
+
+        if (wrong?.Content is UIElement content && !content.Focus())
+        {
+            // A group of boxes cannot take the keyboard itself: it goes to the first box inside.
+            content.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
+
         wrong?.BringIntoView();
         return wrong is not null;
     }
