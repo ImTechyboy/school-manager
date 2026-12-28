@@ -136,7 +136,10 @@ public abstract class SetupTab : UserControl, IUnsavedWork
     /// <summary>Asks "Leave without saving?" and gives true for Leave. Set by the section.</summary>
     public Func<bool>? AskToLeave { get; set; }
 
-    public bool HasUnsavedWork => Busy || (_baseline is not null && Snapshot() != _baseline);
+    public bool HasUnsavedWork => Busy || Typed;
+
+    /// <summary>The boxes hold what is not saved. Unlike <see cref="HasUnsavedWork"/> it is not true while a button runs (BUG-552).</summary>
+    protected bool Typed => _baseline is not null && Snapshot() != _baseline;
 
     /// <summary>The message line and the table, for a check.</summary>
     public MessageBar ProblemBar => Problem;
@@ -344,6 +347,7 @@ public sealed class MachinesTab : SetupTab
     private readonly FieldLabel _minutesField;
     private Button? _test;
     private Button? _switchLink;
+    private Button? _fix;
     private readonly FieldLabel _userIdField;
     private readonly FieldLabel _staffField;
     private MachineList _list = new([], [], [], []);
@@ -380,7 +384,9 @@ public sealed class MachinesTab : SetupTab
         Form.Children.Add(FormParts.Row(AddButton("New machine", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _off, AddButton("Save", SaveAsync, "MainButton")));
         _test = AddButton("Test connection", TestAsync);
         _switchLink = AddButton("Switch link on", SwitchLinkAsync);
-        Form.Children.Add(FormParts.Row(_test, _switchLink));
+        _fix = AddButton("Fix clock", FixClockAsync);
+        _fix.Name = "FixClock";
+        Form.Children.Add(FormParts.Row(_test, _switchLink, _fix));
         Form.Children.Add(_linkStatus);
         Form.Children.Add(FormParts.Text("Files from the machine can always be imported. With the type Realtime T-52 on the network the app also reads the machine by itself while it is open, once the Principal switches the link on. A new address or port switches the link off.", "Label", 8));
         Form.Children.Add(FormParts.Text("Machine User IDs", "SectionTitle", 4));
@@ -440,7 +446,8 @@ public sealed class MachinesTab : SetupTab
         _minutes.Text = (link?.CheckMinutes ?? 5).ToString(System.Globalization.CultureInfo.InvariantCulture);
         _linkStatus.Text = LinkWords(machine, link);
         _linkStatus.Visibility = machine is null ? Visibility.Collapsed : Visibility.Visible;
-        _test!.Visibility = machine is not null && _services is not null && MayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _test!.Visibility = machine is { AdapterCode: GetFromMachineAction.LanCodeText } && _services is not null && MayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _fix!.Visibility = machine is { AdapterCode: GetFromMachineAction.LanCodeText } && _services is not null && MayEdit ? Visibility.Visible : Visibility.Collapsed;
         _switchLink!.Visibility = machine is not null && User.Role == Role.Principal ? Visibility.Visible : Visibility.Collapsed;
         _switchLink.Content = link is { LinkOn: true } ? "Switch link off" : "Switch link on";
         _userId.Text = string.Empty;
@@ -500,7 +507,7 @@ public sealed class MachinesTab : SetupTab
             return;
         }
 
-        if (HasUnsavedWork)
+        if (Typed)
         {
             Problem.Text = "Save the machine first, then test the connection.";
             return;
@@ -514,16 +521,61 @@ public sealed class MachinesTab : SetupTab
             return;
         }
 
-        // The T-52 gives no clock when it is read, so only the time of this PC is shown (TASK-078 notes).
-        var words = $"{test.Value.Message} The time of this PC is {test.Value.PcTime:HH:mm:ss}. The clock of the machine cannot be read yet.";
+        var words = $"{test.Value.Message} {test.Value.ClockWords}";
 
-        if (test.Value.Succeeded)
+        // A machine that is more than 2 minutes wrong is a warning. The app never fixes it by itself (DEC-129).
+        if (test.Value.Succeeded && !test.Value.ClockIsWrong)
         {
             Done.Text = words;
         }
         else
         {
-            Problem.Text = words;
+            Problem.Text = test.Value.ClockIsWrong ? $"{words} Press Fix clock to set it right." : words;
+        }
+    }
+
+    /// <summary>Asked before the clock is set, with the words that show both times. Tests answer it.</summary>
+    public Func<string, bool>? AskToFix { get; set; }
+
+    private async Task FixClockAsync()
+    {
+        if (_machine is not { } machine || _services is null)
+        {
+            Problem.Text = AttendanceRules.NoMachine;
+            return;
+        }
+
+        if (Typed)
+        {
+            Problem.Text = "Save the machine first, then fix the clock.";
+            return;
+        }
+
+        var test = await new TestMachineAction(Work, _services.Link, _services.Gate, Clock).RunAsync(User, machine.Id);
+
+        if (!test.IsSuccess || !test.Value.Succeeded)
+        {
+            Problem.Text = test.IsSuccess ? $"The clock was not changed. {test.Value.Message}" : test.Error!.Message;
+            return;
+        }
+
+        var text = $"{test.Value.ClockWords} The clock of the machine will be set to the time of this PC. Is the time of this PC right?";
+        var sure = (AskToFix ?? (words => ConfirmBox.Ask(Window.GetWindow(this), "Set the clock of the machine", words, "The PC time is right: set it", "Cancel")))(text);
+
+        if (!sure)
+        {
+            return;
+        }
+
+        var fix = await new FixMachineClockAction(Work, _services.Link, _services.Gate, Clock).RunAsync(User, machine.Id, true);
+
+        if (fix.IsSuccess)
+        {
+            Done.Text = $"{fix.Value.Message} The machine shows {MachineTest.Stamp(fix.Value.MachineTime)}.";
+        }
+        else
+        {
+            Problem.Text = fix.Error!.Message;
         }
     }
 
@@ -535,7 +587,7 @@ public sealed class MachinesTab : SetupTab
             return;
         }
 
-        if (HasUnsavedWork)
+        if (Typed)
         {
             Problem.Text = "Save the machine first.";
             return;

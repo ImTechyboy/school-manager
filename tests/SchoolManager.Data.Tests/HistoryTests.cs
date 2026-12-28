@@ -403,6 +403,7 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(SaveMachineLinkAction), Head,
                 () => new SaveMachineLinkAction(_work, _clock).RunAsync(Head, back, new MachineLinkSettings(GetFromMachineAction.LanCodeText, 2, 10)));
             await watch.Step(nameof(SetMachineLinkAction), Head, () => new SetMachineLinkAction(_work, _clock).RunAsync(Head, back, true));
+            await watch.Step(nameof(FixMachineClockAction), Head, () => new FixMachineClockAction(_work, new OneLanPunch(_clock.Today.ToDateTime(new TimeOnly(8, 30))), new MachineReadGate(), _clock).RunAsync(Head, back, true));
             await watch.Step(nameof(FinaliseDateAction), Head, () => new FinaliseDateAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
         }
 
@@ -820,6 +821,12 @@ public sealed class HistoryTests : FeeTests
             Task.FromResult(new LinkRead(true, [new LanPunch(at, "9", "01000090")], string.Empty));
 
         public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkTest(true, "ok"));
+
+        public Task<LinkClockFix> FixClockAsync(MachineRow machine, Func<DateTime> pcNow, CancellationToken cancellationToken)
+        {
+            var now = pcNow();
+            return Task.FromResult(new LinkClockFix(true, now, now, true, string.Empty));
+        }
     }
 
     private sealed class Pc : IPcSettings

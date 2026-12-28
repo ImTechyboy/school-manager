@@ -182,6 +182,7 @@ public static class HistoryText
         ["remark"] = "Remark",
         ["percent"] = "Overall percentage",
         ["result"] = "Result",
+        ["seconds"] = "Seconds off after the fix",
         ["suggestion"] = "Suggestion",
         ["decision"] = "Decision",
         ["passLine"] = "Pass line",
@@ -417,6 +418,9 @@ public static class HistoryText
         ("attendance_machine", "EDIT") when Is(newJson, "linkOn", JsonValueKind.False) => "Direct link switched off",
         ("attendance_machine", "EDIT") when HasField(newJson, "adapter") => "How the machine is read changed",
         ("attendance_machine", "EDIT") => "Machine changed",
+        ("attendance_machine", "FIX_CLOCK") when Says(newJson, "result", "done") => "Machine clock set to the PC time",
+        ("attendance_machine", "FIX_CLOCK") when Says(newJson, "result", "refused") => "Fix clock refused",
+        ("attendance_machine", "FIX_CLOCK") => "Fix clock did not work",
         ("machine_user", "ADD") => "Machine User ID matched to staff",
         ("machine_user", "REMOVE") => "Machine User ID match removed",
         ("staff_leave", "ADD") => "Leave recorded",
@@ -560,6 +564,11 @@ public static class HistoryText
     private static bool Has(string? json, string name) => Read(json).ContainsKey(name);
 
     private static bool HasField(string? json, string name) => Read(json).ContainsKey(name);
+
+    // The text of a value starts with this word. A result such as "refused: not allowed" starts with "refused".
+    private static bool Says(string? json, string name, string word) =>
+        Read(json).TryGetValue(name, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() is { } text
+        && text.StartsWith(word, StringComparison.Ordinal);
 
     private static bool Is(string? json, string name, JsonValueKind kind) =>
         Read(json).TryGetValue(name, out var value) && value.ValueKind == kind;

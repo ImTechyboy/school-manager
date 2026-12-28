@@ -287,7 +287,22 @@ public sealed class GetFromMachineTests : IDisposable
 
         public bool TestWorks { get; set; } = true;
 
-        public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkTest(TestWorks, TestMessage));
+        public DateTime? MachineTime { get; set; }
+
+        public LinkClockFix Fix { get; set; } = new(false, null, null, false, "No fix was set up.");
+
+        public int Fixes { get; private set; }
+
+        public DateTime? PcSent { get; private set; }
+
+        public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkTest(TestWorks, TestMessage, MachineTime));
+
+        public Task<LinkClockFix> FixClockAsync(MachineRow machine, Func<DateTime> pcNow, CancellationToken cancellationToken)
+        {
+            Fixes++;
+            PcSent = pcNow();
+            return Task.FromResult(Fix);
+        }
 
         public async Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken)
         {
