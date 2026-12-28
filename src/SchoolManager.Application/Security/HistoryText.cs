@@ -407,6 +407,7 @@ public static class HistoryText
         ("bus_stop", "EDIT") => "Bus stop changed",
         ("student_transport", "ADD") => "Bus stop given to a student",
         ("student_transport", "EDIT") => "Bus stop of a student ended",
+        ("student_transport", "REMOVE") => "Bus stop that had not started was taken away",
         ("setup", "SETUP_STEP") => "Setup step done",
         ("mark", "ADD") => "Marks entered",
         ("mark", "EDIT") => "Marks changed",

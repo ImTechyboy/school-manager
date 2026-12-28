@@ -494,4 +494,51 @@ public sealed class BusFeeTests : FeeTests
         On("2027-01-05");
         Assert.Equal(0, _transport.Students(route).Value.Used);
     }
+
+    // BUG-631: a stop that starts on a later day has not started: one seat, and the bus can be stopped.
+    [Fact]
+    public async Task A_stop_that_starts_on_a_later_day_does_not_take_a_second_seat_and_the_bus_can_be_stopped()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, far) = await TwoStops();
+        On("2026-12-01");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-01");
+        var route = _transport.Routes().Value.Single().Id;
+        On("2027-01-05");
+        await Give(student, far, "2027-01-06");
+
+        var seats = _transport.Students(route).Value;
+        Assert.Equal(1, seats.Used);
+        Assert.Equal([1, 0], seats.Stops.Select(one => one.Students.Count));
+
+        // Stop the bus today: the stop that has not started is taken away, and no later month is charged.
+        var stopped = await new StopBusAction(_transport).RunAsync(Office, student, Date("2027-01-05"));
+        Assert.True(stopped.IsSuccess, stopped.Error?.Message);
+        Assert.Equal(["December 2026-12-10 800", "January 2027-01-10 800"], Bus(student));
+        Assert.Equal(1, Number($"SELECT count(*) FROM student_transport WHERE enrolment_id = (SELECT id FROM enrolment WHERE student_id = {student});"));
+    }
+
+    // BUG-631: a stop given from next week to a student who has none is not a seat today, and can be taken away.
+    [Fact]
+    public async Task A_stop_given_from_next_week_is_not_a_seat_today_and_can_be_taken_away()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, _) = await TwoStops();
+        On("2026-12-01");
+        var student = await Admit("2026-04-01");
+        var route = _transport.Routes().Value.Single().Id;
+        await Give(student, near, "2026-12-08");
+
+        Assert.Equal(0, _transport.Students(route).Value.Used);
+        Assert.Equal(["December 2026-12-10 800", "January 2027-01-10 800", "February 2027-02-10 800", "March 2027-03-10 800"], Bus(student));
+
+        On("2026-12-08");
+        Assert.Equal(1, _transport.Students(route).Value.Used);
+
+        On("2026-12-02");
+        Assert.True((await new StopBusAction(_transport).RunAsync(Office, student, Date("2026-12-02"))).IsSuccess);
+        Assert.Equal([], Bus(student));
+        Assert.Equal(0, Number($"SELECT count(*) FROM student_transport WHERE enrolment_id = (SELECT id FROM enrolment WHERE student_id = {student});"));
+    }
 }
