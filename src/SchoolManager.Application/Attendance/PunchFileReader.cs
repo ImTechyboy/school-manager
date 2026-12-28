@@ -23,7 +23,7 @@ public interface IPunchSheets
 }
 
 /// <summary>One punch of a file that could be read.</summary>
-public sealed record FilePunch(string MachineUserId, DateTime At, string? Direction, int Line);
+public sealed record FilePunch(string MachineUserId, DateTime At, string? Direction, int Line, string? Flags = null);
 
 /// <summary>A row that could not be read, with the line it was on.</summary>
 public sealed record BadPunchRow(int Line, string Reason);
