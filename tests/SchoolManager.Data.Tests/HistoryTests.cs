@@ -11,6 +11,7 @@ using SchoolManager.Application.IdCards;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
+using SchoolManager.Application.Transport;
 using SchoolManager.Data.Backup;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Repositories;
@@ -140,6 +141,7 @@ public sealed class HistoryTests : FeeTests
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
+        nameof(ReadVehiclesAction), nameof(ReadVehicleChoicesAction), nameof(ReadRoutesAction), nameof(ReadStopsAction),
         nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintCertificateTestAction), nameof(PrintIdCardsAction), nameof(ReadIdCardLookAction), nameof(PreviewIdCardAction), nameof(PrintReportCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
         nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
         nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
@@ -339,6 +341,24 @@ public sealed class HistoryTests : FeeTests
                 () => new ChangeHouseAction(houses).RunAsync(Office, ashoka.Id, ashoka.Version, "Ashok", HouseColour.Blue));
             await watch.Step(nameof(SetHouseActiveAction), Office,
                 () => new SetHouseActiveAction(houses).RunAsync(Office, ashoka.Id, ashoka.Version + 1, false));
+
+            var transport = new TransportStore(_pc.Database, _clock);
+            await watch.Step(nameof(AddVehicleAction), Office,
+                () => new AddVehicleAction(transport).RunAsync(Office, new VehicleDetails("RJ14 PA 1234", "Big bus", 40, "Ramesh", "9876500001")));
+            var bus = transport.Vehicles().Value.Single();
+            await watch.Step(nameof(ChangeVehicleAction), Office,
+                () => new ChangeVehicleAction(transport).RunAsync(Office, bus.Id, bus.Version, new VehicleDetails("RJ14 PA 1234", "Big bus", 45, "Ramesh", "9876500001")));
+            await watch.Step(nameof(AddRouteAction), Office, () => new AddRouteAction(transport).RunAsync(Office, "North", bus.Id));
+            var north = transport.Routes().Value.Single();
+            await watch.Step(nameof(ChangeRouteAction), Office, () => new ChangeRouteAction(transport).RunAsync(Office, north.Id, north.Version, "North side", null));
+            await watch.Step(nameof(AddStopAction), Office,
+                () => new AddStopAction(transport).RunAsync(Office, north.Id, new StopDetails("Gandhi Nagar", 1, "07:15", "14:30", Money.FromRupees(800))));
+            var gandhi = transport.Stops(north.Id).Value.Single();
+            await watch.Step(nameof(ChangeStopAction), Office,
+                () => new ChangeStopAction(transport).RunAsync(Office, gandhi.Id, gandhi.Version, new StopDetails("Gandhi Nagar", 1, "07:15", "14:30", Money.FromRupees(900))));
+            await watch.Step(nameof(SetStopActiveAction), Office, () => new SetStopActiveAction(transport).RunAsync(Office, gandhi.Id, gandhi.Version + 1, false));
+            await watch.Step(nameof(SetRouteActiveAction), Office, () => new SetRouteActiveAction(transport).RunAsync(Office, north.Id, north.Version + 1, false));
+            await watch.Step(nameof(SetVehicleActiveAction), Office, () => new SetVehicleActiveAction(transport).RunAsync(Office, bus.Id, bus.Version + 1, false));
         }
 
         async Task People()

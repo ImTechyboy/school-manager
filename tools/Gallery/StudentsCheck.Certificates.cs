@@ -490,9 +490,10 @@ internal static partial class StudentsCheck
             yield return $"{role}: the message about the last print stays after a tick changes";
         }
 
-        // Searching again keeps the students who are ticked (BUG-446).
+        // Searching again keeps the students who are ticked (BUG-446). The button is off while the search reads, so wait for it to be on again.
+        Until(() => Named<Button>(page, "ShowIdCards").IsEnabled);
         ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
-        Until(() => StudentBoxes(page).Any());
+        Until(() => Named<Button>(page, "ShowIdCards").IsEnabled && StudentBoxes(page).Any());
         Settle(window);
 
         if (StudentBoxes(page).Count(one => one.IsChecked == true) != 1
@@ -568,15 +569,19 @@ internal static partial class StudentsCheck
         // Classic draws slowly, then Modern is chosen at once: the picture stays the one of Modern.
         var shown = GalleryCheck.Elements(page).OfType<Image>().Single(one => one.Width == 420);
         paper.HoldClassic = new ManualResetEventSlim(false);
-        var before = paper.Drawn.Count;
+        var before = paper.DrawnCount;
         Named<RadioButton>(page, "LookClassic").IsChecked = true;
         Settle(window);
+
+        // Classic is held, so the picture on the screen is the one from before. Modern is drawn on another thread: wait until the screen has
+        // the new picture, not only until it was drawn.
+        var previous = shown.Source;
         Named<RadioButton>(page, "LookModern").IsChecked = true;
-        Until(() => paper.Drawn.Skip(before).Contains(CertificateDesign.Modern));
+        Until(() => paper.DrewSince(before, CertificateDesign.Modern) && !ReferenceEquals(shown.Source, previous));
         Settle(window);
         var modern = Pixels(shown);
         paper.HoldClassic.Set();
-        Until(() => paper.Drawn.Skip(before).Contains(CertificateDesign.Classic));
+        Until(() => paper.DrewSince(before, CertificateDesign.Classic));
         Settle(window);
         Settle(window);
         paper.HoldClassic = null;
@@ -688,7 +693,27 @@ internal static partial class StudentsCheck
 
         public ManualResetEventSlim? HoldClassic { get; set; }
 
-        public List<CertificateDesign> Drawn { get; } = [];
+        // Written on the thread that draws, read on the thread of the screen.
+        private readonly List<CertificateDesign> _drawn = [];
+
+        public int DrawnCount
+        {
+            get
+            {
+                lock (_drawn)
+                {
+                    return _drawn.Count;
+                }
+            }
+        }
+
+        public bool DrewSince(int before, CertificateDesign design)
+        {
+            lock (_drawn)
+            {
+                return _drawn.Skip(before).Contains(design);
+            }
+        }
 
         public Result Save(CertificateLook look, LetterheadPicture? picture, CurrentUser user)
         {
@@ -716,9 +741,9 @@ internal static partial class StudentsCheck
             }
 
             var picture = new CertificatePictures().Picture(certificate, dotsPerInch);
-            lock (Drawn)
+            lock (_drawn)
             {
-                Drawn.Add(design);
+                _drawn.Add(design);
             }
 
             return picture;

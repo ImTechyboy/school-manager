@@ -213,11 +213,16 @@ internal static class AttendanceCheck
         day.SelectedDate = new DateTime(2026, 12, 22);
         day.SelectedDate = new DateTime(2026, 12, 23);
         SettingsCheck.Until(() => store.ReadsOf(new DateOnly(2026, 12, 22)) > 0);
-        Thread.Sleep(900);
+
+        // The late answer of 22 Dec has really come, and the page has dealt with it, before the marks are typed.
+        SettingsCheck.Until(() => store.AnsweredOf(new DateOnly(2026, 12, 22)) > 0);
+        Settle(window);
         Settle(window);
         ShellCheck.Press(Named<ListBox>(page, "Mark1"), Key.A);
         ShellCheck.Click(page.MainButton!);
-        SettingsCheck.Until(() => store.Saves > 0);
+
+        // Saved in the store is not saved on the page: closing the window before the page says Saved asks "Leave without saving?".
+        SettingsCheck.Until(() => store.Saves > 0 && page.Problem == AttendancePage.Saved);
 
         if (store.LastDay != new DateOnly(2026, 12, 23))
         {
@@ -364,7 +369,9 @@ internal static class AttendanceCheck
     /// <summary>One section of three students in memory.</summary>
     private sealed class Store : IAttendanceStore
     {
-        private readonly Dictionary<DateOnly, int> _reads = [];
+        // Read on a background thread, and asked on the thread of the screen.
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<DateOnly, int> _reads = [];
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<DateOnly, int> _answered = [];
 
         public int Saves { get; private set; }
 
@@ -375,6 +382,9 @@ internal static class AttendanceCheck
         public bool Unreadable { get; set; }
 
         public int ReadsOf(DateOnly day) => _reads.GetValueOrDefault(day);
+
+        /// <summary>How many reads of the day have finished and given their sheet back.</summary>
+        public int AnsweredOf(DateOnly day) => _answered.GetValueOrDefault(day);
 
         public string? Holiday { get; init; }
 
@@ -405,14 +415,16 @@ internal static class AttendanceCheck
 
         public Result<AttendanceSheet> Read(long sectionId, DateOnly date, long? teacherId)
         {
-            _reads[date] = _reads.GetValueOrDefault(date) + 1;
+            _reads.AddOrUpdate(date, 1, (_, was) => was + 1);
 
             if (date == SlowDay)
             {
                 Thread.Sleep(700);
             }
 
-            return Result.Success(Sheet(sectionId, date));
+            var sheet = Sheet(sectionId, date);
+            _answered.AddOrUpdate(date, 1, (_, was) => was + 1);
+            return Result.Success(sheet);
         }
 
         private AttendanceSheet Sheet(long sectionId, DateOnly date) => new(
