@@ -167,6 +167,7 @@ public static class HistoryText
         ["percent"] = "Overall percentage",
         ["result"] = "Result",
         ["suggestion"] = "Suggestion",
+        ["decision"] = "Decision",
         ["passLine"] = "Pass line",
         ["teacher"] = "Teacher",
         ["streamId"] = "Stream",
@@ -251,6 +252,7 @@ public static class HistoryText
         [Settings.ReceiptHindi.Key] = ("Hindi names on receipts", OnOff),
         [Settings.FirstPunchCutoffMinutes.Key] = ("Minutes after the shift start when a first punch needs the Principal",
             text => text.Length == 0 ? "Off" : text),
+        [Settings.FirstValidDate.Key] = ("First day a punch can be right", Day),
     };
 
     /// <summary>The plain name of a setting, or null for one that has none.</summary>
@@ -348,6 +350,9 @@ public static class HistoryText
         ("report_remark", "REMOVE") => "Remark removed",
         ("final_result", "ADD") => "Result worked out",
         ("final_result", "EDIT") => "Result worked out again",
+        ("final_result", "DECIDE") => "Moving-up decision changed",
+        ("final_result", "FINALISE") => "Results finalised",
+        ("final_result", "UNLOCK") => "Results unlocked",
         ("exam", "ADD") => "Exam added",
         ("exam", "EDIT") => "Exam renamed",
         ("exam", "REMOVE") => "Exam removed",

@@ -9,7 +9,7 @@ using SchoolManager.Domain.Amounts;
 namespace SchoolManager.Desktop.Screens.UI07_HomeTeacher;
 
 /// <summary>
-/// UI-07: the teacher's own classes as cards. There is no fee and no salary on it. Each card opens the attendance of the class. Entering marks comes with TASK-062.
+/// UI-07: the teacher's own classes as cards. There is no fee and no salary on it. Each card opens the attendance of the class, or the marks of the class.
 /// </summary>
 public sealed class TeacherHomeView : HomeView
 {
@@ -84,8 +84,11 @@ public sealed class TeacherHomeView : HomeView
 
             var open = FormParts.Button("Open students", "SecondButton", () => Ask(HomeAsk.OpenStudents, one.SectionId));
             var mark = FormParts.Button("Mark attendance", "MainButton", () => Ask(HomeAsk.MarkAttendance, one.SectionId));
+            var marks = FormParts.Button("Enter marks", "SecondButton", () => Ask(HomeAsk.EnterMarks, one.SectionId));
+            marks.Name = $"EnterMarks{one.SectionId}";
+            marks.Margin = new Thickness(8, 0, 0, 0);
             open.Margin = new Thickness(8, 0, 0, 0);
-            var buttons = FormParts.Row(mark, open);
+            var buttons = FormParts.Row(mark, marks, open);
             buttons.HorizontalAlignment = HorizontalAlignment.Left;
             inside.Children.Add(buttons);
             var card = FormParts.Card(one.Name, inside);

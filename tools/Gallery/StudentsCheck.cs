@@ -34,29 +34,29 @@ internal static partial class StudentsCheck
         }
 
         problems.AddRange(Look(themes, AppTheme.Light, 1080, 560, folder));
-        problems.AddRange(Filters(themes));
-        problems.AddRange(States(themes));
-        problems.AddRange(Roles(themes));
-        problems.AddRange(Edit(themes, folder));
-        problems.AddRange(Moves(themes, folder));
-        problems.AddRange(OptOuts(themes));
-        problems.AddRange(Discounts(themes, folder));
-        problems.AddRange(PreviousDuesAndFines(themes));
-        problems.AddRange(Documents(themes, folder));
-        problems.AddRange(CertificatesTab(themes));
-        problems.AddRange(CertificatesPageCheck(themes));
-        problems.AddRange(Admissions(themes, folder));
-        problems.AddRange(CollectFees(themes, folder));
-        problems.AddRange(Receipts(themes, folder));
-        problems.AddRange(Cheques(themes, folder));
-        problems.AddRange(RefundPage(themes, folder));
-        problems.AddRange(DailyBookPage(themes, folder));
-        problems.AddRange(Imports(themes, folder));
-        problems.AddRange(Siblings(themes, folder));
-        problems.AddRange(UnpaidFees(themes, folder));
-        problems.AddRange(Reports(themes, folder));
-        problems.AddRange(History(themes, folder));
-        problems.AddRange(FromSetup(themes));
+        problems.AddRange(GalleryCheck.Noted("Students Filters", () => Filters(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students States", () => States(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students Roles", () => Roles(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students Edit", () => Edit(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students Moves", () => Moves(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students OptOuts", () => OptOuts(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students Discounts", () => Discounts(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students PreviousDuesAndFines", () => PreviousDuesAndFines(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students Documents", () => Documents(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students CertificatesTab", () => CertificatesTab(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students CertificatesPageCheck", () => CertificatesPageCheck(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students Admissions", () => Admissions(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students CollectFees", () => CollectFees(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students Receipts", () => Receipts(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students Cheques", () => Cheques(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students RefundPage", () => RefundPage(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students DailyBookPage", () => DailyBookPage(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students Imports", () => Imports(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students Siblings", () => Siblings(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students UnpaidFees", () => UnpaidFees(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students Reports", () => Reports(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students History", () => History(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Students FromSetup", () => FromSetup(themes)));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -235,8 +235,8 @@ internal static partial class StudentsCheck
     {
         (Role Role, string Tabs, string Buttons)[] expected =
         [
-            (Role.Principal, "Details, Fees, Documents, History", "Edit, Change section, Mark as left"),
-            (Role.Admin, "Details, Documents, History", "Edit, Change section, Mark as left"),
+            (Role.Principal, "Details, Fees, Results, Documents, History", "Edit, Change section, Mark as left"),
+            (Role.Admin, "Details, Results, Documents, History", "Edit, Change section, Mark as left"),
             (Role.Accountant, "Details, Fees, Documents", ""),
             (Role.AdmissionClerk, "Details, Documents", "Edit, Change section, Mark as left"),
             (Role.Receptionist, "Details", ""),
@@ -291,6 +291,20 @@ internal static partial class StudentsCheck
         later.Go(PageId.Students);
         Until(() => profile.IsReady);
         var all = Named<SegmentedChoice>(profile, "Tabs");
+        all.SelectedItem = "Attendance";
+        Settle(later);
+
+        // The Results tab shows the finalised result and each paper, and is not one of the later tabs.
+        all.SelectedItem = "Results";
+        Settle(later);
+        var seen = SettingsCheck.Words(profile);
+
+        if (!seen.Contains("2026-27 · Class 8 A") || !seen.Contains("Overall 66.00% · Grade B2 · Pass · Promote")
+            || !seen.Contains("Maths, Half-yearly: 60 of 100 (60.00%)") || !seen.Contains("Maths, Final: Medical, left out"))
+        {
+            yield return "The Results tab of a student does not show the finalised result and its papers";
+        }
+
         all.SelectedItem = "Attendance";
         Settle(later);
 
@@ -1054,7 +1068,15 @@ internal static partial class StudentsCheck
             Documents = scope.Files ? _documents.ToList() : null,
             Money = scope.Money ? Money() : null,
             History = scope.History ? History : null,
+            Results = scope.Results ? Results : null,
         });
+
+        private static readonly IReadOnlyList<StudentResult> Results =
+        [
+            new StudentResult(
+                "2026-27", "Class 8 A", "66.00%", "B2", "Pass", "Promote",
+                [new ResultPaperLine("Maths", "Half-yearly", "60 of 100", "60.00%", true), new ResultPaperLine("Maths", "Final", "Medical", null, false)]),
+        ];
 
         public Result<DocumentContent> Document(long studentId, long documentId) =>
             Ready(() => new DocumentContent("birth.png", Picture));

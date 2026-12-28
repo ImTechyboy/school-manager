@@ -82,7 +82,13 @@ public sealed class WorkOutDaysAction(IUnitOfWorkFactory data, IClock clock) : I
         var staff = unit.Staff.List();
         var shifts = unit.Attendance.StaffShifts();
         var existing = unit.Attendance.StaffDays(from, last).ToDictionary(row => (row.StaffId, row.Day));
-        var punches = unit.Attendance.StaffPunches(from, last).ToLookup(punch => (punch.StaffId, punch.Day), punch => punch.Time);
+        var firstValid = unit.Settings.Get(Settings.FirstValidDate);
+        var now = clock.UtcNow.ToLocalTime().DateTime;
+
+        // A bad date never changes a day: it is left out here each time, and counts when the PC time has passed it (TASK-078).
+        var punches = unit.Attendance.StaffPunches(from, last)
+            .Where(punch => !BadDates.IsBad(punch.Day, punch.Time, firstValid, now))
+            .ToLookup(punch => (punch.StaffId, punch.Day), punch => punch.Time);
         var holidays = unit.Attendance.StaffHolidays(from, last);
         var leaves = unit.Attendance.Leaves(null).Where(leave => !leave.IsCancelled).ToLookup(leave => leave.StaffId);
         var calendarOff = unit.Settings.Get(Settings.WeeklyOffDays);

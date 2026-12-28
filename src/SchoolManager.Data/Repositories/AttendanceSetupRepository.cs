@@ -89,9 +89,9 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         .Select(Make)
         .FirstOrDefault();
 
-    public IReadOnlyList<MachineRow> Machines() => Query<(long Id, string Name, string Adapter, string? Ip, long? Port, long Active, string? Sync, long Version)>(
+    public IReadOnlyList<MachineRow> Machines() => Query<(long Id, string Name, string Adapter, string? Ip, long? Port, long Active, string? Sync, long Version, long SavedBy)>(
             """
-            SELECT id, name, adapter_code, ip_address, port, is_active, last_sync_at, row_version
+            SELECT id, name, adapter_code, ip_address, port, is_active, last_sync_at, row_version, COALESCE(updated_by, created_by)
             FROM attendance_machine ORDER BY name COLLATE NOCASE, id;
             """,
             null)
@@ -101,7 +101,8 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
             row.Adapter,
             row.Active == 1,
             row.Sync is null ? null : DateTimeOffset.Parse(row.Sync, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal),
-            row.Version))
+            row.Version,
+            row.SavedBy))
         .ToList();
 
     public long AddMachine(MachineDetails details, long by, DateTimeOffset at)
@@ -322,6 +323,15 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         """,
         new { staffId, day = Text(day), reason });
 
+    public int? LastRecordCount(long machineId) => Query<long?>(
+        "SELECT last_record_count FROM attendance_machine WHERE id = @machineId;", new { machineId }).FirstOrDefault() is { } count ? (int)count : null;
+
+    public void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at) => Run(
+        succeeded
+            ? "UPDATE attendance_machine SET last_read_ok_at = @at, last_sync_at = @at, last_error = NULL, last_record_count = @recordCount WHERE id = @machineId;"
+            : "UPDATE attendance_machine SET last_error = @error WHERE id = @machineId;",
+        new { machineId, error, recordCount, at = Text(at) });
+
     public string? ColumnMapJson(long machineId) => Query<string?>(
         "SELECT column_map_json FROM attendance_machine WHERE id = @machineId;", new { machineId }).FirstOrDefault();
 
@@ -338,7 +348,7 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
     public bool WasImported(string sha256) => Query<long>(
         "SELECT COUNT(*) FROM import_batch WHERE kind = 'PUNCHES' AND file_sha256 = @sha256;", new { sha256 }).Single() > 0;
 
-    public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at)
+    public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at, string source = "FILE")
     {
         unit.EnsureOpen();
         var batch = unit.Connection.ExecuteScalar<long>(
@@ -350,12 +360,12 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
             unit.Transaction);
         var added = unit.Connection.Execute(
             """
-            INSERT OR IGNORE INTO raw_punches (machine_id, machine_user_id, punched_at, direction, source, import_batch_id, created_at, created_by)
-            VALUES (@machineId, @id, @stamp, @direction, 'FILE', @batch, @at, @by);
+            INSERT OR IGNORE INTO raw_punches (machine_id, machine_user_id, punched_at, direction, source, import_batch_id, created_at, created_by, machine_flags)
+            VALUES (@machineId, @id, @stamp, @direction, @source, @batch, @at, @by, @flags);
             """,
             punches.Select(punch => new
             {
-                machineId, id = punch.MachineUserId, stamp = Stamp(punch.At), direction = punch.Direction, batch, at = Text(at), by,
+                machineId, id = punch.MachineUserId, stamp = Stamp(punch.At), direction = punch.Direction, source, flags = punch.Flags, batch, at = Text(at), by,
             }),
             unit.Transaction);
         unit.Connection.Execute(

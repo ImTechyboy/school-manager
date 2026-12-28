@@ -175,6 +175,15 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
 
         var subjects = (admission.OptionalSubjectIds ?? []).Distinct().ToList();
 
+        // A new student must not join a section whose results are finalised (BUG-447).
+        if (Query<long>(
+            unit,
+            "SELECT count(*) FROM final_result f JOIN enrolment e ON e.id = f.enrolment_id WHERE e.class_section_id = @Id AND f.finalised_at IS NOT NULL;",
+            new { section[0].Id }).Single() > 0)
+        {
+            return Refuse<AdmitOutcome>(ChangeSectionAction.NewSectionFinalised);
+        }
+
         if (!AreOptional(unit, subjects, year.Id, section[0].ClassId, section[0].StreamId))
         {
             return Refuse<AdmitOutcome>("Choose optional subjects of this class.");
