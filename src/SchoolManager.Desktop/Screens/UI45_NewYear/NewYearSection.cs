@@ -151,7 +151,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
         Loaded += async (_, _) => await LoadAsync();
     }
 
-    internal const string SaveFirst = "Save the changed fee amounts and places first, then start.";
+    public const string SaveFirst = "Save the changed fee amounts and places first, then start.";
 
     public Button? MainButton => _start;
 
