@@ -60,6 +60,7 @@
                             <ContentPresenter Margin="0,0,4,0" VerticalAlignment="Center"
                                               Content="{TemplateBinding SelectionBoxItem}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                               ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}">
                                 <ContentPresenter.Resources>
                                     <!-- A long name is cut with "..." and never pushes the box wider. -->
