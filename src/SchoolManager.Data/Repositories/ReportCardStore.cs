@@ -4,6 +4,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Data.Connection;
+using SchoolManager.Domain.Exams;
 
 namespace SchoolManager.Data.Repositories;
 
@@ -126,6 +127,29 @@ public sealed class ReportCardStore(DbConnectionFactory connections, IClock cloc
                 """,
                 new { sectionId })
             .ToLookup(row => row.Student);
+
+        // An exam with no share is not among the papers of the results, so its marks are read here when it is the chosen one.
+        var extra = chosen.Share > 0
+            ? []
+            : Query<(long Enrolment, string Subject, long Optional, long ClassSubject, long Max, string Status, long? Marks, long Grace)>(
+                    unit,
+                    """
+                    SELECT m.enrolment_id, b.name, c.is_optional, c.id, s.max_marks_x100, m.status, m.marks_x100, m.grace_x100
+                    FROM exam_class k JOIN exam_subject s ON s.exam_class_id = k.id JOIN class_subject c ON c.id = s.class_subject_id
+                    JOIN subject b ON b.id = c.subject_id AND b.kind = 'MAIN'
+                    JOIN mark m ON m.exam_subject_id = s.id JOIN enrolment e ON e.id = m.enrolment_id
+                    WHERE k.exam_id = @examId AND e.class_section_id = @sectionId
+                    ORDER BY c.sort_order, b.name, c.id;
+                    """,
+                    new { examId, sectionId })
+                .ToList();
+        var chosenSubjects = extra.Count == 0
+            ? []
+            : Query<(long Enrolment, long ClassSubject)>(
+                    unit,
+                    "SELECT y.enrolment_id, y.class_subject_id FROM student_subject y JOIN enrolment e ON e.id = y.enrolment_id WHERE e.class_section_id = @sectionId;",
+                    new { sectionId })
+                .ToHashSet();
         var students = Query<(long Enrolment, long Student, long? Roll, string Name, string? Hindi, string AdmissionNo, long? Photo)>(
                 unit,
                 """
@@ -140,14 +164,27 @@ public sealed class ReportCardStore(DbConnectionFactory connections, IClock cloc
                 parents[row.Student].FirstOrDefault(one => one.Relation == "FATHER").Name,
                 parents[row.Student].FirstOrDefault(one => one.Relation == "MOTHER").Name,
                 row.Photo is { } photo ? Query<byte[]>(unit, "SELECT content FROM attachment WHERE id = @photo;", new { photo }).FirstOrDefault() : null,
-                remarks.GetValueOrDefault(row.Enrolment), [.. activities[row.Enrolment]]))
+                remarks.GetValueOrDefault(row.Enrolment), [.. activities[row.Enrolment]],
+                [.. extra.Where(one => one.Enrolment == row.Enrolment && (one.Optional == 0 || chosenSubjects.Contains((row.Enrolment, one.ClassSubject))))
+                    .Select(one => new CardExtra(
+                        one.Subject,
+                        new PaperInput(chosen.Name, 0, (int)one.Max, new PaperMark(MarkStatus(one.Status), (int)(one.Marks ?? 0), (int)one.Grace))))]))
             .ToList();
 
         return Result.Success(new CardFacts(
             school, logo, label, Date(from), Date(to), name, StyleOf(style),
-            [.. exams.Where(one => one.Share > 0).Select(one => new CardExam(one.ExamId, one.Name))],
+            [.. exams.Where(one => one.Share > 0 || one.ExamId == examId).Select(one => new CardExam(one.ExamId, one.Name))],
             new CardExam(chosen.ExamId, chosen.Name), students, unit.Settings.Get(Settings.ReceiptHindi)));
     });
+
+    private static PaperStatus MarkStatus(string status) => status switch
+    {
+        "SCORED" => PaperStatus.Scored,
+        "ABSENT" => PaperStatus.Absent,
+        "MEDICAL" => PaperStatus.Medical,
+        "RETEST" => PaperStatus.Retest,
+        _ => PaperStatus.NotEntered,
+    };
 
     private static ResultStyle StyleOf(string style) => style switch
     {

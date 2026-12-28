@@ -102,6 +102,15 @@ public sealed class ReportCardTests
         Assert.Contains("EVS", pages[0], StringComparison.Ordinal);
         Assert.Contains("Absent", pages[0], StringComparison.Ordinal);
         Assert.Contains("Medical", pages[0], StringComparison.Ordinal);
+
+        // Very long names of subjects and of the school, with DRAFT and PRACTICE, still fit on one page (BUG-522).
+        var wide = Card(subjects: 12, style: style, draft: true, remark: remark);
+        wide = wide with
+        {
+            School = wide.School with { Name = string.Concat(Enumerable.Repeat("Vidya Public School ", 6)) },
+            Subjects = [.. wide.Subjects.Select(subject => subject with { Name = string.Concat(Enumerable.Repeat("Environmental Studies ", 5)) })],
+        };
+        Assert.Single(PdfText.Pages(new ReportCard([wide], practice: true).GeneratePdf()));
     }
 
     [Fact]
@@ -109,6 +118,10 @@ public sealed class ReportCardTests
     {
         var plain = Card(photo: false, remark: null) with { NameHindi = null, Father = null, Mother = null, Activities = [] };
         Save(new ReportCard([plain]), "no-photo");
+        var open = Card() with { Result = null, OverallPercent = null, OverallGrade = null, Incomplete = true };
+        var openText = PdfText.Read(new ReportCard([open]).GeneratePdf());
+        Assert.Contains("Not all marks are in yet", openText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Result:", openText, StringComparison.Ordinal);
         var long_ = Card(subjects: 8, name: "Venkata Subramaniam Raghunathan Iyer-Krishnamurthy", photo: true) with { NameHindi = "वेंकट सुब्रमण्यम रघुनाथन अय्यर-कृष्णमूर्ति" };
         Save(new ReportCard([long_]), "long-name");
         var text = PdfText.Read(new ReportCard([plain]).GeneratePdf());

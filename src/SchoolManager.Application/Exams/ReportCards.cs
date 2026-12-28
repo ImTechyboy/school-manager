@@ -28,7 +28,10 @@ public sealed record CardClass(long SectionId, string Name, ResultStyle Style, I
 /// <param name="Activities">The grades of activities outside the main subjects in the chosen exam.</param>
 public sealed record CardStudent(
     long EnrolmentId, long StudentId, int? RollNo, string Name, string? NameHindi, string AdmissionNo, string? Father, string? Mother,
-    byte[]? Photo, string? Remark, IReadOnlyList<CardActivity> Activities);
+    byte[]? Photo, string? Remark, IReadOnlyList<CardActivity> Activities, IReadOnlyList<CardExtra>? Extra = null);
+
+/// <summary>A mark of the chosen exam when that exam has no share, so it is not among the papers that the results work out.</summary>
+public sealed record CardExtra(string Subject, PaperInput Paper);
 
 public sealed record CardActivity(string Subject, string Grade);
 
@@ -57,14 +60,22 @@ public sealed record CardCell(string Marks, string? Grade);
 public sealed record CardSubject(string Name, IReadOnlyList<CardCell> Exams, string? Percent, string? Grade);
 
 /// <summary>One report card, as it is printed (TASK-065). Every word is already chosen, so the page only lays it out.</summary>
+/// <param name="Result">"Pass", "Fail" or "No result"; null while marks are still missing, so the line is left out.</param>
+/// <param name="Incomplete">True while marks are missing: the card then says so instead of a result.</param>
+/// <param name="EnrolmentId">Tells two students of the same name apart.</param>
 /// <param name="Draft">True until the results of the class are finalised. A draft card says DRAFT.</param>
 /// <param name="Decision">"Promoted to the next class" or "To repeat the class", only once the results are finalised.</param>
 /// <param name="Attendance">Such as "91% (Absent 12 of 200 days)", or "Not marked yet".</param>
 public sealed record ReportCardData(
     SchoolSnapshot School, byte[]? Logo, string Year, string Section, ResultStyle Style, bool Draft, string ExamName,
     IReadOnlyList<string> Exams, string Name, string? NameHindi, string AdmissionNo, int? RollNo, string? Father, string? Mother, byte[]? Photo,
-    IReadOnlyList<CardSubject> Subjects, string? OverallPercent, string? OverallGrade, string Result, string? Decision,
-    IReadOnlyList<CardActivity> Activities, string? Remark, string Attendance, bool Hindi = true);
+    IReadOnlyList<CardSubject> Subjects, string? OverallPercent, string? OverallGrade, string? Result, string? Decision,
+    IReadOnlyList<CardActivity> Activities, string? Remark, string Attendance, bool Hindi = true, long EnrolmentId = 0, bool Incomplete = false);
+
+public static class ReportCardWords
+{
+    public const string NotAllMarks = "Not all marks are in yet";
+}
 
 internal static class ReportCardAccess
 {
@@ -152,7 +163,7 @@ public sealed class ReadReportCardsAction(IReportCardStore cards, IResultsStore 
 
             // A finalised class prints what was saved, even if the pass line or the grades changed afterwards.
             var output = !draft && kept?.Saved is { } was ? was : worked.GetValueOrDefault(student.EnrolmentId);
-            list.Add(Card(facts.Value, student, subjects, output, kept, grades, draft, days));
+            list.Add(Card(facts.Value, student, subjects, output, kept, grades, inputs.Value.PassX100, draft, days));
         }
 
         return Result.Success<IReadOnlyList<ReportCardData>>(list);
@@ -160,33 +171,56 @@ public sealed class ReadReportCardsAction(IReportCardStore cards, IResultsStore 
 
     private ReportCardData Card(
         CardFacts facts, CardStudent student, IReadOnlyList<SubjectInput> subjects, ResultOutput? output, SavedDecision? kept,
-        GradeScale grades, bool draft, IReadOnlyDictionary<long, string> days)
+        GradeScale grades, int passX100, bool draft, IReadOnlyDictionary<long, string> days)
     {
         var names = facts.Exams.Select(one => one.Name).ToList();
-        var rows = subjects.Select(subject =>
-        {
-            var total = output?.Subjects.FirstOrDefault(one => one.Subject == subject.Subject)?.PercentX100;
+        var extra = student.Extra ?? [];
 
-            return new CardSubject(
-                subject.Subject,
-                [.. names.Select(name => Cell(subject.Papers.FirstOrDefault(paper => paper.Exam == name), grades))],
-                total is { } percent ? WorkOutResultsAction.Percent(percent) + "%" : null,
-                total is { } value ? grades.For(value).Grade : null);
-        }).ToList();
+        // The totals of the subjects come from the marks that are there, so a half-year card shows its own percentages while the final exam is
+        // still open. The marks are locked once the class is finalised, so a final card shows the same totals.
+        var entered = subjects
+            .Select(subject => new SubjectInput(subject.Subject, [.. subject.Papers.Where(paper => paper.Mark.Status != PaperStatus.NotEntered)]))
+            .Where(subject => subject.Papers.Count > 0)
+            .ToList();
+        var totals = ResultCalculator.Work(entered, passX100, grades).Subjects.ToDictionary(one => one.Subject, one => one.PercentX100);
+        var rows = subjects.Select(subject => Row(subject.Subject, names, subject.Papers.ToDictionary(paper => paper.Exam), extra, totals, grades)).ToList();
 
-        var result = output switch
+        // A subject that is only marked in an exam with no share still shows its mark.
+        foreach (var only in extra.Select(one => one.Subject).Distinct().Where(name => subjects.All(subject => subject.Subject != name)))
         {
-            null or { Outcome: ResultOutcome.NoResult } => "No result",
-            { Outcome: ResultOutcome.Pass } => "Pass",
-            _ => "Fail",
-        };
+            rows.Add(Row(only, names, [], extra, totals, grades));
+        }
+
+        var complete = output is not null && (output.Missing.Count == 0 || !draft);
+        var result = !complete
+            ? null
+            : output!.Outcome switch
+            {
+                ResultOutcome.NoResult => "No result",
+                ResultOutcome.Pass => "Pass",
+                _ => "Fail",
+            };
 
         return new ReportCardData(
             facts.School, facts.Logo, facts.Year, facts.Section, facts.Style, draft, facts.Chosen.Name, names, student.Name, student.NameHindi,
             student.AdmissionNo, student.RollNo, student.Father, student.Mother, student.Photo, rows,
-            output?.PercentX100 is { } overall ? WorkOutResultsAction.Percent(overall) + "%" : null, output?.Grade, result,
+            complete && output!.PercentX100 is { } overall ? WorkOutResultsAction.Percent(overall) + "%" : null, complete ? output!.Grade : null, result,
             draft ? null : Decision(kept, output), student.Activities, student.Remark,
-            days.GetValueOrDefault(student.EnrolmentId, NotMarked), facts.Hindi);
+            days.GetValueOrDefault(student.EnrolmentId, NotMarked), facts.Hindi, student.EnrolmentId, !complete);
+    }
+
+    private static CardSubject Row(
+        string subject, List<string> names, Dictionary<string, PaperInput> papers, IReadOnlyList<CardExtra> extra,
+        Dictionary<string, int?> totals, GradeScale grades)
+    {
+        var total = totals.GetValueOrDefault(subject);
+
+        return new CardSubject(
+            subject,
+            [.. names.Select(name => Cell(
+                papers.GetValueOrDefault(name) ?? extra.FirstOrDefault(one => one.Subject == subject && one.Paper.Exam == name)?.Paper, grades))],
+            total is { } percent ? WorkOutResultsAction.Percent(percent) + "%" : null,
+            total is { } value ? grades.For(value).Grade : null);
     }
 
     // A decision of the principal wins. Without one, the suggestion stands.

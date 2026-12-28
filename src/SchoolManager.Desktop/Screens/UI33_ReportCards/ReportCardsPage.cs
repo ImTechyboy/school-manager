@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
 using SchoolManager.Application.Security;
@@ -27,16 +30,16 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
     private readonly bool _mayEdit;
     private readonly ComboBox _class = new() { Name = "CardClass", MinWidth = 200, Margin = new Thickness(0, 0, 12, 8) };
     private readonly ComboBox _exam = new() { Name = "CardExam", MinWidth = 160, Margin = new Thickness(0, 0, 12, 8) };
-    private readonly TextBlock _style = new() { Name = "CardStyle", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 8) };
+    private readonly TextBlock _style = new TextBlock { Name = "CardStyle", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 8) }.With("Label");
     private readonly MessageBar _message = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
     private readonly Button _retry = new() { Content = "Try again", Name = "RetryCards", Visibility = Visibility.Collapsed };
     private readonly Button _printButton = new() { Name = "PrintCards", IsEnabled = false };
-    private readonly CheckBox _all = new() { Name = "CardAll", Content = "All students", Margin = new Thickness(0, 0, 0, 6), IsChecked = true };
+    private readonly CheckBox _all = new CheckBox { Name = "CardAll", Content = "All students", Margin = new Thickness(0, 0, 0, 6), IsChecked = true }.With("Tick");
     private readonly StackPanel _students = new() { Name = "CardStudents" };
     private readonly StackPanel _preview = new() { Name = "CardPreview" };
     private readonly TextBox _remark = FormParts.Box(longest: 300);
     private readonly Button _saveRemark = new() { Content = "Save remark", Name = "SaveRemark", IsEnabled = false };
-    private readonly TextBlock _count = new() { Name = "RemarkCount", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _count = new TextBlock { Name = "RemarkCount", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }.With("Label");
     private readonly StackPanel _remarkPanel = new() { Name = "RemarkPanel", Margin = new Thickness(0, 8, 0, 0) };
     private readonly List<Row> _rows = [];
     private IReadOnlyList<ReportCardData> _shownCards = [];
@@ -44,7 +47,8 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
     private object? _shownClass;
     private object? _shownExam;
     private long _shownEnrolment;
-    private string? _shownName;
+    private long _wantedEnrolment;
+    private bool _remarkOpen;
     private string _savedRemark = string.Empty;
     private int _load;
     private bool _filling;
@@ -96,8 +100,15 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         left.Children.Add(_all);
         left.Children.Add(_students);
 
+        // The preview is black on white in both themes, like the paper (UI_GUIDE section 2).
+        var sheet = new Border
+        {
+            Padding = new Thickness(16), Background = Brushes.White, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1),
+            Child = _preview, Margin = new Thickness(0, 0, 0, 8),
+        };
+        AutomationProperties.SetName(sheet, "Preview of the report card");
         var right = new StackPanel { MinWidth = 380 };
-        right.Children.Add(_preview);
+        right.Children.Add(sheet);
         right.Children.Add(_remarkPanel);
 
         var body = new StackPanel { Orientation = Orientation.Horizontal };
@@ -133,7 +144,7 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
 
     public bool IsReady { get; private set; }
 
-    public bool HasUnsavedWork => _remarks is not null && _remark.IsEnabled && _remark.Text.Trim() != _savedRemark;
+    public bool HasUnsavedWork => _remarks is not null && _remarkOpen && !_busy && _remark.Text.Trim() != _savedRemark;
 
     /// <summary>Asks before an unsaved remark is dropped. False if the user stays. Set by the checks.</summary>
     public Func<bool>? AskToLeave { get; set; }
@@ -169,7 +180,8 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
             ResultStyle.Marks => card.OverallPercent,
             ResultStyle.Grades => card.OverallGrade,
             _ => card.OverallPercent is null ? null : $"{card.OverallPercent} Grade {card.OverallGrade}",
-        } ?? "-") + $", result: {card.Result}" + (card.Decision is null ? string.Empty : $", {card.Decision}");
+        } ?? "-") + (card.Result is { } result ? $", result: {result}" : card.Incomplete ? $", {ReportCardWords.NotAllMarks}" : string.Empty)
+            + (card.Decision is null ? string.Empty : $", {card.Decision}");
 
         if (card.Activities.Count > 0)
         {
@@ -188,6 +200,7 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         if (!read.IsSuccess)
         {
             Fail(read.Error!.Message, retry: true);
+            Give(_retry);
             return;
         }
 
@@ -205,7 +218,8 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         _shownClass = keep;
         FillExams(keep);
         _filling = false;
-        await ShowAsync();
+        await ShowAsync(keepTicks: false);
+        Give(_class);
     }
 
     private void FillExams(CardClass chosen)
@@ -243,7 +257,9 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         _filling = true;
         FillExams(chosen);
         _filling = false;
-        await ShowAsync();
+
+        // Another class has other students, so everybody is ticked again.
+        await ShowAsync(keepTicks: false);
     }
 
     private async Task ExamChosenAsync()
@@ -262,12 +278,12 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         }
 
         _shownExam = chosen;
-        await ShowAsync();
+        await ShowAsync(keepTicks: true);
     }
 
     private bool MayLeave() => !HasUnsavedWork || (AskToLeave ?? (() => ConfirmBox.LeaveWithoutSaving(Window.GetWindow(this))))();
 
-    private async Task ShowAsync()
+    private async Task ShowAsync(bool keepTicks)
     {
         if (_class.SelectedItem is not CardClass section || _exam.SelectedItem is not CardExam exam)
         {
@@ -295,31 +311,40 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
             _rows.Clear();
             _shownCards = [];
             _remarkPanel.Visibility = Visibility.Collapsed;
+            _status = string.Empty;
             Fail(read.Error!.Message, retry: true);
+            Give(_retry);
             return;
         }
 
-        var ticked = _rows.Where(row => row.Pick.IsChecked == true).Select(row => row.Card.Name).ToHashSet();
-        var first = _rows.Count == 0;
+        var ticked = _rows.Where(row => row.Pick.IsChecked == true).Select(row => row.Card.EnrolmentId).ToHashSet();
+        var first = _rows.Count == 0 || !keepTicks;
         _shownCards = read.Value;
         _remarks = remarks is { IsSuccess: true } ? remarks.Value : null;
-        Say(string.Empty);
+        Say(remarks is { IsSuccess: false } ? remarks.Error!.Message : string.Empty);
         _students.Children.Clear();
         _rows.Clear();
+        var place = 0;
 
         foreach (var card in read.Value)
         {
-            var row = new Row(card, new CheckBox { IsChecked = first || ticked.Contains(card.Name), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center },
+            // A name of a part may hold only letters, digits and _, so the place in the list is used, not the admission number.
+            place++;
+            var row = new Row(card, new CheckBox { IsChecked = first || ticked.Contains(card.EnrolmentId), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }.With("Tick"),
                 FormParts.Button(card.RollNo is { } roll ? $"{roll}  {card.Name}" : card.Name, "QuietButton", () => Choose(card)));
-            row.Pick.Name = $"Card{card.AdmissionNo}";
-            row.Open.Name = $"Open{card.AdmissionNo}";
+            row.Pick.Name = $"Card{place}";
+            row.Open.Name = $"Open{place}";
             AutomationProperties.SetName(row.Pick, $"Print the card of {card.Name}");
-            row.Pick.Click += (_, _) => Picked();
+            row.Pick.Click += (_, _) =>
+            {
+                Say(string.Empty);
+                Picked();
+            };
             _rows.Add(row);
             _students.Children.Add(FormParts.Row(row.Pick, row.Open));
         }
 
-        var wanted = _rows.FirstOrDefault(row => row.Card.Name == _shownName)?.Card ?? read.Value[0];
+        var wanted = _rows.FirstOrDefault(row => row.Card.EnrolmentId == _wantedEnrolment)?.Card ?? read.Value[0];
         ShowCard(wanted);
         _status = read.Value[0].Draft ? DraftNote : string.Empty;
         Picked();
@@ -331,29 +356,32 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
     {
         if (MayLeave())
         {
+            Say(string.Empty);
             ShowCard(card);
         }
     }
 
     private void ShowCard(ReportCardData card)
     {
-        _shownName = card.Name;
+        _wantedEnrolment = card.EnrolmentId;
         _preview.Children.Clear();
 
         foreach (var line in PreviewLines(card))
         {
-            _preview.Children.Add(FormParts.Text(line, line == "DRAFT" ? "SectionTitle" : "Body", 3));
+            var text = FormParts.Text(line, line == "DRAFT" ? "SectionTitle" : "Body", 3);
+            text.Foreground = Brushes.Black;
+            _preview.Children.Add(text);
         }
 
-        var row = _remarks?.Rows.FirstOrDefault(one => one.Name == card.Name);
+        var row = _remarks?.Rows.FirstOrDefault(one => one.EnrolmentId == card.EnrolmentId);
         _shownEnrolment = row?.EnrolmentId ?? 0;
         _remarkPanel.Visibility = _remarks is null || row is null ? Visibility.Collapsed : Visibility.Visible;
         _filling = true;
         _savedRemark = row?.Remark ?? string.Empty;
         _remark.Text = _savedRemark;
         _filling = false;
-        var open = _remarks is { Locked: false } && _mayEdit;
-        _remark.IsEnabled = open;
+        _remarkOpen = _remarks is { Locked: false } && _mayEdit && row is not null;
+        _remark.IsEnabled = _remarkOpen && !_busy;
         _saveRemark.IsEnabled = false;
         _count.Text = _remarks is { Locked: true } ? Locked : $"{_remark.Text.Length} of 300";
     }
@@ -365,6 +393,7 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
             return;
         }
 
+        Say(string.Empty);
         _count.Text = $"{_remark.Text.Length} of 300";
         _saveRemark.IsEnabled = !_busy && _remark.IsEnabled && _remark.Text.Trim() != _savedRemark;
     }
@@ -383,16 +412,19 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         if (!saved.IsSuccess)
         {
             Say(saved.Error!.Message);
+            Give(_remark, _saveRemark);
             return;
         }
 
         _savedRemark = _remark.Text.Trim();
-        await ShowAsync();
+        await ShowAsync(keepTicks: true);
         Say($"Remark saved for {row.Name}.", MessageKind.Success);
+        Give(_remark, _saveRemark);
     }
 
     private void AllClicked()
     {
+        Say(string.Empty);
         foreach (var row in _rows)
         {
             row.Pick.IsChecked = _all.IsChecked == true;
@@ -427,10 +459,12 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         if (!printed.IsSuccess)
         {
             Say(printed.Error!.Message);
+            Give(_printButton);
             return;
         }
 
         Say(printed.Value.Message, printed.Value.Printed ? MessageKind.Success : MessageKind.Problem);
+        Give(_printButton);
     }
 
     private void Busy(bool on)
@@ -438,7 +472,10 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         _busy = on;
         _class.IsEnabled = !on;
         _exam.IsEnabled = !on;
-        _saveRemark.IsEnabled = !on && _remark.IsEnabled && _remark.Text.Trim() != _savedRemark;
+
+        // The remark box is closed while it saves, so nothing typed then is lost (BUG-514).
+        _remark.IsEnabled = _remarkOpen && !on;
+        _saveRemark.IsEnabled = !on && _remarkOpen && _remark.Text.Trim() != _savedRemark;
         _printButton.IsEnabled = !on && _rows.Any(row => row.Pick.IsChecked == true) && _print is not null;
     }
 
@@ -467,6 +504,24 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
                 },
                 System.Windows.Threading.DispatcherPriority.Loaded);
         }
+    }
+
+    // DEC-48: a part that was switched off while work ran had the keyboard, so it is given back when the work ends.
+    private void Give(UIElement next, params UIElement[] was)
+    {
+        _ = Dispatcher.BeginInvoke(
+            DispatcherPriority.Input,
+            () =>
+            {
+                var window = Window.GetWindow(this);
+                var now = window is null ? null : FocusManager.GetFocusedElement(window);
+
+                if (next is FrameworkElement { IsEnabled: true, IsVisible: true } target
+                    && (now is null || now == window || now == next || was.Contains(now)))
+                {
+                    target.Focus();
+                }
+            });
     }
 
     private void Changed() => MainButtonChanged?.Invoke(this, EventArgs.Empty);

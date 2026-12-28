@@ -51,7 +51,7 @@ public sealed class ReportCard : IDocument
                 page.Margin(12, Unit.Millimetre);
                 page.PageColor(PrintTheme.Paper);
                 page.DefaultTextStyle(t => t.FontFamily(PrintFonts.Latin, PrintFonts.Hindi).FontSize(10).FontColor(PrintTheme.Ink));
-                page.Content().Column(sheet =>
+                page.Content().ScaleToFit().Column(sheet =>
                 {
                     Header(sheet, card);
                     sheet.Item().PaddingTop(3, Unit.Millimetre).Element(inside => Student(inside, card));
@@ -254,8 +254,17 @@ public sealed class ReportCard : IDocument
         {
             text.Span("Overall: ").Bold();
             text.Span(overall ?? "-");
-            text.Span("      Result: ").Bold();
-            text.Span(card.Result);
+
+            if (card.Result is not null)
+            {
+                text.Span("      Result: ").Bold();
+                text.Span(card.Result);
+            }
+            else if (card.Incomplete)
+            {
+                text.Span("      ");
+                text.Span(ReportCardWords.NotAllMarks).Italic();
+            }
 
             if (card.Decision is not null)
             {

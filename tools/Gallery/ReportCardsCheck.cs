@@ -41,12 +41,19 @@ internal static class ReportCardsCheck
         var (window, page, _, _) = Open(themes, new Cards(), Role.Principal, theme == AppTheme.Dark);
         var words = SettingsCheck.Words(page);
 
-        foreach (var word in new[] { "Report cards", "Shows marks and grades", "1  Asha Verma", "2  Bina Rao", "DRAFT", "Maths:", "Overall:", "Attendance:", "Remark" })
+        foreach (var word in new[] { "Report cards", "Shows marks and grades", "1  Asha Verma", "2  Asha Verma", "3  Chetan Das", "DRAFT", "Maths:", "Overall:", "Attendance:", "Remark" })
         {
             if (!words.Any(one => one.Contains(word, StringComparison.Ordinal)))
             {
                 yield return $"{name}: the page does not show \"{word}\"";
             }
+        }
+
+        // The boxes show the name of the class and not the program's text for it (BUG-508).
+        if (words.Any(word => word.Contains("CardClass", StringComparison.Ordinal) || word.Contains("CardExam", StringComparison.Ordinal))
+            || !words.Contains("Class 8 A") || !words.Contains("Final"))
+        {
+            yield return $"{name}: the class and exam boxes do not show \"Class 8 A\" and \"Final\" in words";
         }
 
         if (page.MainButton is not { IsEnabled: true } || page.MainButton.Content as string != "Print 3 cards")
@@ -72,15 +79,15 @@ internal static class ReportCardsCheck
     private static IEnumerable<string> Choosing(ThemeService themes)
     {
         var (window, page, cards, paper) = Open(themes, new Cards(), Role.Principal, false);
-        ShellCheck.Click(Named<Button>(page, "Open1002"));
+        ShellCheck.Click(Named<Button>(page, "Open2"));
         Settle(window);
 
-        if (!SettingsCheck.Words(page).Any(one => one.StartsWith("Bina Rao, Class 8 A", StringComparison.Ordinal)))
+        if (!SettingsCheck.Words(page).Any(one => one.StartsWith("Asha Verma, Class 8 A, roll no. 2", StringComparison.Ordinal)))
         {
-            yield return "Choosing: the name of a student does not show that card";
+            yield return "Choosing: the second student of the same name does not show their own card";
         }
 
-        var second = Named<CheckBox>(page, "Card1002");
+        var second = Named<CheckBox>(page, "Card2");
         second.IsChecked = false;
         second.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Settle(window);
@@ -94,7 +101,7 @@ internal static class ReportCardsCheck
         SettingsCheck.Until(() => paper.Printed.Count > 0);
         SettingsCheck.Until(() => page.Problem.Length > 0);
 
-        if (!paper.Printed.SequenceEqual(["Asha Verma", "Chetan Das"]))
+        if (!paper.Printed.SequenceEqual(["1", "3"]))
         {
             yield return $"Choosing: the printed cards are {string.Join(", ", paper.Printed)}";
         }
@@ -102,6 +109,26 @@ internal static class ReportCardsCheck
         if (page.Problem != "Sent to the printer.")
         {
             yield return $"Choosing: after printing the page says \"{page.Problem}\"";
+        }
+
+        // The message about the print is old once another student is chosen (BUG-518).
+        ShellCheck.Click(Named<Button>(page, "Open1"));
+        Settle(window);
+
+        if (page.Problem.Length > 0)
+        {
+            yield return $"Choosing: the old message \"{page.Problem}\" stays after another student is chosen";
+        }
+
+        // Another class has other students, so everybody is ticked again (BUG-512).
+        var drop = Named<ComboBox>(page, "CardClass");
+        drop.SelectedIndex = 1;
+        SettingsCheck.Until(() => page.IsReady);
+        Settle(window);
+
+        if (page.MainButton?.Content as string != "Print 3 cards")
+        {
+            yield return $"Choosing: after another class is chosen the main button says \"{page.MainButton?.Content}\"";
         }
 
         _ = cards;
@@ -112,6 +139,8 @@ internal static class ReportCardsCheck
     private static IEnumerable<string> Remarks(ThemeService themes)
     {
         var (window, page, cards, _) = Open(themes, new Cards(), Role.Principal, false);
+        ShellCheck.Click(Named<Button>(page, "Open2"));
+        Settle(window);
         var box = Named<TextBox>(page, "CardRemark");
         box.Text = "Very good year.";
         Settle(window);
@@ -129,7 +158,7 @@ internal static class ReportCardsCheck
             asked++;
             return false;
         };
-        ShellCheck.Click(Named<Button>(page, "Open1002"));
+        ShellCheck.Click(Named<Button>(page, "Open3"));
         Settle(window);
 
         if (asked != 1 || box.Text != "Very good year.")
@@ -141,7 +170,8 @@ internal static class ReportCardsCheck
         SettingsCheck.Until(() => cards.Saved.Count > 0);
         SettingsCheck.Until(() => page.Problem.Length > 0);
 
-        if (cards.Saved.GetValueOrDefault(1) != "Very good year." || page.Problem != "Remark saved for Asha Verma." || page.HasUnsavedWork)
+        // The remark of the second Asha Verma goes to the second one (BUG-502).
+        if (cards.Saved.GetValueOrDefault(2) != "Very good year." || cards.Saved.ContainsKey(1) || page.Problem != "Remark saved for Asha Verma." || page.HasUnsavedWork)
         {
             yield return $"Remarks: the remark was not saved and said (\"{page.Problem}\")";
         }
@@ -187,8 +217,9 @@ internal static class ReportCardsCheck
 
     private static readonly SchoolSnapshot School = new("Vidya Public School", "विद्या पब्लिक स्कूल", "12 Station Road, Jaipur", null, "0141-000000", null, null, null, "Principal");
 
+    // Two students have the same name, and an admission number has a slash (RULE-17, BUG-502, BUG-506).
     private static readonly (long Enrolment, int Roll, string Name, string Admission)[] People =
-        [(1, 1, "Asha Verma", "1001"), (2, 2, "Bina Rao", "1002"), (3, 3, "Chetan Das", "1003")];
+        [(1, 1, "Asha Verma", "1001"), (2, 2, "Asha Verma", "2026/12"), (3, 3, "Chetan Das", "1003")];
 
     // Stands in for the report card store and the marks store: the same three students, and the remarks that were saved.
     private sealed class Cards : IReportCardStore, IMarksStore
@@ -198,7 +229,10 @@ internal static class ReportCardsCheck
         public Dictionary<long, string> Saved { get; } = [];
 
         public Result<IReadOnlyList<CardClass>> Classes(long? teacherUserId) => Result.Success<IReadOnlyList<CardClass>>(
-            [new CardClass(1, "Class 8 A", ResultStyle.Both, [new CardExam(1, "Half-yearly"), new CardExam(2, "Final")])]);
+            [
+                new CardClass(1, "Class 8 A", ResultStyle.Both, [new CardExam(1, "Half-yearly"), new CardExam(2, "Final")]),
+                new CardClass(2, "Class 9 B", ResultStyle.Both, [new CardExam(1, "Half-yearly"), new CardExam(2, "Final")]),
+            ]);
 
         public Result<CardFacts> ReadFacts(long sectionId, long examId, long? teacherUserId) => Result.Success(new CardFacts(
             School, null, "2026-27", new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31), "Class 8 A", ResultStyle.Both,
@@ -280,7 +314,7 @@ internal static class ReportCardsCheck
 
         public TestPrint Print(IReadOnlyList<ReportCardData> cards, string printer)
         {
-            Printed.AddRange(cards.Select(card => card.Name));
+            Printed.AddRange(cards.Select(card => card.EnrolmentId.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             return new TestPrint(true, "Sent to the printer.");
         }
     }
