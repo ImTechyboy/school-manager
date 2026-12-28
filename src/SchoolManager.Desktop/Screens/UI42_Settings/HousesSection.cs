@@ -15,17 +15,6 @@ namespace SchoolManager.Desktop.Screens.UI42_Settings;
 /// </summary>
 public sealed class HousesSection : SettingsSection
 {
-    // The six main colours of the ID card design (docs/approved/task-088/design-spec.md).
-    private static readonly Dictionary<HouseColour, string> Main = new()
-    {
-        [HouseColour.Red] = "#C81E22",
-        [HouseColour.Green] = "#188C42",
-        [HouseColour.Blue] = "#1E5CCD",
-        [HouseColour.Yellow] = "#FAC818",
-        [HouseColour.Orange] = "#F48018",
-        [HouseColour.Purple] = "#7434AA",
-    };
-
     private readonly IHouseStore _store;
     private readonly CurrentUser _user;
     private readonly TextBox _name = Box(HouseRules.LongestName);
@@ -105,7 +94,7 @@ public sealed class HousesSection : SettingsSection
             {
                 Width = 16, Height = 16, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 8, 8),
                 VerticalAlignment = VerticalAlignment.Center,
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Main[house.Colour])),
+                Background = (Brush)System.Windows.Application.Current.FindResource("House" + house.Colour),
             };
             var students = house.Students == 1 ? "1 student" : $"{house.Students.ToString(CultureInfo.InvariantCulture)} students";
             var words = Text($"{house.Name}  ·  {house.Colour}  ·  {students}{(house.Active ? string.Empty : "  ·  not in use")}", "Body");

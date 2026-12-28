@@ -1,0 +1,10 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- The six house colours of the ID card design (TASK-087, docs/approved/task-088/design-spec.md). They are the same in light and dark. -->
+    <SolidColorBrush x:Key="HouseRed" Color="#C81E22" />
+    <SolidColorBrush x:Key="HouseGreen" Color="#188C42" />
+    <SolidColorBrush x:Key="HouseBlue" Color="#1E5CCD" />
+    <SolidColorBrush x:Key="HouseYellow" Color="#FAC818" />
+    <SolidColorBrush x:Key="HouseOrange" Color="#F48018" />
+    <SolidColorBrush x:Key="HousePurple" Color="#7434AA" />
+</ResourceDictionary>
