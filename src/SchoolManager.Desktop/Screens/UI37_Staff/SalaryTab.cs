@@ -82,7 +82,11 @@ public sealed class SalaryTab : UserControl
         _again.Click += async (_, _) =>
         {
             await ShowAsync(_staffId, _mayAsked);
-            (_mayChange ? _boxes.FirstOrDefault().Box ?? (UIElement)_table : _table).Focus();
+
+            // The form is drawn again before a box can take the keyboard (BUG-592).
+            await Dispatcher.InvokeAsync(
+                () => (_mayChange ? _boxes.FirstOrDefault().Box ?? (UIElement)_table : _table).Focus(),
+                System.Windows.Threading.DispatcherPriority.Input);
         };
         MayView = RolePermissions.For(user.Role, ReadStaffSalariesAction.Permission) == Grant.Yes;
     }
@@ -332,7 +336,16 @@ public sealed class SalaryTab : UserControl
         {
             _busy = false;
             _save.IsEnabled = true;
-            _save.Focus();
+
+            // A mistake in the day keeps the keyboard in the day box (BUG-606).
+            if (_fromField.Error.Length > 0)
+            {
+                _from.Focus();
+            }
+            else
+            {
+                _save.Focus();
+            }
         }
     }
 
