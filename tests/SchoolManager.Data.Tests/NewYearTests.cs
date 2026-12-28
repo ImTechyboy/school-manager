@@ -351,6 +351,10 @@ public sealed class NewYearTests : FeeTests
         Assert.Empty(Stops(1002));
         Assert.Equal(0, Fees(1002));
         Assert.Empty(Stops(1003));
+
+        // The stop starts with the year: it is a seat from its first day.
+        Assert.Equal(0, transport.Students(route).Value.Used);
+        _clock.Today = Date("2027-04-01");
         Assert.Equal(1, transport.Students(route).Value.Used);
     }
 
