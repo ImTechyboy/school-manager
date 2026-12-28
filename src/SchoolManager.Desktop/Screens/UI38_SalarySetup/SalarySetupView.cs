@@ -116,6 +116,10 @@ public sealed class SalarySetupView : UserControl, IUnsavedWork
 
     public bool IsEditable => _form.Visibility == Visibility.Visible;
 
+    /// <summary>Asks before the kind or the absence rule of a part in saved salaries is changed. Gives true for Change. Replaced only by checks.</summary>
+    public Func<Window?, bool> AskToChangeAll { get; set; } = window => ConfirmBox.Ask(
+        window, "Change all saved salaries?", SalaryRules.ChangesSavedSalaries, "Change", "Keep it");
+
     /// <summary>Asks "Leave without saving?" and gives true for Leave. Replaced only by checks.</summary>
     public Func<Window?, bool> AskToLeave { get; set; } = ConfirmBox.LeaveWithoutSaving;
 
@@ -219,7 +223,25 @@ public sealed class SalarySetupView : UserControl, IUnsavedWork
             return;
         }
 
-        await RunAsync(async () => await new ChangeSalaryPartAction(_work, _clock).RunAsync(_user, part.Id, part.Version, Typed()), "The part was changed.");
+        var typed = Typed();
+
+        await RunAsync(
+            async () =>
+            {
+                var change = new ChangeSalaryPartAction(_work, _clock);
+                var result = await change.RunAsync(_user, part.Id, part.Version, typed);
+
+                // The kind and the absence rule of a part in saved salaries change them all, so that is asked first.
+                if (!result.IsSuccess && result.Error!.Message == SalaryRules.ChangesSavedSalaries)
+                {
+                    return AskToChangeAll(Window.GetWindow(this))
+                        ? await change.RunAsync(_user, part.Id, part.Version, typed, changeAll: true)
+                        : Result.Failure<bool>(new AppError(AppErrorKind.Rule, "Nothing was changed."));
+                }
+
+                return result;
+            },
+            "The part was changed.");
     }
 
     private async Task SwitchAsync()

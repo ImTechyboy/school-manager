@@ -273,6 +273,49 @@ public sealed class SalaryTests : IDisposable
         Assert.True(Part("Bonus").PercentOfBasic);
     }
 
+    // BUG-602: the kind and the absence rule of a part in saved salaries change them all, so the action refuses until it is told.
+    [Fact]
+    public async Task The_kind_or_the_absence_rule_of_a_part_in_saved_salaries_is_changed_only_when_told()
+    {
+        var staff = await Staff();
+        var principal = Who("principal");
+        var hra = Part("HRA");
+        Assert.True((await Save.RunAsync(principal, staff, new DateOnly(2027, 4, 1), [new(hra.Id, 100_000, null)])).IsSuccess);
+
+        var change = new ChangeSalaryPartAction(_school.Data, _school.Clock);
+        var asDeduction = new SalaryPartInput("HRA", SalaryKind.Deduction, hra.PercentOfBasic, hra.ReducesWithAbsence);
+        Assert.Equal(SalaryRules.ChangesSavedSalaries, (await change.RunAsync(principal, hra.Id, hra.Version, asDeduction)).Error!.Message);
+        Assert.Equal(SalaryKind.Earning, Part("HRA").Kind);
+
+        var reduces = asDeduction with { Kind = SalaryKind.Earning, ReducesWithAbsence = !hra.ReducesWithAbsence };
+        Assert.Equal(SalaryRules.ChangesSavedSalaries, (await change.RunAsync(principal, hra.Id, hra.Version, reduces)).Error!.Message);
+
+        // A new name alone needs no question, and a told change goes through.
+        Assert.True((await change.RunAsync(principal, hra.Id, hra.Version, new SalaryPartInput("House rent", SalaryKind.Earning, hra.PercentOfBasic, hra.ReducesWithAbsence))).IsSuccess);
+        Assert.True((await change.RunAsync(principal, hra.Id, Part("House rent").Version, reduces with { Name = "House rent" }, changeAll: true)).IsSuccess);
+        Assert.Equal(!hra.ReducesWithAbsence, Part("House rent").ReducesWithAbsence);
+    }
+
+    // BUG-602: "saved salaries keep it" is also true when the salary of the same day is saved again.
+    [Fact]
+    public async Task A_part_switched_off_keeps_its_line_when_the_salary_of_the_same_day_is_saved_again()
+    {
+        var staff = await Staff();
+        var principal = Who("principal");
+        var (basic, hra) = (Part("Basic").Id, Part("HRA"));
+        Assert.True((await Save.RunAsync(principal, staff, new DateOnly(2027, 4, 1), [new(basic, 1_000_000, null), new(hra.Id, 50_000, null)])).IsSuccess);
+        Assert.True((await new SetSalaryPartActiveAction(_school.Data, _school.Clock).RunAsync(principal, hra.Id, hra.Version, false)).IsSuccess);
+
+        Assert.True((await Save.RunAsync(principal, staff, new DateOnly(2027, 4, 1), [new(basic, 1_100_000, null)])).IsSuccess);
+        var salary = Salaries(staff).Single();
+        Assert.Equal(1_100_000, salary.Lines.Single(line => line.PartId == basic).AmountPaise);
+        Assert.Equal(50_000, salary.Lines.Single(line => line.PartId == hra.Id).AmountPaise);
+
+        // A salary of another day does not get it.
+        Assert.True((await Save.RunAsync(principal, staff, new DateOnly(2027, 5, 1), [new(basic, 1_100_000, null)])).IsSuccess);
+        Assert.DoesNotContain(Salaries(staff).Single(one => one.From == new DateOnly(2027, 5, 1)).Lines, line => line.PartId == hra.Id);
+    }
+
     [Fact]
     public async Task The_salary_tab_is_read_by_the_principal_and_the_accountant_and_a_part_switched_off_is_not_in_a_new_salary()
     {
