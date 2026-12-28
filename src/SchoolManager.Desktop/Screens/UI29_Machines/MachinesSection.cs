@@ -21,10 +21,10 @@ public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
     private readonly List<UserControl> _tabs;
     private int _shown = -1;
 
-    public MachinesSection(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    public MachinesSection(IUnitOfWorkFactory work, IClock clock, CurrentUser user, MachineLinkServices? link = null)
     {
         Focusable = false;
-        _tabs = [new MachinesTab(work, clock, user), new ShiftsTab(work, clock, user), new StaffShiftsTab(work, clock, user), new LeaveSetupTab(work, clock, user)];
+        _tabs = [new MachinesTab(work, clock, user, link), new ShiftsTab(work, clock, user), new StaffShiftsTab(work, clock, user), new LeaveSetupTab(work, clock, user)];
 
         foreach (var name in new[] { "Machines", "Shifts", "Staff shifts", "Leave" })
         {
@@ -331,18 +331,32 @@ public sealed class MachinesTab : SetupTab
     private readonly PagedRows<object> _userRows = new([]);
     private readonly ListTable _users;
     private readonly Button _off = new() { Content = "Switch off", Margin = new Thickness(0, 0, 8, 0) };
+    private readonly ComboBox _how = FormParts.List([FileWords, LanWords]);
+    private readonly TextBox _number = FormParts.Box(longest: 5);
+    private readonly TextBox _minutes = FormParts.Box(longest: 2);
+    private readonly TextBlock _linkStatus = FormParts.Text(string.Empty, "Label", 8);
+    private readonly MachineLinkServices? _services;
     private readonly FieldLabel _nameField;
     private readonly FieldLabel _ipField;
     private readonly FieldLabel _portField;
+    private readonly FieldLabel _howField;
+    private readonly FieldLabel _numberField;
+    private readonly FieldLabel _minutesField;
+    private Button? _test;
+    private Button? _switchLink;
     private readonly FieldLabel _userIdField;
     private readonly FieldLabel _staffField;
     private MachineList _list = new([], [], [], []);
     private MachineRow? _machine;
     private string _upper = string.Empty;
 
-    public MachinesTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    private const string FileWords = "File import";
+    private const string LanWords = "Realtime T-52 on the network";
+
+    public MachinesTab(IUnitOfWorkFactory work, IClock clock, CurrentUser user, MachineLinkServices? services = null)
         : base(work, clock, user)
     {
+        _services = services;
         Columns(
             ("Machine", nameof(MachineLine.Name), 2), ("Type", nameof(MachineLine.Type), 1), ("IP address", nameof(MachineLine.Address), 1.3),
             ("Port", nameof(MachineLine.Port), 0.7), ("Status", nameof(MachineLine.Status), 1));
@@ -352,6 +366,9 @@ public sealed class MachinesTab : SetupTab
         _nameField = Field("Name", _name);
         _ipField = Field("IP address", _ip, optional: true);
         _portField = Field("Port", _port, optional: true);
+        _howField = Field("How this machine is read", _how);
+        _numberField = Field("Machine number", _number);
+        _minutesField = Field("Check every (minutes)", _minutes);
         _off.SetResourceReference(StyleProperty, "SecondButton");
         _off.Click += async (_, _) =>
         {
@@ -361,7 +378,11 @@ public sealed class MachinesTab : SetupTab
             }
         };
         Form.Children.Add(FormParts.Row(AddButton("New machine", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _off, AddButton("Save", SaveAsync, "MainButton")));
-        Form.Children.Add(FormParts.Text("Files from the machine are always imported in the main app. The address and port are for the direct link in a later stage.", "Label", 8));
+        _test = AddButton("Test connection", TestAsync);
+        _switchLink = AddButton("Switch link on", SwitchLinkAsync);
+        Form.Children.Add(FormParts.Row(_test, _switchLink));
+        Form.Children.Add(_linkStatus);
+        Form.Children.Add(FormParts.Text("Files from the machine can always be imported. With the type Realtime T-52 on the network the app also reads the machine by itself while it is open, once the Principal switches the link on. A new address or port switches the link off.", "Label", 8));
         Form.Children.Add(FormParts.Text("Machine User IDs", "SectionTitle", 4));
         Form.Children.Add(_users);
         _userIdField = Field("Machine User ID", _userId);
@@ -389,16 +410,19 @@ public sealed class MachinesTab : SetupTab
     protected override void Chosen(object? row) => Show((row as MachineLine)?.Row);
 
     protected override string Snapshot() =>
-        string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text, _userId.Text, (_staff.SelectedItem as Pick<long>)?.Value);
+        string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text, _how.SelectedIndex, _number.Text, _minutes.Text, _userId.Text, (_staff.SelectedItem as Pick<long>)?.Value);
 
     // Match and Remove match read the list again, so the boxes above them are lost if they were changed (BUG-246).
-    private bool UpperChanged() => string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text) != _upper;
+    private bool UpperChanged() => string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text, _how.SelectedIndex, _number.Text, _minutes.Text) != _upper;
 
     protected override FieldLabel? Blame(string message) => message switch
     {
         AttendanceRules.NoName or AttendanceRules.NameUsed => _nameField,
         AttendanceRules.WrongAddress => _ipField,
         AttendanceRules.WrongPort => _portField,
+        MachineLinkRules.WrongType => _howField,
+        MachineLinkRules.WrongNumber => _numberField,
+        MachineLinkRules.WrongMinutes => _minutesField,
         AttendanceRules.NoMachineUser or AttendanceRules.MachineUserUsed => _userIdField,
         AttendanceRules.NoStaff or AttendanceRules.StaffLeft => _staffField,
         _ => null,
@@ -410,9 +434,18 @@ public sealed class MachinesTab : SetupTab
         _name.Text = machine?.Details.Name ?? string.Empty;
         _ip.Text = machine?.Details.IpAddress ?? string.Empty;
         _port.Text = machine?.Details.Port?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+        var link = machine is null ? null : _list.Links?.FirstOrDefault(one => one.MachineId == machine.Id);
+        _how.SelectedIndex = machine?.AdapterCode == GetFromMachineAction.LanCodeText ? 1 : 0;
+        _number.Text = (link?.MachineNumber ?? 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _minutes.Text = (link?.CheckMinutes ?? 5).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _linkStatus.Text = LinkWords(machine, link);
+        _linkStatus.Visibility = machine is null ? Visibility.Collapsed : Visibility.Visible;
+        _test!.Visibility = machine is not null && _services is not null && MayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _switchLink!.Visibility = machine is not null && User.Role == Role.Principal ? Visibility.Visible : Visibility.Collapsed;
+        _switchLink.Content = link is { LinkOn: true } ? "Switch link off" : "Switch link on";
         _userId.Text = string.Empty;
         _staff.SelectedItem = null;
-        _upper = string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text);
+        _upper = string.Join('|', _machine?.Id, _name.Text, _ip.Text, _port.Text, _how.SelectedIndex, _number.Text, _minutes.Text);
         _off.Content = machine is { IsActive: false } ? "Switch on" : "Switch off";
         _off.Visibility = machine is null ? Visibility.Collapsed : Visibility.Visible;
         _userRows.Replace(machine is null
@@ -427,7 +460,108 @@ public sealed class MachinesTab : SetupTab
         int? port = int.TryParse(_port.Text, out var number) ? number : string.IsNullOrWhiteSpace(_port.Text) ? null : 0;
         var saved = await new SaveMachineAction(Work, Clock).RunAsync(User, _machine?.Id, new MachineDetails(_name.Text, _ip.Text, port));
 
-        await Finished(saved, "Saved.");
+        if (!saved.IsSuccess)
+        {
+            await Finished(saved, "Saved.");
+            return;
+        }
+
+        var settings = new MachineLinkSettings(
+            _how.SelectedIndex == 1 ? GetFromMachineAction.LanCodeText : MachineLinkRules.FileCode,
+            int.TryParse(_number.Text, out var machineNumber) ? machineNumber : 0,
+            int.TryParse(_minutes.Text, out var minutes) ? minutes : 0);
+        var link = await new SaveMachineLinkAction(Work, Clock).RunAsync(User, saved.Value, settings);
+
+        if (!link.IsSuccess)
+        {
+            // The machine itself is saved. The reload shows it, and the mistake of the link stays under its box.
+            _machine = null;
+            await ReloadAsync();
+            Fail(link.Error!.Message);
+            return;
+        }
+
+        await Finished(link, "Saved.");
+    }
+
+    private async Task TestAsync()
+    {
+        if (_machine is not { } machine || _services is null)
+        {
+            Problem.Text = AttendanceRules.NoMachine;
+            return;
+        }
+
+        if (HasUnsavedWork)
+        {
+            Problem.Text = "Save the machine first, then test the connection.";
+            return;
+        }
+
+        var test = await new TestMachineAction(Work, _services.Link, _services.Gate, Clock).RunAsync(User, machine.Id);
+
+        if (!test.IsSuccess)
+        {
+            Problem.Text = test.Error!.Message;
+            return;
+        }
+
+        // The T-52 gives no clock when it is read, so only the time of this PC is shown (TASK-078 notes).
+        var words = $"{test.Value.Message} The time of this PC is {test.Value.PcTime:HH:mm:ss}. The clock of the machine cannot be read yet.";
+
+        if (test.Value.Succeeded)
+        {
+            Done.Text = words;
+        }
+        else
+        {
+            Problem.Text = words;
+        }
+    }
+
+    private async Task SwitchLinkAsync()
+    {
+        if (_machine is not { } machine)
+        {
+            Problem.Text = AttendanceRules.NoMachine;
+            return;
+        }
+
+        if (HasUnsavedWork)
+        {
+            Problem.Text = "Save the machine first.";
+            return;
+        }
+
+        var on = _list.Links?.FirstOrDefault(one => one.MachineId == machine.Id) is not { LinkOn: true };
+        await Finished(await new SetMachineLinkAction(Work, Clock).RunAsync(User, machine.Id, on), on ? "The link is on." : "The link is off.");
+    }
+
+    private static string LinkWords(MachineRow? machine, MachineLinkRow? link)
+    {
+        if (machine is null || link is null || machine.AdapterCode != GetFromMachineAction.LanCodeText)
+        {
+            return machine is null ? string.Empty : "This machine is read from files.";
+        }
+
+        var lines = new List<string>
+        {
+            link.LinkOn ? $"The link is on: the machine is read every {link.CheckMinutes} minutes while the app is open." : "The link is off. Only the Principal can switch it on.",
+            link.LastReadOkAt is { } at ? $"Last good read: {at.ToLocalTime():dd MMM yyyy, HH:mm}. Punches on the machine then: {link.LastRecordCount}." : "Not read yet.",
+        };
+
+        if (link.LastError is { } error)
+        {
+            lines.Add($"The last read did not work: {error}");
+        }
+
+        if (link.LastWarning is { } warning)
+        {
+            lines.Add(warning);
+        }
+
+        lines.Add(MachineLinkRules.NotProven);
+        return string.Join(" ", lines);
     }
 
     private async Task SwitchAsync()

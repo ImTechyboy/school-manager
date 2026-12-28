@@ -260,7 +260,41 @@ public sealed class ReadPunchReviewAction(IUnitOfWorkFactory data, IClock clock)
 }
 
 /// <summary>The machines that "Get from machine" read, one after the other. A machine is read when it is in use, over the network, and has an address.</summary>
-public sealed record MachinesRead(IReadOnlyList<(string Machine, Result<MachineRead> Read)> Reads);
+public sealed record MachinesRead(IReadOnlyList<(string Machine, Result<MachineRead> Read)> Reads)
+{
+    /// <summary>What to tell the person: the machines that were read, and the ones that were not, each on its own line.</summary>
+    public (string Done, string Problem) Words()
+    {
+        var done = new List<string>();
+        var problems = new List<string>();
+
+        foreach (var (machine, read) in Reads)
+        {
+            if (!read.IsSuccess)
+            {
+                problems.Add($"{machine}: {read.Error!.Message}");
+                continue;
+            }
+
+            var value = read.Value;
+            var line = value.Added == 0 ? $"{machine}: no new punches ({value.Held} on the machine)." : $"{machine}: {value.Added} new punches ({value.Held} on the machine).";
+
+            if (value.BadDates > 0)
+            {
+                line += $" {value.BadDates} have a bad date: see Review.";
+            }
+
+            if (value.Smaller)
+            {
+                line += " The machine holds fewer punches than at the last read.";
+            }
+
+            done.Add(line);
+        }
+
+        return (string.Join(" ", done), string.Join(" ", problems));
+    }
+}
 
 /// <summary>UI-27 "Get from machine": reads every machine that is read over the network and is in use (TASK-078 part 2). It saves through <see cref="GetFromMachineAction"/>.</summary>
 public sealed class GetFromMachinesAction(IUnitOfWorkFactory data, GetFromMachineAction read) : IAction
