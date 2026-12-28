@@ -165,6 +165,7 @@ public sealed partial class DailyBookRepository
             SELECT receipt_date FROM receipt WHERE mode = 'CASH' AND receipt_date >= @from AND receipt_date < @until
             UNION SELECT refund_date FROM refund WHERE mode = 'CASH' AND refund_date >= @from AND refund_date < @until
             UNION SELECT expense_date FROM expense WHERE mode = 'CASH' AND expense_date >= @from AND expense_date < @until
+            UNION SELECT advance_date FROM staff_advance WHERE mode = 'CASH' AND advance_date >= @from AND advance_date < @until
             UNION SELECT movement_date FROM cash_movement WHERE movement_date >= @from AND movement_date < @until;
             """,
             new { from = Text(from), until = Text(until) }).Select(Date);
@@ -175,6 +176,7 @@ public sealed partial class DailyBookRepository
                 """
                 SELECT status_at FROM receipt WHERE mode = 'CASH' AND status = 'CANCELLED' AND status_at >= @after
                 UNION ALL SELECT cancelled_at FROM expense WHERE mode = 'CASH' AND cancelled_at >= @after
+                UNION ALL SELECT cancelled_at FROM staff_advance WHERE mode = 'CASH' AND cancelled_at >= @after
                 UNION ALL SELECT cancelled_at FROM cash_movement WHERE cancelled_at >= @after;
                 """,
                 new { after = Text(from.AddDays(-1)) })
@@ -212,6 +214,8 @@ public sealed partial class DailyBookRepository
                     WHERE mode = 'CASH' AND refund_date > @after AND refund_date < @before)
                 - (SELECT ifnull(sum(amount_paise), 0) FROM expense
                     WHERE mode = 'CASH' AND expense_date > @after AND expense_date < @before)
+                - (SELECT ifnull(sum(amount_paise), 0) FROM staff_advance
+                    WHERE mode = 'CASH' AND advance_date > @after AND advance_date < @before)
                 + (SELECT ifnull(sum(CASE kind WHEN 'ADDED' THEN amount_paise ELSE -amount_paise END), 0) FROM cash_movement
                     WHERE movement_date > @after AND movement_date < @before);
             """,
@@ -224,6 +228,7 @@ public sealed partial class DailyBookRepository
                 """
                 SELECT -total_paise, status_at FROM receipt WHERE mode = 'CASH' AND status = 'CANCELLED' AND status_at IS NOT NULL
                 UNION ALL SELECT amount_paise, cancelled_at FROM expense WHERE mode = 'CASH' AND cancelled_at IS NOT NULL
+                UNION ALL SELECT amount_paise, cancelled_at FROM staff_advance WHERE mode = 'CASH' AND cancelled_at IS NOT NULL
                 UNION ALL SELECT CASE kind WHEN 'ADDED' THEN -amount_paise ELSE amount_paise END, cancelled_at
                     FROM cash_movement WHERE cancelled_at IS NOT NULL;
                 """)

@@ -305,6 +305,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                     SELECT receipt_date AS day FROM receipt
                     UNION SELECT refund_date FROM refund
                     UNION SELECT expense_date FROM expense
+                    UNION SELECT advance_date FROM staff_advance
                     UNION SELECT movement_date FROM cash_movement
                     UNION SELECT event_date FROM cheque_event WHERE to_status = 'CLEARED' OR from_status = 'CLEARED'
                     UNION SELECT business_date FROM cash_day WHERE reopened_at IS NULL)
@@ -320,6 +321,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                 unit,
                 """
                 SELECT cancelled_at FROM expense WHERE cancelled_at IS NOT NULL
+                UNION ALL SELECT cancelled_at FROM staff_advance WHERE cancelled_at IS NOT NULL
                 UNION ALL SELECT cancelled_at FROM cash_movement WHERE cancelled_at IS NOT NULL;
                 """))
             .Where(day => day >= from && day <= to));
@@ -373,6 +375,9 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                     break;
             }
         }
+
+        // A cheque given to a member of staff leaves the bank, so it counts with the bank (DEC-137).
+        static PaymentMode Counted(PaymentMode mode) => mode == PaymentMode.Cheque ? PaymentMode.Bank : mode;
 
         // The cancelled ones are looked for in a wider range of times, and then by the PC's date.
         var from = Text(date.AddDays(-1));
@@ -476,6 +481,25 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                 mode == PaymentMode.Cash ? CashKind.Expense : null));
         }
 
+        // Advances given to staff. The line cannot be cancelled here: that is done on the staff page.
+        foreach (var row in Query<(long Id, string Mode, long Paise, string Staff, string? CancelledAt)>(
+            unit,
+            """
+            SELECT a.id, a.mode, a.amount_paise, s.full_name, a.cancelled_at
+            FROM staff_advance a JOIN staff s ON s.id = a.staff_id WHERE a.advance_date = @on ORDER BY a.id;
+            """,
+            new { on }))
+        {
+            var mode = ModeOf(row.Mode);
+            var gone = row.CancelledAt is not null && Local(row.CancelledAt) <= date;
+            Take(Counted(mode), Money.Zero, new Money(row.Paise));
+            lines.Add((
+                new BookEntry(
+                    BookSource.StaffAdvance, row.Id, string.Empty, $"Advance: {row.Staff}", mode, new Money(row.Paise), false, mode == PaymentMode.Cash,
+                    false, gone ? "Cancelled" : string.Empty),
+                mode == PaymentMode.Cash ? CashKind.Advance : null));
+        }
+
         // Cash that moved.
         foreach (var row in Query<(long Id, string Kind, long Paise, string? Note, string MadeAt, string? CancelledAt)>(
             unit,
@@ -543,6 +567,22 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
             lines.Add((
                 new BookEntry(BookSource.Expense, row.Id, row.Number, row.Category, mode, new Money(row.Paise), true, mode == PaymentMode.Cash, true, "Cancelled"),
                 mode == PaymentMode.Cash ? CashKind.ExpenseCancelled : null));
+        }
+
+        foreach (var row in Query<(long Id, string Mode, long Paise, string Staff, string CancelledAt)>(
+            unit,
+            """
+            SELECT a.id, a.mode, a.amount_paise, s.full_name, a.cancelled_at
+            FROM staff_advance a JOIN staff s ON s.id = a.staff_id
+            WHERE a.cancelled_at >= @from AND a.cancelled_at < @to ORDER BY a.cancelled_at, a.id;
+            """,
+            new { from, to }).Where(row => Local(row.CancelledAt) == date))
+        {
+            var mode = ModeOf(row.Mode);
+            Take(Counted(mode), Money.Zero, new Money(-row.Paise));
+            lines.Add((
+                new BookEntry(BookSource.StaffAdvance, row.Id, string.Empty, $"Advance: {row.Staff}", mode, new Money(row.Paise), true, mode == PaymentMode.Cash, true, "Cancelled"),
+                mode == PaymentMode.Cash ? CashKind.AdvanceCancelled : null));
         }
 
         foreach (var row in Query<(long Id, string Kind, long Paise, string? Note, string CancelledAt)>(
