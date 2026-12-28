@@ -41,6 +41,7 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.FeeSetupCheck.Run", () => FeeSetupCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.AutoFillCheck.Run", () => AutoFillCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.StudentsCheck.Run", () => StudentsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.TransportCheck.Run", () => TransportCheck.Run(themes, folder)));
         themes.Apply(AppTheme.Light);
         return problems;
     }

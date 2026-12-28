@@ -12,6 +12,7 @@ using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
+using SchoolManager.Application.Transport;
 using SchoolManager.Data.Backup;
 using SchoolManager.Data.Connection;
 using SchoolManager.Data.Keys;
@@ -40,6 +41,7 @@ using SchoolManager.Desktop.Screens.UI31_Marks;
 using SchoolManager.Desktop.Screens.UI33_ReportCards;
 using SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
+using SchoolManager.Desktop.Screens.UI36_Transport;
 using SchoolManager.Desktop.Screens.UI37_Staff;
 using SchoolManager.Desktop.Screens.UI40_Reports;
 using SchoolManager.Desktop.Screens.UI41_Backup;
@@ -910,6 +912,8 @@ public partial class App : System.Windows.Application
                 || RolePermissions.For(user.Role, ReadMarkChoicesAction.Permission) != Grant.No =>
                 ExamsScreen(database, user, clock),
             PageId.Attendance when MayMarkStudents(user) || MayReadStaffDays(user) => AttendanceScreen(database, user, clock),
+            PageId.Transport when RolePermissions.For(user.Role, TransportRules.View) != Grant.No =>
+                new TransportPage(new TransportStore(database, clock), user),
             PageId.Staff when RolePermissions.For(user.Role, StaffRules.ViewPermission) != Grant.No =>
                 StaffAndPayroll(database, user, clock),
             _ => null,
