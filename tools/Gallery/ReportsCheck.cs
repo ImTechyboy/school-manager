@@ -505,7 +505,8 @@ internal static partial class StudentsCheck
             Typography.SetNumeralAlignment(one, Typography.GetNumeralAlignment(text));
             one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
-            if (text.ActualHeight > one.DesiredSize.Height + 0.5 && text.Text.Length < 6)
+            // Whole on one line is as wide as it is, so a word that is wider than its place is broken, as in WideNumbers.
+            if (one.DesiredSize.Width > text.ActualWidth + 0.5 && text.Text.Length < 6)
             {
                 yield return $"The register: {text.Text} is broken into two lines";
             }
