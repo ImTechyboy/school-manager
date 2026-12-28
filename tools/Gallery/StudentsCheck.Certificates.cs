@@ -113,6 +113,13 @@ internal static partial class StudentsCheck
         Named<TextBox>(page, "CancelCertificateReason").Text = "Wrong name";
         ShellCheck.Click(Named<Button>(page, "SaveForm"));
         Until(() => !Side(page).IsOpen);
+
+        // The list is read again after the cancel: wait for its new line before looking at it.
+        if (cancels)
+        {
+            Until(() => Says(page, "Cancelled: Wrong name"));
+        }
+
         Settle(window);
 
         if (!cancels || !Says(page, "Cancelled: Wrong name")
@@ -301,6 +308,8 @@ internal static partial class StudentsCheck
         ShellCheck.Click(Named<Button>(page, "RetryLook"));
         Until(() => GalleryCheck.Elements(page).OfType<RadioButton>().Any(one => one.Name == "LookClassic"));
         Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, Named<RadioButton>(page, "LookStandard")));
+
+        Settle(window);
 
         if (Says(page, "The data is busy"))
         {
