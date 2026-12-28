@@ -959,6 +959,7 @@ public partial class App : System.Windows.Application
             IdCardPaper = new IdCardPrinter(new PrinterService(), InPractice),
             IdCardLooks = new IdCardLookStore(database, clock),
             IdCardPreview = new IdCardPrinter(new PrinterService(), InPractice),
+            IdCardFit = new IdCardPrinter(new PrinterService(), InPractice),
             Houses = new HouseStore(database, clock),
         };
 

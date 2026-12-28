@@ -233,6 +233,75 @@ public sealed class IdCardA4Tests
     }
 
     // DEC-125: the preview is the same drawing as the print, a picture of one card with its bleed.
+    // TEST-170 (BUG-562, BUG-564): a long text is never cut without a word of it left on the card, or it is named by the check.
+    [Theory]
+    [InlineData(IdCardStyle.Band)]
+    [InlineData(IdCardStyle.Round)]
+    [InlineData(IdCardStyle.Stripe)]
+    public void A_long_house_name_a_long_name_and_a_long_admission_number_are_whole_on_the_card_or_the_student_is_named(IdCardStyle style)
+    {
+        var look = new IdCardLook(style, 1, true);
+        var long59 = "Venkatanarasimharajuvaripeta Subrahmanyam Chandrasekhara Rao";
+        var normal = Face(1, house: "Subhash Chandra Bose", colour: HouseColour.Red, name: long59);
+        var fitting = new IdCardFace(normal.Student with { AdmissionNo = "ADM/2026/0123" }, Portrait);
+        var sheet = new IdCardSheet(School, null, "2026-27", true, [fitting], look);
+
+        if (Environment.GetEnvironmentVariable("SCHOOLMANAGER_SAVE_RECEIPTS") is { Length: > 0 } folder)
+        {
+            File.WriteAllBytes(
+                Path.Combine(folder, $"id-cards-long-{style}.png"),
+                new IdCardA4(sheet, true).GenerateImages(new() { ImageFormat = ImageFormat.Png, RasterDpi = 200 }).Single());
+        }
+
+        foreach (var practice in new[] { false, true })
+        {
+            var text = Words(new IdCardA4(sheet, practice).GeneratePdf());
+
+            Assert.Contains("SUBHASHCHANDRABOSEHOUSE", text.ToUpperInvariant(), StringComparison.Ordinal);
+            Assert.Contains("ADM/2026/0123", text, StringComparison.Ordinal);
+
+            foreach (var word in long59.Split(' '))
+            {
+                Assert.Contains(word, text, StringComparison.Ordinal);
+            }
+
+            if (practice)
+            {
+                Assert.Contains("PRACTICE", text.ToUpperInvariant(), StringComparison.Ordinal);
+            }
+        }
+
+        // The students who have a line that cannot fit even at 6 pt are named for the check before printing.
+        var printer = new IdCardPrinter(new NoPrinter());
+        var wide = fitting.Student with { Id = 2, Address = new string('W', 28), AdmissionNo = new string('M', 30) };
+
+        Assert.DoesNotContain(1L, printer.DoNotFit([fitting.Student], look));
+        Assert.Contains(2L, printer.DoNotFit([wide], look));
+    }
+
+    // TEST-170 (BUG-566): a school name takes the fewest lines, two on the first two styles and three on the third at most.
+    [Theory]
+    [InlineData(IdCardStyle.Band)]
+    [InlineData(IdCardStyle.Round)]
+    [InlineData(IdCardStyle.Stripe)]
+    public void A_long_school_name_keeps_to_its_lines(IdCardStyle style)
+    {
+        var school = School with { Name = "Harbourview Heights Senior Secondary School" };
+        var sheet = new IdCardSheet(school, null, "2026-27", false, [Face(1)], new IdCardLook(style));
+        var text = Words(new IdCardA4(sheet).GeneratePdf());
+
+        Assert.Contains("HarbourviewHeightsSeniorSecondarySchool", text, StringComparison.Ordinal);
+    }
+
+    private sealed class NoPrinter : IPrinterService
+    {
+        public IReadOnlyList<string> Printers() => [];
+
+        public PrintResult Print(IDocument document, string printer) => new(false, "No printer.", []);
+
+        public PrintResult PrintStrip(BlackWhite picture, string printer) => new(false, "No printer.", []);
+    }
+
     [Fact]
     public void The_preview_draws_the_first_card_of_the_sheet()
     {

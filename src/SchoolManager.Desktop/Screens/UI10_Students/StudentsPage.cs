@@ -61,6 +61,8 @@ public sealed record StudentParts(
 
     public IIdCardPreview? IdCardPreview { get; init; }
 
+    public IIdCardFit? IdCardFit { get; init; }
+
     public bool HasIdCards => IdCards is not null && IdCardPaper is not null && Pc is not null;
 
     /// <summary>The houses of the school (TASK-087). Without it the House box is not shown.</summary>

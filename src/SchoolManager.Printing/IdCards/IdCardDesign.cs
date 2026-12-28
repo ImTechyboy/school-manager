@@ -51,6 +51,14 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         _ => PlanBand(student),
     }).PhotoHeight;
 
+    /// <summary>True if every line of this student fits at 6 pt or more in the chosen style, and the photo keeps its least size. If not, the list "Check these before printing" names the student.</summary>
+    internal bool Fits(IdCardStudent student) => (_look.Style switch
+    {
+        IdCardStyle.Round => PlanRound(student),
+        IdCardStyle.Stripe => PlanStripe(student),
+        _ => PlanBand(student),
+    }).Fits;
+
     public void Cell(IContainer cell, IdCardFace face)
     {
         var student = face.Student;
@@ -81,27 +89,32 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         var name = NameOf(student, Width);
         var parent = Parent(student, Width - LabelWidth);
         var address = Address(student, Width - LabelWidth);
+        var admission = Admission(student, Width - LabelWidth);
         var classText = ClassText(student, Width);
+        var strip = StripFit(student, true, Width);
         var rows = 2 * Row + parent.Height + address.Height;
         var chipHeight = 4.2f;
         var below = 1.1f + name.Height + 0.5f + chipHeight + 1.2f + rows + 0.9f + StripHeight;
         var top = HeaderBottom + 1f + 1.4f;
-        var photo = Math.Clamp(Bleed + CardHeight - below - top, PhotoLeast, 25f);
-        var plan = new Plan(photo, photo * 0.75f, HeaderBottom, StripHeight, 0);
+        var room = Bleed + CardHeight - below - top;
+        var photo = Math.Clamp(room, PhotoLeast, 25f);
+        var plan = new Plan(photo, photo * 0.75f, HeaderBottom, StripHeight, 0)
+        {
+            Fits = room >= PhotoLeast - 0.05f && name.Fits && parent.Fits && address.Fits && admission.Fits && classText.Fits && strip.Fits,
+        };
 
         plan.Draw = (layers, face, colour) =>
         {
             var y = top;
-            Header(layers, Left, Bleed + KeepOut + 1.6f, Width, colour, 3, false);
+            Header(layers, Left, Bleed + KeepOut + 1.6f, Width, colour, 2, false);
             Place(layers, Bleed + (CardWidth - plan.PhotoWidth) / 2, y, plan.PhotoWidth, photo, box => PhotoBox(box, face, colour));
             y += photo + 1.1f;
             Place(layers, Left, y, Width, name.Height, box => NameText(box, face.Student, name, true));
             y += name.Height + 0.5f;
             Place(layers, Bleed, y, CardWidth, chipHeight, box => Chip(box, classText, colour));
             y += chipHeight + 1.2f;
-            Details(layers, Left, y, Width, face.Student, parent, address, true);
-            Place(layers, Left, Bleed + CardHeight - StripHeight, Width, StripHeight, box => StripText(
-                box, StripWords(face.Student, true), colour, true));
+            Details(layers, Left, y, Width, face.Student, admission, parent, address, true);
+            Place(layers, Left, Bleed + CardHeight - StripHeight, Width, StripHeight, box => StripText(box, strip, colour, true));
         };
 
         return plan;
@@ -117,13 +130,19 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         var name = NameOf(student, Width);
         var parent = Parent(student, Width - LabelWidth);
         var address = Address(student, Width - LabelWidth);
+        var admission = Admission(student, Width - LabelWidth);
         var classText = ClassText(student, Width);
+        var footer = FooterFit(student, Width);
         var rows = 2 * Row + parent.Height + address.Height;
         var chipHeight = 4.2f;
         const float CircleTop = Bleed + 22.5f;
         var below = 1.2f + 1.2f + name.Height + 0.5f + chipHeight + 1.2f + rows + 1f + FooterHeight;
-        var diameter = Math.Clamp(Bleed + CardHeight - below - CircleTop, RoundLeast, 21.6f);
-        var plan = new Plan(diameter, diameter, Bleed + 22.5f + diameter / 2, FooterHeight, diameter);
+        var room = Bleed + CardHeight - below - CircleTop;
+        var diameter = Math.Clamp(room, RoundLeast, 21.6f);
+        var plan = new Plan(diameter, diameter, Bleed + 22.5f + diameter / 2, FooterHeight, diameter)
+        {
+            Fits = room >= RoundLeast - 0.05f && name.Fits && parent.Fits && address.Fits && admission.Fits && classText.Fits && footer.Fits,
+        };
 
         plan.Draw = (layers, face, colour) =>
         {
@@ -135,8 +154,8 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
             y += name.Height + 0.5f;
             Place(layers, Bleed, y, CardWidth, chipHeight, box => Chip(box, classText, colour));
             y += chipHeight + 1.2f;
-            Details(layers, Left, y, Width, face.Student, parent, address, true);
-            Place(layers, Left, Bleed + CardHeight - FooterHeight, Width, FooterHeight, box => Footer(box, face.Student, colour));
+            Details(layers, Left, y, Width, face.Student, admission, parent, address, true);
+            Place(layers, Left, Bleed + CardHeight - FooterHeight, Width, FooterHeight, box => Footer(box, footer, colour));
         };
 
         return plan;
@@ -154,12 +173,20 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         var parent = Parent(student, Width - LabelWidth);
         var address = AddressFull(student, Width);
         var classText = ClassText(student, Width);
+        var strip = StripFit(student, false, Width);
+        const float Top = Bleed + KeepOut + 1.6f + 10.6f;
+        var photoWidth = 0.75f * 26.5f;
+        var besideWidth = Bleed + CardWidth - Safe - (Left + photoWidth + 2.5f);
+        var admission = Beside(student.AdmissionNo, besideWidth);
         var rows = Row + parent.Height + address.Height;
         var chipHeight = 4.2f;
-        const float Top = Bleed + KeepOut + 1.6f + 10.6f;
         var below = 1.1f + name.Height + 0.5f + chipHeight + 1.2f + rows + 0.9f + stripHeight;
-        var photo = Math.Clamp(Bleed + CardHeight - below - Top, PhotoLeast, 26.5f);
-        var plan = new Plan(photo, photo * 0.75f, 0, stripHeight, 0);
+        var room = Bleed + CardHeight - below - Top;
+        var photo = Math.Clamp(room, PhotoLeast, 26.5f);
+        var plan = new Plan(photo, photo * 0.75f, 0, stripHeight, 0)
+        {
+            Fits = room >= PhotoLeast - 0.05f && name.Fits && parent.Fits && address.Fits && admission.Fits && classText.Fits && strip.Fits,
+        };
 
         plan.Draw = (layers, face, colour) =>
         {
@@ -169,9 +196,9 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
             var besideX = Left + plan.PhotoWidth + 2.5f;
             Place(layers, besideX, Top + 1f, Bleed + CardWidth - Safe - besideX, photo, box => box.Column(beside =>
             {
-                Pair(beside, "Adm. no.", face.Student.AdmissionNo, 7.5f);
+                Pair(beside, "Adm. no.", admission);
                 beside.Item().Height(2, Unit.Millimetre);
-                Pair(beside, "Session", sheet.Year, 7.5f);
+                Pair(beside, "Session", Beside(sheet.Year, Bleed + CardWidth - Safe - besideX));
             }));
 
             var y = Top + photo + 1.1f;
@@ -179,12 +206,11 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
             y += name.Height + 0.5f;
             Place(layers, Left, y, Width, chipHeight, box => box.AlignLeft().Element(chip => Chip(chip, classText, colour)));
             y += chipHeight + 1.2f;
-            Details(layers, Left, y, Width, face.Student, parent, address, false, skipAdmission: true);
+            Details(layers, Left, y, Width, face.Student, admission, parent, address, false, skipAdmission: true);
 
             if (stripHeight > 3.4f)
             {
-                Place(layers, Left, Bleed + CardHeight - stripHeight, Width, stripHeight, box => StripText(
-                    box, StripWords(face.Student, false), colour, false));
+                Place(layers, Left, Bleed + CardHeight - stripHeight, Width, stripHeight, box => StripText(box, strip, colour, false));
             }
         };
 
@@ -202,15 +228,13 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
             .OffsetX(x, Unit.Millimetre).OffsetY(y, Unit.Millimetre)
             .Width(width, Unit.Millimetre).Height(height, Unit.Millimetre));
 
-    /// <summary>The school's logo and name below the lanyard hole.</summary>
-    private void Header(LayersDescriptor layers, float x, float y, float width, CardColour colour, int lines, bool onWhite)
+    /// <summary>The school's logo and name below the lanyard hole, on as few lines as will do (at most <paramref name="maxLines"/>).</summary>
+    private void Header(LayersDescriptor layers, float x, float y, float width, CardColour colour, int maxLines, bool onWhite)
     {
         var text = onWhite ? PrintTheme.IdCards.Text : colour.DarkText ? PrintTheme.IdCards.DarkHeaderText : PrintTheme.Paper;
         var logo = _logo is null ? 0f : 8.4f;
         var nameWidth = width - logo - (_logo is null ? 0 : 1.6f);
-        var name = sheet.School.Name;
-        var size = IdCardMeasure.Lines(name, 7.5f, nameWidth, true) <= lines ? 7.5f : IdCardMeasure.Lines(name, 6.25f, nameWidth, true) <= lines ? 6.25f : 6f;
-        var shown = Balanced(name, size, nameWidth, lines);
+        var (shown, size, lines) = SchoolName(sheet.School.Name, nameWidth, maxLines);
 
         Place(layers, x, y, width, 9.2f, box => box.Row(row =>
         {
@@ -220,8 +244,28 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
                 row.ConstantItem(1.6f, Unit.Millimetre);
             }
 
-            row.RelativeItem().AlignMiddle().Text(shown).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(size).Bold().FontColor(text).LineHeight(1.05f);
+            row.RelativeItem().AlignMiddle().Text(shown).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(size).Bold().FontColor(text).LineHeight(1.05f).ClampLines(lines);
         }));
+    }
+
+    // The school name at the largest size from 7.5 pt down to 6 pt, on the fewest lines, at most the number the style allows.
+    // A name too long even then ends in dots, because it is the same on every card and the school can shorten it.
+    private static (string Text, float Size, int Lines) SchoolName(string name, float width, int maxLines)
+    {
+        foreach (var size in new[] { 7.5f, 6.5f, 6f })
+        {
+            for (var lines = 1; lines <= maxLines; lines++)
+            {
+                var broken = Balanced(name, size, width, lines);
+
+                if (broken.Split('\n').Length <= lines && broken.Split('\n').All(line => IdCardMeasure.WidthMm(line, size, true) <= width))
+                {
+                    return (broken, size, lines);
+                }
+            }
+        }
+
+        return (Balanced(name, 6f, width, maxLines), 6f, maxLines);
     }
 
     private static void PhotoBox(IContainer box, IdCardFace face, CardColour colour)
@@ -253,7 +297,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         column.Column(lines =>
         {
             var heading = lines.Item().Text(name.Text).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(name.Size).Bold().FontColor(PrintTheme.IdCards.Text)
-                .LineHeight(1.1f);
+                .LineHeight(1.1f).ClampLines(name.Lines);
 
             if (centre)
             {
@@ -262,7 +306,12 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
 
             if (sheet.Hindi && !string.IsNullOrWhiteSpace(student.NameHindi))
             {
-                lines.Item().Text(student.NameHindi).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(7.5f).FontColor(PrintTheme.IdCards.Text).ClampLines(1);
+                var hindi = lines.Item().Text(student.NameHindi).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(7.5f).FontColor(PrintTheme.IdCards.Text).ClampLines(1);
+
+                if (centre)
+                {
+                    hindi.AlignCenter();
+                }
             }
         });
     }
@@ -273,14 +322,14 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         .FontColor(colour.DarkText ? colour.Line : colour.Main).ClampLines(1));
 
     private void Details(
-        LayersDescriptor layers, float x, float y, float width, IdCardStudent student, TextFit parent, TextFit address, bool labelled,
+        LayersDescriptor layers, float x, float y, float width, IdCardStudent student, TextFit admission, TextFit parent, TextFit address, bool labelled,
         bool skipAdmission = false)
     {
         var rows = new List<(string Label, TextFit Text, float Height)>();
 
         if (!skipAdmission)
         {
-            rows.Add(("Adm. no.", Fit(student.AdmissionNo, 7.5f, 1), Row));
+            rows.Add(("Adm. no.", admission, Row));
         }
 
         rows.Add(("Parent", parent, parent.Height));
@@ -309,7 +358,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
                     row.ConstantItem(LabelWidth, Unit.Millimetre).PaddingTop(0.5f, Unit.Millimetre)
                         .Text(label).FontFamily(PrintFonts.Card).FontSize(6).FontColor(PrintTheme.IdCards.Label);
                     row.RelativeItem().Text(text.Text).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(text.Size).SemiBold()
-                        .FontColor(PrintTheme.IdCards.Text).LineHeight(1.05f).ClampLines(2);
+                        .FontColor(PrintTheme.IdCards.Text).LineHeight(1.05f).ClampLines(text.Lines);
                 });
             }
 
@@ -321,61 +370,121 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         }));
     }
 
-    private static void Pair(ColumnDescriptor column, string label, string value, float size)
+    private static void Pair(ColumnDescriptor column, string label, TextFit value)
     {
         column.Item().Text(label).FontFamily(PrintFonts.Card).FontSize(6).FontColor(PrintTheme.IdCards.Label);
-        column.Item().Text(value).FontFamily(PrintFonts.Card).FontSize(size).SemiBold().FontColor(PrintTheme.IdCards.Text).ClampLines(1);
+        column.Item().Text(value.Text).FontFamily(PrintFonts.Card).FontSize(value.Size).SemiBold().FontColor(PrintTheme.IdCards.Text).ClampLines(1);
     }
 
-    private static void StripText(IContainer box, string words, CardColour colour, bool centre)
+    private static void StripText(IContainer box, TextFit words, CardColour colour, bool centre)
     {
         var text = colour.DarkText ? PrintTheme.IdCards.DarkHeaderText : PrintTheme.Paper;
         var line = centre ? box.AlignMiddle().AlignCenter() : box.AlignMiddle();
+        var made = line.Text(words.Text).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(words.Size).Bold().LetterSpacing(0.06f).FontColor(text).LineHeight(1.05f)
+            .ClampLines(words.Lines);
 
-        line.Text(words).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(7).Bold().LetterSpacing(0.06f).FontColor(text).ClampLines(1);
+        if (centre)
+        {
+            made.AlignCenter();
+        }
     }
 
-    private void Footer(IContainer box, IdCardStudent student, CardColour colour)
+    private void Footer(IContainer box, FooterWords words, CardColour colour)
     {
         var text = colour.DarkText ? PrintTheme.IdCards.DarkHeaderText : PrintTheme.Paper;
-        var left = HouseWords(student) ?? (sheet.School.Phone.Length > 0 ? $"Phone {sheet.School.Phone}" : string.Empty);
-        var right = practice ? $"{sheet.Year} · {PrintTheme.Practice}" : sheet.Year;
 
         box.AlignMiddle().Row(row =>
         {
-            row.RelativeItem().AlignMiddle().Text(left).FontFamily(PrintFonts.Card).FontSize(7).Bold().LetterSpacing(0.04f).FontColor(text).ClampLines(1);
-            row.ConstantItem(0.4f, Unit.Millimetre).Height(4, Unit.Millimetre).Background(text);
-            row.ConstantItem(2, Unit.Millimetre);
-            row.AutoItem().AlignMiddle().Text(right).FontFamily(PrintFonts.Card).FontSize(7).Bold().FontColor(text);
+            row.RelativeItem().AlignMiddle().Text(words.Left).FontFamily(PrintFonts.Card).FontSize(words.Size).Bold().LetterSpacing(0.04f).FontColor(text)
+                .LineHeight(1.05f).ClampLines(words.LeftLines);
+
+            if (words.Right.Length > 0)
+            {
+                row.ConstantItem(0.4f, Unit.Millimetre).Height(4, Unit.Millimetre).Background(text);
+                row.ConstantItem(2, Unit.Millimetre);
+                row.AutoItem().AlignMiddle().Text(words.Right).FontFamily(PrintFonts.Card).FontSize(words.Size).Bold().FontColor(text);
+            }
         });
     }
 
-    private string StripWords(IdCardStudent student, bool withYear)
+    private sealed record FooterWords(string Left, int LeftLines, string Right, float Size, bool Fits);
+
+    // The width of the words of a strip, with the space between the letters that the strip puts in.
+    private static float Spaced(string text, float size, float spacing) =>
+        IdCardMeasure.WidthMm(text, size, true) + text.Length * spacing * size * 0.3528f;
+
+    // The strip: the house in words, the session year and PRACTICE. The year goes first if the words are too wide, then the size
+    // falls to 6 pt, then the house takes two lines. PRACTICE always stays (BUG-562).
+    private TextFit StripFit(IdCardStudent student, bool withYear, float width)
     {
         var house = HouseWords(student);
-        var parts = new List<string>();
 
-        if (house is not null)
+        string Join(bool year)
         {
-            parts.Add(house);
+            var parts = new List<string>();
+
+            if (house is not null)
+            {
+                parts.Add(house);
+            }
+
+            if (year && withYear)
+            {
+                parts.Add(house is null ? $"SESSION {sheet.Year}" : sheet.Year);
+            }
+
+            if (practice)
+            {
+                parts.Add(PrintTheme.Practice);
+            }
+
+            return string.Join(" · ", parts);
         }
 
-        if (withYear)
+        var full = Join(true);
+        var noYear = house is null ? full : Join(false);
+
+        foreach (var (text, size) in new[] { (full, 7f), (noYear, 7f), (noYear, 6.5f), (noYear, 6f) })
         {
-            parts.Add(house is null ? $"SESSION {sheet.Year}" : sheet.Year);
+            if (Spaced(text, size, 0.06f) <= width)
+            {
+                return new(text, size, 3.2f, 1);
+            }
         }
 
-        if (practice)
+        // Two lines at 6 pt: the house, then PRACTICE.
+        var two = house is not null && practice ? house + "\n" + PrintTheme.Practice : Balanced(noYear, 6f, width, 2);
+        var fits = two.Split('\n').All(line => Spaced(line, 6f, 0.06f) <= width) && two.Split('\n').Length <= 2;
+
+        return new(two, 6f, 5.4f, 2, fits);
+    }
+
+    // The foot of the round style: the house (or the school's phone) on the left, the year and PRACTICE on the right.
+    private FooterWords FooterFit(IdCardStudent student, float width)
+    {
+        var left = HouseWords(student) ?? (sheet.School.Phone.Length > 0 ? $"Phone {sheet.School.Phone}" : string.Empty);
+        var both = practice ? $"{sheet.Year} · {PrintTheme.Practice}" : sheet.Year;
+        var short_ = practice ? PrintTheme.Practice : string.Empty;
+
+        foreach (var (right, size) in new[] { (both, 7f), (short_, 7f), (short_, 6.5f), (short_, 6f) })
         {
-            parts.Add(PrintTheme.Practice);
+            var room = width - (right.Length > 0 ? Spaced(right, size, 0) + 2.4f : 0f);
+
+            if (Spaced(left, size, 0.04f) <= room)
+            {
+                return new(left, 1, right, size, true);
+            }
         }
 
-        return string.Join(" · ", parts);
+        var room2 = width - (short_.Length > 0 ? Spaced(short_, 6f, 0) + 2.4f : 0f);
+        var broken = Balanced(left, 6f, room2, 2);
+
+        return new(broken, 2, short_, 6f, broken.Split('\n').Length <= 2 && broken.Split('\n').All(line => Spaced(line, 6f, 0.04f) <= room2));
     }
 
     // ---- Fitting long texts ---------------------------------------------------------------------------------
 
-    private sealed record TextFit(string Text, float Size, float Height, int Lines);
+    private sealed record TextFit(string Text, float Size, float Height, int Lines, bool Fits = true);
 
     private static TextFit Fit(string text, float size, int lines) => new(text, size, lines * size * 0.4234f + (lines == 1 ? 0.3f : 0f), lines);
 
@@ -387,47 +496,81 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         return sheet.Hindi && !string.IsNullOrWhiteSpace(student.NameHindi) ? name with { Height = name.Height + 3.3f } : name;
     }
 
-    /// <summary>12 pt on one line, else 12 pt on two balanced lines, else smaller down to 7.5 pt on two lines.</summary>
+    private static float NameHeight(int lines, float size) => lines == 1 ? 5.4f : lines * size * 0.4234f * 1.1f + 0.4f;
+
+    /// <summary>12 pt on one line, else balanced on two lines from 12 pt down to 6 pt, else on three lines. Never cut without dots.</summary>
     private static TextFit Name(IdCardStudent student, float width)
     {
         var text = student.Name;
 
         if (IdCardMeasure.WidthMm(text, 12, true) <= width)
         {
-            return new(text, 12, 5.4f, 1);
+            return new(text, 12, NameHeight(1, 12), 1);
         }
 
-        foreach (var size in new[] { 12f, 11f, 10f, 9f, 8f, 7.5f })
+        foreach (var (lines, sizes) in new[] { (2, new[] { 12f, 11f, 10f, 9f, 8f, 7.5f, 7f, 6.5f, 6f }), (3, new[] { 7.5f, 7f, 6.5f, 6f }) })
         {
-            var balanced = Balanced(text, size, width, 2);
-
-            if (balanced.Split('\n').All(line => IdCardMeasure.WidthMm(line, size, true) <= width))
+            foreach (var size in sizes)
             {
-                return new(balanced, size, 2 * size * 0.4234f * 1.1f + 0.4f, 2);
+                var balanced = Balanced(text, size, width, lines);
+                var parts = balanced.Split('\n');
+
+                if (parts.Length <= lines && parts.All(line => IdCardMeasure.WidthMm(line, size, true) <= width))
+                {
+                    return new(balanced, size, NameHeight(parts.Length, size), parts.Length);
+                }
             }
         }
 
-        return new(Balanced(text, 7.5f, width, 2), 7.5f, 2 * 7.5f * 0.4234f * 1.1f + 0.4f, 2);
+        return new(Balanced(text, 6f, width, 3), 6f, NameHeight(3, 6f), 3, false);
     }
 
-    /// <summary>The parent on one line, down to 6.25 pt, and on two lines at the normal size if even that is too long.</summary>
+    /// <summary>The parent on one line, from 7.5 pt down to 6 pt, else on two lines the same way. If even that is too long, it ends in dots.</summary>
     private static TextFit Parent(IdCardStudent student, float width)
     {
         var text = student.Parent ?? string.Empty;
 
-        if (IdCardMeasure.WidthMm(text, 7.5f, true) <= width)
+        foreach (var size in new[] { 7.5f, 6.5f, 6f })
         {
-            return new(text, 7.5f, Row, 1);
+            if (IdCardMeasure.WidthMm(text, size, true) <= width)
+            {
+                return new(text, size, Row, 1);
+            }
         }
 
-        return IdCardMeasure.WidthMm(text, 6.25f, true) <= width ? new(text, 6.25f, Row, 1) : new(text, 7.5f, Row + 3.2f, 2);
+        foreach (var size in new[] { 7.5f, 6.5f, 6f })
+        {
+            if (IdCardMeasure.Lines(text, size, width, true) <= 2)
+            {
+                return new(text, size, Row + 3.2f, 2);
+            }
+        }
+
+        return new(text, 6f, Row + 3.2f, 2, false);
     }
 
     private static TextFit Address(IdCardStudent student, float width)
     {
         var text = student.Address ?? string.Empty;
 
-        return text.Length == 0 ? new(text, 7.5f, 0, 0) : new(text, IdCardMeasure.OneLine(text, width, true, 7.5f, 7f, 6.5f, 6f), Row, 1);
+        if (text.Length == 0)
+        {
+            return new(text, 7.5f, 0, 0);
+        }
+
+        var size = IdCardMeasure.OneLine(text, width, true, 7.5f, 7f, 6.5f, 6f);
+
+        return new(text, size, Row, 1, IdCardMeasure.WidthMm(text, size, true) <= width);
+    }
+
+    /// <summary>The admission number has its own row in two styles, and the width beside the photo in the third.</summary>
+    private static TextFit Admission(IdCardStudent student, float width) => Beside(student.AdmissionNo, width);
+
+    private static TextFit Beside(string text, float width)
+    {
+        var size = IdCardMeasure.OneLine(text, width, true, 7.5f, 7f, 6.5f, 6f);
+
+        return new(text, size, Row, 1, IdCardMeasure.WidthMm(text, size, true) <= width);
     }
 
     /// <summary>The address on the stripe style has the whole width and no label.</summary>
@@ -438,7 +581,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         var text = student.ClassName;
         var size = IdCardMeasure.OneLine(text, width - 5f, true, 7.5f, 7f, 6.5f, 6f);
 
-        return new(text, size, 4.2f, 1);
+        return new(text, size, 4.2f, 1, IdCardMeasure.WidthMm(text, size, true) <= width - 5f);
     }
 
     /// <summary>A school's name or a student's name on this many lines, broken at the space that makes the lines most alike.</summary>
@@ -514,6 +657,9 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice)
         public float Strip { get; } = strip;
 
         public float Circle { get; } = circle;
+
+        /// <summary>False if a line of this student does not fit at 6 pt in this style, so that it is shortened with dots on the card (DEC-125).</summary>
+        public bool Fits { get; set; } = true;
 
         public Action<LayersDescriptor, IdCardFace, CardColour> Draw { get; set; } = (_, _, _) => { };
     }

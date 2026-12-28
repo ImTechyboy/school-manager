@@ -45,6 +45,13 @@ public interface IIdCardPreview
     byte[] Picture(IdCardSheet sheet, int dotsPerInch);
 }
 
+/// <summary>Says which students have a line that does not fit on their card in a look: the list "Check these before printing" (DEC-125).</summary>
+public interface IIdCardFit
+{
+    /// <summary>The ids of the students who have a line that does not fit at 6 pt, or whose photo would be smaller than the least size.</summary>
+    IReadOnlySet<long> DoNotFit(IReadOnlyList<IdCardStudent> students, IdCardLook look);
+}
+
 public static class IdCardLookRules
 {
     /// <summary>Only the principal chooses the look (DEC-125).</summary>
