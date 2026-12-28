@@ -62,6 +62,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private readonly TextBlock _badTitle = FormParts.Text("Bad dates", "SectionTitle", 4);
     private readonly TextBlock _unmatchedTitle = FormParts.Text("IDs not matched to anyone", "SectionTitle", 4);
     private readonly MachineLinkServices? _link;
+    private readonly StaffTodayCard _todayCard;
     private readonly System.Windows.Threading.DispatcherTimer _bannerTimer = new() { Interval = TimeSpan.FromMinutes(1) };
     private PunchReview? _punchReview;
     private readonly Button _previous = new() { Content = "Previous day", Margin = new Thickness(0, 0, 8, 0) };
@@ -78,6 +79,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     public StaffAttendancePage(IUnitOfWorkFactory work, IClock clock, CurrentUser user, IPunchSheets sheets, MachineLinkServices? link = null)
     {
         _link = link;
+        _todayCard = new StaffTodayCard(() => new ReadStaffTodayAction(work, clock).RunAsync(user), limit: null);
         _sheets = sheets;
         _work = work;
         _clock = clock;
@@ -157,6 +159,11 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
             {
                 await ReadReviewAsync();
             }
+
+            if (_tabs.SelectedIndex == TodayTab)
+            {
+                await _todayCard.RefreshAsync();
+            }
         };
         PageRoom.Fill(this);
         Loaded += async (_, _) =>
@@ -179,6 +186,24 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
                 _day.SelectedDate = day.ToDateTime(TimeOnly.MinValue);
             }
         }
+    }
+
+    /// <summary>Opens on the Today tab, when the Principal or the receptionist comes from "See all staff" on Home (TASK-085).</summary>
+    public bool StartToday
+    {
+        init
+        {
+            if (value)
+            {
+                _tabs.SelectedIndex = TodayTab;
+            }
+        }
+    }
+
+    /// <summary>The status that the Today tab starts with, the one chosen on the Home card.</summary>
+    public TodayStatus? StartFilter
+    {
+        init => _todayCard.Start(value);
     }
 
     /// <summary>The parts a check needs to reach, as this page is made in code.</summary>
@@ -233,6 +258,12 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
 
     public TabControl Tabs => _tabs;
 
+    /// <summary>The card of the Today tab (TASK-085).</summary>
+    public StaffTodayCard TodayCard => _todayCard;
+
+    /// <summary>The index of the Today tab.</summary>
+    public const int TodayTab = 3;
+
     public TextBlock ReviewTitle => _reviewTitle;
 
     /// <summary>Asks before a day is made final. Replaced only by checks.</summary>
@@ -277,6 +308,11 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         reviewTab.Children.Add(new FrameworkElement { Height = 8 });
         reviewTab.Children.Add(_matchId);
         _tabs.Items.Add(new TabItem { Header = "Review punches", Content = reviewTab });
+
+        // Who is in, late, on leave, not here yet or absent now, with the same filter as the card on Home (TASK-085).
+        var todayTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        todayTab.Children.Add(_todayCard);
+        _tabs.Items.Add(new TabItem { Header = "Today", Content = todayTab });
         var page = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
         page.Children.Add(FormParts.Text("Staff attendance", "SectionTitle", 8));
         page.Children.Add(_banner);
@@ -449,6 +485,12 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         if (_tabs.SelectedIndex == 2)
         {
             await ReadReviewAsync();
+        }
+
+        // The Today tab shows what the read brought, at once (TASK-085).
+        if (_tabs.SelectedIndex == TodayTab)
+        {
+            await _todayCard.RefreshAsync();
         }
     }
 
