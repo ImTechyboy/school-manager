@@ -33,9 +33,10 @@ public sealed record SubjectChoice(long Id, string Name);
 /// <summary>A section of the current school year, with the optional subjects of its class.</summary>
 /// <param name="GroupName">The class, and the stream if it has one, such as "Class 11 Science".</param>
 /// <param name="InUse">False if the school has hidden the class.</param>
+/// <param name="Finalised">True if the results of the section are finalised: nobody can join it until it is unlocked.</param>
 public sealed record SectionChoice(
     long Id, long ClassId, long? StreamId, string ClassName, string GroupName, string Name, bool InUse,
-    IReadOnlyList<SubjectChoice> OptionalSubjects);
+    IReadOnlyList<SubjectChoice> OptionalSubjects, bool Finalised = false);
 
 /// <summary>The latest class of a student.</summary>
 /// <param name="IsThisYear">False if the student is not in a class of the current school year.</param>

@@ -41,6 +41,7 @@ public sealed record CertificatePerson(
 /// <param name="LeftOn">Transfer Certificate only: the last day in this school.</param>
 /// <param name="Reason">Transfer Certificate: why the student leaves. Bonafide: what it is for.</param>
 /// <param name="Conduct">How the student behaved, in the school's words.</param>
+/// <param name="Design">The look chosen when the certificate was issued. A duplicate prints in it, whatever the school chooses later (RULE-37, DEC-121).</param>
 /// <param name="Active">True if the student still studies here, so that a Character certificate says so.</param>
 /// <param name="DuesPaise">What the student owed on the day the Transfer Certificate was issued. Zero means paid (RULE-14).</param>
 public sealed record CertificateSnapshot(
@@ -54,7 +55,8 @@ public sealed record CertificateSnapshot(
     string? Conduct,
     bool Hindi = false,
     long DuesPaise = 0,
-    bool Active = false)
+    bool Active = false,
+    CertificateDesign Design = CertificateDesign.Standard)
 {
     private static readonly JsonSerializerOptions Json = new()
     {

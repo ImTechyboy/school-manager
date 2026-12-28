@@ -2,6 +2,7 @@ using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using SchoolManager.Application.Certificates;
+using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Printing.Common;
@@ -53,45 +54,74 @@ public sealed class CertificateA4 : IDocument
     public void Compose(IDocumentContainer document) => document.Page(page =>
     {
         page.Size(PageSizes.A4);
-        page.Margin(15, Unit.Millimetre);
+        page.Margin(Classic ? 10 : 15, Unit.Millimetre);
         page.PageColor(PrintTheme.Paper);
         page.DefaultTextStyle(t => t.FontFamily(PrintFonts.Latin, PrintFonts.Hindi).FontSize(12).FontColor(PrintTheme.Ink));
-        page.Content().Column(sheet =>
+
+        // The ready designs differ only in the border and the title: the details and the words are the same (DEC-121).
+        var content = page.Content();
+
+        if (Classic)
         {
-            Header(sheet);
+            content.Border(1.5f).BorderColor(PrintTheme.Ink).Padding(1.2f, Unit.Millimetre)
+                .Border(0.4f).BorderColor(PrintTheme.Ink).Padding(4, Unit.Millimetre).Column(Sheet);
+        }
+        else
+        {
+            content.Column(Sheet);
+        }
+    });
+
+    private bool Classic => _saved.Design == CertificateDesign.Classic;
+
+    private bool Modern => _saved.Design == CertificateDesign.Modern;
+
+    private void Sheet(ColumnDescriptor sheet)
+    {
+        Header(sheet);
+
+        if (Modern)
+        {
+            // A heavy line under the school's name, and the title at the left.
+            sheet.Item().PaddingTop(2, Unit.Millimetre).LineHorizontal(2.5f).LineColor(PrintTheme.Ink);
+            sheet.Item().PaddingVertical(3, Unit.Millimetre).Text(Title).FontSize(20).Bold();
+        }
+        else
+        {
             sheet.Item().PaddingVertical(5, Unit.Millimetre).AlignCenter().Text(Title).FontSize(20).Bold().Underline();
-            sheet.Item().Row(row =>
-            {
-                row.RelativeItem().Text($"Certificate no. {_saved.Number}");
-                row.RelativeItem().AlignRight().Text($"Date {IndianFormat.Date(_saved.IssuedOn)}");
-            });
+        }
 
-            if (_duplicate)
-            {
-                sheet.Item().PaddingTop(3, Unit.Millimetre).AlignCenter().Text("DUPLICATE").FontSize(16).Bold();
-            }
+        sheet.Item().Row(row =>
+        {
+            row.RelativeItem().Text($"Certificate no. {_saved.Number}");
+            row.RelativeItem().AlignRight().Text($"Date {IndianFormat.Date(_saved.IssuedOn)}");
+        });
 
-            if (_practice)
-            {
-                sheet.Item().PaddingTop(2, Unit.Millimetre).AlignCenter().Text(PrintTheme.Practice).FontSize(12).Bold();
-            }
+        if (_duplicate)
+        {
+            sheet.Item().PaddingTop(3, Unit.Millimetre).AlignCenter().Text("DUPLICATE").FontSize(16).Bold();
+        }
 
-            sheet.Item().PaddingTop(5, Unit.Millimetre).Element(Body);
-            sheet.Item().PaddingTop(5, Unit.Millimetre).Row(row =>
+        if (_practice)
+        {
+            sheet.Item().PaddingTop(2, Unit.Millimetre).AlignCenter().Text(PrintTheme.Practice).FontSize(12).Bold();
+        }
+
+        sheet.Item().PaddingTop(5, Unit.Millimetre).Element(Body);
+        sheet.Item().PaddingTop(5, Unit.Millimetre).Row(row =>
+        {
+            // A marked place for the school's seal, and room above the title for the signature.
+            row.ConstantItem(24, Unit.Millimetre).Height(24, Unit.Millimetre).Border(0.5f).BorderColor(PrintTheme.Ink)
+                .AlignCenter().AlignMiddle().Text("Seal");
+            row.RelativeItem();
+            row.ConstantItem(70, Unit.Millimetre).AlignBottom().Column(sign =>
             {
-                // A marked place for the school's seal, and room above the title for the signature.
-                row.ConstantItem(24, Unit.Millimetre).Height(24, Unit.Millimetre).Border(0.5f).BorderColor(PrintTheme.Ink)
-                    .AlignCenter().AlignMiddle().Text("Seal");
-                row.RelativeItem();
-                row.ConstantItem(70, Unit.Millimetre).AlignBottom().Column(sign =>
-                {
-                    sign.Item().Height(14, Unit.Millimetre);
-                    sign.Item().LineHorizontal(0.5f).LineColor(PrintTheme.Ink);
-                    sign.Item().AlignCenter().Text(_saved.School.SignatureLabel);
-                });
+                sign.Item().Height(14, Unit.Millimetre);
+                sign.Item().LineHorizontal(0.5f).LineColor(PrintTheme.Ink);
+                sign.Item().AlignCenter().Text(_saved.School.SignatureLabel);
             });
         });
-    });
+    }
 
     private void Header(ColumnDescriptor sheet) => sheet.Item().Row(row =>
     {

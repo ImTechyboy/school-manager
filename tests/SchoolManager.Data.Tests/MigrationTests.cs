@@ -72,7 +72,7 @@ public sealed class MigrationTests : IDisposable
             "SELECT version, name, app_version, applied_at FROM schema_version ORDER BY version;").ToList();
         Assert.Equal(
             [(1L, "0001_initial.sql", AppVersion, "2026-12-25T09:00:05Z"), (2L, "0002_staff_leave_by.sql", AppVersion, "2026-12-25T09:00:05Z"),
-             (3L, "0003_t52_link.sql", AppVersion, "2026-12-25T09:00:05Z")],
+             (3L, "0003_t52_link.sql", AppVersion, "2026-12-25T09:00:05Z"), (4L, "0004_certificate_look.sql", AppVersion, "2026-12-25T09:00:05Z")],
             rows);
         Assert.All(connection.Query<string>("SELECT script_sha256 FROM schema_version;"), sha => Assert.Equal(64, sha.Length));
     }
@@ -114,7 +114,8 @@ public sealed class MigrationTests : IDisposable
         Assert.Equal(
             [
                 "attendance.first_valid_date=2020-01-01", "backup.daily_time=13:00", "backup.folder=", "backup.keep_daily=14", "backup.keep_monthly=12",
-                "backup.usb_reminder_days=7", "calendar.weekly_off_days=7", "exam.pass_percent=33",
+                "backup.usb_reminder_days=7", "calendar.weekly_off_days=7", "certificates.design=STANDARD",
+                "certificates.letterhead_bottom_mm=25", "certificates.letterhead_id=", "certificates.letterhead_top_mm=40", "exam.pass_percent=33",
                 "fees.accountant_limit_paise=0", "fees.bounce_charge_paise=0", "fees.fine_amount_paise=0",
                 "fees.fine_grace_days=0", "fees.fine_max_paise=0", "fees.fine_type=NONE",
                 "fees.mid_year_joiner=FROM_JOINING_MONTH", "fees.sibling_leaves=KEEP_TO_YEAR_END", "fees.split_mode=A",
@@ -131,7 +132,7 @@ public sealed class MigrationTests : IDisposable
     {
         using var connection = _database.Factory.OpenOrCreate();
         new MigrationRunner([MigrationRunner.Embedded()[0]], AppVersion).Upgrade(connection, _ => { });
-        connection.Execute("DELETE FROM app_setting WHERE key = 'staff.leave_by';");
+        connection.Execute("DELETE FROM app_setting WHERE key = 'staff.leave_by' OR key LIKE 'certificates.%';");
         connection.Execute("UPDATE app_setting SET value = 'B' WHERE key = 'fees.split_mode';");
         connection.Execute(
             "INSERT INTO staff (staff_no, full_name, designation, joined_on, created_at, created_by) VALUES ('S0001', 'Sunita Verma', 'Teacher', '2020-04-01', '2026-12-01T00:00:00Z', 1);");
@@ -148,6 +149,7 @@ public sealed class MigrationTests : IDisposable
         }
 
         Assert.Equal("PRINCIPAL", kept["staff.leave_by"]);
+        Assert.Equal(("STANDARD", "", "40", "25"), (kept["certificates.design"], kept["certificates.letterhead_id"], kept["certificates.letterhead_top_mm"], kept["certificates.letterhead_bottom_mm"]));
         Assert.Equal("B", kept["fees.split_mode"]);
         Assert.Equal(1, Count(connection, "SELECT count(*) FROM staff;"));
     }

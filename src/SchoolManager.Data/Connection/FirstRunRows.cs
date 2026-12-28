@@ -41,6 +41,10 @@ internal static class FirstRunRows
         ("print.receipt_hindi", "OFF"),
         ("staff.leave_by", "PRINCIPAL"),
         ("attendance.first_valid_date", "2020-01-01"),
+        ("certificates.design", "STANDARD"),
+        ("certificates.letterhead_id", ""),
+        ("certificates.letterhead_top_mm", "40"),
+        ("certificates.letterhead_bottom_mm", "25"),
     ];
 
     public static void Add(SqliteConnection connection, SqliteTransaction transaction, string now)
