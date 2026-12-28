@@ -4,7 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Inside the app, so a page looks the same on every PC. The Open Font License goes with them. -->
-    <EmbeddedResource Include="Fonts\*.ttf" />
+    <EmbeddedResource Include="Fonts\*.ttf;Fonts\*.otf" />
     <None Include="Fonts\OFL-*.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="Licences" />
     <InternalsVisibleTo Include="SchoolManager.Printing.Tests" />
   </ItemGroup>

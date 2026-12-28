@@ -12,6 +12,9 @@ public static class PrintFonts
 {
     public const string Latin = "Noto Sans";
 
+    /// <summary>The font of the ID cards (DEC-125).</summary>
+    public const string Card = "Inter";
+
     /// <summary>Used for the letters that <see cref="Latin"/> does not have.</summary>
     public const string Hindi = "Noto Sans Devanagari";
 
@@ -31,7 +34,7 @@ public static class PrintFonts
 
         var assembly = typeof(PrintFonts).Assembly;
 
-        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.Ordinal)))
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.Ordinal) || n.EndsWith(".otf", StringComparison.Ordinal)))
         {
             using var font = assembly.GetManifestResourceStream(name)!;
             FontManager.RegisterFontFromStream(font);

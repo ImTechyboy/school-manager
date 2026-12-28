@@ -71,6 +71,14 @@ public enum CertificateDesign
     Letterhead,
 }
 
+/// <summary>The three upright ID card styles (DEC-125, TASK-088): a colour band at the top, a round photo, or a stripe at the side.</summary>
+public enum IdCardStyle
+{
+    Band,
+    Round,
+    Stripe,
+}
+
 /// <summary>Every setting kept in the database. <c>print.receipt_layout</c> is kept for each PC instead.</summary>
 public static class Settings
 {
@@ -192,6 +200,15 @@ public static class Settings
     public static readonly Setting<CertificateDesign> CertificateDesign = Choice("certificates.design", P,
         ("STANDARD", Common.CertificateDesign.Standard), ("CLASSIC", Common.CertificateDesign.Classic),
         ("MODERN", Common.CertificateDesign.Modern), ("LETTERHEAD", Common.CertificateDesign.Letterhead));
+
+    public static readonly Setting<IdCardStyle> IdCardsStyle = Choice("idcards.style", P,
+        ("BAND", IdCardStyle.Band), ("ROUND", IdCardStyle.Round), ("STRIPE", IdCardStyle.Stripe));
+
+    /// <summary>One of the 10 school colours of the ID cards, 1 to 10 (TASK-088).</summary>
+    public static readonly Setting<int> IdCardsColour = Number("idcards.colour", P, 1, 10);
+
+    /// <summary>ON: a student with a house takes the colour of the house on the ID card.</summary>
+    public static readonly Setting<bool> IdCardsUseHouses = OnOff("idcards.use_houses", P);
 
     /// <summary>The attachment of the school's letterhead picture. Null until one is chosen.</summary>
     public static readonly Setting<long?> LetterheadId = new(

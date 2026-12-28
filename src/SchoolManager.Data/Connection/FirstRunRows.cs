@@ -46,6 +46,9 @@ internal static class FirstRunRows
         ("certificates.letterhead_id", ""),
         ("certificates.letterhead_top_mm", "40"),
         ("certificates.letterhead_bottom_mm", "25"),
+        ("idcards.style", "BAND"),
+        ("idcards.colour", "1"),
+        ("idcards.use_houses", "OFF"),
     ];
 
     public static void Add(SqliteConnection connection, SqliteTransaction transaction, string now)

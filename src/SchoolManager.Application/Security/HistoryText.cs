@@ -267,6 +267,9 @@ public static class HistoryText
         [Settings.LetterheadId.Key] = ("Letterhead picture", null),
         [Settings.LetterheadTopMm.Key] = ("Space kept at the top of a letterhead (mm)", null),
         [Settings.LetterheadBottomMm.Key] = ("Space kept at the bottom of a letterhead (mm)", null),
+        [Settings.IdCardsStyle.Key] = ("Style of the ID cards", Choice(("BAND", "Band header"), ("ROUND", "Round photo"), ("STRIPE", "Side stripe"))),
+        [Settings.IdCardsColour.Key] = ("Colour of the ID cards", null),
+        [Settings.IdCardsUseHouses.Key] = ("House colours on the ID cards", OnOff),
         [Settings.FirstValidDate.Key] = ("First day a punch can be right", Day),
     };
 

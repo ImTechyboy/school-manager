@@ -21,11 +21,21 @@ public sealed partial class StudentRepository : IIdCardStore
         return _work.Run(work =>
         {
             var withPhoto = Query<long>((UnitOfWork)work, "SELECT id FROM student WHERE photo_id IS NOT NULL;").ToHashSet();
+            var more = Query<(long Id, string Address, long Check, string? House, string? Colour)>(
+                (UnitOfWork)work,
+                """
+                SELECT s.id, s.id_card_address, s.id_card_address_check, h.name, h.colour
+                FROM student s LEFT JOIN house h ON h.id = s.house_id;
+                """).ToDictionary(row => row.Id);
             IReadOnlyList<IdCardStudent> cards =
             [
                 .. listed.Value.Rows
                     .Select(row => new IdCardStudent(
-                        row.Id, row.Name, row.NameHindi, row.AdmissionNo, row.ClassName, row.Parent, row.Phone, withPhoto.Contains(row.Id)))
+                        row.Id, row.Name, row.NameHindi, row.AdmissionNo, row.ClassName, row.Parent, row.Phone, withPhoto.Contains(row.Id),
+                        more.GetValueOrDefault(row.Id).House,
+                        more.GetValueOrDefault(row.Id).Colour is { } colour ? HouseStore.Colour(colour) : null,
+                        more.GetValueOrDefault(row.Id).Address,
+                        more.GetValueOrDefault(row.Id).Check == 1))
                     .OrderBy(card => card.HasPhoto),
             ];
 
@@ -55,14 +65,17 @@ public sealed partial class StudentRepository : IIdCardStore
 
             foreach (var id in studentIds)
             {
-                var person = Query<(string Name, string? Hindi, string AdmissionNo, string? Class, string? Parent, string? Phone, byte[]? Photo)>(
+                var person = Query<(string Name, string? Hindi, string AdmissionNo, string? Class, string? Parent, string? Phone, byte[]? Photo,
+                    string Address, long Check, string? House, string? HouseColour)>(
                     unit,
                     """
                     SELECT s.full_name, s.name_hindi, s.admission_no, l.name || ifnull(' ' || t.name, '') || ' ' || c.name,
                         (SELECT full_name FROM guardian WHERE student_id = s.id AND is_primary = 1),
                         (SELECT phone FROM guardian WHERE student_id = s.id AND is_primary = 1),
-                        (SELECT content FROM attachment WHERE id = s.photo_id)
+                        (SELECT content FROM attachment WHERE id = s.photo_id),
+                        s.id_card_address, s.id_card_address_check, h.name, h.colour
                     FROM student s
+                    LEFT JOIN house h ON h.id = s.house_id
                     LEFT JOIN enrolment e ON e.id = (
                         SELECT n.id FROM enrolment n JOIN academic_year y ON y.id = n.academic_year_id
                         WHERE n.student_id = s.id ORDER BY y.start_date DESC LIMIT 1)
@@ -76,12 +89,14 @@ public sealed partial class StudentRepository : IIdCardStore
                 if (person is [var row])
                 {
                     cards.Add(new IdCardFace(
-                        new IdCardStudent(id, row.Name, row.Hindi, row.AdmissionNo, row.Class ?? "-", row.Parent, row.Phone, row.Photo is not null),
+                        new IdCardStudent(
+                            id, row.Name, row.Hindi, row.AdmissionNo, row.Class ?? "-", row.Parent, row.Phone, row.Photo is not null,
+                            row.House, row.HouseColour is { } colour ? HouseStore.Colour(colour) : null, row.Address, row.Check == 1),
                         row.Photo));
                 }
             }
 
-            return Result.Success(new IdCardSheet(school, logo, year, unit.Settings.Get(Settings.ReceiptHindi), cards));
+            return Result.Success(new IdCardSheet(school, logo, year, unit.Settings.Get(Settings.ReceiptHindi), cards, IdCardLookStore.Look(unit)));
         });
     }
 }
