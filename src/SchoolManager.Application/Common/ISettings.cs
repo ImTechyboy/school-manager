@@ -221,6 +221,14 @@ public static class Settings
 
     public static readonly Setting<int> LetterheadBottomMm = Number("certificates.letterhead_bottom_mm", P, 0, 100);
 
+    /// <summary>A punch before this day is a bad date (TASK-078). Changed by the Principal.</summary>
+    public static readonly Setting<DateOnly> FirstValidDate = new(
+        "attendance.first_valid_date",
+        P,
+        (string text, out DateOnly value) =>
+            DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out value),
+        value => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
     /// <summary>Every setting above. It must stay below them.</summary>
     public static readonly IReadOnlyList<ISetting> All =
         typeof(Settings).GetFields().Select(field => field.GetValue(null)).OfType<ISetting>().ToList();
