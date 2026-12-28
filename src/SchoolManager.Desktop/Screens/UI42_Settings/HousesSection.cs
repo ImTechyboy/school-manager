@@ -46,6 +46,7 @@ public sealed class HousesSection : SettingsSection
         {
             Clear();
             Edit(null);
+            _name.Focus();
         };
 
         foreach (var colour in Enum.GetValues<HouseColour>())
@@ -176,6 +177,12 @@ public sealed class HousesSection : SettingsSection
 
         if (done.IsSuccess)
         {
+            // The boxes hold the old version of this house: Save would say that someone else changed it.
+            if (_editing?.Id == house.Id)
+            {
+                Edit(null);
+            }
+
             Say(house.Active ? "The house is not in use any more." : "The house is in use again.");
         }
         else

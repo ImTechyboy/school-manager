@@ -16,10 +16,12 @@ internal sealed class CardAddressBox : StackPanel
     private readonly TextBox _box = FormParts.Box(longest: IdCardAddress.Longest);
     private readonly TextBlock _count = FormParts.Text(string.Empty, "Label");
     private readonly TextBlock _note = FormParts.Text(string.Empty, "Label");
+    private readonly CheckBox _right = new() { Name = "IdCardAddressRight", Content = "This address is right" };
     private readonly bool _savedByHand;
     private readonly bool _savedCheck;
     private readonly string _savedAddress;
     private bool _setting;
+    private bool _typed;
 
     /// <param name="saved">What is saved, or nothing for a new student.</param>
     public CardAddressBox(StudentDetails? saved, string fullAddress)
@@ -28,22 +30,28 @@ internal sealed class CardAddressBox : StackPanel
         _savedByHand = saved?.IdCardAddressByHand ?? false;
         _savedCheck = saved?.IdCardAddressCheck ?? false;
         _savedAddress = TextCleaner.Clean(saved?.Address);
+        System.Windows.Automation.AutomationProperties.SetName(_box, "Address for ID card");
+        System.Windows.Automation.AutomationProperties.SetName(_right, "This ID card address is right");
+        _right.Margin = new Thickness(0, 4, 0, 0);
+        _right.Visibility = Visibility.Collapsed;
+        _right.Click += (_, _) => Show(fullAddress);
         _count.Name = "IdCardAddressCount";
         _note.Name = "IdCardAddressNote";
         Set(saved is null ? IdCardAddress.Cut(fullAddress) : saved.IdCardAddress ?? string.Empty);
         _box.TextChanged += (_, _) =>
         {
-            ByHand |= !_setting;
+            _typed |= !_setting;
             Show(fullAddress);
         };
         Children.Add(_box);
         Children.Add(_count);
         Children.Add(_note);
+        Children.Add(_right);
         Follow(fullAddress);
     }
 
-    /// <summary>True once the user has typed in the box in this session.</summary>
-    public bool ByHand { get; private set; }
+    /// <summary>True once the user has typed in the box in this session, or said that the address is right.</summary>
+    public bool ByHand => _typed || _right.IsChecked == true;
 
     public string Text => _box.Text;
 
@@ -77,11 +85,14 @@ internal sealed class CardAddressBox : StackPanel
     private void Show(string fullAddress)
     {
         _count.Text = $"{IdCardAddress.Length(_box.Text)} of {IdCardAddress.Longest}";
-        var changed = _savedByHand && !ByHand && TextCleaner.Clean(fullAddress) != _savedAddress;
-        _note.Text = changed ? "Full address changed. Check the ID card address."
-            : _savedCheck && !ByHand ? "Check the ID card address."
-            : string.Empty;
+        // BUG-528: an address that is right can be said to be right, and then it is no longer to be checked.
+        var changed = _savedByHand && TextCleaner.Clean(fullAddress) != _savedAddress;
+        var toCheck = changed || _savedCheck;
+        _note.Text = !toCheck || ByHand ? string.Empty
+            : changed ? "Full address changed. Check the ID card address."
+            : "Check the ID card address.";
         _note.Visibility = _note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _right.Visibility = toCheck && !_typed ? Visibility.Visible : Visibility.Collapsed;
     }
 }
 

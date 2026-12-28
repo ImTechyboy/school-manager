@@ -518,6 +518,12 @@ public sealed class StudentRepositoryTests : IDisposable
         Assert.Equal("Park St, Ajmer|1|1", Text($"SELECT id_card_address || '|' || id_card_address_by_hand || '|' || id_card_address_check FROM student WHERE id = {record.Id};"));
         Assert.True(_store.Read(record.Id).Value.Student.IdCardAddressCheck);
 
+        // BUG-528: "This address is right" sends the text as typed by hand, and the check mark goes.
+        record = _store.Read(record.Id).Value;
+        Assert.True((await Editor().RunAsync(Principal, new StudentChange(record.Id, record.RowVersion, record.Student with { IdCardAddressByHand = true }, record.Parents))).IsSuccess);
+        Assert.Equal("Park St, Ajmer|1|0", Text($"SELECT id_card_address || '|' || id_card_address_by_hand || '|' || id_card_address_check FROM student WHERE id = {record.Id};"));
+        Assert.False(_store.Read(record.Id).Value.Student.IdCardAddressCheck);
+
         // A house in use can be made inactive: its students keep it, a new student cannot get it, and it is never deleted.
         var off = await new SetHouseActiveAction(houses).RunAsync(Principal, ashoka.Id, ashoka.Version, false);
         Assert.True(off.IsSuccess, off.Error?.Message);

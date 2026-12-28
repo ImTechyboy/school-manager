@@ -103,6 +103,17 @@ internal static partial class StudentsCheck
             yield return "The ID card address is filled again after it was typed by hand";
         }
 
+        // BUG-524: a card address that is wrong gets the keyboard, like an empty name.
+        card.Text = string.Empty;
+        ShellCheck.Click(page.MainButton!);
+        Settle(window);
+
+        if (!IsOn(window, card) || Named<CheckBox>(page, "IdCardAddressRight").Visibility == Visibility.Visible)
+        {
+            yield return "A wrong ID card address does not get the keyboard, or a new student is asked whether it is right";
+        }
+
+        card.Text = "Gandhi Nagar";
         var house = Named<ComboBox>(page, "HouseBox");
 
         if (house.Items.Cast<object>().Select(item => item.ToString()).SequenceEqual(["No house", "Ashoka", "Bose"]) is false)
