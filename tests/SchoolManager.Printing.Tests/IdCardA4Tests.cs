@@ -241,6 +241,10 @@ public sealed class IdCardA4Tests
     public void A_long_house_name_a_long_name_and_a_long_admission_number_are_whole_on_the_card_or_the_student_is_named(IdCardStyle style)
     {
         var look = new IdCardLook(style, 1, true);
+
+        // BUG-582: M and W are the widest capitals, wider than the other capitals.
+        Assert.True(IdCardMeasure.WidthMm("MWMW", 8) > IdCardMeasure.WidthMm("ABAB", 8));
+        Assert.True(IdCardMeasure.WidthMm("mwmw", 8, bold: true) > IdCardMeasure.WidthMm("abab", 8, bold: true));
         var long59 = "Venkatanarasimharajuvaripeta Subrahmanyam Chandrasekhara Rao";
         var normal = Face(1, house: "Subhash Chandra Bose", colour: HouseColour.Red, name: long59);
         var fitting = new IdCardFace(normal.Student with { AdmissionNo = "ADM/2026/0123" }, Portrait);
