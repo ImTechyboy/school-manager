@@ -38,9 +38,9 @@ internal static class TransportCheck
         var tabs = Named<SegmentedChoice>(page, "TransportTabs");
         var words = SettingsCheck.Words(page);
 
-        if (!tabs.Items.Cast<object>().SequenceEqual(["Routes and stops", "Vehicles"]))
+        if (!tabs.Items.Cast<object>().SequenceEqual(["Routes and stops", "Vehicles", "Students"]))
         {
-            yield return $"{name}: the tabs are not Routes and stops and Vehicles";
+            yield return $"{name}: the tabs are not Routes and stops, Vehicles and Students";
         }
 
         if (!words.Any(one => one.StartsWith("North  ·  RJ14 PA 1234 (Big bus)", StringComparison.Ordinal)))
