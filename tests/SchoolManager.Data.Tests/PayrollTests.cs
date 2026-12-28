@@ -364,8 +364,10 @@ public sealed class PayrollTests : IDisposable
 
         Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE mode = 'CASH' AND expense_date = '2027-03-09' AND paid_to = 'Asha Rao';"));
         Assert.Equal(cash.Net.Paise, Count("SELECT amount_paise FROM expense WHERE paid_to = 'Asha Rao';"));
-        Assert.Equal(0, Count("SELECT count(*) FROM expense WHERE paid_to = 'Bina Shah';"));
-        Assert.Equal(1, Count("SELECT count(*) FROM expense e JOIN expense_category c ON c.id = e.category_id WHERE c.name = 'Salaries';"));
+
+        // Every way of paying is in the daily book on its own paid-out line (RULE-30), with the reference kept.
+        Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE paid_to = 'Bina Shah' AND mode = 'UPI' AND reference = 'UTR 123' AND expense_date = '2027-03-09';"));
+        Assert.Equal(2, Count("SELECT count(*) FROM expense e JOIN expense_category c ON c.id = e.category_id WHERE c.name = 'Salaries';"));
         Assert.Equal(
             1,
             Count("SELECT count(*) FROM payslip p JOIN expense e ON e.voucher_no = p.paid_reference WHERE p.id = " + cash.Id + ";"));
@@ -539,6 +541,7 @@ public sealed class PayrollTests : IDisposable
         var added = await new AddPayslipCorrectionAction(_store).RunAsync(
             Who("accountant"), slip.Id, "Over paid in January", PartKind.Deduction, new Money(50_000));
         Assert.True(added.IsSuccess, added.Error?.Message);
+        Assert.Equal(1, Count("SELECT count(*) FROM audit_log WHERE entity = 'payslip_line' AND action = 'ADD' AND json_extract(new_json, '$.staffName') = 'Asha Rao';"));
         var after = (await View()).Payslips.Single();
         Assert.Equal(Money.Zero, after.Net);
         Assert.Equal(new Money(450_000), after.Advance);
@@ -587,8 +590,15 @@ public sealed class PayrollTests : IDisposable
 
         // It can now be marked again the right way.
         Assert.True((await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(Year, 3, 9), PaymentMode.Bank, "NEFT 1")).IsSuccess);
-        Assert.Equal(0, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL;"));
+        Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL AND mode = 'BANK' AND reference = 'NEFT 1';"));
         Assert.Equal(PaymentMode.Bank, (await View()).Payslips.Single().PaidMode);
+
+        // A bank payment is also taken back from the payslip only, and a cheque counts as bank.
+        var bankExpense = Count("SELECT id FROM expense WHERE cancelled_at IS NULL;");
+        Assert.Equal(DailyBookRules.SalaryEntry, (await book.RunAsync(Who("principal"), bankExpense, "Wrong")).Error!.Message);
+        Assert.True((await undo.RunAsync(Who("principal"), slip.Id, "Cheque instead")).IsSuccess);
+        Assert.True((await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(Year, 3, 9), PaymentMode.Cheque, "Chq 7")).IsSuccess);
+        Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL AND mode = 'BANK' AND reference = 'Chq 7';"));
     }
 
     // BUG-601: the days before the first row of someone who came back are listed, and the days before they joined are not.

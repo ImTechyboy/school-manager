@@ -271,10 +271,13 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
                 return Refuse<bool>(refusal);
             }
 
-            // A salary paid in cash is taken back from its payslip, so the register and the book never disagree.
+            // A salary payment is taken back from its payslip, so the register and the book never disagree.
             if (table == "expense" && Query<long>(
                     unit,
-                    "SELECT EXISTS (SELECT 1 FROM payslip p WHERE p.paid_mode = 'CASH' AND p.paid_reference = (SELECT voucher_no FROM expense WHERE id = @id));",
+                    """
+                    SELECT EXISTS (SELECT 1 FROM expense e JOIN payslip p ON p.paid_on IS NOT NULL JOIN payroll_run r ON r.id = p.payroll_run_id
+                        WHERE e.id = @id AND e.note = 'Salary ' || r.month || ', payslip ' || p.payslip_no);
+                    """,
                     new { id }).Single() == 1)
             {
                 return Refuse<bool>(DailyBookRules.SalaryEntry);

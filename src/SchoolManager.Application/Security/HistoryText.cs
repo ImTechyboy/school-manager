@@ -179,6 +179,7 @@ public static class HistoryText
         ["srnApaarId"] = "SRN or APAAR ID",
         ["staffId"] = "Staff member number",
         ["staffNo"] = "Staff number",
+        ["staffName"] = "Staff member",
         ["start"] = "First day",
         ["status"] = "Status",
         ["step"] = "Step",

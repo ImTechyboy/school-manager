@@ -17,7 +17,10 @@ public sealed class PayslipTests
     private static readonly SchoolSnapshot School = new(
         "Sunrise Public School", "सनराइज पब्लिक स्कूल", "12 Station Road, Jaipur", null, "0141 2345678", null, null, null, "Principal");
 
-    private static PayslipPrint Slip(string number = "2026-27/P-0001", string name = "सुनीता Verma", long basic = 2_800_000, params PayslipLine[] more)
+    private static PayslipPrint Slip(string number = "2026-27/P-0001", string name = "सुनीता Verma", long basic = 2_800_000, params PayslipLine[] more) =>
+        WithLogo(null, number, name, basic, more);
+
+    private static PayslipPrint WithLogo(byte[]? logo, string number = "2026-27/P-0001", string name = "सुनीता Verma", long basic = 2_800_000, params PayslipLine[] more)
     {
         PayslipLine[] lines =
         [
@@ -34,7 +37,7 @@ public sealed class PayslipTests
             new PayslipSnapshot(
                 number, 2027, 2, new DateOnly(2027, 3, 5), School, "S0001", name, "Teacher", 28, 54, lines, earnings, deductions,
                 earnings - deductions),
-            null);
+            logo);
     }
 
     // TEST-184. The approved picture changes only when the payslip is meant to change.
@@ -54,6 +57,22 @@ public sealed class PayslipTests
         var made = Assert.Single(Pictures(new Payslip([Slip(basic: 2_900_000), Slip("2026-27/P-0002", "Rohit Bhatt")])));
 
         Assert.True(Different(made, Approved()) > 20);
+    }
+
+    // The school's logo stands small at the top left when there is one, and a payslip still prints well without one or with a broken one.
+    [Fact]
+    public void The_school_logo_is_drawn_when_there_is_one_and_never_stops_a_payslip()
+    {
+        var plain = Assert.Single(Pictures(new Payslip([Slip(), Slip("2026-27/P-0002")])));
+        var logo = ReceiptTests.Logo(colour: false);
+        var with = Assert.Single(Pictures(new Payslip([WithLogo(logo), WithLogo(logo, "2026-27/P-0002")])));
+        var broken = Assert.Single(Pictures(new Payslip([WithLogo([1, 2, 3]), Slip("2026-27/P-0002")])));
+
+        Assert.True(Different(with, plain) > 20, "The logo is not on the payslip");
+        Assert.True(Different(broken, plain) <= 20, "A logo that cannot be read changed the payslip");
+
+        // Only the left part of the top of each slip has a mark, and the words are all still there.
+        Assert.Contains("Sunrise Public School", PdfText.Read(new Payslip([WithLogo(logo)]).GeneratePdf()), StringComparison.Ordinal);
     }
 
     [Fact]

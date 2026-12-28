@@ -136,6 +136,7 @@ public sealed class HistoryRepository(DbConnectionFactory database) : IHistoryRe
             WHEN 'payslip' THEN (SELECT s.full_name || ', ' || r.month FROM payslip p JOIN staff s ON s.id = p.staff_id
                 JOIN payroll_run r ON r.id = p.payroll_run_id WHERE p.id = entity_id)
             WHEN 'payslip_line' THEN ifnull(json_extract(new_json, '$.name'), json_extract(old_json, '$.name'))
+                || ', ' || ifnull(json_extract(new_json, '$.staffName'), json_extract(old_json, '$.staffName'))
             WHEN 'cash_day' THEN json_extract(new_json, '$.date')
             WHEN 'charge' THEN (SELECT full_name FROM student WHERE id = ifnull(
                 (SELECT student_id FROM charge WHERE id = entity_id), json_extract(ifnull(new_json, old_json), '$.studentId')))

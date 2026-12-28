@@ -1,3 +1,4 @@
+using QuestPDF.Drawing.Exceptions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -20,6 +21,8 @@ public sealed class Payslip : IDocument
 
     private const int Margin = 10;
     private const int CutHeight = 5;
+    private const int LogoHeight = 14;
+    private const int LogoWidth = 20;
     private const float SlipHeight = (297 - (2 * Margin) - ((OnAPage - 1) * CutHeight)) / (float)OnAPage;
 
     private readonly IReadOnlyList<PayslipPrint> _slips;
@@ -59,16 +62,29 @@ public sealed class Payslip : IDocument
                         }
 
                         // Many lines make the letters smaller, never the slip higher.
-                        var slip = two[i].Snapshot;
+                        var print = two[i];
                         column.Item().Height(SlipHeight, Unit.Millimetre).PaddingVertical(2, Unit.Millimetre)
-                            .ScaleToFit().Column(one => Slip(one, slip));
+                            .ScaleToFit().Column(one => Slip(one, print.Snapshot, Picture(print.Logo)));
                     }
                 });
             });
         }
     }
 
-    private void Slip(ColumnDescriptor slip, PayslipSnapshot snapshot)
+    // The school's logo, ready to draw. A picture that cannot be read never stops a payslip.
+    private static Image? Picture(byte[]? logo)
+    {
+        try
+        {
+            return logo is { Length: > 0 } ? Image.FromBinaryData(logo) : null;
+        }
+        catch (DocumentComposeException)
+        {
+            return null;
+        }
+    }
+
+    private void Slip(ColumnDescriptor slip, PayslipSnapshot snapshot, Image? logo)
     {
         var school = snapshot.School;
 
@@ -77,20 +93,36 @@ public sealed class Payslip : IDocument
             slip.Item().AlignCenter().Text(PrintTheme.Practice).FontSize(14).Bold();
         }
 
-        slip.Item().AlignCenter().Text(school.Name).FontSize(14).Bold();
-
-        if (!string.IsNullOrWhiteSpace(school.NameHindi))
+        // The small logo stands at the top left, and the same room on the right keeps the name in the middle.
+        slip.Item().Row(top =>
         {
-            slip.Item().AlignCenter().Text(school.NameHindi).FontSize(12);
-        }
+            var left = top.ConstantItem(logo is null ? 0 : LogoWidth, Unit.Millimetre);
 
-        var address = string.Join(" • ", new[] { school.Address, school.Phone.Length > 0 ? $"Phone {school.Phone}" : "" }
-            .Where(part => part.Length > 0));
+            if (logo is not null)
+            {
+                left.MaxHeight(LogoHeight, Unit.Millimetre).AlignLeft().Image(logo).FitArea();
+            }
 
-        if (address.Length > 0)
-        {
-            slip.Item().AlignCenter().Text(address).FontSize(9);
-        }
+            top.RelativeItem().Column(name =>
+            {
+                name.Item().AlignCenter().Text(school.Name).FontSize(14).Bold();
+
+                if (!string.IsNullOrWhiteSpace(school.NameHindi))
+                {
+                    name.Item().AlignCenter().Text(school.NameHindi).FontSize(12);
+                }
+
+                var address = string.Join(" • ", new[] { school.Address, school.Phone.Length > 0 ? $"Phone {school.Phone}" : "" }
+                    .Where(part => part.Length > 0));
+
+                if (address.Length > 0)
+                {
+                    name.Item().AlignCenter().Text(address).FontSize(9);
+                }
+            });
+
+            top.ConstantItem(logo is null ? 0 : LogoWidth, Unit.Millimetre);
+        });
 
         slip.Item().PaddingVertical(2, Unit.Millimetre).LineHorizontal(1).LineColor(PrintTheme.Ink);
         Pair(slip, text => text.Span($"Payslip for {PayrollRules.MonthName(snapshot.Year, snapshot.Month)}").FontSize(12).Bold(), $"Payslip no. {snapshot.Number}");

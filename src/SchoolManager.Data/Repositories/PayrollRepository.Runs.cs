@@ -295,16 +295,18 @@ public sealed partial class PayrollRepository
                 return Refuse<bool>(PayrollRules.WrongClock);
             }
 
-            if (mode == PaymentMode.Cash && net > 0)
+            if (net > 0)
             {
-                if (Query<long>(
+                if (mode == PaymentMode.Cash && Query<long>(
                     unit, "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @on AND reopened_at IS NULL);", new { on = Text(on) }).Single() == 1)
                 {
                     return Refuse<bool>(PayrollRules.CashClosed);
                 }
 
-                // The cash goes out of the box on the day it is paid, so it is in the daily book of that day (RULE-30).
-                paidReference = CashExpense(unit, on, slip.Name, new Money(net), $"Salary {slip.Month}, payslip {slip.Number}", user);
+                // Every way of paying goes into the daily book on the day it was paid, on the paid-out line of that way (RULE-30).
+                // A cheque counts as bank. The voucher of a cash payment is kept on the payslip.
+                var voucher = SalaryExpense(unit, on, slip.Name, new Money(net), mode, reference, $"Salary {slip.Month}, payslip {slip.Number}", user);
+                paidReference = mode == PaymentMode.Cash ? voucher : paidReference;
             }
 
             unit.EnsureOpen();
@@ -324,6 +326,13 @@ public sealed partial class PayrollRepository
         });
     }
 
+    private static string ExpenseMode(PaymentMode mode) => mode switch
+    {
+        PaymentMode.Cash => "CASH",
+        PaymentMode.Upi => "UPI",
+        _ => "BANK",
+    };
+
     public Result<bool> UndoPaid(long payslipId, string reason, CurrentUser user)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
@@ -333,10 +342,10 @@ public sealed partial class PayrollRepository
         {
             var unit = (UnitOfWork)work;
 
-            if (Query<(string Status, string? Number, long Earnings, long Deductions, string? PaidOn, string? Mode, string? Reference)>(
+            if (Query<(string Status, string? Number, long Earnings, long Deductions, string? PaidOn, string? Mode, string? Reference, string Month)>(
                     unit,
                     """
-                    SELECT r.status, p.payslip_no, p.earnings_paise, p.deductions_paise, p.paid_on, p.paid_mode, p.paid_reference
+                    SELECT r.status, p.payslip_no, p.earnings_paise, p.deductions_paise, p.paid_on, p.paid_mode, p.paid_reference, r.month
                     FROM payslip p JOIN payroll_run r ON r.id = p.payroll_run_id WHERE p.id = @payslipId;
                     """,
                     new { payslipId }).ToList() is not [var slip])
@@ -354,13 +363,12 @@ public sealed partial class PayrollRepository
                 return Refuse<bool>(PayrollRules.WrongClock);
             }
 
-            var expense = slip.Mode == "CASH" && slip.Reference is not null
-                ? Query<(long Id, string? CancelledAt)>(
-                    unit, "SELECT id, cancelled_at FROM expense WHERE voucher_no = @voucher;", new { voucher = slip.Reference }).ToList()
-                : [];
+            // The daily book entry of this payment is found by its note, which names the month and the payslip.
+            var expense = Query<(long Id, string? CancelledAt, string Mode, string Voucher)>(
+                unit, "SELECT id, cancelled_at, mode, voucher_no FROM expense WHERE note = @note;", new { note = $"Salary {slip.Month}, payslip {slip.Number}" }).ToList();
 
             // Cancelling a cash expense moves cash today, so a counted day would no longer match its count (RULE-30).
-            if (expense is [{ CancelledAt: null }]
+            if (expense is [{ CancelledAt: null, Mode: "CASH" }]
                 && Query<long>(
                     unit, "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @today AND reopened_at IS NULL);",
                     new { today = Text(clock.Today) }).Single() == 1)
@@ -378,7 +386,7 @@ public sealed partial class PayrollRepository
                     unit.Transaction);
                 unit.History.Add(user, new HistoryEntry(
                     "CANCEL", "expense", open.Id, reason, new { status = "ACTIVE" },
-                    new { status = "CANCELLED", voucherNo = slip.Reference, amountPaise = slip.Earnings - slip.Deductions }));
+                    new { status = "CANCELLED", voucherNo = open.Voucher, amountPaise = slip.Earnings - slip.Deductions }));
             }
 
             unit.Connection.Execute(
@@ -398,8 +406,8 @@ public sealed partial class PayrollRepository
         });
     }
 
-    // An expense in the daily book, in the category Salaries. Its voucher number is kept on the payslip.
-    private string CashExpense(UnitOfWork unit, DateOnly on, string name, Money amount, string note, CurrentUser user)
+    // An expense in the daily book, in the category Salaries. The voucher number of a cash one is kept on the payslip.
+    private string SalaryExpense(UnitOfWork unit, DateOnly on, string name, Money amount, PaymentMode mode, string? reference, string note, CurrentUser user)
     {
         unit.EnsureOpen();
         var category = Query<long>(unit, "SELECT id FROM expense_category WHERE name = 'Salaries';").SingleOrDefault();
@@ -432,14 +440,14 @@ public sealed partial class PayrollRepository
         var voucher = $"{financial.Label}/E-{next.Number.ToString($"D{next.MinDigits}", CultureInfo.InvariantCulture)}";
         var id = unit.Connection.ExecuteScalar<long>(
             """
-            INSERT INTO expense (voucher_no, financial_year_id, expense_date, category_id, paid_to, amount_paise, mode, note, created_at, created_by)
-            VALUES (@voucher, @yearId, @on, @category, @name, @paise, 'CASH', @note, @now, @by) RETURNING id;
+            INSERT INTO expense (voucher_no, financial_year_id, expense_date, category_id, paid_to, amount_paise, mode, reference, note, created_at, created_by)
+            VALUES (@voucher, @yearId, @on, @category, @name, @paise, @mode, @reference, @note, @now, @by) RETURNING id;
             """,
-            new { voucher, yearId, on = Text(on), category, name, paise = amount.Paise, note, now = Now(), by = user.Id },
+            new { voucher, yearId, on = Text(on), category, name, paise = amount.Paise, mode = ExpenseMode(mode), reference, note, now = Now(), by = user.Id },
             unit.Transaction);
         unit.History.Add(user, new HistoryEntry(
             "ADD", "expense", id,
-            NewValues: new { voucherNo = voucher, category = "Salaries", amountPaise = amount.Paise, mode = "CASH", date = Text(on) }));
+            NewValues: new { voucherNo = voucher, category = "Salaries", amountPaise = amount.Paise, mode = ExpenseMode(mode), date = Text(on) }));
 
         return voucher;
     }
@@ -452,11 +460,11 @@ public sealed partial class PayrollRepository
         {
             var unit = (UnitOfWork)work;
 
-            if (Query<(string Status, long Earnings, long Deductions)>(
+            if (Query<(string Status, long Earnings, long Deductions, string Person)>(
                     unit,
                     """
-                    SELECT r.status, p.earnings_paise, p.deductions_paise FROM payslip p JOIN payroll_run r ON r.id = p.payroll_run_id
-                    WHERE p.id = @payslipId;
+                    SELECT r.status, p.earnings_paise, p.deductions_paise, s.full_name FROM payslip p JOIN payroll_run r ON r.id = p.payroll_run_id
+                    JOIN staff s ON s.id = p.staff_id WHERE p.id = @payslipId;
                     """,
                     new { payslipId }).ToList() is not [var slip])
             {
@@ -508,7 +516,7 @@ public sealed partial class PayrollRepository
                 new { payslipId, earnings, deductions, now = Now(), by = user.Id },
                 unit.Transaction);
             unit.History.Add(user, new HistoryEntry(
-                "ADD", "payslip_line", id, NewValues: new { name, kind = code, amountPaise = amount.Paise }));
+                "ADD", "payslip_line", id, NewValues: new { name, kind = code, amountPaise = amount.Paise, staffName = slip.Person }));
             work.Commit();
 
             return Result.Success(true);
@@ -544,8 +552,9 @@ public sealed partial class PayrollRepository
                 return Refuse<bool>(PayrollRules.NotCorrection);
             }
 
-            var slip = Query<(long Earnings, long Deductions)>(
-                unit, "SELECT earnings_paise, deductions_paise FROM payslip WHERE id = @id;", new { id = line.PayslipId }).Single();
+            var slip = Query<(long Earnings, long Deductions, string Person)>(
+                unit, "SELECT p.earnings_paise, p.deductions_paise, s.full_name FROM payslip p JOIN staff s ON s.id = p.staff_id WHERE p.id = @id;",
+                new { id = line.PayslipId }).Single();
             var earnings = slip.Earnings - (line.Kind == "EARNING" ? line.Paise : 0);
             var deductions = slip.Deductions - (line.Kind == "DEDUCTION" ? line.Paise : 0);
 
@@ -561,7 +570,7 @@ public sealed partial class PayrollRepository
                 new { id = line.PayslipId, earnings, deductions, now = Now(), by = user.Id },
                 unit.Transaction);
             unit.History.Add(user, new HistoryEntry(
-                "REMOVE", "payslip_line", lineId, OldValues: new { name = line.Name, kind = line.Kind, amountPaise = line.Paise }));
+                "REMOVE", "payslip_line", lineId, OldValues: new { name = line.Name, kind = line.Kind, amountPaise = line.Paise, staffName = slip.Person }));
             work.Commit();
 
             return Result.Success(true);
