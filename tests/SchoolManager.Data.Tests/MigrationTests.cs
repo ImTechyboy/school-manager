@@ -73,7 +73,8 @@ public sealed class MigrationTests : IDisposable
         Assert.Equal(
             [(1L, "0001_initial.sql", AppVersion, "2026-12-25T09:00:05Z"), (2L, "0002_staff_leave_by.sql", AppVersion, "2026-12-25T09:00:05Z"),
              (3L, "0003_t52_link.sql", AppVersion, "2026-12-25T09:00:05Z"), (4L, "0004_certificate_look.sql", AppVersion, "2026-12-25T09:00:05Z"),
-             (5L, "0005_first_punch_cutoff.sql", AppVersion, "2026-12-25T09:00:05Z")],
+             (5L, "0005_first_punch_cutoff.sql", AppVersion, "2026-12-25T09:00:05Z"),
+             (6L, "0006_t52_job.sql", AppVersion, "2026-12-25T09:00:05Z")],
             rows);
         Assert.All(connection.Query<string>("SELECT script_sha256 FROM schema_version;"), sha => Assert.Equal(64, sha.Length));
     }

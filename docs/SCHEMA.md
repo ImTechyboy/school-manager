@@ -1892,6 +1892,15 @@ Amounts, rates and percentages for PF, ESI and tax start at 0. The school fills 
 7. **Links are switched off only while upgrading (DEC-31).** The runner sends `PRAGMA foreign_keys = OFF` just before the transaction, because SQLite ignores it inside one. It switches them on again afterwards, always, even after a failure, and reads the setting back. If they are not on, it closes the connection and reports an error. The check in step 4 finds any broken link before anything is saved.
 8. **To change a table in a way that `ALTER TABLE` cannot,** a script first removes all views and triggers, because some of them use the table and would stop the change. It makes the new table under a temporary name, copies the rows, removes the old table, and renames the new one. It names every column, because calculated columns cannot be copied. Then it makes the table's indexes, and all views and triggers, again. TEST-030 counts must still match. It never renames the old table first, because that would move the links of other tables to the wrong one.
 
+### Changes made by later migrations
+
+The table definitions above are the first version (0001). Later numbered files change them, and the files in `src/SchoolManager.Data/Migrations/` are the truth. A number follows the merge order, not the ticket (DEC-125).
+- **0002 `staff_leave_by`:** one new row in `app_setting` (`staff.leave_by`).
+- **0003 `t52_link` (TASK-077, TASK-078):** `raw_punches.machine_flags` (the two flags the machine sends); on `attendance_machine`: `machine_number`, `check_minutes`, `link_on`, `last_read_ok_at`, `last_error`, `last_record_count`; one new `app_setting` row for the first valid date.
+- **0004 `certificate_look` (TASK-081):** four `app_setting` rows (`certificates.design`, `certificates.letterhead_id`, `certificates.letterhead_top_mm`, `certificates.letterhead_bottom_mm`).
+- **0005 `first_punch_cutoff` (TASK-086):** one `app_setting` row (`attendance.first_punch_cutoff_minutes`) and `daily_staff_attendance.marked_by_principal` (1 when the Principal hand-marked the day; an earlier mark by another person never counts as a decision).
+- **TASK-087 (houses, DEC-125):** a new table `house` (`name` unique without regard to capitals, `colour` one of RED, GREEN, BLUE, YELLOW, ORANGE or PURPLE, `is_active`; a house is never deleted, only made inactive) and four columns on `student`: `house_id` (at most one house, links to `house`), `id_card_address` (at most 28 characters, checked by the program), `id_card_address_by_hand` (1 once a user typed it) and `id_card_address_check` (1 until a user saves it by hand). Students saved before get the full address cut at the end of a word within 28 characters and the check flag.
+
 ## 13. What has been tested
 
 Tested on 24 December 2026 on Linux. Windows is checked in Stage 0.

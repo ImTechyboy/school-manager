@@ -51,6 +51,9 @@ using SchoolManager.Printing.Receipts;
 using SchoolManager.Printing.ReportCards;
 using SchoolManager.Printing.Reports;
 
+using SchoolManager.Attendance.Contracts;
+using SchoolManager.Attendance.T52;
+
 namespace SchoolManager.Desktop;
 
 /// <summary>Where the parts are joined, and the order of the start (DEC-36).</summary>
@@ -61,6 +64,7 @@ public partial class App : System.Windows.Application
     private AppLog? _log;
     private PcData? _data;
     private BackupRunner? _backups;
+    private MachineLinkServices? _machineLink;
     private StudentsPart? _studentsAsked;
 
     // Set only while a button or a number of Home opens its page.
@@ -459,7 +463,8 @@ public partial class App : System.Windows.Application
                 () => !InPractice && _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
                 SkippedSteps(database, user, clock),
                 () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user),
-                () => new ReadLatePunchesAction(new UnitOfWorkFactory(database, clock), clock).RunAsync(user)),
+                () => new ReadLatePunchesAction(new UnitOfWorkFactory(database, clock), clock).RunAsync(user),
+                () => new ReadLinkAlertsAction(new UnitOfWorkFactory(database, clock)).RunAsync(user)),
             Role.AdmissionClerk => new OfficeHomeView(
                 user.Name, clock,
                 () => new ReadAdmissionsHomeAction(new ReportRepository(database, clock)).RunAsync(user)),
@@ -692,8 +697,18 @@ public partial class App : System.Windows.Application
         locked.Start(session);
         var screen = new ScreenLock(window, locked, login.LockMinutes);
         screen.SomeoneElse += (_, _) => Dispatcher.BeginInvoke(() => SwitchUser(parts));
+        // The timer job reads the machines that the Principal switched on, while this window is open, also when the screen is locked.
+        MachineJobTimer? machineJob = null;
+
+        if (MachineLink is { } link && Data is { } machineData)
+        {
+            var factory = new UnitOfWorkFactory(machineData, parts.Clock);
+            machineJob = new MachineJobTimer(new MachineJob(factory, new GetFromMachineAction(factory, link.Link, link.Gate, parts.Clock), parts.Clock), user);
+        }
+
         window.Closed += (_, _) =>
         {
+            machineJob?.Dispose();
             screen.Dispose();
 
             if (_switching)
@@ -944,7 +959,7 @@ public partial class App : System.Windows.Application
     // Students and staff, each for those who have the right to it. The Receptionist's Home button opens the staff tab.
     private AttendancePages AttendanceScreen(DbConnectionFactory database, CurrentUser user, IClock clock) => new(
         MayMarkStudents(user) ? new AttendancePage(new AttendanceStore(database, clock), clock, user, _homeSection) : null,
-        MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user, new SchoolManager.Printing.Reports.PunchSheets())
+        MayReadStaffDays(user) ? new StaffAttendancePage(new UnitOfWorkFactory(database, clock), clock, user, new SchoolManager.Printing.Reports.PunchSheets(), MachineLink)
         {
             StartDay = _homeAsked == HomeAsk.StaffAttendance && _homeDay != default ? _homeDay : null,
         } : null,
@@ -1106,6 +1121,9 @@ public partial class App : System.Windows.Application
                 error => _log?.Problem(error)),
             user, student);
 
+    // The link to the machines is made once, with the one gate, and never in Practice mode (TASK-078).
+    private MachineLinkServices? MachineLink => InPractice ? null : _machineLink ??= new(new T52MachineLink(), new MachineReadGate());
+
     private static string PcFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SchoolManager", "pc.json");
 
@@ -1129,6 +1147,7 @@ public partial class App : System.Windows.Application
         {
             Teachers = new TeacherStore(database, clock),
             Exams = new ExamStore(database, clock),
+            MachineLink = MachineLink,
         };
     }
 
@@ -1262,4 +1281,40 @@ public partial class App : System.Windows.Application
 
         window.Activate();
     }
+}
+
+/// <summary>
+/// Joins the T-52 reader to the link the Application layer knows (ARCHITECTURE.md section 3). It only reads. The address and port are
+/// handed to the reader and are never written to a log or to a message here.
+/// </summary>
+internal sealed class T52MachineLink : IMachineLink
+{
+    private const string NoAddress = "This machine has no address or port yet.";
+
+    public async Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken)
+    {
+        if (Adapter(machine) is not { } adapter)
+        {
+            return new LinkRead(false, [], NoAddress);
+        }
+
+        var read = await adapter.ReadRecordsAsync(cancellationToken);
+        return read.Succeeded
+            ? new LinkRead(true, [.. read.Records.Select(record => new LanPunch(record.Time, record.EnrollNumber, record.Flag))], string.Empty)
+            : new LinkRead(false, [], read.Message);
+    }
+
+    public async Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken)
+    {
+        if (Adapter(machine) is not { } adapter)
+        {
+            return new LinkTest(false, NoAddress);
+        }
+
+        var test = await adapter.TestConnectionAsync(cancellationToken);
+        return new LinkTest(test.Succeeded, test.Message);
+    }
+
+    private static IAttendanceMachineAdapter? Adapter(MachineRow machine) =>
+        machine.Details is { IpAddress: { } host, Port: { } port } ? new T52Adapter(host, port) : null;
 }
