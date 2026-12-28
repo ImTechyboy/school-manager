@@ -196,8 +196,10 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
 
     public IReadOnlyList<StaffDayRow> StaffDays(DateOnly from, DateOnly to) => Query<DayLine>(
             """
-            SELECT id, staff_id, attendance_date, status, first_in, last_out, worked_minutes, source, review_reason, is_final, row_version
-            FROM daily_staff_attendance WHERE attendance_date BETWEEN @from AND @to ORDER BY attendance_date, staff_id;
+            SELECT d.id, d.staff_id, d.attendance_date, d.status, d.first_in, d.last_out, d.worked_minutes, d.source, d.review_reason,
+                   d.is_final, d.row_version,
+                   d.marked_by_principal AS by_principal
+            FROM daily_staff_attendance d WHERE d.attendance_date BETWEEN @from AND @to ORDER BY d.attendance_date, d.staff_id;
             """,
             new { from = Text(from), to = Text(to) })
         .Select(row => new StaffDayRow(
@@ -205,7 +207,7 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
             row.first_in is null ? null : TimeOnly.ParseExact(row.first_in, "HH:mm", CultureInfo.InvariantCulture),
             row.last_out is null ? null : TimeOnly.ParseExact(row.last_out, "HH:mm", CultureInfo.InvariantCulture),
             row.worked_minutes is null ? null : (int)row.worked_minutes,
-            Enum.Parse<DaySource>(row.source, ignoreCase: true), row.review_reason, row.is_final == 1, row.row_version))
+            Enum.Parse<DaySource>(row.source, ignoreCase: true), row.review_reason, row.is_final == 1, row.row_version, row.by_principal == 1))
         .ToList();
 
     public IReadOnlyList<StaffPunch> StaffPunches(DateOnly from, DateOnly to) => Query<(long StaffId, string At)>(
@@ -246,7 +248,8 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         VALUES (@staffId, @day, @status, @firstIn, @lastOut, @worked, @source, @reason, 0, @at, @by)
         ON CONFLICT (staff_id, attendance_date) DO UPDATE SET
             status = excluded.status, first_in = excluded.first_in, last_out = excluded.last_out, worked_minutes = excluded.worked_minutes,
-            source = excluded.source, review_reason = excluded.review_reason, updated_at = @at, updated_by = @by, row_version = row_version + 1
+            source = excluded.source, review_reason = excluded.review_reason, marked_by_principal = 0,
+            updated_at = @at, updated_by = @by, row_version = row_version + 1
         WHERE is_final = 0 AND source <> 'MANUAL';
         """,
         new
@@ -306,13 +309,20 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
     public void MarkStaffDay(long staffId, DateOnly day, DayStatus status, long by, DateTimeOffset at) => Run(
         """
         INSERT INTO daily_staff_attendance
-            (staff_id, attendance_date, status, source, review_reason, is_final, created_at, created_by)
-        VALUES (@staffId, @day, @status, 'MANUAL', NULL, 0, @at, @by)
+            (staff_id, attendance_date, status, source, review_reason, is_final, created_at, created_by, marked_by_principal)
+        VALUES (@staffId, @day, @status, 'MANUAL', NULL, 0, @at, @by, COALESCE((SELECT role = 'PRINCIPAL' FROM app_user WHERE id = @by), 0))
         ON CONFLICT (staff_id, attendance_date) DO UPDATE SET
-            status = excluded.status, source = 'MANUAL', review_reason = NULL,
+            status = excluded.status, source = 'MANUAL', review_reason = NULL, marked_by_principal = excluded.marked_by_principal,
             updated_at = @at, updated_by = @by, row_version = row_version + 1;
         """,
         new { staffId, day = Text(day), status = Names[status], at = Text(at), by });
+
+    public void NoteStaffDayReview(long staffId, DateOnly day, string? reason) => Run(
+        """
+        UPDATE daily_staff_attendance SET review_reason = @reason, row_version = row_version + 1
+        WHERE staff_id = @staffId AND attendance_date = @day AND is_final = 0 AND source = 'MANUAL';
+        """,
+        new { staffId, day = Text(day), reason });
 
     public int? LastRecordCount(long machineId) => Query<long?>(
         "SELECT last_record_count FROM attendance_machine WHERE id = @machineId;", new { machineId }).FirstOrDefault() is { } count ? (int)count : null;
@@ -412,6 +422,8 @@ internal sealed class AttendanceSetupRepository(UnitOfWork unit) : IAttendanceSe
         public long is_final { get; set; }
 
         public long row_version { get; set; }
+
+        public long by_principal { get; set; }
     }
 
     private IEnumerable<T> Query<T>(string sql, object? values)

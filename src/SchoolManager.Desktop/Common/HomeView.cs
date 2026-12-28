@@ -90,6 +90,13 @@ public abstract class HomeView : UserControl
         Asked?.Invoke(this, what);
     }
 
+    /// <summary>Opens the page of a day, such as the staff attendance of a day with a late first punch.</summary>
+    protected void Ask(HomeAsk what, DateOnly day)
+    {
+        AskedDay = day;
+        Ask(what);
+    }
+
     protected void Ask(HomeAsk what, long section)
     {
         AskedSection = section;

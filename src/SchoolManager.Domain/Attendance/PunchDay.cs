@@ -39,6 +39,8 @@ public sealed record DayShift(TimeOnly Start, TimeOnly End, int GraceMinutes, in
 /// <param name="Shift">Null if the staff member follows no shift on this day.</param>
 /// <param name="ByHand">The result somebody marked by hand, or null.</param>
 /// <param name="Punches">The times of the day's punches, in any order. Punches of other days are not given.</param>
+/// <param name="LateCutoffMinutes">The setting `attendance.first_punch_cutoff_minutes`, or null when it is off (TASK-086).</param>
+/// <param name="ByPrincipal">The hand mark was made by the Principal. Only that mark approves a late first punch (TASK-086).</param>
 public sealed record DayFacts(
     DateOnly Day,
     IReadOnlySet<int> WeeklyOffDays,
@@ -46,7 +48,9 @@ public sealed record DayFacts(
     LeaveOnDay Leave,
     DayStatus? ByHand,
     DayShift? Shift,
-    IReadOnlyList<TimeOnly> Punches);
+    IReadOnlyList<TimeOnly> Punches,
+    int? LateCutoffMinutes = null,
+    bool ByPrincipal = false);
 
 /// <summary>The worked-out day. A <see cref="ReviewReason"/> means the office must fix it before it is final.</summary>
 public sealed record DayResult(
@@ -57,6 +61,9 @@ public static class PunchDay
 {
     public const string MissingOut = "Missing OUT";
     public const string NoShift = "No shift";
+
+    /// <summary>The start of the review reason of a late first punch (TASK-086). A day with this reason waits for the Principal.</summary>
+    public const string LatePunch = "Late punch needs approval: first punch ";
 
     /// <summary>
     /// The 5 steps in order. A hand mark comes after a holiday, a weekly day off and approved leave, and before the punches,
@@ -85,10 +92,15 @@ public static class PunchDay
             return Calendar(day.Leave == LeaveOnDay.Paid ? DayStatus.PaidLeave : DayStatus.UnpaidLeave);
         }
 
-        // 3. Marked by hand: keep it.
+        // 3. Marked by hand: keep it. A late first punch is approved only by the Principal, so a mark of the office does not end
+        // the wait: it stays, with the review reason and a note of what the office marked (TASK-086).
         if (day.ByHand is { } mark)
         {
-            return new DayResult(mark, DaySource.Manual, null, null, null, null);
+            var late = day.ByPrincipal ? null : LateFirstPunch(day);
+
+            return new DayResult(
+                mark, DaySource.Manual, null, null, null,
+                late is { } at ? $"{LatePunch}{At(at)} (Office marked {Words(mark)})" : null);
         }
 
         // 5. No punches.
@@ -108,6 +120,14 @@ public static class PunchDay
         var kept = WithoutDoubleTaps(day.Punches.Select(punch => new TimeOnly(punch.Hour, punch.Minute)), shift.DoubleTapMinutes);
         var (first, last) = (kept[0], kept[^1]);
 
+        // 4a. A first punch later than the start plus the cut-off waits for the Principal, whatever else the punches say (TASK-086).
+        if (day.LateCutoffMinutes is { } cutoff && IsLate(first, shift.Start, cutoff))
+        {
+            return new DayResult(
+                DayStatus.Absent, DaySource.Machine, first, kept.Count > 1 ? last : null,
+                kept.Count > 1 ? (int)(last.ToTimeSpan() - first.ToTimeSpan()).TotalMinutes : null, $"{LatePunch}{At(first)}");
+        }
+
         if (kept.Count == 1)
         {
             return new DayResult(DayStatus.Absent, DaySource.Machine, first, null, null, MissingOut);
@@ -120,6 +140,40 @@ public static class PunchDay
 
         return new DayResult(status, DaySource.Machine, first, last, worked, null);
     }
+
+    /// <summary>
+    /// The first punch of the day when it is later than the shift's start plus the cut-off, or null (TASK-086). Null when the
+    /// setting is off, when there is no shift or no punch, or when a holiday, a weekly day off or leave comes first.
+    /// </summary>
+    public static TimeOnly? LateFirstPunch(DayFacts day)
+    {
+        ArgumentNullException.ThrowIfNull(day);
+
+        if (day.LateCutoffMinutes is not { } cutoff || day.Shift is not { } shift || day.Punches.Count == 0
+            || day.IsHoliday || day.WeeklyOffDays.Contains(IsoDay(day.Day)) || day.Leave != LeaveOnDay.None)
+        {
+            return null;
+        }
+
+        var first = WithoutDoubleTaps(day.Punches.Select(punch => new TimeOnly(punch.Hour, punch.Minute)), shift.DoubleTapMinutes)[0];
+
+        return IsLate(first, shift.Start, cutoff) ? first : null;
+    }
+
+    /// <summary>Exactly at the cut-off is not late.</summary>
+    private static bool IsLate(TimeOnly first, TimeOnly start, int cutoffMinutes) =>
+        first.ToTimeSpan() > start.ToTimeSpan() + TimeSpan.FromMinutes(cutoffMinutes);
+
+    private static string At(TimeOnly time) => time.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Words(DayStatus status) => status switch
+    {
+        DayStatus.HalfDay => "Half day",
+        DayStatus.PaidLeave => "Paid leave",
+        DayStatus.UnpaidLeave => "Unpaid leave",
+        DayStatus.WeeklyOff => "Weekly off",
+        _ => status.ToString(),
+    };
 
     /// <summary>
     /// Sorts the punches and skips any punch within the double-tap time of the last one kept. "Within" includes
