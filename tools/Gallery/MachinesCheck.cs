@@ -241,6 +241,8 @@ internal static class MachinesCheck
         var tab = (MachinesTab)section.Shown!;
         Until(() => tab.ListTable.Items.Count > 0);
         tab.ListTable.SelectedIndex = 0;
+        tab.ListTable.UpdateLayout();
+        ShellCheck.Press((UIElement)tab.ListTable.ItemContainerGenerator.ContainerFromIndex(0), System.Windows.Input.Key.Enter);
         Settle(window);
         var asked = new List<string>();
         tab.AskToFix = words =>
