@@ -42,9 +42,10 @@ public sealed record LeaveRow(
     long Id, long StaffId, DateOnly From, DateOnly To, bool IsPaid, string Reason, string ApprovedBy, bool IsCancelled);
 
 /// <summary>One worked-out or hand-marked day of one staff member (TBL-50).</summary>
+/// <param name="ByPrincipal">The day was last marked by hand by a Principal. Only that mark approves a late first punch (TASK-086).</param>
 public sealed record StaffDayRow(
     long Id, long StaffId, DateOnly Day, DayStatus Status, TimeOnly? FirstIn, TimeOnly? LastOut, int? WorkedMinutes,
-    DaySource Source, string? ReviewReason, bool IsFinal, long Version);
+    DaySource Source, string? ReviewReason, bool IsFinal, long Version, bool ByPrincipal = false);
 
 /// <summary>One punch of a Machine User ID that is matched to a staff member (TBL-49 and TBL-48). The time is as the machine gave it.</summary>
 public sealed record StaffPunch(long StaffId, DateOnly Day, TimeOnly Time);
@@ -123,6 +124,9 @@ public interface IAttendanceSetup
 
     /// <summary>Marks a day by hand (source MANUAL): a new day is added, and a day that is there takes the status and has no review reason any more. A final day stays final. The caller decides whether it may.</summary>
     void MarkStaffDay(long staffId, DateOnly day, DayStatus status, long by, DateTimeOffset at);
+
+    /// <summary>Sets or clears the review reason of a day marked by hand that is not final. The mark itself stays as it is (TASK-086).</summary>
+    void NoteStaffDayReview(long staffId, DateOnly day, string? reason);
 
     /// <summary>Whether the payroll of the month this day is in is final (TBL-52). After that its days cannot change.</summary>
     bool PayrollIsFinal(DateOnly day);

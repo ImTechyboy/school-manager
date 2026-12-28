@@ -83,6 +83,11 @@ internal static class MachinesCheck
             yield return $"{name}: the Leave tab does not show the choice and Add leave";
         }
 
+        if (!leave.CutoffBox.IsEnabled || !GalleryCheck.Elements(leave).OfType<Button>().Any(button => Equals(button.Content, "Save") && button.IsVisible))
+        {
+            yield return $"{name}: the Principal cannot change the late first punch cutoff";
+        }
+
         foreach (var problem in GalleryCheck.Cut(section))
         {
             yield return $"{name} leave tab: {problem}";
@@ -302,12 +307,13 @@ internal static class MachinesCheck
         }
     }
 
-    /// <summary>The leave choice (Principal only), Sunday as the weekly day off, and the first valid day.</summary>
+    /// <summary>The leave choice (Principal only), Sunday as the weekly day off, no late-punch cutoff, and the first valid day.</summary>
     internal sealed class LeaveSettings : ISettings
     {
         public T Get<T>(Setting<T> setting) =>
             setting.Key == Settings.StaffLeaveBy.Key && setting.TryRead("PRINCIPAL", out var value) ? value
             : setting.Key == Settings.WeeklyOffDays.Key && setting.TryRead("7", out var off) ? off
+            : setting.Key == Settings.FirstPunchCutoffMinutes.Key && setting.TryRead(string.Empty, out var cutoff) ? cutoff
             : setting.Key == Settings.FirstValidDate.Key && setting.TryRead("2020-01-01", out var first) ? first
             : throw new NotSupportedException();
 
@@ -386,6 +392,10 @@ internal static class MachinesCheck
         }
 
         public void RemoveOpenStaffDays(long staffId, DateOnly after)
+        {
+        }
+
+        public void NoteStaffDayReview(long staffId, DateOnly day, string? reason)
         {
         }
 
