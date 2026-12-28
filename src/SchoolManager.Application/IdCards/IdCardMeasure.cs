@@ -25,9 +25,9 @@ public static class IdCardMeasure
                 ' ' => 0.29f,
                 >= '\u0900' and <= '\u097F' => IsMark(letter) ? 0f : 0.62f,
                 >= '0' and <= '9' => 0.62f,
+                'm' or 'w' or 'M' or 'W' => bold ? 0.92f : 0.86f,
                 >= 'A' and <= 'Z' => bold ? 0.74f : 0.70f,
                 'i' or 'l' or 'j' or '.' or ',' or '\'' or ':' or ';' or '|' or '!' => bold ? 0.32f : 0.29f,
-                'm' or 'w' or 'M' or 'W' => bold ? 0.92f : 0.86f,
                 _ => bold ? 0.60f : 0.56f,
             };
         }
