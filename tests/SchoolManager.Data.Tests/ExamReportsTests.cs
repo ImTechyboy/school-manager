@@ -188,6 +188,25 @@ public sealed class ExamReportsTests : IDisposable
         Assert.Equal<object?[]>(["Maths", 2, "70.00%", "70.00%", "70.00%"], Plain(rows["Maths"]));
     }
 
+    // BUG-544: an absent paper is "Absent" on the sheet, as on the card, in a class that shows marks, grades or both.
+    [Theory]
+    [InlineData("MARKS")]
+    [InlineData("GRADES")]
+    [InlineData("BOTH")]
+    public async Task An_absent_student_is_written_as_absent_in_every_style(string style)
+    {
+        _pc.Execute($"UPDATE class_level SET result_style = '{style}';");
+        await Enter(_half, "Maths", 911, new(MarkStatus.Absent, null));
+        await Enter(_half, "Maths", 912, new(MarkStatus.Scored, 5000));
+        var card = (await _cards.RunAsync(Principal, Section, _half)).Value.Single(one => one.Name == "Asha").Subjects.Single(subject => subject.Name == "Maths");
+        Assert.Equal("Absent", card.Exams[0].Marks);
+
+        var sheet = (await _reports.RunAsync(Principal, Ask(ReportKind.ClassResults, _half))).Value;
+
+        Assert.Equal("Absent", sheet.Rows[0].Cells[2]);
+        Assert.NotEqual("Absent", sheet.Rows[1].Cells[2]);
+    }
+
     // BUG-534: when the sections cannot be read, the page says that, so it can offer Try again, and not that there is no exam.
     [Fact]
     public async Task When_the_sections_with_an_exam_cannot_be_read_the_start_gives_the_failure_on()

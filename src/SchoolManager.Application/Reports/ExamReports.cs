@@ -164,9 +164,11 @@ public sealed class ExamReportsAction(IReportStore store, ReadReportCardsAction 
     {
         var cell = subject is not null && at >= 0 && at < subject.Exams.Count ? subject.Exams[at] : null;
 
+        // An absent paper is written in words, as on the report card, whatever the grade of 0 is.
         return (cell, style) switch
         {
             (null, _) => "-",
+            ({ Marks: "Absent" }, _) => "Absent",
             (_, ResultStyle.Marks) => cell.Marks,
             (_, ResultStyle.Grades) => cell.Grade ?? cell.Marks,
             _ => cell.Grade is null ? cell.Marks : $"{cell.Marks} {cell.Grade}",
