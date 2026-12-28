@@ -346,3 +346,43 @@ public sealed class ReadStaffPayslipsAction(IPayrollStore store) : IAction
     public Task<Result<IReadOnlyList<StaffPayslipRow>>> RunAsync(CurrentUser user, long staffId) =>
         FeeSetupAccess.IfAllowedAsync(user, Permission, () => store.OfStaff(staffId));
 }
+
+/// <summary>Slow, so none of these is called on the screen's thread. A printer problem is in the answer.</summary>
+public interface IPayslipPaper
+{
+    IReadOnlyList<string> Printers();
+
+    SchoolSettings.TestPrint Print(IReadOnlyList<PayslipPrint> slips, string printer);
+
+    Result SavePdf(IReadOnlyList<PayslipPrint> slips, string path);
+}
+
+/// <summary>Prints payslips, or saves them as a PDF. They are the ones kept when the run was made final.</summary>
+public sealed class PrintPayslipsAction(IPayslipPaper paper, SchoolSettings.IPcSettings pc) : IAction
+{
+    public const string NoSlips = "There is no payslip to print. Make the run final first.";
+    public const string NoPrinter = "Choose a printer.";
+
+    public static Permission Permission => PayrollRules.Print;
+
+    public Task<Result<(IReadOnlyList<string> All, string? First)>> PrintersAsync(CurrentUser user) =>
+        FeeSetupAccess.IfAllowedAsync(user, Permission, () => Result.Success(Reports.PagePrinters.Of(paper.Printers(), pc)), Domain.Licence.LicenceUse.Export);
+
+    public Task<Result<SchoolSettings.TestPrint>> PrintAsync(CurrentUser user, IReadOnlyList<PayslipPrint> slips, string? printer)
+    {
+        ArgumentNullException.ThrowIfNull(slips);
+
+        return FeeSetupAccess.IfAllowedAsync(user, Permission, () =>
+            slips.Count == 0 ? FeeSetupAccess.Wrong<SchoolSettings.TestPrint>(NoSlips)
+            : string.IsNullOrWhiteSpace(printer) ? FeeSetupAccess.Wrong<SchoolSettings.TestPrint>(NoPrinter)
+            : Result.Success(paper.Print(slips, printer)), Domain.Licence.LicenceUse.Export);
+    }
+
+    public async Task<Result> SavePdfAsync(CurrentUser user, IReadOnlyList<PayslipPrint> slips, string path)
+    {
+        ArgumentNullException.ThrowIfNull(slips);
+
+        return await FeeSetupAccess.IfAllowedAsync(user, Permission, () =>
+            slips.Count == 0 ? FeeSetupAccess.Wrong<bool>(NoSlips) : FeeSetupAccess.Done(paper.SavePdf(slips, path)), Domain.Licence.LicenceUse.Export);
+    }
+}

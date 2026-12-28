@@ -17,6 +17,7 @@ using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Amounts;
 using SchoolManager.Domain.Exams;
 using SchoolManager.Domain.Fees;
+using SchoolManager.Domain.Payroll;
 using SchoolManager.Domain.Students;
 using SchoolManager.Domain.Attendance;
 using Xunit;
@@ -140,7 +141,7 @@ public sealed class HistoryTests : FeeTests
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
         nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintCertificateTestAction), nameof(PrintIdCardsAction), nameof(ReadIdCardLookAction), nameof(PreviewIdCardAction), nameof(PrintReportCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
-        nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
+        nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(PrintPayslipsAction), nameof(SavePhoneListAction),
         nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
         // It puts away the half-made data of a setup that never finished, with its history.
         nameof(StartSetupAgainAction),
@@ -296,6 +297,7 @@ public sealed class HistoryTests : FeeTests
         await Students();
         await Exams();
         await Attendance();
+        await Payroll();
         await NewYear();
 
         var all = typeof(IAction).Assembly.GetTypes().Where(type => type is { IsClass: true } && type.IsAssignableTo(typeof(IAction)))
@@ -516,6 +518,31 @@ public sealed class HistoryTests : FeeTests
             var streamed = Number("SELECT max(id) FROM class_section;");
             await watch.Step(nameof(SaveNewYearPlaceAction), Head, () => new SaveNewYearPlaceAction(year).RunAsync(Head, 11, null, streamed));
             await watch.Step(nameof(StartNewYearAction), Head, () => new StartNewYearAction(year, new TestBackups()).RunAsync(Head, "C:\\Backups"));
+        }
+
+        async Task Payroll()
+        {
+            var payroll = new PayrollRepository(_pc.Database, _clock);
+            _clock.Today = Date("2026-06-10");
+            _pc.Execute($"INSERT INTO staff (staff_no, full_name, designation, joined_on, created_at, created_by) VALUES ('S9001', 'Payroll Person', 'Teacher', '2026-04-01', {By});");
+            var staff = Number("SELECT id FROM staff WHERE staff_no = 'S9001';");
+            _pc.Execute($"INSERT INTO staff_salary (staff_id, from_date, created_at, created_by) VALUES ({staff}, '2026-04-01', {By});");
+            _pc.Execute("INSERT INTO staff_salary_line (staff_salary_id, component_id, amount_paise) VALUES ((SELECT max(id) FROM staff_salary), (SELECT id FROM salary_component WHERE is_basic = 1), 3000000);");
+
+            for (var day = 1; day <= 31; day++)
+            {
+                _pc.Execute($"INSERT INTO daily_staff_attendance (staff_id, attendance_date, status, source, is_final, created_at, created_by) VALUES ({staff}, '2026-05-{day:D2}', 'PRESENT', 'MANUAL', 1, {By});");
+            }
+
+            await watch.Step(nameof(PreparePayrollRunAction), Ravi, () => new PreparePayrollRunAction(payroll, _clock).RunAsync(Ravi, 2026, 5));
+            var slip = (await new ReadPayrollAction(payroll, _clock).RunAsync(Head, 2026, 5)).Value!.Payslips.Single().Id;
+            await watch.Step(nameof(AddPayslipCorrectionAction), Ravi,
+                () => new AddPayslipCorrectionAction(payroll).RunAsync(Ravi, slip, "April pay was short", PartKind.Earning, Money.FromRupees(100)));
+            var line = (await new ReadPayrollAction(payroll, _clock).RunAsync(Head, 2026, 5)).Value!.Payslips.Single().Lines.Single(one => one.IsCorrection).Id;
+            await watch.Step(nameof(RemovePayslipCorrectionAction), Ravi, () => new RemovePayslipCorrectionAction(payroll).RunAsync(Ravi, line));
+            await watch.Step(nameof(FinalisePayrollRunAction), Head, () => new FinalisePayrollRunAction(payroll, _clock).RunAsync(Head, 2026, 5));
+            await watch.Step(nameof(MarkPayslipPaidAction), Ravi,
+                () => new MarkPayslipPaidAction(payroll, _clock).RunAsync(Ravi, slip, _clock.Today, PaymentMode.Upi, "UPI 55"));
         }
 
         async Task Attendance()
