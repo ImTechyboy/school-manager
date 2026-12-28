@@ -138,7 +138,7 @@ public sealed class HistoryTests : FeeTests
         nameof(Application.Backup.OpenBackupAction), nameof(Application.Backup.ShowBackupsAction), nameof(CheckHistoryAction),
         nameof(Application.Reports.AttendanceReportsAction), nameof(Application.Reports.ExamReportsAction), nameof(TestMachineAction), nameof(GetFromMachinesAction),
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
-        nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
+        nameof(Application.Reports.MoneyReportsAction), nameof(Application.Reports.PayrollReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
         nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintCertificateTestAction), nameof(PrintIdCardsAction), nameof(ReadIdCardLookAction), nameof(PreviewIdCardAction), nameof(PrintReportCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
         nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(PrintPayslipsAction), nameof(SavePhoneListAction),
