@@ -405,9 +405,8 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 
 **Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. Each ticket adds its rows and its code together, and the Planner puts the rows into the table on the coder's branch in the same pull request; the line here is then removed.
 
-- `idcards.style`: default BAND, changed by P. BAND, ROUND or STRIPE (TASK-088, DEC-125)
-- `idcards.colour`: default 1, changed by P. One of the 10 school colours, 1 to 10 (TASK-088)
-- `idcards.use_houses`: default OFF, changed by P. ON or OFF (TASK-088)
+No setting is waiting at present: every one is in the table above. A ticket that adds a setting puts its row in the table in the same pull request as its code (Waver allowed coders this one table edit, 28 December 2026).
+
 
 **Allowed values (DEC-33):** percentages are 0 to 100. Backup counts and reminder days are at least 1. Other numbers and amounts are at least 0, unless the table says more. The four `fees.` amounts are whole rupees, so a value with paise is refused (RULE-13, DEC-34). Weekly off days are 1 to 7, at least one, with no repeats.
 

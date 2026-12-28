@@ -131,13 +131,13 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-070 | Stage 2 check and release | 2 | P0 | TASK-051, TASK-065, TASK-066, TASK-067, TASK-059, TASK-055, TASK-068, TASK-069 | To do |
 | TASK-080 | Licence maker window | 3 | P2 | Stage 1 code merged (DEC-110) | Done (PR 117) |
 | TASK-081 | Certificate look: ready designs or the school's own letterhead | 3 | P2 | TASK-067 | Done (PR 138, PR 139) |
-| TASK-082 | Fix Clock for the T-52 | 3 | P2 | TASK-078 | To do |
+| TASK-082 | Fix Clock for the T-52 | 3 | P2 | TASK-078 | Done (PR 162) |
 | TASK-083 | Reset Admin for the T-52 | 3 | P2 | TASK-082 | Waits until the repository is private, after version 1 (DEC-124) |
 | TASK-084 | Large-log test and trial of the T-52 link (with the real machine) | 3 | P0 | TASK-078 | To do |
 | TASK-085 | Staff today view | 3 | P2 | TASK-078, TASK-086 | Done (PR 159) |
 | TASK-086 | Late first punch needs the Principal's approval | 3 | P2 | TASK-058 | Done (PR 149) |
 | TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | Done (PR 154) |
-| TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | To do |
+| TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | Done (PR 160) |
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | To do |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
