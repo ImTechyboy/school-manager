@@ -444,7 +444,11 @@ internal static partial class StudentsCheck
         }
 
         Named<TextBox>(page, "FindIdCards").Text = "Asha";
-        ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+
+        // The page reads its classes when it is opened and then chooses "All classes". Show students pressed before that drops its answer,
+        // because the class box changes under it: so wait until the classes are read, then press once.
+        Until(() => Named<ComboBox>(page, "IdCardClass").SelectedIndex >= 0);
+        Settle(window);
         ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
         Until(() => StudentBoxes(page).Any());
         Settle(window);
@@ -490,9 +494,10 @@ internal static partial class StudentsCheck
             yield return $"{role}: the message about the last print stays after a tick changes";
         }
 
-        // Searching again keeps the students who are ticked (BUG-446).
+        // Searching again keeps the students who are ticked (BUG-446). The button is off while the search reads, so wait for it to be on again.
+        Until(() => Named<Button>(page, "ShowIdCards").IsEnabled);
         ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
-        Until(() => StudentBoxes(page).Any());
+        Until(() => Named<Button>(page, "ShowIdCards").IsEnabled && StudentBoxes(page).Any());
         Settle(window);
 
         if (StudentBoxes(page).Count(one => one.IsChecked == true) != 1
