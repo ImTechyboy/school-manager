@@ -163,7 +163,9 @@ public sealed class ReadReportCardsAction(IReportCardStore cards, IResultsStore 
 
             // A finalised class prints what was saved, even if the pass line or the grades changed afterwards.
             var output = !draft && kept?.Saved is { } was ? was : worked.GetValueOrDefault(student.EnrolmentId);
-            list.Add(Card(facts.Value, student, subjects, output, kept, grades, inputs.Value.PassX100, draft, days));
+            // The grade names of a finalised class are the ones it was saved with, even if the scale was changed afterwards.
+            var scale = !draft && kept?.Scale is { Count: > 0 } bands ? GradeScale.Of(bands) : grades;
+            list.Add(Card(facts.Value, student, subjects, output, kept, scale, inputs.Value.PassX100, draft, days));
         }
 
         return Result.Success<IReadOnlyList<ReportCardData>>(list);
