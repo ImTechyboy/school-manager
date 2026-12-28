@@ -1898,6 +1898,7 @@ The table definitions above are the first version (0001). Later numbered files c
 - **0002 `staff_leave_by`:** one new row in `app_setting` (`staff.leave_by`).
 - **0003 `t52_link` (TASK-077, TASK-078):** `raw_punches.machine_flags` (the two flags the machine sends); on `attendance_machine`: `machine_number`, `check_minutes`, `link_on`, `last_read_ok_at`, `last_error`, `last_record_count`; one new `app_setting` row for the first valid date.
 - **0004 `certificate_look` (TASK-081):** four `app_setting` rows (`certificates.design`, `certificates.letterhead_id`, `certificates.letterhead_top_mm`, `certificates.letterhead_bottom_mm`).
+- **0005 `first_punch_cutoff` (TASK-086):** one `app_setting` row (`attendance.first_punch_cutoff_minutes`) and `daily_staff_attendance.marked_by_principal` (1 when the Principal hand-marked the day; an earlier mark by another person never counts as a decision).
 - **TASK-087 (houses, DEC-125):** a new table `house` (`name` unique without regard to capitals, `colour` one of RED, GREEN, BLUE, YELLOW, ORANGE or PURPLE, `is_active`; a house is never deleted, only made inactive) and four columns on `student`: `house_id` (at most one house, links to `house`), `id_card_address` (at most 28 characters, checked by the program), `id_card_address_by_hand` (1 once a user typed it) and `id_card_address_check` (1 until a user saves it by hand). Students saved before get the full address cut at the end of a word within 28 characters and the check flag.
 
 ## 13. What has been tested
