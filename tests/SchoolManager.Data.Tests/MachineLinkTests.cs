@@ -286,6 +286,46 @@ public sealed class MachineLinkTests : IDisposable
 
     private T Count<T>(string sql) => _school.Read<T>(sql);
 
+    private GetFromMachinesAction GetFromMachines() => new(_school.Data, new GetFromMachineAction(_school.Data, _link, _gate, _school.Clock));
+
+    [Fact]
+    public async Task Get_from_machine_reads_the_network_machines_and_says_what_it_got()
+    {
+        _link.Punches = [new(At(Today.AddDays(-1), "08:05:00"), "5", "01000090")];
+        var read = await GetFromMachines().RunAsync(Who("principal"), TestContext.Current.CancellationToken);
+
+        Assert.True(read.IsSuccess);
+        var (done, problem) = read.Value.Words();
+        Assert.Equal("Gate: 1 new punches (1 on the machine).", done);
+        Assert.Equal(string.Empty, problem);
+
+        var again = await GetFromMachines().RunAsync(Who("principal"), TestContext.Current.CancellationToken);
+        Assert.Equal("Gate: no new punches (1 on the machine).", again.Value.Words().Done);
+    }
+
+    [Fact]
+    public async Task Get_from_machine_names_a_machine_that_did_not_answer()
+    {
+        _link.Failure = "No answer.";
+        var read = await GetFromMachines().RunAsync(Who("principal"), TestContext.Current.CancellationToken);
+        var (done, problem) = read.Value.Words();
+
+        Assert.Equal(string.Empty, done);
+        Assert.StartsWith("Gate: ", problem, StringComparison.Ordinal);
+        Assert.Contains("No answer.", problem, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Get_from_machine_has_nothing_to_read_when_no_machine_is_on_the_network_and_is_refused_for_others()
+    {
+        _school.Execute($"UPDATE attendance_machine SET adapter_code = 'FILE_ONLY' WHERE id = {_machine};");
+        var none = await GetFromMachines().RunAsync(Who("principal"), TestContext.Current.CancellationToken);
+        Assert.Equal(GetFromMachinesAction.NoneToRead, none.Error!.Message);
+
+        var refused = await GetFromMachines().RunAsync(Who("accountant"), TestContext.Current.CancellationToken);
+        Assert.False(refused.IsSuccess);
+    }
+
     private sealed class Link : IMachineLink
     {
         public IReadOnlyList<LanPunch> Punches { get; set; } = [];
