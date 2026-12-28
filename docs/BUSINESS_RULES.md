@@ -398,12 +398,11 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
 | `attendance.first_valid_date` | 2020-01-01 | P | Punches before this date are bad dates (TASK-078) |
 
-**Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
+**Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. Each ticket adds its rows and its code together, and the Planner puts the rows into the table on the coder's branch in the same pull request; the line here is then removed.
 
 - `idcards.style`: default BAND, changed by P. BAND, ROUND or STRIPE (TASK-088, DEC-125)
 - `idcards.colour`: default 1, changed by P. One of the 10 school colours, 1 to 10 (TASK-088)
 - `idcards.use_houses`: default OFF, changed by P. ON or OFF (TASK-088)
-- `attendance.first_valid_date`: default 2020-01-01, changed by P (TASK-078). Punches before it are bad dates.
 - `attendance.first_punch_cutoff_minutes`: default empty (off), changed by P, 1 to 480 (TASK-086).
 - `home.staff_today_order`: default PROBLEMS_FIRST, changed by P: PROBLEMS_FIRST, BY_NAME or BY_IN_TIME (TASK-085).
 
