@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-131
+**Last updated:** 28 December 2026, with DEC-132
 
 ## Confirmed answers: Batch 1
 
@@ -1373,6 +1373,10 @@ Planner ruling, 28 December 2026, accepting the coder's choices.
 - "Off today" staff are listed but not counted. A half-day hand mark counts as Present with the note "Half day".
 - With no machine on the link, the Absent and Not arrived yet counts still show, from hand marks and imported punches.
 - The setting `home.staff_today_order` sits on the Leave tab of Settings, next to the first punch cut-off. Its table row goes into BUSINESS_RULES section 12 in the same pull request as the code (TEST-210 checks both). The Planner's docs PR cannot carry it first, because the test then fails without the code.
+
+### DEC-132: Undo of the new school year comes after version 1
+
+PO ruling (Waver), 28 December 2026: undo of "Start new school year" (RULE-35) is not built in version 1. It is planned for v1.1 or v1.2. Until then the page says "This cannot be undone" and the way back is restoring the backup made before Start (DEC-128). Stage 2 gate and TASK-066 are not held for it.
 
 ## Fee rules requested in the Batch 2 review
 
