@@ -122,10 +122,12 @@ public sealed partial class StudentRepository : IStudentQueries
                 """)
             .ToLookup(row => (row.ClassId, row.StreamId), row => new SubjectChoice(row.Id, row.Name));
 
-        return Query<(long Id, long ClassId, long? StreamId, string Class, string Group, string Name, long InUse)>(
+        return Query<(long Id, long ClassId, long? StreamId, string Class, string Group, string Name, long InUse, long Finalised)>(
                 unit,
                 $"""
-                SELECT c.id, c.class_level_id, c.stream_id, l.name, {GroupName}, c.name, l.is_active
+                SELECT c.id, c.class_level_id, c.stream_id, l.name, {GroupName}, c.name, l.is_active,
+                    EXISTS (SELECT 1 FROM final_result f JOIN enrolment e ON e.id = f.enrolment_id
+                            WHERE e.class_section_id = c.id AND f.finalised_at IS NOT NULL)
                 FROM class_section c JOIN class_level l ON l.id = c.class_level_id
                 JOIN academic_year y ON y.id = c.academic_year_id LEFT JOIN stream t ON t.id = c.stream_id
                 WHERE y.is_current = 1 AND {Seen}
@@ -134,7 +136,7 @@ public sealed partial class StudentRepository : IStudentQueries
                 new { teacherId })
             .Select(row => new SectionChoice(
                 row.Id, row.ClassId, row.StreamId, row.Class, row.Group, row.Name, row.InUse == 1,
-                subjects[(row.ClassId, row.StreamId)].ToList()))
+                subjects[(row.ClassId, row.StreamId)].ToList(), row.Finalised == 1))
             .ToList();
     }
 
