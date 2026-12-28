@@ -18,8 +18,8 @@ public sealed record RouteSeats(BusRoute Route, int Seats, int Used, IReadOnlyLi
 /// <summary>What happened when a stop was given. <paramref name="OverSeats"/> is a warning only: the stop was saved (RULE-38).</summary>
 public sealed record BusAssigned(bool OverSeats, int Used, int Seats);
 
-/// <summary>A student found by the admission number, to be given a stop.</summary>
-public sealed record BusStudent(long StudentId, string Name, string AdmissionNo, string ClassText, string? StopText);
+/// <summary>A student found by the admission number, to be given a stop. <paramref name="ComingText"/> is a stop given from a later day.</summary>
+public sealed record BusStudent(long StudentId, string Name, string AdmissionNo, string ClassText, string? StopText, string? ComingText = null);
 
 /// <summary>A student who has a stop and also pays a fee type of the school that looks like a bus fee: charged twice.</summary>
 public sealed record OldBusFeeStudent(long StudentId, string Name, string ClassText, string FeeType);

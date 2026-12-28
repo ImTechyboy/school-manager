@@ -241,7 +241,7 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
                 : null
             : Using(
                 unit,
-                $"SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND {Riding} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));",
+                $"SELECT count(*) FROM student_transport t JOIN bus_stop s ON s.id = t.bus_stop_id WHERE s.route_id = @id AND {Open} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));",
                 id,
                 TransportRules.RouteHasStudents));
 
@@ -331,7 +331,7 @@ public sealed partial class TransportStore(DbConnectionFactory connections, IClo
 
     public Result SetStopActive(long id, long version, bool active, CurrentUser user) => SetActive(
         "bus_stop", id, version, active, user,
-        unit => active ? null : Using(unit, $"SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = @id AND {Riding} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));", id, TransportRules.StopHasStudents));
+        unit => active ? null : Using(unit, $"SELECT count(*) FROM student_transport t WHERE t.bus_stop_id = @id AND {Open} AND t.enrolment_id IN (SELECT e.id FROM enrolment e WHERE e.left_on IS NULL AND e.academic_year_id = (SELECT id FROM academic_year WHERE is_current = 1));", id, TransportRules.StopHasStudents));
 
     // The table name is one of three fixed words written in this file, never typed text.
     private Result SetActive(string table, long id, long version, bool active, CurrentUser user, Func<UnitOfWork, string?> refusal)

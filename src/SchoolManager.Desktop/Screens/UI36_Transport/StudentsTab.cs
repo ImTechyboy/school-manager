@@ -196,8 +196,8 @@ public sealed class StudentsView : TransportView
 
         _student = read.Value;
         _give.IsEnabled = true;
-        _end.IsEnabled = read.Value.StopText is not null;
-        _found.Text = $"{read.Value.Name}  ·  {read.Value.ClassText}  ·  {(read.Value.StopText is null ? "no stop now" : "stop now: " + read.Value.StopText)}";
+        _end.IsEnabled = read.Value.StopText is not null || read.Value.ComingText is not null;
+        _found.Text = $"{read.Value.Name}  ·  {read.Value.ClassText}  ·  {(read.Value.StopText is null ? "no stop now" : "stop now: " + read.Value.StopText)}{(read.Value.ComingText is null ? string.Empty : "  ·  stop to come: " + read.Value.ComingText)}";
         _stop.Focus();
     }
 
