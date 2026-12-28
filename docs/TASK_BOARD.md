@@ -142,9 +142,9 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
-| TASK-074 | Staff advances | 3 | P1 | TASK-073 | To do |
+| TASK-074 | Staff advances | 3 | P1 | TASK-073 | Done (PR 179) |
 | TASK-075 | Work out a payslip | 3 | P0 | TASK-074 | Done (PR 172) |
-| TASK-076 | Payroll run and payslips | 3 | P0 | TASK-075 | To do |
+| TASK-076 | Payroll run and payslips | 3 | P0 | TASK-075 | Done (PR 181) |
 | TASK-077 | T-52 reader, pretend machine and machine interface | 3 | P0 | TASK-056 | Done (PR 142) |
 | TASK-078 | Direct link to the Realtime T-52: storage, job and screens | 3 | P1 | TASK-077, TASK-059 | Done (PR 144, 153) |
 | TASK-079 | Final check and version 1 release | 3 | P0 | TASK-072, TASK-076, TASK-078, TASK-084 | To do |
