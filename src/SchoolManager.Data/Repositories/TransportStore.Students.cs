@@ -145,9 +145,24 @@ public sealed partial class TransportStore
                 return Refused<BusAssigned>(StopRules.SameStop);
             }
 
-            if (Date(before.From) >= from)
+            if (Date(before.From) > from)
             {
                 return Refused<BusAssigned>(StopRules.LaterThanOld(before.From));
+            }
+
+            // The stop that began on this same day was given by mistake: put it right, so there is still one stop at a time (BUG-577).
+            if (Date(before.From) == from)
+            {
+                unit.EnsureOpen();
+                unit.Connection.Execute(
+                    "UPDATE student_transport SET bus_stop_id = @stopId, updated_at = @now, updated_by = @user, row_version = row_version + 1 WHERE id = @Id;",
+                    new { stopId, now = Stamp(clock), user = user.Id, before.Id },
+                    unit.Transaction);
+                unit.History.Add(user, new HistoryEntry(
+                    "EDIT", "student_transport", before.Id,
+                    OldValues: new { busStopId = before.Stop }, NewValues: new { busStopId = stopId, stop = $"{found.Route}, {found.Name}" }));
+
+                return Finish(unit, clock, user, studentId, found.RouteId, fees);
             }
 
             // One stop at a time: the old one ends the day before the new one starts (RULE-38).
@@ -168,21 +183,27 @@ public sealed partial class TransportStore
         unit.History.Add(user, new HistoryEntry(
             "ADD", "student_transport", id, NewValues: new { stop = $"{found.Route}, {found.Name}", fromDate = Text(from) }));
 
+        return Finish(unit, clock, user, studentId, found.RouteId, fees);
+    }
+
+    // The bus fees follow the new stop, and the seats of its route are counted for the warning.
+    private static Result<BusAssigned> Finish(UnitOfWork unit, IClock clock, CurrentUser user, long studentId, long routeId, bool fees)
+    {
         if (fees && ChargeRepository.Fit(unit, clock, user, studentId) is { IsSuccess: false } failed)
         {
             return Result.Failure<BusAssigned>(failed.Error!);
         }
 
         var seats = (int)unit.Connection.ExecuteScalar<long>(
-            "SELECT ifnull((SELECT v.seats FROM bus_route r JOIN vehicle v ON v.id = r.vehicle_id WHERE r.id = @RouteId), 0);",
-            new { found.RouteId },
+            "SELECT ifnull((SELECT v.seats FROM bus_route r JOIN vehicle v ON v.id = r.vehicle_id WHERE r.id = @routeId), 0);",
+            new { routeId },
             unit.Transaction);
         var used = (int)unit.Connection.ExecuteScalar<long>(
             $"""
             SELECT count(*) FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id
-            JOIN enrolment e ON e.id = t.enrolment_id WHERE b.route_id = @RouteId AND {Live};
+            JOIN enrolment e ON e.id = t.enrolment_id WHERE b.route_id = @routeId AND {Live};
             """,
-            new { found.RouteId },
+            new { routeId },
             unit.Transaction);
 
         return Result.Success(new BusAssigned(seats > 0 && used > seats, used, seats));

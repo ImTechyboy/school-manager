@@ -216,7 +216,7 @@ public sealed class BusFeeTests : FeeTests
         Assert.Equal(
             StopRules.BeforeThisMonth("2026-12-01"), (await new AssignStopAction(_transport).RunAsync(Office, student, far, Date("2026-11-30"))).Error!.Message);
         Assert.Equal(
-            StopRules.LaterThanOld("2026-12-05"), (await new AssignStopAction(_transport).RunAsync(Office, student, far, Date("2026-12-05"))).Error!.Message);
+            StopRules.LaterThanOld("2026-12-05"), (await new AssignStopAction(_transport).RunAsync(Office, student, far, Date("2026-12-04"))).Error!.Message);
 
         _pc.Execute($"UPDATE enrolment SET left_on = '2026-12-06' WHERE student_id = {student};");
 
@@ -420,5 +420,22 @@ public sealed class BusFeeTests : FeeTests
         await Create(student);
 
         Assert.Equal(["December 2026-12-10 800"], Bus(student));
+    }
+
+    // BUG-577: a wrong stop given today is put right today, with one stop at a time and the fees following.
+    [Fact]
+    public async Task A_wrong_stop_given_today_is_put_right_today()
+    {
+        await Save(Plan(1, "Tuition", 2000));
+        var (near, far) = await TwoStops();
+        On("2026-12-05");
+        var student = await Admit("2026-04-01");
+        await Give(student, near, "2026-12-05");
+
+        await Give(student, far, "2026-12-05");
+
+        Assert.Equal(["2026-12-05 "], Rows($"SELECT from_date || ' ' || ifnull(to_date, '') FROM student_transport WHERE enrolment_id = (SELECT id FROM enrolment WHERE student_id = {student});"));
+        Assert.Equal(["December 2026-12-10 1000", "January 2027-01-10 1000", "February 2027-02-10 1000", "March 2027-03-10 1000"], Bus(student));
+        Assert.Equal(1, _transport.Stops(_transport.Routes().Value.Single().Id).Value.Single(one => one.Id == far).Students);
     }
 }
