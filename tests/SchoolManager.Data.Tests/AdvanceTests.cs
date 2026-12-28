@@ -92,6 +92,8 @@ public sealed class AdvanceTests : IDisposable
             Assert.False((await cancel.RunAsync(Who(who), byAccountant.Value, "Mistake")).IsSuccess, who);
         }
 
+        Assert.Equal(AdvanceRules.OnlyPrincipalCancels, (await cancel.RunAsync(Who("accountant"), id, "Mistake")).Error?.Message);
+
         var accountantPage = (await new ReadStaffAdvancesAction(_school.Data).RunAsync(Who("accountant"), staff)).Value;
         Assert.True(accountantPage.MayGive);
         Assert.False(accountantPage.MayCancel);

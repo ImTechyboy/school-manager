@@ -40,6 +40,8 @@ public static class AdvanceRules
         RolePermissions.For(user.Role, new Permission(Area.Salaries, Verb.Create)) == Grant.Yes;
 
     /// <summary>Only the principal cancels an advance.</summary>
+    public const string OnlyPrincipalCancels = "Only the principal can cancel an advance.";
+
     public static bool MayCancel(CurrentUser user) => SalaryRules.MayChange(user);
 
     internal static Result<T> Giving<T>(CurrentUser user)
@@ -216,7 +218,10 @@ public sealed class CancelStaffAdvanceAction(IUnitOfWorkFactory data, IClock clo
 
         if (!allowed.IsSuccess)
         {
-            return allowed;
+            // The accountant may give an advance (DEC-136), so the words for cancelling say what is meant.
+            return allowed.Error?.Message == SalaryRules.OnlyPrincipal
+                ? Result.Failure<bool>(new AppError(AppErrorKind.Permission, AdvanceRules.OnlyPrincipalCancels))
+                : allowed;
         }
 
         var why = AdvanceRules.Clean(reason);

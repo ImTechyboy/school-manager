@@ -226,6 +226,8 @@ public sealed class HistoryTests : FeeTests
             access.Settings);
         Assert.Contains("student", access.Entities);
         Assert.Contains("refund", HistoryAccess.Of(HistoryKind.Fees));
+        Assert.DoesNotContain("staff_advance", access.Entities);
+        Assert.DoesNotContain("staff_salary", access.Entities);
 
         // A kind of record that nobody has thought of yet.
         Add(Head, new HistoryEntry("ADD", "payslip", 5, "Raise", NewValues: new { netPaise = 5000 }));

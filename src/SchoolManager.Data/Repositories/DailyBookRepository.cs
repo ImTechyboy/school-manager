@@ -376,6 +376,9 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
             }
         }
 
+        // A cheque given to a member of staff leaves the bank, so it counts with the bank (DEC-137).
+        static PaymentMode Counted(PaymentMode mode) => mode == PaymentMode.Cheque ? PaymentMode.Bank : mode;
+
         // The cancelled ones are looked for in a wider range of times, and then by the PC's date.
         var from = Text(date.AddDays(-1));
         var to = Text(date.AddDays(2));
@@ -489,7 +492,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
         {
             var mode = ModeOf(row.Mode);
             var gone = row.CancelledAt is not null && Local(row.CancelledAt) <= date;
-            Take(mode, Money.Zero, new Money(row.Paise));
+            Take(Counted(mode), Money.Zero, new Money(row.Paise));
             lines.Add((
                 new BookEntry(
                     BookSource.StaffAdvance, row.Id, string.Empty, $"Advance: {row.Staff}", mode, new Money(row.Paise), false, mode == PaymentMode.Cash,
@@ -576,7 +579,7 @@ public sealed partial class DailyBookRepository(DbConnectionFactory connections,
             new { from, to }).Where(row => Local(row.CancelledAt) == date))
         {
             var mode = ModeOf(row.Mode);
-            Take(mode, Money.Zero, new Money(-row.Paise));
+            Take(Counted(mode), Money.Zero, new Money(-row.Paise));
             lines.Add((
                 new BookEntry(BookSource.StaffAdvance, row.Id, string.Empty, $"Advance: {row.Staff}", mode, new Money(row.Paise), true, mode == PaymentMode.Cash, true, "Cancelled"),
                 mode == PaymentMode.Cash ? CashKind.AdvanceCancelled : null));
