@@ -7,6 +7,7 @@ using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Certificates;
+using SchoolManager.Application.IdCards;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
@@ -138,7 +139,7 @@ public sealed class HistoryTests : FeeTests
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
-        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
+        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintIdCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
         nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
         nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
         // It puts away the half-made data of a setup that never finished, with its history.

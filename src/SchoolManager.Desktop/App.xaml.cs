@@ -44,6 +44,7 @@ using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 using SchoolManager.Domain.Licence;
 using SchoolManager.Printing.Certificates;
+using SchoolManager.Printing.IdCards;
 using SchoolManager.Printing.Common;
 using SchoolManager.Printing.Receipts;
 using SchoolManager.Printing.Reports;
@@ -913,6 +914,8 @@ public partial class App : System.Windows.Application
             Certificates = students,
             CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
             Pc = new PcSettingsFile(PcFile),
+            IdCards = students,
+            IdCardPaper = new IdCardPrinter(new PrinterService(), InPractice),
         };
 
     private static bool MayMarkStudents(CurrentUser user) => RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No;

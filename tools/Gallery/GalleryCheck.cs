@@ -17,9 +17,32 @@ namespace SchoolManager.Gallery;
 /// </summary>
 internal static class GalleryCheck
 {
+    private static string? _progress;
+
+    /// <summary>
+    /// Writes the name of the check that starts to progress.txt in the folder. If the Gallery gets stuck, the test shows the
+    /// last lines of that file, so that the place where it stopped is known.
+    /// </summary>
+    internal static void Note(string what)
+    {
+        if (_progress is not null)
+        {
+            File.AppendAllText(_progress, $"{DateTime.UtcNow:HH:mm:ss} {what}{Environment.NewLine}");
+        }
+    }
+
+    /// <summary>Runs one check, noting its name first, and keeps its problems.</summary>
+    internal static List<string> Noted(string what, Func<IEnumerable<string>> check)
+    {
+        Note(what);
+        return [.. check()];
+    }
+
     public static int Run(ThemeService themes, string folder)
     {
         var problems = new List<string>();
+        Directory.CreateDirectory(folder);
+        _progress = Path.Combine(folder, "progress.txt");
 
         try
         {
@@ -64,18 +87,18 @@ internal static class GalleryCheck
                 problems.AddRange(Opened(page, folder, theme));
             }
 
-            problems.AddRange(CheckKeyboard(window, page));
-            problems.AddRange(Behaviour(page));
-            problems.AddRange(MoneyBoxCheck.Run(page));
+            problems.AddRange(Noted("CheckKeyboard", () => CheckKeyboard(window, page)));
+            problems.AddRange(Noted("Behaviour", () => Behaviour(page)));
+            problems.AddRange(Noted("MoneyBoxCheck.Run", () => MoneyBoxCheck.Run(page)));
             window.Close();
-            problems.AddRange(PageCheck.Run(themes, folder));
-            problems.AddRange(HomeCheck.Run(themes, folder));
-            problems.AddRange(ShellCheck.Run(themes, folder));
-            problems.AddRange(SettingsCheck.Run(themes, folder));
-            problems.AddRange(DiscountCheck.Run(themes, folder));
-            problems.AddRange(PhotoCheck.Run());
-            problems.AddRange(BackupCheck.Run(themes, folder));
-            problems.AddRange(SetupCheck.Run(themes, folder));
+            problems.AddRange(Noted("PageCheck.Run", () => PageCheck.Run(themes, folder)));
+            problems.AddRange(Noted("HomeCheck.Run", () => HomeCheck.Run(themes, folder)));
+            problems.AddRange(Noted("ShellCheck.Run", () => ShellCheck.Run(themes, folder)));
+            problems.AddRange(Noted("SettingsCheck.Run", () => SettingsCheck.Run(themes, folder)));
+            problems.AddRange(Noted("DiscountCheck.Run", () => DiscountCheck.Run(themes, folder)));
+            problems.AddRange(Noted("PhotoCheck.Run", () => PhotoCheck.Run()));
+            problems.AddRange(Noted("BackupCheck.Run", () => BackupCheck.Run(themes, folder)));
+            problems.AddRange(Noted("SetupCheck.Run", () => SetupCheck.Run(themes, folder)));
         }
         catch (Exception error)
         {

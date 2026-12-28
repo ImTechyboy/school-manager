@@ -22,7 +22,19 @@ public sealed class GalleryTests
             using var app = Process.Start(new ProcessStartInfo(Gallery(), ["--check", folder]))!;
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
             limit.CancelAfter(TimeSpan.FromMinutes(8));
-            await app.WaitForExitAsync(limit.Token);
+            try
+            {
+                await app.WaitForExitAsync(limit.Token);
+            }
+            catch (OperationCanceledException) when (!TestContext.Current.CancellationToken.IsCancellationRequested)
+            {
+                // Stuck: say where. progress.txt has the name of each check as it started.
+                app.Kill(entireProcessTree: true);
+                var progress = Path.Combine(folder, "progress.txt");
+                var last = File.Exists(progress) ? string.Join(Environment.NewLine, File.ReadAllLines(progress).TakeLast(12)) : "(no progress file)";
+                Assert.Fail($"The Gallery was stopped after 8 minutes. The last checks that began:{Environment.NewLine}{last}");
+            }
+
 
             var report = Path.Combine(folder, "report.txt");
             Assert.True(File.Exists(report), $"The Gallery stopped with {app.ExitCode} and wrote no report.");
