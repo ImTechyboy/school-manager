@@ -1,6 +1,6 @@
 # Realtime T-52: reading the punch log (DEC-124, TASK-077)
 
-This is what the reader may send and how it checks the replies. Only reading is described here. It was seen working on the Product Owner's own machine over the school network. It is not an official protocol. The machine's address, any person's data and the commands that change the machine are NOT in this file.
+This is what the reader may send and how it checks the replies. Reading is described in sections A to E, and the machine clock in section F. It was seen working on the Product Owner's own machine over the school network. It is not an official protocol. The machine's address, any person's data and the commands about users, rights or Reset Admin are NOT in this file.
 
 Labels: **Tested** = seen working. **Assumed** = fits what was seen. All numbers are little-endian. Every checksum is the sum of all earlier bytes of that frame, modulo 65536.
 
@@ -61,5 +61,5 @@ Same framing and checksum rules as above. Seen working on the Product Owner's ma
 - **Set the clock (Fix Clock):** open (B1, B2), pause, part 1, wait for its acknowledgement, part 2, wait for its status, resume, read the clock again and show the new difference. Never send part 2 without the acknowledgement of part 1.
 - That `0x010B` is pause and `0x010C` is resume is Assumed; the clock commands themselves were Tested. Resuming sometimes worked only after reconnecting: if the resume gets no reply, close, reconnect, open again and send resume once more, then tell the person plainly if it still fails.
 - Time frame example (invented time): `A5 5A 01 00 8C 68 C4 32 EA 02` is 2026-12-28 00:23:40. Part 2 example: `5A A5 01 00 EA 67 C4 32 47 03` is 2026-12-28 00:20:58.
-- Only the Principal, Admin, Accountant or Receptionist may use these screens (DEC-129); setting the clock needs the Principal or Admin and a confirm step that shows both times first.
+- Test connection and Fix Clock are for the Principal and the Admin only (UI-29, the row "Machines and shifts" in ARCHITECTURE.md section 8). Setting the clock needs a confirm step that shows both times first. (DEC-129 is about the timer that reads punches, not about these screens.)
 - Still forbidden: any command not listed in B, C and F; and never any command that erases data, changes users or rights, or any DLL of the maker. TASK-083 (Reset Admin) is not described in this public file.
