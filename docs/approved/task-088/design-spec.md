@@ -1,6 +1,6 @@
 # Upright student ID card: design spec
 
-Source: the pictures in `` (renders made with a script; no app code written). Written for the Planner. Not a ticket.
+Source: the pictures in this folder (renders made with a script; no app code written). Written for the Planner. Not a ticket.
 
 ## What the Product Owner decided
 - A **House** field on the student. The school defines its houses once (name + colour); each student gets one. Cards print in the house colour and carry the house name in words (works in black and white).
@@ -66,7 +66,7 @@ Each colour is a set: main colour (header, strip, photo frame, blazer tint), tin
 | Orange | #F48018 | #FEEFE0 | #8C3C00 | dark #1C1E26 |
 | Purple | #7434AA | #F0E8FA | #42186C | white |
 
-Rules: a school that uses houses chooses a style and its houses' colours; the card takes the main colour from the student's house, and prints the house name in words in the bottom strip or footer. A school without houses chooses one of the 10 school colours (or its own). Every card must stay readable in black and white: colour is never the only way to tell houses apart.
+Rules: a school that uses houses chooses a style and its houses' colours; the card takes the main colour from the student's house, and prints the house name in words in the bottom strip or footer. A school without houses chooses one of the 10 school colours (only these 10; a school's own colour is not offered, DEC-125). Every card must stay readable in black and white: colour is never the only way to tell houses apart.
 
 ## Files
 - `pro-styles-side-by-side.png`, `pro-style-1-large.png` to `-3-large.png`: the three styles.
