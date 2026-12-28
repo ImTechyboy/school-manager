@@ -109,9 +109,11 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
             foreach (var item in results)
             {
                 var output = item.Output;
-                var was = Query<(string Detail, long Version)>(
-                        unit, "SELECT detail_json, row_version FROM final_result WHERE enrolment_id = @id;", new { id = item.EnrolmentId })
-                    .Select(row => ((string, long)?)row).FirstOrDefault();
+                var was = Query<(string Detail, long Version, long? Percent, string? Grade, string Outcome, string Suggestion)>(
+                        unit,
+                        "SELECT detail_json, row_version, percent_x100, grade, outcome, suggestion FROM final_result WHERE enrolment_id = @id;",
+                        new { id = item.EnrolmentId })
+                    .Select(row => ((string, long, long?, string?, string, string)?)row).FirstOrDefault();
 
                 if (was?.Item1 == item.DetailJson)
                 {
@@ -159,25 +161,36 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
 
                 work.History.Add(user, new HistoryEntry(
                     was is null ? "ADD" : "EDIT", "final_result", item.EnrolmentId,
-                    NewValues: new
-                    {
-                        student = item.Name,
-                        percent = output.PercentX100 is { } percent ? WorkOutResultsAction.Percent(percent) : "None",
-                        grade = output.Grade ?? "None",
-                        result = output.Outcome switch { ResultOutcome.Pass => "Pass", ResultOutcome.Fail => "Fail", _ => "No result" },
-                        suggestion = output.Suggestion switch
-                        {
-                            ResultSuggestion.Promote => "Promote",
-                            ResultSuggestion.Repeat => "Repeat",
-                            _ => "Principal to decide",
-                        },
-                    }));
+                    OldValues: was is null ? null : Shown(
+                        item.Name, was.Value.Item3 is { } before ? (int)before : null, was.Value.Item4, was.Value.Item5, was.Value.Item6, PassLine(was.Value.Item1)),
+                    NewValues: Shown(
+                        item.Name, output.PercentX100, output.Grade,
+                        output.Outcome switch { ResultOutcome.Pass => "PASS", ResultOutcome.Fail => "FAIL", _ => "NO_RESULT" },
+                        values.suggestion, output.PassX100 / 100)));
                 changed++;
             }
 
             work.Commit();
             return Result.Success(changed);
         });
+    }
+
+    // The words of a result in the history, the same for the old and the new one (BUG-430, BUG-432).
+    private static object Shown(string student, int? percentX100, string? grade, string outcome, string suggestion, int passLine) => new
+    {
+        student,
+        percent = percentX100 is { } percent ? WorkOutResultsAction.Percent(percent) : "None",
+        grade = grade ?? "None",
+        result = outcome switch { "PASS" => "Pass", "FAIL" => "Fail", _ => "No result" },
+        suggestion = suggestion switch { "PROMOTE" => "Promote", "REPEAT" => "Repeat", _ => "Principal to decide" },
+        passLine = $"{passLine}%",
+    };
+
+    private static int PassLine(string detail)
+    {
+        using var document = System.Text.Json.JsonDocument.Parse(detail);
+
+        return document.RootElement.TryGetProperty("passX100", out var pass) && pass.ValueKind == System.Text.Json.JsonValueKind.Number ? pass.GetInt32() / 100 : 0;
     }
 
     private static PaperStatus StatusOf(string status) => status switch

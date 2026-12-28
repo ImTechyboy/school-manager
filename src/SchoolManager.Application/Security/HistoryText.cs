@@ -166,6 +166,7 @@ public static class HistoryText
         ["percent"] = "Overall percentage",
         ["result"] = "Result",
         ["suggestion"] = "Suggestion",
+        ["passLine"] = "Pass line",
         ["teacher"] = "Teacher",
         ["streamId"] = "Stream",
         ["studentId"] = "Student",
