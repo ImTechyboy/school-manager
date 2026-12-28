@@ -318,7 +318,7 @@ internal static partial class StudentsCheck
 
         Settle(window);
 
-        if (Says(page, "The data is busy"))
+        if (GalleryCheck.Elements(page).OfType<MessageBar>().Any(bar => bar.Text.Contains("The data is busy", StringComparison.Ordinal)))
         {
             yield return "The old problem stays after Try again read the look";
         }

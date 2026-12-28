@@ -662,6 +662,9 @@ internal static partial class StudentsCheck
         Named<MoneyBox>(page, "FineAmount").Text = "200";
         Named<TextBox>(page, "FineReason").Text = "Was ill";
         ShellCheck.Click(Named<Button>(page, "SaveForm"));
+
+        // The question to the principal and the answer come after the click: wait for them before looking (a timing flake otherwise).
+        Until(() => asked == 1 && SettingsCheck.Words(page).Contains(LimitUse.NeedsPrincipal));
         Settle(window);
 
         if (asked != 1 || !Side(page).IsOpen || school.Removed.Amount != Domain.Amounts.Money.Zero
