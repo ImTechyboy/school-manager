@@ -36,7 +36,10 @@ internal static class GalleryCheck
     {
         Note(what);
         Watchdog.Begin(what);
-        return [.. check()];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var found = new List<string>(check());
+        Note($"{what} took {watch.Elapsed.TotalSeconds:0.0} seconds");
+        return found;
     }
 
     public static int Run(ThemeService themes, string folder)

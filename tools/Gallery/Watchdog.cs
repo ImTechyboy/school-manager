@@ -83,7 +83,9 @@ internal static class Watchdog
 
         foreach (var window in app.Windows.OfType<Window>().Where(one => one is ConfirmBox or ApprovalBox && one.IsVisible).ToList())
         {
-            if (!Open.TryAdd(window, now) || (now - Open[window]).TotalSeconds < QuestionSeconds)
+            Open.TryAdd(window, now);
+
+            if ((now - Open[window]).TotalSeconds < QuestionSeconds)
             {
                 continue;
             }
@@ -145,6 +147,8 @@ internal static class Watchdog
             text.AppendLine("The screen does not answer: the check is in a loop that never ends, or a window of the system waits for a click.");
         }
 
+        // Written first: if reading the windows of the system hangs, the report still names the check.
+        File.WriteAllText(Path.Combine(_folder, "report.txt"), text.ToString());
         text.AppendLine($"Windows of the system on the screen's thread: {Native()}");
         text.AppendLine("The last checks that began:");
 
@@ -173,7 +177,7 @@ internal static class Watchdog
         {
             var title = new StringBuilder(200);
             var type = new StringBuilder(100);
-            _ = GetWindowText(handle, title, title.Capacity);
+            _ = InternalGetWindowText(handle, title, title.Capacity);
             _ = GetClassName(handle, type, type.Capacity);
             found.Add($"{type} \"{title}\" {(IsWindowVisible(handle) ? "shown" : "hidden")}");
             return true;
@@ -187,8 +191,9 @@ internal static class Watchdog
     [DllImport("user32.dll")]
     private static extern bool EnumThreadWindows(uint thread, EnumWindows each, IntPtr state);
 
+    // Only reads the title: GetWindowText sends a message to the thread of the window and waits, which never ends in a loop.
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr handle, StringBuilder text, int most);
+    private static extern int InternalGetWindowText(IntPtr handle, StringBuilder text, int most);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetClassName(IntPtr handle, StringBuilder text, int most);
