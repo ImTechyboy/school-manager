@@ -77,13 +77,17 @@ public sealed class T52Adapter(string host, int port, T52Options? options = null
         }
     }
 
-    /// <summary>Open, pause, set, resume, read the clock back (section F). The machine is always resumed, once more after a new connection if the first try fails.</summary>
+    /// <summary>
+    /// Open, pause, set, resume, read the clock back (section F). The machine is always resumed: after any error and after a cancel, on
+    /// the same link and once more on a new one. From the pause on, nothing is cancelled any more (BUG-558).
+    /// </summary>
     public async Task<MachineClockFixResult> FixClockAsync(Func<DateTime> pcNow, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(pcNow);
         string? problem = null;
         var resumed = false;
         var reached = false;
+        var set = false;
         DateTime? machine = null;
         DateTime? pc = null;
         TcpClient? client = null;
@@ -98,21 +102,24 @@ public sealed class T52Adapter(string host, int port, T52Options? options = null
             {
                 await clock.PauseAsync(cancellationToken);
                 await clock.SetAsync(pcNow, cancellationToken);
+                set = true;
             }
-            catch (T52Failure failure)
+            catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                problem = failure.Message;
+                problem = ex is T52Failure failure ? failure.Message
+                    : ex is OperationCanceledException ? "Fix clock was stopped before it finished."
+                    : T52Failure.Unreadable().Message;
             }
 
-            // Always started again, also after an error: on the same link, then once more on a new one.
-            resumed = await TryResumeAsync(clock, cancellationToken);
+            // Always started again, also after an error or a cancel: on the same link, then once more on a new one.
+            resumed = await TryResumeAsync(clock, CancellationToken.None);
 
             if (!resumed)
             {
                 client.Dispose();
                 client = null;
-                client = await ConnectAsync(cancellationToken);
-                resumed = await TryResumeAsync(await OpenClockAsync(client, cancellationToken), cancellationToken);
+                client = await ConnectAsync(CancellationToken.None);
+                resumed = await TryResumeAsync(await OpenClockAsync(client, CancellationToken.None), CancellationToken.None);
             }
 
             if (problem is null && resumed)
@@ -125,13 +132,14 @@ public sealed class T52Adapter(string host, int port, T52Options? options = null
                 pc = pcNow();
             }
         }
-        catch (T52Failure failure)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            problem ??= failure.Message;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException)
-        {
-            problem ??= T52Failure.Unreadable().Message;
+            var words = ex is T52Failure failure ? failure.Message
+                : ex is OperationCanceledException ? "Fix clock was stopped before it finished."
+                : T52Failure.Unreadable().Message;
+
+            // The clock was set, but the check afterwards did not work: say so, so that nobody sets it again blindly.
+            problem ??= set ? $"The clock was probably set, but it could not be read back to check it. {words}" : words;
         }
         finally
         {
@@ -160,7 +168,7 @@ public sealed class T52Adapter(string host, int port, T52Options? options = null
             await clock.ResumeAsync(cancellationToken);
             return true;
         }
-        catch (Exception ex) when (ex is T52Failure or IOException or ObjectDisposedException)
+        catch (Exception ex) when (ex is T52Failure or IOException or ObjectDisposedException or OperationCanceledException)
         {
             return false;
         }

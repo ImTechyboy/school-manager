@@ -342,7 +342,7 @@ public sealed class MachineLinkTests : IDisposable
         Assert.Equal(125, far.SecondsOff);
         Assert.True(far.ClockIsWrong);
 
-        Assert.Equal($"The time of this PC is {far.PcTime:HH:mm:ss}. The machine shows {far.MachineTime:HH:mm:ss}. The machine is 2 minutes 5 seconds ahead of this PC.", far.ClockWords);
+        Assert.Equal($"The time of this PC is {MachineTest.Stamp(far.PcTime)}. The machine shows {MachineTest.Stamp(far.MachineTime!.Value)}. The machine is 2 minutes 5 seconds ahead of this PC.", far.ClockWords);
         Assert.Contains("The machine is 1 minute 30 seconds behind this PC.", near.ClockWords, StringComparison.Ordinal);
 
         _link.MachineTime = null;
@@ -350,6 +350,31 @@ public sealed class MachineLinkTests : IDisposable
         Assert.Null(none.SecondsOff);
         Assert.False(none.ClockIsWrong);
         Assert.EndsWith("The time of the machine could not be read.", none.ClockWords, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_words_of_the_clock_show_the_date_and_write_a_large_difference_in_days_and_hours()
+    {
+        var pc = new DateTime(2026, 12, 28, 12, 56, 52);
+        var oneDay = new MachineTest(true, "ok", pc, pc.AddDays(-1)).ClockWords;
+        var reset = new MachineTest(true, "ok", pc, new DateTime(2000, 1, 1, 0, 0, 0)).ClockWords;
+
+        Assert.Equal("The time of this PC is 28 Dec 2026, 12:56:52. The machine shows 27 Dec 2026, 12:56:52. The machine is 1 day behind this PC.", oneDay);
+        Assert.StartsWith("The time of this PC is 28 Dec 2026, 12:56:52. The machine shows 01 Jan 2000, 00:00:00. The machine is 9858 days", reset, StringComparison.Ordinal);
+        Assert.DoesNotContain("minutes", reset, StringComparison.Ordinal);
+        Assert.Equal(["1 second", "59 seconds", "1 minute", "2 minutes 5 seconds", "1 hour", "3 hours 20 minutes", "1 day 1 hour", "2 days"], new[] { 1, 59, 60, 125, 3600, 12000, 90000, 172800 }.Select(MachineTest.Size));
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void The_history_names_what_fix_clock_did_not_only_that_it_ran()
+    {
+        string What(string result) => HistoryText.What("FIX_CLOCK", "attendance_machine", $$"""{"name":"Gate","result":"{{result}}","seconds":0}""");
+
+        Assert.Equal("Machine clock set to the PC time", What("done"));
+        Assert.Equal("Fix clock did not work", What("failed"));
+        Assert.Equal("Fix clock refused", What("refused: not allowed"));
+        Assert.True(HistoryText.Knows("seconds"));
     }
 
     [Fact]

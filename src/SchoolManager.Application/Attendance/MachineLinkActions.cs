@@ -173,7 +173,7 @@ public sealed record MachineTest(bool Succeeded, string Message, DateTime PcTime
     {
         get
         {
-            var pc = $"The time of this PC is {PcTime:HH:mm:ss}.";
+            var pc = $"The time of this PC is {Stamp(PcTime)}.";
 
             if (SecondsOff is not { } off || MachineTime is not { } machine)
             {
@@ -181,12 +181,24 @@ public sealed record MachineTest(bool Succeeded, string Message, DateTime PcTime
             }
 
             var away = Math.Abs(off);
-            var minutes = away / 60 == 1 ? "1 minute" : $"{away / 60} minutes";
-            var size = away < 60 ? $"{away} seconds" : away % 60 == 0 ? minutes : $"{minutes} {away % 60} seconds";
-            var how = away <= MachineLinkRules.ClockOkSeconds ? "The machine is right." : $"The machine is {size} {(off > 0 ? "ahead of" : "behind")} this PC.";
+            var how = away <= MachineLinkRules.ClockOkSeconds ? "The machine is right." : $"The machine is {Size(away)} {(off > 0 ? "ahead of" : "behind")} this PC.";
 
-            return $"{pc} The machine shows {machine:HH:mm:ss}. {how}";
+            return $"{pc} The machine shows {Stamp(machine)}. {how}";
         }
+    }
+
+    /// <summary>The day and the time, so that a wrong date can be seen too (BUG-554).</summary>
+    public static string Stamp(DateTime time) => time.ToString("dd MMM yyyy, HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>A difference in plain words: seconds, minutes, hours, or days and hours for a machine that is far away.</summary>
+    public static string Size(int seconds)
+    {
+        static string Unit(long count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}s";
+
+        return seconds < 60 ? Unit(seconds, "second")
+            : seconds < 3600 ? (seconds % 60 == 0 ? Unit(seconds / 60, "minute") : $"{Unit(seconds / 60, "minute")} {Unit(seconds % 60, "second")}")
+            : seconds < 86400 ? (seconds % 3600 / 60 == 0 ? Unit(seconds / 3600, "hour") : $"{Unit(seconds / 3600, "hour")} {Unit(seconds % 3600 / 60, "minute")}")
+            : seconds % 86400 / 3600 == 0 ? Unit(seconds / 86400, "day") : $"{Unit(seconds / 86400, "day")} {Unit(seconds % 86400 / 3600, "hour")}";
     }
 }
 
@@ -328,7 +340,7 @@ public sealed class FixMachineClockAction(IUnitOfWorkFactory data, IMachineLink 
 
             return good
                 ? Result.Success(new ClockFixed(machineTime, pcTime, off, Done))
-                : AttendanceRules.Rule<ClockFixed>($"The clock was set, but the machine is still {Math.Abs(off)} seconds {(off > 0 ? "ahead of" : "behind")} this PC. Try again.");
+                : AttendanceRules.Rule<ClockFixed>($"The clock was set, but the machine is still {MachineTest.Size(Math.Abs(off))} {(off > 0 ? "ahead of" : "behind")} this PC. Try again.");
         }
         finally
         {

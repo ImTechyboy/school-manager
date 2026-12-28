@@ -87,6 +87,15 @@ internal sealed class FakeT52Machine : IAsyncDisposable
     /// <summary>The time the machine takes when the clock is set, if not the one that came (a machine that sets it wrong).</summary>
     public TimeSpan? SetsOff { get; set; }
 
+    /// <summary>Wait this long before the acknowledgement of part 1. Used to see whether part 2 is sent without waiting for it.</summary>
+    public TimeSpan PartOneAckDelay { get; set; }
+
+    /// <summary>True if bytes were already waiting when the acknowledgement of part 1 was sent: part 2 came before it.</summary>
+    public bool PartTwoCameEarly { get; private set; }
+
+    /// <summary>The machine does not answer a read of the clock (but still answers the other requests).</summary>
+    public bool SilentClockRead { get; set; }
+
     public int Fallbacks => Requests.Count(r => r[12] == 1 && r[6] == 0x07);
 
     public static (uint, uint, uint)[] Made(int count, uint enroll = 1) =>
@@ -175,6 +184,8 @@ internal sealed class FakeT52Machine : IAsyncDisposable
     {
         switch (command)
         {
+            case 0x0E when SilentClockRead:
+                break;
             case 0x0E:
                 await SendAsync(stream, [Ack(), T52ClockRequests.TimeReply(Clock), Status(0)]);
                 break;
@@ -195,6 +206,8 @@ internal sealed class FakeT52Machine : IAsyncDisposable
                 await SendAsync(stream, [Ack(), Status(0)]);
                 break;
             default:
+                await Task.Delay(PartOneAckDelay, _stop.Token);
+                PartTwoCameEarly = stream.DataAvailable;
                 await SendAsync(stream, [Ack()]);
 
                 if (CloseAfterPartOne)

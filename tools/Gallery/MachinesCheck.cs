@@ -26,6 +26,7 @@ internal static class MachinesCheck
         problems.AddRange(UnconfirmedShift(themes));
         problems.AddRange(LeaveAnswers(themes));
         problems.AddRange(TypedWork(themes));
+        problems.AddRange(ClockButtons(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -226,10 +227,91 @@ internal static class MachinesCheck
         window.Close();
     }
 
-    private static (ShellWindow Window, MachinesSection Section) Open(ThemeService themes, Hub hub, bool dark)
+    // BUG-552: Test connection and Fix clock (and Switch link on, which has the same test) work when nothing is typed, and wait when a name is typed and not saved.
+    private static IEnumerable<string> ClockButtons(ThemeService themes)
+    {
+        var link = new FakeLink();
+        var (window, section) = Open(themes, new Hub(lan: true), dark: false, new MachineLinkServices(link, new MachineReadGate()));
+        var tab = (MachinesTab)section.Shown!;
+        Until(() => tab.ListTable.Items.Count > 0);
+        tab.ListTable.SelectedIndex = 0;
+        Settle(window);
+        var asked = new List<string>();
+        tab.AskToFix = words =>
+        {
+            asked.Add(words);
+            return true;
+        };
+        Button Named(string content) => GalleryCheck.Elements(tab).OfType<Button>().First(button => Equals(button.Content, content) && button.IsVisible);
+
+        ShellCheck.Click(Named("Test connection"));
+        Until(() => tab.ProblemBar.Text.Length > 0 || link.Tests > 0 && Messages(tab).Any(text => text.Contains("The machine shows", StringComparison.Ordinal)));
+        Settle(window);
+
+        if (link.Tests != 1 || Messages(tab).Any(text => text.Contains("Save the machine first", StringComparison.Ordinal)))
+        {
+            yield return $"Test connection does not reach the machine with nothing typed ({link.Tests}): {string.Join(" | ", Messages(tab))}";
+        }
+
+        if (!Messages(tab).Any(text => text.Contains("one day behind", StringComparison.Ordinal) || text.Contains("1 day behind", StringComparison.Ordinal)))
+        {
+            yield return $"Test connection does not say that the machine is a day behind, with the date: {string.Join(" | ", Messages(tab))}";
+        }
+
+        ShellCheck.Click(Named("Fix clock"));
+        Until(() => link.Fixes > 0);
+        Settle(window);
+
+        if (asked.Count != 1 || !asked[0].Contains(DateTime.Now.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            || !asked[0].Contains(DateTime.Now.AddDays(-1).ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal))
+        {
+            yield return $"Fix clock does not ask with both dates: {string.Join(" | ", asked)}";
+        }
+
+        // A name that is typed and not saved still holds the buttons back.
+        GalleryCheck.Elements(tab).OfType<TextBox>().First().Text = "Back gate";
+        Settle(window);
+        ShellCheck.Click(Named("Fix clock"));
+        Until(() => tab.ProblemBar.Text.Contains("Save the machine first", StringComparison.Ordinal));
+
+        if (link.Fixes != 1)
+        {
+            yield return "Fix clock reached the machine while a name was typed and not saved";
+        }
+
+        window.Close();
+    }
+
+    private static List<string> Messages(FrameworkElement root) =>
+        GalleryCheck.Elements(root).OfType<MessageBar>().Select(bar => bar.Text).Where(text => text.Length > 0).ToList();
+
+    private sealed class FakeLink : IMachineLink
+    {
+        public int Tests { get; private set; }
+
+        public int Fixes { get; private set; }
+
+        public Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken) => Task.FromResult(new LinkRead(true, [], string.Empty));
+
+        // The machine is one day behind this PC.
+        public Task<LinkTest> TestAsync(MachineRow machine, CancellationToken cancellationToken)
+        {
+            Tests++;
+            return Task.FromResult(new LinkTest(true, "The machine answered.", DateTime.Now.AddDays(-1)));
+        }
+
+        public Task<LinkClockFix> FixClockAsync(MachineRow machine, Func<DateTime> pcNow, CancellationToken cancellationToken)
+        {
+            Fixes++;
+            var now = pcNow();
+            return Task.FromResult(new LinkClockFix(true, now, now, true, string.Empty));
+        }
+    }
+
+    private static (ShellWindow Window, MachinesSection Section) Open(ThemeService themes, Hub hub, bool dark, MachineLinkServices? services = null)
     {
         var user = new CurrentUser(2, "Test user", Role.Principal);
-        var section = new MachinesSection(hub, hub, user);
+        var section = new MachinesSection(hub, hub, user, services);
         var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, dark, at => at == PageId.Settings ? new Holder(section) : null);
         window.AskToLeave = () => true;
         window.Go(PageId.Settings);
@@ -278,7 +360,9 @@ internal static class MachinesCheck
     private sealed class Hub : IUnitOfWorkFactory, IUnitOfWork, IClock
     {
         private readonly StaffCheck.Office _staff = new();
-        private readonly Setup _setup = new();
+        private readonly Setup _setup;
+
+        public Hub(bool lan = false) => _setup = new Setup(lan);
 
         public INumberSeries Numbers => throw new NotSupportedException();
 
@@ -320,7 +404,7 @@ internal static class MachinesCheck
         public Result Set<T>(Setting<T> setting, T value, CurrentUser user) => throw new NotSupportedException();
     }
 
-    private sealed class Setup : IAttendanceSetup
+    private sealed class Setup(bool lan = false) : IAttendanceSetup
     {
         private readonly List<LeaveRow> _leaves = [];
 
@@ -342,7 +426,7 @@ internal static class MachinesCheck
         public ShiftRow? ShiftOn(long staffId, DateOnly day) => null;
 
         public IReadOnlyList<MachineRow> Machines() =>
-            [new(1, new MachineDetails("Gate machine", "192.168.1.50", 5005), "FILE_ONLY", true, null, 1)];
+            [new(1, new MachineDetails("Gate machine", "192.168.1.50", 5005), lan ? GetFromMachineAction.LanCodeText : "FILE_ONLY", true, null, 1)];
 
         public long AddMachine(MachineDetails details, long by, DateTimeOffset at) => throw new NotSupportedException();
 

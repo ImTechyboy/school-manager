@@ -136,7 +136,10 @@ public abstract class SetupTab : UserControl, IUnsavedWork
     /// <summary>Asks "Leave without saving?" and gives true for Leave. Set by the section.</summary>
     public Func<bool>? AskToLeave { get; set; }
 
-    public bool HasUnsavedWork => Busy || (_baseline is not null && Snapshot() != _baseline);
+    public bool HasUnsavedWork => Busy || Typed;
+
+    /// <summary>The boxes hold what is not saved. Unlike <see cref="HasUnsavedWork"/> it is not true while a button runs (BUG-552).</summary>
+    protected bool Typed => _baseline is not null && Snapshot() != _baseline;
 
     /// <summary>The message line and the table, for a check.</summary>
     public MessageBar ProblemBar => Problem;
@@ -443,7 +446,8 @@ public sealed class MachinesTab : SetupTab
         _minutes.Text = (link?.CheckMinutes ?? 5).ToString(System.Globalization.CultureInfo.InvariantCulture);
         _linkStatus.Text = LinkWords(machine, link);
         _linkStatus.Visibility = machine is null ? Visibility.Collapsed : Visibility.Visible;
-        _test!.Visibility = machine is not null && _services is not null && MayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _test!.Visibility = machine is { AdapterCode: GetFromMachineAction.LanCodeText } && _services is not null && MayEdit ? Visibility.Visible : Visibility.Collapsed;
+        _fix!.Visibility = machine is { AdapterCode: GetFromMachineAction.LanCodeText } && _services is not null && MayEdit ? Visibility.Visible : Visibility.Collapsed;
         _switchLink!.Visibility = machine is not null && User.Role == Role.Principal ? Visibility.Visible : Visibility.Collapsed;
         _switchLink.Content = link is { LinkOn: true } ? "Switch link off" : "Switch link on";
         _userId.Text = string.Empty;
@@ -503,7 +507,7 @@ public sealed class MachinesTab : SetupTab
             return;
         }
 
-        if (HasUnsavedWork)
+        if (Typed)
         {
             Problem.Text = "Save the machine first, then test the connection.";
             return;
@@ -541,7 +545,7 @@ public sealed class MachinesTab : SetupTab
             return;
         }
 
-        if (HasUnsavedWork)
+        if (Typed)
         {
             Problem.Text = "Save the machine first, then fix the clock.";
             return;
@@ -567,7 +571,7 @@ public sealed class MachinesTab : SetupTab
 
         if (fix.IsSuccess)
         {
-            Done.Text = $"{fix.Value.Message} The machine shows {fix.Value.MachineTime:HH:mm:ss}.";
+            Done.Text = $"{fix.Value.Message} The machine shows {MachineTest.Stamp(fix.Value.MachineTime)}.";
         }
         else
         {
@@ -583,7 +587,7 @@ public sealed class MachinesTab : SetupTab
             return;
         }
 
-        if (HasUnsavedWork)
+        if (Typed)
         {
             Problem.Text = "Save the machine first.";
             return;
