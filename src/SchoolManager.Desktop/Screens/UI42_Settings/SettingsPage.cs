@@ -36,6 +36,9 @@ public sealed record SettingsParts(
     /// <summary>Class teachers and subject teachers under Classes. Null leaves them out.</summary>
     public IClassTeacherStore? Teachers { get; init; }
     public IExamStore? Exams { get; init; }
+
+    /// <summary>Houses (TASK-087). Null leaves the section out.</summary>
+    public IHouseStore? Houses { get; init; }
 }
 
 /// <summary>
@@ -73,6 +76,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
             parts.Teachers is { } teachers ? new TeachersPanel(teachers, user) : null));
         Section("Subjects", all, () => new SubjectsSection(new SubjectsViewModel(parts.Classes, parts.Subjects, user)));
         Section("Calendar and holidays", marked, () => new CalendarSection(parts.Work, parts.Holidays, user));
+        Section("Houses", marked && parts.Houses is not null, () => new HousesSection(parts.Houses!, user));
         Section("Fees", fees, () => new FeeSetupView(parts.Fees, parts.Work, parts.Percents, user));
         Section(
             "Grades",

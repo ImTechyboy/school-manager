@@ -141,6 +141,11 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             return Refuse<AdmitOutcome>(SameSrn);
         }
 
+        if (!HouseAllowed(unit, student.HouseId, null))
+        {
+            return Refuse<AdmitOutcome>(StudentMessages.NoHouse);
+        }
+
         if (!continueAnyway)
         {
             var found = Duplicates(unit, new DuplicateSearch(
@@ -228,7 +233,15 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
         UnitOfWork unit, CurrentUser user, Admission admission, string admissionNo,
         (long Id, DateOnly Start, DateOnly End) year, long section, IReadOnlyList<long> subjects, string now)
     {
-        var student = admission.Student;
+        var card = IdCardAddress.Resolve(
+            admission.Student.Address, admission.Student.IdCardAddress, admission.Student.IdCardAddressByHand,
+            admission.Student.IdCardAddressCheck);
+        var student = admission.Student with
+        {
+            IdCardAddress = card.Text,
+            IdCardAddressByHand = card.ByHand,
+            IdCardAddressCheck = card.Check,
+        };
         long? photoId = admission.Photo is { } photo ? Attach(unit, user, "PHOTO", "photo.jpg", photo, now) : null;
         var phones = admission.Parents.Select(parent => parent.Phone);
         var id = Insert(
@@ -236,9 +249,10 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             """
             INSERT INTO student (admission_no, full_name, name_hindi, search_text, date_of_birth, gender,
                 category, blood_group, srn_apaar_id, address, previous_school, photo_id, admission_date,
-                created_at, created_by)
+                house_id, id_card_address, id_card_address_by_hand, id_card_address_check, created_at, created_by)
             VALUES (@admissionNo, @FullName, @NameHindi, @search, @birth, @gender, @Category, @BloodGroup,
-                @SrnApaarId, @Address, @PreviousSchool, @photoId, @admitted, @now, @user)
+                @SrnApaarId, @Address, @PreviousSchool, @photoId, @admitted,
+                @HouseId, @cardText, @cardByHand, @cardCheck, @now, @user)
             RETURNING id;
             """,
             new
@@ -256,10 +270,15 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                 student.PreviousSchool,
                 photoId,
                 admitted = Date(student.AdmissionDate!.Value),
+                student.HouseId,
+                cardText = card.Text,
+                cardByHand = card.ByHand ? 1 : 0,
+                cardCheck = card.Check ? 1 : 0,
                 now,
                 user = user.Id,
             });
         var values = Values(student);
+        values["house"] = HouseName(unit, student.HouseId);
         values["admissionNo"] = admissionNo;
         values["photoId"] = photoId;
         unit.History.Add(user, new HistoryEntry("ADD", "student", id, NewValues: values));
@@ -318,6 +337,26 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                 return Refuse<bool>(SameSrn);
             }
 
+            // The house a student already has stays, even if it is not in use any more.
+            if (!HouseAllowed(unit, change.Student.HouseId, saved.Student.HouseId))
+            {
+                return Refuse<bool>(StudentMessages.NoHouse);
+            }
+
+            var card = IdCardAddress.Resolve(
+                change.Student.Address, change.Student.IdCardAddress, change.Student.IdCardAddressByHand,
+                change.Student.IdCardAddressCheck,
+                new CardAddress(saved.Student.IdCardAddress ?? "", saved.Student.IdCardAddressByHand, saved.Student.IdCardAddressCheck),
+                saved.Student.Address);
+            change = change with
+            {
+                Student = change.Student with
+                {
+                    IdCardAddress = card.Text,
+                    IdCardAddressByHand = card.ByHand,
+                    IdCardAddressCheck = card.Check,
+                },
+            };
             var changed = false;
             long? photoId = saved.PhotoId;
 
@@ -331,6 +370,8 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             var after = Values(change.Student);
             before["photoId"] = saved.PhotoId;
             after["photoId"] = photoId;
+            before["house"] = HouseName(unit, saved.Student.HouseId);
+            after["house"] = HouseName(unit, change.Student.HouseId);
 
             var names = before.Keys.Where(name => !Equals(before[name], after[name])).ToList();
 
@@ -463,8 +504,9 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                 UPDATE student SET full_name = @FullName, name_hindi = @NameHindi, search_text = @search,
                     date_of_birth = @birth, gender = @gender, category = @Category, blood_group = @BloodGroup,
                     srn_apaar_id = @SrnApaarId, address = @Address, previous_school = @PreviousSchool,
-                    photo_id = @photoId, admission_date = @admitted, updated_at = @now, updated_by = @user,
-                    row_version = row_version + 1
+                    photo_id = @photoId, admission_date = @admitted, house_id = @HouseId, id_card_address = @cardText,
+                    id_card_address_by_hand = @cardByHand, id_card_address_check = @cardCheck,
+                    updated_at = @now, updated_by = @user, row_version = row_version + 1
                 WHERE id = @StudentId AND row_version = @RowVersion;
                 """,
                 new
@@ -483,6 +525,10 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
                     student.PreviousSchool,
                     photoId,
                     admitted = Date(student.AdmissionDate!.Value),
+                    student.HouseId,
+                    cardText = card.Text,
+                    cardByHand = card.ByHand ? 1 : 0,
+                    cardCheck = card.Check ? 1 : 0,
                     now,
                     user = user.Id,
                     change.StudentId,
@@ -856,7 +902,8 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             SELECT admission_no AS AdmissionNo, row_version AS RowVersion, photo_id AS PhotoId,
                 full_name AS FullName, name_hindi AS NameHindi, date_of_birth AS Birth, gender AS Gender,
                 admission_date AS Admitted, category AS Category, blood_group AS BloodGroup,
-                srn_apaar_id AS Srn, address AS Address, previous_school AS PreviousSchool
+                srn_apaar_id AS Srn, address AS Address, previous_school AS PreviousSchool, house_id AS HouseId,
+                id_card_address AS CardAddress, id_card_address_by_hand AS CardByHand, id_card_address_check AS CardCheck
             FROM student WHERE id = @id;
             """,
             new { id }).ToList();
@@ -881,7 +928,8 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
             .ToList();
         var student = new StudentDetails(
             row.FullName, row.NameHindi, Day(row.Birth), Enum.Parse<Gender>(row.Gender, ignoreCase: true),
-            Day(row.Admitted), row.Category, row.BloodGroup, row.Srn, row.Address, row.PreviousSchool);
+            Day(row.Admitted), row.Category, row.BloodGroup, row.Srn, row.Address, row.PreviousSchool, row.HouseId,
+            row.CardAddress, row.CardByHand == 1, row.CardCheck == 1);
 
         return new Saved(row.AdmissionNo, row.RowVersion, row.PhotoId, student, parents);
     }
@@ -899,7 +947,17 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
         ["srnApaarId"] = student.SrnApaarId,
         ["address"] = student.Address,
         ["previousSchool"] = student.PreviousSchool,
+        ["idCardAddress"] = student.IdCardAddress ?? "",
+        ["idCardAddressCheck"] = student.IdCardAddressCheck,
+        ["idCardAddressByHand"] = student.IdCardAddressByHand,
     };
+
+    // A house that is in the school and in use, or the one the student already has.
+    private static bool HouseAllowed(UnitOfWork unit, long? houseId, long? current) =>
+        houseId is not { } id || id == current || Query<long>(unit, "SELECT count(*) FROM house WHERE id = @id AND is_active = 1;", new { id }).Single() > 0;
+
+    private static string? HouseName(UnitOfWork unit, long? houseId) =>
+        houseId is { } id ? Query<string>(unit, "SELECT name FROM house WHERE id = @id;", new { id }).FirstOrDefault() : null;
 
     private static Dictionary<string, object?> Values(ParentDetails parent) => new()
     {
@@ -992,6 +1050,10 @@ public sealed partial class StudentRepository(DbConnectionFactory connections, I
         public string? Srn { get; set; }
         public string Address { get; set; } = "";
         public string? PreviousSchool { get; set; }
+        public long? HouseId { get; set; }
+        public string CardAddress { get; set; } = "";
+        public long CardByHand { get; set; }
+        public long CardCheck { get; set; }
     }
 
     private sealed class ParentRow

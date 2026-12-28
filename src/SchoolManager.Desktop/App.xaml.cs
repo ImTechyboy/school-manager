@@ -922,6 +922,7 @@ public partial class App : System.Windows.Application
             CertificateFit = new CertificateFit(),
             IdCards = students,
             IdCardPaper = new IdCardPrinter(new PrinterService(), InPractice),
+            Houses = new HouseStore(database, clock),
         };
 
     private static bool MayMarkStudents(CurrentUser user) => RolePermissions.For(user.Role, MarkAttendanceAction.Permission) != Grant.No;
@@ -1102,6 +1103,7 @@ public partial class App : System.Windows.Application
         {
             Teachers = new TeacherStore(database, clock),
             Exams = new ExamStore(database, clock),
+            Houses = new HouseStore(database, clock),
         };
     }
 

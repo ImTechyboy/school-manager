@@ -1,5 +1,6 @@
 using Dapper;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Application.Students;
 using SchoolManager.Data.Repositories;
@@ -160,6 +161,10 @@ public sealed class StudentRepositoryTests : IDisposable
     [InlineData("subject", "Choose optional subjects of this class.")]
     [InlineData("big", "This file is larger than 2 MB.")]
     [InlineData("type", "Only JPG, PNG or PDF files can be added.")]
+    [InlineData("cardlong", "The address for the ID card can have 28 characters at most.")]
+    [InlineData("cardempty", "Enter the address for the ID card.")]
+    [InlineData("cardletters", "Use English or Hindi letters. Other letters cannot be printed.")]
+    [InlineData("house", "Choose a house of the school.")]
     public async Task What_is_missing_or_wrong_is_refused_and_nothing_is_saved(string wrong, string message)
     {
         var good = New("Kiran");
@@ -171,6 +176,10 @@ public sealed class StudentRepositoryTests : IDisposable
             "parent" => good with { Parents = [] },
             "class" => good with { ClassSectionId = 999_999 },
             "subject" => good with { OptionalSubjectIds = [_required] },
+            "cardlong" => good with { Student = good.Student with { Address = "12 Main Road", IdCardAddress = new string('A', 29), IdCardAddressByHand = true } },
+            "cardempty" => good with { Student = good.Student with { Address = "12 Main Road", IdCardAddress = " ", IdCardAddressByHand = true } },
+            "cardletters" => good with { Student = good.Student with { IdCardAddress = "\u4E2D", IdCardAddressByHand = true } },
+            "house" => good with { Student = good.Student with { HouseId = 999 } },
             "big" => good with { Documents = [new DocumentFile("Paper", "a.pdf", [.. Pdf, .. new byte[2 * 1024 * 1024]])] },
             _ => good with { Documents = [new DocumentFile("Paper", "a.pdf", [1, 2, 3])] },
         };
@@ -229,7 +238,7 @@ public sealed class StudentRepositoryTests : IDisposable
 
         Assert.True(saved.IsSuccess, saved.Error?.Message);
         Assert.Equal(
-            """{"name":"Asha","address":""}|{"name":"Asha Rani","address":"12 Main Road"}""",
+            """{"name":"Asha","address":"","idCardAddress":""}|{"name":"Asha Rani","address":"12 Main Road","idCardAddress":"12 Main Road"}""",
             Text("SELECT old_json || '|' || new_json FROM audit_log WHERE action = 'EDIT' AND entity = 'student';"));
         Assert.Equal(
             """{"phone":"9000000001","mainContact":true}|{"phone":"9000000009","mainContact":false}""",
@@ -473,6 +482,61 @@ public sealed class StudentRepositoryTests : IDisposable
             new CurrentUser(1, "System", role), new AdmissionPlan(null, null, null, []));
 
         Assert.Equal(allowed, shown.IsSuccess);
+    }
+
+    // TASK-087 (DEC-125): the card address follows the full address until a user types it; houses are kept.
+    [Fact]
+    public async Task The_card_address_is_a_cut_copy_until_typed_by_hand_and_a_house_stays_on_its_students()
+    {
+        const string long_ = "House 214, Gandhi Nagar, Near Water Tank, Jaipur";
+        var houses = new HouseStore(_pc.Database, _clock);
+        var asked = await new AddHouseAction(houses).RunAsync(Principal, "Ashoka", HouseColour.Red);
+        Assert.True(asked.IsSuccess, asked.Error?.Message);
+        Assert.Equal(HouseRules.NameTaken, (await new AddHouseAction(houses).RunAsync(Principal, " ashoka ", HouseColour.Blue)).Error?.Message);
+        Assert.Equal(HouseRules.LongName, (await new AddHouseAction(houses).RunAsync(Principal, new string('A', 31), HouseColour.Blue)).Error?.Message);
+        Assert.False((await new AddHouseAction(houses).RunAsync(new CurrentUser(2, "Clerk", Role.AdmissionClerk), "Bose", HouseColour.Green)).IsSuccess);
+        var ashoka = houses.Read().Value.Single();
+
+        // A new student: the copy is cut at the end of a word within 28 characters, and the full address is never changed.
+        var first = await Admit(New("Asha") with { Student = New("Asha").Student with { Address = long_, HouseId = ashoka.Id } });
+        Assert.Equal("House 214, Gandhi Nagar,|0|0", Text($"SELECT id_card_address || '|' || id_card_address_by_hand || '|' || id_card_address_check FROM student WHERE id = {first.StudentId};"));
+        Assert.Equal(long_, Text($"SELECT address FROM student WHERE id = {first.StudentId};"));
+        Assert.Equal("Ashoka", Text($"SELECT json_extract(new_json, '$.house') FROM audit_log WHERE action = 'ADD' AND entity = 'student' AND entity_id = {first.StudentId};"));
+
+        // The full address changes: the copy follows it, while nobody has typed it.
+        var record = _store.Read(first.StudentId!.Value).Value;
+        Assert.Equal(1, houses.Read().Value.Single().Students);
+        Assert.True((await Editor().RunAsync(Principal, new StudentChange(record.Id, record.RowVersion, record.Student with { Address = "7 Park Street, Ajmer" }, record.Parents))).IsSuccess);
+        Assert.Equal("7 Park Street, Ajmer", Text($"SELECT id_card_address FROM student WHERE id = {record.Id};"));
+
+        // Typed by hand: it stays, and a new full address only asks for a check.
+        record = _store.Read(record.Id).Value;
+        Assert.True((await Editor().RunAsync(Principal, new StudentChange(record.Id, record.RowVersion, record.Student with { IdCardAddress = "Park St, Ajmer", IdCardAddressByHand = true }, record.Parents))).IsSuccess);
+        Assert.Equal("Park St, Ajmer|1|0", Text($"SELECT id_card_address || '|' || id_card_address_by_hand || '|' || id_card_address_check FROM student WHERE id = {record.Id};"));
+        record = _store.Read(record.Id).Value;
+        Assert.True((await Editor().RunAsync(Principal, new StudentChange(record.Id, record.RowVersion, record.Student with { Address = "9 Lake Road, Udaipur", IdCardAddressByHand = false }, record.Parents))).IsSuccess);
+        Assert.Equal("Park St, Ajmer|1|1", Text($"SELECT id_card_address || '|' || id_card_address_by_hand || '|' || id_card_address_check FROM student WHERE id = {record.Id};"));
+        Assert.True(_store.Read(record.Id).Value.Student.IdCardAddressCheck);
+
+        // A house in use can be made inactive: its students keep it, a new student cannot get it, and it is never deleted.
+        var off = await new SetHouseActiveAction(houses).RunAsync(Principal, ashoka.Id, ashoka.Version, false);
+        Assert.True(off.IsSuccess, off.Error?.Message);
+        record = _store.Read(record.Id).Value;
+        Assert.Equal(ashoka.Id, record.Student.HouseId);
+        Assert.True((await Editor().RunAsync(Principal, new StudentChange(record.Id, record.RowVersion, record.Student with { Category = "General" }, record.Parents))).IsSuccess);
+        Assert.Equal(new HouseChoice(ashoka.Id, "Ashoka", HouseColour.Red, false), houses.Choices(ashoka.Id).Value.Single());
+        Assert.Empty(houses.Choices(null).Value);
+        Assert.Equal(StudentMessages.NoHouse, (await Action().RunAsync(Principal, New("Rita") with { Student = New("Rita").Student with { HouseId = ashoka.Id } })).Error?.Message);
+
+        // Hindi counts as characters, not bytes: 28 at most.
+        var hindi = await Admit(New("Sita") with { Student = New("Sita").Student with { Address = "मकान नंबर 12 गांधी नगर जयपुर राजस्थान भारत" } });
+        Assert.InRange(IdCardAddress.Length(Text($"SELECT id_card_address FROM student WHERE id = {hindi.StudentId};")), 1, IdCardAddress.Longest);
+
+        // An address with no space in its first 28 characters is cut at 28, and no address is saved empty with the check flag.
+        var solid = await Admit(New("Mira") with { Student = New("Mira").Student with { Address = new string('B', 40) } });
+        Assert.Equal(new string('B', 28), Text($"SELECT id_card_address FROM student WHERE id = {solid.StudentId};"));
+        var none = await Admit(New("Zoya"));
+        Assert.Equal("|0|1", Text($"SELECT id_card_address || '|' || id_card_address_by_hand || '|' || id_card_address_check FROM student WHERE id = {none.StudentId};"));
     }
 
     private static Admission NewFor(long section, string name, string phone, string? srn) => new(
