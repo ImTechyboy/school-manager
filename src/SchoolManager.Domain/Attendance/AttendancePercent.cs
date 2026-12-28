@@ -40,6 +40,34 @@ public static class AttendancePercent
     }
 
     /// <summary>
+    /// The same percentage in tenths of a percent, cut and not rounded: 74.51% is 745 and 74.99% is 749, so a list of those
+    /// below 75% never shows "75.0%". Null if no day is counted.
+    /// </summary>
+    public static int? Tenths(IEnumerable<DayMark> marks, SchoolCalendar calendar, DateOnly? from = null, DateOnly? to = null)
+    {
+        ArgumentNullException.ThrowIfNull(marks);
+        ArgumentNullException.ThrowIfNull(calendar);
+        var counted = marks
+            .Where(mark => calendar.IsSchoolDay(mark.Day, forStudents: true)
+                && (from is not { } start || mark.Day >= start) && (to is not { } end || mark.Day <= end))
+            .ToList();
+
+        if (counted.Count == 0)
+        {
+            return null;
+        }
+
+        var halves = counted.Sum(mark => mark.Status switch
+        {
+            AttendanceStatus.Present or AttendanceStatus.Late => 2,
+            AttendanceStatus.HalfDay => 1,
+            _ => 0,
+        });
+
+        return (int)(halves * 1000L / (2L * counted.Count));
+    }
+
+    /// <summary>
     /// Whether the percentage, before it is rounded, is under <paramref name="limit"/>. A student with 74.51% is under 75, although
     /// <see cref="Of"/> rounds that to 75. False if no day is counted.
     /// </summary>
