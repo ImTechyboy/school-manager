@@ -601,6 +601,69 @@ public sealed class PayrollTests : IDisposable
         Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL AND mode = 'BANK' AND reference = 'Chq 7';"));
     }
 
+    // BUG-623: a payment taken back and made again, then taken back again, leaves nothing in the daily book.
+    [Fact]
+    public async Task A_payment_taken_back_twice_leaves_no_entry_in_the_daily_book_and_a_counted_day_stops_it()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 28000);
+        Days(asha, Feb1, Feb28);
+        Assert.True((await Prepare()).IsSuccess);
+        Assert.True((await Finalise()).IsSuccess);
+        var slip = (await View()).Payslips.Single();
+        var pay = new MarkPayslipPaidAction(_store, _school.Clock);
+        var undo = new UndoPayslipPaymentAction(_store);
+
+        foreach (var round in new[] { "one", "two", "three" })
+        {
+            Assert.True((await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(Year, 3, 9), PaymentMode.Cash, null)).IsSuccess, round);
+            Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL;"));
+            Assert.True((await undo.RunAsync(Who("principal"), slip.Id, "Wrong " + round)).IsSuccess, round);
+            Assert.Equal(0, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL;"));
+        }
+
+        Assert.Equal(3, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NOT NULL;"));
+
+        // Paid again by cheque, the book has one salary only.
+        Assert.True((await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(Year, 3, 9), PaymentMode.Cheque, "Chq 9")).IsSuccess);
+        Assert.Equal(2_800_000, Count("SELECT sum(amount_paise) FROM expense WHERE cancelled_at IS NULL;"));
+        Assert.True((await undo.RunAsync(Who("principal"), slip.Id, "Cash after all")).IsSuccess);
+        Assert.Equal(0, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL;"));
+
+        // A cash payment cannot be taken back on a day whose cash is counted (RULE-30).
+        Assert.True((await pay.RunAsync(Who("accountant"), slip.Id, new DateOnly(Year, 3, 9), PaymentMode.Cash, null)).IsSuccess);
+        _school.Execute(
+            """
+            INSERT INTO cash_day (business_date, opening_paise, expected_paise, counted_paise, closed_at, closed_by)
+            VALUES ('2027-03-10', 0, 0, 0, '2027-03-10T10:00:00Z', 1);
+            """);
+        Assert.Equal(PayrollRules.UndoClosed, (await undo.RunAsync(Who("principal"), slip.Id, "Too late")).Error!.Message);
+        Assert.True((await View()).Payslips.Single().IsPaid);
+        Assert.Equal(1, Count("SELECT count(*) FROM expense WHERE cancelled_at IS NULL;"));
+    }
+
+    // BUG-625: working the run out again keeps the advance giving way to a line that takes money off.
+    [Fact]
+    public async Task Working_the_run_out_again_keeps_a_line_that_takes_money_off_when_an_advance_takes_the_whole_pay()
+    {
+        var asha = await Staff("Asha Rao");
+        Salary(asha, 5000);
+        Days(asha, Feb1, Feb28);
+        Advance(asha, "2027-01-15", 600_000, 600_000);
+        Assert.True((await Prepare()).IsSuccess);
+        var slip = (await View()).Payslips.Single();
+        Assert.True((await new AddPayslipCorrectionAction(_store).RunAsync(
+            Who("accountant"), slip.Id, "Over paid in January", PartKind.Deduction, new Money(50_000))).IsSuccess);
+
+        var again = await Prepare();
+        Assert.True(again.IsSuccess, again.Error?.Message);
+        var after = (await View()).Payslips.Single();
+        Assert.Equal(Money.Zero, after.Net);
+        Assert.Equal(new Money(450_000), after.Advance);
+        Assert.Contains(after.Lines, line => line.IsCorrection);
+        Assert.True((await Finalise()).IsSuccess);
+    }
+
     // BUG-601: the days before the first row of someone who came back are listed, and the days before they joined are not.
     [Fact]
     public async Task The_first_stay_of_someone_who_came_back_starts_on_the_day_they_joined()

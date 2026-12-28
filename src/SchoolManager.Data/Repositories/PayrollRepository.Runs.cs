@@ -135,6 +135,21 @@ public sealed partial class PayrollRepository
                 var earnings = slip.Result.Earnings.Paise + extra.Where(line => line.Kind == "EARNING").Sum(line => line.Paise);
                 var deductions = slip.Result.Deductions.Paise + extra.Where(line => line.Kind == "DEDUCTION").Sum(line => line.Paise);
 
+                // The money taken back for an advance gives way first to lines added by hand, as when they are added (RULE-39).
+                var amounts = slip.Result.Lines.Select(line => line.Amount.Paise).ToList();
+                var deficit = deductions - earnings;
+
+                for (var at = amounts.Count - 1; at >= 0 && deficit > 0; at--)
+                {
+                    if (slip.Result.Lines[at].AdvanceId is not null)
+                    {
+                        var cut = Math.Min(amounts[at], deficit);
+                        amounts[at] -= cut;
+                        deficit -= cut;
+                        deductions -= cut;
+                    }
+                }
+
                 if (earnings - deductions < 0)
                 {
                     return Refuse<bool>($"{PayrollRules.NegativeNet} ({slip.Person.Name})");
@@ -153,8 +168,16 @@ public sealed partial class PayrollRepository
                     },
                     unit.Transaction);
 
-                foreach (var line in slip.Result.Lines)
+                for (var at = 0; at < slip.Result.Lines.Count; at++)
                 {
+                    var line = slip.Result.Lines[at];
+
+                    // An advance taken down to nothing leaves no line.
+                    if (amounts[at] == 0 && line.AdvanceId is not null)
+                    {
+                        continue;
+                    }
+
                     unit.Connection.Execute(
                         """
                         INSERT INTO payslip_line (payslip_id, component_id, advance_id, name, kind, amount_paise)
@@ -163,7 +186,7 @@ public sealed partial class PayrollRepository
                         new
                         {
                             id, component = line.ComponentId, advance = line.AdvanceId, name = line.Name,
-                            kind = line.Kind == PartKind.Earning ? "EARNING" : "DEDUCTION", paise = line.Amount.Paise,
+                            kind = line.Kind == PartKind.Earning ? "EARNING" : "DEDUCTION", paise = amounts[at],
                         },
                         unit.Transaction);
                 }
@@ -364,11 +387,13 @@ public sealed partial class PayrollRepository
             }
 
             // The daily book entry of this payment is found by its note, which names the month and the payslip.
-            var expense = Query<(long Id, string? CancelledAt, string Mode, string Voucher)>(
-                unit, "SELECT id, cancelled_at, mode, voucher_no FROM expense WHERE note = @note;", new { note = $"Salary {slip.Month}, payslip {slip.Number}" }).ToList();
+            // Only the entries that are not cancelled yet: a payment taken back and made again has an older, cancelled entry with the same note.
+            var expense = Query<(long Id, string Mode, string Voucher)>(
+                unit, "SELECT id, mode, voucher_no FROM expense WHERE note = @note AND cancelled_at IS NULL;",
+                new { note = $"Salary {slip.Month}, payslip {slip.Number}" }).ToList();
 
             // Cancelling a cash expense moves cash today, so a counted day would no longer match its count (RULE-30).
-            if (expense is [{ CancelledAt: null, Mode: "CASH" }]
+            if (expense.Any(one => one.Mode == "CASH")
                 && Query<long>(
                     unit, "SELECT EXISTS (SELECT 1 FROM cash_day WHERE business_date >= @today AND reopened_at IS NULL);",
                     new { today = Text(clock.Today) }).Single() == 1)
@@ -378,7 +403,7 @@ public sealed partial class PayrollRepository
 
             unit.EnsureOpen();
 
-            if (expense is [{ CancelledAt: null } open])
+            foreach (var open in expense)
             {
                 unit.Connection.Execute(
                     "UPDATE expense SET cancelled_at = @now, cancelled_by = @by, cancel_reason = @reason WHERE id = @id AND cancelled_at IS NULL;",

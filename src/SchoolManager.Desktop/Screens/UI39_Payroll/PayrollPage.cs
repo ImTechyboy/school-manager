@@ -431,7 +431,13 @@ public sealed class PayrollPage : UserControl, IUnsavedWork
         var mode = PayrollRules.PayModes[Math.Max(0, _mode.SelectedIndex)];
         await RunAsync(
             () => new MarkPayslipPaidAction(_parts.Store, _parts.Clock).RunAsync(_user, row.Row.Id, on, mode, _reference.Text),
-            mode == PaymentMode.Cash ? $"{row.Row.Name} is marked as paid. The cash is in the daily book." : $"{row.Row.Name} is marked as paid.");
+            $"{row.Row.Name} is marked as paid. It is in the daily book.");
+
+        // The reference of one person is never kept for the next.
+        if (_problem.Text.Length == 0)
+        {
+            _reference.Text = string.Empty;
+        }
     }
 
     private async Task AddLineAsync()
