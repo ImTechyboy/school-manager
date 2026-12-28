@@ -1333,7 +1333,7 @@ Requested by the Product Owner on 27 and 28 December 2026. The design details an
 ### DEC-126: Report cards use the Marks permissions (TASK-065)
 
 Planner ruling, 28 December 2026, answering Coder B.
-- **No new permission row.** Viewing and printing a report card use the existing "Marks and remarks" row (V and O) in the section 8 table. Principal and Vice-Principal see every class. A teacher sees and prints cards only for sections where they have a `section_teacher` row. The Accountant and clerks have no access.
+- **No new permission row.** Viewing and printing a report card use the existing "Marks and remarks" row (V and O) in the section 8 table. Principal and Vice-Principal see every class. A teacher sees and prints cards only for sections where they have a `section_teacher` row or are the class teacher (a class teacher with no `section_teacher` row keeps access, because the report card is the class teacher's document, DEC-122). The Accountant and clerks have no access.
 - **Why:** a new row would add a permission area in code and in the hard-coded permission test, for the same people who may already read the marks. Nothing is printed that a person could not already see on screen.
 - **TEST-163 pictures:** the coder makes the pictures for Marks, Grades and Both (the Printing tests write PNGs when `SCHOOLMANAGER_SAVE_RECEIPTS` is set), puts them in `/mnt/project-files/`, and the Planner shows them to the Product Owner. After approval the Planner adds them under `docs/approved/task-065/` and the test compares with them.
 
