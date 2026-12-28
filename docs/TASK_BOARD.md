@@ -121,7 +121,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-060 | Realtime T-52 file preset | 2 | P1 | TASK-059 | Closed (DEC-124: not needed, the direct link replaces it) |
 | TASK-061 | Exams, shares and grades | 2 | P0 | TASK-053 | Done (PR 114) |
 | TASK-062 | Enter marks | 2 | P0 | TASK-061 | Done (PR 131) |
-| TASK-063 | Work out results | 2 | P0 | TASK-062 | In progress (Coder B, draft PR 132) |
+| TASK-063 | Work out results | 2 | P0 | TASK-062 | Done (PR 132) |
 | TASK-064 | Results and moving up | 2 | P0 | TASK-063 | In progress (Coder B, draft PR 135) |
 | TASK-065 | Report cards | 2 | P0 | TASK-064 | To do |
 | TASK-066 | Start a new school year | 2 | P0 | TASK-064 | To do |
@@ -145,7 +145,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 | TASK-074 | Staff advances | 3 | P1 | TASK-073 | To do |
 | TASK-075 | Work out a payslip | 3 | P0 | TASK-074 | To do |
 | TASK-076 | Payroll run and payslips | 3 | P0 | TASK-075 | To do |
-| TASK-077 | T-52 reader, pretend machine and machine interface | 3 | P0 | TASK-056 | To do |
+| TASK-077 | T-52 reader, pretend machine and machine interface | 3 | P0 | TASK-056 | Done (PR 142) |
 | TASK-078 | Direct link to the Realtime T-52: storage, job and screens | 3 | P1 | TASK-077, TASK-059 | To do |
 | TASK-079 | Final check and version 1 release | 3 | P0 | TASK-072, TASK-076, TASK-078, TASK-084 | To do |
 
@@ -2619,7 +2619,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Spec References:** DEC-06, DEC-124, REQ-49, REQ-50, RULE-33, UI-27, UI-29, TBL-47, TBL-48, TBL-49
 
 **Files to Create / Modify**
-- A migration `0004_t52_link.sql` (the number is the next free one) and SCHEMA.md notes: `raw_punches.machine_flags` (no status column: bad dates are decided when a day is worked out); `attendance_machine.machine_number`, `check_minutes`, `last_read_ok_at`, `last_error`, `last_record_count`; `adapter_code` accepts `REALTIME_T52_LAN`
+- A migration `NNNN_t52_link.sql` (NNNN is the next free number on main at the time of the merge; the first of the open migrations to merge keeps its number and the later ones rename theirs, DEC-125) and SCHEMA.md notes: `raw_punches.machine_flags` (no status column: bad dates are decided when a day is worked out); `attendance_machine.machine_number`, `check_minutes`, `last_read_ok_at`, `last_error`, `last_record_count`; `adapter_code` accepts `REALTIME_T52_LAN`
 - src/SchoolManager.Application/Attendance/ReadMachineAction.cs and the change to `WorkOutDaysAction` / `PunchDay` (bad dates are ignored)
 - src/SchoolManager.Desktop/ : the timer job, Screens/UI29_Machines (Machines tab), Screens/UI27_StaffAttendance (**Get from machine**, Review list)
 
@@ -2774,7 +2774,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 - **Spec References:** DEC-125, REQ-57, UI-35, `docs/approved/task-088/design-spec.md` (the pictures are in the same folder)
 
 **Files to Create / Modify**
-- a migration (the next free number; 0004 is kept for the T-52 link) and SCHEMA.md notes: table `house` (id, name, colour code, active) and on the student `house_id` (can be empty) and `id_card_address`
+- a migration (the next free number on main at the time of the merge) and SCHEMA.md notes: table `house` (id, name, colour code, active) and on the student `house_id` (can be empty) and `id_card_address`
 - src/SchoolManager.Application/ : house actions (add, rename, change colour, deactivate) and the student save actions
 - src/SchoolManager.Desktop/ : Settings > Houses (Principal and Admin), the House pick-list and the "Address for ID card" box with a counter on the student add and edit screens, the import (optional House and ID card address columns)
 
@@ -2812,7 +2812,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 
 **Detailed Implementation Instructions**
 1. Card size 54 x 85.6 mm upright, 9 per A4 page (3 x 3, with a 4 mm gap between cards, 170 x 264.8 mm), corner radius 3.2 mm, bleed 2 mm, safe margin 3 mm, lanyard keep-out in the top 13.3 mm. Fonts Inter (and Noto Sans Devanagari as now), nothing under 6 pt. Colours and sizes are in the design spec and its pictures.
-2. All three styles show the same details: school logo and name, photo, name, class, admission number, parent, phone, the **ID card address** (one line, 28 characters, at the bottom of the details) and the session year. Adding the address costs photo height (Style 1: 25 mm, Style 3: 26.5 mm, Style 2: round 21.6 mm). These are the photo sizes when everything is normal. A long name, class or parent name may shrink the photo further, down to 20.5 mm tall (Style 2: 19 mm across), by the design spec rules; nothing else may shrink it. The address line shrinks down to 6 pt and the house name is never cut (the session year is dropped from the strip first); a line that still does not fit puts the student in the "Check these before printing" list. The coder adds one preview picture that shows the address and the taller strip with the session year together, on the longest sample (the Planner has no picture of this case).
+2. All three styles show the same details: school logo and name, photo, name, class, admission number, parent, phone, the **ID card address** (one line, 28 characters, at the bottom of the details) and the session year. Adding the address costs photo height (Style 1: 25 mm, Style 3: 26.5 mm, Style 2: round 21.6 mm). These are the photo sizes when everything is normal. A long name, class or parent name may shrink the photo further, down to 20.5 mm tall (Style 2: 19 mm across), by the design spec rules; nothing else may shrink it. The address line shrinks down to 6 pt and the house name is never cut (the session year is dropped from the strip first); a line that still does not fit puts the student in the "Check these before printing" list. The design spec says the session year in the strip costs 2.5 mm of photo height, but the 25 mm of Style 1 is meant to include it; the coder checks this with one preview picture that shows the address and the taller strip with the session year together, on the longest sample, and tells the Planner if the photo must be smaller (BUG-445) (the Planner has no picture of this case).
 3. With `idcards.use_houses` ON, a student with a house takes the house colour and the house name is printed in words in the bottom strip (Style 2: footer band); a student without a house takes the school colour. Colour is never the only cue: the house name is always in words, and the card must stay readable in black and white.
 4. UI-35 shows a preview of the first selected card in the chosen style (moved from TASK-068, DEC-125), and a list "Check these before printing" with the students whose card address is flagged.
 5. Only the Principal and Admin change the settings. Print and preview are in the actions with the same permission as TASK-068.
