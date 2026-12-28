@@ -12,7 +12,7 @@ public sealed class CertificateLookStore(DbConnectionFactory connections, IClock
 
     public Result<CertificateLook> Read() => _work.Run(work => Result.Success(Look((UnitOfWork)work)));
 
-    public Result Save(CertificateLook look, CurrentUser user)
+    public Result Save(CertificateLook look, LetterheadPicture? picture, CurrentUser user)
     {
         ArgumentNullException.ThrowIfNull(look);
         ArgumentNullException.ThrowIfNull(user);
@@ -21,6 +21,29 @@ public sealed class CertificateLookStore(DbConnectionFactory connections, IClock
         {
             var unit = (UnitOfWork)work;
             var before = Look(unit);
+
+            // A new picture is a new attachment. The old one is kept, because earlier certificates refer to it.
+            if (picture is not null)
+            {
+                var mime = LetterheadRules.Read(picture.Content)!.Value.Mime;
+                var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(picture.Content));
+                var id = Dapper.SqlMapper.QuerySingle<long>(
+                    unit.Connection,
+                    "INSERT INTO attachment (kind, file_name, mime_type, sha256, content, created_at, created_by) "
+                    + "VALUES ('DOCUMENT', @FileName, @mime, @sha, @Content, @now, @user) RETURNING id;",
+                    new
+                    {
+                        picture.FileName,
+                        mime,
+                        sha,
+                        picture.Content,
+                        now = clock.UtcNow.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture),
+                        user = user.Id,
+                    },
+                    unit.Transaction);
+                unit.History.Add(user, new HistoryEntry("ADD", "attachment", id, NewValues: new { kind = "DOCUMENT", fileName = picture.FileName, sha256 = sha }));
+                look = look with { LetterheadId = id };
+            }
 
             if (look == before)
             {

@@ -140,7 +140,7 @@ public sealed class IssueCertificateForm : StudentForm
             _student.Id, _student.RowVersion, Kind, IsTransfer ? DayOf(_day) : null,
             IsBonafide && _reason.Text.Length == 0 ? null : _reason.Text, IsBonafide ? null : _conduct.Text,
             Owes ? _duesReason.Text : null);
-        var issued = await new IssueCertificateAction(_parts.Certificates!, _parts.Clock).RunAsync(_user, request);
+        var issued = await new IssueCertificateAction(_parts.Certificates!, _parts.Clock, _parts.CertificateFit).RunAsync(_user, request);
 
         if (!issued.IsSuccess)
         {
