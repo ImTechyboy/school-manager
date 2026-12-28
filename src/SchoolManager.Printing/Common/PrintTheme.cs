@@ -27,6 +27,9 @@ public static class PrintTheme
         /// <summary>The hairline that shows where to cut.</summary>
         public const string CutLine = "#B8BEC8";
 
+        /// <summary>The hairline cut marks in the margin of the sheets for an outside printer.</summary>
+        public const string Mark = "#000000";
+
         /// <summary>Text on a yellow or orange header.</summary>
         public const string DarkHeaderText = "#1C1E26";
 
