@@ -381,6 +381,10 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `fees.sibling_leaves` | KEEP_TO_YEAR_END | P | Or STOP_NEXT_MONTH |
 | `security.auto_lock_minutes` | 10 | P | 1 to 60 |
 | `security.teacher_logins` | OFF | P | ON or OFF |
+| `certificates.design` | STANDARD | P | STANDARD, CLASSIC, MODERN or LETTERHEAD (DEC-121) |
+| `certificates.letterhead_id` | (empty) | P | The attachment of the school's letterhead picture (JPEG or PNG, A4 portrait, 2 MB at most) |
+| `certificates.letterhead_top_mm` | 40 | P | Header space kept empty on a letterhead, 0 to 100 mm |
+| `certificates.letterhead_bottom_mm` | 25 | P | Footer space kept empty on a letterhead, 0 to 100 mm |
 | `staff.leave_by` | PRINCIPAL | P | Who may add and cancel staff leave: PRINCIPAL, PRINCIPAL_ADMIN, or ALL_OFFICE (Principal, Admin, Accountant and Receptionist) (DEC-112) |
 | `security.attendance_edit_days` | 7 | P | Days a teacher can go back |
 | `backup.daily_time` | 13:00 | A | When the daily backup is made |
@@ -394,12 +398,8 @@ Every setting is one row in `app_setting`. "P" means only the principal can chan
 | `print.receipt_hindi` | OFF | A | Show Hindi names on receipts |
 | `attendance.first_valid_date` | 2020-01-01 | P | Punches before this date are bad dates (TASK-078) |
 
-**Settings that tickets add (DEC-121, DEC-124).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
+**Settings that tickets add (DEC-124, DEC-125).** They are not in the table above until the ticket is built, because a test (TEST-210) checks that the table and the code list the same settings. TASK-081 adds the four rows and the code together, and the Planner puts them into the table on the coder's branch in the same pull request.
 
-- `certificates.design`: default STANDARD, changed by P. STANDARD, CLASSIC, MODERN or LETTERHEAD (DEC-121)
-- `certificates.letterhead_id`: default empty, changed by P. The attachment of the school's letterhead picture (JPEG or PNG, A4 portrait, 2 MB at most)
-- `certificates.letterhead_top_mm`: default 40, changed by P. Header space kept empty on a letterhead, 0 to 100 mm
-- `certificates.letterhead_bottom_mm`: default 25, changed by P. Footer space kept empty on a letterhead, 0 to 100 mm
 - `idcards.style`: default BAND, changed by P. BAND, ROUND or STRIPE (TASK-088, DEC-125)
 - `idcards.colour`: default 1, changed by P. One of the 10 school colours, 1 to 10 (TASK-088)
 - `idcards.use_houses`: default OFF, changed by P. ON or OFF (TASK-088)

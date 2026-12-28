@@ -4,6 +4,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.IdCards;
 using SchoolManager.Application.Students;
+using SchoolManager.Printing.Certificates;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -114,6 +115,13 @@ internal static partial class StudentsCheck
         Named<TextBox>(page, "CancelCertificateReason").Text = "Wrong name";
         ShellCheck.Click(Named<Button>(page, "SaveForm"));
         Until(() => !Side(page).IsOpen);
+
+        // The list is read again after the cancel: wait for its new line before looking at it.
+        if (cancels)
+        {
+            Until(() => Says(page, "Cancelled: Wrong name"));
+        }
+
         Settle(window);
 
         if (!cancels || !Says(page, "Cancelled: Wrong name")
@@ -128,7 +136,7 @@ internal static partial class StudentsCheck
     {
         (Role Role, string[] Tabs)[] expected =
         [
-            (Role.Principal, ["Issue", "Issued", "ID cards"]),
+            (Role.Principal, ["Issue", "Issued", "Look", "ID cards"]),
             (Role.Admin, ["Issue", "Issued", "ID cards"]),
             (Role.AdmissionClerk, ["Issue", "Issued", "ID cards"]),
         ];
@@ -287,12 +295,131 @@ internal static partial class StudentsCheck
                 Until(() => Says(page, "Cancelled: Wrong name"));
             }
 
+            if (role == Role.Principal)
+            {
+                foreach (var problem in LookFlow(page, window, paper))
+                {
+                    yield return problem;
+                }
+            }
+
             foreach (var problem in IdCardsFlow(page, window, paper, role))
             {
                 yield return problem;
             }
 
             window.Close();
+        }
+    }
+
+    // UI-34 Look tab (DEC-121): choose a design, see it, save it, and print a test page in it.
+    private static IEnumerable<string> LookFlow(CertificatesPage page, ShellWindow window, Certificates paper)
+    {
+        // The look cannot be read at first: Try again reads it, and the keyboard goes to the chosen design (BUG-486, BUG-488).
+        paper.LookFails = true;
+        Named<SegmentedChoice>(page, "CertificateTabs").SelectedItem = "Look";
+        Until(() => Says(page, "The data is busy") && GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "RetryLook" && one.IsVisible));
+        paper.LookFails = false;
+        ShellCheck.Click(Named<Button>(page, "RetryLook"));
+        Until(() => GalleryCheck.Elements(page).OfType<RadioButton>().Any(one => one.Name == "LookClassic"));
+        Until(() => ReferenceEquals(System.Windows.Input.Keyboard.FocusedElement, Named<RadioButton>(page, "LookStandard")));
+
+        // The choices and the focus are there from the start, so wait for the read itself: the button goes and the problem goes.
+        if (!Waits(() => !GalleryCheck.Elements(page).OfType<Button>().Any(one => one.Name == "RetryLook" && one.IsVisible)
+            && !GalleryCheck.Elements(page).OfType<MessageBar>().Any(bar => bar.Text.Contains("The data is busy", StringComparison.Ordinal))))
+        {
+            yield return "The old problem stays after Try again read the look";
+        }
+
+        Settle(window);
+
+        Until(() => GalleryCheck.Elements(page).OfType<Image>().Any(one => one.Source is not null && one.ActualWidth >= 400));
+        Settle(window);
+
+        if (!Named<RadioButton>(page, "LookStandard").IsChecked.GetValueOrDefault())
+        {
+            yield return "The saved look is not the one chosen";
+        }
+
+        Named<RadioButton>(page, "LookClassic").IsChecked = true;
+        Settle(window);
+
+        if (!UnsavedWork.In(page))
+        {
+            yield return "A chosen look that is not saved is not counted as unsaved work";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "PrintTestPage"));
+        Until(() => paper.Printed.Count > 0 && paper.Printed[^1].Saved.Number.EndsWith("SAMPLE", StringComparison.Ordinal));
+
+        if (paper.Printed[^1].Saved.Design != CertificateDesign.Classic || !Says(page, "made-up details"))
+        {
+            yield return "The test page does not print the chosen look with made-up details";
+        }
+
+        ShellCheck.Click(Named<Button>(page, "SaveLook"));
+        Until(() => Says(page, "The look was saved"));
+        Settle(window);
+
+        if (paper.SavedLook.Design != CertificateDesign.Classic || UnsavedWork.In(page))
+        {
+            yield return "Save does not keep the chosen look";
+        }
+
+        // A message about the last save goes when another choice is made (BUG-482), and the choice shows the theme's text (BUG-476).
+        Named<RadioButton>(page, "LookStandard").IsChecked = true;
+        Settle(window);
+
+        if (Says(page, "The look was saved"))
+        {
+            yield return "The message about the last save stays after another design is chosen";
+        }
+
+        if (Named<RadioButton>(page, "LookStandard").Style is null)
+        {
+            yield return "The choice of design has no style of the app, so it can be unreadable in the dark theme";
+        }
+
+        Named<RadioButton>(page, "LookClassic").IsChecked = true;
+        Settle(window);
+
+        // The school's own letterhead: choose a picture, see the two spaces shaded grey, save, and print a test page.
+        var look = GalleryCheck.Elements(page).OfType<LookView>().Single();
+        var sample = CertificateLookRules.Sample(
+            CertificateKind.Transfer, new(CertificateDesign.Standard), new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"), null, null, hindi: false);
+        var a4 = new CertificatePictures().Picture(sample, 40);
+        look.PickPicture = () => new LetterheadPicture("letterhead.png", a4);
+        ShellCheck.Click(Named<Button>(page, "ChoosePicture"));
+        Until(() => Named<RadioButton>(page, "LookLetterhead").IsChecked.GetValueOrDefault());
+        Until(() => GalleryCheck.Elements(page).OfType<System.Windows.Shapes.Rectangle>().Count() >= 2);
+        Settle(window);
+
+        if (!UnsavedWork.In(page))
+        {
+            yield return "A chosen letterhead picture that is not saved is not counted as unsaved work";
+        }
+
+        Named<TextBox>(page, "LetterheadTop").Text = "101";
+        ShellCheck.Click(Named<Button>(page, "SaveLook"));
+        Until(() => Says(page, "whole millimetres"));
+        Named<TextBox>(page, "LetterheadTop").Text = "30";
+        ShellCheck.Click(Named<Button>(page, "PrintTestPage"));
+        Until(() => paper.Printed[^1].Saved.Design == CertificateDesign.Letterhead);
+
+        if (paper.Printed[^1].Letterhead is null || paper.Printed[^1].Saved.Letterhead?.TopMm != 30)
+        {
+            yield return "The test page does not print on the chosen letterhead with its spaces";
+        }
+
+        // Wait for the page to finish saving (its message), not only for the store: leaving the tab while the page still thinks
+        // the look is unsaved would ask a question that nobody answers.
+        ShellCheck.Click(Named<Button>(page, "SaveLook"));
+        Until(() => Says(page, "The look was saved") && paper.SavedLook.Design == CertificateDesign.Letterhead);
+        Settle(window);
+
+        if (paper.SavedLook.TopMm != 30 || paper.SavedLook.LetterheadId is null || UnsavedWork.In(page))
+        {
+            yield return "Save does not keep the letterhead and its spaces";
         }
     }
 
@@ -367,13 +494,48 @@ internal static partial class StudentsCheck
         }
     }
 
+    private static bool Waits(Func<bool> done)
+    {
+        try
+        {
+            Until(done);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
+    }
+
     private static bool Says(System.Windows.FrameworkElement page, string part) => SettingsCheck.Words(page).Any(one => one.Contains(part, StringComparison.Ordinal));
 
-    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with { Certificates = certificates, CertificatePaper = certificates, Pc = certificates, IdCards = certificates, IdCardPaper = certificates };
+    private static StudentParts PartsWith(Certificates certificates) => Parts(new School()) with
+    {
+        Certificates = certificates, CertificatePaper = certificates, Pc = certificates, CertificateLook = certificates,
+        CertificatePictures = certificates, IdCards = certificates, IdCardPaper = certificates,
+    };
 
     /// <summary>The certificates in memory, the paper and this PC's printer.</summary>
-    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, IIdCardStore, IIdCardPaper
+    private sealed class Certificates : ICertificateStore, ICertificatePaper, IPcSettings, ICertificateLookStore, ICertificatePictures, IIdCardStore, IIdCardPaper
     {
+        public CertificateLook SavedLook { get; private set; } = new(CertificateDesign.Standard);
+
+        public bool LookFails { get; set; }
+
+        Result<CertificateLook> ICertificateLookStore.Read() =>
+            LookFails ? Result.Failure<CertificateLook>(new AppError(AppErrorKind.Rule, "The data is busy. Please try again.")) : Result.Success(SavedLook);
+
+        public Result Save(CertificateLook look, LetterheadPicture? picture, CurrentUser user)
+        {
+            SavedLook = picture is null ? look : look with { LetterheadId = 7 };
+            return Result.Success();
+        }
+
+        public Result<SchoolSnapshot?> School() =>
+            Result.Success<SchoolSnapshot?>(new SchoolSnapshot("Gallery School", null, "1 Road", null, "0141", null, null, null, "Principal"));
+
+        public byte[] Picture(CertificatePrint certificate, int dotsPerInch) => new CertificatePictures().Picture(certificate, dotsPerInch);
+
         public List<IdCardSheet> IdCardSheets { get; } = [];
 
         public Result<IReadOnlyList<IdCardStudent>> List(StudentFilter filter, CurrentUser user) =>

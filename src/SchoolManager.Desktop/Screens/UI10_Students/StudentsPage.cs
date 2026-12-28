@@ -42,6 +42,15 @@ public sealed record StudentParts(
 
     public IPcSettings? Pc { get; init; }
 
+    /// <summary>The Look tab of the Certificates page (UI-34, TASK-081), for the principal.</summary>
+    public ICertificateLookStore? CertificateLook { get; init; }
+
+    public ICertificatePictures? CertificatePictures { get; init; }
+
+    public ICertificateFit? CertificateFit { get; init; }
+
+    public bool HasLook => CertificateLook is not null && CertificatePictures is not null && CertificatePaper is not null && Pc is not null;
+
     /// <summary>ID cards (UI-35, TASK-068). The tab is not shown without both and a printer setting.</summary>
     public IIdCardStore? IdCards { get; init; }
 

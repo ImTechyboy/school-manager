@@ -932,6 +932,9 @@ public partial class App : System.Windows.Application
             Certificates = students,
             CertificatePaper = new CertificatePrinter(new PrinterService(), InPractice),
             Pc = new PcSettingsFile(PcFile),
+            CertificateLook = new CertificateLookStore(database, clock),
+            CertificatePictures = new CertificatePictures(),
+            CertificateFit = new CertificateFit(),
             IdCards = students,
             IdCardPaper = new IdCardPrinter(new PrinterService(), InPractice),
         };

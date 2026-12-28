@@ -81,6 +81,26 @@ public sealed class ImportTests : FeeTests
         var second = await Check(corrected);
         Assert.Equal((12, 0, 0), (second.Ready.Count, second.Possible.Count, second.Problems.Count));
         Assert.Equal(12, (await Import(second)).Value);
+
+        // A row for a section whose results are finalised is a problem row; the other class still comes in (BUG-451).
+        _pc.Execute($"INSERT INTO final_result (enrolment_id, outcome, suggestion, detail_json, finalised_at, created_at, created_by) VALUES ((SELECT e.id FROM enrolment e JOIN student s ON s.id = e.student_id WHERE s.full_name = 'Pupil P0'), 'PASS', 'PROMOTE', '{{}}', '2026-04-02T09:00:00Z', {By});");
+        var late = Rows(2);
+
+        for (var i = 0; i < late.Count; i++)
+        {
+            late[i][StudentColumn.AdmissionNo] = new($"{7001 + i}");
+            late[i][StudentColumn.FullName] = new($"Late L{i}");
+            late[i][StudentColumn.BirthDate] = new($"0{i + 1}/03/2013");
+            late[i][StudentColumn.FatherName] = new($"Late father {i}");
+            late[i][StudentColumn.FatherPhone] = new($"{9100000000 + i}");
+            late[i][StudentColumn.MotherName] = new($"Late mother {i}");
+        }
+
+        var later = await Check(late);
+        Assert.Equal((1, 0, 1), (later.Ready.Count, later.Possible.Count, later.Problems.Count));
+        var problem = Assert.Single(later.Problems);
+        Assert.Equal(2, problem.Row.Number);
+        Assert.Equal(ChangeSectionAction.NewSectionFinalised, Assert.Single(problem.Reasons));
     }
 
     // TEST-115: the files as they are on the disk at that moment are what a stopped app leaves.

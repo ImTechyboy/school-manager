@@ -18,6 +18,10 @@ public enum CertificateKind
     Character,
 }
 
+/// <summary>The school's letterhead as a certificate was issued on it: the picture is the attachment, kept for ever.</summary>
+/// <param name="AttachmentId">The picture in the attachment table. Zero for a test page.</param>
+public sealed record LetterheadInfo(long AttachmentId, string Sha256, int TopMm, int BottomMm);
+
 /// <summary>The student as the certificate says it. Kept as text for ever with the certificate.</summary>
 /// <param name="Class">The latest class the student was in. Null if the student was never put in one.</param>
 /// <param name="Parent">The main contact, of any relation.</param>
@@ -41,6 +45,8 @@ public sealed record CertificatePerson(
 /// <param name="LeftOn">Transfer Certificate only: the last day in this school.</param>
 /// <param name="Reason">Transfer Certificate: why the student leaves. Bonafide: what it is for.</param>
 /// <param name="Conduct">How the student behaved, in the school's words.</param>
+/// <param name="Letterhead">For the LETTERHEAD design: the picture and the two spaces as they were when the certificate was issued (RULE-14). Null for the ready designs.</param>
+/// <param name="Design">The look chosen when the certificate was issued. A duplicate prints in it, whatever the school chooses later (RULE-37, DEC-121).</param>
 /// <param name="Active">True if the student still studies here, so that a Character certificate says so.</param>
 /// <param name="DuesPaise">What the student owed on the day the Transfer Certificate was issued. Zero means paid (RULE-14).</param>
 public sealed record CertificateSnapshot(
@@ -54,7 +60,9 @@ public sealed record CertificateSnapshot(
     string? Conduct,
     bool Hindi = false,
     long DuesPaise = 0,
-    bool Active = false)
+    bool Active = false,
+    CertificateDesign Design = CertificateDesign.Standard,
+    LetterheadInfo? Letterhead = null)
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -82,7 +90,14 @@ public sealed record CertificateStudent(
 /// <param name="DuesReason">Only for a Transfer Certificate with unpaid fees: why the principal lets it go on.</param>
 public sealed record IssueCertificate(
     long StudentId, long RowVersion, CertificateKind Kind, DateOnly? LeftOn, string? Reason, string? Conduct,
-    string? DuesReason = null);
+    string? DuesReason = null,
+    Func<CertificateSnapshot, bool>? Fits = null);
+
+/// <summary>Tells whether a certificate's details fit on one page in the space a letterhead leaves (DEC-121).</summary>
+public interface ICertificateFit
+{
+    bool Fits(CertificateSnapshot saved);
+}
 
 public sealed record SavedCertificate(long Id, CertificateSnapshot Print);
 
@@ -181,7 +196,7 @@ public sealed class ReadCertificateStudentAction(ICertificateStore store) : IAct
         CertificateAccess.IfAllowedAsync(user, Permission, () => store.ReadStudent(studentId, user));
 }
 
-public sealed class IssueCertificateAction(ICertificateStore store, IClock clock) : IAction
+public sealed class IssueCertificateAction(ICertificateStore store, IClock clock, ICertificateFit? fit) : IAction
 {
     public static Permission Permission => CertificateRules.Issue;
 
@@ -193,6 +208,7 @@ public sealed class IssueCertificateAction(ICertificateStore store, IClock clock
         {
             var clean = request with
             {
+                Fits = fit is null ? null : fit.Fits,
                 Reason = Tidy(request.Reason),
                 Conduct = Tidy(request.Conduct),
                 DuesReason = Tidy(request.DuesReason),

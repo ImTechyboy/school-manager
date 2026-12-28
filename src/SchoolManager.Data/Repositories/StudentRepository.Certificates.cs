@@ -123,7 +123,30 @@ public sealed partial class StudentRepository : ICertificateStore
         var written = $"{Prefixes[(int)request.Kind]}/{number.Number.ToString($"D{number.MinDigits}", CultureInfo.InvariantCulture)}";
         var print = new CertificateSnapshot(
             written, request.Kind, clock.Today, school, Person(unit, request.StudentId), leftOn, request.Reason,
-            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi), dues, active);
+            request.Conduct, unit.Settings.Get(Settings.ReceiptHindi), dues, active, unit.Settings.Get(Settings.CertificateDesign));
+
+        // On a letterhead the picture and the two spaces are saved with the certificate (RULE-14). If the details do not
+        // fit in the space left, nothing is saved: the student stays and no number is used.
+        if (print.Design == CertificateDesign.Letterhead)
+        {
+            if (unit.Settings.Get(Settings.LetterheadId) is not { } pictureId
+                || Query<string>(unit, "SELECT sha256 FROM attachment WHERE id = @pictureId;", new { pictureId }).FirstOrDefault() is not { } sha)
+            {
+                return Refuse<SavedCertificate>(LetterheadRules.NoPicture);
+            }
+
+            print = print with
+            {
+                Letterhead = new LetterheadInfo(
+                    pictureId, sha, unit.Settings.Get(Settings.LetterheadTopMm), unit.Settings.Get(Settings.LetterheadBottomMm)),
+            };
+
+            if (request.Fits is { } fits && !fits(print))
+            {
+                return Refuse<SavedCertificate>(LetterheadRules.DoesNotFit);
+            }
+        }
+
         var allowed = dues > 0;
         var id = Query<long>(
             unit,

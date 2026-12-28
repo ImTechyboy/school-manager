@@ -139,7 +139,7 @@ public sealed class HistoryTests : FeeTests
         nameof(CheckImportAction), nameof(Application.Reports.DiscountReportAction), nameof(Application.Reports.FeeReportsAction),
         nameof(Application.Reports.MoneyReportsAction), nameof(CheckSharesAction),
         nameof(FindDuplicates), nameof(PreviewAdmissionAction), nameof(PreviewPaymentAction),
-        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintIdCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
+        nameof(PrintReceiptAction), nameof(PrintRefundAction), nameof(PrintCertificateAction), nameof(PrintCertificateTestAction), nameof(PrintIdCardsAction), nameof(Application.Reports.ReadAdmissionsHomeAction),
         nameof(Application.Reports.ReadMoneyHomeAction), nameof(ReminderSlipsAction), nameof(SavePhoneListAction),
         nameof(SaveStudentSheetAction), nameof(SearchQuery), nameof(Application.Reports.StudentReportsAction),
         // It puts away the half-made data of a setup that never finished, with its history.
@@ -582,11 +582,12 @@ public sealed class HistoryTests : FeeTests
             SavedCertificate certificate = null!;
             await watch.Step(nameof(IssueCertificateAction), Office, async () =>
             {
-                var issued = await new IssueCertificateAction(_students, _clock).RunAsync(
+                var issued = await new IssueCertificateAction(_students, _clock, null).RunAsync(
                     Office, new IssueCertificate(asha, version(), CertificateKind.Character, null, null, "Good"));
                 certificate = issued.IsSuccess ? issued.Value : certificate;
                 return issued;
             });
+            await watch.Step(nameof(SaveCertificateLookAction), Head, () => new SaveCertificateLookAction(new CertificateLookStore(_pc.Database, _clock)).RunAsync(Head, new(CertificateDesign.Classic)));
             await watch.Step(nameof(CancelCertificateAction), Head, () => new CancelCertificateAction(_students).RunAsync(Head, certificate.Id, "Wrong name"));
             await watch.Step(nameof(MarkLeftAction), Office, () => new MarkLeftAction(_students, _clock).RunAsync(Office, new Leaving(asha, version(), _clock.Today, "Moved")));
             On("2026-04-21");
