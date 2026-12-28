@@ -378,6 +378,10 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(FinaliseDayAction), Head, () => new FinaliseDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today.AddDays(-1)));
             await watch.Step(nameof(MarkStaffDayAction), Head, () => new MarkStaffDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, SchoolManager.Domain.Attendance.DayStatus.Late));
             await watch.Step(nameof(MarkEveryonePresentAction), Head, () => new MarkEveryonePresentAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
+            await watch.Step(nameof(SaveFirstPunchCutoffAction), Head, () => new SaveFirstPunchCutoffAction(_work, _clock).RunAsync(Head, 120));
+            var lateDay = _clock.Today.AddDays(-3);
+            _pc.Execute($"INSERT INTO daily_staff_attendance (staff_id, attendance_date, status, source, review_reason, created_at, created_by) VALUES ({Sunita().Id}, '{lateDay:yyyy-MM-dd}', 'ABSENT', 'MACHINE', 'Late punch needs approval: first punch 11:42', {By});");
+            await watch.Step(nameof(DecideLatePunchAction), Head, () => new DecideLatePunchAction(_work, _clock).RunAsync(Head, Sunita().Id, lateDay, LateChoice.Late, "Meeting"));
             await watch.Step(nameof(SaveMachineAction), Head, () => new SaveMachineAction(_work, _clock).RunAsync(Head, null, new MachineDetails("Back gate", null, null)));
             var back = Number("SELECT id FROM attendance_machine WHERE name = 'Back gate';");
             var file = PunchFileReader.Read("back.csv", System.Text.Encoding.UTF8.GetBytes($"User ID,Date,Time\n9,{_clock.Today.AddDays(-1):yyyy-MM-dd},08:00\n"), null).Value;

@@ -28,14 +28,17 @@ public sealed class PrincipalHomeView : HomeView
     private readonly Func<Task<BackupStatus?>> _backup;
     private readonly Func<Task<Result<AttendanceToday>>>? _attendance;
     private readonly Func<Task<Result<IReadOnlyList<string>>>>? _linkAlerts;
+    private readonly Func<Task<Result<IReadOnlyList<LatePunchLine>>>>? _latePunches;
 
     /// <param name="finishSetup">The card of the skipped steps, or null.</param>
     public PrincipalHomeView(
         string name, IClock clock, Func<Task<Result<MoneyHome>>> read, Func<Task<BackupStatus?>> backup,
         FrameworkElement? finishSetup = null, Func<Task<Result<AttendanceToday>>>? attendance = null,
+        Func<Task<Result<IReadOnlyList<LatePunchLine>>>>? latePunches = null,
         Func<Task<Result<IReadOnlyList<string>>>>? linkAlerts = null)
         : base(name, clock)
     {
+        _latePunches = latePunches;
         _linkAlerts = linkAlerts;
         _read = read;
         _backup = backup;
@@ -109,6 +112,17 @@ public sealed class PrincipalHomeView : HomeView
             {
                 needs.Children.Add(FormParts.Text(AllMarked, below: 8));
             }
+        }
+
+        // Days that wait for the Principal's decision on a late first punch (TASK-086).
+        if (_latePunches is not null && await _latePunches() is { IsSuccess: true, Value.Count: > 0 } late)
+        {
+            needs.Children.Add(FormParts.Text($"Late punches to approve ({IndianFormat.Count(late.Value.Count)})", below: 8));
+            var decide = FormParts.Button("Open staff attendance", "SecondButton", () => Ask(HomeAsk.StaffAttendance, late.Value[0].Day));
+            decide.Name = "HomeLatePunches";
+            decide.HorizontalAlignment = HorizontalAlignment.Left;
+            decide.Margin = new Thickness(0, 0, 0, 12);
+            needs.Children.Add(decide);
         }
 
         // A machine on the timer that has not answered for 3 reads in a row (TASK-078).

@@ -174,4 +174,86 @@ public sealed class PunchDayTests
     {
         Assert.Equal(expected, PunchDay.IsoDay(new DateOnly(year, month, day)));
     }
+
+    // TEST-143 to TEST-148 and TEST-187: the late first punch of TASK-086 (the shift starts at 08:00).
+    private static DayFacts Late(
+        int? cutoff, bool holiday = false, LeaveOnDay leave = LeaveOnDay.None, DayStatus? byHand = null, bool byPrincipal = false,
+        bool noShift = false, params string[] punches) => new(
+            Monday, new HashSet<int> { 7 }, holiday, leave, byHand, noShift ? null : Teachers, [.. punches.Select(T)], cutoff, byPrincipal);
+
+    [Fact]
+    public void A_late_first_punch_is_absent_and_waits_with_its_real_time()
+    {
+        var result = PunchDay.WorkOut(Late(120, punches: ["11:42", "14:00"]));
+
+        Assert.Equal(DayStatus.Absent, result.Status);
+        Assert.Equal("Late punch needs approval: first punch 11:42", result.ReviewReason);
+        Assert.Equal(T("11:42"), result.FirstIn);
+        Assert.Equal(T("14:00"), result.LastOut);
+    }
+
+    [Theory]
+    [InlineData("10:00", false)]
+    [InlineData("10:01", true)]
+    public void A_first_punch_exactly_at_the_cutoff_is_not_late(string first, bool waits)
+    {
+        var result = PunchDay.WorkOut(Late(120, punches: [first, "14:00"]));
+
+        Assert.Equal(waits, result.ReviewReason is not null);
+    }
+
+    [Fact]
+    public void With_the_setting_off_nothing_changes()
+    {
+        var result = PunchDay.WorkOut(Late(null, punches: ["11:42", "16:00"]));
+
+        Assert.Equal(DayStatus.Late, result.Status);
+        Assert.Null(result.ReviewReason);
+    }
+
+    [Fact]
+    public void A_late_single_punch_waits_for_the_principal_before_it_is_missing_an_out()
+    {
+        var result = PunchDay.WorkOut(Late(120, punches: ["11:42"]));
+
+        Assert.StartsWith(PunchDay.LatePunch, result.ReviewReason);
+        Assert.Null(result.LastOut);
+    }
+
+    [Fact]
+    public void A_holiday_leave_or_a_person_with_no_shift_does_not_wait()
+    {
+        Assert.Null(PunchDay.WorkOut(Late(120, holiday: true, punches: ["11:42", "14:00"])).ReviewReason);
+        Assert.Null(PunchDay.WorkOut(Late(120, leave: LeaveOnDay.Paid, punches: ["11:42", "14:00"])).ReviewReason);
+        Assert.Equal(PunchDay.NoShift, PunchDay.WorkOut(Late(120, noShift: true, punches: ["11:42", "14:00"])).ReviewReason);
+    }
+
+    [Fact]
+    public void Two_punches_before_and_after_the_cutoff_use_the_first_one()
+    {
+        var result = PunchDay.WorkOut(Late(120, punches: ["08:05", "11:42", "14:00"]));
+
+        Assert.Null(result.ReviewReason);
+        Assert.Equal(DayStatus.Present, result.Status);
+    }
+
+    [Fact]
+    public void A_mark_of_the_office_does_not_end_the_wait_but_the_principal_does()
+    {
+        var office = PunchDay.WorkOut(Late(120, byHand: DayStatus.Present, punches: ["11:42", "14:00"]));
+        var principal = PunchDay.WorkOut(Late(120, byHand: DayStatus.HalfDay, byPrincipal: true, punches: ["11:42", "14:00"]));
+
+        Assert.Equal(DayStatus.Present, office.Status);
+        Assert.Equal("Late punch needs approval: first punch 11:42 (Office marked Present)", office.ReviewReason);
+        Assert.Equal(DayStatus.HalfDay, principal.Status);
+        Assert.Null(principal.ReviewReason);
+    }
+
+    [Fact]
+    public void A_mark_of_the_office_before_any_late_punch_is_kept_as_it_is()
+    {
+        Assert.Null(PunchDay.WorkOut(Late(120, byHand: DayStatus.Present, punches: ["08:05", "14:00"])).ReviewReason);
+        Assert.Null(PunchDay.WorkOut(Late(120, byHand: DayStatus.Present)).ReviewReason);
+        Assert.Null(PunchDay.WorkOut(Late(null, byHand: DayStatus.Present, punches: ["11:42", "14:00"])).ReviewReason);
+    }
 }

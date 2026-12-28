@@ -50,6 +50,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private readonly Button _markAll = new() { Content = "Mark everyone present", Margin = new Thickness(0, 0, 8, 0) };
     private readonly Button _finalise = new() { Content = "Finalise day" };
     private readonly Button _leave = new() { Content = "Leave for selected" };
+    private readonly Button _late = new() { Content = "Decide late punch", Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _import = new() { Content = "Import punches" };
     private readonly Button _get = new() { Content = "Get from machine", Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _matchId = new() { Content = "Match this ID" };
@@ -86,7 +87,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         // One main button, in the footer: Mark selected, so Ctrl+S saves the mark (BUG-347). Finalise day stands beside it.
         _markOne.SetResourceReference(StyleProperty, "MainButton");
 
-        foreach (var second in new[] { _finalise, _markAll, _leave, _previous, _next, _today, _import })
+        foreach (var second in new[] { _finalise, _markAll, _leave, _late, _previous, _next, _today, _import })
         {
             second.SetResourceReference(StyleProperty, "SecondButton");
         }
@@ -131,6 +132,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _markAll.Click += async (_, _) => await MarkAllAsync();
         _finalise.Click += async (_, _) => await FinaliseAsync();
         _leave.Click += (_, _) => OpenLeave();
+        _late.Click += async (_, _) => await DecideLateAsync();
         _import.Click += async (_, _) => await OpenImportAsync();
         _get.Click += async (_, _) => await GetFromMachineAsync();
         _matchId.Click += async (_, _) => await MatchIdAsync();
@@ -161,6 +163,18 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
             await LoadDayAsync();
             await ReadBannerAsync();
         };
+    }
+
+    /// <summary>The day to open on, when the Principal comes from "Late punches to approve" on Home (TASK-086).</summary>
+    public DateOnly? StartDay
+    {
+        init
+        {
+            if (value is { } day)
+            {
+                _day.SelectedDate = day.ToDateTime(TimeOnly.MinValue);
+            }
+        }
     }
 
     /// <summary>The parts a check needs to reach, as this page is made in code.</summary>
@@ -194,6 +208,8 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     public Button FinaliseButton => _finalise;
 
     public Button LeaveButton => _leave;
+
+    public Button LateButton => _late;
 
     public Button ImportButton => _import;
 
@@ -237,7 +253,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         dayTab.Children.Add(_selected);
         dayTab.Children.Add(new FieldLabel { Label = "Mark as", Content = _status, Margin = new Thickness(0, 0, 0, 8) });
         dayTab.Children.Add(_reasonField);
-        dayTab.Children.Add(FormParts.Row(_markAll, _leave));
+        dayTab.Children.Add(FormParts.Row(_markAll, _leave, _late));
 
         var monthTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         monthTab.Children.Add(FormParts.Row(_monthName, new FrameworkElement { Width = 8 }, _year));
@@ -362,6 +378,10 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         _reasonField.Visibility = final && _user.Role == Role.Principal ? Visibility.Visible : Visibility.Collapsed;
         _leave.Visibility = _chosen is null || !_mayRecordLeave ? Visibility.Collapsed : Visibility.Visible;
         MainButtonChanged?.Invoke(this, EventArgs.Empty);
+
+        // Only the Principal decides a late first punch, and only for a row that waits for it (TASK-086).
+        _late.Visibility = _user.Role == Role.Principal && _chosen is { NeedsReview: true, ReviewReason: { } reason }
+            && reason.StartsWith(PunchDay.LatePunch, StringComparison.Ordinal) ? Visibility.Visible : Visibility.Collapsed;
         _import.Visibility = RolePermissions.For(_user.Role, PunchImportRules.Permission) == Grant.Yes ? Visibility.Visible : Visibility.Collapsed;
         _get.Visibility = _link is not null && RolePermissions.For(_user.Role, GetFromMachinesAction.Permission) == Grant.Yes ? Visibility.Visible : Visibility.Collapsed;
         _matchId.Visibility = RolePermissions.For(_user.Role, MatchMachineUserAction.Permission) == Grant.Yes ? Visibility.Visible : Visibility.Collapsed;
@@ -571,6 +591,28 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         {
             _busy = false;
         }
+    }
+
+    private async Task DecideLateAsync()
+    {
+        if (_chosen is not { } line || _page is not { } page)
+        {
+            return;
+        }
+
+        var window = new LatePunchWindow($"{line.Name} on {IndianFormat.Date(page.Day)}", line.ReviewReason ?? string.Empty)
+        {
+            Owner = Window.GetWindow(this),
+        };
+
+        if (window.ShowDialog() != true || window.Chosen is not { } choice)
+        {
+            return;
+        }
+
+        await RunAsync(
+            () => new DecideLatePunchAction(_work, _clock).RunAsync(_user, line.StaffId, page.Day, choice, window.Reason),
+            () => $"{line.Name} was decided for {IndianFormat.Date(page.Day)}.");
     }
 
     // A person who may add leave (the school's choice, DEC-112) reaches it from here. A Receptionist cannot open UI-37.

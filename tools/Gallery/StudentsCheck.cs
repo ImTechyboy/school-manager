@@ -681,6 +681,17 @@ internal static partial class StudentsCheck
         Until(() => asked == 1 && SettingsCheck.Words(page).Contains(LimitUse.NeedsPrincipal));
         Settle(window);
 
+        // The save runs on another thread and asks the principal when it gets there, so wait for the answer to show (a timing flake otherwise).
+        var asking = DateTime.UtcNow.AddSeconds(10);
+
+        while (!(asked == 1 && SettingsCheck.Words(page).Contains(LimitUse.NeedsPrincipal)) && DateTime.UtcNow < asking)
+        {
+            ShellCheck.Pump();
+            Thread.Sleep(10);
+        }
+
+        Settle(window);
+
         if (asked != 1 || !Side(page).IsOpen || school.Removed.Amount != Domain.Amounts.Money.Zero
             || !SettingsCheck.Words(page).Contains(LimitUse.NeedsPrincipal))
         {
