@@ -20,6 +20,7 @@ public static class SalaryRules
     public const string BasicIsFixed = "Basic is a fixed earning. It cannot be a share of anything.";
     public const string BasicOnly = "There is already a Basic part. Only one part can be Basic.";
     public const string BasicStays = "Basic cannot be changed to something else, or switched off.";
+    public const string ChangesSavedSalaries = "This part is in saved salaries. Changing what kind it is, or whether it reduces with absence, changes all of them, also the old ones.";
     public const string CalculationUsed = "This part is in saved salaries, so it cannot change between a fixed amount and a share of Basic. Add a new part instead.";
     public const string NotFoundStaff = "This staff member was not found.";
     public const string HasLeft = "This staff member has left. Their salary cannot be changed.";
@@ -289,7 +290,8 @@ public sealed class ChangeSalaryPartAction(IUnitOfWorkFactory data, IClock clock
     public static Permission Permission => new(Area.Salaries, Verb.Edit);
 
     /// <param name="version">As read in the list.</param>
-    public async Task<Result<bool>> RunAsync(CurrentUser user, long id, long version, SalaryPartInput part)
+    /// <param name="changeAll">True when the person was told that the kind or the absence rule of a part in saved salaries changes all of them.</param>
+    public async Task<Result<bool>> RunAsync(CurrentUser user, long id, long version, SalaryPartInput part, bool changeAll = false)
     {
         var allowed = SalaryRules.Changing<bool>(user, Permission);
 
@@ -334,6 +336,11 @@ public sealed class ChangeSalaryPartAction(IUnitOfWorkFactory data, IClock clock
             if (input.PercentOfBasic != old.PercentOfBasic && unit.Salaries.PartUsed(id))
             {
                 return SalaryRules.Rule<bool>(SalaryRules.CalculationUsed);
+            }
+
+            if (!changeAll && (input.Kind != old.Kind || input.ReducesWithAbsence != old.ReducesWithAbsence) && unit.Salaries.PartUsed(id))
+            {
+                return SalaryRules.Rule<bool>(SalaryRules.ChangesSavedSalaries);
             }
 
             var before = new SalaryPartInput(old.Name, old.Kind, old.PercentOfBasic, old.ReducesWithAbsence, old.IsBasic);
@@ -507,9 +514,12 @@ public sealed class SaveStaffSalaryAction(IUnitOfWorkFactory data, IClock clock)
                 made.Add(part.PercentOfBasic ? new SalaryLine(part.Id, null, 0) : new SalaryLine(part.Id, 0, null));
             }
 
+            // A part that is switched off keeps its line when the salary of the same day is saved again: "saved salaries keep it" (BUG-602).
+            var before = unit.Salaries.SalariesOf(staffId).FirstOrDefault(one => one.From == day);
+            made.AddRange((before?.Lines ?? []).Where(line => !active.ContainsKey(line.PartId) && made.All(one => one.PartId != line.PartId)));
+
             made = [.. made.OrderBy(line => parts.ToList().FindIndex(part => part.Id == line.PartId))];
             var (earnings, deductions) = SalaryRules.Totals(parts, made);
-            var before = unit.Salaries.SalariesOf(staffId).FirstOrDefault(one => one.From == day);
             var id = unit.Salaries.Save(staffId, day, made, user.Id, clock.UtcNow);
 
             // The old amounts are replaced, so the history keeps them: the totals and every part (BUG-590).

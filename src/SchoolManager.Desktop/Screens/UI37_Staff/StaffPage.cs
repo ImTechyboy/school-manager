@@ -80,6 +80,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly StackPanel _backPart = new() { Visibility = Visibility.Collapsed };
     private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal };
     private readonly LeaveTab _leaveTab;
+    private readonly PayslipsTab? _payslipsTab;
     private readonly SalaryTab _salaryTab;
     private readonly AdvancesTab _advancesTab;
     private readonly SalarySetupView? _setup;
@@ -106,7 +107,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private bool _busy;
     private Window? _window;
 
-    public StaffPage(IUnitOfWorkFactory work, IClock clock, CurrentUser user)
+    public StaffPage(IUnitOfWorkFactory work, IClock clock, CurrentUser user, IPayrollStore? payroll = null)
     {
         _work = work;
         _clock = clock;
@@ -122,6 +123,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         _cancel.SetResourceReference(StyleProperty, "SecondButton");
         _leaveTab = new LeaveTab(work, clock, user) { Visibility = Visibility.Collapsed };
         _leaveTab.Changed += (_, _) => Typed();
+        _payslipsTab = payroll is null ? null : new PayslipsTab(payroll, user) { Visibility = Visibility.Collapsed };
         _salaryTab = new SalaryTab(work, clock, user) { Visibility = Visibility.Collapsed };
         _salaryTab.Changed += (_, _) => Typed();
         _advancesTab = new AdvancesTab(work, clock, user) { Visibility = Visibility.Collapsed };
@@ -237,6 +239,11 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             _tabs.Items.Add("Advances");
         }
 
+        if (_payslipsTab is { MayView: true })
+        {
+            _tabs.Items.Add("Payslips");
+        }
+
         _tabs.SelectedIndex = 0;
         _tabs.SelectionChanged += (_, _) => ShowTabs();
         form.Children.Add(_tabs);
@@ -247,6 +254,12 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         form.Children.Add(_leaveTab);
         form.Children.Add(_salaryTab);
         form.Children.Add(_advancesTab);
+
+        if (_payslipsTab is not null)
+        {
+            form.Children.Add(_payslipsTab);
+        }
+
         _side.Content = form;
 
         var top = new DockPanel();
@@ -423,6 +436,11 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
                 await _salaryTab.ShowAsync(row.Id, !row.HasLeft);
                 await _advancesTab.ShowAsync(row.Id);
             }
+
+            if (_payslipsTab is { MayView: true })
+            {
+                await _payslipsTab.ShowAsync(row.Id);
+            }
         }
 
         _asOpened = Snapshot();
@@ -491,17 +509,25 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     // The Details tab holds the form, the Leave tab the leave of this staff member (UI-37, DEC-114).
     private void ShowTabs()
     {
-        var onLeave = _tabs.Visibility == Visibility.Visible && _tabs.SelectedIndex == 1;
-        var onSalary = _tabs.Visibility == Visibility.Visible && Equals(_tabs.SelectedItem, "Salary");
-        var onAdvances = _tabs.Visibility == Visibility.Visible && Equals(_tabs.SelectedItem, "Advances");
+        var shown = _tabs.Visibility == Visibility.Visible && _tabs.SelectedIndex >= 0 ? _tabs.Items[_tabs.SelectedIndex] as string : null;
+        var onLeave = shown == "Leave";
+        var onSalary = shown == "Salary";
+        var onAdvances = shown == "Advances";
+        var onPayslips = shown == "Payslips";
         _leaveTab.Visibility = Shown(onLeave);
         _salaryTab.Visibility = Shown(onSalary);
         _advancesTab.Visibility = Shown(onAdvances);
-        _save.Visibility = Shown(_saveShown && !onLeave && !onSalary && !onAdvances);
+
+        if (_payslipsTab is not null)
+        {
+            _payslipsTab.Visibility = Shown(onPayslips);
+        }
+
+        _save.Visibility = Shown(_saveShown && !onLeave && !onSalary && !onAdvances && !onPayslips);
 
         if (_tabs.Visibility == Visibility.Visible)
         {
-            _details.Visibility = Shown(!onLeave && !onSalary && !onAdvances);
+            _details.Visibility = Shown(!onLeave && !onSalary && !onAdvances && !onPayslips);
         }
     }
 

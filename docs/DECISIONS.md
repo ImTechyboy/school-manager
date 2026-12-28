@@ -1425,6 +1425,7 @@ Planner rulings of 28 December 2026:
 - **New school year (RULE-38):** a student who moves up or repeats keeps the bus stop. The stop is copied to the new enrolment from the first day of the new year, and the bus fees follow the DEC-135 rules. A student who stopped the bus, or who left school, has no stop in the new year. This is one extra step in the new-year code (TASK-066) made by the coder of TASK-072 in a small follow-up PR.
 - **Column `approved_by` of a staff advance (BUG-617):** it holds the user who gave the advance. The Principal and the Accountant may both give one (DEC-136), so it does not mean that the Principal approved it. The name of the column stays, so no migration is needed.
 - **Advance paid by cheque (BUG-613):** it counts as bank in the Daily book, as in DEC-137, both when given and when cancelled.
+- **Hand test of one whole month (TASK-076, QA 28 December 2026):** before the Stage 3 gate (TASK-079) a person runs one whole month of salaries on a real Windows PC: attendance, prepare the run, make it final, pay, take a payment back, print the payslips. This is one of the Stage 3 hand checks for Waver; it adds no new test ID.
 
 ## Fee rules requested in the Batch 2 review
 

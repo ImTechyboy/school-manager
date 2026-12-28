@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -365,6 +366,34 @@ internal static class StaffCheck
         setup.AskToLeave = _ => true;
         setup.NameBox.Text = string.Empty;
 
+        // BUG-602: the absence rule of a part in saved salaries changes them all, so that is asked first. No keeps the part as it was.
+        setup.Table.SelectedIndex = 1;
+        Settle(window);
+        var asked = 0;
+        setup.AskToChangeAll = _ =>
+        {
+            asked++;
+            return false;
+        };
+        setup.ReducesBox.IsChecked = !setup.ReducesBox.IsChecked;
+        var reduced = office.SalaryStore.Items[1].ReducesWithAbsence;
+        ShellCheck.Click(setup.SaveButton);
+        Until(() => asked == 1 && Words(setup).Any(one => one.Contains("Nothing was changed", StringComparison.Ordinal)));
+
+        if (office.SalaryStore.Items[1].ReducesWithAbsence != reduced)
+        {
+            yield return "The absence rule of a part in saved salaries is changed after the answer was to keep it";
+        }
+
+        setup.AskToChangeAll = _ =>
+        {
+            asked++;
+            return true;
+        };
+        ShellCheck.Click(setup.SaveButton);
+        Until(() => asked == 2 && office.SalaryStore.Items[1].ReducesWithAbsence != reduced);
+        Settle(window);
+
         foreach (var problem in GalleryCheck.Cut(setup))
         {
             yield return $"salary parts: {problem}";
@@ -459,12 +488,47 @@ internal static class StaffCheck
         ShellCheck.Click(tab.CancelButton);
         Until(() => office.SalaryStore.Advances.Single().Cancelled && Words(page).Any(one => one.Contains("The advance was cancelled", StringComparison.Ordinal)));
 
+        // After the cancelling the keyboard is on the list, not on a button that is off.
+        Settle(window);
+
+        if (tab.CancelButton.IsKeyboardFocused || !tab.Table.IsKeyboardFocusWithin)
+        {
+            yield return "After cancelling an advance the keyboard is not on the list";
+        }
+
         foreach (var problem in GalleryCheck.Cut(page))
         {
             yield return $"advances tab: {problem}";
         }
 
         window.Close();
+
+        // BUG-583: a slow answer for the person before does not fill the page of the person now shown.
+        var slow = new Office();
+        slow.SalaryStore.Advances.Add(new StaffAdvance(1, 1, new DateOnly(2026, 4, 1), 500_000, 100_000, PaymentMode.Cash, null, false, null, 0));
+        var (slowWindow, slowPage, _) = Open(themes, slow, Role.Principal);
+        OpenRow(slowPage, "Sunita Verma");
+        slowPage.Tabs.SelectedItem = "Advances";
+        Settle(slowWindow);
+
+        using (var gate = new ManualResetEventSlim(false))
+        {
+            slow.SalaryStore.Hold = (1, gate);
+            var late = slowPage.AdvancesTab.ShowAsync(1);
+            var current = slowPage.AdvancesTab.ShowAsync(2);
+            Until(() => current.IsCompleted);
+            gate.Set();
+            Until(() => late.IsCompleted);
+            Settle(slowWindow);
+            slow.SalaryStore.Hold = null;
+        }
+
+        if (slowPage.AdvancesTab.Table.Items.Count != 0 || slowPage.AdvancesTab.Owed.Text.Contains("5,000", StringComparison.Ordinal))
+        {
+            yield return "A slow answer for the person before fills the Advances tab of the person now shown";
+        }
+
+        slowWindow.Close();
 
         var (viewWindow, viewPage, _) = Open(themes, new Office(), Role.Accountant);
         OpenRow(viewPage, "Sunita Verma");
@@ -592,7 +656,18 @@ internal static class StaffCheck
 
         public List<StaffAdvance> Advances { get; } = [];
 
-        public IReadOnlyList<StaffAdvance> AdvancesOf(long staffId) => [.. Advances.Where(one => one.StaffId == staffId).OrderByDescending(one => one.Date)];
+        /// <summary>Makes the read of one person's advances wait until the gate is opened, to see a slow answer (BUG-583).</summary>
+        public (long StaffId, ManualResetEventSlim Gate)? Hold { get; set; }
+
+        public IReadOnlyList<StaffAdvance> AdvancesOf(long staffId)
+        {
+            if (Hold is { } hold && hold.StaffId == staffId)
+            {
+                hold.Gate.Wait(TimeSpan.FromSeconds(30));
+            }
+
+            return [.. Advances.Where(one => one.StaffId == staffId).OrderByDescending(one => one.Date)];
+        }
 
         public StaffAdvance? Advance(long id) => Advances.FirstOrDefault(one => one.Id == id);
 

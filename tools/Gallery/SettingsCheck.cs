@@ -29,6 +29,7 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.UsersCheck.Run", () => UsersCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.StaffCheck.Run", () => StaffCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.TeacherCheck.Run", () => TeacherCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.PayrollCheck.Run", () => PayrollCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.StaffAttendanceCheck.Run", () => StaffAttendanceCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.MachinesCheck.Run", () => MachinesCheck.Run(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.ExamCheck.Run", () => ExamCheck.Run(themes, folder)));

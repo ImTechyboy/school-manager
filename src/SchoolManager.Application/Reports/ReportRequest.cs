@@ -24,6 +24,8 @@ public enum ReportKind
     LowAttendance,
     ClassResults,
     SubjectAverages,
+    SalaryRegister,
+    Advances,
 }
 
 /// <summary>What the user can choose for a report.</summary>
@@ -88,6 +90,7 @@ public static class ReportList
     public const string Students = "Students";
     public const string Attendance = "Attendance";
     public const string Exams = "Exams";
+    public const string Staff = "Staff";
 
     private static readonly ReportInfo[] All =
     [
@@ -125,6 +128,10 @@ public static class ReportList
             ReportChoice.SectionAndExam, ExamReportsAction.Permission),
         new(ReportKind.SubjectAverages, Exams, "Subject averages", "The average, highest and lowest total of each subject",
             ReportChoice.SectionAndExam, ExamReportsAction.Permission),
+        new(ReportKind.SalaryRegister, Staff, "Salary register", "Each final payslip of the months in a period, with pay and the day it was paid",
+            ReportChoice.Period, PayrollReportsAction.Permission),
+        new(ReportKind.Advances, Staff, "Advances", "Money given early, what was taken back and what is left",
+            ReportChoice.Period, PayrollReportsAction.Permission, FirstPeriod.SchoolYear),
     ];
 
     /// <summary>Only the reports this role may export.</summary>

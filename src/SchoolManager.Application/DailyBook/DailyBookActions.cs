@@ -19,6 +19,7 @@ public static class DailyBookRules
     public const string NoDate = "Choose the date.";
     public const string TooOld = "That date is too long ago.";
     public const string CancelClosed = "Today's cash count is closed, so a cash entry cannot be cancelled today.";
+    public const string SalaryEntry = "This is a salary payment. Take it back from the payslip in Payroll, so the salary register stays right.";
     public const string NotFound = "This entry was not found.";
     public const string NoCategoryFound = "This kind of expense is no longer in use. Please choose another.";
     public const string AlreadyCancelled = "This entry is already cancelled.";
