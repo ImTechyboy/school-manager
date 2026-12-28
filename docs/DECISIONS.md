@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-133
+**Last updated:** 28 December 2026, with DEC-134
 
 ## Confirmed answers: Batch 1
 
@@ -1381,6 +1381,13 @@ PO ruling (Waver), 28 December 2026: undo of "Start new school year" (RULE-35) i
 ### DEC-133: Staff today shows "Not known" (TASK-085, QA on PR 159)
 
 Planner ruling, 28 December 2026. When the machine could not be read in time and a person has no punch and no hand mark, the card shows "Not known" (grey, not counted, not Absent), so a broken link is never shown as a day of absence. UI-06 has the words.
+
+### DEC-134: Stage 3 (Bus and Payroll) may start before the Stage 2 gate
+
+PO ruling (Waver), 28 December 2026, 21:11 local: "Start the stage 3". All of Stage 2 is merged in code. TASK-071 to TASK-076 (Bus, salaries, advances, payslips, payroll run) may now be built, in parallel with the PC checks.
+- **What stays:** the gate TASK-070 (Stage 2 release) is not passed by this; it still needs TASK-051 (the real-PC checks) and QA's last pass. The version 1 gate TASK-079 still needs all of Stage 3, TASK-084 and the checks. If a PC check finds a Stage 2 problem, the Stage 3 work may need changes.
+- **Order inside Stage 3:** Bus is TASK-071 then TASK-072; Payroll is TASK-073, then 074, 075 and 076. The two chains are given to different coders so they do not touch the same files. Each ticket's "Depends On: TASK-070" now means "Stage 2 code merged (DEC-134)".
+- **Open PO question:** TASK-073 step 4 (how the school works out ESI) is still to be asked of the PO by the coder who builds it, as a GitHub Issue labelled `needs-user` (DEC-19). The default until answered is DEC-30.
 
 ## Fee rules requested in the Batch 2 review
 
