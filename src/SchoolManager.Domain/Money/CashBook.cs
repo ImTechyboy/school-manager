@@ -20,8 +20,11 @@ public enum CashKind
     /// <summary>Stage 3: salaries paid in cash. Nothing makes these yet.</summary>
     Salary,
 
-    /// <summary>Stage 3: an advance paid in cash. Nothing makes these yet.</summary>
+    /// <summary>An advance paid to a staff member in cash (TASK-074).</summary>
     Advance,
+
+    /// <summary>A cash advance that was cancelled, on the day it was cancelled. It gives the money back to the box.</summary>
+    AdvanceCancelled,
 
     /// <summary>Cash taken to the bank.</summary>
     ToBank,
@@ -53,7 +56,7 @@ public static class CashBook
     /// <summary>True for money that goes into the box, false for money that leaves it.</summary>
     public static bool IsIn(CashKind kind) => kind switch
     {
-        CashKind.Receipt or CashKind.ExpenseCancelled or CashKind.ToBankCancelled
+        CashKind.Receipt or CashKind.ExpenseCancelled or CashKind.ToBankCancelled or CashKind.AdvanceCancelled
             or CashKind.TakenByOwnerCancelled or CashKind.Added => true,
         CashKind.ReceiptCancelled or CashKind.Refund or CashKind.Expense or CashKind.Salary or CashKind.Advance
             or CashKind.ToBank or CashKind.TakenByOwner or CashKind.AddedCancelled => false,
