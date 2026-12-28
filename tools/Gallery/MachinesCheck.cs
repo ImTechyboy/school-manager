@@ -302,12 +302,13 @@ internal static class MachinesCheck
         }
     }
 
-    /// <summary>Only the leave choice, set to Principal only, and Sunday as the weekly day off.</summary>
+    /// <summary>The leave choice (Principal only), Sunday as the weekly day off, and the first valid day.</summary>
     internal sealed class LeaveSettings : ISettings
     {
         public T Get<T>(Setting<T> setting) =>
             setting.Key == Settings.StaffLeaveBy.Key && setting.TryRead("PRINCIPAL", out var value) ? value
             : setting.Key == Settings.WeeklyOffDays.Key && setting.TryRead("7", out var off) ? off
+            : setting.Key == Settings.FirstValidDate.Key && setting.TryRead("2020-01-01", out var first) ? first
             : throw new NotSupportedException();
 
         public Result Set<T>(Setting<T> setting, T value, CurrentUser user) => throw new NotSupportedException();
@@ -398,7 +399,13 @@ internal static class MachinesCheck
 
         public IReadOnlySet<(string MachineUserId, DateTime At)> StoredPunches(long machineId, DateTime from, DateTime to) => new HashSet<(string, DateTime)>();
 
-        public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at) => throw new NotSupportedException();
+        public PunchesAdded AddPunches(long machineId, string fileName, string sha256, IReadOnlyList<FilePunch> punches, long by, DateTimeOffset at, string source = "FILE") => throw new NotSupportedException();
+
+        public int? LastRecordCount(long machineId) => null;
+
+        public void NoteMachineRead(long machineId, bool succeeded, string? error, int? recordCount, DateTimeOffset at)
+        {
+        }
 
         public bool WasImported(string sha256) => false;
 

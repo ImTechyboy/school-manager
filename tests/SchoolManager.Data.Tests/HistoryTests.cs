@@ -383,6 +383,9 @@ public sealed class HistoryTests : FeeTests
             var file = PunchFileReader.Read("back.csv", System.Text.Encoding.UTF8.GetBytes($"User ID,Date,Time\n9,{_clock.Today.AddDays(-1):yyyy-MM-dd},08:00\n"), null).Value;
             await watch.Step(nameof(ImportPunchesAction), Head,
                 () => new ImportPunchesAction(_work, _clock).RunAsync(Head, back, file, new ColumnMap(true, "User ID", "Date", "Time", null, DateOrder.DayFirst)));
+            _pc.Execute($"UPDATE attendance_machine SET adapter_code = 'REALTIME_T52_LAN', ip_address = '127.0.0.1' WHERE id = {back};");
+            await watch.Step(nameof(GetFromMachineAction), Head,
+                () => new GetFromMachineAction(_work, new OneLanPunch(_clock.Today.AddDays(-1).ToDateTime(new TimeOnly(8, 30))), new MachineReadGate(), _clock).RunAsync(Head, back));
             await watch.Step(nameof(FinaliseDateAction), Head, () => new FinaliseDateAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
         }
 
@@ -772,6 +775,12 @@ public sealed class HistoryTests : FeeTests
     }
 
     private static Money Rupees(long rupees) => Money.FromRupees(rupees);
+
+    private sealed class OneLanPunch(DateTime at) : IMachineLink
+    {
+        public Task<LinkRead> ReadAsync(MachineRow machine, CancellationToken cancellationToken) =>
+            Task.FromResult(new LinkRead(true, [new LanPunch(at, "9", "01000090")], string.Empty));
+    }
 
     private sealed class Pc : IPcSettings
     {
