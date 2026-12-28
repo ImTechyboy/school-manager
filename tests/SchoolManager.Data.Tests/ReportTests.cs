@@ -363,9 +363,9 @@ public sealed class ReportTests : FeeTests
     }
 
     [Theory]
-    [InlineData(Role.Principal, 15)]
+    [InlineData(Role.Principal, 17)]
     [InlineData(Role.Accountant, 12)]
-    [InlineData(Role.Admin, 6)]
+    [InlineData(Role.Admin, 8)]
     [InlineData(Role.AdmissionClerk, 4)]
     [InlineData(Role.Receptionist, 0)]
     [InlineData(Role.Teacher, 0)]
@@ -375,7 +375,8 @@ public sealed class ReportTests : FeeTests
         var seen = ReportList.For(role).Select(report => report.Kind).ToList();
         Assert.Equal(count, seen.Count);
 
-        foreach (var kind in Enum.GetValues<ReportKind>())
+        // The exam reports need a section and an exam, so ExamReportsTests makes them.
+        foreach (var kind in Enum.GetValues<ReportKind>().Where(kind => kind is not (ReportKind.ClassResults or ReportKind.SubjectAverages)))
         {
             var made = await _reports.MakeAsync(user, new ReportRequest(kind, Day("2026-04-01")));
             Assert.True(seen.Contains(kind) == made.IsSuccess, $"{role}: {kind}");
