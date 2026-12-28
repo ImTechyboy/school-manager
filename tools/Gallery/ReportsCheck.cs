@@ -82,7 +82,7 @@ internal static partial class StudentsCheck
     {
         foreach (var (role, links) in new (Role, string)[]
         {
-            (Role.Principal, "DailyCollection FeeTypes UnpaidFees Discounts CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays"),
+            (Role.Principal, "DailyCollection FeeTypes UnpaidFees Discounts CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays MonthlyRegister LowAttendance"),
             (Role.Accountant, "DailyCollection FeeTypes UnpaidFees CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays"),
             (Role.AdmissionClerk, "ClassList Admissions Left Birthdays"),
         })

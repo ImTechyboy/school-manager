@@ -8,7 +8,7 @@ namespace SchoolManager.Application.Reports;
 /// <param name="Width">Its share of the page.</param>
 /// <param name="IsNumber">Numbers and money stand at the right.</param>
 /// <param name="Adds">The sum of the column stands under it.</param>
-public sealed record ReportColumn(string Heading, int Width, bool IsNumber = false, bool Adds = false);
+public sealed record ReportColumn(string Heading, double Width, bool IsNumber = false, bool Adds = false, bool Tight = false);
 
 /// <param name="Cells">One for each column: text, a whole number, a date, <see cref="Money"/>, or null for nothing.</param>
 /// <param name="Counts">False for a row that is not in the totals, such as a cancelled receipt.</param>

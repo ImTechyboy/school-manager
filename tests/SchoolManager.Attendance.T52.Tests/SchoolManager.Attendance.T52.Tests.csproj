@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <ProjectReference Include="..\..\src\SchoolManager.Attendance.Contracts\SchoolManager.Attendance.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\SchoolManager.Attendance.T52\SchoolManager.Attendance.T52.csproj" />
+  </ItemGroup>
+</Project>
