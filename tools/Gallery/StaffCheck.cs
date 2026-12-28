@@ -298,6 +298,18 @@ internal static class StaffCheck
         tab.AskToReplace = _ => true;
         ((MoneyBox)tab.Boxes[0]).Text = "20,000";
 
+        // BUG-606: after an empty day the keyboard is not on Save salary.
+        tab.FromBox.SelectedDate = null;
+        ShellCheck.Click(tab.SaveButton);
+        Settle(window);
+
+        if (tab.SaveButton.IsKeyboardFocused)
+        {
+            yield return "After an empty day the keyboard is on Save salary, not in the day box";
+        }
+
+        tab.FromBox.SelectedDate = DateTime.Today;
+
         tab.Boxes[2].Text = "abc";
         ShellCheck.Click(tab.SaveButton);
         Settle(window);
@@ -332,6 +344,11 @@ internal static class StaffCheck
         if (office.SalaryStore.Items.All(part => part.Name != "Bonus") || !Words(setup).Any(one => one.Contains("The part was added", StringComparison.Ordinal)))
         {
             yield return "A new salary part is not added, or the page does not say so";
+        }
+
+        if (setup.HasUnsavedWork)
+        {
+            yield return "Salary parts says that something is not saved after a part was added";
         }
 
         // BUG-594: a part that is typed is not thrown away by choosing another part without a question.

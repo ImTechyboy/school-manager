@@ -199,8 +199,15 @@ public sealed class SalarySetupView : UserControl, IUnsavedWork
 
         if (added)
         {
+            // No part is chosen and the boxes are empty, so that nothing looks unsaved (BUG-608).
+            _choosing = true;
+            _table.SelectedItem = null;
+            _choosing = false;
+            _shown = null;
             _name.Text = string.Empty;
+            _kind.SelectedIndex = _how.SelectedIndex = 0;
             _reduces.IsChecked = false;
+            Chosen(reloaded: true);
         }
     }
 
@@ -220,6 +227,12 @@ public sealed class SalarySetupView : UserControl, IUnsavedWork
         if (Selected is not { } part)
         {
             _problem.Text = "Choose the part to switch.";
+            return;
+        }
+
+        // Switching reads the list again and puts the part's own words back, so typed words are asked about first (BUG-602).
+        if (HasUnsavedWork && !AskToLeave(Window.GetWindow(this)))
+        {
             return;
         }
 
