@@ -376,6 +376,11 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(FinaliseDayAction), Head, () => new FinaliseDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today.AddDays(-1)));
             await watch.Step(nameof(MarkStaffDayAction), Head, () => new MarkStaffDayAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, SchoolManager.Domain.Attendance.DayStatus.Late));
             await watch.Step(nameof(MarkEveryonePresentAction), Head, () => new MarkEveryonePresentAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
+            await watch.Step(nameof(SaveMachineAction), Head, () => new SaveMachineAction(_work, _clock).RunAsync(Head, null, new MachineDetails("Back gate", null, null)));
+            var back = Number("SELECT id FROM attendance_machine WHERE name = 'Back gate';");
+            var file = PunchFileReader.Read("back.csv", System.Text.Encoding.UTF8.GetBytes($"User ID,Date,Time\n9,{_clock.Today.AddDays(-1):yyyy-MM-dd},08:00\n"), null).Value;
+            await watch.Step(nameof(ImportPunchesAction), Head,
+                () => new ImportPunchesAction(_work, _clock).RunAsync(Head, back, file, new ColumnMap(true, "User ID", "Date", "Time", null, DateOrder.DayFirst)));
             await watch.Step(nameof(FinaliseDateAction), Head, () => new FinaliseDateAction(_work, _clock).RunAsync(Head, _clock.Today.AddDays(-2)));
         }
 

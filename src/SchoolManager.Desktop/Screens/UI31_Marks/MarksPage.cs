@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
 using SchoolManager.Application.Security;
@@ -521,12 +522,33 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         return panel;
     }
 
+    // The keyboard is still in the line when it is in one of the line's lists: an open list shows its choices in a pop-up, which
+    // is not a visual child of the line (BUG-353).
+    private static bool Inside(StackPanel panel, DependencyObject now)
+    {
+        if (panel.IsAncestorOf(now) || Equals(now, panel) || panel.IsKeyboardFocusWithin
+            || panel.Children.OfType<ComboBox>().Any(list => list.IsDropDownOpen))
+        {
+            return true;
+        }
+
+        for (DependencyObject? at = now; at is not null; at = VisualTreeHelper.GetParent(at) ?? LogicalTreeHelper.GetParent(at))
+        {
+            if (ItemsControl.ItemsControlFromItemContainer(at) is { } owner)
+            {
+                return panel.IsAncestorOf(owner);
+            }
+        }
+
+        return false;
+    }
+
     // A line is saved when the keyboard leaves it, and Enter in a box saves it and goes to the next line (UI-31).
     private void Wire(Line line, StackPanel panel, Control first, IReadOnlyList<Control> boxes)
     {
         panel.LostKeyboardFocus += (_, e) =>
         {
-            if (e.NewFocus is DependencyObject now && !panel.IsAncestorOf(now) && !Equals(now, panel))
+            if (e.NewFocus is DependencyObject now && !Inside(panel, now))
             {
                 _ = SaveAsync(line, first);
             }

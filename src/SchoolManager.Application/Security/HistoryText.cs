@@ -37,6 +37,8 @@ public static class HistoryText
         ["day"] = "Day",
         ["days"] = "Days worked out",
         ["marked"] = "Staff marked present",
+        ["punchesAdded"] = "Punches added",
+        ["punchesSkipped"] = "Punches already there",
         ["finalised"] = "Staff days made final",
         ["machineUserId"] = "Machine User ID",
         ["paid"] = "Paid leave",
@@ -273,6 +275,7 @@ public static class HistoryText
         ("student_document", "ADD") => "Document added",
         ("attachment", "ADD") => "File saved",
         ("family", "ADD") => "Family made",
+        ("import_batch", "ADD") when Has(newJson, "machine") => "Punches imported",
         ("import_batch", "ADD") => "Students imported",
 
         ("receipt", "ADD") => "Receipt saved",
