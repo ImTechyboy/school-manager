@@ -2213,6 +2213,8 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Build the steps of UI-45. Make a backup before the last step.
 2. The last step is one transaction for the whole school.
 3. Old unpaid fees keep their due dates and show as arrears.
+4. **Streams (DEC-130):** a student going from a class without streams into one with streams is placed by the Principal in the Moving up step, for each student or for a whole section with changes for single students. Start is refused until everybody has a place.
+5. **New fee amounts (DEC-130):** the step "copy fee amounts" lets the Principal type a new whole-rupee amount for each copied fee line before Start.
 
 **DO NOT Touch / Out of Scope**
 - Do not close the financial year here.
@@ -2220,6 +2222,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Acceptance Criteria**
 - [ ] Old report cards and receipts still print exactly as before.
 - [ ] The total owed by the school is the same before and after, except for the new year's fees.
+- [ ] Students going from Class 10 into both streams of Class 11 are placed and get the fees of their stream (an example in TEST-165). A new amount typed before Start is the amount charged in the new year (an example in TEST-166).
 
 **Edge Cases to Handle**
 - Students with no decision, Class 12, sections that grew, and stopping halfway.
@@ -2626,7 +2629,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Detailed Implementation Instructions**
 1. **Part 1.** `ReadMachineAction` calls the adapter, then stores with the **same code as the file import** (TASK-059): one `import_batch` for each read that adds something, source LAN, a punch that is already there is refused by the unique key. `created_by` is the user who last saved the machine. A repeat of the same person and second inside one read keeps both flags (sorted, no repeat); a repeat that arrives in a later read is refused by the unique key and the first flags stay. Every punch is stored as it came, also bad dates and unmatched IDs, and nothing is dropped. A punch is a bad date when it is before the setting `attendance.first_valid_date` (default 2020-01-01) or later than the PC time plus 5 minutes; this is NOT stored, it is decided every time a day is worked out (`PunchDay`), so a punch that was 10 minutes ahead counts later when the PC time has passed it. Each read works out again the days that are not final for the last 2 days and for every person with a new punch. The Review list shows bad dates by the same test. RULE-33 has the text.
 2. **Part 2.** Every `check_minutes` (1 to 60, default 5) a read starts, one at a time (a second read is skipped while one runs), only while the app is open. It is off by default for each machine until the Principal turns it on. Only the Principal can turn the schedule on or off; the Admin may edit the machine, but any change of the address by anyone turns the schedule off until the Principal turns it on again. It must not stop when the screen locks, if the database stays open while locked; check how the lock works and tell the Planner if it does stop. After 3 failed reads in a row show a banner on UI-27 and on the Principal's Home: "The machine has not answered since 10:42". Show a drop in the record count as a warning.
-3. UI-29 Machines tab: adapter, address, port, machine number, check minutes, on or off, **Test connection** (shows the machine time, the PC time and the difference), last read, result and record count. UI-27: **Get from machine** and a **Review** list (bad dates; unmatched IDs open the picker of UI-28).
+3. UI-29 Machines tab: adapter, address, port, machine number, check minutes, on or off, **Test connection** (shows the PC time, and says that the machine's own time comes with TASK-082 because the reading protocol has no clock request, DEC-129), last read, result and record count. UI-27: **Get from machine** and a **Review** list (bad dates; unmatched IDs open the picker of UI-28).
 4. The Machines tab says "Not yet proven with a full log" until TASK-084 has passed (a fixed text, taken away by a code change after the Product Owner says so).
 5. All checks are in the actions, not only on the screens (RBAC). Nothing prints the address, an enroll number of a real person or a punch time in a log.
 
@@ -2659,7 +2662,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 1. Permission: the Principal and the Admin. It is separate from reading, never on a timer, and never runs while a read runs (one shared lock). Only this named action; it never accepts bytes from outside.
 2. The dialog shows the machine time, the PC time and the difference, and asks the user to confirm that **the PC time is right** (the app has no other time source). It refuses if the PC time is before `attendance.first_valid_date`.
 3. Order: open, pause the machine, set the clock, resume, read the clock back. Success only if the difference is at most 5 seconds. **Always resume the machine**, also after an error (reconnect and try once more).
-4. UI-29 warns when the machine is more than 2 minutes wrong. It never fixes it by itself. Punches already saved with a wrong date stay in the review list.
+4. **Test connection** on UI-29 also shows the machine time and the difference from now on (DEC-129). UI-29 warns when the machine is more than 2 minutes wrong. It never fixes it by itself. Punches already saved with a wrong date stay in the review list.
 5. Log who pressed it, when, which machine and the result.
 
 **DO NOT Touch / Out of Scope**
@@ -2710,7 +2713,7 @@ A stage does not start until the gate of the stage before it is passed. A *gate*
 **Files to Create / Modify**
 - src/SchoolManager.Application/Attendance/StaffTodayQuery.cs (read only; it uses the same logic as `PunchDay.WorkOut`)
 - src/SchoolManager.Desktop/ : the card on Home (Principal and Receptionist), the **Today** tab of UI-27
-- the setting `home.staff_today_order` (the code and the table row in the same pull request), changed by the Principal in Settings, tab Attendance (the same page as `attendance.first_valid_date` and `attendance.first_punch_cutoff_minutes`, UI-29 section)
+- the setting `home.staff_today_order` (the code and the table row in the same pull request), changed by the Principal in Settings, on the Leave tab next to the first punch cut-off (DEC-131)
 
 **Detailed Implementation Instructions**
 1. It is a live, read-only view of today. It never writes a stored day. The day is still worked out and finalised by RULE-33 afterwards.
