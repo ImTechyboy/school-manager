@@ -1391,11 +1391,15 @@ PO ruling (Waver), 28 December 2026, 21:11 local: "Start the stage 3". All of St
 
 ### DEC-135: Bus fees: due dates and changes (TASK-072)
 
-Ruling for RULE-24 (Transport) and RULE-38, asked by the Bus coder, 28 December 2026:
+Planner ruling for RULE-24 (Transport) and RULE-38, asked by the Bus coder and made clear after the QA review of 28 December 2026. It follows RULE-24 ("one charge for each month from the start date") and does not change what the Product Owner decided. If the Product Owner wants a different way for part-month changes, it is changed by a new decision.
 - **Due date:** each month's bus charge is due on the earliest monthly due date of that month in the student's class fee plan. If the class has no monthly fee, it is due on the 1st of the month. The joining-day rule and the fees start date (DEC-32) apply as for other fees. The month label is written like other monthly fees.
-- **Amount:** the stop's monthly fee on the first day of that month.
-- **Changes:** a month that is already billed (due date arrived or money paid) never changes. A stop change on the 10th changes the fee from the next unbilled month.
-- **Stopping the bus:** the stop ends the day before the stop date. A billed month is still charged; later unbilled months are cancelled. A student who leaves school has unpaid bus fees due after the leaving date cancelled (RULE-24).
+- **Which stop and which fee:** the fee of a month comes from the stop the student has on the 1st of that month, or on the day the student starts the bus if that is later in the month. The amount is that stop's monthly fee.
+- **Starting the bus in a month:** that month is charged in full (RULE-24).
+- **Changing the stop during a month:** the change counts from the next month. The month in which it happens keeps the old stop and its fee, even if that month is not billed yet.
+- **Stopping the bus during a month:** the stop ends the day before. The month in which it happens is still charged, because the student used the bus in it. Later months that are not billed are cancelled.
+- **Billed months:** a month that is already billed (due date arrived or money paid) never changes (RULE-24, RULE-38). This is a second rule, on top of the rules above.
+- **Leaving school:** unpaid bus fees due after the leaving date are cancelled (RULE-24).
+- **Example (TEST-175):** the class pays on the 15th. On 10 January a student changes from a ₹800 stop to a ₹1,000 stop. January is ₹800, February is ₹1,000. If instead the student starts the bus on 10 January at the ₹1,000 stop, January is ₹1,000. If the student stops the bus on 10 January, January is still charged and February is cancelled.
 
 ## Fee rules requested in the Batch 2 review
 
