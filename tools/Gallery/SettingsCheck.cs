@@ -20,25 +20,25 @@ internal static class SettingsCheck
     public static IEnumerable<string> Run(ThemeService themes, string folder)
     {
         var problems = new List<string>();
-        problems.AddRange(Classes(themes, folder));
-        problems.AddRange(Subjects(themes, folder));
-        problems.AddRange(Admin(themes));
-        problems.AddRange(Failures(themes));
-        problems.AddRange(SectionsCheck.Run(themes));
-        problems.AddRange(Users(themes, folder));
-        problems.AddRange(UsersCheck.Run(themes, folder));
-        problems.AddRange(StaffCheck.Run(themes, folder));
-        problems.AddRange(TeacherCheck.Run(themes, folder));
-        problems.AddRange(StaffAttendanceCheck.Run(themes, folder));
-        problems.AddRange(MachinesCheck.Run(themes, folder));
-        problems.AddRange(ExamCheck.Run(themes, folder));
-        problems.AddRange(MarksCheck.Run(themes, folder));
-        problems.AddRange(ResultsCheck.Run(themes, folder));
-        problems.AddRange(ReportCardsCheck.Run(themes, folder));
-        problems.AddRange(AttendanceCheck.Run(themes, folder));
-        problems.AddRange(FeeSetupCheck.Run(themes, folder));
-        problems.AddRange(AutoFillCheck.Run(themes, folder));
-        problems.AddRange(StudentsCheck.Run(themes, folder));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Classes", () => Classes(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Subjects", () => Subjects(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Admin", () => Admin(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Failures", () => Failures(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.SectionsCheck.Run", () => SectionsCheck.Run(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.Users", () => Users(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.UsersCheck.Run", () => UsersCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.StaffCheck.Run", () => StaffCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.TeacherCheck.Run", () => TeacherCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.StaffAttendanceCheck.Run", () => StaffAttendanceCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.MachinesCheck.Run", () => MachinesCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.ExamCheck.Run", () => ExamCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.MarksCheck.Run", () => MarksCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.ResultsCheck.Run", () => ResultsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.ReportCardsCheck.Run", () => ReportCardsCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.AttendanceCheck.Run", () => AttendanceCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.FeeSetupCheck.Run", () => FeeSetupCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.AutoFillCheck.Run", () => AutoFillCheck.Run(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.StudentsCheck.Run", () => StudentsCheck.Run(themes, folder)));
         themes.Apply(AppTheme.Light);
         return problems;
     }
