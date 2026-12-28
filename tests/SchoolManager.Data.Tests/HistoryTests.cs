@@ -373,6 +373,11 @@ public sealed class HistoryTests : FeeTests
             await watch.Step(nameof(SaveStaffSalaryAction), Head,
                 () => new SaveStaffSalaryAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, [new(Number("SELECT id FROM salary_component WHERE is_basic = 1;"), 2_000_000, null)]));
 
+            await watch.Step(nameof(AddStaffAdvanceAction), Head,
+                () => new AddStaffAdvanceAction(_work, _clock).RunAsync(Head, Sunita().Id, _clock.Today, 500_000, 100_000, PaymentMode.Upi, null));
+            await watch.Step(nameof(CancelStaffAdvanceAction), Head,
+                () => new CancelStaffAdvanceAction(_work, _clock).RunAsync(Head, Number("SELECT id FROM staff_advance;"), "Given twice"));
+
             var shift = new ShiftDetails("Early", new(7, 0), new(13, 0), 10, 240, 2, [7]);
             await watch.Step(nameof(SaveShiftAction), Head, () => new SaveShiftAction(_work, _clock).RunAsync(Head, null, shift));
             var early = Number("SELECT id FROM shift_group WHERE name = 'Early';");

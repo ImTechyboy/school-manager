@@ -2,8 +2,10 @@ using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Application.Fees;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Data.Backup;
+using SchoolManager.Data.Connection;
 using SchoolManager.Data.Repositories;
 using SchoolManager.Domain.Amounts;
 using Xunit;
@@ -621,6 +623,38 @@ public sealed class DailyBookTests : FeeTests
             Accountant, new CollectFee(Guid.NewGuid(), payment, preview.Value.Lines, mode));
         Assert.True(saved.IsSuccess, saved.Error?.Message);
         return saved.Value;
+    }
+
+    // TEST-178: a cash advance goes into the daily book and takes cash out of the box (RULE-30).
+    [Fact]
+    public async Task A_cash_advance_is_in_the_book_and_comes_back_when_it_is_cancelled()
+    {
+        On("2026-04-10");
+        var work = new UnitOfWorkFactory(_pc.Database, _clock);
+        var staff = (await new AddStaffAction(work, _clock).RunAsync(
+            Head, new("Sunita Verma", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1)))).Value;
+        Assert.True((await Move(Accountant, MovementKind.Added, 10_000)).IsSuccess);
+        Assert.True((await Expense(Accountant, 800)).IsSuccess);
+        var cash = (await new AddStaffAdvanceAction(work, _clock).RunAsync(Head, staff, _clock.Today, 250_000, 50_000, PaymentMode.Cash, null)).Value;
+        Assert.True((await new AddStaffAdvanceAction(work, _clock).RunAsync(Head, staff, _clock.Today, 100_000, 50_000, PaymentMode.Upi, null)).IsSuccess);
+
+        var day = await Day(Accountant, "2026-04-10");
+        Assert.Equal(Rupees(10_000 - 800 - 2_500), day.Expected);
+        Assert.Equal(Rupees(800 + 2_500), day.CashOut);
+        var lines = day.Entries.Where(entry => entry.Source == BookSource.StaffAdvance).ToList();
+        Assert.Equal(["Advance: Sunita Verma", "Advance: Sunita Verma"], lines.Select(entry => entry.About));
+        Assert.Equal([true, false], lines.Select(entry => entry.InCash));
+        Assert.Equal(Rupees(1_000), day.Upi.PaidOut);
+
+        // The next day opens with what is left in the box, and the busy-days listing has the day.
+        Assert.Equal(Rupees(6_700), (await Day(Accountant, "2026-04-11")).Opening);
+
+        On("2026-04-11");
+        Assert.True((await new CancelStaffAdvanceAction(work, _clock).RunAsync(Head, cash, "Given twice")).IsSuccess);
+        var back = await Day(Accountant, "2026-04-11");
+        Assert.Equal(Rupees(6_700 + 2_500), back.Expected);
+        Assert.Contains(back.Entries, entry => entry.Source == BookSource.StaffAdvance && entry.IsReversal && entry.IsIn);
+        Assert.Equal(Rupees(6_700), (await Day(Accountant, "2026-04-10")).Expected);
     }
 
     private long Category() => _book.Categories().Value[0].Id;

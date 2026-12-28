@@ -30,6 +30,7 @@ internal static class StaffCheck
         problems.AddRange(LeaveAsks(themes));
         problems.AddRange(Hidden(themes));
         problems.AddRange(SalaryFlow(themes));
+        problems.AddRange(AdvanceFlow(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -59,9 +60,9 @@ internal static class StaffCheck
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}-list.png"));
         OpenRow(page, "Sunita Verma");
 
-        if (!page.Tabs.IsVisible || page.Tabs.Items.Count != 3)
+        if (!page.Tabs.IsVisible || page.Tabs.Items.Count != 4)
         {
-            yield return $"{name}: the drawer of a staff member has no Details, Leave and Salary tabs";
+            yield return $"{name}: the drawer of a staff member has no Details, Leave, Salary and Advances tabs";
         }
 
         page.Tabs.SelectedIndex = 1;
@@ -333,6 +334,85 @@ internal static class StaffCheck
         adminWindow.Close();
     }
 
+    // TASK-074: the Advances tab (UI-37). The principal gives and cancels, the accountant views, the admin does not see it.
+    private static IEnumerable<string> AdvanceFlow(ThemeService themes)
+    {
+        var office = new Office();
+        var (window, page, _) = Open(themes, office, Role.Principal);
+        OpenRow(page, "Sunita Verma");
+        page.Tabs.SelectedItem = "Advances";
+        Settle(window);
+        var tab = page.AdvancesTab;
+
+        if (!tab.IsVisible || page.NameBox.IsVisible || page.SaveButton.IsVisible || !tab.GiveButton.IsVisible || !tab.FormShown)
+        {
+            yield return "The Advances tab does not replace the details and Save, or has no Give advance for the principal";
+        }
+
+        tab.AmountBox.Text = "5,000";
+        tab.MonthlyBox.Text = "6,000";
+        ShellCheck.Click(tab.GiveButton);
+        Settle(window);
+
+        if (office.SalaryStore.Advances.Count != 0 || !Words(page).Any(one => one.Contains("cannot be more than the advance", StringComparison.Ordinal)))
+        {
+            yield return "An advance with a monthly recovery above the amount is saved, or the box does not say what is wrong";
+        }
+
+        tab.MonthlyBox.Text = "1,000";
+        ShellCheck.Click(tab.GiveButton);
+        Until(() => office.SalaryStore.Advances.Count == 1 && Words(page).Any(one => one.Contains("The advance was saved", StringComparison.Ordinal)));
+        Settle(window);
+
+        if (tab.Table.Items.Count != 1 || !tab.Owed.Text.Contains("5,000", StringComparison.Ordinal) || page.Side.HasChanges)
+        {
+            yield return "After giving an advance, it is not in the list with what is owed, or the drawer says that something is not saved";
+        }
+
+        tab.Table.SelectedIndex = 0;
+        tab.AskToCancel = () => true;
+        ShellCheck.Click(tab.CancelButton);
+        Settle(window);
+
+        if (office.SalaryStore.Advances.Single().Cancelled || !Words(page).Any(one => one.Contains("Enter the reason", StringComparison.Ordinal)))
+        {
+            yield return "An advance is cancelled without a reason, or the box does not ask for one";
+        }
+
+        tab.ReasonBox.Text = "Given twice";
+        ShellCheck.Click(tab.CancelButton);
+        Until(() => office.SalaryStore.Advances.Single().Cancelled && Words(page).Any(one => one.Contains("The advance was cancelled", StringComparison.Ordinal)));
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"advances tab: {problem}";
+        }
+
+        window.Close();
+
+        var (viewWindow, viewPage, _) = Open(themes, new Office(), Role.Accountant);
+        OpenRow(viewPage, "Sunita Verma");
+        viewPage.Tabs.SelectedItem = "Advances";
+        Settle(viewWindow);
+
+        if (!viewPage.AdvancesTab.IsVisible || viewPage.AdvancesTab.FormShown)
+        {
+            yield return "The accountant does not see the Advances tab read-only";
+        }
+
+        viewWindow.Close();
+
+        var (adminWindow, adminPage, _) = Open(themes, new Office(), Role.Admin);
+        OpenRow(adminPage, "Sunita Verma");
+
+        if (adminPage.Tabs.Items.Contains("Advances"))
+        {
+            yield return "The admin sees the Advances tab";
+        }
+
+        adminWindow.Close();
+    }
+
     private static (ShellWindow Window, StaffPage Page, Office Office) Open(
         ThemeService themes, Office office, Role role, int width = 1366, int height = 720, bool dark = false)
     {
@@ -433,6 +513,31 @@ internal static class StaffCheck
         public IReadOnlyList<StaffSalary> SalariesOf(long staffId) => [.. Saved.Where(one => one.StaffId == staffId).OrderByDescending(one => one.From)];
 
         public long? SalaryOn(long staffId, DateOnly from) => Saved.FirstOrDefault(one => one.StaffId == staffId && one.From == from)?.Id;
+
+        public List<StaffAdvance> Advances { get; } = [];
+
+        public IReadOnlyList<StaffAdvance> AdvancesOf(long staffId) => [.. Advances.Where(one => one.StaffId == staffId).OrderByDescending(one => one.Date)];
+
+        public StaffAdvance? Advance(long id) => Advances.FirstOrDefault(one => one.Id == id);
+
+        public long AddAdvance(NewAdvance advance, long by, DateTimeOffset at)
+        {
+            var id = Advances.Count == 0 ? 1 : Advances.Max(one => one.Id) + 1;
+            Advances.Add(new StaffAdvance(
+                id, advance.StaffId, advance.Date, advance.AmountPaise, advance.MonthlyRecoveryPaise, advance.Mode, advance.Note, false, null, 0));
+
+            return id;
+        }
+
+        public void CancelAdvance(long id, string reason, long by, DateTimeOffset at)
+        {
+            var index = Advances.FindIndex(one => one.Id == id);
+            Advances[index] = Advances[index] with { Cancelled = true, CancelReason = reason };
+        }
+
+        public bool CashClosedFrom(DateOnly day) => false;
+
+        public bool ClockWrong(DateTimeOffset now) => false;
 
         public long Save(long staffId, DateOnly from, IReadOnlyList<SalaryLine> lines, long by, DateTimeOffset at)
         {
