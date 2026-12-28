@@ -486,6 +486,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 #### UI-33 Report cards
 - **Who:** P, AD, and T for own classes. **Pattern:** Report. Choose the class, the students and the exam. Remarks can be typed beside the preview.
+- **Exam choice (DEC-126):** the chosen exam is always a column, also with a share of 0. While some marks of the chosen exam or its parts are still missing, the card leaves out the result line and shows for each subject the percentage of the exams that have marks, with a note "Not all marks are in yet". Only a finalised class shows totals, grade and result. Students are found by enrolment, never by name (two students can have the same name). Preview is black on white in both themes.
 
 ### Certificates
 
