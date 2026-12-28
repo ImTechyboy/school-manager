@@ -277,6 +277,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - Three numbers: collected today, collected this month, students present today. Then the **Staff today** card (stage 3, TASK-085): date and time, a line about the machine, five counts (Present, Late, On leave, Not arrived yet, Absent) that filter the list, and a table of name with shift, In, Out and a status chip with an icon and a word. The first three rows follow `home.staff_today_order`. **See all staff** opens the Today tab of UI-27. Without a machine the card uses hand marks only.
 - One bar chart: money collected each day for the last 14 days, with the numbers on hover and as a small table for keyboard users.
 - **Staff today order:** the list follows the setting `home.staff_today_order`; the default is problems first. The words here win over the approved pictures (`docs/approved/task-085/`), which show present staff first only as a sample.
+- **Not known (DEC-133):** a person with no punch and no hand mark, while the machine could not be read in time, shows a grey chip with the words "Not known" (with an icon). They are not counted in the five boxes and are not shown as Absent. The list can show them under "All" only. Off today staff are listed but not counted; a half-day hand mark counts as Present with the note "Half day" (DEC-131).
 - **Needs you:** approvals, results to finalise, old backups, cash gaps, late punches to approve (TASK-086). Each has a button.
 
 #### UI-07 Home, Teacher

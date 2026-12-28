@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-132
+**Last updated:** 28 December 2026, with DEC-133
 
 ## Confirmed answers: Batch 1
 
@@ -1377,6 +1377,10 @@ Planner ruling, 28 December 2026, accepting the coder's choices.
 ### DEC-132: Undo of the new school year comes after version 1
 
 PO ruling (Waver), 28 December 2026: undo of "Start new school year" (RULE-35) is not built in version 1. It is planned for v1.1 or v1.2. Until then the page says "This cannot be undone" and the way back is restoring the backup made before Start (DEC-128). Stage 2 gate and TASK-066 are not held for it.
+
+### DEC-133: Staff today shows "Not known" (TASK-085, QA on PR 159)
+
+Planner ruling, 28 December 2026. When the machine could not be read in time and a person has no punch and no hand mark, the card shows "Not known" (grey, not counted, not Absent), so a broken link is never shown as a day of absence. UI-06 has the words.
 
 ## Fee rules requested in the Batch 2 review
 
