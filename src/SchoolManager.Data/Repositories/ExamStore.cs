@@ -375,7 +375,19 @@ public sealed class ExamStore(DbConnectionFactory connections, IClock clock) : I
                 return Refuse(Finalised);
             }
 
-            if (Count(unit, "SELECT count(*) FROM mark m JOIN exam_subject s ON s.id = m.exam_subject_id WHERE s.exam_class_id = @id;", new { id }) > 0)
+            // Marks, and also the activity grades and remarks of the students of this class in this exam (BUG-361).
+            if (Count(
+                unit,
+                """
+                SELECT (SELECT count(*) FROM mark m JOIN exam_subject s ON s.id = m.exam_subject_id WHERE s.exam_class_id = @id)
+                    + (SELECT count(*) FROM activity_grade a JOIN exam_class k ON k.id = @id AND k.exam_id = a.exam_id
+                        JOIN enrolment n ON n.id = a.enrolment_id JOIN class_section o ON o.id = n.class_section_id
+                        WHERE o.class_level_id = k.class_level_id AND ifnull(o.stream_id, 0) = ifnull(k.stream_id, 0))
+                    + (SELECT count(*) FROM report_remark r JOIN exam_class k ON k.id = @id AND k.exam_id = r.exam_id
+                        JOIN enrolment n ON n.id = r.enrolment_id JOIN class_section o ON o.id = n.class_section_id
+                        WHERE o.class_level_id = k.class_level_id AND ifnull(o.stream_id, 0) = ifnull(k.stream_id, 0));
+                """,
+                new { id }) > 0)
             {
                 return Refuse(HasMarks);
             }
