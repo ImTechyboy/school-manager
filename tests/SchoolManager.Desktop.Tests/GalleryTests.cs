@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace SchoolManager.Desktop.Tests;
@@ -8,7 +9,7 @@ namespace SchoolManager.Desktop.Tests;
 /// its pictures in Light and Dark and lists what is cut off or cannot be used with the keyboard.
 /// A person still compares the pictures with the approved ones.
 /// </summary>
-public sealed class GalleryTests
+public sealed partial class GalleryTests
 {
     [Fact]
     public async Task Gallery_fits_and_works_by_keyboard()
@@ -50,9 +51,23 @@ public sealed class GalleryTests
         }
         finally
         {
+            // A retry that still passed leaves a line in progress.txt (BUG-665). Keep those lines in the test output before the folder goes.
+            // They name only the kind of error and made-up amounts, never a file name or a person.
+            var noted = Path.Combine(folder, "progress.txt");
+            if (File.Exists(noted))
+            {
+                foreach (var line in File.ReadLines(noted).Where(one => Retry().IsMatch(one)))
+                {
+                    TestContext.Current.TestOutputHelper?.WriteLine(line);
+                }
+            }
+
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [GeneratedRegex(@", try \d+ of \d+$")]
+    private static partial Regex Retry();
 
     // This test runs from tests/<project>/bin/<configuration>/net10.0, and the app is built beside it.
     private static string Gallery()
