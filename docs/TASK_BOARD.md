@@ -139,8 +139,8 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | Done (PR 154) |
 | TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | Done (PR 160) |
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | Done (PR 167) |
-| TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-008 | Done |
-| TASK-091 | True-size pictures on printer drivers (Issue 168) | 0 | P0 | TASK-090 | Done |
+| TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-008 | Done (PR 194, PR 198) |
+| TASK-091 | True-size pictures on printer drivers (Issue 168) | 0 | P0 | TASK-090 | Done (PR 194, PR 198) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
@@ -2939,8 +2939,8 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 **Acceptance Criteria**
 - [ ] **Gate:** no open P0 or P1 bugs, all tests pass, and the Product Owner's full checklist is signed.
 - [ ] The large-log test of the T-52 link (TASK-084) has passed, or the Product Owner decides to release without the direct link.
-- [ ] The 80mm test on real paper has passed, or thermal printing is marked "not yet tested" in the release notes.
-- [ ] After the print size fix (TASK-091, DEC-141) the Product Owner has printed one receipt, one report card and one ID card from the real app and checked the size, and the 80mm receipt paper test was done with the new code, **or** thermal printing is marked "not yet tested" in the release notes.
+- [ ] The 80mm test on real paper has passed with the new code (TASK-091), or thermal printing is marked "not yet tested" in the release notes.
+- [ ] After the print size fix (TASK-091, DEC-141) the Product Owner has printed one receipt, one report card and one ID card from the real app and checked the size.
 
 **Edge Cases to Handle**
 - Two different schools on two PCs never share data, keys or numbers.
