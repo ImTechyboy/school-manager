@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using QuestPDF.Fluent;
+using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
 namespace SchoolManager.Printing.Common;
@@ -90,8 +91,8 @@ public sealed class PrinterService : IPrinterService
     }
 
     /// <summary>
-    /// Issue 168: prints three A4 test pages. Each has a bar 100 mm long and a 100 mm square, drawn a different way,
-    /// so a ruler shows which way the PC's printer gets right.
+    /// Issue 168: prints three A4 test sheets. Each has seven strips that should show a bar 100 mm long, drawn six ways
+    /// of sending a picture and one plain filled bar, so a ruler shows which way this PC's printer gets right.
     /// </summary>
     public PrintResult PrintRuler(string printer)
     {
@@ -104,14 +105,11 @@ public sealed class PrinterService : IPrinterService
 
         try
         {
-            _system.Ruler(printer);
             PrintFonts.Register();
-            var pictures = Enumerable.Range(0, 3)
-                .Select(page => RulerPicture(page).GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = Qualities[0] }).Single())
-                .ToArray();
-            _system.RulerPictures(printer, pictures);
+            var notes = _system.Ruler(printer, (way, dpi) => RulerStrip(way).GenerateImages(
+                new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi }).Single());
             attempts.Add(new(0, true, "Sent to the printer."));
-            return new(true, "Sent to the printer.", attempts);
+            return new(true, notes.Count == 0 ? "Sent to the printer." : string.Join(" ", notes), attempts);
         }
         catch (Win32Exception error) when (error.NativeErrorCode == CancelledByUser)
         {
@@ -125,29 +123,22 @@ public sealed class PrinterService : IPrinterService
         }
     }
 
-    /// <summary>
-    /// A sheet of A4 with a black bar 100 mm long 20 mm from the left and the top, a square 100 mm across outlined below it,
-    /// and page + 1 small squares under that. Made as a receipt picture is, so it goes through the same drawing.
-    /// </summary>
-    internal static IDocument RulerPicture(int page) => Document.Create(document => document.Page(sheet =>
+    /// <summary>A strip 110 x 12 mm: a black bar 100 mm long and 5 mm high at the left, and as many small squares under it as its way number.</summary>
+    internal static IDocument RulerStrip(int way) => Document.Create(document => document.Page(sheet =>
     {
-        const float Left = 20;
-        sheet.Size(QuestPDF.Helpers.PageSizes.A4);
+        sheet.Size(new PageSize(110, 12, Unit.Millimetre));
         sheet.Margin(0);
         sheet.PageColor(PrintTheme.Paper);
         sheet.Content().Column(column =>
         {
-            column.Item().PaddingLeft(Left, Unit.Millimetre).PaddingTop(20, Unit.Millimetre)
-                .Width(100, Unit.Millimetre).Height(5, Unit.Millimetre).Background(PrintTheme.Ink);
-            column.Item().PaddingLeft(Left, Unit.Millimetre).PaddingTop(15, Unit.Millimetre)
-                .Width(100, Unit.Millimetre).Height(100, Unit.Millimetre).Border(1, Unit.Millimetre).BorderColor(PrintTheme.Ink);
-            column.Item().PaddingLeft(Left, Unit.Millimetre).PaddingTop(10, Unit.Millimetre).Row(row =>
+            column.Item().Width(100, Unit.Millimetre).Height(5, Unit.Millimetre).Background(PrintTheme.Ink);
+            column.Item().PaddingTop(2, Unit.Millimetre).Row(row =>
             {
-                row.Spacing(5, Unit.Millimetre);
+                row.Spacing(2, Unit.Millimetre);
 
-                for (var count = 0; count <= page; count++)
+                for (var count = 0; count < way; count++)
                 {
-                    row.ConstantItem(5, Unit.Millimetre).Height(5, Unit.Millimetre).Background(PrintTheme.Ink);
+                    row.ConstantItem(2, Unit.Millimetre).Height(2, Unit.Millimetre).Background(PrintTheme.Ink);
                 }
             });
         });
@@ -258,12 +249,10 @@ internal interface IPrintSystem
     /// <summary>Prints each page from the left edge of what the printer can print, with no smoothing.</summary>
     void PrintStrip(string printer, IReadOnlyList<StripPage> pages, double length);
 
-    /// <summary>Three test pages with the same 100 mm bar, drawn three ways (issue 168). Only Windows has them.</summary>
-    void Ruler(string printer) => throw new NotSupportedException("The ruler pages need Windows.");
-
     /// <summary>
-    /// Three more test pages (issue 168): the same pictures of a 100 mm bar as receipts are made, each sent to the printer
-    /// a different way. The pictures are of whole A4 sheets.
+    /// Three test sheets (issue 168), each with seven strips that should show a bar 100 mm long, the picture ones sent six ways.
+    /// Only Windows has them. The result says which ways did not work, empty when all did.
     /// </summary>
-    void RulerPictures(string printer, byte[][] pictures) => throw new NotSupportedException("The ruler pages need Windows.");
+    IReadOnlyList<string> Ruler(string printer, Func<int, int, byte[]> strip) =>
+        throw new NotSupportedException("The ruler pages need Windows.");
 }

@@ -129,37 +129,23 @@ public sealed class StripTests
         }
     }
 
-    // Issue 168: each ruler bar is 100 mm long with 11 ticks, method n has n + 1 small squares and page n has n + 1 at the right.
+    // Issue 168: a ruler strip holds a bar 100 mm long, and as many small squares under it as its way number.
     [Theory]
-    [InlineData(0, 0)]
-    [InlineData(1, 1)]
-    [InlineData(2, 2)]
-    public void The_ruler_bar_is_100_mm_and_tells_its_method_and_page(int method, int page)
-    {
-        var made = PrintGeometry.RulerShapes(method, page);
-
-        Assert.Equal(1 + 11 + (method + 1) + (page + 1), made.Count);
-        Assert.Contains(made, shape => shape is { X: 20, Width: 100, Height: 5 });
-        Assert.Equal(11, made.Count(shape => shape is { Width: 0.5, Height: 6 }));
-        Assert.True(PrintGeometry.RulerShapes(0, 0)[0].Y < PrintGeometry.RulerShapes(1, 0)[0].Y);
-    }
-
-    // Issue 168: the picture of a ruler sheet is true to size, so a wrong print is not the picture's fault. A 100 mm bar is 1181 dots at 300 dpi.
-    [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
-    public void The_ruler_picture_holds_a_bar_100_mm_long_and_a_square_100_mm_across(int page)
+    [InlineData(1)]
+    [InlineData(6)]
+    public void The_ruler_strip_is_110_by_12_mm_with_a_bar_100_mm_long(int way)
     {
         PrintFonts.Register();
-        var picture = Png.Read(PrinterService.RulerPicture(page)
-            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 300 }).Single());
-        var bar = Enumerable.Range(0, picture.Height).Select(y => Dark(picture, y)).FirstOrDefault(row => row.Count > 1000);
+        var picture = Png.Read(PrinterService.RulerStrip(way)
+            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 600 }).Single());
+        var bar = Enumerable.Range(0, picture.Height).Select(y => Dark(picture, y)).First(row => row.Count > 1000);
+        const int Row = 190; // 8 mm down, across the small squares
+        var squares = Enumerable.Range(0, picture.Width).Count(x => picture.Shade(x, Row) < 100 && (x == 0 || picture.Shade(x - 1, Row) >= 100));
 
-        Assert.InRange(bar.Count, 1181 - 3, 1181 + 3);
-        Assert.InRange(bar.First * 25.4 / 300, 19.5, 20.5);
-        // Along the right edge of the bar: the bar itself, 5 mm, and the right side of the square, 100 mm and a little for its 1 mm line.
-        var tall = Enumerable.Range(0, picture.Height).Count(y => picture.Shade(bar.First + bar.Count - 5, y) < 100);
-        Assert.InRange(tall * 25.4 / 300, 104.5, 107.5);
+        Assert.InRange(picture.Width * 25.4 / 600, 109.5, 110.5);
+        Assert.InRange(picture.Height * 25.4 / 600, 11.5, 12.5);
+        Assert.InRange(bar.Count * 25.4 / 600, 99.8, 100.2);
+        Assert.Equal(way, squares);
     }
 
     private static (int First, int Count) Dark(Png picture, int y)
@@ -183,6 +169,7 @@ public sealed class StripTests
             var result = new PrinterService(system).PrintRuler(Pdf);
 
             Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
+            Assert.Equal("Sent to the printer.", result.Message);
             SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
             var size = File.Exists(file) ? new FileInfo(file).Length : 0;
             Assert.True(size > 1000, $"Windows wrote {size} bytes.");

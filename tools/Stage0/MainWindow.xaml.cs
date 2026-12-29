@@ -472,8 +472,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Issue 168: six pages. Pages 4 to 6 are receipt-style pictures of a 100 mm bar and square sent three ways. Pages 1 to 3 each have three bars that should be 100 mm long, drawn three different ways (one, two or three small
-    /// squares under the bar). Page 1 is printed as the app runs, page 2 with system DPI awareness, page 3 with none.
+    /// Issue 168: three sheets. Each has seven strips, each with a bar that should be 100 mm long. Strip 0 is a plain filled bar;
+    /// strips 1 to 6 are pictures of a bar sent six ways (one to six small squares under the bar). Sheet 1 is printed as the app
+    /// runs, sheet 2 with system DPI awareness, sheet 3 with none (one to three small squares at the right edge).
     /// </summary>
     private async Task PrintRulerPages()
     {
@@ -487,7 +488,7 @@ public partial class MainWindow : Window
         var printed = await Task.Run(() => _printers.PrintRuler(printer));
         var screen = VisualTreeHelper.GetDpi(this);
         Status.Text = printed.Printed
-            ? FormattableString.Invariant($"Six ruler pages were sent (Windows Scale now {screen.DpiScaleX * 100:0}%). Pages 1 to 3 have three bars each, pages 4 to 6 have one bar and a square. The pages have one to six small squares at the right edge or under the square. Measure the long black bars and the square with a ruler. Each is 100 mm. Write down every length, page by page.")
+            ? FormattableString.Invariant($"Three ruler sheets were sent (Windows Scale now {screen.DpiScaleX * 100:0}%). Each sheet has seven strips, each with a black bar that should be 100 mm long. Measure every bar with a ruler and write down the length, sheet by sheet and strip by strip from the top. The sheets have one, two and three small squares at the right edge. {(printed.Message == "Sent to the printer." ? "" : printed.Message)}")
             : printed.Message;
     }
 
