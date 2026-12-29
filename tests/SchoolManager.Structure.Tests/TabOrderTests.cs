@@ -26,5 +26,11 @@ public sealed class TabOrderTests
 
         Assert.DoesNotContain(root.Descendants().Attributes(), a => a.Name.LocalName.EndsWith("TabIndex", StringComparison.Ordinal));
         Assert.Equal(expected, actual);
+
+        // The reference box is not drawn disabled in the file: Tab must reach it for UPI, cheque, card and bank, so the code turns it off for cash only.
+        var reference = root.Descendants(wpf + "TextBox").Single(e => (string?)e.Attribute("AutomationProperties.Name") == "Reference");
+        Assert.Null(reference.Attribute("IsEnabled"));
+        var code = File.ReadAllText(Path.Combine(Repository.Root, "tools", "Stage0", "CollectFeeSample.xaml.cs"));
+        Assert.Contains("ReferenceBox.IsEnabled = !Equals(", code, StringComparison.Ordinal);
     }
 }

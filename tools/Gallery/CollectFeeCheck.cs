@@ -1031,20 +1031,28 @@ internal static partial class StudentsCheck
         }
 
         // Tab goes in the order of UI-14.
+        // The reference stands between Paid by and the months for every way except cash (TEST-025).
         string[] order = ["StudentBox", "AmountReceived", "Fill", "", "Reference", "", "ChangeDate", "SaveAndPrint"];
-        var reached = new List<string>();
-        box.Focus();
 
-        for (var i = 0; i < order.Length; i++)
+        foreach (var way in new[] { 1, 2, 3, 4 })
         {
-            var now = (FrameworkElement)FocusManager.GetFocusedElement(window);
-            reached.Add(now.Name);
-            now.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
-        }
+            paidBy.SelectedIndex = way;
+            Until(() => view.IsReady);
+            Settle(window);
+            var reached = new List<string>();
+            box.Focus();
 
-        if (!reached.SequenceEqual(order))
-        {
-            yield return $"Tab goes to {string.Join(", ", reached)}";
+            for (var i = 0; i < order.Length; i++)
+            {
+                var now = (FrameworkElement)FocusManager.GetFocusedElement(window);
+                reached.Add(now.Name);
+                now.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            }
+
+            if (!reached.SequenceEqual(order))
+            {
+                yield return $"Tab goes to {string.Join(", ", reached)} when paid by {(PaymentMode)way}";
+            }
         }
 
         LeaveCollect(window, view);
