@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -9,6 +11,19 @@ namespace SchoolManager.Gallery;
 /// <summary>TEST-044: many amounts typed and pasted into a real MoneyBox in a shown window.</summary>
 internal static class MoneyBoxCheck
 {
+    private static bool PutOnClipboard(string text)
+    {
+        try
+        {
+            Clipboard.SetDataObject(text, true);
+            return Clipboard.ContainsText() && Clipboard.GetText() == text;
+        }
+        catch (ExternalException)
+        {
+            return false;
+        }
+    }
+
     public static IEnumerable<string> Run(FrameworkElement page)
     {
         var box = (MoneyBox)page.FindName("Money");
@@ -51,8 +66,25 @@ internal static class MoneyBoxCheck
 
                 if (paste)
                 {
-                    Clipboard.SetDataObject(entered, true);
-                    box.Paste();
+                    // The shared Windows clipboard can be busy for a moment: try a few times, and fail only if it never reads back.
+                    for (var attempt = 0; attempt < 5; attempt++)
+                    {
+                        if (attempt > 0)
+                        {
+                            Thread.Sleep(100);
+                            Empty();
+                        }
+
+                        if (PutOnClipboard(entered))
+                        {
+                            box.Paste();
+                        }
+
+                        if (box.Text == entered)
+                        {
+                            break;
+                        }
+                    }
                 }
                 else
                 {
