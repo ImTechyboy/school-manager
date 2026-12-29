@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using QuestPDF.Fluent;
+using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 
 namespace SchoolManager.Printing.Common;
@@ -89,6 +90,60 @@ public sealed class PrinterService : IPrinterService
         return new(false, Failed, attempts);
     }
 
+    /// <summary>
+    /// Issue 168: prints three A4 test sheets. Each has seven strips that should show a bar 100 mm long, drawn six ways
+    /// of sending a picture and one plain filled bar, so a ruler shows which way this PC's printer gets right.
+    /// </summary>
+    public PrintResult PrintRuler(string printer)
+    {
+        var attempts = new List<PrintAttempt>();
+
+        if (!Printers().Contains(printer, StringComparer.OrdinalIgnoreCase))
+        {
+            return new(false, NoPrinter, attempts);
+        }
+
+        try
+        {
+            PrintFonts.Register();
+            var report = _system.Ruler(printer, (way, dpi) => RulerStrip(way).GenerateImages(
+                new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi }).Single());
+            attempts.Add(new(0, true, "Sent to the printer."));
+            return new(true, report.Problems.Count == 0 ? "Sent to the printer." : string.Join(" ", report.Problems), attempts) { Notes = report.Lines };
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == CancelledByUser)
+        {
+            attempts.Add(new(0, false, error.Message));
+            return new(false, Cancelled, attempts);
+        }
+        catch (Exception error) when (IsPrinterProblem(error))
+        {
+            attempts.Add(new(0, false, error.Message));
+            return new(false, Failed, attempts);
+        }
+    }
+
+    /// <summary>A strip 110 x 12 mm: a black bar 100 mm long and 5 mm high at the left, and as many small squares under it as its way number.</summary>
+    internal static IDocument RulerStrip(int way) => Document.Create(document => document.Page(sheet =>
+    {
+        sheet.Size(new PageSize(110, 12, Unit.Millimetre));
+        sheet.Margin(0);
+        sheet.PageColor(PrintTheme.Paper);
+        sheet.Content().Column(column =>
+        {
+            column.Item().Width(100, Unit.Millimetre).Height(5, Unit.Millimetre).Background(PrintTheme.Ink);
+            column.Item().PaddingTop(2, Unit.Millimetre).Row(row =>
+            {
+                row.Spacing(2, Unit.Millimetre);
+
+                for (var count = 0; count < way; count++)
+                {
+                    row.ConstantItem(2, Unit.Millimetre).Height(2, Unit.Millimetre).Background(PrintTheme.Ink);
+                }
+            });
+        });
+    }));
+
     public PrintResult PrintStrip(BlackWhite picture, string printer)
     {
         ArgumentNullException.ThrowIfNull(picture);
@@ -175,6 +230,9 @@ internal readonly record struct StripPaper(
 /// <summary>One page of a receipt: a picture, and the size in printer dots to draw it at.</summary>
 internal sealed record StripPage(byte[] Png, int Width, int Height);
 
+/// <summary>What a ruler print says about itself: what did not work, and what each sheet was printed with (numbers only).</summary>
+internal sealed record RulerReport(IReadOnlyList<string> Problems, IReadOnlyList<string> Lines);
+
 /// <summary>The part that talks to Windows, kept apart so the rules above can be tested anywhere.</summary>
 internal interface IPrintSystem
 {
@@ -193,4 +251,11 @@ internal interface IPrintSystem
 
     /// <summary>Prints each page from the left edge of what the printer can print, with no smoothing.</summary>
     void PrintStrip(string printer, IReadOnlyList<StripPage> pages, double length);
+
+    /// <summary>
+    /// Three test sheets (issue 168), each with seven strips that should show a bar 100 mm long, the picture ones sent six ways.
+    /// Only Windows has them. The result says which ways did not work and what each sheet was printed with.
+    /// </summary>
+    RulerReport Ruler(string printer, Func<int, int, byte[]> strip) =>
+        throw new NotSupportedException("The ruler pages need Windows.");
 }

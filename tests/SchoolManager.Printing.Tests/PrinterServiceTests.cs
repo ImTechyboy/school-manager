@@ -75,6 +75,35 @@ public sealed class PrinterServiceTests
         Assert.Equal(new DrawRectangle(0, 0, 461, 640), where);
     }
 
+    // The picture is now handed to the printer in device dots (place(1, 1)), whatever the drawing system counts.
+    [Theory]
+    [InlineData(72, 203)]
+    [InlineData(72, 300)]
+    [InlineData(72, 600)]
+    [InlineData(80, 203)]
+    [InlineData(80, 300)]
+    [InlineData(80, 600)]
+    public void A_picture_drawn_in_device_dots_is_its_true_width_in_millimetres(int millimetres, int dpi)
+    {
+        var dots = (int)Math.Round(millimetres * dpi / 25.4);
+        var where = PrintGeometry.Dots(dots, dots * 2, 1, 1);
+
+        Assert.Equal(dots, where.Width);
+        Assert.Equal(millimetres, where.Width * 25.4 / dpi, 0.1);
+    }
+
+    [Fact]
+    public void An_a4_sheet_in_device_dots_is_210_by_297_mm_at_each_dpi()
+    {
+        foreach (var dpi in new[] { 203, 300, 600 })
+        {
+            var where = PrintGeometry.A4(dpi, dpi, 0, 0, 1, 1);
+
+            Assert.Equal(210, where.Width * 25.4 / dpi, 0.1);
+            Assert.Equal(297, where.Height * 25.4 / dpi, 0.1);
+        }
+    }
+
     [Fact]
     public void The_numbers_of_a_print_are_given_back_and_hold_nothing_personal()
     {
