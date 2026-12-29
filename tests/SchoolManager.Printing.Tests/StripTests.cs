@@ -1,3 +1,5 @@
+using QuestPDF.Infrastructure;
+using QuestPDF.Fluent;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Printing.Common;
 using SchoolManager.Printing.Receipts;
@@ -140,6 +142,30 @@ public sealed class StripTests
         Assert.Contains(made, shape => shape is { X: 20, Width: 100, Height: 5 });
         Assert.Equal(11, made.Count(shape => shape is { Width: 0.5, Height: 6 }));
         Assert.True(PrintGeometry.RulerShapes(0, 0)[0].Y < PrintGeometry.RulerShapes(1, 0)[0].Y);
+    }
+
+    // Issue 168: the picture of a ruler sheet is true to size, so a wrong print is not the picture's fault. A 100 mm bar is 1181 dots at 300 dpi.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void The_ruler_picture_holds_a_bar_100_mm_long_and_a_square_100_mm_across(int page)
+    {
+        PrintFonts.Register();
+        var picture = Png.Read(PrinterService.RulerPicture(page)
+            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 300 }).Single());
+        var bar = Enumerable.Range(0, picture.Height).Select(y => Dark(picture, y)).FirstOrDefault(row => row.Count > 1000);
+
+        Assert.InRange(bar.Count, 1181 - 3, 1181 + 3);
+        Assert.InRange(bar.First * 25.4 / 300, 19.5, 20.5);
+        // Along the right edge of the bar: the bar itself, 5 mm, and the right side of the square, 100 mm and a little for its 1 mm line.
+        var tall = Enumerable.Range(0, picture.Height).Count(y => picture.Shade(bar.First + bar.Count - 5, y) < 100);
+        Assert.InRange(tall * 25.4 / 300, 104.5, 107.5);
+    }
+
+    private static (int First, int Count) Dark(Png picture, int y)
+    {
+        var dark = Enumerable.Range(0, picture.Width).Where(x => picture.Shade(x, y) < 100).ToArray();
+        return dark.Length == 0 ? (0, 0) : (dark[0], dark.Length);
     }
 
     // The real Windows calls for the ruler pages, into a file, on the paper the PDF printer has.

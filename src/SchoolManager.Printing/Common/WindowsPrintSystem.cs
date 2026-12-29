@@ -217,6 +217,22 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         }
     }
 
+    /// <summary>
+    /// Issue 168: the same picture of a whole A4 sheet, sent three ways. Page 1 as receipts are sent, page 2 with the
+    /// source rectangle and unit given, page 3 after telling GDI+ the picture's dots per inch are the printer's.
+    /// </summary>
+    public void RulerPictures(string printer, byte[][] pictures)
+    {
+        using var page = new DeviceContext(printer, Portrait);
+        Numbers = null;
+        Job(page, pictures.Length, i => Draw(
+            page,
+            pictures[i],
+            (x, y) => PrintGeometry.A4(page.Get(DotsPerInchX), page.Get(DotsPerInchY), page.Get(UnprintedLeft), page.Get(UnprintedTop), x, y),
+            sharp: false,
+            variant: i));
+    }
+
     private static void RulerPage(DeviceContext page, int number)
     {
         var left = page.Get(UnprintedLeft) * 25.4 / page.Get(DotsPerInchX);
@@ -333,7 +349,7 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         drawn.PictureWidth, drawn.PictureHeight, drawn.DpiX, drawn.DpiY, drawn.ClipAcross, drawn.ClipDown, drawn.Where, ThreadAwareness());
 
     /// <param name="place">Gives the rectangle, from how many of the drawing system's pixels one printer dot is, across and down.</param>
-    private static Drawn Draw(DeviceContext page, byte[] png, Func<double, double, DrawRectangle> place, bool sharp)
+    private static Drawn Draw(DeviceContext page, byte[] png, Func<double, double, DrawRectangle> place, bool sharp, int variant = 0)
     {
         var stream = SHCreateMemStream(png, png.Length);
         Check(stream != IntPtr.Zero);
@@ -371,7 +387,23 @@ internal sealed class WindowsPrintSystem : IPrintSystem
             var where = place(
                 PrintGeometry.PixelsPerDot(across, page.Get(PrintableDotsAcross)),
                 PrintGeometry.PixelsPerDot(down, page.Get(PrintableDotsDown)));
-            CheckDrawing(GdipDrawImageRectI(surface, picture, where.Left, where.Top, where.Width, where.Height));
+
+            if (variant == 2)
+            {
+                CheckDrawing(GdipBitmapSetResolution(picture, page.Get(DotsPerInchX), page.Get(DotsPerInchY)));
+            }
+
+            if (variant == 1)
+            {
+                CheckDrawing(GdipDrawImageRectRectI(
+                    surface, picture, where.Left, where.Top, where.Width, where.Height, 0, 0, (int)pictureWidth, (int)pictureHeight,
+                    Pixels, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero));
+            }
+            else
+            {
+                CheckDrawing(GdipDrawImageRectI(surface, picture, where.Left, where.Top, where.Width, where.Height));
+            }
+
             return new((int)pictureWidth, (int)pictureHeight, dpiX, dpiY, across, down, where);
         }
         finally
@@ -644,6 +676,14 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipDrawImageRectI(IntPtr graphics, IntPtr image, int x, int y, int width, int height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDrawImageRectRectI(
+        IntPtr graphics, IntPtr image, int x, int y, int width, int height, int sourceX, int sourceY, int sourceWidth, int sourceHeight,
+        int sourceUnit, IntPtr attributes, IntPtr callback, IntPtr callbackData);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipBitmapSetResolution(IntPtr bitmap, float dpiX, float dpiY);
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipGetVisibleClipBounds(IntPtr graphics, out Bounds bounds);

@@ -105,6 +105,11 @@ public sealed class PrinterService : IPrinterService
         try
         {
             _system.Ruler(printer);
+            PrintFonts.Register();
+            var pictures = Enumerable.Range(0, 3)
+                .Select(page => RulerPicture(page).GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = Qualities[0] }).Single())
+                .ToArray();
+            _system.RulerPictures(printer, pictures);
             attempts.Add(new(0, true, "Sent to the printer."));
             return new(true, "Sent to the printer.", attempts);
         }
@@ -119,6 +124,34 @@ public sealed class PrinterService : IPrinterService
             return new(false, Failed, attempts);
         }
     }
+
+    /// <summary>
+    /// A sheet of A4 with a black bar 100 mm long 20 mm from the left and the top, a square 100 mm across outlined below it,
+    /// and page + 1 small squares under that. Made as a receipt picture is, so it goes through the same drawing.
+    /// </summary>
+    internal static IDocument RulerPicture(int page) => Document.Create(document => document.Page(sheet =>
+    {
+        const float Left = 20;
+        sheet.Size(QuestPDF.Helpers.PageSizes.A4);
+        sheet.Margin(0);
+        sheet.PageColor(PrintTheme.Paper);
+        sheet.Content().Column(column =>
+        {
+            column.Item().PaddingLeft(Left, Unit.Millimetre).PaddingTop(20, Unit.Millimetre)
+                .Width(100, Unit.Millimetre).Height(5, Unit.Millimetre).Background(PrintTheme.Ink);
+            column.Item().PaddingLeft(Left, Unit.Millimetre).PaddingTop(15, Unit.Millimetre)
+                .Width(100, Unit.Millimetre).Height(100, Unit.Millimetre).Border(1, Unit.Millimetre).BorderColor(PrintTheme.Ink);
+            column.Item().PaddingLeft(Left, Unit.Millimetre).PaddingTop(10, Unit.Millimetre).Row(row =>
+            {
+                row.Spacing(5, Unit.Millimetre);
+
+                for (var count = 0; count <= page; count++)
+                {
+                    row.ConstantItem(5, Unit.Millimetre).Height(5, Unit.Millimetre).Background(PrintTheme.Ink);
+                }
+            });
+        });
+    }));
 
     public PrintResult PrintStrip(BlackWhite picture, string printer)
     {
@@ -227,4 +260,10 @@ internal interface IPrintSystem
 
     /// <summary>Three test pages with the same 100 mm bar, drawn three ways (issue 168). Only Windows has them.</summary>
     void Ruler(string printer) => throw new NotSupportedException("The ruler pages need Windows.");
+
+    /// <summary>
+    /// Three more test pages (issue 168): the same pictures of a 100 mm bar as receipts are made, each sent to the printer
+    /// a different way. The pictures are of whole A4 sheets.
+    /// </summary>
+    void RulerPictures(string printer, byte[][] pictures) => throw new NotSupportedException("The ruler pages need Windows.");
 }
