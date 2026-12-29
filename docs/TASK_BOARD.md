@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 91 tickets (TASK-060 is closed, so 90 are to be built) and 256 tests, in 4 stages (TASK-090 is a small print diagnostic in the Stage 0 test app for Issue 168, DEC-140, and TASK-091 is the print size fix that follows from it, DEC-141; no gate waits for TASK-090, but TASK-079 waits for TASK-091; TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-087 to TASK-089 are the ID card houses, styles and printer PDFs added by the Product Owner, DEC-125; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
+**Size:** 92 tickets (TASK-060 is closed, so 91 are to be built) and 256 tests, in 4 stages (TASK-090 is a small print diagnostic in the Stage 0 test app for Issue 168, DEC-140, and TASK-091 is the print size fix that follows from it, DEC-141; no gate waits for TASK-090, but TASK-079 waits for TASK-091; TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-087 to TASK-089 are the ID card houses, styles and printer PDFs added by the Product Owner, DEC-125; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -141,6 +141,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | Done (PR 167) |
 | TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-008 | Done (PR 194, PR 198) |
 | TASK-091 | True-size pictures on printer drivers (Issue 168) | 0 | P0 | TASK-090 | Done (PR 194, PR 198) |
+| TASK-092 | Try again when another program holds a key file (BUG-661) | 1 | P3 | TASK-003 | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
@@ -2915,6 +2916,32 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - [ ] Before TASK-079 the Product Owner also prints one receipt, one report card and one ID card from the real app and checks the size.
 
 **Required Tests / Verification for Tester Agent:** the existing printing tests (no new test ID); TEST-020 by hand
+
+### TASK-092 — Try again when another program holds a key file (BUG-661)
+
+- **Phase / Milestone & Priority:** Small fix in the Stage 1 key code, P3. No gate waits for it. QA found it on 29 Dec 2026 in PR 201.
+- **Depends On:** TASK-003 (the key store)
+- **Objective:** If another program (for example a virus scanner) holds a new key file for a moment, saving the key no longer fails. Today `KeyStore.Write` saves the key to a `.tmp` file and renames it; if the rename fails once, step 1 of the setup says "The school's protected key could not be saved" and the user must try again.
+- **Spec References:** BUG-661 (QA verdict of PR 201), ARCHITECTURE.md section 5 (keys)
+
+**Files to Create / Modify**
+- src/SchoolManager.Data/Keys/KeyStore.cs : `Write` only
+- tests/SchoolManager.Data.Tests : one test with the existing test IDs of the key store (no new test ID)
+
+**Detailed Implementation Instructions**
+1. In `Write`, try the rename a few times (up to 5 tries, short waits of 50 to 500 ms) before giving up. Only `IOException` and `UnauthorizedAccessException` are tried again; the last error is passed on as now.
+2. A key is never written twice in two places, and no `.tmp` file is left after a success or after the final failure.
+3. Nothing about the content, the place or the protection of the key files changes.
+
+**DO NOT Touch / Out of Scope**
+- Any other part of the key code, the setup steps and their messages.
+
+**Acceptance Criteria**
+- [ ] A test blocks the rename for a moment and then allows it: the key is saved and no `.tmp` file is left.
+- [ ] A rename that stays blocked still gives the same message as today, and no `.tmp` file is left.
+- [ ] All existing tests pass without being changed.
+
+**Required Tests / Verification for Tester Agent:** the existing key store tests (no new test ID)
 
 ### TASK-079 — Final check and version 1 release
 
