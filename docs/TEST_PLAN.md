@@ -443,8 +443,8 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133).
 
 ### Stage 2 (TASK-070)
-- [ ] A teacher saw only their own classes, and no fees.
-- [ ] I marked a class in under a minute.
+- [x] A teacher saw only their own classes, and no fees. (29 Dec, Practice mode on the Windows 11 laptop: a menu of Home, Students, Attendance and Exams only; one class card; the Students list and its search showed only that class.)
+- [x] I marked a class in under a minute. (29 Dec, Practice mode, as the teacher: the green "Saved." bar and a footer "8 present, 4 absent, 1 half day" for 13 students; the exact time was not given and Late was not tried.)
 - [ ] I imported a punch file twice, and the second time added nothing.
 - [ ] A missing OUT punch was shown for review.
 - [ ] I entered marks, finalised results, and printed a report card.

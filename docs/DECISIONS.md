@@ -1616,3 +1616,10 @@ Requested by the Product Owner, 25 December 2026. These are ideas only. They do 
   - It receives only what one message needs. It never gets the database location, keys or passwords.
 - **v1 stays 100% offline.** Fee reminders in v1 are printed slips and an Excel phone list (RULE-15).
 - **To decide before v2:** sending a message needs the internet and shares phone numbers with an outside company. This needs its own approved decision first.
+
+### DEC-143: TEST-023 is done in a virtual machine only (29 Dec 2026)
+Planner ruling after the Product Owner said the real Windows 10 PC is a school computer with important data and will not be cut off from power.
+- **TEST-023 is a force-stop of a virtual machine**, as TEST_PLAN.md says. The earlier note that it may be done on the real Windows 10 PC with a 5-second power-button hold (written on 28 December, under TEST-203) is **withdrawn**: no real PC with school data is powered off for a test.
+- **Where:** UTM on the Product Owner's Mac (Intel Mac: Windows 10 22H2 x64 or Windows 11 x64; Apple-chip Mac: Windows 11 ARM64, which runs the x64 Stage 0 app by emulation, while Windows 10 ARM cannot), or a virtual machine on a Windows PC with the host disk cache off, or a spare PC with nothing important on it.
+- **What it blocks:** TEST-023 is a required check of the Stage 1 gate (TASK-051) and through it TASK-079. It may wait until the other hand checks are done. Nothing else is blocked by it. TEST-025 already passed 50 of 50 sudden stops of the app, and TEST-221 and TEST-232 passed; TEST-023 adds the hard stop of a whole machine during saving.
+- **Dark mode (P2, found by the Product Owner on 29 Dec):** the Staff attendance page showed a white panel and default Windows tabs in Dark mode (the tab controls had no theme style). QA's numbers BUG-646, 648, 650 and 652 belong to the fix (PR 208). The automatic Gallery check now also fails in Dark when text has too little contrast on its background.
