@@ -179,6 +179,8 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     }
 
     // GDI+ page units and GDI map modes used by the ruler pages.
+    private const int ColourOnColour = 3;
+    private const int Halftone = 4;
     private const int Millimetres100th = 3;
     private const int MillimetreUnit = 6;
     private const int BlackBrush = 4;
@@ -477,7 +479,9 @@ internal sealed class WindowsPrintSystem : IPrintSystem
                 PrintGeometry.PixelsPerDot(across, page.Get(PrintableDotsAcross)),
                 PrintGeometry.PixelsPerDot(down, page.Get(PrintableDotsDown)));
 
-            CheckDrawing(GdipDrawImageRectI(surface, picture, where.Left, where.Top, where.Width, where.Height));
+            // The picture is handed to the printer's own drawing (device dots), not to GDI+, because GDI+ drew
+            // pictures 1.25 times too big on a 125% screen scale (issue 168) while this comes out true.
+            DrawInDots(page, picture, place(1, 1), (int)pictureWidth, (int)pictureHeight, sharp);
             return new((int)pictureWidth, (int)pictureHeight, dpiX, dpiY, across, down, where);
         }
         finally
@@ -493,6 +497,27 @@ internal sealed class WindowsPrintSystem : IPrintSystem
             }
 
             Marshal.Release(stream);
+        }
+    }
+
+    private static void DrawInDots(DeviceContext page, IntPtr picture, DrawRectangle at, int pictureWidth, int pictureHeight, bool sharp)
+    {
+        var area = new Area { X = 0, Y = 0, Width = pictureWidth, Height = pictureHeight };
+        var data = new PixelData();
+        CheckDrawing(GdipBitmapLockBits(picture, ref area, ReadOnlyLock, Format32bppArgb, ref data));
+
+        try
+        {
+            var info = new DeviceBitmap
+            {
+                Size = Marshal.SizeOf<DeviceBitmap>(), Width = pictureWidth, Height = -pictureHeight, Planes = 1, BitCount = 32,
+            };
+            _ = SetStretchBltMode(page.Handle, sharp ? ColourOnColour : Halftone);
+            Check(StretchDIBits(page.Handle, at.Left, at.Top, at.Width, at.Height, 0, 0, pictureWidth, pictureHeight, data.Scan0, ref info, 0, 0x00CC0020) != 0);
+        }
+        finally
+        {
+            _ = GdipBitmapUnlockBits(picture, ref data);
         }
     }
 
@@ -723,6 +748,9 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DeleteDC(IntPtr context);
+
+    [DllImport("gdi32.dll")]
+    private static extern int SetStretchBltMode(IntPtr context, int mode);
 
     [DllImport("gdi32.dll")]
     private static extern int GetDeviceCaps(IntPtr context, int what);
