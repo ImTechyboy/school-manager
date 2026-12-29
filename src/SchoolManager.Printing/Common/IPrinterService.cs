@@ -7,6 +7,9 @@ public sealed record PrintResult(bool Printed, string Message, IReadOnlyList<Pri
 {
     /// <summary>The numbers the print used, for the Stage 0 report. Null when nothing was drawn.</summary>
     public PrintNumbers? Numbers { get; init; }
+
+    /// <summary>Lines of plain numbers about a test print, for the Stage 0 report. Empty for a normal print.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
 }
 
 /// <summary>One try at one picture quality, kept so that both results can be recorded.</summary>

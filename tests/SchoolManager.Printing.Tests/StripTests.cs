@@ -1,3 +1,5 @@
+using QuestPDF.Infrastructure;
+using QuestPDF.Fluent;
 using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Printing.Common;
 using SchoolManager.Printing.Receipts;
@@ -110,6 +112,66 @@ public sealed class StripTests
             var result = new PrinterService(system).PrintStrip(Long().Draw(), Pdf);
 
             Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
+            SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
+            var size = File.Exists(file) ? new FileInfo(file).Length : 0;
+            Assert.True(size > 1000, $"Windows wrote {size} bytes.");
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (IOException)
+            {
+                // The spooler still holds it.
+            }
+        }
+    }
+
+    // Issue 168: a ruler strip holds a bar 100 mm long, and as many small squares under it as its way number.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(6)]
+    public void The_ruler_strip_is_110_by_12_mm_with_a_bar_100_mm_long(int way)
+    {
+        PrintFonts.Register();
+        var picture = Png.Read(PrinterService.RulerStrip(way)
+            .GenerateImages(new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = 600 }).Single());
+        var bar = Enumerable.Range(0, picture.Height).Select(y => Dark(picture, y)).First(row => row.Count > 1000);
+        const int Row = 190; // 8 mm down, across the small squares
+        var squares = Enumerable.Range(0, picture.Width).Count(x => picture.Shade(x, Row) < 100 && (x == 0 || picture.Shade(x - 1, Row) >= 100));
+
+        Assert.InRange(picture.Width * 25.4 / 600, 109.5, 110.5);
+        Assert.InRange(picture.Height * 25.4 / 600, 11.5, 12.5);
+        Assert.InRange(bar.Count * 25.4 / 600, 99.8, 100.2);
+        Assert.Equal(way, squares);
+    }
+
+    private static (int First, int Count) Dark(Png picture, int y)
+    {
+        var dark = Enumerable.Range(0, picture.Width).Where(x => picture.Shade(x, y) < 100).ToArray();
+        return dark.Length == 0 ? (0, 0) : (dark[0], dark.Length);
+    }
+
+    // The real Windows calls for the ruler pages, into a file, on the paper the PDF printer has.
+    [Fact]
+    public void Windows_prints_the_ruler_pages_through_Microsoft_Print_to_PDF()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Printing needs Windows.");
+        const string Pdf = "Microsoft Print to PDF";
+        var file = Path.Combine(Path.GetTempPath(), $"ruler-{Guid.NewGuid():N}.pdf");
+        var system = new WindowsPrintSystem { OutputFile = file, AnyPaper = true };
+        Assert.SkipUnless(system.Printers().Contains(Pdf), "This PC has no Microsoft Print to PDF.");
+
+        try
+        {
+            var result = new PrinterService(system).PrintRuler(Pdf);
+
+            Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
+            Assert.Equal("Sent to the printer.", result.Message);
+            Assert.Equal(3, result.Notes.Count);
+            Assert.All(result.Notes, note => Assert.Contains("thread dpi awareness", note));
             SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
             var size = File.Exists(file) ? new FileInfo(file).Length : 0;
             Assert.True(size > 1000, $"Windows wrote {size} bytes.");
