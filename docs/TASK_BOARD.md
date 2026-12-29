@@ -139,7 +139,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | Done (PR 154) |
 | TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | Done (PR 160) |
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | Done (PR 167) |
-| TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-005 | In review (PR 194) |
+| TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-008 | In review (PR 194) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
@@ -2866,24 +2866,25 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 ### TASK-090 — Stage 0 print ruler pages (Issue 168)
 
 - **Phase / Milestone & Priority:** Stage 0 test app only, P2 (DEC-140). No gate waits for it.
-- **Depends On:** TASK-005 (the Stage 0 test app)
+- **Depends On:** TASK-008 (the Stage 0 test app)
 - **Objective:** Find out why the HP LaserJet M1005 class driver on Windows 11 prints the 72 mm sample about 1.23 times too big at a screen scale of 125%, although our drawing is exactly 210 x 297 mm.
 - **Spec References:** DEC-140, Issue 168
 
 **Files to Create / Modify**
-- tools/Stage0 : a **Print ruler pages** button and its pages
+- tools/Stage0 : a **Print ruler pages** button
+- src/SchoolManager.Printing/Common/PrinterService.cs and WindowsPrintSystem.cs : new ruler methods may be added to these two files
 - tests/SchoolManager.Printing.Tests : tests for the ruler pages (no new test ID)
 
 **Detailed Implementation Instructions**
-1. The button prints A4 pages with 100 mm bars (and a 100 mm square) drawn in different ways: as the app runs, with the printing thread system DPI aware, not DPI aware, and as a picture sent the way receipts are sent.
-2. Nothing in real printing (src/) changes. The result tells the Planner which way the driver gets right, and a real fix is a separate ticket if one is needed.
+1. The button prints A4 sheets with strips of 100 mm. Each sheet is printed a different way (as the app runs, with the printing thread system DPI aware, not DPI aware). Each sheet has one plain drawn bar and several ways of sending a picture (picture at 600 dpi 1:1, picture stretched, millimetre units, source rectangle given, and the plain Windows calls StretchDIBits and SetDIBitsToDevice). The strips stay inside the printable area.
+2. The way receipts and other pages are printed today (`Print` and `PrintStrip`) does not change. Only new ruler methods are added.
 
 **DO NOT Touch / Out of Scope**
-- Real printing code, the school app and every gate.
+- The existing printing methods (`Print`, `PrintStrip`) and their behaviour, the school app and every gate.
 
 **Acceptance Criteria**
-- [ ] The button prints the pages without an error, and the printing tests pass.
-- [ ] The Product Owner measures the bars with a ruler on the HP M1005 and reports which are 100 mm.
+- [ ] The button prints the sheets without an error, and the printing tests pass.
+- [ ] The Product Owner measures the strips with a ruler on the HP M1005 and reports the sheet number and the strip number of each strip that is 100 mm.
 
 **Required Tests / Verification for Tester Agent:** the existing printing tests (no new test ID)
 
