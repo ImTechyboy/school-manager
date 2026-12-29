@@ -20,17 +20,17 @@ Already passed, leave out: TEST-130, 131, 197 (Windows 11 on 26 Dec, Issue 76; W
 | Test | Checks | Steps | Pass |
 |---|---|---|---|
 | TEST-125 | Backup to USB, pulled out halfway | Back up to the USB stick, pull it out halfway | A plain message, and no broken file is listed. Passed on Windows 10 on 27 Dec (stick pulled during the copy, working files left on the stick, DEC-117) |
-| TEST-126 | Restore across PCs | Restore a backup made on the Windows 11 PC onto the Windows 10 PC | It opens with the Recovery Key |
+| TEST-126 | Restore across PCs | Restore a backup made on the Windows 11 PC onto the Windows 10 PC | It opens with the Recovery Key. **Not passed yet (29 Dec):** the restore worked with the backup password and a wrong key gave the warning, but the file used was an older copy (the marker address did not show) and the Recovery Key of that school was lost. Redo with a fresh copy and a new Recovery Key made on the Windows 11 PC (steps in the Planner notes) |
 | TEST-217 | Restore before login | On a PC with no data, then one with a damaged `school.db` (rename or corrupt a copy), restore with the Recovery Key. On a PC with healthy data look for it | Both work, the damaged file is kept. With healthy data restore is not offered |
 | TEST-219 | A failed restore | Make a restore fail (see the test line in TEST_PLAN.md; QA can give the exact trick), then allow it and start again | Right message, app closes with nothing more saved. After the start the earlier data is whole |
 
 ## Group C: Stage 0 leftovers (the Stage 0 test app: the Product Owner's Windows 10 PC already holds the folder `SchoolManagerStage0`, last changed on 25 Dec; copy that folder to the other PC by USB. It is not a CI download)
 | Test | Checks | Pass |
 |---|---|---|
-| TEST-020 | Print the 80mm sample at true size on A4, measure with a ruler | 72 mm wide, small Hindi readable |
+| TEST-020 | Print the 80mm sample at true size on A4, measure with a ruler | 72 mm wide, small Hindi readable. **Passed on Windows 11 on 29 Dec** (HP LaserJet 1005, Stage 0 app with the print fix of TASK-091): about 71 mm at screen scale 125% and at 100% (before the fix 89 mm), 150% by Waver's word only (no photo or measurement); the Hindi A4 receipt was complete, both copies, about 187 of 190 mm |
 | TEST-023 | Force-stop the virtual machine 3 times during "Keep saving", note the last receipt number, press "Check after restart" | Good data each time, no half receipt, at least as many receipts as noted |
-| TEST-025 | Run every check on the Windows 11 PC with the HP LaserJet 1005 | All pass |
-| TEST-026 | Open the key test made on one PC on the other, with the Recovery Key | It opens |
+| TEST-025 | Run every check on the Windows 11 PC with the HP LaserJet 1005 | All pass. **Passed on Windows 11 on 29 Dec:** speed (search 5 ms, unpaid list 600 ms, save 14 ms), 20 starts (slowest 1.0 s), locked database, 50 of 50 sudden stops, DPAPI, Light and Dark at 125%, High Contrast, minimise, maximise and close, Hindi PDF in Edge and Chrome, Collect Fee sample at 100% and 125%, and the Tab order retest (UPI reaches Reference, Cash greyed) |
+| TEST-026 | Open the key test made on one PC on the other, with the Recovery Key | It opens. **Passed on 29 Dec** (copy made on the Windows 11 PC opened on the Windows 10 PC with the Recovery Key) |
 
 ---
 
