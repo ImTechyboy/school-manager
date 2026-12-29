@@ -247,14 +247,14 @@
                                     </StackPanel>
                                     <TextBlock Style="{DynamicResource Label}" Margin="0,8,0,4" Text="Paid by" />
                                     <UniformGrid x:Name="PaidBy" Rows="1" Columns="5" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Once">
-                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="0,0,4,0" Content="Cash" IsChecked="True" GotKeyboardFocus="OnPaidByFocus" />
-                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0" Content="UPI" GotKeyboardFocus="OnPaidByFocus" />
-                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0" Content="Cheque" GotKeyboardFocus="OnPaidByFocus" />
-                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0" Content="Card" GotKeyboardFocus="OnPaidByFocus" />
-                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0,0,0" Content="Bank" GotKeyboardFocus="OnPaidByFocus" />
+                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="0,0,4,0" Content="Cash" IsChecked="True" GotKeyboardFocus="OnPaidByFocus" Checked="OnPaidByChosen" />
+                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0" Content="UPI" GotKeyboardFocus="OnPaidByFocus" Checked="OnPaidByChosen" />
+                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0" Content="Cheque" GotKeyboardFocus="OnPaidByFocus" Checked="OnPaidByChosen" />
+                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0" Content="Card" GotKeyboardFocus="OnPaidByFocus" Checked="OnPaidByChosen" />
+                                    <RadioButton GroupName="PaidBy" Style="{DynamicResource ChoiceButton}" Margin="4,0,0,0" Content="Bank" GotKeyboardFocus="OnPaidByFocus" Checked="OnPaidByChosen" />
                                     </UniformGrid>
                                     <DockPanel Margin="0,8,0,0">
-                                        <TextBox DockPanel.Dock="Right" Style="{DynamicResource InputBox}" Width="220" IsEnabled="False" AutomationProperties.Name="Reference" />
+                                        <TextBox DockPanel.Dock="Right" Style="{DynamicResource InputBox}" Width="220" x:Name="ReferenceBox" AutomationProperties.Name="Reference" />
                                         <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Label}" Margin="0,0,8,0" HorizontalAlignment="Right" Text="Reference (optional)" />
                                         <CheckBox DockPanel.Dock="Left" Style="{DynamicResource Tick}" HorizontalAlignment="Left" VerticalAlignment="Center" Content="Also pay January" />
                                     </DockPanel>

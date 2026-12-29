@@ -19,6 +19,7 @@ public partial class CollectFeeSample : UserControl
     {
         _themes = themes;
         InitializeComponent();
+        ReferenceBox.IsEnabled = false;
         SizeChanged += (_, e) =>
         {
             if (e.WidthChanged)
@@ -52,6 +53,16 @@ public partial class CollectFeeSample : UserControl
 
     // Arrow keys move between the five choices, and the choice follows.
     private void OnPaidByFocus(object sender, KeyboardFocusChangedEventArgs e) => ((RadioButton)sender).IsChecked = true;
+
+    // The reference is for UPI, cheque, card and bank. It is greyed out and skipped by Tab for cash, as on the real page.
+    // Cash is checked in the file, so this runs once before the box is built: the box is then still null.
+    private void OnPaidByChosen(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceBox is not null)
+        {
+            ReferenceBox.IsEnabled = !Equals(((RadioButton)sender).Content, "Cash");
+        }
+    }
 
     private void OnClose(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(Window.GetWindow(this));
 
