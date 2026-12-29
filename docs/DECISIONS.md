@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 28 December 2026, with DEC-138
+**Last updated:** 29 December 2026, with DEC-139
 
 ## Confirmed answers: Batch 1
 
@@ -1426,6 +1426,12 @@ Planner rulings of 28 December 2026:
 - **Column `approved_by` of a staff advance (BUG-617):** it holds the user who gave the advance. The Principal and the Accountant may both give one (DEC-136), so it does not mean that the Principal approved it. The name of the column stays, so no migration is needed.
 - **Advance paid by cheque (BUG-613):** it counts as bank in the Daily book, as in DEC-137, both when given and when cancelled.
 - **Hand test of one whole month (TASK-076, QA 28 December 2026):** before the Stage 3 gate (TASK-079) a person runs one whole month of salaries on a real Windows PC: attendance, prepare the run, make it final, pay, take a payment back, print the payslips. This is one of the Stage 3 hand checks for Waver; it adds no new test ID.
+### DEC-139: ESI rate stays 0 for this school (Issue 173, TASK-073)
+
+PO answer (Waver), 29 December 2026, 05:10 UTC: "No my school doesn't pay ESI as of now."
+- **Ruling:** the ESI rate stays at 0 for this school, so nothing is taken from anyone's pay for ESI. The app keeps the starting rule of DEC-30 (a percentage of Basic), which is built in TASK-073. No code or document change is needed.
+- **Still open, not needed now:** how ESI should be worked out if a school does pay it (Basic only, or chosen salary parts). The PO has not decided. It becomes a question only if a school asks for it, and then it is a new `needs-user` Issue (DEC-19).
+- **Closes** the open PO question in DEC-134.
 
 ## Fee rules requested in the Batch 2 review
 
