@@ -140,7 +140,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | Done (PR 160) |
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | Done (PR 167) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
-| TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | To do |
+| TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
 | TASK-074 | Staff advances | 3 | P1 | TASK-073 | Done (PR 179) |
 | TASK-075 | Work out a payslip | 3 | P0 | TASK-074 | Done (PR 172) |
