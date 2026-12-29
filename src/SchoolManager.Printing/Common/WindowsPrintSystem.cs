@@ -205,21 +205,30 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     /// Sheet 1 is printed as the app runs, sheet 2 with the printing thread system DPI aware, sheet 3 with it not DPI aware.
     /// Sheet n has n small squares at the right edge. Every strip lies inside what the printer can print.
     /// </summary>
-    /// <returns>What did not work, empty when every way did.</returns>
+    /// <returns>What did not work, and for each sheet the DPI awareness the printing thread really had and the printer's numbers.</returns>
     /// <param name="strip">The picture of a strip for a way (1 to 6) and a number of dots per inch (600 or 300), as a PNG.</param>
-    public IReadOnlyList<string> Ruler(string printer, Func<int, int, byte[]> strip)
+    public RulerReport Ruler(string printer, Func<int, int, byte[]> strip)
     {
         Numbers = null;
         var notes = new List<string>();
+        var lines = new List<string>();
 
         for (var sheet = 0; sheet < RulerAwareness.Length; sheet++)
         {
             var before = RulerAwareness[sheet] == IntPtr.Zero ? IntPtr.Zero : SetThreadDpiAwarenessContext(RulerAwareness[sheet]);
 
+            if (RulerAwareness[sheet] != IntPtr.Zero && before == IntPtr.Zero)
+            {
+                notes.Add($"Sheet {sheet + 1}: Windows would not change the DPI awareness of the printing thread, so this sheet is printed as the app runs.");
+            }
+
             try
             {
                 using var paper = new DeviceContext(printer, Portrait);
                 var number = sheet;
+                lines.Add(string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"Ruler sheet {sheet + 1}: thread dpi awareness {ThreadAwareness()}; dpi {paper.Get(DotsPerInchX)}x{paper.Get(DotsPerInchY)}; printable dots {paper.Get(PrintableDotsAcross)}x{paper.Get(PrintableDotsDown)}; unprinted {paper.Get(UnprintedLeft)},{paper.Get(UnprintedTop)}"));
                 Job(paper, 1, _ => RulerSheet(paper, number, strip, notes));
             }
             finally
@@ -231,7 +240,7 @@ internal sealed class WindowsPrintSystem : IPrintSystem
             }
         }
 
-        return notes;
+        return new(notes, lines);
     }
 
     private static void RulerSheet(DeviceContext page, int number, Func<int, int, byte[]> strip, List<string> notes)

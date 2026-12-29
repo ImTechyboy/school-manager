@@ -106,10 +106,10 @@ public sealed class PrinterService : IPrinterService
         try
         {
             PrintFonts.Register();
-            var notes = _system.Ruler(printer, (way, dpi) => RulerStrip(way).GenerateImages(
+            var report = _system.Ruler(printer, (way, dpi) => RulerStrip(way).GenerateImages(
                 new ImageGenerationSettings { ImageFormat = ImageFormat.Png, RasterDpi = dpi }).Single());
             attempts.Add(new(0, true, "Sent to the printer."));
-            return new(true, notes.Count == 0 ? "Sent to the printer." : string.Join(" ", notes), attempts);
+            return new(true, report.Problems.Count == 0 ? "Sent to the printer." : string.Join(" ", report.Problems), attempts) { Notes = report.Lines };
         }
         catch (Win32Exception error) when (error.NativeErrorCode == CancelledByUser)
         {
@@ -230,6 +230,9 @@ internal readonly record struct StripPaper(
 /// <summary>One page of a receipt: a picture, and the size in printer dots to draw it at.</summary>
 internal sealed record StripPage(byte[] Png, int Width, int Height);
 
+/// <summary>What a ruler print says about itself: what did not work, and what each sheet was printed with (numbers only).</summary>
+internal sealed record RulerReport(IReadOnlyList<string> Problems, IReadOnlyList<string> Lines);
+
 /// <summary>The part that talks to Windows, kept apart so the rules above can be tested anywhere.</summary>
 internal interface IPrintSystem
 {
@@ -251,8 +254,8 @@ internal interface IPrintSystem
 
     /// <summary>
     /// Three test sheets (issue 168), each with seven strips that should show a bar 100 mm long, the picture ones sent six ways.
-    /// Only Windows has them. The result says which ways did not work, empty when all did.
+    /// Only Windows has them. The result says which ways did not work and what each sheet was printed with.
     /// </summary>
-    IReadOnlyList<string> Ruler(string printer, Func<int, int, byte[]> strip) =>
+    RulerReport Ruler(string printer, Func<int, int, byte[]> strip) =>
         throw new NotSupportedException("The ruler pages need Windows.");
 }

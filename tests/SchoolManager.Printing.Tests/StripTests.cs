@@ -170,6 +170,8 @@ public sealed class StripTests
 
             Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
             Assert.Equal("Sent to the printer.", result.Message);
+            Assert.Equal(3, result.Notes.Count);
+            Assert.All(result.Notes, note => Assert.Contains("thread dpi awareness", note));
             SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
             var size = File.Exists(file) ? new FileInfo(file).Length : 0;
             Assert.True(size > 1000, $"Windows wrote {size} bytes.");

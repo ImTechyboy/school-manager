@@ -74,7 +74,8 @@ public partial class MainWindow : Window
         };
         ListPrinters();
         OpenReport.Click += (_, _) => ShowReport();
-        PrintRuler.Click += async (_, _) => await PrintRulerPages();
+        PrintRuler.Click += async (_, _) => await Run(PrintRulerPages);
+        _actions.Add(PrintRuler);
 
         foreach (var row in CheckList.Rows.Where(r => r.Id != CheckList.SecondScreenRow || _twoScreens))
         {
@@ -239,26 +240,29 @@ public partial class MainWindow : Window
     {
         var button = new Button { Content = text, Margin = new Thickness(0, 0, 8, 6) };
         button.SetResourceReference(StyleProperty, "SecondButton");
-        button.Click += async (_, _) =>
-        {
-            Busy(true);
-
-            try
-            {
-                await action();
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException
-                or Win32Exception or ExternalException or SqliteException or DatabaseException or KeyException)
-            {
-                Status.Text = SampleData.PlainMessage(error);
-            }
-            finally
-            {
-                Busy(false);
-            }
-        };
+        button.Click += async (_, _) => await Run(action);
         _actions.Add(button);
         return button;
+    }
+
+    // One action at a time: every action button is off until it ends, and a problem is shown in plain words.
+    private async Task Run(Func<Task> action)
+    {
+        Busy(true);
+
+        try
+        {
+            await action();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException
+            or Win32Exception or ExternalException or SqliteException or DatabaseException or KeyException)
+        {
+            Status.Text = SampleData.PlainMessage(error);
+        }
+        finally
+        {
+            Busy(false);
+        }
     }
 
     private void Busy(bool busy)
@@ -487,6 +491,9 @@ public partial class MainWindow : Window
         Status.Text = "Printing the ruler pages.";
         var printed = await Task.Run(() => _printers.PrintRuler(printer));
         var screen = VisualTreeHelper.GetDpi(this);
+        var line = FormattableString.Invariant($"Screen dpi {screen.PixelsPerInchX:0.##}x{screen.PixelsPerInchY:0.##} (scale {screen.DpiScaleX:0.###})");
+        _state.Result("a4-print").Details.AddRange(printed.Notes.Select(note => $"{note}; {line}"));
+        Changed();
         Status.Text = printed.Printed
             ? FormattableString.Invariant($"Three ruler sheets were sent (Windows Scale now {screen.DpiScaleX * 100:0}%). Each sheet has seven strips, each with a black bar that should be 100 mm long. Measure every bar with a ruler and write down the length, sheet by sheet and strip by strip from the top. The sheets have one, two and three small squares at the right edge. {(printed.Message == "Sent to the printer." ? "" : printed.Message)}")
             : printed.Message;
