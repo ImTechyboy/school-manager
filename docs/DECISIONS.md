@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 29 December 2026, with DEC-139
+**Last updated:** 29 December 2026, with DEC-141
 
 ## Confirmed answers: Batch 1
 
@@ -1432,6 +1432,22 @@ PO answer (Waver), 29 December 2026, 05:10 UTC: "No my school doesn't pay ESI as
 - **Ruling:** the ESI rate stays at 0 for this school, so nothing is taken from anyone's pay for ESI. The app keeps the starting rule of DEC-30 (a percentage of Basic), which is built in TASK-073. No code or document change is needed.
 - **Still open, not needed now:** how ESI should be worked out if a school does pay it (Basic only, or chosen salary parts). The PO has not decided. It becomes a question only if a school asks for it, and then it is a new `needs-user` Issue (DEC-19).
 - **Closes** the open PO question in DEC-134.
+
+### DEC-140: Print size diagnostic for the HP M1005 driver (Issue 168, TASK-090)
+
+Planner ruling of 29 December 2026, at the request of Coder B after the Product Owner's retest of the print fix (PR 169):
+- **What the PO saw:** on the HP LaserJet M1005 class driver (Windows 11, screen scale 125%) the 72 mm sample still prints about 1.23 times too big. Our drawing is exact: the page is 210 x 297 mm at 600 dpi. Changing the Windows display scale made it fine, so the enlargement happens after our drawing and follows the Windows scale.
+- **Ruler pages (TASK-090):** a diagnostic button in the Stage 0 test app only, with no change to real printing. The PO measured the first 9 bars: all printed 100 mm, so a plain drawing is right. The 80 mm sample still printed 89 mm wide, so the problem is in how a picture (bitmap) is sent to the printer. Coder B added pages that send a picture the way receipts are sent.
+- **Next:** when the PO reports which pages are right, the Planner opens a fix ticket for the real printing code (TASK-091, DEC-141). TEST-020 stays open until the PO prints 72 mm at normal scale and confirms it.
+- **No new test ID.** The Stage 0 build for the PO comes from the workflow `.github/workflows/stage0.yml` (manual start, any branch).
+
+### DEC-141: Pictures print through StretchDIBits (Issue 168, TASK-091)
+
+Planner ruling of 29 December 2026, after the Product Owner measured the third ruler build (TASK-090) on the HP LaserJet M1005 class driver:
+- **Finding:** drawn bars and pictures sent with the plain Windows calls StretchDIBits and SetDIBitsToDevice are exact. Pictures sent through GDI+ DrawImage print about 1.25 times too big, which follows the Windows screen scale of 125%.
+- **Ruling:** the fix is a real printing change and has its own ticket, TASK-091. `WindowsPrintSystem.Draw` sends pictures through StretchDIBits in device dots. It is built in the same PR as TASK-090 (PR 194), because it uses the same helper. QA reviews both tickets in that PR.
+- **Rules for the fix:** every output that uses `Draw` keeps its size, place, margins, colours and Hindi text. Existing printing tests pass unchanged. PDF output does not change. No new test ID. TASK-091 must be Done before the version 1 gate TASK-079.
+- **Checks by hand:** TEST-020 (80 mm sample and Hindi A4 page on the HP M1005 at 125%) and, before TASK-079, one receipt, one report card and one ID card printed from the real app.
 
 ## Fee rules requested in the Batch 2 review
 
