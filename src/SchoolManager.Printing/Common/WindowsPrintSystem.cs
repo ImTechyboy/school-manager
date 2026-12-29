@@ -184,84 +184,96 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     private const int BlackBrush = 4;
     private const int NoPen = 8;
 
+    // The thread's DPI awareness for one ruler page: the way the app runs, then system aware, then not aware.
+    private static readonly IntPtr[] RulerAwareness = [IntPtr.Zero, new(-2), new(-1)];
+
     /// <summary>
-    /// Issue 168: three pages, each with the same bar 100 mm long. Page 1 counts GDI+ pixels as the receipts do,
-    /// page 2 lets GDI+ count in millimetres, page 3 lets plain Windows GDI count in millimetres. Page n has n small squares.
+    /// Issue 168: three pages. Each has three bars that should be 100 mm long: the first counts GDI+ pixels as the
+    /// receipts do, the second lets GDI+ count in millimetres, the third lets plain Windows GDI count in millimetres.
+    /// Page 1 is printed as the app runs, page 2 with the printing thread system DPI aware, page 3 with it not DPI aware.
+    /// Page n has n small squares at the right.
     /// </summary>
     public void Ruler(string printer)
     {
-        using var page = new DeviceContext(printer, Portrait);
         Numbers = null;
-        Job(page, 3, i =>
+
+        for (var page = 0; page < RulerAwareness.Length; page++)
         {
-            var left = page.Get(UnprintedLeft) * 25.4 / page.Get(DotsPerInchX);
-            var top = page.Get(UnprintedTop) * 25.4 / page.Get(DotsPerInchY);
-            var shapes = PrintGeometry.RulerShapes(i);
-
-            if (i == 2)
-            {
-                _ = SetMapMode(page.Handle, Millimetres100th);
-                _ = SelectObject(page.Handle, GetStockObject(BlackBrush));
-                _ = SelectObject(page.Handle, GetStockObject(NoPen));
-
-                foreach (var (x, y, width, height) in shapes)
-                {
-                    // Up is positive in this map mode, so the distances down are negative.
-                    _ = Rectangle(
-                        page.Handle, (int)Math.Round((x - left) * 100), (int)Math.Round(-(y - top) * 100),
-                        (int)Math.Round((x + width - left) * 100), (int)Math.Round(-(y + height - top) * 100));
-                }
-
-                return;
-            }
-
-            var surface = IntPtr.Zero;
-            var brush = IntPtr.Zero;
+            var before = RulerAwareness[page] == IntPtr.Zero ? IntPtr.Zero : SetThreadDpiAwarenessContext(RulerAwareness[page]);
 
             try
             {
-                CheckDrawing(GdipCreateFromHDC(page.Handle, out surface));
-                CheckDrawing(GdipCreateSolidFill(0xFF000000, out brush));
-
-                if (i == 1)
-                {
-                    CheckDrawing(GdipSetPageUnit(surface, MillimetreUnit));
-
-                    foreach (var (x, y, width, height) in shapes)
-                    {
-                        CheckDrawing(GdipFillRectangle(surface, brush, (float)(x - left), (float)(y - top), (float)width, (float)height));
-                    }
-
-                    return;
-                }
-
-                CheckDrawing(GdipSetPageUnit(surface, Pixels));
-                _ = GdipGetVisibleClipBounds(surface, out var clip);
-                var across = PrintGeometry.PixelsPerDot(clip.Width, page.Get(PrintableDotsAcross));
-                var down = PrintGeometry.PixelsPerDot(clip.Height, page.Get(PrintableDotsDown));
-                var dotsX = page.Get(DotsPerInchX) / 25.4 * across;
-                var dotsY = page.Get(DotsPerInchY) / 25.4 * down;
-
-                foreach (var (x, y, width, height) in shapes)
-                {
-                    CheckDrawing(GdipFillRectangleI(
-                        surface, brush, (int)Math.Round((x - left) * dotsX), (int)Math.Round((y - top) * dotsY),
-                        (int)Math.Round(width * dotsX), (int)Math.Round(height * dotsY)));
-                }
+                using var paper = new DeviceContext(printer, Portrait);
+                var number = page;
+                Job(paper, 1, _ => RulerPage(paper, number));
             }
             finally
             {
-                if (brush != IntPtr.Zero)
+                if (before != IntPtr.Zero)
                 {
-                    _ = GdipDeleteBrush(brush);
-                }
-
-                if (surface != IntPtr.Zero)
-                {
-                    _ = GdipDeleteGraphics(surface);
+                    _ = SetThreadDpiAwarenessContext(before);
                 }
             }
-        });
+        }
+    }
+
+    private static void RulerPage(DeviceContext page, int number)
+    {
+        var left = page.Get(UnprintedLeft) * 25.4 / page.Get(DotsPerInchX);
+        var top = page.Get(UnprintedTop) * 25.4 / page.Get(DotsPerInchY);
+        var surface = IntPtr.Zero;
+        var brush = IntPtr.Zero;
+
+        try
+        {
+            CheckDrawing(GdipCreateFromHDC(page.Handle, out surface));
+            CheckDrawing(GdipCreateSolidFill(0xFF000000, out brush));
+
+            // Pixels, counted as the printer's own dots, measured as the receipts do.
+            CheckDrawing(GdipSetPageUnit(surface, Pixels));
+            _ = GdipGetVisibleClipBounds(surface, out var clip);
+            var dotsX = page.Get(DotsPerInchX) / 25.4 * PrintGeometry.PixelsPerDot(clip.Width, page.Get(PrintableDotsAcross));
+            var dotsY = page.Get(DotsPerInchY) / 25.4 * PrintGeometry.PixelsPerDot(clip.Height, page.Get(PrintableDotsDown));
+
+            foreach (var (x, y, width, height) in PrintGeometry.RulerShapes(0, number))
+            {
+                CheckDrawing(GdipFillRectangleI(
+                    surface, brush, (int)Math.Round((x - left) * dotsX), (int)Math.Round((y - top) * dotsY),
+                    (int)Math.Round(width * dotsX), (int)Math.Round(height * dotsY)));
+            }
+
+            // GDI+ counting in millimetres.
+            CheckDrawing(GdipSetPageUnit(surface, MillimetreUnit));
+
+            foreach (var (x, y, width, height) in PrintGeometry.RulerShapes(1, number))
+            {
+                CheckDrawing(GdipFillRectangle(surface, brush, (float)(x - left), (float)(y - top), (float)width, (float)height));
+            }
+        }
+        finally
+        {
+            if (brush != IntPtr.Zero)
+            {
+                _ = GdipDeleteBrush(brush);
+            }
+
+            if (surface != IntPtr.Zero)
+            {
+                _ = GdipDeleteGraphics(surface);
+            }
+        }
+
+        // Plain Windows GDI, in hundredths of a millimetre. Up is positive in this map mode, so the distances down are negative.
+        _ = SetMapMode(page.Handle, Millimetres100th);
+        _ = SelectObject(page.Handle, GetStockObject(BlackBrush));
+        _ = SelectObject(page.Handle, GetStockObject(NoPen));
+
+        foreach (var (x, y, width, height) in PrintGeometry.RulerShapes(2, number))
+        {
+            _ = Rectangle(
+                page.Handle, (int)Math.Round((x - left) * 100), (int)Math.Round(-(y - top) * 100),
+                (int)Math.Round((x + width - left) * 100), (int)Math.Round(-(y + height - top) * 100));
+        }
     }
 
     private void Job(DeviceContext page, int pages, Action<int> draw)
@@ -602,6 +614,9 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetThreadDpiAwarenessContext();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 
     [DllImport("user32.dll")]
     private static extern int GetAwarenessFromDpiAwarenessContext(IntPtr context);

@@ -127,19 +127,19 @@ public sealed class StripTests
         }
     }
 
-    // Issue 168: the ruler pages hold a bar 100 mm long and a square 100 mm across, and page n holds n small squares.
+    // Issue 168: each ruler bar is 100 mm long with 11 ticks, method n has n + 1 small squares and page n has n + 1 at the right.
     [Theory]
-    [InlineData(0, 12)]
-    [InlineData(1, 13)]
-    [InlineData(2, 14)]
-    public void The_ruler_page_has_a_100_mm_bar_and_the_page_number(int page, int shapes)
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    public void The_ruler_bar_is_100_mm_and_tells_its_method_and_page(int method, int page)
     {
-        var made = PrintGeometry.RulerShapes(page);
+        var made = PrintGeometry.RulerShapes(method, page);
 
-        Assert.Equal(shapes + 5, made.Count);
+        Assert.Equal(1 + 11 + (method + 1) + (page + 1), made.Count);
         Assert.Contains(made, shape => shape is { X: 20, Width: 100, Height: 5 });
-        Assert.Contains(made, shape => shape is { Width: 100, Height: 1 });
-        Assert.Contains(made, shape => shape is { Width: 1, Height: 100 });
+        Assert.Equal(11, made.Count(shape => shape is { Width: 0.5, Height: 6 }));
+        Assert.True(PrintGeometry.RulerShapes(0, 0)[0].Y < PrintGeometry.RulerShapes(1, 0)[0].Y);
     }
 
     // The real Windows calls for the ruler pages, into a file, on the paper the PDF printer has.

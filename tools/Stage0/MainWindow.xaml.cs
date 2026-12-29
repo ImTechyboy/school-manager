@@ -472,8 +472,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Issue 168: three pages with the same bar 100 mm long, drawn three different ways. Measure each bar with a ruler.
-    /// Page 1 has one small square, page 2 has two, page 3 has three.
+    /// Issue 168: three pages. Each has three bars that should be 100 mm long, drawn three different ways (one, two or three small
+    /// squares under the bar). Page 1 is printed as the app runs, page 2 with system DPI awareness, page 3 with none.
     /// </summary>
     private async Task PrintRulerPages()
     {
@@ -486,7 +486,7 @@ public partial class MainWindow : Window
         Status.Text = "Printing the ruler pages.";
         var printed = await Task.Run(() => _printers.PrintRuler(printer));
         Status.Text = printed.Printed
-            ? "Three ruler pages were sent. Measure the long black bar on each page with a ruler. It should be 100 mm. Page 1 has one small square, page 2 has two, page 3 has three."
+            ? "Three ruler pages were sent. On each page measure the three long black bars with a ruler. Each should be 100 mm. Write down the length of every bar. The pages have one, two and three small squares at the right edge."
             : printed.Message;
     }
 
