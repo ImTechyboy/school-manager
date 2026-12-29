@@ -300,20 +300,23 @@ public sealed class KeyTests : IDisposable
 
     // TEST-008 (BUG-661): another program holds the key file for a moment, then lets go. The key is saved.
     [Fact]
-    public async Task A_key_file_held_for_a_moment_is_saved_when_it_is_let_go()
+    public void A_key_file_held_for_a_moment_is_saved_when_it_is_let_go()
     {
         var target = Path.Combine(Keys, "password.json");
         Directory.CreateDirectory(Path.Combine(target, "held"));
-        var letGo = Task.Run(async () =>
+
+        // A thread of its own, so a busy test run cannot delay the letting go past the last try.
+        var letGo = new Thread(() =>
         {
-            await Task.Delay(120, TestContext.Current.CancellationToken);
+            Thread.Sleep(60);
             Directory.Delete(target, recursive: true);
-        }, TestContext.Current.CancellationToken);
+        });
+        letGo.Start();
 
         StoreFor().SaveForPassword(_key, Password);
-        await letGo;
+        letGo.Join();
 
-        Assert.Equal([ "password.json" ], Directory.GetFiles(Keys).Select(Path.GetFileName));
+        Assert.Equal(["password.json"], Directory.GetFiles(Keys).Select(Path.GetFileName));
         using var opened = StoreFor().OpenWithPassword(Password);
         AssertSameKey(opened);
     }
