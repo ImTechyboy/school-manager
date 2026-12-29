@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 89 tickets (TASK-060 is closed, so 88 are to be built) and 256 tests, in 4 stages (TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-087 to TASK-089 are the ID card houses, styles and printer PDFs added by the Product Owner, DEC-125; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
+**Size:** 90 tickets (TASK-060 is closed, so 89 are to be built) and 256 tests, in 4 stages (TASK-090 is a small print diagnostic in the Stage 0 test app for Issue 168, DEC-140, and no gate waits for it; TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-087 to TASK-089 are the ID card houses, styles and printer PDFs added by the Product Owner, DEC-125; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -139,6 +139,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-087 | Houses and the student's ID card address | 3 | P2 | TASK-067 | Done (PR 154) |
 | TASK-088 | ID card styles, colours and preview | 3 | P2 | TASK-068, TASK-087 | Done (PR 160) |
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | Done (PR 167) |
+| TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-005 | In review (PR 194) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
@@ -2861,6 +2862,30 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - A class with no students, a student with no photo, a folder that cannot be written to, and a very large school (many classes in a row, with progress and a cancel button).
 
 **Required Tests / Verification for Tester Agent:** TEST-170 (examples added)
+
+### TASK-090 — Stage 0 print ruler pages (Issue 168)
+
+- **Phase / Milestone & Priority:** Stage 0 test app only, P2 (DEC-140). No gate waits for it.
+- **Depends On:** TASK-005 (the Stage 0 test app)
+- **Objective:** Find out why the HP LaserJet M1005 class driver on Windows 11 prints the 72 mm sample about 1.23 times too big at a screen scale of 125%, although our drawing is exactly 210 x 297 mm.
+- **Spec References:** DEC-140, Issue 168
+
+**Files to Create / Modify**
+- tools/Stage0 : a **Print ruler pages** button and its pages
+- tests/SchoolManager.Printing.Tests : tests for the ruler pages (no new test ID)
+
+**Detailed Implementation Instructions**
+1. The button prints A4 pages with 100 mm bars (and a 100 mm square) drawn in different ways: as the app runs, with the printing thread system DPI aware, not DPI aware, and as a picture sent the way receipts are sent.
+2. Nothing in real printing (src/) changes. The result tells the Planner which way the driver gets right, and a real fix is a separate ticket if one is needed.
+
+**DO NOT Touch / Out of Scope**
+- Real printing code, the school app and every gate.
+
+**Acceptance Criteria**
+- [ ] The button prints the pages without an error, and the printing tests pass.
+- [ ] The Product Owner measures the bars with a ruler on the HP M1005 and reports which are 100 mm.
+
+**Required Tests / Verification for Tester Agent:** the existing printing tests (no new test ID)
 
 ### TASK-079 — Final check and version 1 release
 
