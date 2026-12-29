@@ -1438,7 +1438,7 @@ PO answer (Waver), 29 December 2026, 05:10 UTC: "No my school doesn't pay ESI as
 Planner ruling of 29 December 2026, at the request of Coder B after the Product Owner's retest of the print fix (PR 169):
 - **What the PO saw:** on the HP LaserJet M1005 class driver (Windows 11, screen scale 125%) the 72 mm sample still prints about 1.23 times too big. Our drawing is exact: the page is 210 x 297 mm at 600 dpi. Changing the Windows display scale made it fine, so the enlargement happens after our drawing and follows the Windows scale.
 - **Ruler pages (TASK-090):** a diagnostic button in the Stage 0 test app only, with no change to real printing. The PO measured the first 9 bars: all printed 100 mm, so a plain drawing is right. The 80 mm sample still printed 89 mm wide, so the problem is in how a picture (bitmap) is sent to the printer. Coder B added pages that send a picture the way receipts are sent.
-- **Next:** when the PO reports which pages are right, the Planner opens a fix ticket for the real printing code (a separate PR, with QA). TEST-020 stays open until the PO prints 72 mm at normal scale and confirms it.
+- **Next:** when the PO reports which pages are right, the Planner opens a fix ticket for the real printing code (TASK-091, DEC-141). TEST-020 stays open until the PO prints 72 mm at normal scale and confirms it.
 - **No new test ID.** The Stage 0 build for the PO comes from the workflow `.github/workflows/stage0.yml` (manual start, any branch).
 
 ### DEC-141: Pictures print through StretchDIBits (Issue 168, TASK-091)
