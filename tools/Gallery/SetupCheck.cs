@@ -1,5 +1,6 @@
 using System.IO;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Backup;
@@ -768,7 +769,27 @@ internal static class SetupCheck
         {
             Data.Dispose();
             Signer.Dispose();
-            Directory.Delete(Root, recursive: true);
+            DeleteRoot();
+        }
+
+        // A key file written a moment ago can still be open on a busy runner: wait for it, a few tries only.
+        // A folder that stays locked, or any other error, is still raised.
+        private void DeleteRoot()
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    Directory.Delete(Root, recursive: true);
+                    return;
+                }
+                catch (Exception problem) when (attempt < 10 && problem is IOException or UnauthorizedAccessException)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    Thread.Sleep(200);
+                }
+            }
         }
 
         private static void Must(Task<Result> work)
