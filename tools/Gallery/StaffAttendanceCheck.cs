@@ -23,6 +23,7 @@ internal static class StaffAttendanceCheck
         foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
         {
             problems.AddRange(Look(themes, theme, folder));
+            problems.AddRange(PlainTabs(themes, theme));
         }
 
         problems.AddRange(Receptionist(themes));
@@ -62,6 +63,24 @@ internal static class StaffAttendanceCheck
             yield return $"{name}: Mark selected is on before a row is chosen";
         }
 
+        // Only the tab names are semi-bold. The font of a tab is passed on to all that is inside it (BUG-646).
+        if (GalleryCheck.Elements(page).OfType<TextBlock>().First(text => text.Text == "Not marked").FontWeight != FontWeights.Normal)
+        {
+            yield return $"{name}: the text in a tab is bold";
+        }
+
+        var day = GalleryCheck.Elements(page).OfType<TabItem>().First(tab => Equals(tab.Header, "Day"));
+
+        if (!GalleryCheck.Elements(day).OfType<TextBlock>().Any(text => text.Text == "Day" && text.FontWeight == FontWeights.SemiBold))
+        {
+            yield return $"{name}: the name of a tab is not semi-bold";
+        }
+
+        foreach (var problem in Fit(window, page))
+        {
+            yield return $"{name}, Day tab: {problem}";
+        }
+
         page.EveryoneTable.SelectedItem = page.EveryoneTable.Items[0];
         ShellCheck.Pump();
 
@@ -74,6 +93,15 @@ internal static class StaffAttendanceCheck
         if (page.GetButton.Visibility == Visibility.Visible)
         {
             yield return $"{name}: Get from machine is shown with no link to a machine";
+        }
+
+        // The Month tab, cut off or unreadable in neither theme (BUG-648).
+        page.Tabs.SelectedIndex = 1;
+        SettingsCheck.Until(() => page.MonthTable.Items.Count == 1);
+
+        foreach (var problem in Fit(window, page))
+        {
+            yield return $"{name}, Month tab: {problem}";
         }
 
         // The Review tab lists nothing when no punch is wrong, and the Principal may match an ID.
@@ -91,6 +119,11 @@ internal static class StaffAttendanceCheck
             yield return $"{name}: the Principal has no Match this ID button";
         }
 
+        foreach (var problem in Fit(window, page))
+        {
+            yield return $"{name}, Review tab: {problem}";
+        }
+
         // The Today tab (TASK-085): nobody has a shift in the pretend school, so nobody is listed.
         page.Tabs.SelectedIndex = StaffAttendancePage.TodayTab;
         SettingsCheck.Until(() => page.TodayCard.IsReady);
@@ -101,10 +134,59 @@ internal static class StaffAttendanceCheck
             yield return $"{name}: the Today tab does not say that no staff are listed";
         }
 
+        foreach (var problem in Fit(window, page))
+        {
+            yield return $"{name}, Today tab: {problem}";
+        }
+
         page.Tabs.SelectedIndex = 0;
         ShellCheck.Pump();
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"{name}.png"));
+        window.Close();
+    }
+
+    private static IEnumerable<string> Fit(Window window, FrameworkElement page)
+    {
+        ShellCheck.Pump();
+        window.UpdateLayout();
+        ShellCheck.Pump();
+        return GalleryCheck.Cut(page).ToList();
+    }
+
+    // The Students and Staff tabs of the attendance page have the same tab look: the names are semi-bold, the text inside is not, and
+    // nothing is cut off or hard to read in either theme (BUG-646, BUG-648, BUG-650).
+    private static IEnumerable<string> PlainTabs(ThemeService themes, AppTheme theme)
+    {
+        themes.Apply(theme);
+        var tabs = new TabControl();
+
+        foreach (var header in new[] { "Students", "Staff" })
+        {
+            var inside = new TextBlock { Text = $"{header} page" };
+            inside.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+            tabs.Items.Add(new TabItem { Header = header, Content = inside });
+        }
+
+        var window = new Window { Content = tabs, Width = 640, Height = 320, ShowInTaskbar = false };
+        window.SetResourceReference(Control.BackgroundProperty, "Background");
+        window.Show();
+
+        foreach (var problem in Fit(window, tabs))
+        {
+            yield return $"Attendance tabs, {theme}: {problem}";
+        }
+
+        if (GalleryCheck.Elements(tabs).OfType<TextBlock>().First(text => text.Text == "Students page").FontWeight != FontWeights.Normal)
+        {
+            yield return $"Attendance tabs, {theme}: the text in a tab is bold";
+        }
+
+        if (!GalleryCheck.Elements(tabs).OfType<TextBlock>().Any(text => text.Text == "Staff" && text.FontWeight == FontWeights.SemiBold))
+        {
+            yield return $"Attendance tabs, {theme}: the name of a tab is not semi-bold";
+        }
+
         window.Close();
     }
 

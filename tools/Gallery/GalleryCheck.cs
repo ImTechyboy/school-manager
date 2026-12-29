@@ -406,7 +406,7 @@ internal static class GalleryCheck
         return false;
     }
 
-    // BUG-669: a control the theme does not style keeps the Windows light look, so in Dark the text sits on a white panel and cannot be read.
+    // BUG-646, BUG-648: a control the theme does not style keeps the Windows light look, so in Dark the text sits on a white panel and cannot be read.
     // Every text that shows in Dark must reach contrast 3 against what is painted behind it. Paper keeps dark text on white, which passes.
     private static IEnumerable<string> Unreadable(FrameworkElement view)
     {
