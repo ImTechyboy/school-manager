@@ -25,7 +25,6 @@ public sealed class PayslipTests
         PayslipLine[] lines =
         [
             new(0, "Basic", PartKind.Earning, new Money(basic), false, false),
-            new(0, "House rent", PartKind.Earning, new Money(560_000), false, false),
             new(0, "Provident fund", PartKind.Deduction, new Money(336_000), false, false),
             new(0, "Advance recovery", PartKind.Deduction, new Money(400_000), true, false),
             .. more,
@@ -96,7 +95,7 @@ public sealed class PayslipTests
     [InlineData("सुनीता")]
     [InlineData("Sunrise Public School")]
     [InlineData("2026-27/P-0001")]
-    [InlineData("₹26,240")]
+    [InlineData("₹20,640")]
     public void The_words_can_be_read_back_from_the_PDF(string word)
     {
         var text = PdfText.Read(new Payslip([Slip()]).GeneratePdf());
