@@ -298,6 +298,32 @@ public sealed class KeyTests : IDisposable
         }
     }
 
+    // TEST-008 (BUG-661): another program holds the key file for a moment, then lets go. The key is saved.
+    [Fact]
+    public void A_key_file_held_for_a_moment_is_saved_when_it_is_let_go()
+    {
+        var target = Path.Combine(Keys, "password.json");
+        Directory.CreateDirectory(Path.Combine(target, "held"));
+
+        // A thread of its own, so a busy test run cannot delay the letting go past the last try. The hold
+        // is let go 100 ms after the temporary file appears, which is just before the first rename, so the
+        // first try is blocked and the third (after 50 and 100 ms) succeeds. Without the retry this fails.
+        var letGo = new Thread(() =>
+        {
+            SpinWait.SpinUntil(() => Directory.GetFiles(Keys, "*.tmp").Length > 0, TimeSpan.FromSeconds(30));
+            Thread.Sleep(100);
+            Directory.Delete(target, recursive: true);
+        });
+        letGo.Start();
+
+        StoreFor().SaveForPassword(_key, Password);
+        letGo.Join();
+
+        Assert.Equal(["password.json"], Directory.GetFiles(Keys).Select(Path.GetFileName));
+        using var opened = StoreFor().OpenWithPassword(Password);
+        AssertSameKey(opened);
+    }
+
     // BUG-015: the rename fails, so the temporary file is removed and nothing else changes.
     [Fact]
     public void A_failed_rename_leaves_no_temporary_file()
