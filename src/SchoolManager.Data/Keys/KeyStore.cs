@@ -268,7 +268,7 @@ public sealed class KeyStore
                     stream.Flush(flushToDisk: true);
                 }
 
-                File.Move(temporary, target, overwrite: true);
+                Rename(temporary, target);
             }
             finally
             {
@@ -278,6 +278,27 @@ public sealed class KeyStore
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SecurityException)
         {
             throw new KeyException(KeyProblem.CouldNotSave);
+        }
+    }
+
+    // Another program (a virus scanner, for example) may hold the file for a moment, so the rename is tried
+    // a few times. Only a file that is busy or not allowed is tried again; the last error is passed on.
+    private static void Rename(string temporary, string target)
+    {
+        const int Tries = 5;
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temporary, target, overwrite: true);
+                return;
+            }
+            catch (Exception error) when (attempt < Tries && error is IOException or UnauthorizedAccessException)
+            {
+                // 50, 100, 200 and 400 ms.
+                Thread.Sleep(25 << attempt);
+            }
         }
     }
 

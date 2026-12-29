@@ -298,6 +298,26 @@ public sealed class KeyTests : IDisposable
         }
     }
 
+    // TEST-008 (BUG-661): another program holds the key file for a moment, then lets go. The key is saved.
+    [Fact]
+    public async Task A_key_file_held_for_a_moment_is_saved_when_it_is_let_go()
+    {
+        var target = Path.Combine(Keys, "password.json");
+        Directory.CreateDirectory(Path.Combine(target, "held"));
+        var letGo = Task.Run(async () =>
+        {
+            await Task.Delay(120, TestContext.Current.CancellationToken);
+            Directory.Delete(target, recursive: true);
+        }, TestContext.Current.CancellationToken);
+
+        StoreFor().SaveForPassword(_key, Password);
+        await letGo;
+
+        Assert.Equal([ "password.json" ], Directory.GetFiles(Keys).Select(Path.GetFileName));
+        using var opened = StoreFor().OpenWithPassword(Password);
+        AssertSameKey(opened);
+    }
+
     // BUG-015: the rename fails, so the temporary file is removed and nothing else changes.
     [Fact]
     public void A_failed_rename_leaves_no_temporary_file()
