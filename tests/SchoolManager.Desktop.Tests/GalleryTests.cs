@@ -51,14 +51,21 @@ public sealed partial class GalleryTests
         }
         finally
         {
-            // A retry that still passed leaves a line in progress.txt (BUG-665). Keep those lines in the test output before the folder goes.
+            // A retry that still passed leaves a line in progress.txt (BUG-665). Keep those lines before the folder goes: in the test output,
+            // and, as CI does not show the output of a passing test, on the summary page of the run (BUG-667).
             // They name only the kind of error and made-up amounts, never a file name or a person.
             var noted = Path.Combine(folder, "progress.txt");
             if (File.Exists(noted))
             {
-                foreach (var line in File.ReadLines(noted).Where(one => Retry().IsMatch(one)))
+                var retries = File.ReadLines(noted).Where(one => Retry().IsMatch(one)).ToList();
+                foreach (var line in retries)
                 {
                     TestContext.Current.TestOutputHelper?.WriteLine(line);
+                }
+
+                if (retries.Count > 0 && Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
+                {
+                    File.AppendAllLines(summary, ["### Gallery retries", "", .. retries.Select(one => "- " + one), ""]);
                 }
             }
 
