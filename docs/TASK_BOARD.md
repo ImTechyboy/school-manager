@@ -141,7 +141,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-089 | Print-ready ID card PDFs for an outside printer | 3 | P2 | TASK-088 | Done (PR 167) |
 | TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-008 | Done (PR 194, PR 198) |
 | TASK-091 | True-size pictures on printer drivers (Issue 168) | 0 | P0 | TASK-090 | Done (PR 194, PR 198) |
-| TASK-092 | Try again when another program holds a key file (BUG-661) | 1 | P3 | TASK-003 | To do |
+| TASK-092 | Try again when another program holds a key file (BUG-661) | 1 | P3 | TASK-003 | Done (PR 204) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
@@ -2937,9 +2937,9 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - Any other part of the key code, the setup steps and their messages.
 
 **Acceptance Criteria**
-- [ ] A test blocks the rename for a moment and then allows it: the key is saved and no `.tmp` file is left.
-- [ ] A rename that stays blocked still gives the same message as today, and no `.tmp` file is left.
-- [ ] All existing tests pass without being changed.
+- [x] A test blocks the rename for a moment and then allows it: the key is saved and no `.tmp` file is left.
+- [x] A rename that stays blocked still gives the same message as today, and no `.tmp` file is left.
+- [x] All existing tests pass without being changed.
 
 **Required Tests / Verification for Tester Agent:** the existing key store tests (no new test ID)
 
