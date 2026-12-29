@@ -90,7 +90,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         // One main button, in the footer: Mark selected, so Ctrl+S saves the mark (BUG-347). Finalise day stands beside it.
         _markOne.SetResourceReference(StyleProperty, "MainButton");
 
-        foreach (var second in new[] { _finalise, _markAll, _leave, _late, _previous, _next, _today, _import })
+        foreach (var second in new[] { _finalise, _markAll, _leave, _late, _previous, _next, _today, _import, _get, _matchId })
         {
             second.SetResourceReference(StyleProperty, "SecondButton");
         }

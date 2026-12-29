@@ -335,6 +335,11 @@ internal static class GalleryCheck
     // WPF gives an element a layout clip when it did not get the room it asked for.
     internal static IEnumerable<string> Cut(FrameworkElement view)
     {
+        foreach (var problem in Unreadable(view))
+        {
+            yield return problem;
+        }
+
         foreach (var element in Elements(view))
         {
             if (element is ScrollContentPresenter or ScrollViewer or ScrollBar or Track or Thumb or RepeatButton
@@ -400,4 +405,135 @@ internal static class GalleryCheck
 
         return false;
     }
+
+    // BUG-669: a control the theme does not style keeps the Windows light look, so in Dark the text sits on a white panel and cannot be read.
+    // Every text that shows in Dark must reach contrast 3 against what is painted behind it. Paper keeps dark text on white, which passes.
+    private static IEnumerable<string> Unreadable(FrameworkElement view)
+    {
+        if (System.Windows.Application.Current.TryFindResource("Background") is not SolidColorBrush page || Luminance(page.Color) > 0.2)
+        {
+            yield break;
+        }
+
+        foreach (var element in Elements(view))
+        {
+            if (element is not TextBlock { Text.Length: > 0 } block || !block.IsVisible || block.ActualWidth < 1
+                || block.Foreground is not SolidColorBrush ink || Faded(block) || Behind(block) is not { } behind)
+            {
+                continue;
+            }
+
+            var text = Over(ink.Color, behind);
+            var ratio = Contrast(text, behind);
+
+            if (ratio < 3.0)
+            {
+                var chain = new List<string>();
+
+                for (var up = VisualTreeHelper.GetParent(block); up is not null && chain.Count < 5; up = VisualTreeHelper.GetParent(up))
+                {
+                    chain.Add(up.GetType().Name);
+                }
+
+                yield return $"{block.GetType().Name} \"{block.Text}\" is hard to read in Dark: text {Hex(text)} on {Hex(behind)}, contrast {ratio:0.0}, inside {string.Join(" < ", chain)}";
+            }
+        }
+    }
+
+    private static bool Faded(UIElement element)
+    {
+        for (DependencyObject? up = element; up is not null; up = VisualTreeHelper.GetParent(up))
+        {
+            if (up is UIElement { Opacity: < 1 })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The colour painted behind a text, or null when it cannot be told (a picture or a gradient).
+    private static Color? Behind(FrameworkElement block)
+    {
+        var layers = new List<Color>();
+
+        for (var up = VisualTreeHelper.GetParent(block); up is not null; up = VisualTreeHelper.GetParent(up))
+        {
+            var brush = up switch
+            {
+                Border border => border.Background,
+                Panel panel => panel.Background,
+                Window window => window.Background,
+                _ => null,
+            };
+
+            if (brush is null)
+            {
+                continue;
+            }
+
+            if (brush is not SolidColorBrush solid)
+            {
+                return null;
+            }
+
+            if (solid.Color.A == 0)
+            {
+                continue;
+            }
+
+            layers.Add(solid.Color);
+
+            if (solid.Color.A == 255)
+            {
+                break;
+            }
+        }
+
+        if (layers.Count == 0 || layers[^1].A != 255)
+        {
+            return null;
+        }
+
+        var result = layers[^1];
+
+        for (var i = layers.Count - 2; i >= 0; i--)
+        {
+            result = Over(layers[i], result);
+        }
+
+        return result;
+    }
+
+    private static Color Over(Color top, Color bottom)
+    {
+        var a = top.A / 255.0;
+
+        return Color.FromRgb(
+            (byte)Math.Round(top.R * a + bottom.R * (1 - a)),
+            (byte)Math.Round(top.G * a + bottom.G * (1 - a)),
+            (byte)Math.Round(top.B * a + bottom.B * (1 - a)));
+    }
+
+    private static double Luminance(Color colour)
+    {
+        static double Part(byte value)
+        {
+            var c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+
+        return 0.2126 * Part(colour.R) + 0.7152 * Part(colour.G) + 0.0722 * Part(colour.B);
+    }
+
+    private static double Contrast(Color one, Color other)
+    {
+        var a = Luminance(one);
+        var b = Luminance(other);
+
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
+    }
+
+    private static string Hex(Color colour) => $"#{colour.R:X2}{colour.G:X2}{colour.B:X2}";
 }

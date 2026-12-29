@@ -37,6 +37,7 @@ public sealed class ThemeService : IDisposable
         "Controls/DataGrid.xaml",
         "Controls/Pages.xaml",
         "Controls/Shell.xaml",
+        "Controls/Tabs.xaml",
     ];
 
     private readonly ResourceDictionary _resources;
