@@ -214,6 +214,13 @@ internal static class TransportCheck
         ShellCheck.Click(Named<Button>(page, "FindBusStudent"));
         SettingsCheck.Until(() => Named<Button>(page, "GiveBusStop").IsEnabled);
         Named<ComboBox>(page, "BusStopChoice").SelectedIndex = 0;
+
+        // A found student with a stop chosen that is not given yet is unsaved work (BUG-577).
+        if (!UnsavedWork.In(page))
+        {
+            yield return "Transport students: a chosen stop that was not given is not counted as unsaved";
+        }
+
         store.Over = true;
         ShellCheck.Click(Named<Button>(page, "GiveBusStop"));
         SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.Contains("41 students on a vehicle with 40 seats", StringComparison.Ordinal)));
@@ -221,6 +228,11 @@ internal static class TransportCheck
         if (store.Given != (1, 1))
         {
             yield return $"Transport students: the stop was given {store.Given} (student, stop), not once";
+        }
+
+        if (UnsavedWork.In(page))
+        {
+            yield return "Transport students: nothing is unsaved after the stop was given";
         }
 
         // BUG-633: a stop given from a later day is shown, and the bus can be stopped for it.

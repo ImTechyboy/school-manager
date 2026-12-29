@@ -4,6 +4,7 @@ using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.SchoolSettings;
+using SchoolManager.Application.Transport;
 using SchoolManager.Application.Security;
 using SchoolManager.Domain.Amounts;
 using Xunit;
@@ -315,6 +316,55 @@ public sealed class NewYearTests : FeeTests
     }
 
     // Three sections, three fee amounts and students in Class 1, Class 2 and the top class, with a decision for each.
+    // TASK-072 (RULE-38): a bus stop stays with the student in the new year, and the bus fees of the new year follow it.
+    // BUG-616: also when the principal starts the year late: every month of the year is made, the late ones due on the day it starts.
+    [Theory]
+    [InlineData("2026-04-02")]
+    [InlineData("2027-05-10")]
+    [InlineData("2027-06-02")]
+    public async Task A_bus_stop_stays_with_the_student_in_the_new_year_and_the_bus_fees_follow_it(string startedOn)
+    {
+        await School(12);
+        _clock.Today = Date("2026-04-02");
+        var transport = new TransportStore(_pc.Database, _clock);
+        Assert.True((await new AddVehicleAction(transport).RunAsync(Principal, new VehicleDetails("RJ14 PA 1234", null, 40, null, null))).IsSuccess);
+        Assert.True((await new AddRouteAction(transport).RunAsync(Principal, "North", transport.Vehicles().Value.Single().Id)).IsSuccess);
+        var route = transport.Routes().Value.Single().Id;
+        Assert.True((await new AddStopAction(transport).RunAsync(Principal, route, new StopDetails("Near", 1, null, null, Money.FromRupees(800)))).IsSuccess);
+        var stop = transport.Stops(route).Value.Single().Id;
+        await Create(null);
+
+        // 1001 and 1002 move up, 1003 is in the top class and passes out. 1002 stopped the bus.
+        foreach (var student in new[] { 1001L, 1002, 1003 })
+        {
+            Assert.True((await new AssignStopAction(transport).RunAsync(Principal, student, stop, Date("2026-04-02"))).IsSuccess);
+        }
+
+        Assert.True((await new StopBusAction(transport).RunAsync(Principal, 1002, Date("2026-04-30"))).IsSuccess);
+
+        Decide();
+        await Prepare();
+        _clock.Today = Date(startedOn);
+        var started = await new StartNewYearAction(_store, new TestBackups()).RunAsync(Principal, "C:\\Backups");
+        Assert.True(started.IsSuccess, started.Error?.Message);
+        Assert.Contains("\"busStopsKept\":1", Rows("SELECT new_json FROM audit_log WHERE action = 'START' ORDER BY id DESC LIMIT 1;")[0], StringComparison.Ordinal);
+
+        string[] Stops(long student) => [.. Rows($"SELECT t.from_date || ' ' || b.name FROM student_transport t JOIN bus_stop b ON b.id = t.bus_stop_id JOIN enrolment e ON e.id = t.enrolment_id WHERE e.student_id = {student} AND e.academic_year_id = 2;")];
+        long Fees(long student) => Number($"SELECT count(*) FROM charge WHERE student_id = {student} AND source = 'TRANSPORT' AND due_date >= '2027-04-01' AND cancelled_at IS NULL;");
+
+        Assert.Equal(["2027-04-01 Near"], Stops(1001));
+        Assert.Equal(12, Fees(1001));
+        Assert.Empty(Stops(1002));
+        Assert.Equal(0, Fees(1002));
+        Assert.Empty(Stops(1003));
+
+        // The stop starts with the year: it is a seat from its first day.
+        _clock.Today = Date("2027-03-31");
+        Assert.Equal(0, transport.Students(route).Value.Used);
+        _clock.Today = Date("2027-04-01");
+        Assert.Equal(1, transport.Students(route).Value.Used);
+    }
+
     private async Task School(int pupils, bool plans = true)
     {
         if (plans)
