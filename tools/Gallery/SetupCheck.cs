@@ -785,8 +785,8 @@ internal static class SetupCheck
                 }
                 catch (Exception problem) when (attempt < 10 && problem is IOException or UnauthorizedAccessException)
                 {
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
+                    // Written to progress.txt, so a retry never passes without a trace. Only the kind of error, not its text (it names a key file).
+                    GalleryCheck.Note($"SetupCheck: the temp folder was still in use ({problem.GetType().Name}), try {attempt + 1} of 10");
                     Thread.Sleep(200);
                 }
             }

@@ -71,6 +71,7 @@ internal static class MoneyBoxCheck
                     {
                         if (attempt > 0)
                         {
+                            GalleryCheck.Note($"MoneyBoxCheck: pasting \"{entered}\" did not keep every character, try {attempt + 1} of 5");
                             Thread.Sleep(100);
                             Empty();
                         }
