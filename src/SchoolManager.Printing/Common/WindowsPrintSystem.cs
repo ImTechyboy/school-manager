@@ -181,10 +181,7 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     // GDI+ page units and GDI map modes used by the ruler pages.
     private const int ColourOnColour = 3;
     private const int Halftone = 4;
-    private const int Millimetres100th = 3;
     private const int MillimetreUnit = 6;
-    private const int BlackBrush = 4;
-    private const int NoPen = 8;
 
     // The thread's DPI awareness for one ruler sheet: the way the app runs, then system aware, then not aware.
     private static readonly IntPtr[] RulerAwareness = [IntPtr.Zero, new(-2), new(-1)];
@@ -475,13 +472,11 @@ internal sealed class WindowsPrintSystem : IPrintSystem
             _ = GdipGetImageWidth(picture, out var pictureWidth);
             _ = GdipGetImageHeight(picture, out var pictureHeight);
 
-            var where = place(
-                PrintGeometry.PixelsPerDot(across, page.Get(PrintableDotsAcross)),
-                PrintGeometry.PixelsPerDot(down, page.Get(PrintableDotsDown)));
-
             // The picture is handed to the printer's own drawing (device dots), not to GDI+, because GDI+ drew
             // pictures 1.25 times too big on a 125% screen scale (issue 168) while this comes out true.
-            DrawInDots(page, picture, place(1, 1), (int)pictureWidth, (int)pictureHeight, sharp);
+            // The report names the very same place.
+            var where = place(1, 1);
+            DrawInDots(page, picture, where, (int)pictureWidth, (int)pictureHeight, sharp);
             return new((int)pictureWidth, (int)pictureHeight, dpiX, dpiY, across, down, where);
         }
         finally
@@ -765,19 +760,6 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         IntPtr context, int x, int y, uint width, uint height, int sourceX, int sourceY, uint startScan, uint lines,
         IntPtr bits, ref DeviceBitmap info, uint usage);
 
-    [DllImport("gdi32.dll")]
-    private static extern int SetMapMode(IntPtr context, int mode);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr GetStockObject(int what);
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr SelectObject(IntPtr context, IntPtr item);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool Rectangle(IntPtr context, int left, int top, int right, int bottom);
-
     [DllImport("gdi32.dll", EntryPoint = "StartDocW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int StartDoc(IntPtr context, ref DocumentInfo document);
 
@@ -860,9 +842,6 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipCreateSolidFill(uint colour, out IntPtr brush);
-
-    [DllImport("gdiplus.dll")]
-    private static extern int GdipFillRectangle(IntPtr graphics, IntPtr brush, float x, float y, float width, float height);
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipFillRectangleI(IntPtr graphics, IntPtr brush, int x, int y, int width, int height);

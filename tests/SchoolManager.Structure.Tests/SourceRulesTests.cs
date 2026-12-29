@@ -184,4 +184,29 @@ public sealed partial class SourceRulesTests
 
     [GeneratedRegex(@"\bTo(?:Double|Single|Decimal)\b|\bGet(?:Double|Float|Decimal)\b")]
     private static partial Regex FractionConversion();
+
+    // Issue 168: GDI+ drew pictures 1.25 times too big on a 125% screen scale. Real printing must stay on the
+    // printer's own drawing (StretchDIBits in device dots), so GDI+ may not draw the picture of a page again.
+    [Fact]
+    public void Printing_draws_pictures_in_device_dots_and_not_with_GDI_plus()
+    {
+        var source = File.ReadAllText(Path.Combine(Repository.Root, "src", "SchoolManager.Printing", "Common", "WindowsPrintSystem.cs"));
+
+        var draw = Between(source, "private static Drawn Draw(", "private static void DrawInDots(");
+        var inDots = Between(source, "private static void DrawInDots(", "private static bool IsOffline(");
+
+        Assert.Contains("DrawInDots(", draw);
+        Assert.DoesNotContain("GdipDrawImage", draw);
+        Assert.Contains("StretchDIBits(", inDots);
+        Assert.DoesNotContain("GdipDrawImage", inDots);
+    }
+
+    private static string Between(string source, string start, string end)
+    {
+        var from = source.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(from >= 0, $"{start} was not found.");
+        var to = source.IndexOf(end, from, StringComparison.Ordinal);
+        Assert.True(to > from, $"{end} was not found after {start}.");
+        return source[from..to];
+    }
 }
