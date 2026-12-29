@@ -127,6 +127,53 @@ public sealed class StripTests
         }
     }
 
+    // Issue 168: the ruler pages hold a bar 100 mm long and a square 100 mm across, and page n holds n small squares.
+    [Theory]
+    [InlineData(0, 12)]
+    [InlineData(1, 13)]
+    [InlineData(2, 14)]
+    public void The_ruler_page_has_a_100_mm_bar_and_the_page_number(int page, int shapes)
+    {
+        var made = PrintGeometry.RulerShapes(page);
+
+        Assert.Equal(shapes + 5, made.Count);
+        Assert.Contains(made, shape => shape is { X: 20, Width: 100, Height: 5 });
+        Assert.Contains(made, shape => shape is { Width: 100, Height: 1 });
+        Assert.Contains(made, shape => shape is { Width: 1, Height: 100 });
+    }
+
+    // The real Windows calls for the ruler pages, into a file, on the paper the PDF printer has.
+    [Fact]
+    public void Windows_prints_the_ruler_pages_through_Microsoft_Print_to_PDF()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Printing needs Windows.");
+        const string Pdf = "Microsoft Print to PDF";
+        var file = Path.Combine(Path.GetTempPath(), $"ruler-{Guid.NewGuid():N}.pdf");
+        var system = new WindowsPrintSystem { OutputFile = file, AnyPaper = true };
+        Assert.SkipUnless(system.Printers().Contains(Pdf), "This PC has no Microsoft Print to PDF.");
+
+        try
+        {
+            var result = new PrinterService(system).PrintRuler(Pdf);
+
+            Assert.True(result.Printed, string.Join("; ", result.Attempts.Select(a => a.Detail)));
+            SpinWait.SpinUntil(() => File.Exists(file) && new FileInfo(file).Length > 1000, TimeSpan.FromSeconds(30));
+            var size = File.Exists(file) ? new FileInfo(file).Length : 0;
+            Assert.True(size > 1000, $"Windows wrote {size} bytes.");
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (IOException)
+            {
+                // The spooler still holds it.
+            }
+        }
+    }
+
     private sealed class StandIn : IPrintSystem
     {
         /// <summary>Null is a printer that is off.</summary>

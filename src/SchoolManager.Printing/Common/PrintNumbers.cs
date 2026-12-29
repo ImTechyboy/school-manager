@@ -70,4 +70,30 @@ internal static class PrintGeometry
     /// <summary>A picture that is already sized in printer dots, from the left edge of what can be printed.</summary>
     internal static DrawRectangle Dots(int width, int height, double pixelsPerDotX, double pixelsPerDotY) =>
         new(0, 0, (int)Math.Round(width * pixelsPerDotX), (int)Math.Round(height * pixelsPerDotY));
+
+    /// <summary>
+    /// The ruler pages (issue 168): a black bar 100 mm long, a square 100 mm across drawn as four strips,
+    /// ticks every 10 mm and one small square for each page number. All in millimetres from the corner of the paper.
+    /// </summary>
+    internal static IReadOnlyList<(double X, double Y, double Width, double Height)> RulerShapes(int page)
+    {
+        List<(double, double, double, double)> shapes = [(20, 20, 100, 5)];
+
+        for (var mark = 0; mark <= 10; mark++)
+        {
+            shapes.Add((20 + (mark * 10) - 0.25, 27, 0.5, 6));
+        }
+
+        shapes.Add((20, 40, 100, 1));
+        shapes.Add((20, 139, 100, 1));
+        shapes.Add((20, 40, 1, 100));
+        shapes.Add((119, 40, 1, 100));
+
+        for (var count = 0; count <= page; count++)
+        {
+            shapes.Add((20 + (count * 10), 150, 5, 5));
+        }
+
+        return shapes;
+    }
 }

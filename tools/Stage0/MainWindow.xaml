@@ -17,6 +17,7 @@
             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <TextBlock Text="Printer:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Text}" />
                 <ComboBox x:Name="Printers" Width="320" Height="32" AutomationProperties.Name="Printer" />
+                <Button x:Name="PrintRuler" Content="Print ruler pages" Margin="16,0,0,0" Style="{DynamicResource SecondButton}" />
                 <Button x:Name="OpenReport" Content="Show report" Margin="16,0,0,0" Style="{DynamicResource SecondButton}" />
             </StackPanel>
             <TextBlock x:Name="Status" Margin="0,8" MinHeight="40" TextWrapping="Wrap" FontWeight="SemiBold"

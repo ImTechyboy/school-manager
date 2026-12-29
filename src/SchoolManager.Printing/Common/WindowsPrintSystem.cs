@@ -178,6 +178,92 @@ internal sealed class WindowsPrintSystem : IPrintSystem
         });
     }
 
+    // GDI+ page units and GDI map modes used by the ruler pages.
+    private const int Millimetres100th = 3;
+    private const int MillimetreUnit = 6;
+    private const int BlackBrush = 4;
+    private const int NoPen = 8;
+
+    /// <summary>
+    /// Issue 168: three pages, each with the same bar 100 mm long. Page 1 counts GDI+ pixels as the receipts do,
+    /// page 2 lets GDI+ count in millimetres, page 3 lets plain Windows GDI count in millimetres. Page n has n small squares.
+    /// </summary>
+    public void Ruler(string printer)
+    {
+        using var page = new DeviceContext(printer, Portrait);
+        Numbers = null;
+        Job(page, 3, i =>
+        {
+            var left = page.Get(UnprintedLeft) * 25.4 / page.Get(DotsPerInchX);
+            var top = page.Get(UnprintedTop) * 25.4 / page.Get(DotsPerInchY);
+            var shapes = PrintGeometry.RulerShapes(i);
+
+            if (i == 2)
+            {
+                _ = SetMapMode(page.Handle, Millimetres100th);
+                _ = SelectObject(page.Handle, GetStockObject(BlackBrush));
+                _ = SelectObject(page.Handle, GetStockObject(NoPen));
+
+                foreach (var (x, y, width, height) in shapes)
+                {
+                    // Up is positive in this map mode, so the distances down are negative.
+                    _ = Rectangle(
+                        page.Handle, (int)Math.Round((x - left) * 100), (int)Math.Round(-(y - top) * 100),
+                        (int)Math.Round((x + width - left) * 100), (int)Math.Round(-(y + height - top) * 100));
+                }
+
+                return;
+            }
+
+            var surface = IntPtr.Zero;
+            var brush = IntPtr.Zero;
+
+            try
+            {
+                CheckDrawing(GdipCreateFromHDC(page.Handle, out surface));
+                CheckDrawing(GdipCreateSolidFill(0xFF000000, out brush));
+
+                if (i == 1)
+                {
+                    CheckDrawing(GdipSetPageUnit(surface, MillimetreUnit));
+
+                    foreach (var (x, y, width, height) in shapes)
+                    {
+                        CheckDrawing(GdipFillRectangle(surface, brush, (float)(x - left), (float)(y - top), (float)width, (float)height));
+                    }
+
+                    return;
+                }
+
+                CheckDrawing(GdipSetPageUnit(surface, Pixels));
+                _ = GdipGetVisibleClipBounds(surface, out var clip);
+                var across = PrintGeometry.PixelsPerDot(clip.Width, page.Get(PrintableDotsAcross));
+                var down = PrintGeometry.PixelsPerDot(clip.Height, page.Get(PrintableDotsDown));
+                var dotsX = page.Get(DotsPerInchX) / 25.4 * across;
+                var dotsY = page.Get(DotsPerInchY) / 25.4 * down;
+
+                foreach (var (x, y, width, height) in shapes)
+                {
+                    CheckDrawing(GdipFillRectangleI(
+                        surface, brush, (int)Math.Round((x - left) * dotsX), (int)Math.Round((y - top) * dotsY),
+                        (int)Math.Round(width * dotsX), (int)Math.Round(height * dotsY)));
+                }
+            }
+            finally
+            {
+                if (brush != IntPtr.Zero)
+                {
+                    _ = GdipDeleteBrush(brush);
+                }
+
+                if (surface != IntPtr.Zero)
+                {
+                    _ = GdipDeleteGraphics(surface);
+                }
+            }
+        });
+    }
+
     private void Job(DeviceContext page, int pages, Action<int> draw)
     {
         var input = new StartInput { Version = 1 };
@@ -483,6 +569,19 @@ internal sealed class WindowsPrintSystem : IPrintSystem
     [DllImport("gdi32.dll")]
     private static extern int GetDeviceCaps(IntPtr context, int what);
 
+    [DllImport("gdi32.dll")]
+    private static extern int SetMapMode(IntPtr context, int mode);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr GetStockObject(int what);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr SelectObject(IntPtr context, IntPtr item);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Rectangle(IntPtr context, int left, int top, int right, int bottom);
+
     [DllImport("gdi32.dll", EntryPoint = "StartDocW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern int StartDoc(IntPtr context, ref DocumentInfo document);
 
@@ -545,6 +644,18 @@ internal sealed class WindowsPrintSystem : IPrintSystem
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipGetImageHeight(IntPtr image, out uint height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreateSolidFill(uint colour, out IntPtr brush);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipFillRectangle(IntPtr graphics, IntPtr brush, float x, float y, float width, float height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipFillRectangleI(IntPtr graphics, IntPtr brush, int x, int y, int width, int height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeleteBrush(IntPtr brush);
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipDeleteGraphics(IntPtr graphics);

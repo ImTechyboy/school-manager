@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         };
         ListPrinters();
         OpenReport.Click += (_, _) => ShowReport();
+        PrintRuler.Click += async (_, _) => await PrintRulerPages();
 
         foreach (var row in CheckList.Rows.Where(r => r.Id != CheckList.SecondScreenRow || _twoScreens))
         {
@@ -468,6 +469,25 @@ public partial class MainWindow : Window
         AddPrintNumbers(id, printed);
         Status.Text = printed.Message;
         Changed();
+    }
+
+    /// <summary>
+    /// Issue 168: three pages with the same bar 100 mm long, drawn three different ways. Measure each bar with a ruler.
+    /// Page 1 has one small square, page 2 has two, page 3 has three.
+    /// </summary>
+    private async Task PrintRulerPages()
+    {
+        if (Printers.SelectedItem is not string printer)
+        {
+            Status.Text = PrinterService.NoPrinter;
+            return;
+        }
+
+        Status.Text = "Printing the ruler pages.";
+        var printed = await Task.Run(() => _printers.PrintRuler(printer));
+        Status.Text = printed.Printed
+            ? "Three ruler pages were sent. Measure the long black bar on each page with a ruler. It should be 100 mm. Page 1 has one small square, page 2 has two, page 3 has three."
+            : printed.Message;
     }
 
     /// <summary>Issue 168: the numbers the print used and the screen's own scale. Numbers only.</summary>

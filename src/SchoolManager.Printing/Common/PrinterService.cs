@@ -89,6 +89,37 @@ public sealed class PrinterService : IPrinterService
         return new(false, Failed, attempts);
     }
 
+    /// <summary>
+    /// Issue 168: prints three A4 test pages. Each has a bar 100 mm long and a 100 mm square, drawn a different way,
+    /// so a ruler shows which way the PC's printer gets right.
+    /// </summary>
+    public PrintResult PrintRuler(string printer)
+    {
+        var attempts = new List<PrintAttempt>();
+
+        if (!Printers().Contains(printer, StringComparer.OrdinalIgnoreCase))
+        {
+            return new(false, NoPrinter, attempts);
+        }
+
+        try
+        {
+            _system.Ruler(printer);
+            attempts.Add(new(0, true, "Sent to the printer."));
+            return new(true, "Sent to the printer.", attempts);
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == CancelledByUser)
+        {
+            attempts.Add(new(0, false, error.Message));
+            return new(false, Cancelled, attempts);
+        }
+        catch (Exception error) when (IsPrinterProblem(error))
+        {
+            attempts.Add(new(0, false, error.Message));
+            return new(false, Failed, attempts);
+        }
+    }
+
     public PrintResult PrintStrip(BlackWhite picture, string printer)
     {
         ArgumentNullException.ThrowIfNull(picture);
@@ -193,4 +224,7 @@ internal interface IPrintSystem
 
     /// <summary>Prints each page from the left edge of what the printer can print, with no smoothing.</summary>
     void PrintStrip(string printer, IReadOnlyList<StripPage> pages, double length);
+
+    /// <summary>Three test pages with the same 100 mm bar, drawn three ways (issue 168). Only Windows has them.</summary>
+    void Ruler(string printer) => throw new NotSupportedException("The ruler pages need Windows.");
 }
