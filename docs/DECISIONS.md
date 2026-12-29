@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 29 December 2026, with DEC-141
+**Last updated:** 29 December 2026, with DEC-142
 
 ## Confirmed answers: Batch 1
 
@@ -1598,6 +1598,13 @@ Requested by the school clerk. Approved by the Product Owner and Gemini Helium, 
 - P2: in Mode C, spilled money is shared again by the same percentages among heads that still have room. Heads without their own percentage share "Others" by what they owe.
 - P3: replaced by the Largest Remainder Method above. No head takes more than ₹1 of rounding.
 - P4: the principal's override moves money between the regular heads of one month. It cannot skip an older month, fill the late fine early, or go above what a head owes.
+
+### DEC-142: An AI helper is a future idea for version 3 or 4
+
+Requested by the Product Owner (Waver), 29 December 2026, 07:38 UTC. It is an idea only: **no ticket, nothing is built now, and it must not delay version 1 or any stage.**
+- **What the PO wants:** a small AI helper in version 3 or 4 that helps with tasks such as importing Excel files and tells the data about fees, students and so on whenever asked.
+- **Starting thoughts (not approved in detail):** no model training is needed. The AI only understands the question, and the app finds the numbers itself with its normal rules and permissions, so it can only show what the person asking may see (ARCHITECTURE.md section 8). It only reads data. For Excel it suggests which columns match and a person checks before anything is saved. It never writes a password, PIN, key or personal detail to a log.
+- **To decide before it starts, with its own approved decision:** whether it runs on the school PC or online (student data privacy, cost, Hindi quality, memory on a small PC). Version 1 stays 100% offline (RULE-15).
 
 ## Future v2 ideas
 
