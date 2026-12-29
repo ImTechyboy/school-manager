@@ -305,10 +305,13 @@ public sealed class KeyTests : IDisposable
         var target = Path.Combine(Keys, "password.json");
         Directory.CreateDirectory(Path.Combine(target, "held"));
 
-        // A thread of its own, so a busy test run cannot delay the letting go past the last try.
+        // A thread of its own, so a busy test run cannot delay the letting go past the last try. The hold
+        // is let go 100 ms after the temporary file appears, which is just before the first rename, so the
+        // first try is blocked and the third (after 50 and 100 ms) succeeds. Without the retry this fails.
         var letGo = new Thread(() =>
         {
-            Thread.Sleep(60);
+            SpinWait.SpinUntil(() => Directory.GetFiles(Keys, "*.tmp").Length > 0, TimeSpan.FromSeconds(30));
+            Thread.Sleep(100);
             Directory.Delete(target, recursive: true);
         });
         letGo.Start();
