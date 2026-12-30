@@ -217,17 +217,17 @@ internal static class LargeSet
         }
     }
 
-    private static CurrentUser Principal(DbConnectionFactory database, IClock clock)
+    internal static CurrentUser Principal(DbConnectionFactory database, IClock clock)
     {
         using var unit = new UnitOfWork(database, clock);
         var user = unit.Users.Find("principal") ?? throw new InvalidOperationException("The school has no principal.");
         return new CurrentUser(user.Id, "Test principal", Role.Principal);
     }
 
-    private static T Done<T>(Result<T> result) =>
+    internal static T Done<T>(Result<T> result) =>
         result.IsSuccess ? result.Value : throw new InvalidOperationException(result.Error!.Message);
 
-    private static void Done(Result result)
+    internal static void Done(Result result)
     {
         if (!result.IsSuccess)
         {
