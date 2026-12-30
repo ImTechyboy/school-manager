@@ -58,7 +58,6 @@ public sealed class ClassAmountsForm : FeeForm
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
         };
-        scroll.PreviewMouseWheel += PassOn;
         var both = new DockPanel();
         DockPanel.SetDock(_names, Dock.Left);
         both.Children.Add(_names);
@@ -329,14 +328,6 @@ public sealed class ClassAmountsForm : FeeForm
 
     private FeePlanKey PlanKey(int row, Column column) =>
         new(_classes[row].ClassId, _classes[row].StreamId, column.Type.Id!.Value);
-
-    // A box that can scroll takes the mouse wheel, although only the page can scroll up and down.
-    private static void PassOn(object sender, MouseWheelEventArgs e)
-    {
-        e.Handled = true;
-        ((UIElement)((FrameworkElement)sender).Parent).RaiseEvent(
-            new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
-    }
 
     private static TextBlock Words(string words, string style)
     {

@@ -481,11 +481,6 @@ internal sealed class FeesTab : UserControl
         }
 
         table.Source = rows;
-        table.PreviewMouseWheel += (_, e) =>
-        {
-            e.Handled = true;
-            page.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
-        };
         page.Children.Add(table);
         page.Children.Add(rows.PageCount > 1
             ? new Pager { Source = rows, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 16) }

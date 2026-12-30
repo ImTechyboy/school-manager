@@ -345,6 +345,11 @@ internal static class GalleryCheck
             yield return problem;
         }
 
+        foreach (var problem in WheelProblems(view, "Wheel"))
+        {
+            yield return problem;
+        }
+
         foreach (var element in Elements(view))
         {
             if (element is ScrollContentPresenter or ScrollViewer or ScrollBar or Track or Thumb or RepeatButton
@@ -402,6 +407,248 @@ internal static class GalleryCheck
                     yield return $"The button \"{text?.Text ?? item.ToString()}\" of a row of buttons is cut off: it ends at {corner.X:0} in {roomWidth:0}";
                 }
             }
+        }
+    }
+
+    // A wheel or touchpad scroll with the pointer over a closed list, a date box, a text box, a table, plain text or an empty part of a
+    // page must scroll the page. WPF sends the wheel to the element under the pointer first (tunnelling), then up (bubbling), as this
+    // does, from the deepest part of the element, as a real pointer is over its inside. When the page is shorter than its window it is
+    // made taller for a moment, so that every page is tested, whatever its size.
+    internal static IEnumerable<string> WheelProblems(FrameworkElement area, string where)
+    {
+        var targets = new List<(string Kind, FrameworkElement Element)>();
+
+        foreach (var kind in new (string, Func<FrameworkElement, bool>)[]
+        {
+            ("a closed list", one => one is ComboBox { IsDropDownOpen: false }),
+            ("a date box", one => one is DatePickerTextBox),
+            ("a text box", one => one is TextBox and not DatePickerTextBox && !Inside<ComboBox>(one)),
+            ("a table", one => one is DataGrid),
+            ("plain text", one => one is TextBlock && !Inside<ComboBox>(one) && !Inside<DatePicker>(one) && !Inside<Button>(one) && !Inside<DataGrid>(one)),
+            ("a part of the page with nothing on it", one => one is Panel { Background: null } && one.ActualWidth > 20 && one.ActualHeight > 5),
+        })
+        {
+            if (Elements(area).FirstOrDefault(one => one.IsVisible && one.ActualWidth > 0 && kind.Item2(one)) is { } found)
+            {
+                targets.Add((kind.Item1, found));
+            }
+        }
+
+        foreach (var (kind, target) in targets)
+        {
+            var scrollers = Ancestors(target).OfType<ScrollViewer>().ToList();
+            var scroll = scrollers.FirstOrDefault(one => one.ScrollableHeight > 1);
+            FrameworkElement? padded = null;
+            var before = default(Thickness);
+
+            if (scroll is null)
+            {
+                scroll = scrollers.LastOrDefault();
+
+                if (scroll?.Content is not FrameworkElement content)
+                {
+                    continue;
+                }
+
+                (padded, before) = (content, content.Margin);
+                content.Margin = new Thickness(before.Left, before.Top, before.Right, before.Bottom + 1500);
+                scroll.UpdateLayout();
+            }
+
+            scroll.ScrollToVerticalOffset(0);
+            scroll.UpdateLayout();
+            // A pointer over the empty part of a page is over the panel itself, not over what is inside it (which may scroll by itself).
+            var inside = target is Panel ? target : Deepest(target);
+            var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+            inside.RaiseEvent(wheel);
+
+            if (!wheel.Handled)
+            {
+                inside.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+            }
+
+            scroll.UpdateLayout();
+            var moved = scroll.VerticalOffset >= 1;
+            scroll.ScrollToVerticalOffset(0);
+
+            if (!moved)
+            {
+                yield return $"{where}: the wheel over {kind} ({target.GetType().Name}) does not scroll the page";
+            }
+
+            if (padded is not null)
+            {
+                padded.Margin = before;
+                scroll?.UpdateLayout();
+            }
+        }
+    }
+
+    // BUG-701: with a list open, a wheel step that reaches it leaves the page where it is, and the choice as it is. This is done in a small window of
+    // its own, because opening a list takes the keyboard, and a page that saves when a box loses it would change under the other checks.
+    internal static IEnumerable<string> OpenListWheelProblems(string where)
+    {
+        var list = new ComboBox { ItemsSource = new[] { "A", "B", "C" }, SelectedIndex = 1, Width = 120 };
+        var panel = new StackPanel();
+        panel.Children.Add(list);
+        panel.Children.Add(new Border { Height = 3000 });
+        var scroll = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var window = new Window
+        {
+            Content = scroll, Width = 300, Height = 300, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000,
+            ShowInTaskbar = false,
+        };
+        window.Show();
+        window.UpdateLayout();
+        list.IsDropDownOpen = true;
+        window.UpdateLayout();
+        list.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+        window.UpdateLayout();
+        var (moved, choice) = (scroll.VerticalOffset, list.SelectedIndex);
+        list.IsDropDownOpen = false;
+
+        // The same step over the closed list moves the page, so the open case above is not passing because nothing can scroll.
+        list.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+        window.UpdateLayout();
+        var closed = scroll.VerticalOffset;
+        window.Close();
+
+        if (moved > 0.5 || choice != 1)
+        {
+            yield return $"{where}: a wheel step over an open list moved the page to {moved:0} and the choice to {choice}";
+        }
+
+        if (closed < 1)
+        {
+            yield return $"{where}: the wheel over a closed list does not scroll the page in the small window of the check";
+        }
+    }
+
+    // BUG-699: a table that scrolls by pixels (ScrollUnit.Pixel) must move lines x 16 pixels for a notch, as a page does, and small steps add up
+    // to the same. The table is made short for a moment, so that it has rows to scroll, whatever the file has.
+    internal static IEnumerable<string> TableSpeedProblems(DataGrid table, string where)
+    {
+        var lines = SystemParameters.WheelScrollLines;
+
+        if (lines < 0 || VirtualizingPanel.GetScrollUnit(table) != ScrollUnit.Pixel)
+        {
+            yield break;
+        }
+
+        var before = table.MaxHeight;
+        table.MaxHeight = 80;
+        table.UpdateLayout();
+        var scroll = table.Template?.FindName("DG_ScrollViewer", table) as ScrollViewer;
+        var cell = Elements(table).OfType<DataGridCell>().FirstOrDefault(one => one.IsVisible);
+
+        if (scroll is null || cell is null || scroll.ScrollableHeight < lines * 16 * 2)
+        {
+            table.MaxHeight = before;
+            yield return $"{where}: the table has too little to scroll for the wheel check ({scroll?.ScrollableHeight:0} of {lines * 32})";
+            yield break;
+        }
+
+        double Moved(params int[] steps)
+        {
+            scroll.ScrollToVerticalOffset(0);
+            scroll.UpdateLayout();
+            var inside = Deepest(cell);
+
+            foreach (var step in steps)
+            {
+                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+                inside.RaiseEvent(wheel);
+
+                if (!wheel.Handled)
+                {
+                    inside.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.MouseWheelEvent });
+                }
+            }
+
+            scroll.UpdateLayout();
+            return scroll.VerticalOffset;
+        }
+
+        var (notch, small) = (Moved(120), Moved(30, 30, 30, 30));
+        scroll.ScrollToVerticalOffset(0);
+        table.MaxHeight = before;
+        table.UpdateLayout();
+
+        if (Math.Abs(notch - lines * 16) > 0.5 || Math.Abs(small - lines * 16) > 0.5)
+        {
+            yield return $"{where}: a table that scrolls by pixels moves {notch:0} for one notch and {small:0} for four steps of 30 (it should move {lines * 16} for both)";
+        }
+    }
+
+    // A touchpad sends many small steps and a mouse a few big ones. The page must move in proportion to the wheel (120 is one notch, which
+    // is the "lines to scroll" of Windows, 3 lines of 16 by default), not a whole notch for every step: 4 steps of 30, 12 of 10 and 1 of 120 move
+    // the same, and 240 moves twice as far.
+    internal static IEnumerable<string> WheelSpeedProblems(FrameworkElement area, string where)
+    {
+        var text = Elements(area).FirstOrDefault(one => one is TextBlock && one.IsVisible && one.ActualWidth > 0 && !Inside<DataGrid>(one) && !Inside<ComboBox>(one));
+        var scroll = text is null ? null : Ancestors(text).OfType<ScrollViewer>().LastOrDefault(one => !one.CanContentScroll);
+
+        if (text is null || scroll?.Content is not FrameworkElement content)
+        {
+            yield break;
+        }
+
+        var before = content.Margin;
+        content.Margin = new Thickness(before.Left, before.Top, before.Right, before.Bottom + 3000);
+        scroll.UpdateLayout();
+
+        double Moved(params int[] steps)
+        {
+            scroll.ScrollToVerticalOffset(0);
+            scroll.UpdateLayout();
+            var inside = Deepest(text);
+
+            foreach (var step in steps)
+            {
+                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+                inside.RaiseEvent(wheel);
+
+                if (!wheel.Handled)
+                {
+                    inside.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.MouseWheelEvent });
+                }
+            }
+
+            scroll.UpdateLayout();
+            return scroll.VerticalOffset;
+        }
+
+        var notch = Moved(120);
+        var (small, tiny, two) = (Moved(30, 30, 30, 30), Moved(Enumerable.Repeat(10, 12).ToArray()), Moved(240));
+        content.Margin = before;
+        scroll.ScrollToVerticalOffset(0);
+        scroll.UpdateLayout();
+        var lines = SystemParameters.WheelScrollLines;
+        var expected = lines < 0 ? scroll.ViewportHeight : lines * 16;
+
+        if (Math.Abs(notch - expected) > 1 || Math.Abs(small - notch) > 1 || Math.Abs(tiny - notch) > 1 || Math.Abs(two - (2 * notch)) > 1)
+        {
+            yield return $"{where}: one notch moves {notch:0.#}, four steps of 30 {small:0.#}, twelve of 10 {tiny:0.#}, 240 {two:0.#} (the page should move {expected:0.#} for a notch, in proportion)";
+        }
+    }
+
+    private static UIElement Deepest(UIElement element)
+    {
+        var at = element;
+
+        while (VisualTreeHelper.GetChildrenCount(at) > 0 && VisualTreeHelper.GetChild(at, 0) is UIElement inner)
+        {
+            at = inner;
+        }
+
+        return at;
+    }
+
+    private static IEnumerable<DependencyObject> Ancestors(DependencyObject element)
+    {
+        for (var up = VisualTreeHelper.GetParent(element); up is not null; up = VisualTreeHelper.GetParent(up))
+        {
+            yield return up;
         }
     }
 
