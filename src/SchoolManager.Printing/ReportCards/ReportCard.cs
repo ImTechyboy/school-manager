@@ -140,11 +140,7 @@ public sealed class ReportCard : IDocument
         var photo = row.ConstantItem(24, Unit.Millimetre).Height(30, Unit.Millimetre);
 
         // The photo fills the frame, cut from the centre and not stretched (PhotoFrame).
-        if (PhotoFrame.Svg(card.Photo, 24, 30, PrintTheme.Ink, 0.4f, PrintTheme.Paper) is { } svg)
-        {
-            photo.Svg(svg);
-        }
-        else
+        if (!PhotoFrame.Draw(photo, card.Photo, 24, 30, PrintTheme.Ink, 0.4f, PrintTheme.Paper))
         {
             photo.Border(0.4f).BorderColor(PrintTheme.Ink).AlignCenter().AlignMiddle().Text("Photo").FontSize(8);
         }

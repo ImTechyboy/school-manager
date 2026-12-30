@@ -73,7 +73,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
 
         cell.Width(CellWidth, Unit.Millimetre).Height(CellHeight, Unit.Millimetre).Layers(layers =>
         {
-            layers.PrimaryLayer().Svg(Background(style, colour, plan, face.Photo, cutLine));
+            layers.PrimaryLayer().Svg(Background(style, colour, plan, cutLine));
             plan.Draw(layers, face, colour);
         });
     }
@@ -163,7 +163,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
         plan.Draw = (layers, face, colour) =>
         {
             Header(layers, Left, Bleed + KeepOut, Width, colour, 2, false);
-            Place(layers, Bleed + (CardWidth - diameter) / 2, CircleTop, diameter, diameter, box => RoundPhoto(box, face));
+            Place(layers, Bleed + (CardWidth - diameter) / 2, CircleTop, diameter, diameter, box => RoundPhoto(box, face, colour, diameter));
 
             var y = CircleTop + diameter + 1.2f + 1.2f;
             Place(layers, Left, y, Width, name.Height, box => NameText(box, face.Student, name, true));
@@ -311,21 +311,17 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
     // The photo fills its 3:4 frame, cut from the centre and not stretched (see PhotoFrame); with none, or one that cannot be drawn, the frame says Photo.
     private static void PhotoBox(IContainer box, IdCardFace face, CardColour colour, float width, float height)
     {
-        if (PhotoFrame.Svg(face.Photo, width, height, colour.Main, 0.3f, colour.Tint) is { } svg)
-        {
-            box.Svg(svg);
-        }
-        else
+        if (!PhotoFrame.Draw(box, face.Photo, width, height, colour.Main, 0.3f, colour.Tint))
         {
             box.Border(0.3f).BorderColor(colour.Main).Background(colour.Tint).AlignCenter().AlignMiddle()
                 .Text("Photo").FontFamily(PrintFonts.Card).FontSize(6).FontColor(PrintTheme.IdCards.Label);
         }
     }
 
-    // The round photo is cut to a circle in the picture of the background, which holds the photo itself.
-    private static void RoundPhoto(IContainer box, IdCardFace face)
+    // The round photo is cut to a circle (see PhotoFrame); the ring and the colour behind it are in the picture of the background.
+    private static void RoundPhoto(IContainer box, IdCardFace face, CardColour colour, float diameter)
     {
-        if (face.Photo is not { Length: > 0 })
+        if (!PhotoFrame.Draw(box, face.Photo, diameter, diameter, null, 0, colour.Tint, round: true))
         {
             box.AlignCenter().AlignMiddle().Text("Photo").FontFamily(PrintFonts.Card).FontSize(6).FontColor(PrintTheme.IdCards.Label);
         }
@@ -734,7 +730,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
 
     private static string F(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 
-    private static string Background(IdCardStyle style, CardColour colour, Plan plan, byte[]? photo, bool cutLine)
+    private static string Background(IdCardStyle style, CardColour colour, Plan plan, bool cutLine)
     {
         var svg = new StringBuilder();
         svg.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {F(CellWidth)} {F(CellHeight)}\">");
@@ -754,13 +750,6 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
                 svg.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{F(CellWidth / 2)}\" cy=\"{F(centre)}\" r=\"{F(plan.Circle / 2 + 1.2f)}\" fill=\"{PrintTheme.Paper}\"/>");
                 svg.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{F(CellWidth / 2)}\" cy=\"{F(centre)}\" r=\"{F(plan.Circle / 2 + 1.2f)}\" fill=\"none\" stroke=\"{colour.Line}\" stroke-width=\"0.35\"/>");
                 svg.Append(CultureInfo.InvariantCulture, $"<circle cx=\"{F(CellWidth / 2)}\" cy=\"{F(centre)}\" r=\"{F(plan.Circle / 2)}\" fill=\"{colour.Tint}\"/>");
-
-                if (photo is { Length: > 0 } && FileKind.MimeType(photo) is { } mime)
-                {
-                    var r = plan.Circle / 2;
-                    svg.Append(CultureInfo.InvariantCulture, $"<defs><clipPath id=\"round\"><circle cx=\"{F(CellWidth / 2)}\" cy=\"{F(centre)}\" r=\"{F(r)}\"/></clipPath></defs>");
-                    svg.Append(CultureInfo.InvariantCulture, $"<image x=\"{F(CellWidth / 2 - r)}\" y=\"{F(centre - r)}\" width=\"{F(2 * r)}\" height=\"{F(2 * r)}\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#round)\" href=\"data:{mime};base64,{Convert.ToBase64String(photo)}\"/>");
-                }
                 break;
 
             case IdCardStyle.Stripe:
