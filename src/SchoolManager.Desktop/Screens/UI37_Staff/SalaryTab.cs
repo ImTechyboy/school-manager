@@ -318,7 +318,6 @@ public sealed class SalaryTab : UserControl
                 return;
             }
 
-            _done.Text = "The salary was saved.";
             _detail.Text = string.Empty;
             _warning.Text = string.Join(' ', saved.Value.Warnings);
             var again = await new ReadStaffSalariesAction(_work).RunAsync(_user, _staffId);
@@ -331,6 +330,10 @@ public sealed class SalaryTab : UserControl
 
             _baseline = asSaved;
             Changed?.Invoke(this, EventArgs.Empty);
+
+            // The words come last: when they show, the list is read again and the drawer no longer says that something is not saved.
+            // Before, a check (and a quick reader) could see the words while the list and the "not saved" were still the old ones.
+            _done.Text = "The salary was saved.";
         }
         finally
         {
