@@ -409,7 +409,7 @@ Accepted on 25 December 2026 from a real Windows 10 PC (DEC-27):
 
 Still open. Finish these before the Stage 1 check (TASK-051):
 - [ ] The 80mm sample printed on A4 is 72 mm wide by ruler, and small Hindi is easy to read (TEST-020).
-- [ ] I force-stopped the virtual machine 3 times while it was saving, and the check passed each time (TEST-023).
+- [x] I force-stopped the virtual machine 3 times while it was saving, and the check passed each time (TEST-023). (30 Dec, Windows 11 virtual machine on the Mac: one mistyped number on the first run, then 3 of 3 good stops on a clean second run, DEC-144.)
 - [ ] The test app passes every check on the Windows 11 PC (TEST-025).
 - [ ] The Recovery Key opens the test data on the other PC (TEST-026).
 - [ ] I sent back the report from each PC.

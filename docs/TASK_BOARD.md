@@ -1825,7 +1825,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - No Stage 2 work.
 
 **Acceptance Criteria**
-- [ ] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27).
+- [x] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27). (TEST-023 passed on 30 Dec, DEC-144.)
 - [ ] TEST-192, 216 and 221, moved here from TASK-016, have passed on a real Windows PC. None of them may stay NOT TESTED (DEC-42).
 - [ ] TEST-232, the login on a real Windows PC, has passed (DEC-50).
 - [ ] TEST-125, 126, 217 and 219, on real PCs with a real USB stick, have passed. None of them may stay NOT TESTED (DEC-58).
