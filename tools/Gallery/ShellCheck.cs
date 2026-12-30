@@ -141,6 +141,44 @@ internal static class ShellCheck
             yield return $"{name}: the window is padded before it is maximised";
         }
 
+        // Windows 11 shows its snap layouts over the button that answers HTMAXBUTTON (9) to the hit test, and then sends its clicks as title
+        // bar messages. The pointer over the maximise button answers 9 and shows the hover look; over the close button it does not.
+        var bar = Part<TopBar>(window, "Bar");
+        var (button, close) = ((Button)bar.FindName("MaximiseButton"), (Button)bar.FindName("CloseButton"));
+        var dpi = VisualTreeHelper.GetDpi(window);
+        IntPtr At(Button over)
+        {
+            var spot = over.PointToScreen(new Point(over.ActualWidth * dpi.DpiScaleX / 2, over.ActualHeight * dpi.DpiScaleY / 2));
+            return new IntPtr(((int)spot.Y << 16) | ((int)spot.X & 0xFFFF));
+        }
+
+        var taken = false;
+
+        if (window.OnWindowMessage(0x0084, IntPtr.Zero, At(button), ref taken) != 9 || !taken || button.Background is null || button.Background is not SolidColorBrush)
+        {
+            yield return $"{name}: the maximise button does not answer the maximise button to the hit test, or shows no hover";
+        }
+
+        taken = false;
+
+        if (window.OnWindowMessage(0x0084, IntPtr.Zero, At(close), ref taken) == new IntPtr(9) || taken)
+        {
+            yield return $"{name}: the close button answers the maximise button to the hit test";
+        }
+
+        window.OnWindowMessage(0x02A2, IntPtr.Zero, IntPtr.Zero, ref taken);
+        taken = false;
+        window.OnWindowMessage(0x00A2, new IntPtr(9), At(button), ref taken);
+        Pump();
+
+        if (!taken || window.WindowState != WindowState.Maximized)
+        {
+            yield return $"{name}: a click on the maximise button, as a title bar message, does not maximise";
+        }
+
+        window.WindowState = WindowState.Normal;
+        window.UpdateLayout();
+        Pump();
         window.WindowState = WindowState.Maximized;
         window.UpdateLayout();
         Pump();
