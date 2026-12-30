@@ -305,7 +305,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-123 | TASK-046 | Auto | Run every saving action once | Each adds one history row with the right user |
 | TEST-124 | TASK-046 | Data | Remove a history row directly in the file | The check reports it |
 | TEST-125 | TASK-047 | Windows | Copy to USB and pull it out halfway | A plain message, and no broken file is listed |
-| TEST-219 | TASK-047 | Windows | Make a restore fail, and keep the old files from being put back. Then allow it and start the app again | The right message shows, and the app closes with nothing more saved. After the start, the earlier data is whole |
+| TEST-219 | TASK-047 | Windows | Make a restore fail, and keep the old files from being put back. Then allow it and start the app again | The right message shows, and the app closes with nothing more saved. After the start, the earlier data is whole. By the Product Owner's choice of 30 Dec (DEC-148) the automatic part counts and no hand test is done; it was not seen on a real PC. |
 | TEST-217 | TASK-047 | Windows | Before login, restore on a PC with no data, then on one with a damaged `school.db`. Then look for it on a PC with healthy data | Both work with the Recovery Key, and the damaged file is kept. With healthy data it is not offered |
 | TEST-126 | TASK-047 | Windows | Restore a backup from the Windows 11 PC on the Windows 10 machine | It opens with the Recovery Key |
 | TEST-127 | TASK-048 | Data | Work in practice, then compare the real file | The real file has not changed |
@@ -424,7 +424,8 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216). (27 Dec, Windows 10, DEC-116.)
 - [x] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221). (Passed, DEC-143.)
 - [ ] I printed the two codes and put them somewhere safe.
-- [x] I admitted a student and saw the right fees. (30 Dec, Practice mode on the Windows 11 laptop, TEST-247: the sister was offered by the same phone, the 1,800 due now plus 4,650 later equalled the 6,450 on the admission form, the picture was still there after closing and opening the app.)
+- [x] I admitted a student and saw the right fees. (30 Dec, Practice mode on the Windows 11 laptop, TEST-247: the sister was offered by the same phone, the 1,800 due now plus 4,650 later equalled the 6,450 on the admission form, the picture was still there after closing and opening the app. The same check showed a section saved wrongly through the mouse wheel; that was fixed in PR 218 and the admission is to be repeated, see the next line.)
+- [ ] On a build with PR 218, I admitted one student, chose a section, turned the mouse wheel and the trackpad over the list, and the profile showed the section I chose (QA's BUG-706).
 - [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched. Not ticked: on 30 Dec a split over several fees was collected, but the amounts were not confirmed.
 - [ ] I found a student by typing part of a Hindi name.
 - [ ] As the accountant, I could not change the split. As the principal I could, with a reason.
