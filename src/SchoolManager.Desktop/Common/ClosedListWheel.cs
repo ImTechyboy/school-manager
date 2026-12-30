@@ -77,19 +77,26 @@ public static class ClosedListWheel
 
             if (whole != 0)
             {
-                scroller.ScrollToVerticalOffset(Math.Clamp(scroller.VerticalOffset + whole, 0, scroller.ScrollableHeight));
+                scroller.ScrollToVerticalOffset(Math.Clamp(Offset(scroller) + whole, 0, scroller.ScrollableHeight));
             }
 
             return;
         }
 
         var pixels = -notches * (screen ? scroller.ViewportHeight : lines * PixelsPerLine);
-        scroller.ScrollToVerticalOffset(Math.Clamp(scroller.VerticalOffset + pixels, 0, scroller.ScrollableHeight));
+        scroller.ScrollToVerticalOffset(Math.Clamp(Offset(scroller) + pixels, 0, scroller.ScrollableHeight));
     }
+
+    // The scroller's own offset is updated at once, but its VerticalOffset property only when the page is laid out again, so several steps that
+    // arrive together (a touchpad) would each start from the old place and only the last would count.
+    private static double Offset(ScrollViewer scroller) =>
+        scroller.Template?.FindName("PART_ScrollContentPresenter", scroller) is System.Windows.Controls.Primitives.IScrollInfo info
+            ? info.VerticalOffset
+            : scroller.VerticalOffset;
 
     private static bool HasRoom(ScrollViewer scroller, int delta) =>
         scroller.ScrollableHeight > 0.5
-        && (delta > 0 ? scroller.VerticalOffset > 0.5 : scroller.VerticalOffset < scroller.ScrollableHeight - 0.5);
+        && (delta > 0 ? Offset(scroller) > 0.5 : Offset(scroller) < scroller.ScrollableHeight - 0.5);
 
     // A closed list gives the step to the page behind it, and keeps its own choice.
     private static void OnList(object sender, MouseWheelEventArgs e)
