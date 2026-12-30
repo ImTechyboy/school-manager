@@ -43,6 +43,9 @@ public partial class ShellWindow : Window
     // WM_NCLBUTTONDOWN
     private const int TitleBarPressed = 0x00A1;
 
+    // The second press of a quick double click comes as this message, and is a press like the first (BUG-698).
+    private const int TitleBarDoublePressed = 0x00A3;
+
     // The message for a backup that cannot be written (ARCHITECTURE.md section 6).
     private const string BackupFailed =
         "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.";
@@ -264,6 +267,7 @@ public partial class ShellWindow : Window
         switch (message)
         {
             case TitleBarPressed:
+            case TitleBarDoublePressed:
                 CloseMenu();
                 _maximisePressed = w.ToInt32() == MaximiseButtonHit;
 
