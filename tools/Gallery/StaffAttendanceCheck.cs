@@ -104,6 +104,19 @@ internal static class StaffAttendanceCheck
             yield return $"{name}, Month tab: {problem}";
         }
 
+        // The smallest window: the heading "Unpaid leave" is whole (BUG-668).
+        window.Width = 1080;
+        window.Height = 560;
+
+        foreach (var problem in Fit(window, page))
+        {
+            yield return $"{name}, Month tab, smallest window: {problem}";
+        }
+
+        window.Width = 1366;
+        window.Height = 720;
+        ShellCheck.Pump();
+
         // The Review tab lists nothing when no punch is wrong, and the Principal may match an ID.
         page.Tabs.SelectedIndex = 2;
         SettingsCheck.Until(() => GalleryCheck.Elements(page).OfType<TextBlock>().Any(text => text.Text == "Bad dates: none"));
@@ -189,9 +202,16 @@ internal static class StaffAttendanceCheck
 
         // The first tab starts a little in from the left edge, so its focus outline (3 wide) is not cut (BUG-654).
         var first = tabs.ItemContainerGenerator.ContainerFromIndex(0) as TabItem;
-        if (first is null || first.TranslatePoint(new Point(0, 0), tabs).X < 4)
+        var start = first?.TranslatePoint(new Point(0, 0), tabs);
+        if (start is null || start.Value.X < 4)
         {
             yield return $"Attendance tabs, {theme}: the first tab is too close to the left edge, so its focus outline is cut";
+        }
+
+        // ... and a little in from the top edge as well (BUG-666).
+        if (start is null || start.Value.Y < 3)
+        {
+            yield return $"Attendance tabs, {theme}: the first tab is too close to the top edge, so its focus outline is cut";
         }
 
         window.Close();
