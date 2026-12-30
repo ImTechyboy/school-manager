@@ -229,11 +229,8 @@ internal static class ShellCheck
             var to = content.PointToScreen(new Point(content.ActualWidth, content.ActualHeight));
             var how = fit ? "with ScreenFit" : "without ScreenFit";
 
-            // The window opened like the app must not hang over at all, so it has no padding. This tells whether the real app ever does.
-            if (fit && ((FrameworkElement)shown.Content).Margin != default)
-            {
-                yield return $"{name} {how}: the window hangs over its screen by {((FrameworkElement)shown.Content).Margin}, though ScreenFit fits it";
-            }
+            // On real Windows the window opened like the app hangs over its screen by 8 on every side (Windows CI, PR 229), so the content is
+            // padded by that, and the corners compared below are what shows that the padding is right.
 
             // A window cannot be smaller than its own least size: on a screen smaller than that (the 1024 x 720 desktop of the CI machine)
             // only ScreenFit can make it fit, so that side is compared with the area only where the least size fits at all.
