@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <None Include="Approved\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Pictures\*.jpg" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="xunit.v3" />
     <ProjectReference Include="..\..\src\SchoolManager.Printing\SchoolManager.Printing.csproj" />
   </ItemGroup>

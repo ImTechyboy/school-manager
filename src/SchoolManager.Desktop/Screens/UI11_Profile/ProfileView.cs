@@ -141,6 +141,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
 
         _tabs.Name = "Tabs";
         _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+        _tabs.ItemMinWidth = 100;
         _tabs.SelectionChanged += (_, _) =>
         {
             if (!_filling)

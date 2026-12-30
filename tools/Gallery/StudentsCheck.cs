@@ -294,6 +294,12 @@ internal static partial class StudentsCheck
         all.SelectedItem = "Attendance";
         Settle(later);
 
+        // BUG-691: the tabs of a profile are at least 100 wide, as before the rows of buttons were changed.
+        if (all.Items.Cast<object>().Select(one => ((FrameworkElement)all.ItemContainerGenerator.ContainerFromItem(one)).ActualWidth).Any(width => width < 99.5))
+        {
+            yield return "A tab of the student's profile is narrower than 100";
+        }
+
         // The Results tab shows the finalised result and each paper, and is not one of the later tabs.
         all.SelectedItem = "Results";
         Settle(later);
