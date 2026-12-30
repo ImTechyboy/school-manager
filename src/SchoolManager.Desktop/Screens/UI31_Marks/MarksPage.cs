@@ -86,9 +86,6 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         _exam.SelectionChanged += async (_, _) => await ChosenAsync(1);
         _section.SelectionChanged += async (_, _) => await ChosenAsync(2);
         _what.SelectionChanged += async (_, _) => await ChosenAsync(3);
-        _exam.PreviewMouseWheel += PassOn;
-        _section.PreviewMouseWheel += PassOn;
-        _what.PreviewMouseWheel += PassOn;
         _retry.Click += async (_, _) => await LoadAsync(focusFirst: true);
         _reload.Click += async (_, _) => await ReloadAsync();
         Loaded += async (_, _) => await LoadAsync();
@@ -458,7 +455,6 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         // Stepping through the list changes nothing but the choice: the line is saved when the keyboard leaves it, and then the boxes
         // of an Absent or Medical line are emptied (BUG-353).
         status.SelectionChanged += (_, _) => UpdateHint();
-        status.PreviewMouseWheel += PassOn;
         line.AfterSave = () =>
         {
             if (status.SelectedIndex is 1 or 2)
@@ -493,7 +489,6 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
             Save = () => new ActivityGradeAction(_store).RunAsync(
                 _user, _examId, _id, _sectionId, row.EnrolmentId, _lineVersion(row.EnrolmentId), (string?)grade.SelectedItem),
         };
-        grade.PreviewMouseWheel += PassOn;
         Wire(line, panel, grade, [grade]);
         return line;
     }
@@ -652,19 +647,6 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         {
             await SaveAsync(line, back);
         }
-    }
-
-    // A list that is closed does not take the mouse wheel: the page scrolls (BUG-353).
-    private static void PassOn(object sender, MouseWheelEventArgs e)
-    {
-        if (sender is ComboBox { IsDropDownOpen: true })
-        {
-            return;
-        }
-
-        e.Handled = true;
-        ((UIElement)((FrameworkElement)sender).Parent).RaiseEvent(
-            new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
     }
 
     private string NameOf(Line line) => ((TextBlock)line.Row.Children[1]).Text;

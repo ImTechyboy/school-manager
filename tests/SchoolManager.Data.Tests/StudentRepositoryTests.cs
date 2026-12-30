@@ -128,6 +128,23 @@ public sealed class StudentRepositoryTests : IDisposable
             ["student", "guardian", "enrolment"],
             Rows("SELECT entity FROM audit_log WHERE action = 'ADD' AND entity IN ('student','guardian','enrolment') ORDER BY id DESC LIMIT 3;")
                 .AsEnumerable().Reverse());
+
+        // With two sections in the class, each student is stored in, and read back from, the section that was chosen (TEST-247).
+        _pc.Execute(
+            """
+            INSERT INTO class_section (academic_year_id, class_level_id, name, created_at, created_by)
+            SELECT y.id, l.id, 'R', '2026-08-10T00:00:00Z', 1 FROM academic_year y, class_level l
+            WHERE y.is_current = 1 AND l.name = 'Class 5';
+            """);
+        var other = Number("SELECT id FROM class_section WHERE name = 'R';");
+        var second = await Admit(New("Bina Devi", phone: "+91 91234 56780") with { ClassSectionId = other });
+        Assert.Equal(
+            [_section, other],
+            [record.ClassSectionId, _store.Read(second.StudentId!.Value).Value.ClassSectionId]);
+        Assert.Equal(
+            [_section, other],
+            Rows("SELECT class_section_id FROM enrolment WHERE student_id IN (@a, @b) ORDER BY id;".Replace("@a", record.Id.ToString()).Replace("@b", second.StudentId!.Value.ToString()))
+                .AsEnumerable().Select(long.Parse));
     }
 
     [Fact]

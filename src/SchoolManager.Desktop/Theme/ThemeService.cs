@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
+using SchoolManager.Desktop.Common;
 
 namespace SchoolManager.Desktop.Theme;
 
@@ -47,6 +48,9 @@ public sealed class ThemeService : IDisposable
     {
         _resources = resources;
         Current = theme;
+
+        // The lists look and behave the same everywhere: a closed one does not take the mouse wheel (TEST-247).
+        ClosedListWheel.Set();
         _colours = Colours(theme, SystemParameters.HighContrast);
         _resources.MergedDictionaries.Add(_colours);
 

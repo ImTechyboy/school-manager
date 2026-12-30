@@ -452,6 +452,11 @@ public sealed class StudentProfileTests : IDisposable
             [FeeStatus.Paid, FeeStatus.Overdue, FeeStatus.Overdue, FeeStatus.NotDueYet],
             before.Fees.Take(4).Select(fee => fee.StatusOn(_clock.Today)));
         Assert.Equal(FeeStatus.PartPaid, before.Fees[1].StatusOn(new DateOnly(2026, 5, 10)));
+
+        // A fee due today can be paid now, so it is "due today" and not "not due yet"; the day before it is not due yet.
+        Assert.Equal(
+            [FeeStatus.DueToday, FeeStatus.NotDueYet],
+            [before.Fees[3].StatusOn(before.Fees[3].DueOn), before.Fees[3].StatusOn(before.Fees[3].DueOn.AddDays(-1))]);
         Assert.Equal(Money.FromRupees(600), before.Fees[1].Unpaid);
         Assert.Equal((Money.FromRupees(800), Money.FromRupees(200)), (before.Fees[3].Net, before.Fees[3].Discount));
         Assert.False(before.Fees[1].IsCancelledByLeaving(new DateOnly(2026, 4, 1)));
