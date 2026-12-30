@@ -97,6 +97,7 @@ public partial class ShellWindow : Window
             KeepInsideScreen();
         };
         SourceInitialized += (_, _) => KeepInsideScreen();
+        SizeChanged += (_, _) => KeepInsideScreen();
 
         Rail.Chosen += (_, page) => Go(page);
         Menu.Chosen += (_, page) =>
@@ -247,6 +248,7 @@ public partial class ShellWindow : Window
             (IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled) => OnWindowMessage(message, w, l, ref handled));
     }
 
+    private bool _maximisePressed;
     private const int HitTest = 0x0084;
     private const int NcLeftUp = 0x00A2;
     private const int NcMouseLeave = 0x02A2;
@@ -263,8 +265,9 @@ public partial class ShellWindow : Window
         {
             case TitleBarPressed:
                 CloseMenu();
+                _maximisePressed = w.ToInt32() == MaximiseButtonHit;
 
-                if (w.ToInt32() == MaximiseButtonHit)
+                if (_maximisePressed)
                 {
                     handled = true;
                     ShowMaximiseHover(true);
@@ -283,10 +286,22 @@ public partial class ShellWindow : Window
 
             case NcLeftUp when w.ToInt32() == MaximiseButtonHit:
                 handled = true;
-                Bar.MaximiseButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+                // Like every button: the press and the release are both on it (BUG-692).
+                if (_maximisePressed)
+                {
+                    _maximisePressed = false;
+                    Bar.MaximiseButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                }
+
+                break;
+
+            case NcLeftUp:
+                _maximisePressed = false;
                 break;
 
             case NcMouseLeave:
+                _maximisePressed = false;
                 ShowMaximiseHover(false);
                 break;
         }
@@ -619,10 +634,9 @@ public partial class ShellWindow : Window
         ApplyTheme();
     }
 
-    // The window chrome makes a maximised window reach past the screen by its resize border. Padding the content keeps every edge in view,
-    // for the screen the window is on now, so it is done again when the window moves to a screen of another scale.
-    private void KeepInsideScreen() =>
-        Root.Margin = WindowState == WindowState.Maximized ? MaximisedEdge.For(VisualTreeHelper.GetDpi(this).DpiScaleX) : new Thickness(0);
+    // A maximised window can reach past its screen by a few pixels. How far is measured (not assumed, as ScreenFit may have fitted it already),
+    // and the content is padded by that, so every edge is in view. It is done again when the size, state or scale changes.
+    private void KeepInsideScreen() => Root.Margin = MaximisedEdge.Of(this);
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {

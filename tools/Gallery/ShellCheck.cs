@@ -167,7 +167,19 @@ internal static class ShellCheck
         }
 
         window.OnWindowMessage(0x02A2, IntPtr.Zero, IntPtr.Zero, ref taken);
+
+        // BUG-692: letting go over the button without having pressed on it does nothing, like every other button.
         taken = false;
+        window.OnWindowMessage(0x00A2, new IntPtr(9), At(button), ref taken);
+        Pump();
+
+        if (window.WindowState == WindowState.Maximized)
+        {
+            yield return $"{name}: letting go of the mouse over the maximise button, with no press on it, maximises";
+        }
+
+        taken = false;
+        window.OnWindowMessage(0x00A1, new IntPtr(9), At(button), ref taken);
         window.OnWindowMessage(0x00A2, new IntPtr(9), At(button), ref taken);
         Pump();
 
@@ -179,34 +191,37 @@ internal static class ShellCheck
         window.WindowState = WindowState.Normal;
         window.UpdateLayout();
         Pump();
-        window.WindowState = WindowState.Maximized;
-        window.UpdateLayout();
-        Pump();
-        var edge = root.Margin;
-
-        if (edge.Left < 4 || edge.Top < 4 || edge.Right < 4 || edge.Bottom < 4)
-        {
-            yield return $"{name}: the content is padded by {edge}, so the top bar or an edge reaches past the screen";
-        }
-
-        window.WindowState = WindowState.Normal;
-        window.UpdateLayout();
-        Pump();
 
         if (root.Margin != default)
         {
             yield return $"{name}: the window is still padded after it is restored";
         }
 
-        // At 100% and 125% the border is at least the 8 pixels of a window, and wider on the bigger scale.
-        var (one, more) = (MaximisedEdge.For(1.0), MaximisedEdge.For(1.25));
-
-        if (one.Left < 7.5 || more.Left * 1.25 < one.Left * 1.0 + 0.5 || more.Top * 1.25 < one.Top)
-        {
-            yield return $"{name}: the border is {one} at 100% and {more} at 125%";
-        }
-
         window.Close();
+
+        // BUG-688, BUG-690: the content of a maximised window fills the free area of its screen, exactly, however the window is opened:
+        // as the app opens it (ScreenFit) and without. The corners of the content on the screen are compared with that area.
+        foreach (var fit in new[] { true, false })
+        {
+            var shown = Open(themes, Role.Principal, 1366, 720, dark: theme == AppTheme.Dark, onScreen: true, fitScreen: fit);
+            shown.WindowState = WindowState.Maximized;
+            shown.UpdateLayout();
+            Pump();
+            var content = (FrameworkElement)shown.Content;
+            var area = MaximisedEdge.FreeArea(shown);
+            var scale = VisualTreeHelper.GetDpi(shown);
+            var from = content.PointToScreen(new Point(0, 0));
+            var to = content.PointToScreen(new Point(content.ActualWidth, content.ActualHeight));
+            var how = fit ? "with ScreenFit" : "without ScreenFit";
+
+            if (Math.Abs(from.X - area.Left) > 1.5 || Math.Abs(from.Y - area.Top) > 1.5
+                || Math.Abs(to.X - area.Right) > 1.5 || Math.Abs(to.Y - area.Bottom) > 1.5)
+            {
+                yield return $"{name} {how}: the content is on the screen from {from} to {to}, but the free area is {area} ({scale.DpiScaleX}x)";
+            }
+
+            shown.Close();
+        }
     }
 
     // RULE-43: the PRACTICE bar stays under every page, at the smallest window, and its two buttons work.
@@ -597,7 +612,7 @@ internal static class ShellCheck
     internal static ShellWindow Open(
         ThemeService themes, Role role, int width, int height, bool dark = false,
         Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null, ISearchQueries? search = null,
-        PracticeActions? practice = null)
+        PracticeActions? practice = null, bool onScreen = false, bool fitScreen = false)
     {
         var services = new ShellServices(
             new CurrentUser(1, "Test user", role), themes, new Choices(dark), null, _ => { })
@@ -612,13 +627,23 @@ internal static class ShellCheck
             Width = width,
             Height = height,
             WindowStartupLocation = WindowStartupLocation.Manual,
-            Left = -20000,
-            Top = -20000,
             ShowInTaskbar = false,
         };
-        var content = (FrameworkElement)window.Content;
-        content.Width = width;
-        content.Height = height;
+
+        // The window of the app sits on a screen and is sized by it. The other checks keep it offscreen at a fixed size.
+        if (!onScreen)
+        {
+            (window.Left, window.Top) = (-20000, -20000);
+            var content = (FrameworkElement)window.Content;
+            content.Width = width;
+            content.Height = height;
+        }
+
+        if (fitScreen)
+        {
+            ScreenFit.Attach(window);
+        }
+
         window.Show();
         window.UpdateLayout();
         Pump();
