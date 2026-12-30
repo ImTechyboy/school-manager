@@ -491,6 +491,10 @@ internal static class GalleryCheck
                 list.IsDropDownOpen = false;
                 scroll.ScrollToVerticalOffset(0);
 
+                // An opened list also asks for the keyboard a little later (it is queued), so what is queued is done first, and then the
+                // keyboard is given back. The checks after this one look at where it is.
+                ShellCheck.Pump();
+
                 if (focused is not null && !ReferenceEquals(Keyboard.FocusedElement, focused))
                 {
                     Keyboard.Focus(focused);
