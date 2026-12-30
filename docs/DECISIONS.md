@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 29 December 2026, with DEC-142
+**Last updated:** 30 December 2026, with DEC-144
 
 ## Confirmed answers: Batch 1
 
@@ -1266,7 +1266,7 @@ Reported by the Product Owner, with photos, on a Windows 10 22H2 PC and a Window
 - **TEST-214, name warning:** seen on Settings, School ("Change the school's name?", with the expected words). The part with the Product Owner's own school key is still to do and waits for the licence maker window (TASK-080).
 - **TEST-126, Windows 11 half:** the small school was copied to the USB stick with Copy to USB. The restore on the Windows 10 PC waits until TEST-221 is done there.
 - **TEST-203, start times:** the large set made by the first `TestSchool.exe` started in 3.44, 2.90, 2.41, 2.57 and 2.35 seconds to the login card (all under 5 seconds). After the principal's login it opened the Setup wizard instead of Home, because the tool saved step 3 of setup (Years) and never marked setup finished. **Fixed in PR 118** (tools only, QA PASS on faf4979). The large set for memory and "collect a fee" must be made again with a new file (run 52089863221 started by hand on the branch of PR 119, commit 631b60e, which is the Stage 1 candidate with only that fix; a build from `main` makes database version 2, which the installed Stage 1 candidate refuses, DEC-109). The five start times need not be repeated.
-- **TEST-023** is written for a virtual machine. The Product Owner has a real Windows 10 PC, so it may be done there with a 5-second power-button hold, which is a stronger test.
+- **TEST-023** is written for a virtual machine. The Product Owner has a real Windows 10 PC, so it may be done there with a 5-second power-button hold, which is a stronger test. **(Withdrawn, see DEC-143: no real PC with school data is powered off for a test.)**
 - **Accepted, not fixed (P3):** the small made-up school has no licence key, school year, classes, fees or students (tester tool only).
 
 ### DEC-119: Attendance rulings from QA's questions (TASK-054, TASK-057)
@@ -1617,9 +1617,17 @@ Requested by the Product Owner, 25 December 2026. These are ideas only. They do 
 - **v1 stays 100% offline.** Fee reminders in v1 are printed slips and an Excel phone list (RULE-15).
 - **To decide before v2:** sending a message needs the internet and shares phone numbers with an outside company. This needs its own approved decision first.
 
-### DEC-143: TEST-023 is done in a virtual machine only (29 Dec 2026)
+### DEC-143: TEST-023 is never done on a PC with school data (29 Dec 2026)
 Planner ruling after the Product Owner said the real Windows 10 PC is a school computer with important data and will not be cut off from power.
 - **TEST-023 is a force-stop of a virtual machine**, as TEST_PLAN.md says. The earlier note that it may be done on the real Windows 10 PC with a 5-second power-button hold (written on 28 December, under TEST-203) is **withdrawn**: no real PC with school data is powered off for a test.
 - **Where:** UTM on the Product Owner's Mac (Intel Mac: Windows 10 22H2 x64 or Windows 11 x64; Apple-chip Mac: Windows 11 ARM64, which runs the x64 Stage 0 app by emulation, while Windows 10 ARM cannot), or a virtual machine on a Windows PC with the host disk cache off, or a spare PC with nothing important on it.
 - **What it blocks:** TEST-023 is a required check of the Stage 1 gate (TASK-051) and through it TASK-079. It may wait until the other hand checks are done. Nothing else is blocked by it. TEST-025 already passed 50 of 50 sudden stops of the app, and TEST-221 and TEST-232 passed; TEST-023 adds the hard stop of a whole machine during saving.
 - **Dark mode (P2, found by the Product Owner on 29 Dec):** the Staff attendance page showed a white panel and default Windows tabs in Dark mode (the tab controls had no theme style). QA's numbers BUG-646, 648, 650 and 652 belong to the fix (PR 208). The automatic Gallery check now also fails in Dark when text has too little contrast on its background.
+
+### DEC-144: TEST-023 passed in a virtual machine (30 Dec 2026)
+Planner record, from the Product Owner's photos of the Stage 0 test app in a Windows 11 virtual machine on the Mac.
+- **First run:** check 1 found 2813 receipts (written down 2200), check 2 found 4847 (4831), check 3 **FAILED** (7434 receipts found, 7800 written down), check 4 found 8439 (8200). Every receipt was whole with no missing number. The Product Owner says the number meant was 7200 and 7800 was mistyped. That is from memory and the number was not photographed. It fits the other checks, where more receipts were found than written down (by 613, 16 and 239; with 7200 the difference would be 234).
+- **Second run:** the Product Owner pressed "Start this test again", which clears the count and keeps the earlier lines in the report. Check 5 found 1272 (written down 1200), check 6 found 2390 (2200), check 7 found 3179 (3160). Every receipt was whole with no missing number. The row shows Passed (3 of 3 good force-stops).
+- **Ruling:** TEST-023 is **passed**, and the mistyped check 3 stays in the report as it happened. The test app keeps one failure until the test is started again, so the first run could not pass, which is the intended rule.
+- **How it works (checked in the code):** the saving program writes "saved N" after receipt N is committed, for every receipt, with write-ahead logging and full sync, so the number on screen is never ahead of the disk. A written-down number higher than the receipts found would mean a mistyped number or a real loss, which is why a clean second run was asked for.
+- **What is left:** TEST-023 no longer blocks the Stage 1 gate (TASK-051) or TASK-079.
