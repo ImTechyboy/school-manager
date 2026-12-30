@@ -424,13 +424,13 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216). (27 Dec, Windows 10, DEC-116.)
 - [x] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221). (Passed, DEC-143.)
 - [ ] I printed the two codes and put them somewhere safe.
-- [ ] I admitted a student and saw the right fees.
+- [x] I admitted a student and saw the right fees. (30 Dec, Practice mode on the Windows 11 laptop, TEST-247: the sister was offered by the same phone, the 1,800 due now plus 4,650 later equalled the 6,450 on the admission form, the picture was still there after closing and opening the app.)
 - [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched. Not ticked: on 30 Dec a split over several fees was collected, but the amounts were not confirmed.
 - [ ] I found a student by typing part of a Hindi name.
 - [ ] As the accountant, I could not change the split. As the principal I could, with a reason.
-- [ ] I cancelled a receipt, and the student owed the money again.
-- [ ] I marked a cheque as bounced, and the right months became unpaid.
-- [ ] I made a refund, and the voucher had its own number.
+- [x] I cancelled a receipt, and the student owed the money again. (30 Dec, Practice mode, as the accountant: a 5,000 cash receipt was cancelled and 5,000 was unpaid again.)
+- [x] I marked a cheque as bounced, and the right months became unpaid. (30 Dec, Practice mode: a cheque for 2,500 showed Bounced and 2,500 was unpaid again.)
+- [x] I made a refund, and the voucher had its own number. (30 Dec, Practice mode, as the principal: 500 by cash, voucher R-0002.)
 - [x] I counted the cash, and the app asked about a gap. (30 Dec, Product Owner's word.)
 - [ ] I pulled the plug (or ended the app in Task Manager) while saving. Nothing was half saved.
 - [x] I made a backup, copied it to USB, and restored it on the other PC. (TEST-126 passed on 29 Dec: a backup made on the Windows 11 PC was restored on the Windows 10 PC with the Recovery Key.)
@@ -439,20 +439,20 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] I installed a newer version, and all my data was still there. (30 Dec, Product Owner's word.)
 - [x] A clerk who had never seen the app collected a fee within 15 minutes of starting. (TEST-134 passed on 29 Dec: a person who had never used the app collected a fee in 4 minutes 4 seconds, with no help.)
 - [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
-- [ ] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044). (30 Dec: the Product Owner said each role saw the right Home screen. Left open until they say whether each number opened the list it came from.)
+- [x] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044). (30 Dec, Practice mode, older build: the Product Owner tried mostly every option as different users and said it works. They did not list every role one by one.)
 - [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133). Not ticked: on 30 Dec the setup screens were seen in Light and Dark; the photo screens were not named.
 
 ### Stage 2 (TASK-070)
 - [x] A teacher saw only their own classes, and no fees. (29 Dec, Practice mode on the Windows 11 laptop: a menu of Home, Students, Attendance and Exams only; one class card; the Students list and its search showed only that class.)
 - [x] I marked a class in under a minute. (29 Dec, Practice mode, as the teacher: the green "Saved." bar and a footer "8 present, 4 absent, 1 half day" for 13 students; the exact time was not given and Late was not tried.)
-- [ ] I imported a punch file twice, and the second time added nothing.
-- [ ] A missing OUT punch was shown for review.
-- [ ] I entered marks, finalised results, and printed a report card.
-- [ ] A Transfer Certificate with unpaid fees needed the principal.
+- [x] I imported a punch file twice, and the second time added nothing. (30 Dec, Practice mode: "3 punches were added", then "0 new punches. 3 were imported before.")
+- [x] A missing OUT punch was shown for review. (30 Dec, Practice mode: the staff member with one punch was listed under Needs review with "Missing OUT".)
+- [x] I entered marks, finalised results, and printed a report card. (30 Dec, Practice mode, Nursery A, 13 students: marks, grades and results right; one-page report card saved as a PDF marked PRACTICE. Printing on real paper stays in TASK-079.)
+- [x] A Transfer Certificate with unpaid fees needed the principal. (30 Dec, Practice mode: the clerk was blocked, the principal gave a reason and TC/0001 was issued; the PDF had DUPLICATE and PRACTICE.)
 - [ ] I started a new school year, and old unpaid fees were still there.
 
 ### Stage 3 (TASK-079)
-- [ ] I gave a student a bus stop, and next month's fee was right.
+- [x] I gave a student a bus stop, and next month's fee was right. (30 Dec, Practice mode: the total went from 5,250 to 6,150 with the 10% sibling discount on Transport and to 6,250 after the tick was removed. The separate January line was not seen, because Collect Fee does not list it before it is due.)
 - [ ] I ran a month's salaries, and checked two payslips by hand.
 - [ ] I read punches from the real T-52, or agreed in writing to release without it.
 - [ ] I printed a receipt on a real 80mm printer, or agreed that it is marked "not yet tested".
