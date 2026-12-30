@@ -479,6 +479,8 @@ internal static class GalleryCheck
             // BUG-701: with the list open, a wheel step that is not for the page leaves the page where it is.
             if (target is ComboBox { IsDropDownOpen: false } list && scroll is not null)
             {
+                // Opening a list takes the keyboard, which the page was using (the checks after this one look at where it is).
+                var focused = Keyboard.FocusedElement;
                 list.IsDropDownOpen = true;
                 scroll.ScrollToVerticalOffset(0);
                 scroll.UpdateLayout();
@@ -488,6 +490,11 @@ internal static class GalleryCheck
                 var moves = scroll.VerticalOffset >= 1;
                 list.IsDropDownOpen = false;
                 scroll.ScrollToVerticalOffset(0);
+
+                if (focused is not null && !ReferenceEquals(Keyboard.FocusedElement, focused))
+                {
+                    Keyboard.Focus(focused);
+                }
 
                 if (moves)
                 {
