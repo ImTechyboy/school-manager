@@ -95,7 +95,7 @@ internal static class StaffCheck
             yield return $"{name}: {problem}";
         }
 
-        // BUG-TEST-248: with the Payslips tab there are five buttons, which were cut off at the right of the drawer.
+        // BUG-680: with the Payslips tab there are five buttons, which were cut off at the right of the drawer.
         if (!page.Tabs.Items.Contains("Payslips"))
         {
             page.Tabs.Items.Add("Payslips");
@@ -105,6 +105,60 @@ internal static class StaffCheck
         foreach (var problem in GalleryCheck.Cut(page))
         {
             yield return $"{name} with five tabs: {problem}";
+        }
+
+        // Right goes through every button, also on two lines (BUG-678).
+        page.Tabs.SelectedIndex = 0;
+        Settle(window);
+        var press = new Func<UIElement, Key, bool>((target, key) =>
+        {
+            var arrow = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(target)!, 0, key) { RoutedEvent = Keyboard.KeyDownEvent };
+            target.RaiseEvent(arrow);
+            return arrow.Handled;
+        });
+
+        for (var i = 0; i < 4; i++)
+        {
+            if (page.Tabs.ItemContainerGenerator.ContainerFromIndex(page.Tabs.SelectedIndex) is UIElement on && !press(on, Key.Right))
+            {
+                yield return $"{name}: Right was not used on the tabs";
+            }
+        }
+
+        if (page.Tabs.SelectedItem?.ToString() != "Payslips")
+        {
+            yield return $"{name}: four presses of Right reach {page.Tabs.SelectedItem}, not Payslips";
+        }
+
+        // BUG-680: five buttons in a room of 480 or 490 shrink to their text and are not cut; two lines have a gap between them (BUG-682).
+        foreach (var room in new[] { 480.0, 490.0, 440.0 })
+        {
+            var row = new SegmentedChoice { HorizontalAlignment = HorizontalAlignment.Left };
+
+            foreach (var tab in new[] { "Details", "Leave", "Salary", "Advances", "Payslips" })
+            {
+                row.Items.Add(tab);
+            }
+
+            var host = new Border { Width = room, Child = row };
+            var small = new Window { Width = 700, Height = 300, Left = -20000, Top = -20000, ShowInTaskbar = false, Content = host };
+            small.Show();
+            small.UpdateLayout();
+
+            foreach (var problem in GalleryCheck.Cut(host))
+            {
+                yield return $"{name} in a room of {room}: {problem}";
+            }
+
+            var tops = row.Items.Cast<object>().Select(one => ((FrameworkElement)row.ItemContainerGenerator.ContainerFromItem(one)).TranslatePoint(default, host).Y)
+                .Distinct().Order().ToList();
+
+            if (row.ActualWidth > room + 0.5 || (tops.Count == 2 && tops[1] - tops[0] < 40 + 4))
+            {
+                yield return $"{name} in a room of {room}: the row is {row.ActualWidth:0} wide, or its lines touch";
+            }
+
+            small.Close();
         }
 
         window.Close();

@@ -41,6 +41,7 @@ public sealed class TransportPage : UserControl, IUnsavedWork
         page.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         Content = page;
         _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+        _tabs.ItemMinWidth = 100;
         _tabs.ItemsSource = new[] { RoutesTab, VehiclesTab, StudentsTab };
         _tabs.SelectionChanged += (_, _) => Show();
         _tabs.SelectedItem = RoutesTab;
