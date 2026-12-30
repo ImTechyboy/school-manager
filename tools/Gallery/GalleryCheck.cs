@@ -483,6 +483,58 @@ internal static class GalleryCheck
         }
     }
 
+    // A touchpad sends many small steps and a mouse a few big ones. The page must move in proportion to the wheel (120 is one notch, which
+    // is the "lines to scroll" of Windows, 3 lines of 16 by default), not a whole notch for every step: 4 steps of 30, 12 of 10 and 1 of 120 move
+    // the same, and 240 moves twice as far.
+    internal static IEnumerable<string> WheelSpeedProblems(FrameworkElement area, string where)
+    {
+        var text = Elements(area).FirstOrDefault(one => one is TextBlock && one.IsVisible && one.ActualWidth > 0 && !Inside<DataGrid>(one) && !Inside<ComboBox>(one));
+        var scroll = text is null ? null : Ancestors(text).OfType<ScrollViewer>().LastOrDefault(one => !one.CanContentScroll);
+
+        if (text is null || scroll?.Content is not FrameworkElement content)
+        {
+            yield break;
+        }
+
+        var before = content.Margin;
+        content.Margin = new Thickness(before.Left, before.Top, before.Right, before.Bottom + 3000);
+        scroll.UpdateLayout();
+
+        double Moved(params int[] steps)
+        {
+            scroll.ScrollToVerticalOffset(0);
+            scroll.UpdateLayout();
+            var inside = Deepest(text);
+
+            foreach (var step in steps)
+            {
+                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+                inside.RaiseEvent(wheel);
+
+                if (!wheel.Handled)
+                {
+                    inside.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.MouseWheelEvent });
+                }
+            }
+
+            scroll.UpdateLayout();
+            return scroll.VerticalOffset;
+        }
+
+        var notch = Moved(120);
+        var (small, tiny, two) = (Moved(30, 30, 30, 30), Moved(Enumerable.Repeat(10, 12).ToArray()), Moved(240));
+        content.Margin = before;
+        scroll.ScrollToVerticalOffset(0);
+        scroll.UpdateLayout();
+        var lines = SystemParameters.WheelScrollLines;
+        var expected = lines < 0 ? scroll.ViewportHeight : lines * 16;
+
+        if (Math.Abs(notch - expected) > 1 || Math.Abs(small - notch) > 1 || Math.Abs(tiny - notch) > 1 || Math.Abs(two - (2 * notch)) > 1)
+        {
+            yield return $"{where}: one notch moves {notch:0.#}, four steps of 30 {small:0.#}, twelve of 10 {tiny:0.#}, 240 {two:0.#} (the page should move {expected:0.#} for a notch, in proportion)";
+        }
+    }
+
     private static UIElement Deepest(UIElement element)
     {
         var at = element;

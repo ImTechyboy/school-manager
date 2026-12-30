@@ -264,6 +264,11 @@ internal static class TransportCheck
             {
                 yield return problem;
             }
+
+            foreach (var problem in GalleryCheck.WheelSpeedProblems(page, $"Transport {tab}"))
+            {
+                yield return problem;
+            }
         }
 
         window.Close();
