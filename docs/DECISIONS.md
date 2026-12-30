@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 30 December 2026, with DEC-145
+**Last updated:** 30 December 2026, with DEC-146
 
 ## Confirmed answers: Batch 1
 
@@ -1639,4 +1639,12 @@ Planner record, from the Product Owner's answers of 30 December and QA's notes o
 - **Left open, with a note on the line:** the private key on two sticks (backups on two sticks is not the same thing), the split over several fees (amounts not confirmed), and the setup and photo screens in Light and Dark (the photo screens were not named).
 - **Still not done by the Product Owner:** cancel a receipt, bounce a cheque, make a refund (steps sent), TEST-219 (needs the Product Owner's choice), and TEST-247. QA does TEST-133.
 - **TEST-132, the made-up month,** passed in CI (QA, PR 211), so that line of TASK-051 can be ticked.
-- **BUG-667 (P3, the CI log hides retry lines): accepted.** It is a log display matter and does not change a result. **BUG-677 (P3): fixed here.**
+- **BUG-667 (P3, the CI log hides retry lines): fixed in PR 206** (corrected in DEC-146; this line first said "accepted"). **BUG-677 (P3): fixed here.**
+
+### DEC-146: corrections to the Stage 1 checklist and the small Gallery faults (30 Dec 2026)
+Planner record, from QA's verdict on PR 213 (BUG-679, BUG-681, BUG-683) and the tab fixes of PRs 212 and 214.
+- **Reopened (QA's BUG-681):** "each role's Home screen" is open again until the Product Owner says whether each number opened the list it came from. "Set up a new school in under 10 minutes" is open again, because the Product Owner said "about 10 minutes". Both are in DEC-145 as ticked; this entry replaces that.
+- **Ticked (QA's BUG-683):** TEST-192 and TEST-216 (Windows 10, DEC-116), TEST-221 (DEC-143). In TASK-051, TEST-125, 126 and 217 have passed, so only **TEST-219** is open on that line.
+- **Report from each PC:** stays open; `docs/stage0/README.md` takes the place of those reports and the Product Owner may close the line.
+- **Faults in the Gallery, all P3 and found by QA:** BUG-654 (outline of the first tab cut on the left) fixed in PR 212. BUG-666 (top of the outline cut on Students and Staff) and BUG-668 (the "Unpaid leave" heading loses 2 px at 1080 x 560) fixed in PR 214. BUG-670 (the smallest-window check looked at the wide page) and BUG-672 (the Staff column too narrow for an ordinary name) are in a small pull request of Coder C.
+- **Rule:** a further purely cosmetic P3 on this page is logged and ruled later; it does not hold the Gallery pictures for TEST-133.
