@@ -130,6 +130,22 @@ internal static class StaffCheck
             yield return $"{name}: four presses of Right reach {page.Tabs.SelectedItem}, not Payslips";
         }
 
+        // BUG-689: a width such as 66.4 divided into a room of 199.2 gives 2.9999, which must still be three on one line.
+        var rounding = new SegmentPanel();
+
+        for (var i = 0; i < 3; i++)
+        {
+            rounding.Children.Add(new Border { Width = 66.4, Height = 40 });
+        }
+
+        rounding.Measure(new Size(200, 100));
+        rounding.Arrange(new Rect(0, 0, 199.2, 100));
+
+        if (rounding.Children.Cast<FrameworkElement>().Select(one => one.TranslatePoint(default, rounding).Y).Distinct().Count() != 1)
+        {
+            yield return $"{name}: three buttons of 66.4 in a room of 199.2 are on more than one line";
+        }
+
         // BUG-680: five buttons in a room of 480 or 490 shrink to their text and are not cut; two lines have a gap between them (BUG-682).
         foreach (var room in new[] { 480.0, 490.0, 440.0 })
         {
