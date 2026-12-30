@@ -101,9 +101,9 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
             _everyone, 420, ("Staff", nameof(Row.Name), 3), ("First in", nameof(Row.FirstIn), 1.4), ("Last out", nameof(Row.LastOut), 1.4),
             ("Hours", nameof(Row.Hours), 1.2), ("Status", nameof(Row.Status), 2), ("Source", nameof(Row.Source), 1.6));
         _monthTable = SmallTable.Make(
-            _month, 480, ("Staff", nameof(MonthRow.Name), 3), ("Present", nameof(MonthRow.Present), 1.2), ("Late", nameof(MonthRow.Late), 1),
+            _month, 480, ("Staff", nameof(MonthRow.Name), 2.6), ("Present", nameof(MonthRow.Present), 1.2), ("Late", nameof(MonthRow.Late), 1),
             ("Half day", nameof(MonthRow.HalfDay), 1.2), ("Absent", nameof(MonthRow.Absent), 1.2), ("Paid leave", nameof(MonthRow.PaidLeave), 1.3),
-            ("Unpaid leave", nameof(MonthRow.UnpaidLeave), 1.5), ("Holidays", nameof(MonthRow.Holidays), 1.3),
+            ("Unpaid leave", nameof(MonthRow.UnpaidLeave), 1.9), ("Holidays", nameof(MonthRow.Holidays), 1.3),
             ("Days off", nameof(MonthRow.DaysOff), 1.2), ("Hours", nameof(MonthRow.Hours), 1.2), ("To review", nameof(MonthRow.ToReview), 1.3));
 
         _badTable = SmallTable.Make(
