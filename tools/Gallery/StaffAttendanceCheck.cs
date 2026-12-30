@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using SchoolManager.Application.Common;
+using SchoolManager.Application.Payroll;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI27_StaffAttendance;
@@ -104,18 +105,20 @@ internal static class StaffAttendanceCheck
             yield return $"{name}, Month tab: {problem}";
         }
 
-        // The smallest window: the heading "Unpaid leave" is whole (BUG-668).
-        window.Width = 1080;
-        window.Height = 560;
-
-        foreach (var problem in Fit(window, page))
+        // The smallest window: the Month tab, with 1 and with 40 staff (BUG-668, BUG-670, BUG-672).
+        foreach (var problem in SmallMonth(window, page, name))
         {
-            yield return $"{name}, Month tab, smallest window: {problem}";
+            yield return problem;
         }
 
-        window.Width = 1366;
-        window.Height = 720;
-        ShellCheck.Pump();
+        var (crowded, crowdedPage) = Open(themes, Role.Principal, theme == AppTheme.Dark, extraStaff: 39);
+
+        foreach (var problem in SmallMonth(crowded, crowdedPage, $"{name}, 40 staff"))
+        {
+            yield return problem;
+        }
+
+        crowded.Close();
 
         // The Review tab lists nothing when no punch is wrong, and the Principal may match an ID.
         page.Tabs.SelectedIndex = 2;
@@ -301,14 +304,52 @@ internal static class StaffAttendanceCheck
         window.Close();
     }
 
-    private static (ShellWindow Window, StaffAttendancePage Page) Open(ThemeService themes, Role role, bool dark)
+    // The Month tab in the smallest window, 1080 x 560. The size is given to the content of the window (as the Gallery does when it opens
+    // one), not to the window: the headings are whole, and an ordinary name with its staff number is not shortened (BUG-670, BUG-672).
+    private static IEnumerable<string> SmallMonth(ShellWindow window, StaffAttendancePage page, string name)
+    {
+        var content = (FrameworkElement)window.Content;
+        content.Width = 1080;
+        content.Height = 560;
+        page.Tabs.SelectedIndex = 1;
+        SettingsCheck.Until(() => page.MonthTable.Items.Count >= 1);
+        var problems = Fit(window, page).Select(problem => $"{name}, Month tab, smallest window: {problem}").ToList();
+
+        foreach (var cell in GalleryCheck.Elements(page.MonthTable).OfType<TextBlock>().Where(text => text.Text == "Sunita Verma (S0001)"))
+        {
+            var shown = cell.ActualWidth;
+            cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            if (cell.DesiredSize.Width > shown + 0.5)
+            {
+                problems.Add($"{name}, Month tab, smallest window: the name Sunita Verma (S0001) is shortened");
+            }
+
+            cell.InvalidateMeasure();
+        }
+
+        content.Width = 1366;
+        content.Height = 720;
+        ShellCheck.Pump();
+        window.UpdateLayout();
+        return problems;
+    }
+
+    private static (ShellWindow Window, StaffAttendancePage Page) Open(ThemeService themes, Role role, bool dark, int extraStaff = 0)
     {
         var office = new StaffCheck.Office();
+
+        for (var person = 0; person < extraStaff; person++)
+        {
+            var details = new StaffDetails($"Staff Person {person + 1}", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1));
+            office.Add($"S{person + 100:0000}", details, new StaffBank("State Bank", "123456789012", "SBIN0001234", "ABCDE1234F", null, null), 1, DateTimeOffset.UtcNow);
+        }
+
         var user = new CurrentUser(role == Role.Principal ? 2 : 4, "Test user", role);
         var page = new StaffAttendancePage(office, office, user, new PunchSheets());
         var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Attendance ? page : null);
         window.Go(PageId.Attendance);
-        SettingsCheck.Until(() => page.EveryoneTable.Items.Count == 1);
+        SettingsCheck.Until(() => page.EveryoneTable.Items.Count >= 1);
         ShellCheck.Pump();
         window.UpdateLayout();
         ShellCheck.Pump();
