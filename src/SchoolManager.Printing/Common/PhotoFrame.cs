@@ -1,39 +1,68 @@
-using System.Globalization;
-using System.Text;
+using QuestPDF.Drawing.Exceptions;
+using QuestPDF.Fluent;
+using QuestPDF.Infrastructure;
 using SchoolManager.Application.Students;
 
 namespace SchoolManager.Printing.Common;
 
 /// <summary>
 /// A person's photo in a frame of its own shape (3:4 on the ID cards, 4:5 on the report card). The photo fills the frame, cut from
-/// its centre and never stretched: a wide or a square picture loses its sides, a tall one its top and foot. The frame is a picture
-/// of its own (SVG), so that all prints cut a photo the same way, and the round ID card does it the same way.
+/// its centre and never stretched: a wide or a square picture loses its sides, a tall one its top and foot. It is a plain picture
+/// of the page (not a picture inside a drawing), so the PDF keeps it in its small packed form, and the file stays small.
 /// </summary>
 internal static class PhotoFrame
 {
-    /// <summary>The picture of the frame, in millimetres, or null when there is no photo of a kind that can be drawn (the caller then shows the empty frame).</summary>
-    public static string? Svg(byte[]? photo, float width, float height, string line, float lineWidth, string behind)
+    /// <summary>
+    /// Draws the photo into <paramref name="box"/>, which is <paramref name="width"/> x <paramref name="height"/> mm, with a line round it
+    /// of <paramref name="linePoints"/> (points, as the line round the empty frame). Returns false, and draws nothing, when there is no
+    /// photo or it is not a picture that can be drawn: the caller then shows the empty frame. A round frame has no line of its own (the card draws its ring).
+    /// </summary>
+    public static bool Draw(IContainer box, byte[]? photo, float width, float height, string? line, float linePoints, string behind, bool round = false)
     {
-        if (photo is not { Length: > 0 } || FileKind.MimeType(photo) is not { } mime || !mime.StartsWith("image/", StringComparison.Ordinal))
+        if (photo is not { Length: > 0 } || FileKind.MimeType(photo) is not ("image/jpeg" or "image/png"))
         {
-            return null;
+            return false;
         }
 
-        var inner = lineWidth / 2;
-        var innerWidth = width - lineWidth;
-        var innerHeight = height - lineWidth;
-        var svg = new StringBuilder();
-        svg.Append(CultureInfo.InvariantCulture, $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {F(width)} {F(height)}\">");
+        Image picture;
+        ImageSize size;
 
-        // The colour behind shows through where the picture is clear (a cut-out photo on no background), instead of the bare paper.
-        svg.Append(CultureInfo.InvariantCulture, $"<rect x=\"0\" y=\"0\" width=\"{F(width)}\" height=\"{F(height)}\" fill=\"{behind}\"/>");
-        svg.Append(CultureInfo.InvariantCulture, $"<defs><clipPath id=\"frame\"><rect x=\"{F(inner)}\" y=\"{F(inner)}\" width=\"{F(innerWidth)}\" height=\"{F(innerHeight)}\"/></clipPath></defs>");
-        svg.Append(CultureInfo.InvariantCulture, $"<image x=\"{F(inner)}\" y=\"{F(inner)}\" width=\"{F(innerWidth)}\" height=\"{F(innerHeight)}\" preserveAspectRatio=\"xMidYMid slice\" clip-path=\"url(#frame)\" href=\"data:{mime};base64,{Convert.ToBase64String(photo)}\"/>");
-        svg.Append(CultureInfo.InvariantCulture, $"<rect x=\"{F(inner)}\" y=\"{F(inner)}\" width=\"{F(innerWidth)}\" height=\"{F(innerHeight)}\" fill=\"none\" stroke=\"{line}\" stroke-width=\"{F(lineWidth)}\"/>");
-        svg.Append("</svg>");
+        try
+        {
+            picture = Image.FromBinaryData(photo);
+            size = picture.Size;
+        }
+        catch (Exception error) when (error is DocumentComposeException or ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            // A damaged file: the card keeps its empty frame, and the other cards of the class still print.
+            return false;
+        }
 
-        return svg.ToString();
+        if (size.Width < 1 || size.Height < 1)
+        {
+            return false;
+        }
+
+        // The picture is scaled until it covers the frame, and its middle is put on the middle of the frame.
+        var scale = Math.Max(width / size.Width, height / size.Height);
+        var drawnWidth = size.Width * scale;
+        var drawnHeight = size.Height * scale;
+
+        box.Layers(layers =>
+        {
+            layers.PrimaryLayer().Background(behind).CornerRadius(round ? Math.Min(width, height) / 2 : 0.01f, Unit.Millimetre).Element(clipped => clipped
+                .Unconstrained()
+                .OffsetX((width - drawnWidth) / 2, Unit.Millimetre)
+                .OffsetY((height - drawnHeight) / 2, Unit.Millimetre)
+                .Width(drawnWidth, Unit.Millimetre).Height(drawnHeight, Unit.Millimetre)
+                .Image(picture).FitUnproportionally());
+
+            if (line is not null)
+            {
+                layers.Layer().Border(linePoints).BorderColor(line);
+            }
+        });
+
+        return true;
     }
-
-    private static string F(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
 }
