@@ -187,6 +187,13 @@ internal static class StaffAttendanceCheck
             yield return $"Attendance tabs, {theme}: the name of a tab is not semi-bold";
         }
 
+        // The first tab starts a little in from the left edge, so its focus outline (3 wide) is not cut (BUG-654).
+        var first = tabs.ItemContainerGenerator.ContainerFromIndex(0) as TabItem;
+        if (first is null || first.TranslatePoint(new Point(0, 0), tabs).X < 4)
+        {
+            yield return $"Attendance tabs, {theme}: the first tab is too close to the left edge, so its focus outline is cut";
+        }
+
         window.Close();
     }
 
