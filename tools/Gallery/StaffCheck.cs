@@ -95,6 +95,18 @@ internal static class StaffCheck
             yield return $"{name}: {problem}";
         }
 
+        // BUG-TEST-248: with the Payslips tab there are five buttons, which were cut off at the right of the drawer.
+        if (!page.Tabs.Items.Contains("Payslips"))
+        {
+            page.Tabs.Items.Add("Payslips");
+            Settle(window);
+        }
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"{name} with five tabs: {problem}";
+        }
+
         window.Close();
     }
 

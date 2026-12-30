@@ -513,6 +513,52 @@ internal static partial class StudentsCheck
         Pick(sections, "B");
         Until(() => view.IsReady);
         Settle(window);
+
+        // The wheel over a closed list does not change the choice (TEST-247): it is handled, and the page scrolls. Turned both ways, on the
+        // last choice and on the first.
+        foreach (var (choice, delta) in new[] { ("B", -120), ("B", 120), ("A", 120), ("A", -120) })
+        {
+            Pick(sections, choice);
+            sections.Focus();
+            var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+            sections.RaiseEvent(wheel);
+            Settle(window);
+
+            if (sections.SelectedItem?.ToString() != choice || !wheel.Handled)
+            {
+                yield return $"The wheel ({delta}) over a closed section list on {choice} changed the section or was not passed to the page";
+            }
+        }
+
+        // A section is never chosen for the user: changing the class and back leaves none chosen, and the one picked next is the one saved.
+        Pick(classes, "Class 2");
+        Settle(window);
+        Pick(classes, "Class 1");
+        Settle(window);
+
+        if (sections.SelectedItem is not null || !sections.IsEnabled)
+        {
+            yield return "Changing the class and back chose a section by itself";
+        }
+
+        Pick(sections, "A");
+        Pick(classes, "Class 2");
+        Pick(classes, "Class 1");
+        Pick(sections, "B");
+        Pick(sections, "A");
+        Until(() => view.IsReady);
+        Settle(window);
+
+        if (sections.SelectedItem?.ToString() != "A")
+        {
+            yield return "The section shown is not the section picked last";
+        }
+
+        // Back on B, as before, so that the next pick of A is a change.
+        Pick(sections, "B");
+        Until(() => view.IsReady);
+        Settle(window);
+
         var tick = GalleryCheck.Elements(Named<StackPanel>(page, "Siblings")).OfType<CheckBox>().First();
         var full = SettingsCheck.Words(page).Contains("₹4,000");
         tick.IsChecked = true;

@@ -143,6 +143,7 @@ public sealed class FeeTable : Border
             (pill.Content, pill.Kind) = left <= Money.Zero ? ("Paid", StatusKind.Success)
                 : amount > Money.Zero ? ("Part paid", StatusKind.Warning)
                 : lines[at[0]].DueOn < on ? ("Overdue", StatusKind.Danger)
+                : lines[at[0]].DueOn == on ? ("Due today", StatusKind.Info)
                 : ("Not due yet", StatusKind.Info);
             cells[1].Text = IndianFormat.Rupees(owed);
             cells[2].Text = IndianFormat.Rupees(amount);

@@ -145,6 +145,7 @@ public sealed record FeeLine(StudentFeeLine Fee, DateOnly Today)
         FeeStatus.Paid => "Paid",
         FeeStatus.PartPaid => "Part paid",
         FeeStatus.Overdue => "Overdue",
+        FeeStatus.DueToday => "Due today",
         FeeStatus.NotDueYet => "Not due yet",
         _ => "Cancelled",
     };
@@ -154,6 +155,7 @@ public sealed record FeeLine(StudentFeeLine Fee, DateOnly Today)
         FeeStatus.Paid => StatusKind.Success,
         FeeStatus.PartPaid => StatusKind.Warning,
         FeeStatus.Overdue => StatusKind.Danger,
+        FeeStatus.DueToday => StatusKind.Info,
         FeeStatus.NotDueYet => StatusKind.Info,
         _ => StatusKind.Neutral,
     };

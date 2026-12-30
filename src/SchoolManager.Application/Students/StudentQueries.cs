@@ -53,6 +53,7 @@ public enum FeeStatus
     Paid,
     PartPaid,
     Overdue,
+    DueToday,
     NotDueYet,
     Cancelled,
 }
@@ -81,6 +82,8 @@ public sealed record StudentFeeLine(
         // Late counts first. The amount paid is shown beside it (DEC-68).
         : DueOn < today ? FeeStatus.Overdue
         : Paid > Money.Zero ? FeeStatus.PartPaid
+        // A fee due today can be paid now: it is not "not due yet".
+        : DueOn == today ? FeeStatus.DueToday
         : FeeStatus.NotDueYet;
 
     /// <summary>RULE-24 and DEC-68: whether this fee is cancelled if the student leaves on this day.</summary>
