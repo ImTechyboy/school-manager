@@ -559,6 +559,12 @@ internal static partial class StudentsCheck
         Until(() => view.IsReady);
         Settle(window);
 
+        // The wheel over a text box, a date box, a table or plain text scrolls the page too (TEST-247).
+        foreach (var problem in GalleryCheck.WheelProblems(page, "Admission"))
+        {
+            yield return problem;
+        }
+
         var tick = GalleryCheck.Elements(Named<StackPanel>(page, "Siblings")).OfType<CheckBox>().First();
         var full = SettingsCheck.Words(page).Contains("₹4,000");
         tick.IsChecked = true;

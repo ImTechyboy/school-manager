@@ -405,6 +405,65 @@ internal static class GalleryCheck
         }
     }
 
+    // A wheel or touchpad scroll with the pointer over a closed list, a date box, a text box, plain text or an empty part of a page must
+    // scroll the page when the page is taller than its window. WPF sends the wheel to the element under the pointer first (tunnelling),
+    // then up (bubbling), as this does.
+    internal static IEnumerable<string> WheelProblems(FrameworkElement area, string where)
+    {
+        var targets = new List<(string Kind, FrameworkElement Element)>();
+
+        foreach (var kind in new (string, Func<FrameworkElement, bool>)[]
+        {
+            ("a closed list", one => one is ComboBox { IsDropDownOpen: false }),
+            ("a date box", one => one is DatePicker),
+            ("a text box", one => one is TextBox && !Inside<ComboBox>(one) && !Inside<DatePicker>(one)),
+            ("a table", one => one is DataGrid),
+            ("plain text", one => one is TextBlock && !Inside<ComboBox>(one) && !Inside<DatePicker>(one) && !Inside<Button>(one) && !Inside<DataGrid>(one)),
+            ("a part of the page with nothing on it", one => one is Panel { Background: null } && one.ActualWidth > 20),
+        })
+        {
+            if (Elements(area).FirstOrDefault(one => one.IsVisible && one.ActualWidth > 0 && kind.Item2(one)) is { } found)
+            {
+                targets.Add((kind.Item1, found));
+            }
+        }
+
+        foreach (var (kind, target) in targets)
+        {
+            var scroll = Ancestors(target).OfType<ScrollViewer>().FirstOrDefault(one => one.ScrollableHeight > 1);
+
+            if (scroll is null)
+            {
+                continue;
+            }
+
+            scroll.ScrollToVerticalOffset(0);
+            scroll.UpdateLayout();
+            var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+            target.RaiseEvent(wheel);
+
+            if (!wheel.Handled)
+            {
+                target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+            }
+
+            scroll.UpdateLayout();
+
+            if (scroll.VerticalOffset < 1)
+            {
+                yield return $"{where}: the wheel over {kind} ({target.GetType().Name}) does not scroll the page";
+            }
+        }
+    }
+
+    private static IEnumerable<DependencyObject> Ancestors(DependencyObject element)
+    {
+        for (var up = VisualTreeHelper.GetParent(element); up is not null; up = VisualTreeHelper.GetParent(up))
+        {
+            yield return up;
+        }
+    }
+
     internal static IEnumerable<FrameworkElement> Elements(DependencyObject root)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

@@ -27,6 +27,7 @@ internal static class TransportCheck
         problems.AddRange(Changes(themes));
         problems.AddRange(StudentsFlow(themes));
         problems.AddRange(ViewOnly(themes));
+        problems.AddRange(Wheel(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -248,10 +249,30 @@ internal static class TransportCheck
         window.Close();
     }
 
-    private static (Window Window, TransportPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark)
+    // TEST-247: the wheel or the touchpad scrolls the page on every tab, whatever is under the pointer, in a small window.
+    private static IEnumerable<string> Wheel(ThemeService themes)
+    {
+        var (window, page, _) = Open(themes, new Store(), Role.Principal, false, 1080, 560);
+        var tabs = Named<SegmentedChoice>(page, "TransportTabs");
+
+        foreach (var tab in new[] { "Routes and stops", "Vehicles", "Students" })
+        {
+            tabs.SelectedItem = tab;
+            Settle(window);
+
+            foreach (var problem in GalleryCheck.WheelProblems(page, $"Transport {tab}"))
+            {
+                yield return problem;
+            }
+        }
+
+        window.Close();
+    }
+
+    private static (Window Window, TransportPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark, int width = 1366, int height = 720)
     {
         var page = new TransportPage(store, store, new CurrentUser(1, "Test user", role), () => new DateOnly(2026, 12, 5));
-        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Home ? page : null);
         SettingsCheck.Until(() => SettingsCheck.Words(page).Any(one => one.StartsWith("North", StringComparison.Ordinal)));
         Settle(window);
         return (window, page, store);

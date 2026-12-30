@@ -24,6 +24,40 @@ public static class ClosedListWheel
 
         _set = true;
         EventManager.RegisterClassHandler(typeof(ComboBox), UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler(PassOn));
+        EventManager.RegisterClassHandler(typeof(ScrollViewer), UIElement.PreviewMouseWheelEvent, new MouseWheelEventHandler(PassFromScroller));
+    }
+
+    // A scroller that has nothing to scroll in the wheel's direction (the inside of a text box or a date box, a table with all its rows
+    // in view, a list at its end) must not keep the wheel: the page behind it scrolls instead. A scroller that can still scroll keeps it.
+    private static void PassFromScroller(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled || sender is not ScrollViewer scroller || e.Delta == 0 || InPopup(scroller))
+        {
+            return;
+        }
+
+        var room = e.Delta > 0 ? scroller.VerticalOffset > 0.5 : scroller.VerticalOffset < scroller.ScrollableHeight - 0.5;
+
+        if (room || VisualTreeHelper.GetParent(scroller) is not UIElement parent)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        parent.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent });
+    }
+
+    // The list of an open drop-down keeps its wheel: nothing behind a popup is meant to scroll. The root of a popup is not a window.
+    private static bool InPopup(DependencyObject element)
+    {
+        var top = element;
+
+        for (var up = VisualTreeHelper.GetParent(element); up is not null; up = VisualTreeHelper.GetParent(up))
+        {
+            top = up;
+        }
+
+        return top is not Window;
     }
 
     private static void PassOn(object sender, MouseWheelEventArgs e)
