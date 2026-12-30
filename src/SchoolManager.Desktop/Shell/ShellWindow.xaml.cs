@@ -89,9 +89,14 @@ public partial class ShellWindow : Window
         Bar.MaximiseButton.Click += (_, _) =>
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         Bar.CloseButton.Click += (_, _) => Close();
-        StateChanged += (_, _) => Bar.MaximiseIcon.SetResourceReference(
-            System.Windows.Shapes.Path.DataProperty,
-            WindowState == WindowState.Maximized ? "IconRestore" : "IconMaximise");
+        StateChanged += (_, _) =>
+        {
+            Bar.MaximiseIcon.SetResourceReference(
+                System.Windows.Shapes.Path.DataProperty,
+                WindowState == WindowState.Maximized ? "IconRestore" : "IconMaximise");
+            KeepInsideScreen();
+        };
+        SourceInitialized += (_, _) => KeepInsideScreen();
 
         Rail.Chosen += (_, page) => Go(page);
         Menu.Chosen += (_, page) =>
@@ -545,6 +550,17 @@ public partial class ShellWindow : Window
     {
         Choose(_choices with { Dark = !_choices.Dark });
         ApplyTheme();
+    }
+
+    // The window chrome makes a maximised window reach past the screen by its resize border. Padding the content keeps every edge in view,
+    // for the screen the window is on now, so it is done again when the window moves to a screen of another scale.
+    private void KeepInsideScreen() =>
+        Root.Margin = WindowState == WindowState.Maximized ? MaximisedEdge.For(VisualTreeHelper.GetDpi(this).DpiScaleX) : new Thickness(0);
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        KeepInsideScreen();
     }
 
     private void ApplyTheme()

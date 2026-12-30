@@ -54,6 +54,7 @@ internal static class ShellCheck
         foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
         {
             problems.AddRange(Sizes(themes, theme, folder));
+            problems.AddRange(Maximised(themes, theme));
             problems.AddRange(Practice(themes, theme, folder));
         }
 
@@ -125,6 +126,49 @@ internal static class ShellCheck
 
             window.Close();
         }
+    }
+
+    // A maximised window with a WindowChrome overhangs the screen by its resize border (top bar cut off at 100% and 125%). The content is
+    // padded by that border while maximised, and not when restored.
+    private static IEnumerable<string> Maximised(ThemeService themes, AppTheme theme)
+    {
+        var window = Open(themes, Role.Principal, 1366, 720, dark: theme == AppTheme.Dark);
+        var root = (FrameworkElement)window.Content;
+        var name = $"{theme} maximised";
+
+        if (root.Margin != default)
+        {
+            yield return $"{name}: the window is padded before it is maximised";
+        }
+
+        window.WindowState = WindowState.Maximized;
+        window.UpdateLayout();
+        Pump();
+        var edge = root.Margin;
+
+        if (edge.Left < 4 || edge.Top < 4 || edge.Right < 4 || edge.Bottom < 4)
+        {
+            yield return $"{name}: the content is padded by {edge}, so the top bar or an edge reaches past the screen";
+        }
+
+        window.WindowState = WindowState.Normal;
+        window.UpdateLayout();
+        Pump();
+
+        if (root.Margin != default)
+        {
+            yield return $"{name}: the window is still padded after it is restored";
+        }
+
+        // At 100% and 125% the border is at least the 8 pixels of a window, and wider on the bigger scale.
+        var (one, more) = (MaximisedEdge.For(1.0), MaximisedEdge.For(1.25));
+
+        if (one.Left < 7.5 || more.Left * 1.25 < one.Left * 1.0 + 0.5 || more.Top * 1.25 < one.Top)
+        {
+            yield return $"{name}: the border is {one} at 100% and {more} at 125%";
+        }
+
+        window.Close();
     }
 
     // RULE-43: the PRACTICE bar stays under every page, at the smallest window, and its two buttons work.
