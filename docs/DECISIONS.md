@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 30 December 2026, with DEC-146
+**Last updated:** 30 December 2026, with DEC-147
 
 ## Confirmed answers: Batch 1
 
@@ -1648,3 +1648,11 @@ Planner record, from QA's verdict on PR 213 (BUG-679, BUG-681, BUG-683) and the 
 - **Report from each PC:** stays open; `docs/stage0/README.md` takes the place of those reports and the Product Owner may close the line.
 - **Faults in the Gallery, all P3 and found by QA:** BUG-654 (outline of the first tab cut on the left) fixed in PR 212. BUG-666 (top of the outline cut on Students and Staff) and BUG-668 (the "Unpaid leave" heading loses 2 px at 1080 x 560) fixed in PR 214. BUG-670 (the smallest-window check looked at the wide page) and BUG-672 (the Staff column too narrow for an ordinary name) are in a small pull request of Coder C.
 - **Rule:** a further purely cosmetic P3 on this page is logged and ruled later; it does not hold the Gallery pictures for TEST-133.
+
+### DEC-147: more passed tests ticked, and one more small Gallery fault (30 Dec 2026)
+Planner record, from QA's verdicts on PRs 215 and 216.
+- **Ticked (QA's BUG-674 and BUG-676):** in TASK-051 the lines for TEST-192, 216 and 221 and for TEST-232; in the Product Owner's checklist the backup restored on the other PC (TEST-126, 29 Dec) and the first-time person who collected a fee (TEST-134, 29 Dec, 4 minutes 4 seconds).
+- **BUG-670 and BUG-672** are fixed in PR 215. The final Gallery pictures for TEST-133 are the ones of PR 215's run.
+- **BUG-685 (P3, with 40 staff the new name check on the Month tab finds no name and says nothing):** logged and ruled for later. It is a weak check, not a visible fault, so it does not hold the pictures.
+- **Still open for Stage 1:** TEST-219 (the Product Owner's choice), TEST-133 (QA looks at the pictures), TEST-247 (a real PC), cancel receipt, bounced cheque and refund by hand, the two lines reopened in DEC-146, and the report.
+
