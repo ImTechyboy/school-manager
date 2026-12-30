@@ -340,6 +340,11 @@ internal static class GalleryCheck
             yield return problem;
         }
 
+        foreach (var problem in SegmentsCut(view))
+        {
+            yield return problem;
+        }
+
         foreach (var element in Elements(view))
         {
             if (element is ScrollContentPresenter or ScrollViewer or ScrollBar or Track or Thumb or RepeatButton
@@ -366,6 +371,36 @@ internal static class GalleryCheck
                 yield return $"{element.GetType().Name}{name}{text} is cut off"
                     + $" ({element.RenderSize.Width:0}x{element.RenderSize.Height:0} shown as "
                     + $"{clip.Bounds.Width:0}x{clip.Bounds.Height:0} from {clip.Bounds.X:0},{clip.Bounds.Y:0}, in a {within})";
+            }
+        }
+    }
+
+    // BUG-TEST-248: a row of buttons wider than its panel is clipped without a layout clip, so each button is measured against the room.
+    // The row of a staff member (Details, Leave, Salary, Advances, Payslips) lost its right edge and corners in a 480 wide drawer.
+    private static IEnumerable<string> SegmentsCut(FrameworkElement view)
+    {
+        foreach (var row in Elements(view).OfType<SegmentedChoice>().Where(row => row.IsVisible && row.ActualWidth > 0))
+        {
+            if (VisualTreeHelper.GetParent(row) is not FrameworkElement room)
+            {
+                continue;
+            }
+
+            foreach (var item in row.Items.Cast<object>().Select(row.ItemContainerGenerator.ContainerFromItem).OfType<FrameworkElement>())
+            {
+                var corner = item.TranslatePoint(new Point(item.ActualWidth, item.ActualHeight), room);
+                var start = item.TranslatePoint(new Point(0, 0), room);
+                var roomWidth = room.ActualWidth;
+
+                // The text must fit its button too, or it would be pushed to one side.
+                var text = Elements(item).OfType<TextBlock>().FirstOrDefault();
+                var cut = corner.X > roomWidth + 0.5 || start.X < -0.5
+                    || (text is not null && text.ActualWidth > item.ActualWidth - 2);
+
+                if (cut)
+                {
+                    yield return $"The button \"{text?.Text ?? item.ToString()}\" of a row of buttons is cut off: it ends at {corner.X:0} in {roomWidth:0}";
+                }
             }
         }
     }
