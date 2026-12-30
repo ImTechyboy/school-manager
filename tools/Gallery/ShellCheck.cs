@@ -188,6 +188,21 @@ internal static class ShellCheck
             yield return $"{name}: a click on the maximise button, as a title bar message, does not maximise";
         }
 
+        // BUG-698: a quick second click comes as a double click message, and restores, as two clicks do.
+        taken = false;
+        window.OnWindowMessage(0x00A3, new IntPtr(9), At(button), ref taken);
+        window.OnWindowMessage(0x00A2, new IntPtr(9), At(button), ref taken);
+        Pump();
+
+        if (window.WindowState != WindowState.Normal)
+        {
+            yield return $"{name}: a quick second click on the maximise button (a double click message) does not restore the window";
+        }
+
+        window.WindowState = WindowState.Maximized;
+        window.UpdateLayout();
+        Pump();
+
         window.WindowState = WindowState.Normal;
         window.UpdateLayout();
         Pump();
@@ -213,6 +228,12 @@ internal static class ShellCheck
             var from = content.PointToScreen(new Point(0, 0));
             var to = content.PointToScreen(new Point(content.ActualWidth, content.ActualHeight));
             var how = fit ? "with ScreenFit" : "without ScreenFit";
+
+            // The window opened like the app must not hang over at all, so it has no padding. This tells whether the real app ever does.
+            if (fit && ((FrameworkElement)shown.Content).Margin != default)
+            {
+                yield return $"{name} {how}: the window hangs over its screen by {((FrameworkElement)shown.Content).Margin}, though ScreenFit fits it";
+            }
 
             // A window cannot be smaller than its own least size: on a screen smaller than that (the 1024 x 720 desktop of the CI machine)
             // only ScreenFit can make it fit, so that side is compared with the area only where the least size fits at all.
