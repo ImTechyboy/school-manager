@@ -1828,7 +1828,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - [x] TEST-020, 023, 025 and 026 have passed. None of them may stay NOT TESTED (DEC-27). (TEST-023 passed on 30 Dec, DEC-144.)
 - [x] TEST-192, 216 and 221, moved here from TASK-016, have passed on a real Windows PC. None of them may stay NOT TESTED (DEC-42). (TEST-192 and 216 passed on Windows 10 on 27 Dec, DEC-116; TEST-221 passed on Windows 10 on 28 Dec.)
 - [x] TEST-232, the login on a real Windows PC, has passed (DEC-50). (Passed on Windows 11 on 27 Dec and complete on 29 Dec, see STAGE1_REAL_PC_CHECKS.md.)
-- [x] TEST-125, 126, 217 and 219, on real PCs with a real USB stick, have passed. None of them may stay NOT TESTED (DEC-58). (TEST-125, 126 and 217 passed on real PCs. TEST-219 is counted by its automatic check in CI, by the Product Owner's decision of 30 Dec, DEC-148: it was not seen on a real PC. QA confirms the automatic rows are green on the final Stage 1 build.)
+- [x] TEST-125, 126, 217 and 219, on real PCs with a real USB stick, have passed. None of them may stay NOT TESTED (DEC-58). (TEST-125, 126 and 217 passed on real PCs. TEST-219 is counted by its automatic check in CI, by the Product Owner's decision of 30 Dec, DEC-148: it was not seen on a real PC. The automatic part was green on 30 Dec with main at 8b95d72 (QA, PR 226). QA checks it again on the final Stage 1 build.)
 - [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
 - [x] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal. (TEST-132 passed in CI on 30 Dec, QA, DEC-145.)
 
