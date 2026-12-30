@@ -137,15 +137,16 @@ public sealed class ReportCard : IDocument
             Line(grid, "Mother's name", card.Mother);
         });
         row.ConstantItem(3, Unit.Millimetre);
-        var photo = row.ConstantItem(24, Unit.Millimetre).Height(30, Unit.Millimetre).Border(0.4f).BorderColor(PrintTheme.Ink);
+        var photo = row.ConstantItem(24, Unit.Millimetre).Height(30, Unit.Millimetre);
 
-        if (card.Photo is { Length: > 0 } bytes)
+        // The photo fills the frame, cut from the centre and not stretched (PhotoFrame).
+        if (PhotoFrame.Svg(card.Photo, 24, 30, PrintTheme.Ink, 0.4f, PrintTheme.Paper) is { } svg)
         {
-            photo.Image(Image.FromBinaryData(bytes)).FitArea();
+            photo.Svg(svg);
         }
         else
         {
-            photo.AlignCenter().AlignMiddle().Text("Photo").FontSize(8);
+            photo.Border(0.4f).BorderColor(PrintTheme.Ink).AlignCenter().AlignMiddle().Text("Photo").FontSize(8);
         }
     });
 

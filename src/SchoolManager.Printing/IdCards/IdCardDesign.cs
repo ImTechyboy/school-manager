@@ -115,7 +115,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
         {
             var y = top;
             Header(layers, Left, Bleed + KeepOut + 1.6f, Width, colour, 2, false);
-            Place(layers, Bleed + (CardWidth - plan.PhotoWidth) / 2, y, plan.PhotoWidth, photo, box => PhotoBox(box, face, colour));
+            Place(layers, Bleed + (CardWidth - plan.PhotoWidth) / 2, y, plan.PhotoWidth, photo, box => PhotoBox(box, face, colour, plan.PhotoWidth, photo));
             y += photo + 1.1f;
             Place(layers, Left, y, Width, name.Height, box => NameText(box, face.Student, name, true));
             y += name.Height + 0.5f;
@@ -215,7 +215,7 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
         plan.Draw = (layers, face, colour) =>
         {
             Header(layers, Left, Bleed + KeepOut + 1.6f, Width, colour, 3, true);
-            Place(layers, Left, Top, plan.PhotoWidth, photo, box => PhotoBox(box, face, colour));
+            Place(layers, Left, Top, plan.PhotoWidth, photo, box => PhotoBox(box, face, colour, plan.PhotoWidth, photo));
 
             var besideX = Left + plan.PhotoWidth + 2.5f;
             Place(layers, besideX, Top + 1f, Bleed + CardWidth - Safe - besideX, photo, box => box.Column(beside =>
@@ -268,7 +268,13 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
                 row.ConstantItem(1.6f, Unit.Millimetre);
             }
 
-            row.RelativeItem().AlignMiddle().Text(shown).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(size).Bold().FontColor(text).LineHeight(1.05f).ClampLines(lines);
+            // With no logo the name is centred in the band (the third style, on white beside the stripe, keeps it at the left).
+            var words = row.RelativeItem().AlignMiddle().Text(shown).FontFamily(PrintFonts.Card, PrintFonts.Hindi).FontSize(size).Bold().FontColor(text).LineHeight(1.05f).ClampLines(lines);
+
+            if (_logo is null && !onWhite)
+            {
+                words.AlignCenter();
+            }
         }));
     }
 
@@ -302,11 +308,12 @@ internal sealed class IdCardDesign(IdCardSheet sheet, bool practice, bool cutLin
         return (name, 6f, last);
     }
 
-    private static void PhotoBox(IContainer box, IdCardFace face, CardColour colour)
+    // The photo fills its 3:4 frame, cut from the centre and not stretched (see PhotoFrame); with none, or one that cannot be drawn, the frame says Photo.
+    private static void PhotoBox(IContainer box, IdCardFace face, CardColour colour, float width, float height)
     {
-        if (face.Photo is { Length: > 0 } photo)
+        if (PhotoFrame.Svg(face.Photo, width, height, colour.Main, 0.3f, colour.Tint) is { } svg)
         {
-            box.Border(0.3f).BorderColor(colour.Main).Image(Image.FromBinaryData(photo)).FitArea();
+            box.Svg(svg);
         }
         else
         {
