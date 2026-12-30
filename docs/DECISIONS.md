@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 30 December 2026, with DEC-144
+**Last updated:** 30 December 2026, with DEC-145
 
 ## Confirmed answers: Batch 1
 
@@ -1631,3 +1631,12 @@ Planner record, from the Product Owner's photos of the Stage 0 test app in a Win
 - **Ruling:** TEST-023 is **passed**, and the mistyped check 3 stays in the report as it happened. The test app keeps one failure until the test is started again, so the first run could not pass, which is the intended rule.
 - **How it works (checked in the code):** the saving program writes "saved N" after receipt N is committed, for every receipt, with write-ahead logging and full sync, so the number on screen is never ahead of the disk. A written-down number higher than the receipts found would mean a mistyped number or a real loss, which is why a clean second run was asked for.
 - **What is left:** TEST-023 no longer blocks the Stage 1 gate (TASK-051) or TASK-079.
+
+### DEC-145: Stage 1 checklist lines ticked on the Product Owner's word (30 Dec 2026)
+Planner record, from the Product Owner's answers of 30 December and QA's notes on PR 211.
+- **Ticked in `TEST_PLAN.md` section 6, Stage 1:** the licence key unlocked the app, a new school set up in about 10 minutes, the end-of-day cash count, a newer version kept the data, and each role saw its own Home screen. All five are the Product Owner's own word.
+- **Ticked in Stage 0 (QA's BUG-677):** TEST-020, TEST-025 and TEST-026, with their dates. "I sent back the report from each PC" stays open with a note.
+- **Left open, with a note on the line:** the private key on two sticks (backups on two sticks is not the same thing), the split over several fees (amounts not confirmed), and the setup and photo screens in Light and Dark (the photo screens were not named).
+- **Still not done by the Product Owner:** cancel a receipt, bounce a cheque, make a refund (steps sent), TEST-219 (needs the Product Owner's choice), and TEST-247. QA does TEST-133.
+- **TEST-132, the made-up month,** passed in CI (QA, PR 211), so that line of TASK-051 can be ticked.
+- **BUG-667 (P3, the CI log hides retry lines): accepted.** It is a log display matter and does not change a result. **BUG-677 (P3): fixed here.**

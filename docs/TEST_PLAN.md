@@ -408,39 +408,39 @@ Accepted on 25 December 2026 from a real Windows 10 PC (DEC-27):
 - [x] The Hindi A4 receipt from the HP LaserJet is clear and complete.
 
 Still open. Finish these before the Stage 1 check (TASK-051):
-- [ ] The 80mm sample printed on A4 is 72 mm wide by ruler, and small Hindi is easy to read (TEST-020).
+- [x] The 80mm sample printed on A4 is 72 mm wide by ruler, and small Hindi is easy to read (TEST-020). (29 Dec, Windows 11, Product Owner's word: width measured, small Hindi readable.)
 - [x] I force-stopped the virtual machine 3 times while it was saving, and the check passed each time (TEST-023). (30 Dec, Windows 11 virtual machine on the Mac: one mistyped number on the first run, then 3 of 3 good stops on a clean second run, DEC-144.)
-- [ ] The test app passes every check on the Windows 11 PC (TEST-025).
-- [ ] The Recovery Key opens the test data on the other PC (TEST-026).
-- [ ] I sent back the report from each PC.
+- [x] The test app passes every check on the Windows 11 PC (TEST-025). (29 Dec, Windows 11: every check passed.)
+- [x] The Recovery Key opens the test data on the other PC (TEST-026). (29 Dec: a copy made on the Windows 11 PC opened on the Windows 10 PC.)
+- [ ] I sent back the report from each PC. Not ticked: the Product Owner has not said whether every PC's report was sent back, QA to confirm.
 
 The virtual machine may be very slow. That is normal, and its speed does not count.
 
 ### Stage 1 (TASK-051)
-- [ ] I made a licence key for my school, and it unlocked the app.
-- [ ] My private key file is on two USB sticks in two different places, and nowhere online.
-- [ ] I set up a new school in under 10 minutes.
+- [x] I made a licence key for my school, and it unlocked the app. (30 Dec, Product Owner's word.)
+- [ ] My private key file is on two USB sticks in two different places, and nowhere online. Not ticked: on 30 Dec the Product Owner made backups on two sticks, which is not the same as the private key.
+- [x] I set up a new school in under 10 minutes. (30 Dec, Product Owner's word: about 10 minutes.)
 - [ ] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar (TEST-192).
 - [ ] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216).
 - [ ] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221).
 - [ ] I printed the two codes and put them somewhere safe.
 - [ ] I admitted a student and saw the right fees.
-- [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched.
+- [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched. Not ticked: on 30 Dec a split over several fees was collected, but the amounts were not confirmed.
 - [ ] I found a student by typing part of a Hindi name.
 - [ ] As the accountant, I could not change the split. As the principal I could, with a reason.
 - [ ] I cancelled a receipt, and the student owed the money again.
 - [ ] I marked a cheque as bounced, and the right months became unpaid.
 - [ ] I made a refund, and the voucher had its own number.
-- [ ] I counted the cash, and the app asked about a gap.
+- [x] I counted the cash, and the app asked about a gap. (30 Dec, Product Owner's word.)
 - [ ] I pulled the plug (or ended the app in Task Manager) while saving. Nothing was half saved.
 - [ ] I made a backup, copied it to USB, and restored it on the other PC.
 - [ ] As the only principal, I added a user and made a backup without needing an Admin.
 - [ ] As an Admin, I could not collect, cancel or approve any money.
-- [ ] I installed a newer version, and all my data was still there.
+- [x] I installed a newer version, and all my data was still there. (30 Dec, Product Owner's word.)
 - [ ] A clerk who had never seen the app collected a fee within 15 minutes of starting.
 - [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
-- [ ] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044).
-- [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133).
+- [x] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044). (30 Dec, Product Owner's word: each role saw the right Home screen.)
+- [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133). Not ticked: on 30 Dec the setup screens were seen in Light and Dark; the photo screens were not named.
 
 ### Stage 2 (TASK-070)
 - [x] A teacher saw only their own classes, and no fees. (29 Dec, Practice mode on the Windows 11 laptop: a menu of Home, Students, Attendance and Exams only; one class card; the Students list and its search showed only that class.)

@@ -1830,7 +1830,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - [ ] TEST-232, the login on a real Windows PC, has passed (DEC-50).
 - [ ] TEST-125, 126, 217 and 219, on real PCs with a real USB stick, have passed. None of them may stay NOT TESTED (DEC-58).
 - [ ] **Gate:** no open P0 or P1 bugs, all Stage 1 tests pass, and the Product Owner's checklist is signed.
-- [ ] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal.
+- [x] The app runs a full made-up month: 200 receipts, 5 cancellations, 3 bounces and 2 refunds, with every total equal. (TEST-132 passed in CI on 30 Dec, QA, DEC-145.)
 
 **Edge Cases to Handle**
 - Test with two scaling settings, both themes, and both Windows versions.
