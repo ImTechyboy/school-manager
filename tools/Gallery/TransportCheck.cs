@@ -255,6 +255,11 @@ internal static class TransportCheck
         var (window, page, _) = Open(themes, new Store(), Role.Principal, false, 1080, 560);
         var tabs = Named<SegmentedChoice>(page, "TransportTabs");
 
+        foreach (var problem in GalleryCheck.OpenListWheelProblems("Open list"))
+        {
+            yield return problem;
+        }
+
         foreach (var tab in new[] { "Routes and stops", "Vehicles", "Students" })
         {
             tabs.SelectedItem = tab;

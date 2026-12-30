@@ -476,41 +476,51 @@ internal static class GalleryCheck
                 yield return $"{where}: the wheel over {kind} ({target.GetType().Name}) does not scroll the page";
             }
 
-            // BUG-701: with the list open, a wheel step that is not for the page leaves the page where it is.
-            if (target is ComboBox { IsDropDownOpen: false } list && scroll is not null)
-            {
-                // Opening a list takes the keyboard, which the page was using (the checks after this one look at where it is).
-                var focused = Keyboard.FocusedElement;
-                list.IsDropDownOpen = true;
-                scroll.ScrollToVerticalOffset(0);
-                scroll.UpdateLayout();
-                var open = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
-                list.RaiseEvent(open);
-                scroll.UpdateLayout();
-                var moves = scroll.VerticalOffset >= 1;
-                list.IsDropDownOpen = false;
-                scroll.ScrollToVerticalOffset(0);
-
-                // An opened list also asks for the keyboard a little later (it is queued), so what is queued is done first, and then the
-                // keyboard is given back. The checks after this one look at where it is.
-                ShellCheck.Pump();
-
-                if (focused is not null && !ReferenceEquals(Keyboard.FocusedElement, focused))
-                {
-                    Keyboard.Focus(focused);
-                }
-
-                if (moves)
-                {
-                    yield return $"{where}: a wheel step over an open list scrolls the page under it";
-                }
-            }
-
             if (padded is not null)
             {
                 padded.Margin = before;
                 scroll?.UpdateLayout();
             }
+        }
+    }
+
+    // BUG-701: with a list open, a wheel step that reaches it leaves the page where it is, and the choice as it is. This is done in a small window of
+    // its own, because opening a list takes the keyboard, and a page that saves when a box loses it would change under the other checks.
+    internal static IEnumerable<string> OpenListWheelProblems(string where)
+    {
+        var list = new ComboBox { ItemsSource = new[] { "A", "B", "C" }, SelectedIndex = 1, Width = 120 };
+        var panel = new StackPanel();
+        panel.Children.Add(list);
+        panel.Children.Add(new Border { Height = 3000 });
+        var scroll = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var window = new Window
+        {
+            Content = scroll, Width = 300, Height = 300, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000,
+            ShowInTaskbar = false,
+        };
+        window.Show();
+        window.UpdateLayout();
+        list.IsDropDownOpen = true;
+        window.UpdateLayout();
+        list.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+        window.UpdateLayout();
+        var (moved, choice) = (scroll.VerticalOffset, list.SelectedIndex);
+        list.IsDropDownOpen = false;
+
+        // The same step over the closed list moves the page, so the open case above is not passing because nothing can scroll.
+        list.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+        window.UpdateLayout();
+        var closed = scroll.VerticalOffset;
+        window.Close();
+
+        if (moved > 0.5 || choice != 1)
+        {
+            yield return $"{where}: a wheel step over an open list moved the page to {moved:0} and the choice to {choice}";
+        }
+
+        if (closed < 1)
+        {
+            yield return $"{where}: the wheel over a closed list does not scroll the page in the small window of the check";
         }
     }
 
