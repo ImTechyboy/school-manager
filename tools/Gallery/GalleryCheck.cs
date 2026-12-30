@@ -457,7 +457,8 @@ internal static class GalleryCheck
 
             scroll.ScrollToVerticalOffset(0);
             scroll.UpdateLayout();
-            var inside = Deepest(target);
+            // A pointer over the empty part of a page is over the panel itself, not over what is inside it (which may scroll by itself).
+            var inside = target is Panel ? target : Deepest(target);
             var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
             inside.RaiseEvent(wheel);
 
