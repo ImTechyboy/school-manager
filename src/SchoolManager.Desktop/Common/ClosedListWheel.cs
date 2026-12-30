@@ -44,6 +44,12 @@ public static class ClosedListWheel
     {
         for (DependencyObject? at = from; at is not null; at = Up(at))
         {
+            // An open list holds the mouse, so a wheel beside it must not move the page under it (BUG-701).
+            if (at is ComboBox { IsDropDownOpen: true })
+            {
+                return null;
+            }
+
             if (at is ScrollViewer scroller && HasRoom(scroller, delta))
             {
                 return InPopup(from) ? null : scroller;
@@ -60,7 +66,7 @@ public static class ClosedListWheel
         var lines = SystemParameters.WheelScrollLines;
         var screen = lines < 0;
 
-        if (scroller.CanContentScroll)
+        if (ScrollsByRows(scroller))
         {
             // A list that scrolls by rows: the rows owed are kept, so that small steps add up.
             var owed = Owed.GetOrCreateValue(scroller);
@@ -114,6 +120,11 @@ public static class ClosedListWheel
         (place.Set, place.Waiting) = (offset, true);
         scroller.ScrollToVerticalOffset(offset);
     }
+
+    // A table that sets ScrollUnit.Pixel keeps CanContentScroll, but its offset counts pixels, not rows (BUG-699).
+    internal static bool ScrollsByRows(ScrollViewer scroller) =>
+        scroller.CanContentScroll
+        && !(scroller.TemplatedParent is ItemsControl list && VirtualizingPanel.GetScrollUnit(list) == ScrollUnit.Pixel);
 
     private static bool HasRoom(ScrollViewer scroller, int delta) =>
         scroller.ScrollableHeight > 0.5

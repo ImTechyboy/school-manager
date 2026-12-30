@@ -471,16 +471,91 @@ internal static class GalleryCheck
             var moved = scroll.VerticalOffset >= 1;
             scroll.ScrollToVerticalOffset(0);
 
-            if (padded is not null)
-            {
-                padded.Margin = before;
-                scroll.UpdateLayout();
-            }
-
             if (!moved)
             {
                 yield return $"{where}: the wheel over {kind} ({target.GetType().Name}) does not scroll the page";
             }
+
+            // BUG-701: with the list open, a wheel step that is not for the page leaves the page where it is.
+            if (target is ComboBox { IsDropDownOpen: false } list && scroll is not null)
+            {
+                list.IsDropDownOpen = true;
+                scroll.ScrollToVerticalOffset(0);
+                scroll.UpdateLayout();
+                var open = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+                list.RaiseEvent(open);
+                scroll.UpdateLayout();
+                var moves = scroll.VerticalOffset >= 1;
+                list.IsDropDownOpen = false;
+                scroll.ScrollToVerticalOffset(0);
+
+                if (moves)
+                {
+                    yield return $"{where}: a wheel step over an open list scrolls the page under it";
+                }
+            }
+
+            if (padded is not null)
+            {
+                padded.Margin = before;
+                scroll?.UpdateLayout();
+            }
+        }
+    }
+
+    // BUG-699: a table that scrolls by pixels (ScrollUnit.Pixel) must move lines x 16 pixels for a notch, as a page does, and small steps add up
+    // to the same. The table is made short for a moment, so that it has rows to scroll, whatever the file has.
+    internal static IEnumerable<string> TableSpeedProblems(DataGrid table, string where)
+    {
+        var lines = SystemParameters.WheelScrollLines;
+
+        if (lines < 0 || VirtualizingPanel.GetScrollUnit(table) != ScrollUnit.Pixel)
+        {
+            yield break;
+        }
+
+        var before = table.MaxHeight;
+        table.MaxHeight = 80;
+        table.UpdateLayout();
+        var scroll = table.Template?.FindName("DG_ScrollViewer", table) as ScrollViewer;
+        var cell = Elements(table).OfType<DataGridCell>().FirstOrDefault(one => one.IsVisible);
+
+        if (scroll is null || cell is null || scroll.ScrollableHeight < lines * 16 * 2)
+        {
+            table.MaxHeight = before;
+            yield return $"{where}: the table has too little to scroll for the wheel check ({scroll?.ScrollableHeight:0} of {lines * 32})";
+            yield break;
+        }
+
+        double Moved(params int[] steps)
+        {
+            scroll.ScrollToVerticalOffset(0);
+            scroll.UpdateLayout();
+            var inside = Deepest(cell);
+
+            foreach (var step in steps)
+            {
+                var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
+                inside.RaiseEvent(wheel);
+
+                if (!wheel.Handled)
+                {
+                    inside.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -step) { RoutedEvent = UIElement.MouseWheelEvent });
+                }
+            }
+
+            scroll.UpdateLayout();
+            return scroll.VerticalOffset;
+        }
+
+        var (notch, small) = (Moved(120), Moved(30, 30, 30, 30));
+        scroll.ScrollToVerticalOffset(0);
+        table.MaxHeight = before;
+        table.UpdateLayout();
+
+        if (Math.Abs(notch - lines * 16) > 0.5 || Math.Abs(small - lines * 16) > 0.5)
+        {
+            yield return $"{where}: a table that scrolls by pixels moves {notch:0} for one notch and {small:0} for four steps of 30 (it should move {lines * 16} for both)";
         }
     }
 

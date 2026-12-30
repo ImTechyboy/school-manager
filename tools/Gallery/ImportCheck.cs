@@ -110,6 +110,11 @@ internal static partial class StudentsCheck
             yield return $"The check page does not say what was found: {string.Join(" / ", words)}";
         }
 
+        foreach (var problem in GalleryCheck.TableSpeedProblems(Below(page).OfType<ListTable>().Single(), "Import, rows to fix"))
+        {
+            yield return problem;
+        }
+
         var rows = Names<ProblemLine>(page);
 
         if (rows.Count != 9 || rows[0].Row != "3" || !rows.Any(row => row.Reason.StartsWith("May be in the app already: Asha Rao", StringComparison.Ordinal)))
@@ -183,6 +188,11 @@ internal static partial class StudentsCheck
         CheckFile(page, view, "mixed.xlsx");
         Named<SegmentedChoice>(page, "ImportTabs").SelectedIndex = 1;
         Settle(window);
+        foreach (var problem in GalleryCheck.TableSpeedProblems(Below(page).OfType<ListTable>().Single(), "Import, brothers and sisters"))
+        {
+            yield return problem;
+        }
+
         var lines = Names<GroupLine>(page);
 
         if (!lines.Select(line => line.Group.Count).SequenceEqual([2, 6, 7, 12]) || lines.Exists(line => line.IsLinked)
