@@ -214,8 +214,13 @@ internal static class ShellCheck
             var to = content.PointToScreen(new Point(content.ActualWidth, content.ActualHeight));
             var how = fit ? "with ScreenFit" : "without ScreenFit";
 
+            // A window cannot be smaller than its own least size: on a screen smaller than that (the 1024 x 720 desktop of the CI machine)
+            // only ScreenFit can make it fit, so that side is compared with the area only where the least size fits at all.
+            var widthFits = shown.MinWidth * scale.DpiScaleX <= area.Right - area.Left + 1;
+            var heightFits = shown.MinHeight * scale.DpiScaleY <= area.Bottom - area.Top + 1;
+
             if (Math.Abs(from.X - area.Left) > 1.5 || Math.Abs(from.Y - area.Top) > 1.5
-                || Math.Abs(to.X - area.Right) > 1.5 || Math.Abs(to.Y - area.Bottom) > 1.5)
+                || (widthFits && Math.Abs(to.X - area.Right) > 1.5) || (heightFits && Math.Abs(to.Y - area.Bottom) > 1.5))
             {
                 yield return $"{name} {how}: the content is on the screen from {from} to {to}, but the free area is {area} ({scale.DpiScaleX}x)";
             }
