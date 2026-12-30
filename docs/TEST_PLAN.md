@@ -433,11 +433,11 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] I made a refund, and the voucher had its own number.
 - [x] I counted the cash, and the app asked about a gap. (30 Dec, Product Owner's word.)
 - [ ] I pulled the plug (or ended the app in Task Manager) while saving. Nothing was half saved.
-- [ ] I made a backup, copied it to USB, and restored it on the other PC.
+- [x] I made a backup, copied it to USB, and restored it on the other PC. (TEST-126 passed on 29 Dec: a backup made on the Windows 11 PC was restored on the Windows 10 PC with the Recovery Key.)
 - [ ] As the only principal, I added a user and made a backup without needing an Admin.
 - [ ] As an Admin, I could not collect, cancel or approve any money.
 - [x] I installed a newer version, and all my data was still there. (30 Dec, Product Owner's word.)
-- [ ] A clerk who had never seen the app collected a fee within 15 minutes of starting.
+- [x] A clerk who had never seen the app collected a fee within 15 minutes of starting. (TEST-134 passed on 29 Dec: a person who had never used the app collected a fee in 4 minutes 4 seconds, with no help.)
 - [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
 - [ ] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044). (30 Dec: the Product Owner said each role saw the right Home screen. Left open until they say whether each number opened the list it came from.)
 - [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133). Not ticked: on 30 Dec the setup screens were seen in Light and Dark; the photo screens were not named.
