@@ -115,6 +115,9 @@ internal static class PayrollCheck
         Pump(window);
         Click(window, page.PayButton);
         Until(() => books.Paid > 0);
+
+        // The message comes after the list is read again, which is after the books have the payment (Issue 180).
+        Until(() => page.Done.Text.Length > 0);
         Pump(window);
 
         if (page.Done.Text.Length == 0)
