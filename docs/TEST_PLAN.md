@@ -412,17 +412,17 @@ Still open. Finish these before the Stage 1 check (TASK-051):
 - [x] I force-stopped the virtual machine 3 times while it was saving, and the check passed each time (TEST-023). (30 Dec, Windows 11 virtual machine on the Mac: one mistyped number on the first run, then 3 of 3 good stops on a clean second run, DEC-144.)
 - [x] The test app passes every check on the Windows 11 PC (TEST-025). (29 Dec, Windows 11: every check passed.)
 - [x] The Recovery Key opens the test data on the other PC (TEST-026). (29 Dec: a copy made on the Windows 11 PC opened on the Windows 10 PC.)
-- [ ] I sent back the report from each PC. Not ticked: the Product Owner has not said whether every PC's report was sent back, QA to confirm.
+- [ ] I sent back the report from each PC. Not ticked: the Product Owner has not said whether every PC's report was sent back. docs/stage0/README.md takes the place of those reports, so the Product Owner may close this line when they say so.
 
 The virtual machine may be very slow. That is normal, and its speed does not count.
 
 ### Stage 1 (TASK-051)
 - [x] I made a licence key for my school, and it unlocked the app. (30 Dec, Product Owner's word.)
 - [ ] My private key file is on two USB sticks in two different places, and nowhere online. Not ticked: on 30 Dec the Product Owner made backups on two sticks, which is not the same as the private key.
-- [x] I set up a new school in under 10 minutes. (30 Dec, Product Owner's word: about 10 minutes.)
-- [ ] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar (TEST-192).
-- [ ] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216).
-- [ ] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221).
+- [ ] I set up a new school in under 10 minutes. (30 Dec: the Product Owner said "about 10 minutes", which is not "under 10". Left open until they say whether it was under 10.)
+- [x] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar (TEST-192). (27 Dec, Windows 10, DEC-116.)
+- [x] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216). (27 Dec, Windows 10, DEC-116.)
+- [x] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221). (Passed, DEC-143.)
 - [ ] I printed the two codes and put them somewhere safe.
 - [ ] I admitted a student and saw the right fees.
 - [ ] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched. Not ticked: on 30 Dec a split over several fees was collected, but the amounts were not confirmed.
@@ -439,7 +439,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] I installed a newer version, and all my data was still there. (30 Dec, Product Owner's word.)
 - [ ] A clerk who had never seen the app collected a fee within 15 minutes of starting.
 - [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
-- [x] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044). (30 Dec, Product Owner's word: each role saw the right Home screen.)
+- [ ] I signed in as each role (principal, accountant, admission clerk, receptionist) on a real PC, and each Home screen showed its own numbers, and each number opened the list it came from (TASK-044). (30 Dec: the Product Owner said each role saw the right Home screen. Left open until they say whether each number opened the list it came from.)
 - [ ] The setup wizard screens and the photo screens (admission and profile) look right in Light and Dark (TEST-133). Not ticked: on 30 Dec the setup screens were seen in Light and Dark; the photo screens were not named.
 
 ### Stage 2 (TASK-070)
