@@ -554,6 +554,11 @@ internal static partial class StudentsCheck
             yield return "The section shown is not the section picked last";
         }
 
+        // Back on B, as before, so that the next pick of A is a change.
+        Pick(sections, "B");
+        Until(() => view.IsReady);
+        Settle(window);
+
         var tick = GalleryCheck.Elements(Named<StackPanel>(page, "Siblings")).OfType<CheckBox>().First();
         var full = SettingsCheck.Words(page).Contains("₹4,000");
         tick.IsChecked = true;
