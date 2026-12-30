@@ -38,7 +38,7 @@ public sealed class SegmentPanel : Panel
 
         _fits = false;
         var share = Math.Max(_widest, Math.Floor(room / count));
-        _columns = Math.Min(count, Math.Max(1, (int)Math.Floor(room / share)));
+        _columns = Math.Min(count, Math.Max(1, (int)Math.Floor((room / share) + 0.001)));
         _column = Math.Max(_widest, Math.Floor(room / _columns));
     }
 
