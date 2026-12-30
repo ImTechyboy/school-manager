@@ -385,6 +385,15 @@ internal static partial class StudentsCheck
         Settle(window);
         var words = SettingsCheck.Words(Named<FeeTable>(view, "FeeTable"));
 
+        // A due date of today reads "Due today", not "Not due yet" and not "Overdue".
+        var (zero, hundred) = (Money.Zero, Money.FromRupees(100));
+        var pills = new[] { Today.AddDays(-1), Today, Today.AddDays(1) }.Select(day => FeeTable.Status(hundred, zero, day, Today).Words).ToList();
+
+        if (!pills.SequenceEqual(["Overdue", "Due today", "Not due yet"]) || FeeTable.Status(hundred, hundred, Today, Today).Words != "Part paid")
+        {
+            yield return $"The status of a fee row is {string.Join(" / ", pills)}";
+        }
+
         if (words.Where(word => word.EndsWith("2026", StringComparison.Ordinal)).ToList() is not ["October 2026", "November 2026", "December 2026"]
             || words.Count(word => word == "Paid") != 5 || words.Count(word => word == "Part paid") != 2 || words.Count(word => word == "Overdue") != 5)
         {

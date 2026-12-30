@@ -34,6 +34,7 @@ public sealed class FeeSetupView : UserControl, IPageFooter, IUnsavedWork
         }
 
         _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
+        _tabs.ItemMinWidth = 100;
         _tabs.SelectionChanged += (_, _) => Choose(_tabs.SelectedIndex);
         var page = new StackPanel();
         page.Children.Add(_tabs);
