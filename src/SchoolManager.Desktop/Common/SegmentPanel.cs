@@ -16,6 +16,26 @@ public sealed class SegmentPanel : Panel
     private int _columns = 1;
     private double _column;
     private double _row;
+    private double _widest;
+
+    // Columns and their width for a room: equal buttons that share the whole room while it fits, then buttons as wide as their text, then
+    // more lines.
+    private void Fit(double room)
+    {
+        var count = InternalChildren.Count;
+        var wide = Math.Max(MinColumn, _widest);
+
+        if (double.IsInfinity(room) || wide * count <= room + 0.01)
+        {
+            _columns = count;
+            _column = double.IsInfinity(room) ? wide : Math.Max(wide, room / count);
+            return;
+        }
+
+        var share = Math.Max(_widest, Math.Floor(room / count));
+        _columns = Math.Min(count, Math.Max(1, (int)Math.Floor(room / share)));
+        _column = Math.Max(_widest, Math.Floor(room / _columns));
+    }
 
     protected override Size MeasureOverride(Size available)
     {
@@ -26,43 +46,31 @@ public sealed class SegmentPanel : Panel
             return new Size(0, 0);
         }
 
-        double widest = 0, tallest = 0;
+        _widest = _row = 0;
 
         foreach (UIElement child in InternalChildren)
         {
             child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            widest = Math.Max(widest, child.DesiredSize.Width);
-            tallest = Math.Max(tallest, child.DesiredSize.Height);
+            _widest = Math.Max(_widest, child.DesiredSize.Width);
+            _row = Math.Max(_row, child.DesiredSize.Height);
         }
 
-        var room = available.Width;
-        var wide = Math.Max(MinColumn, widest);
+        Fit(available.Width);
+        // The row asks only for what it needs, as a grid of equal buttons does; the room it is given is shared in Arrange.
+        var rows = (int)Math.Ceiling(count / (double)_columns);
+        var width = _columns == count ? count * Math.Max(MinColumn, _widest) : _columns * _column;
+        return new Size(width, rows * _row);
+    }
 
-        if (double.IsInfinity(room) || wide * count <= room + 0.01)
-        {
-            (_columns, _column) = (count, wide);
-        }
-        else
-        {
-            // Shrink to the text first, sharing the room equally, then go on to another line.
-            var share = Math.Max(widest, Math.Floor(room / count));
-            _columns = Math.Min(count, Math.Max(1, (int)Math.Floor(room / share)));
-            _column = Math.Max(widest, Math.Floor(room / _columns));
-        }
-
-        _row = tallest;
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        Fit(finalSize.Width);
 
         foreach (UIElement child in InternalChildren)
         {
             child.Measure(new Size(_column, _row));
         }
 
-        var rows = (int)Math.Ceiling(count / (double)_columns);
-        return new Size(_columns * _column, rows * _row);
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
         for (var i = 0; i < InternalChildren.Count; i++)
         {
             InternalChildren[i].Arrange(new Rect((i % _columns) * _column, (i / _columns) * _row, _column, _row));
