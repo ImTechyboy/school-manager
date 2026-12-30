@@ -77,22 +77,43 @@ public static class ClosedListWheel
 
             if (whole != 0)
             {
-                scroller.ScrollToVerticalOffset(Math.Clamp(Offset(scroller) + whole, 0, scroller.ScrollableHeight));
+                ScrollTo(scroller, Math.Clamp(Offset(scroller) + whole, 0, scroller.ScrollableHeight));
             }
 
             return;
         }
 
         var pixels = -notches * (screen ? scroller.ViewportHeight : lines * PixelsPerLine);
-        scroller.ScrollToVerticalOffset(Math.Clamp(Offset(scroller) + pixels, 0, scroller.ScrollableHeight));
+        ScrollTo(scroller, Math.Clamp(Offset(scroller) + pixels, 0, scroller.ScrollableHeight));
     }
 
-    // The scroller's own offset is updated at once, but its VerticalOffset property only when the page is laid out again, so several steps that
-    // arrive together (a touchpad) would each start from the old place and only the last would count.
+    // The VerticalOffset of a scroller only follows a step when the page is laid out again, and several steps can arrive before that (a
+    // touchpad), so each would start from the old place and only one would count. The place a step set is kept until the page is laid out
+    // (ScrollChanged): until then the next step goes on from that place.
+    private sealed class Placed
+    {
+        public double Set;
+        public bool Waiting;
+    }
+
+    private static readonly ConditionalWeakTable<ScrollViewer, Placed> Places = [];
+
     private static double Offset(ScrollViewer scroller) =>
-        scroller.Template?.FindName("PART_ScrollContentPresenter", scroller) is System.Windows.Controls.Primitives.IScrollInfo info
-            ? info.VerticalOffset
-            : scroller.VerticalOffset;
+        Places.TryGetValue(scroller, out var place) && place.Waiting ? place.Set : scroller.VerticalOffset;
+
+    private static void ScrollTo(ScrollViewer scroller, double offset)
+    {
+        if (!Places.TryGetValue(scroller, out var place))
+        {
+            place = new Placed();
+            Places.Add(scroller, place);
+            var made = place;
+            scroller.ScrollChanged += (_, _) => made.Waiting = false;
+        }
+
+        (place.Set, place.Waiting) = (offset, true);
+        scroller.ScrollToVerticalOffset(offset);
+    }
 
     private static bool HasRoom(ScrollViewer scroller, int delta) =>
         scroller.ScrollableHeight > 0.5
