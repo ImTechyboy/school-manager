@@ -345,6 +345,11 @@ internal static class GalleryCheck
             yield return problem;
         }
 
+        foreach (var problem in WheelProblems(view, "Wheel"))
+        {
+            yield return problem;
+        }
+
         foreach (var element in Elements(view))
         {
             if (element is ScrollContentPresenter or ScrollViewer or ScrollBar or Track or Thumb or RepeatButton
@@ -405,9 +410,10 @@ internal static class GalleryCheck
         }
     }
 
-    // A wheel or touchpad scroll with the pointer over a closed list, a date box, a text box, plain text or an empty part of a page must
-    // scroll the page when the page is taller than its window. WPF sends the wheel to the element under the pointer first (tunnelling),
-    // then up (bubbling), as this does.
+    // A wheel or touchpad scroll with the pointer over a closed list, a date box, a text box, a table, plain text or an empty part of a
+    // page must scroll the page. WPF sends the wheel to the element under the pointer first (tunnelling), then up (bubbling), as this
+    // does, from the deepest part of the element, as a real pointer is over its inside. When the page is shorter than its window it is
+    // made taller for a moment, so that every page is tested, whatever its size.
     internal static IEnumerable<string> WheelProblems(FrameworkElement area, string where)
     {
         var targets = new List<(string Kind, FrameworkElement Element)>();
@@ -415,11 +421,11 @@ internal static class GalleryCheck
         foreach (var kind in new (string, Func<FrameworkElement, bool>)[]
         {
             ("a closed list", one => one is ComboBox { IsDropDownOpen: false }),
-            ("a date box", one => one is DatePicker),
-            ("a text box", one => one is TextBox && !Inside<ComboBox>(one) && !Inside<DatePicker>(one)),
+            ("a date box", one => one is DatePickerTextBox),
+            ("a text box", one => one is TextBox and not DatePickerTextBox && !Inside<ComboBox>(one)),
             ("a table", one => one is DataGrid),
             ("plain text", one => one is TextBlock && !Inside<ComboBox>(one) && !Inside<DatePicker>(one) && !Inside<Button>(one) && !Inside<DataGrid>(one)),
-            ("a part of the page with nothing on it", one => one is Panel { Background: null } && one.ActualWidth > 20),
+            ("a part of the page with nothing on it", one => one is Panel { Background: null } && one.ActualWidth > 20 && one.ActualHeight > 5),
         })
         {
             if (Elements(area).FirstOrDefault(one => one.IsVisible && one.ActualWidth > 0 && kind.Item2(one)) is { } found)
@@ -430,30 +436,63 @@ internal static class GalleryCheck
 
         foreach (var (kind, target) in targets)
         {
-            var scroll = Ancestors(target).OfType<ScrollViewer>().FirstOrDefault(one => one.ScrollableHeight > 1);
+            var scrollers = Ancestors(target).OfType<ScrollViewer>().ToList();
+            var scroll = scrollers.FirstOrDefault(one => one.ScrollableHeight > 1);
+            FrameworkElement? padded = null;
+            var before = default(Thickness);
 
             if (scroll is null)
             {
-                continue;
+                scroll = scrollers.LastOrDefault();
+
+                if (scroll?.Content is not FrameworkElement content)
+                {
+                    continue;
+                }
+
+                (padded, before) = (content, content.Margin);
+                content.Margin = new Thickness(before.Left, before.Top, before.Right, before.Bottom + 1500);
+                scroll.UpdateLayout();
             }
 
             scroll.ScrollToVerticalOffset(0);
             scroll.UpdateLayout();
+            var inside = Deepest(target);
             var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
-            target.RaiseEvent(wheel);
+            inside.RaiseEvent(wheel);
 
             if (!wheel.Handled)
             {
-                target.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.MouseWheelEvent });
+                inside.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.MouseWheelEvent });
             }
 
             scroll.UpdateLayout();
+            var moved = scroll.VerticalOffset >= 1;
+            scroll.ScrollToVerticalOffset(0);
 
-            if (scroll.VerticalOffset < 1)
+            if (padded is not null)
+            {
+                padded.Margin = before;
+                scroll.UpdateLayout();
+            }
+
+            if (!moved)
             {
                 yield return $"{where}: the wheel over {kind} ({target.GetType().Name}) does not scroll the page";
             }
         }
+    }
+
+    private static UIElement Deepest(UIElement element)
+    {
+        var at = element;
+
+        while (VisualTreeHelper.GetChildrenCount(at) > 0 && VisualTreeHelper.GetChild(at, 0) is UIElement inner)
+        {
+            at = inner;
+        }
+
+        return at;
     }
 
     private static IEnumerable<DependencyObject> Ancestors(DependencyObject element)
