@@ -93,8 +93,17 @@ public sealed class LargeSetTests : IDisposable
         Assert.Equal(0, connection.ExecuteScalar<long>("SELECT count(*) FROM receipt WHERE receipt_date > '2026-12-30';"));
         Assert.Null(new SetupStore(database, pc).ReadProgress().Value.Next);
         Assert.Contains(made.Summary, line => line.Contains("Test Staff B", StringComparison.Ordinal));
+        // BUG-694: Class 5 is switched on, so the three Class 4 students count as promoted and none is passed out.
+        var year = new NewYearStore(database, pc).Read().Value;
+        Assert.Contains(year.Classes, one => one.Name == "Class 5");
+        var four = year.Moves.Single(one => one.Class.StartsWith("Class 4", StringComparison.Ordinal));
+        Assert.Equal((3, 0), (four.Promote, four.PassedOut));
+        Assert.Equal(0, year.Moves.Sum(one => one.PassedOut));
         Assert.Contains(made.Summary, line => line.Contains("Test Staff B: Basic ₹20,000", StringComparison.Ordinal)
-            && line.Contains("absent 2, half day 1", StringComparison.Ordinal));
+            && line.Contains("days in the month 30", StringComparison.Ordinal)
+            && line.Contains("absent 2, half day 1, payable days 27.5", StringComparison.Ordinal));
+        Assert.Contains(made.Summary, line => line.StartsWith("Test Staff A:", StringComparison.Ordinal)
+            && line.Contains("payable days 30.", StringComparison.Ordinal));
         Assert.Contains(made.Summary, line => line.Contains("Farah Test (Class 2 A)", StringComparison.Ordinal)
             && line.Contains("Ravi Test (Class 4 A) ₹", StringComparison.Ordinal)
             && !line.Contains("nothing is due", StringComparison.Ordinal));

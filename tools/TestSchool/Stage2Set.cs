@@ -89,8 +89,12 @@ internal static class Stage2Set
             AcademicYear.For(start, start.Month), new SchoolYears(start.Month, start), principal));
         var setup = Done(classes.ReadClasses());
         var used = Classes.Select(name => setup.Classes.Single(one => one.Name == name)).ToList();
+
+        // Class 5 is switched on, with no section, so the Class 4 students are promoted into it and not passed out. Waver adds
+        // its section A in the classes step of the new year. It has no fee amount here.
+        var next = setup.Classes.Single(one => one.Name == "Class 5");
         Done(await new SaveClassesAction(classes).RunAsync(principal, new ClassChanges(
-            [.. used.Select(one => one.Id)], [.. used.Select(one => new SectionRow(one.Id, null, "A"))])));
+            [.. used.Select(one => one.Id), next.Id], [.. used.Select(one => new SectionRow(one.Id, null, "A"))])));
 
         // One main subject for every class.
         for (var at = 0; at < used.Count; at++)
@@ -125,8 +129,9 @@ internal static class Stage2Set
         var report = new StudentRepository(database, pc).ReadUnpaid();
         var owed = Done(report).Rows.ToDictionary(row => row.Name, row => row.Total);
         lines.Insert(0, "Students per class: " + string.Join(", ", Classes.Select((name, at) => $"{name} A {Counts[at]}")) + ".");
-        lines.Insert(1, "Class 1 A has students and no exam. Every other class has the exam \"Final\" with the results finalised.");
-        lines.Insert(2, "Unpaid fees of this school year, with today's late fines: "
+        lines.Insert(1, "Class 5 is switched on with no section and no fee amount: add its section A in the classes step of the new year, and its fee in the fees step.");
+        lines.Insert(2, "Class 1 A has students and no exam. Every other class has the exam \"Final\" with the results finalised.");
+        lines.Insert(3, "Unpaid fees of this school year, with today's late fines: "
             + string.Join("; ", unpaid.Select(one => $"{one.Name} ({one.Class}) "
                 + (owed.TryGetValue(one.Name, out var total) ? IndianFormat.Rupees(total) : "nothing is due yet at today's date"))) + ".");
         Done(new SetupStore(database, clock).Finish(principal));
@@ -394,8 +399,11 @@ internal static class Stage2Set
             var own = stored[at];
             var present = own.Count(one => one.Status is DayStatus.Present or DayStatus.Late);
             var (absent, half) = (own.Count(one => one.Status is DayStatus.Absent), own.Count(one => one.Status is DayStatus.HalfDay));
+            // Weekly offs and holidays are paid, so a day counts unless the person was absent, and a half day counts as half.
+            var payable = own.Count - absent - (half / 2.0);
             lines.Add($"{staff[at]}: Basic {IndianFormat.Rupees(new Money(BasicPaise))}, Allowance {IndianFormat.Rupees(new Money(AllowancePaise))}; "
-                + $"{month}: present {present}, absent {absent}, half day {half}, working days {present + absent + half}.");
+                + $"{month}: days in the month {own.Count}, present {present}, absent {absent}, half day {half}, "
+                + $"payable days {payable.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}.");
         }
     }
 }
