@@ -66,6 +66,40 @@ public sealed class LargeSetTests : IDisposable
         Assert.True(saved.IsSuccess, saved.Error?.Message);
     }
 
+    // The small school of the new-year and salary hand checks (--stage2): saved through the app's own actions, nothing after the PC's today.
+    [Fact]
+    public async Task The_stage_2_school_has_finalised_results_unpaid_fees_and_final_november_days()
+    {
+        var pc = new LoginSchool.Hands { UtcNow = new(2026, 12, 30, 9, 0, 0, TimeSpan.Zero) };
+
+        var made = await Stage2Set.MakeAsync(_root, _protector, pc, "1.0.0");
+
+        Assert.NotNull(made);
+        using var key = new KeyStore(Path.Combine(_root, "keys"), _protector).OpenForWindowsUser();
+        var database = new DbConnectionFactory(Path.Combine(_root, "data", "school.db"), key);
+        using var connection = database.Open();
+        Assert.Equal(18, connection.ExecuteScalar<long>("SELECT count(*) FROM student;"));
+        Assert.Equal(14, connection.ExecuteScalar<long>("SELECT count(*) FROM final_result WHERE finalised_at IS NOT NULL AND decision IS NOT NULL;"));
+        Assert.Equal(2, connection.ExecuteScalar<long>("SELECT count(*) FROM final_result WHERE decision = 'REPEAT';"));
+        Assert.Equal(2, connection.ExecuteScalar<long>("SELECT count(*) FROM staff;"));
+        Assert.Equal(0, connection.ExecuteScalar<long>("SELECT count(*) FROM payroll_run;"));
+        // All 30 days of November, for both staff, are final: 2 absent and 1 half day for Test Staff B. Nothing is after today.
+        const string november = "attendance_date BETWEEN '2026-11-01' AND '2026-11-30'";
+        Assert.Equal(60, connection.ExecuteScalar<long>($"SELECT count(*) FROM daily_staff_attendance WHERE is_final = 1 AND {november};"));
+        Assert.Equal(0, connection.ExecuteScalar<long>($"SELECT count(*) FROM daily_staff_attendance WHERE is_final = 0 AND {november};"));
+        Assert.Equal(0, connection.ExecuteScalar<long>("SELECT count(*) FROM daily_staff_attendance WHERE attendance_date > '2026-12-30';"));
+        Assert.Equal(2, connection.ExecuteScalar<long>($"SELECT count(*) FROM daily_staff_attendance WHERE status = 'ABSENT' AND is_final = 1 AND {november};"));
+        Assert.Equal(1, connection.ExecuteScalar<long>($"SELECT count(*) FROM daily_staff_attendance WHERE status = 'HALF_DAY' AND {november};"));
+        Assert.Equal(0, connection.ExecuteScalar<long>("SELECT count(*) FROM receipt WHERE receipt_date > '2026-12-30';"));
+        Assert.Null(new SetupStore(database, pc).ReadProgress().Value.Next);
+        Assert.Contains(made.Summary, line => line.Contains("Test Staff B", StringComparison.Ordinal));
+        Assert.Contains(made.Summary, line => line.Contains("Test Staff B: Basic ₹20,000", StringComparison.Ordinal)
+            && line.Contains("absent 2, half day 1", StringComparison.Ordinal));
+        Assert.Contains(made.Summary, line => line.Contains("Farah Test (Class 2 A)", StringComparison.Ordinal)
+            && line.Contains("Ravi Test (Class 4 A) ₹", StringComparison.Ordinal)
+            && !line.Contains("nothing is due", StringComparison.Ordinal));
+    }
+
     // BUG-221: the warning is the first thing said, and only once the folder is known to be this run's own.
     [Fact]
     public async Task The_first_message_says_not_to_close_the_window()
