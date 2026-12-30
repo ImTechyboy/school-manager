@@ -91,7 +91,7 @@ internal static class Stage2Set
         var used = Classes.Select(name => setup.Classes.Single(one => one.Name == name)).ToList();
 
         // Class 5 is switched on, with no section, so the Class 4 students are promoted into it and not passed out. Waver adds
-        // its section A in the classes step of the new year. It has no fee amount here.
+        // its section A in the classes step of the new year. It has the same Tuition amount, so its fees are made (BUG-702).
         var next = setup.Classes.Single(one => one.Name == "Class 5");
         Done(await new SaveClassesAction(classes).RunAsync(principal, new ClassChanges(
             [.. used.Select(one => one.Id), next.Id], [.. used.Select(one => new SectionRow(one.Id, null, "A"))])));
@@ -109,7 +109,7 @@ internal static class Stage2Set
         var tuition = amounts.Types.Single(type => type.Name == "Tuition").Id!.Value;
         var due = new FeeTiming(FeeFrequency.Monthly, 10);
         Done(await new SaveFeeAmountsAction(fees).RunAsync(principal, new FeeAmountChanges(
-            [.. used.Select(one => new FeePlan(new FeePlanKey(one.Id, null, tuition), due, false, Money.FromRupees(1000)))],
+            [.. used.Append(next).Select(one => new FeePlan(new FeePlanKey(one.Id, null, tuition), due, false, Money.FromRupees(1000)))],
             amounts.Plans)));
 
         progress?.Invoke("Adding the students...");
@@ -129,7 +129,7 @@ internal static class Stage2Set
         var report = new StudentRepository(database, pc).ReadUnpaid();
         var owed = Done(report).Rows.ToDictionary(row => row.Name, row => row.Total);
         lines.Insert(0, "Students per class: " + string.Join(", ", Classes.Select((name, at) => $"{name} A {Counts[at]}")) + ".");
-        lines.Insert(1, "Class 5 is switched on with no section and no fee amount: add its section A in the classes step of the new year, and its fee in the fees step.");
+        lines.Insert(1, "Class 5 is switched on with no section: add its section A in the classes step of the new year. It has the same Tuition amount as the other classes.");
         lines.Insert(2, "Class 1 A has students and no exam. Every other class has the exam \"Final\" with the results finalised.");
         lines.Insert(3, "Unpaid fees of this school year, with today's late fines: "
             + string.Join("; ", unpaid.Select(one => $"{one.Name} ({one.Class}) "

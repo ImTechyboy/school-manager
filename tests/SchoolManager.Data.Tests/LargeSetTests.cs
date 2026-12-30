@@ -99,6 +99,8 @@ public sealed class LargeSetTests : IDisposable
         var four = year.Moves.Single(one => one.Class.StartsWith("Class 4", StringComparison.Ordinal));
         Assert.Equal((3, 0), (four.Promote, four.PassedOut));
         Assert.Equal(0, year.Moves.Sum(one => one.PassedOut));
+        // BUG-702: Class 5 has a fee amount to copy, so the step for fees can show it: 5 amounts, one for each of Classes 1 to 5.
+        Assert.Equal(5, year.FeePlansToCopy);
         Assert.Contains(made.Summary, line => line.Contains("Test Staff B: Basic ₹20,000", StringComparison.Ordinal)
             && line.Contains("days in the month 30", StringComparison.Ordinal)
             && line.Contains("absent 2, half day 1, payable days 27.5", StringComparison.Ordinal));
