@@ -380,7 +380,7 @@ internal static class GalleryCheck
         }
     }
 
-    // BUG-TEST-248: a row of buttons wider than its panel is clipped without a layout clip, so each button is measured against the room.
+    // BUG-680: a row of buttons wider than its panel is clipped without a layout clip, so each button is measured against the room.
     // The row of a staff member (Details, Leave, Salary, Advances, Payslips) lost its right edge and corners in a 480 wide drawer.
     private static IEnumerable<string> SegmentsCut(FrameworkElement view)
     {

@@ -128,6 +128,14 @@ public sealed class FeeTable : Border
         return periods.Count > 0 ? string.Join(", ", periods) : date[0].Period;
     }
 
+    /// <summary>The pill of a row, in the same words as on the student's Fees tab.</summary>
+    public static (string Words, StatusKind Kind) Status(Money left, Money amount, DateOnly dueOn, DateOnly today) =>
+        left <= Money.Zero ? ("Paid", StatusKind.Success)
+        : amount > Money.Zero ? ("Part paid", StatusKind.Warning)
+        : dueOn < today ? ("Overdue", StatusKind.Danger)
+        : dueOn == today ? ("Due today", StatusKind.Info)
+        : ("Not due yet", StatusKind.Info);
+
     /// <param name="at">The places of this row's lines in what is shown.</param>
     private void Row(string name, int[] at, bool isHead, MoneyBox? box)
     {
@@ -139,12 +147,7 @@ public sealed class FeeTable : Border
             var amount = Sum(at.Select(i => lines[i].Amount));
             var left = owed - amount;
 
-            // The same words as on the student's Fees tab.
-            (pill.Content, pill.Kind) = left <= Money.Zero ? ("Paid", StatusKind.Success)
-                : amount > Money.Zero ? ("Part paid", StatusKind.Warning)
-                : lines[at[0]].DueOn < on ? ("Overdue", StatusKind.Danger)
-                : lines[at[0]].DueOn == on ? ("Due today", StatusKind.Info)
-                : ("Not due yet", StatusKind.Info);
+            (pill.Content, pill.Kind) = Status(left, amount, lines[at[0]].DueOn, on);
             cells[1].Text = IndianFormat.Rupees(owed);
             cells[2].Text = IndianFormat.Rupees(amount);
             cells[3].Text = left < Money.Zero ? "-" : IndianFormat.Rupees(left);

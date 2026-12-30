@@ -43,6 +43,9 @@ public partial class ShellWindow : Window
     // WM_NCLBUTTONDOWN
     private const int TitleBarPressed = 0x00A1;
 
+    // The second press of a quick double click comes as this message, and is a press like the first (BUG-698).
+    private const int TitleBarDoublePressed = 0x00A3;
+
     // The message for a backup that cannot be written (ARCHITECTURE.md section 6).
     private const string BackupFailed =
         "The backup could not be saved. Check that the disk is connected, has free space and is not read-only, then try again.";
@@ -89,9 +92,15 @@ public partial class ShellWindow : Window
         Bar.MaximiseButton.Click += (_, _) =>
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         Bar.CloseButton.Click += (_, _) => Close();
-        StateChanged += (_, _) => Bar.MaximiseIcon.SetResourceReference(
-            System.Windows.Shapes.Path.DataProperty,
-            WindowState == WindowState.Maximized ? "IconRestore" : "IconMaximise");
+        StateChanged += (_, _) =>
+        {
+            Bar.MaximiseIcon.SetResourceReference(
+                System.Windows.Shapes.Path.DataProperty,
+                WindowState == WindowState.Maximized ? "IconRestore" : "IconMaximise");
+            KeepInsideScreen();
+        };
+        SourceInitialized += (_, _) => KeepInsideScreen();
+        SizeChanged += (_, _) => KeepInsideScreen();
 
         Rail.Chosen += (_, page) => Go(page);
         Menu.Chosen += (_, page) =>
@@ -239,15 +248,97 @@ public partial class ShellWindow : Window
     {
         base.OnSourceInitialized(e);
         HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(
-            (IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled) =>
-            {
-                if (message == TitleBarPressed)
+            (IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled) => OnWindowMessage(message, w, l, ref handled));
+    }
+
+    private bool _maximisePressed;
+    private const int HitTest = 0x0084;
+    private const int NcLeftUp = 0x00A2;
+    private const int NcMouseLeave = 0x02A2;
+    private const int MaximiseButtonHit = 9;
+
+    /// <summary>
+    /// Windows 11 shows its snap layouts only over a button that answers "I am the maximise button" to the hit test of the title bar. The
+    /// button is drawn by the app, so it answers for itself, and then Windows sends the mouse over it as title bar messages, not as
+    /// clicks: the hover look and the click are done here (the click also works on Windows 10, which shows no layouts).
+    /// </summary>
+    public IntPtr OnWindowMessage(int message, IntPtr w, IntPtr l, ref bool handled)
+    {
+        switch (message)
+        {
+            case TitleBarPressed:
+            case TitleBarDoublePressed:
+                CloseMenu();
+                _maximisePressed = w.ToInt32() == MaximiseButtonHit;
+
+                if (_maximisePressed)
                 {
-                    CloseMenu();
+                    handled = true;
+                    ShowMaximiseHover(true);
                 }
 
-                return IntPtr.Zero;
-            });
+                break;
+
+            case HitTest when IsOverMaximise(l):
+                handled = true;
+                ShowMaximiseHover(true);
+                return new IntPtr(MaximiseButtonHit);
+
+            case HitTest:
+                ShowMaximiseHover(false);
+                break;
+
+            case NcLeftUp when w.ToInt32() == MaximiseButtonHit:
+                handled = true;
+
+                // Like every button: the press and the release are both on it (BUG-692).
+                if (_maximisePressed)
+                {
+                    _maximisePressed = false;
+                    Bar.MaximiseButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                }
+
+                break;
+
+            case NcLeftUp:
+                _maximisePressed = false;
+                break;
+
+            case NcMouseLeave:
+                _maximisePressed = false;
+                ShowMaximiseHover(false);
+                break;
+        }
+
+        return IntPtr.Zero;
+    }
+
+    // The point of a title bar message is in screen pixels, in the two halves of the long value.
+    private bool IsOverMaximise(IntPtr point)
+    {
+        if (!Bar.MaximiseButton.IsVisible)
+        {
+            return false;
+        }
+
+        var (x, y) = ((short)(point.ToInt64() & 0xFFFF), (short)((point.ToInt64() >> 16) & 0xFFFF));
+        var scale = VisualTreeHelper.GetDpi(this);
+        var button = Bar.MaximiseButton;
+        var top = button.PointToScreen(new Point(0, 0));
+        return x >= top.X && x < top.X + (button.ActualWidth * scale.DpiScaleX) && y >= top.Y && y < top.Y + (button.ActualHeight * scale.DpiScaleY);
+    }
+
+    // Windows does not tell WPF that the pointer is over the button, so its quiet hover look is set here.
+    private void ShowMaximiseHover(bool on)
+    {
+        if (on)
+        {
+            Bar.MaximiseButton.SetResourceReference(BackgroundProperty, "SurfaceAlt");
+        }
+        else
+        {
+            Bar.MaximiseButton.ClearValue(BackgroundProperty);
+        }
     }
 
     protected override async void OnClosing(CancelEventArgs e)
@@ -545,6 +636,16 @@ public partial class ShellWindow : Window
     {
         Choose(_choices with { Dark = !_choices.Dark });
         ApplyTheme();
+    }
+
+    // A maximised window can reach past its screen by a few pixels. How far is measured (not assumed, as ScreenFit may have fitted it already),
+    // and the content is padded by that, so every edge is in view. It is done again when the size, state or scale changes.
+    private void KeepInsideScreen() => Root.Margin = MaximisedEdge.Of(this);
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        KeepInsideScreen();
     }
 
     private void ApplyTheme()

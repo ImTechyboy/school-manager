@@ -155,7 +155,7 @@ Screens use these names only. The hex codes live in `Theme/Colors.Light.xaml` an
 | Paid, Present, Cleared, Pass | Success | Tick |
 | Part paid, Late, Half day, Pending | Warning | Clock |
 | Overdue, Absent, Bounced, Fail | Danger | Exclamation |
-| Not due yet, Leave, Holiday, Draft | Info | Dot |
+| Not due yet, Due today, Leave, Holiday, Draft | Info | Dot |
 | Cancelled, Left | Neutral | Line |
 
 **Tables:** 50 rows on a page, headings that stay in view, sorting by clicking a heading, and a total row for money. Long names are cut with "..." and shown in full on hover. Lists load only the rows in view.
