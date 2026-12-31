@@ -457,8 +457,13 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         _done.Text = _problem.Text = string.Empty;
         _opener = opener;
         _form = form;
-        form.Changed += (_, _) => _side.HasChanges = form.HasChanges;
+        form.Changed += (_, _) =>
+        {
+            _side.HasChanges = form.HasChanges;
+            _save.IsEnabled = form.CannotSave is null;
+        };
         _save.Content = form.SaveText;
+        _save.IsEnabled = form.CannotSave is null;
         _side.Buttons = _save;
         _side.Title = form.Title;
         _side.Content = form;

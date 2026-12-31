@@ -407,6 +407,29 @@ internal static class StaffCheck
             yield return $"salary tab: {problem}";
         }
 
+        // BUG-693: another person is opened while a salary is being saved. Nothing of that save is shown in their tab, only their own.
+        tab.Boxes[0].Text = "21,000";
+        tab.Boxes[2].Text = "5";
+        tab.FromBox.SelectedDate = DateTime.Today.AddDays(-30);
+
+        using (var gate = new ManualResetEventSlim(false))
+        {
+            office.SalaryStore.SalaryHold = (1, 2, gate);
+            ShellCheck.Click(tab.SaveButton);
+            Until(() => office.SalaryStore.Saved.Count == 2);
+            var other = tab.ShowAsync(2, true);
+            Until(() => other.IsCompleted);
+            gate.Set();
+            Until(() => tab.SaveButton.IsEnabled);
+            Settle(window);
+            office.SalaryStore.SalaryHold = null;
+        }
+
+        if (tab.Table.Items.Count != 0 || Words(page).Any(one => one.Contains("The salary was saved", StringComparison.Ordinal)))
+        {
+            yield return "The end of a salary save shows its list or its words in the tab of another person who was opened meanwhile";
+        }
+
         // UI-38: the parts. The principal adds one, and the table shows it.
         page.Tabs.SelectedIndex = 0;
         page.Side.IsOpen = false;
@@ -732,7 +755,18 @@ internal static class StaffCheck
 
         public bool PartUsed(long id) => Saved.Any(one => one.Lines.Any(line => line.PartId == id));
 
-        public IReadOnlyList<StaffSalary> SalariesOf(long staffId) => [.. Saved.Where(one => one.StaffId == staffId).OrderByDescending(one => one.From)];
+        /// <summary>Makes the read of one person's salaries wait for the gate once this many are saved, to see a slow second read (BUG-693).</summary>
+        public (long StaffId, int AfterCount, ManualResetEventSlim Gate)? SalaryHold { get; set; }
+
+        public IReadOnlyList<StaffSalary> SalariesOf(long staffId)
+        {
+            if (SalaryHold is { } hold && hold.StaffId == staffId && Saved.Count >= hold.AfterCount)
+            {
+                hold.Gate.Wait(TimeSpan.FromSeconds(30));
+            }
+
+            return [.. Saved.Where(one => one.StaffId == staffId).OrderByDescending(one => one.From)];
+        }
 
         public long? SalaryOn(long staffId, DateOnly from) => Saved.FirstOrDefault(one => one.StaffId == staffId && one.From == from)?.Id;
 

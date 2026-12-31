@@ -62,14 +62,23 @@ internal static class ResultsCheck
     // Ready: the button is on, finalising asks first, then the unlock panel comes and unlocking needs a reason.
     private static IEnumerable<string> Finalise(ThemeService themes)
     {
-        var store = new Store();
+        var store = new Store { NoRemark = 2 };
         var (window, page, _) = Open(themes, store, Role.Principal, false);
         var asked = 0;
+        var question = string.Empty;
         page.Confirmer = _ =>
         {
             asked++;
+            question = page.FinaliseQuestion;
             return asked > 1;
         };
+
+        // Issue 247: students with no remark are said once, in the question, with the way on and the way back.
+        if (!page.FinaliseQuestion.Contains("2 students have no remark for the report card", StringComparison.Ordinal)
+            || !page.FinaliseQuestion.Contains("Keep open", StringComparison.Ordinal) || !page.FinaliseQuestion.Contains("Finalise to go on", StringComparison.Ordinal))
+        {
+            yield return $"Finalise: the question does not warn about the students with no remark: {page.FinaliseQuestion}";
+        }
 
         if (page.MainButton is not { IsEnabled: true })
         {
@@ -82,6 +91,11 @@ internal static class ResultsCheck
         if (store.Finalised)
         {
             yield return "Finalise: the results were finalised though the question was answered No";
+        }
+
+        if (asked != 1 || !question.Contains("2 students have no remark", StringComparison.Ordinal))
+        {
+            yield return $"Finalise: the question was not asked once with the warning: {asked}, {question}";
         }
 
         page.MainButton?.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -242,6 +256,9 @@ internal static class ResultsCheck
 
         public bool Missing { get; init; }
 
+        /// <summary>The students with no report card remark (Issue 247).</summary>
+        public int NoRemark { get; init; }
+
         public bool Finalised { get; private set; }
 
         public Dictionary<long, (string Decision, string? Reason)> Decisions { get; } = [];
@@ -255,7 +272,7 @@ internal static class ResultsCheck
                 new(3, 3, "Chetan Das", [Subject("Maths", Missing ? null : 80, Missing ? null : 90)]),
             };
 
-            return Result.Success(new ResultInputs("Class 8 A", 3300, GradeScale.Starter, students));
+            return Result.Success(new ResultInputs("Class 8 A", 3300, GradeScale.Starter, students) { NoRemark = NoRemark });
         }
 
         public Result<IReadOnlyList<ResultClass>> Classes() =>

@@ -43,6 +43,9 @@ public abstract class StudentForm : UserControl
     /// <summary>Shown on the page after saving.</summary>
     public virtual string DoneText => "Saved.";
 
+    /// <summary>Why the drawer's button is off, or null when the form can be saved. The form says the same on its page.</summary>
+    public virtual string? CannotSave => null;
+
     public bool HasChanges => _asOpened is not null && Snapshot() != _asOpened;
 
     public event EventHandler? Changed;

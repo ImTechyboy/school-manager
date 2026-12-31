@@ -85,7 +85,21 @@ public sealed class ResultsStore(DbConnectionFactory connections, IClock clock) 
                             ? new PaperMark(StatusOf(mark.Status), (int)(mark.Marks ?? 0), (int)mark.Grace)
                             : new PaperMark(PaperStatus.NotEntered)))]))])).ToList();
 
-        return Result.Success(new ResultInputs(section.Value.Item1, pass, grades, list));
+        // The remarks of the last exam lock with the results, so the page says how many students have none (Issue 247).
+        var noRemark = Query<long>(
+            unit,
+            """
+            SELECT count(*) FROM enrolment e JOIN student s ON s.id = e.student_id
+            WHERE e.class_section_id = @sectionId AND e.left_on IS NULL AND s.status = 'ACTIVE'
+              AND NOT EXISTS (
+                SELECT 1 FROM report_remark r WHERE r.enrolment_id = e.id AND r.exam_id = (
+                    SELECT x.id FROM class_section o JOIN exam x ON x.academic_year_id = o.academic_year_id
+                    JOIN exam_class k ON k.exam_id = x.id AND k.class_level_id = o.class_level_id AND ifnull(k.stream_id, 0) = ifnull(o.stream_id, 0)
+                    WHERE o.id = @sectionId ORDER BY x.sort_order DESC, x.id DESC LIMIT 1));
+            """,
+            new { sectionId }).Single();
+
+        return Result.Success(new ResultInputs(section.Value.Item1, pass, grades, list) { NoRemark = (int)noRemark });
     });
 
     public Result<int> SaveResults(long sectionId, IReadOnlyList<WorkedResult> results, CurrentUser user)

@@ -269,6 +269,13 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal(("Works hard", "Art"), (draft[0].Remark, draft[0].Activities.Single().Subject));
         Assert.Equal(ResultStyle.Both, draft[0].Style);
         Assert.Equal(ReadReportCardsAction.NotMarked, draft[0].Attendance);
+
+        // Issue 247: half days are said on the attendance line, in English and with Hindi on.
+        Assert.Equal("50% (absent 0 of 1 day, 1 half day)", ReadReportCardsAction.AttendanceWords(50, 0, 1, 1, hindi: false));
+        Assert.Equal("91% (absent 12 of 200 days)", ReadReportCardsAction.AttendanceWords(91, 12, 0, 200, hindi: false));
+        Assert.Equal(
+            "88% (absent 1 of 20 days, 3 half days) / 88% (अनुपस्थित 1 / 20 दिन, 3 आधा दिन)",
+            ReadReportCardsAction.AttendanceWords(88, 1, 3, 20, hindi: true));
         Assert.Equal("Sunrise School", draft[0].School.Name);
 
         // A teacher sees only their own class, and the classes list holds the section with its exams.

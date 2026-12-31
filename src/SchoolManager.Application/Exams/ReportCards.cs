@@ -257,6 +257,25 @@ public sealed class ReadReportCardsAction(IReportCardStore cards, IResultsStore 
 
     private static string Number(int x100) => (x100 / 100m).ToString("0.##", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// The attendance line of a card: "50% (absent 0 of 1 day, 1 half day)". Half days are said when there are any. With Hindi on
+    /// the same line follows in Hindi after a slash, as the school's name does.
+    /// </summary>
+    public static string AttendanceWords(int percent, int absent, int half, int days, bool hindi)
+    {
+        var english = $"{percent}% (absent {absent} of {days} {(days == 1 ? "day" : "days")}"
+            + (half > 0 ? $", {half} half {(half == 1 ? "day" : "days")}" : string.Empty) + ")";
+
+        if (!hindi)
+        {
+            return english;
+        }
+
+        var hindiWords = $"{percent}% (अनुपस्थित {absent} / {days} दिन"
+            + (half > 0 ? $", {half} आधा दिन" : string.Empty) + ")";
+        return $"{english} / {hindiWords}";
+    }
+
     private Dictionary<long, string> Days(CardFacts facts, long sectionId)
     {
         var found = new Dictionary<long, string>();
@@ -280,7 +299,8 @@ public sealed class ReadReportCardsAction(IReportCardStore cards, IResultsStore 
             if (AttendancePercent.Of(counted, rules.Value.Calendar) is { } percent)
             {
                 var absent = counted.Count(mark => mark.Status == AttendanceStatus.Absent);
-                found[track.EnrolmentId] = $"{percent}% (absent {absent} of {counted.Count} days)";
+                var half = counted.Count(mark => mark.Status == AttendanceStatus.HalfDay);
+                found[track.EnrolmentId] = AttendanceWords(percent, absent, half, counted.Count, facts.Hindi);
             }
         }
 

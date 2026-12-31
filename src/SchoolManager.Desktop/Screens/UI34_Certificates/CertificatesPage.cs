@@ -498,6 +498,11 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         buttons.Children.Add(back);
         buttons.Margin = new Thickness(0, 8, 0, 0);
 
+        // A form that cannot be saved (a clerk, fees owed) has its button off, and says why on its page.
+        void Allow() => save.IsEnabled = form.CannotSave is null;
+        form.Changed += (_, _) => Allow();
+        Allow();
+
         var left = new StackPanel { Width = FormWidth, HorizontalAlignment = HorizontalAlignment.Left };
         left.Children.Add(FormParts.Text(heading, "SectionTitle", 8));
         left.Children.Add(form);

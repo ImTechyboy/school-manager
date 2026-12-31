@@ -56,6 +56,36 @@ internal static partial class StudentsCheck
                 }
             }
 
+            // Issue 247: a Transfer Certificate with fees owed. Only the principal can go on, so for the others the button is off and the page says why.
+            if (tab && issues && role != Role.Principal)
+            {
+                paper.Dues = 230_000;
+                ShellCheck.Click(Named<Button>(page, "IssueCertificate"));
+                Settle(window);
+                Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind"));
+                var save = Named<Button>(page, "SaveForm");
+                Named<ComboBox>(page, "CertificateKind").SelectedItem = "Transfer Certificate";
+                Settle(window);
+
+                if (save.IsEnabled || !Says(page, "owes ₹2,300"))
+                {
+                    yield return $"{role}: Issue and print is on for a Transfer Certificate with fees owed, or nothing says why not";
+                }
+
+                Named<ComboBox>(page, "CertificateKind").SelectedItem = "Character certificate";
+                Settle(window);
+
+                if (!save.IsEnabled)
+                {
+                    yield return $"{role}: Issue and print stays off for a certificate that owes nothing";
+                }
+
+                // As it was opened, so the window closes without a question.
+                Named<ComboBox>(page, "CertificateKind").SelectedItem = "Transfer Certificate";
+                Settle(window);
+                paper.Dues = 0;
+            }
+
             if (role == Role.Principal)
             {
                 foreach (var problem in PrincipalIssues(page, window, paper, cancels))
@@ -819,8 +849,11 @@ internal static partial class StudentsCheck
             return new(true, "Sent");
         }
 
+        /// <summary>What the student owes, in paise (Issue 247).</summary>
+        public long Dues { get; set; }
+
         public Result<CertificateStudent> ReadStudent(long studentId, CurrentUser user) =>
-            Result.Success(new CertificateStudent(studentId, 1, "Asha Rao", "1001", true, 0, null));
+            Result.Success(new CertificateStudent(studentId, 1, "Asha Rao", "1001", true, Dues, null));
 
         public Result<SavedCertificate> Issue(IssueCertificate request, CurrentUser user)
         {
