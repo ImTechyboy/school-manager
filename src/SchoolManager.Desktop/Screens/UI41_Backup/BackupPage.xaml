@@ -10,20 +10,20 @@
         <Border Padding="16" CornerRadius="8" BorderThickness="1" Background="{DynamicResource Surface}"
                 BorderBrush="{DynamicResource Line}" Margin="0,0,0,12">
             <StackPanel>
-                <UniformGrid Columns="3">
-                    <StackPanel Margin="0,0,12,0">
+                <WrapPanel>
+                    <StackPanel Margin="0,0,12,8" Width="170">
                         <TextBlock Style="{DynamicResource Label}" Text="Last backup" />
                         <TextBlock x:Name="Last" Style="{DynamicResource Body}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Margin="0,0,12,0">
+                    <StackPanel Margin="0,0,12,8" Width="170">
                         <TextBlock Style="{DynamicResource Label}" Text="Next backup" />
                         <TextBlock x:Name="Next" Style="{DynamicResource Body}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel>
+                    <StackPanel Margin="0,0,0,8" Width="170">
                         <TextBlock Style="{DynamicResource Label}" Text="Last USB copy" />
                         <TextBlock x:Name="LastUsb" Style="{DynamicResource Body}" TextWrapping="Wrap" />
                     </StackPanel>
-                </UniformGrid>
+                </WrapPanel>
                 <TextBlock Style="{DynamicResource Label}" TextWrapping="Wrap" Margin="0,12,0,0"
                            Text="Keep a Windows login password switched on for this PC. Without it, a stolen PC can be opened." />
             </StackPanel>
