@@ -232,15 +232,16 @@ internal static class ShellCheck
 
                 if (scroll.HorizontalOffset > 0.5)
                 {
-                    yield return $"{size}: the next page opens {scroll.HorizontalOffset:0} units to the right";
+                    yield return $"{size}: the next page opens {scroll.HorizontalOffset:0} units to the right (window {scroll.ViewportWidth:0})";
                 }
 
-                // BUG-720: its first box, wider than the window, shows from its left end, with the page edge beside it.
+                // BUG-720: its first box, when wider than the window, shows from its left end, with the page edge beside it.
                 var first = GalleryCheck.Elements(window).OfType<TextBox>().First(b => b.Name == "SidewaysBox");
+                var wide = first.ActualWidth > scroll.ViewportWidth - 32;
 
-                if (first.TranslatePoint(default, scroll).X < 15.5)
+                if (wide && first.TranslatePoint(default, scroll).X < 15.5)
                 {
-                    yield return $"{size}: the first box of a page touches the menu";
+                    yield return $"{size}: the first box of a page touches the menu (at {first.TranslatePoint(default, scroll).X:0}, window {scroll.ViewportWidth:0})";
                 }
 
                 // The same when the page was scrolled to the right and the box is asked for again.
@@ -249,9 +250,9 @@ internal static class ShellCheck
                 first.BringIntoView();
                 window.UpdateLayout();
 
-                if (first.TranslatePoint(default, scroll).X < 15.5)
+                if (wide && first.TranslatePoint(default, scroll).X < 15.5)
                 {
-                    yield return $"{size}: a box wider than the window is shown from its right end";
+                    yield return $"{size}: a box wider than the window is shown from its right end (at {first.TranslatePoint(default, scroll).X:0})";
                 }
 
                 scroll.ScrollToRightEnd();

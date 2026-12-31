@@ -509,8 +509,15 @@ public partial class ShellWindow : Window
     private void OnBringIntoView(object sender, RequestBringIntoViewEventArgs e)
     {
         if (_redirecting || PageScroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled
-            || e.TargetObject is not FrameworkElement target || e.TargetRect.IsEmpty
-            || e.TargetRect.Width <= PageScroll.ViewportWidth - PageEdges)
+            || e.TargetObject is not FrameworkElement target)
+        {
+            return;
+        }
+
+        // BringIntoView() without a rectangle comes with an empty one, and it means the whole part.
+        var rect = e.TargetRect.IsEmpty ? new Rect(target.RenderSize) : e.TargetRect;
+
+        if (rect.Width <= PageScroll.ViewportWidth - PageEdges)
         {
             return;
         }
@@ -520,7 +527,7 @@ public partial class ShellWindow : Window
 
         try
         {
-            target.BringIntoView(new Rect(e.TargetRect.X - (PageEdges / 2), e.TargetRect.Y, (PageEdges / 2) + 1, e.TargetRect.Height));
+            target.BringIntoView(new Rect(rect.X - (PageEdges / 2), rect.Y, (PageEdges / 2) + 1, rect.Height));
         }
         finally
         {
