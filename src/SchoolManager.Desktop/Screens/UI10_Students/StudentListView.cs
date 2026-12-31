@@ -79,13 +79,27 @@ public sealed class StudentListView : UserControl
         _status.Name = "Status";
         _name.Name = "NameBox";
 
-        _table.Columns.Add(FormParts.Column("Admission no.", nameof(StudentLine.AdmissionNo), 130, isShare: false));
-        _table.Columns.Add(FormParts.Column("Name", nameof(StudentLine.Name), 3));
-        _table.Columns.Add(FormParts.Column("Class", nameof(StudentLine.Class), 2));
-        _table.Columns.Add(FormParts.Column("Roll no.", nameof(StudentLine.Roll), 90, isShare: false, isNumber: true));
-        _table.Columns.Add(FormParts.Column("Parent", nameof(StudentLine.Parent), 2));
-        _table.Columns.Add(FormParts.Column("Phone", nameof(StudentLine.Phone), 120, isShare: false));
+        var admission = FormParts.Column("Admission no.", nameof(StudentLine.AdmissionNo), 130, isShare: false);
+        var name = FormParts.Column("Name", nameof(StudentLine.Name), 3, wraps: true);
+        name.MinWidth = 120;
+        var classColumn = FormParts.Column("Class", nameof(StudentLine.Class), 2, wraps: true);
+        var roll = FormParts.Column("Roll no.", nameof(StudentLine.Roll), 90, isShare: false, isNumber: true);
+        var parent = FormParts.Column("Parent", nameof(StudentLine.Parent), 2);
+        var phone = FormParts.Column("Phone", nameof(StudentLine.Phone), 120, isShare: false);
+        _table.Columns.Add(admission);
+        _table.Columns.Add(name);
+        _table.Columns.Add(classColumn);
+        _table.Columns.Add(roll);
+        _table.Columns.Add(parent);
+        _table.Columns.Add(phone);
         _table.Columns.Add(FormParts.PillColumn("Status", nameof(StudentLine.Status), nameof(StudentLine.Kind), 130));
+
+        // In a half-width window, or beside the open panel, these go first. The name, the class, the phone and the status stay,
+        // and the rest is in the profile and in Excel and Print (Issue 253, DEC-155).
+        _table.Spare.Add(roll);
+        _table.Spare.Add(parent);
+        _table.Spare.Add(admission);
+        _table.Spare.Add(phone);
         _table.Source = _rows;
         _table.RowOpened += async (_, row) => await OpenAsync(((StudentLine)row).Row);
 
@@ -152,7 +166,18 @@ public sealed class StudentListView : UserControl
             page.Children.Add(_export.Drawer);
         }
 
-        _list.Filters = _export?.Under(filters) ?? (UIElement)filters;
+        var above = _export?.Under(filters) ?? (UIElement)filters;
+        _list.Filters = above;
+
+        // The boxes above the list stay clear of an open panel, as the list does (Issue 253).
+        _side.Beside = _table;
+        _side.KeepClear((FrameworkElement)above);
+
+        if (_export is not null)
+        {
+            _export.Drawer.Beside = _table;
+            _export.Drawer.KeepClear((FrameworkElement)above);
+        }
 
         Content = page;
 
@@ -354,19 +379,23 @@ public sealed class StudentListView : UserControl
 
     private static long? Chosen(ComboBox box) => (box.SelectedItem as Pick<long?>)?.Value;
 
-    private Grid Filters()
+    private FilterRow Filters()
     {
-        var row = new Grid();
+        var row = new FilterRow();
 
         void Add(string label, Control box, double width, bool isShare = false)
         {
-            row.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = new GridLength(width, isShare ? GridUnitType.Star : GridUnitType.Pixel),
-                MaxWidth = isShare ? 420 : double.PositiveInfinity,
-            });
             var field = new FieldLabel { Label = label, Content = box, Margin = new Thickness(0, 0, 12, 0) };
-            Grid.SetColumn(field, row.ColumnDefinitions.Count - 1);
+
+            if (isShare)
+            {
+                FilterRow.SetShare(field, true);
+            }
+            else
+            {
+                field.Width = width;
+            }
+
             row.Children.Add(field);
         }
 

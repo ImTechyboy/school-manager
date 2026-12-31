@@ -419,7 +419,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 ### Stage 1 (TASK-051)
 - [x] I made a licence key for my school, and it unlocked the app. (30 Dec, Product Owner's word.)
 - [ ] My private key file is on two USB sticks in two different places, and nowhere online. Not ticked: on 30 Dec the Product Owner made backups on two sticks, which is not the same as the private key.
-- [ ] I set up a new school in under 10 minutes. (30 Dec: the Product Owner said "about 10 minutes", which is not "under 10". Left open until they say whether it was under 10.)
+- [x] I set up a new school in under 10 minutes. (31 Dec, the Product Owner's word: "I set it up under 10 mins".)
 - [x] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar (TEST-192). (27 Dec, Windows 10, DEC-116.)
 - [x] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216). (27 Dec, Windows 10, DEC-116.)
 - [x] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221). (Passed, DEC-143.)
@@ -435,7 +435,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] I counted the cash, and the app asked about a gap. (30 Dec, Product Owner's word.)
 - [ ] I pulled the plug (or ended the app in Task Manager) while saving. Nothing was half saved.
 - [x] I made a backup, copied it to USB, and restored it on the other PC. (TEST-126 passed on 29 Dec: a backup made on the Windows 11 PC was restored on the Windows 10 PC with the Recovery Key.)
-- [ ] As the only principal, I added a user and made a backup without needing an Admin.
+- [x] As the only principal, I added a user and made a backup without needing an Admin. (31 Dec, test school, as the principal, photos: a new user test2 (Receptionist) was saved and the list showed 6 of 6; Back up now made a backup at 9:48 PM which is in the list, and the top bar changed to 9:48 PM at once. No Admin was needed.)
 - [x] As an Admin, I could not collect, cancel or approve any money. (31 Dec, Practice mode: the Admin's menu has no Fees page, the student side panel shows no fee amounts or buttons, and the full profile has no fee button. Approval of money was not tried by the Admin, because the screens that need it are not shown to an Admin.)
 - [x] I installed a newer version, and all my data was still there. (30 Dec, Product Owner's word.)
 - [x] A clerk who had never seen the app collected a fee within 15 minutes of starting. (TEST-134 passed on 29 Dec: a person who had never used the app collected a fee in 4 minutes 4 seconds, with no help.)

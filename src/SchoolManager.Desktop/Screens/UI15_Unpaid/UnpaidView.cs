@@ -120,6 +120,9 @@ public sealed class UnpaidView : UserControl, IPageFooter
 
         var page = new Grid();
         _side.Beside = _table;
+
+        // The boxes above the list stay clear of the open panel, as the list does (Issue 253).
+        _side.KeepClear((FrameworkElement)_list.Filters!);
         page.Children.Add(_list);
         page.Children.Add(_side);
         Content = page;
@@ -273,8 +276,10 @@ public sealed class UnpaidView : UserControl, IPageFooter
     // The filters in one row, and under it what the two buttons will use.
     private StackPanel Top()
     {
-        var filters = FormParts.Row(
-            Field("Class", _class, 200), Field("Days late", _late, 170), Field("Smallest amount", _smallest, 170));
+        var filters = new FilterRow();
+        filters.Children.Add(Field("Class", _class, 200));
+        filters.Children.Add(Field("Days late", _late, 170));
+        filters.Children.Add(Field("Smallest amount", _smallest, 170));
         var line = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         _all.Margin = new Thickness(0, 0, 16, 0);
         _all.VerticalAlignment = VerticalAlignment.Center;

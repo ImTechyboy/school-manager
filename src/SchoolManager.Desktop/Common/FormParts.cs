@@ -84,13 +84,14 @@ internal static class FormParts
 
     /// <param name="width">In pixels, or a share of the room if <paramref name="isShare"/>.</param>
     public static DataGridTextColumn Column(
-        string heading, string property, double width, bool isShare = true, bool isNumber = false, bool canSort = true) => new()
+        string heading, string property, double width, bool isShare = true, bool isNumber = false, bool canSort = true,
+        bool wraps = false) => new()
     {
         Header = heading,
         Binding = new Binding(property) { Mode = BindingMode.OneWay },
         SortMemberPath = property,
         CanUserSort = canSort,
-        ElementStyle = Look(isNumber ? "CellNumber" : "CellText"),
+        ElementStyle = Look(wraps ? "CellWrap" : isNumber ? "CellNumber" : "CellText"),
         HeaderStyle = Look(isNumber ? "NumberHeading" : "ColumnHeading"),
         Width = new DataGridLength(width, isShare ? DataGridLengthUnitType.Star : DataGridLengthUnitType.Pixel),
 
