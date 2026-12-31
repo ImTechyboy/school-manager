@@ -21,6 +21,7 @@ internal static class GalleryCheck
     private static string? _progress;
 
     // What was pictured, by file name: the pictures that cannot be whole, and a fingerprint of each, to find two that are the same (BUG-733).
+    private const double Around = 40;
     private static readonly List<string> PictureProblems = [];
     private static readonly Dictionary<string, string> Pictured = [];
 
@@ -134,12 +135,27 @@ internal static class GalleryCheck
         // so the picture holds that margin too (BUG-764).
         var start = Window.GetWindow(view) is { } window && ReferenceEquals(window.Content, view) ? VisualTreeHelper.GetOffset(view) : default;
         var name = Path.GetFileName(file);
+        var behind = Window.GetWindow(view) is { } owner && ReferenceEquals(owner.Content, view) ? owner.Background : null;
 
         RenderTargetBitmap Picture(Visual drawing)
         {
             var one = new RenderTargetBitmap(
                 (int)Math.Round((view.ActualWidth + start.X) * scale), (int)Math.Round((view.ActualHeight + start.Y) * scale),
                 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+
+            // What the window shows behind its content (the content of a window is drawn on the background of the window).
+            if (behind is not null)
+            {
+                var floor = new DrawingVisual();
+
+                using (var context = floor.RenderOpen())
+                {
+                    context.DrawRectangle(behind, null, new Rect(0, 0, view.ActualWidth + start.X, view.ActualHeight + start.Y));
+                }
+
+                one.Render(floor);
+            }
+
             one.Render(drawing);
             return one;
         }
@@ -276,7 +292,8 @@ internal static class GalleryCheck
 
                 // A brush with an absolute view box holds the part at its place in the view already (BUG-762), so the view box starts at
                 // the offset of the part, and the picture of it is put at 0 by the push above.
-                var room = new Rect(part.RenderSize);
+                // A part has room around it for its shadow and glow (an effect is drawn outside the size of its part, up to 40).
+                var room = new Rect(-Around, -Around, part.RenderSize.Width + 2 * Around, part.RenderSize.Height + 2 * Around);
                 context.DrawRectangle(
                     new VisualBrush(part)
                     {
@@ -284,7 +301,7 @@ internal static class GalleryCheck
                         AlignmentX = AlignmentX.Left,
                         AlignmentY = AlignmentY.Top,
                         ViewboxUnits = BrushMappingMode.Absolute,
-                        Viewbox = new Rect(new Point(offset.X, offset.Y), part.RenderSize),
+                        Viewbox = new Rect(offset.X - Around, offset.Y - Around, room.Width, room.Height),
                         ViewportUnits = BrushMappingMode.Absolute,
                         Viewport = room,
                     },
