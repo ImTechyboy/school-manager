@@ -22,6 +22,7 @@ internal static class GalleryCheck
 
     // What was pictured, by file name: the pictures that cannot be whole, and a fingerprint of each, to find two that are the same (BUG-733).
     private const double Around = 40;
+    private const double Band = 800;
     private static readonly List<string> PictureProblems = [];
     private static readonly Dictionary<string, string> Pictured = [];
 
@@ -333,20 +334,30 @@ internal static class GalleryCheck
                 // A brush with an absolute view box holds the part at its place in the view already (BUG-762), so the view box starts at
                 // the offset of the part, and the picture of it is put at 0 by the push above.
                 // A part has room around it for its shadow and glow (an effect is drawn outside the size of its part, up to 40).
+                // A brush makes a picture of its part first, and a tall part (the page of controls is 2292 high) is made smaller and
+                // blurred by the limit of that picture, so the room is drawn in bands of not more than 800.
                 var room = new Rect(-Around, -Around, part.RenderSize.Width + 2 * Around, part.RenderSize.Height + 2 * Around);
-                context.DrawRectangle(
-                    new VisualBrush(part)
+
+                for (var top = room.Top; top < room.Bottom; top += Band)
+                {
+                    for (var left = room.Left; left < room.Right; left += Band)
                     {
-                        Stretch = Stretch.None,
-                        AlignmentX = AlignmentX.Left,
-                        AlignmentY = AlignmentY.Top,
-                        ViewboxUnits = BrushMappingMode.Absolute,
-                        Viewbox = new Rect(offset.X - Around, offset.Y - Around, room.Width, room.Height),
-                        ViewportUnits = BrushMappingMode.Absolute,
-                        Viewport = room,
-                    },
-                    null,
-                    room);
+                        var piece = new Rect(left, top, Math.Min(Band, room.Right - left), Math.Min(Band, room.Bottom - top));
+                        context.DrawRectangle(
+                            new VisualBrush(part)
+                            {
+                                Stretch = Stretch.None,
+                                AlignmentX = AlignmentX.Left,
+                                AlignmentY = AlignmentY.Top,
+                                ViewboxUnits = BrushMappingMode.Absolute,
+                                Viewbox = new Rect(offset.X + piece.X, offset.Y + piece.Y, piece.Width, piece.Height),
+                                ViewportUnits = BrushMappingMode.Absolute,
+                                Viewport = piece,
+                            },
+                            null,
+                            piece);
+                    }
+                }
 
                 if (VisualTreeHelper.GetTransform(part) is not null)
                 {
