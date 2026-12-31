@@ -383,6 +383,37 @@ internal static class GalleryCheck
         }
     }
 
+    // Issue 258 (BUG-749, BUG-751): the tabs of a real page do not touch. On one row there are 8 between two tabs, between rows 6. Every
+    // tab strip in the view is measured, and "rows" is told on how many rows the tabs of each are.
+    internal static IEnumerable<string> TabsApart(FrameworkElement view, string name, Action<int>? rows = null)
+    {
+        foreach (var strip in Elements(view).OfType<SegmentedChoice>().Where(one => one.IsTabStrip && one.IsVisible))
+        {
+            var tabs = strip.Items.Cast<object>()
+                .Select(item => strip.ItemContainerGenerator.ContainerFromItem(item) as ListBoxItem)
+                .Where(tab => tab is { IsVisible: true })
+                .Select(tab => new Rect(tab!.TranslatePoint(default, view), tab.RenderSize))
+                .ToList();
+            rows?.Invoke(tabs.Select(one => Math.Round(one.Top)).Distinct().Count());
+
+            for (var i = 0; i < tabs.Count; i++)
+            {
+                for (var j = i + 1; j < tabs.Count; j++)
+                {
+                    var (a, b) = (tabs[i], tabs[j]);
+                    var across = Math.Max(b.Left - a.Right, a.Left - b.Right);
+                    var down = Math.Max(b.Top - a.Bottom, a.Top - b.Bottom);
+
+                    // Tabs on one row overlap in height: then 8 between them. Otherwise they are on rows, and 6 between those.
+                    if (down < 0 ? across < 7.5 : down < 5.5)
+                    {
+                        yield return $"{name}: tab {i + 1} and tab {j + 1} of {strip.Name} touch ({across:0} across, {down:0} down)";
+                    }
+                }
+            }
+        }
+    }
+
     // WPF gives an element a layout clip when it did not get the room it asked for.
     internal static IEnumerable<string> Cut(FrameworkElement view)
     {

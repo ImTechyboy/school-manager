@@ -17,7 +17,7 @@ namespace SchoolManager.Desktop.Screens.UI31_Marks;
 /// </summary>
 public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
 {
-    private readonly SegmentedChoice _choice = new() { Name = "ExamTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
+    private readonly SegmentedChoice _choice = new() { Name = "ExamTabs", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
     private readonly ContentControl _body = new() { Focusable = false };
     private readonly List<UserControl> _tabs = [];
     private int _shown = -1;
