@@ -627,6 +627,16 @@ internal static class SetupCheck
 
     private static void Rest(SetupWindow setup)
     {
+        // A step that makes the school's data (the key, the file) can take more than the 10 seconds of Until on a busy runner (as in Issue 251):
+        // wait for it up to 60 seconds. A step that never ends is still stopped, by this wait and then by Until.
+        var until = DateTime.UtcNow.AddSeconds(60);
+
+        while (setup.IsBusy && DateTime.UtcNow < until)
+        {
+            ShellCheck.Pump();
+            Thread.Sleep(10);
+        }
+
         SettingsCheck.Until(() => !setup.IsBusy);
         setup.UpdateLayout();
     }

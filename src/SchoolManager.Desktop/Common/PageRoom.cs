@@ -10,8 +10,20 @@ namespace SchoolManager.Desktop.Common;
 /// </summary>
 public static class PageRoom
 {
-    private const double SmallestHeight = 280;
+    /// <summary>The least height of a part that fills the page.</summary>
+    public const double SmallestHeight = 280;
     private const double RoomBelow = 16;
+
+    /// <summary>
+    /// Set on the scroll viewer of the page: the least height of a part that fills it. A window of half a screen asks for more (Issue 253, BUG-758),
+    /// so the list is never one row high: the page then scrolls down, never sideways.
+    /// </summary>
+    public static readonly DependencyProperty LeastProperty = DependencyProperty.RegisterAttached(
+        "Least", typeof(double), typeof(PageRoom), new PropertyMetadata(SmallestHeight));
+
+    public static double GetLeast(DependencyObject element) => (double)element.GetValue(LeastProperty);
+
+    public static void SetLeast(DependencyObject element, double value) => element.SetValue(LeastProperty, value);
 
     public static void Fill(FrameworkElement part)
     {
@@ -26,7 +38,7 @@ public static class PageRoom
             }
 
             var height = Math.Max(
-                SmallestHeight, scroll.ViewportHeight - part.TranslatePoint(default, content).Y - RoomBelow);
+                GetLeast(scroll), scroll.ViewportHeight - part.TranslatePoint(default, content).Y - RoomBelow);
 
             if (double.IsNaN(part.Height) || Math.Abs(part.Height - height) > 1)
             {
