@@ -329,6 +329,37 @@ internal static class AttendanceCheck
             GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"attendance-class-of-42-{width}.png"));
         }
 
+        // BUG-731: with the keyboard up the class, the roll number, the name and all five buttons of the chosen student are in view.
+        if (width < 1080)
+        {
+            var inner = GalleryCheck.Elements(page).OfType<ScrollViewer>().First(one => one.Content == Named<StackPanel>(page, "AttendanceRows"));
+            ShellCheck.Press(Named<ListBox>(page, "Mark21"), Key.Up);
+            window.UpdateLayout();
+
+            for (var at = 20; at > 5; at--)
+            {
+                var parts = new FrameworkElement[] { Named<TextBlock>(page, $"Roll{at}"), Named<TextBlock>(page, $"Name{at}"), Named<ListBox>(page, $"Mark{at}") };
+
+                if (!IsFocusIn(window, Named<ListBox>(page, $"Mark{at}")))
+                {
+                    yield return $"LongClass {width}: the keyboard is not on student {at} after moving up";
+                    break;
+                }
+
+                if (parts.Any(part => part.TranslatePoint(default, inner).Y < -0.5
+                    || part.TranslatePoint(new Point(0, part.ActualHeight), inner).Y > inner.ViewportHeight + 0.5
+                    || part.TranslatePoint(default, scroll).X < -0.5
+                    || part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X > scroll.ViewportWidth + 0.5))
+                {
+                    yield return $"LongClass {width}: with the keyboard on student {at} the roll number, the name and the buttons are not all in view";
+                    break;
+                }
+
+                ShellCheck.Press(Named<ListBox>(page, $"Mark{at}"), Key.Up);
+                window.UpdateLayout();
+            }
+        }
+
         window.Close();
         var conflict = new Store { Count = 42, Conflict = true };
         (window, page, _) = Open(themes, conflict, Role.Principal, false, height: 560, width: width);

@@ -392,6 +392,17 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
                 line.Margin = room;
             }
         };
+
+        // The keyboard (or a click) on a button brings the whole student into view, the roll number and the name too, also on the way
+        // up the class, where the name is above its buttons (BUG-731).
+        line.RequestBringIntoView += (_, e) =>
+        {
+            if (!ReferenceEquals(e.TargetObject, line))
+            {
+                e.Handled = true;
+                line.BringIntoView(new Rect(line.RenderSize));
+            }
+        };
         _rows.Children.Add(line);
         _lines.Add((student, choice));
     }
