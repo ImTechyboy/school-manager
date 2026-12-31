@@ -93,6 +93,7 @@ The **Daily book** shows each day's money: cash in and out, the expenses, and wh
 Open the **Backup** page. The program makes a daily backup by itself. When you close the program and a backup is due, it says "Making today's backup. Please wait."
 
 - **Back up now** makes one at once.
+- When you start a new school year, the program first makes a backup by itself. It is listed in the Backup page as "Back up now".
 - **Copy to USB** puts a copy on a USB stick. Keep one in a different place from the PC.
 - **Restore** is for the principal. Choose the file, type the backup password or the Recovery Key, check the school name and date, then type RESTORE. The current data is saved first.
 - **Check history** checks that nothing was changed behind the program's back.

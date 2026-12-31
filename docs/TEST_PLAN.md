@@ -450,11 +450,11 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] A missing OUT punch was shown for review. (30 Dec, Practice mode: the staff member with one punch was listed under Needs review with "Missing OUT".)
 - [x] I entered marks, finalised results, and printed a report card. (30 Dec, Practice mode, Nursery A, 13 students: marks, grades and results right; one-page report card saved as a PDF marked PRACTICE. Printing on real paper stays in TASK-079.)
 - [x] A Transfer Certificate with unpaid fees needed the principal. (30 Dec, Practice mode: the clerk was blocked, the principal gave a reason and TC/0001 was issued; the PDF had DUPLICATE and PRACTICE.)
-- [ ] I started a new school year, and old unpaid fees were still there.
+- [x] I started a new school year, and old unpaid fees were still there. (31 Dec, made-up Stage 2 school: 16 moved up, 2 stay, 0 passed out, 216 fees made, Class 5 A has 3 students, the two students who owed 9,000 each still owed 18,000 together, a backup was made first.)
 
 ### Stage 3 (TASK-079)
 - [x] I gave a student a bus stop, and next month's fee was right. (30 Dec, Practice mode: the total went from 5,250 to 6,150 with the 10% sibling discount on Transport and to 6,250 after the tick was removed. The separate January line was not seen, because Collect Fee does not list it before it is due.)
-- [ ] I ran a month's salaries, and checked two payslips by hand.
+- [x] I ran a month's salaries, and checked two payslips by hand. (31 Dec, made-up Stage 2 school: Staff A 22,000; Staff B 20,166 = Basic 18,333 + Allowance 1,833, each rounded to a rupee by RULE-13; the calculator showed 20,166.66, the same sum before rounding.)
 - [ ] I read punches from the real T-52, or agreed in writing to release without it.
 - [ ] I printed a receipt on a real 80mm printer, or agreed that it is marked "not yet tested".
 - [ ] I used the app for a full day with the internet switched off.
