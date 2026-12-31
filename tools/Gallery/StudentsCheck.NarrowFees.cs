@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
@@ -114,6 +115,29 @@ internal static partial class StudentsCheck
         Until(() => view.IsReady);
         Settle(window);
         problems.AddRange(NarrowPanel(window, view, size, boxes, folder, $"cheques-half-{width}"));
+
+        // BUG-780: the question before a cheque is marked shows its number in the visible part of the page, without scrolling.
+        // Two cheques of one student can be of the same amount, and the bank's paper shows the number.
+        _ = view.Side.OpenAsync(first.Row, ChequeStatus.Cleared);
+        Until(() => view.IsReady);
+        Settle(window);
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+        var named = GalleryCheck.Elements(view).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && text.Text.StartsWith(ChequeWords.NameOf(first.Row), StringComparison.Ordinal));
+
+        if (named is null)
+        {
+            problems.Add($"{size}: the question before marking a cheque does not name the cheque");
+        }
+        else
+        {
+            var bottom = named.TranslatePoint(new Point(0, named.ActualHeight), scroll).Y;
+
+            if (bottom > scroll.ViewportHeight + 0.5)
+            {
+                problems.Add($"{size}: the number of the cheque is not in view when the question is asked ({bottom:0} of {scroll.ViewportHeight:0})");
+            }
+        }
+
         window.Close();
         return problems;
     }
