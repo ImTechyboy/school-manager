@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -18,6 +19,12 @@ namespace SchoolManager.Gallery;
 internal static class GalleryCheck
 {
     private static string? _progress;
+
+    // What was pictured, by file name: the pictures that cannot be whole, and a fingerprint of each, to find two that are the same (BUG-733).
+    private const double Around = 40;
+    private const double Band = 800;
+    private static readonly List<string> PictureProblems = [];
+    private static readonly Dictionary<string, string> Pictured = [];
 
     /// <summary>
     /// Writes the name of the check that starts to progress.txt in the folder. If the Gallery gets stuck, the test shows the
@@ -112,20 +119,278 @@ internal static class GalleryCheck
 
         Watchdog.Stop();
         problems.AddRange(Watchdog.Problems);
+        problems.AddRange(PictureProblems);
+        problems.AddRange(SamePictures());
         File.WriteAllLines(Path.Combine(folder, "report.txt"), problems.Distinct());
         return problems.Count == 0 ? 0 : 1;
     }
 
     internal static void Save(FrameworkElement view, double scale, string file)
     {
-        var picture = new RenderTargetBitmap(
-            (int)Math.Round(view.ActualWidth * scale), (int)Math.Round(view.ActualHeight * scale),
-            96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        picture.Render(view);
+        // The window of the test PC may be smaller than the content, and the part outside is then clipped by the layout (BUG-733): the
+        // picture is drawn from the parts of the content instead, which are not clipped.
+        var clipped = LayoutInformation.GetLayoutClip(view) is { } clip
+            && (clip.Bounds.Width + 0.5 < view.RenderSize.Width || clip.Bounds.Height + 0.5 < view.RenderSize.Height);
+
+        // The content of a window that does not start at 0 (a dialog has a margin of 16) is drawn by Render at its place in the window,
+        // so the picture holds that margin too (BUG-764).
+        var start = Window.GetWindow(view) is { } window && ReferenceEquals(window.Content, view) ? VisualTreeHelper.GetOffset(view) : default;
+        var name = Path.GetFileName(file);
+        var behind = Window.GetWindow(view) is { } owner && ReferenceEquals(owner.Content, view) ? owner.Background : null;
+
+        RenderTargetBitmap Picture(Visual drawing)
+        {
+            var one = new RenderTargetBitmap(
+                (int)Math.Round((view.ActualWidth + start.X) * scale), (int)Math.Round((view.ActualHeight + start.Y) * scale),
+                96 * scale, 96 * scale, PixelFormats.Pbgra32);
+
+            // What the window shows behind its content (the content of a window is drawn on the background of the window).
+            if (behind is not null)
+            {
+                var floor = new DrawingVisual();
+
+                using (var context = floor.RenderOpen())
+                {
+                    context.DrawRectangle(behind, null, new Rect(0, 0, view.ActualWidth + start.X, view.ActualHeight + start.Y));
+                }
+
+                one.Render(floor);
+            }
+
+            one.Render(drawing);
+            return one;
+        }
+
+        RenderTargetBitmap picture;
+
+        if (clipped)
+        {
+            picture = Picture(Unclipped(view, start));
+            EmptySide(name, picture);
+        }
+        else
+        {
+            picture = Picture(view);
+
+            // BUG-766: a window that fits the screen is drawn both ways, as it is and from its parts. Where the two are not the same, the
+            // way that the pictures of a small screen are drawn is wrong, and so are all of them.
+            var parts = Picture(Unclipped(view, start));
+
+            if (Differ(picture, parts) is { } where)
+            {
+                PictureProblems.Add(
+                    $"{name}: drawn from its parts, the picture differs from the picture of the window ({where}; the view is a {view.GetType().Name}, "
+                    + $"its offset {start.X:0.#},{start.Y:0.#}, its effect {view.Effect?.GetType().Name ?? "none"}, its opacity {view.Opacity:0.##})");
+            }
+        }
+
+        Remember(file, picture);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
         using var stream = File.Create(file);
         png.Save(stream);
+    }
+
+    // Where the pixels are not alike (a colour more than 8 away): their share and the box around them, or null where they are not more than a thousandth.
+    private static string? Differ(RenderTargetBitmap one, RenderTargetBitmap other)
+    {
+        if (one.PixelWidth != other.PixelWidth || one.PixelHeight != other.PixelHeight)
+        {
+            return $"the sizes differ, {one.PixelWidth}x{one.PixelHeight} and {other.PixelWidth}x{other.PixelHeight}";
+        }
+
+        var first = new byte[one.PixelWidth * one.PixelHeight * 4];
+        var second = new byte[first.Length];
+        one.CopyPixels(first, one.PixelWidth * 4, 0);
+        other.CopyPixels(second, other.PixelWidth * 4, 0);
+        int different = 0, left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+
+        for (var at = 0; at < first.Length; at += 4)
+        {
+            if (Math.Abs(first[at] - second[at]) > 8 || Math.Abs(first[at + 1] - second[at + 1]) > 8
+                || Math.Abs(first[at + 2] - second[at + 2]) > 8 || Math.Abs(first[at + 3] - second[at + 3]) > 8)
+            {
+                different++;
+                var x = at / 4 % one.PixelWidth;
+                var y = at / 4 / one.PixelWidth;
+                left = Math.Min(left, x);
+                right = Math.Max(right, x);
+                top = Math.Min(top, y);
+                bottom = Math.Max(bottom, y);
+            }
+        }
+
+        var share = different / (double)(first.Length / 4);
+        return share > 0.001 ? $"{share:P1} of it, in x {left} to {right} and y {top} to {bottom} of {one.PixelWidth}x{one.PixelHeight}" : null;
+    }
+
+    // A picture drawn from the parts of a window that the screen holds smaller: its right and bottom side is not empty (DEC-158).
+    private static void EmptySide(string name, RenderTargetBitmap picture)
+    {
+        if (picture.PixelWidth <= 8 || picture.PixelHeight <= 8)
+        {
+            return;
+        }
+
+        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
+        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+
+        bool Empty(int x, int y, int width, int height)
+        {
+            for (var row = y; row < y + height; row++)
+            {
+                for (var column = x; column < x + width; column++)
+                {
+                    if (pixels[(row * picture.PixelWidth + column) * 4 + 3] != 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        if (Empty(picture.PixelWidth - 4, 0, 4, picture.PixelHeight))
+        {
+            PictureProblems.Add($"{name}: the picture is not whole, its right side is empty");
+        }
+
+        if (Empty(0, picture.PixelHeight - 4, picture.PixelWidth, 4))
+        {
+            PictureProblems.Add($"{name}: the picture is not whole, its bottom side is empty");
+        }
+    }
+
+    // A drawing that has the effect and the opacity of the view that it stands for.
+    private sealed class Drawn : DrawingVisual
+    {
+        public Drawn(System.Windows.Media.Effects.Effect? effect, double opacity)
+        {
+            VisualEffect = effect;
+            VisualOpacity = opacity;
+        }
+    }
+
+    // The content as it is laid out: the own background of the view, and each of its parts at its place. The clip is on the view only.
+    private static DrawingVisual Unclipped(FrameworkElement view, Vector start)
+    {
+        var drawing = new Drawn(view.Effect, view.Opacity);
+
+        using (var context = drawing.RenderOpen())
+        {
+            context.PushTransform(new TranslateTransform(start.X, start.Y));
+
+            if (view is Border frame)
+            {
+                // The own look of a border: its line, then its background inside the line.
+                var outer = new Rect(view.RenderSize);
+                var line = frame.BorderThickness;
+                var inner = new Rect(outer.X + line.Left, outer.Y + line.Top, Math.Max(0, outer.Width - line.Left - line.Right), Math.Max(0, outer.Height - line.Top - line.Bottom));
+                var radius = frame.CornerRadius;
+                var around = new RectangleGeometry(outer, radius.TopLeft, radius.TopLeft);
+                var inside = new RectangleGeometry(inner, Math.Max(0, radius.TopLeft - line.Left), Math.Max(0, radius.TopLeft - line.Left));
+
+                if (frame.BorderBrush is not null && (line.Left > 0 || line.Top > 0 || line.Right > 0 || line.Bottom > 0))
+                {
+                    context.DrawGeometry(frame.BorderBrush, null, new CombinedGeometry(GeometryCombineMode.Exclude, around, inside));
+                }
+
+                if (frame.Background is not null)
+                {
+                    context.DrawGeometry(frame.Background, null, inside);
+                }
+            }
+            else
+            {
+                var back = view switch
+                {
+                    Panel panel => panel.Background,
+                    Control control => control.Background,
+                    _ => null,
+                };
+
+                if (back is not null)
+                {
+                    context.DrawRectangle(back, null, new Rect(view.RenderSize));
+                }
+            }
+
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(view); i++)
+            {
+                if (VisualTreeHelper.GetChild(view, i) is not UIElement { Visibility: Visibility.Visible } part)
+                {
+                    continue;
+                }
+
+                var offset = VisualTreeHelper.GetOffset(part);
+                context.PushTransform(new TranslateTransform(offset.X, offset.Y));
+
+                if (VisualTreeHelper.GetTransform(part) is { } transform)
+                {
+                    context.PushTransform(transform);
+                }
+
+                // A brush with an absolute view box holds the part at its place in the view already (BUG-762), so the view box starts at
+                // the offset of the part, and the picture of it is put at 0 by the push above.
+                // A part has room around it for its shadow and glow (an effect is drawn outside the size of its part, up to 40).
+                // A brush makes a picture of its part first, and a tall part (the page of controls is 2292 high) is made smaller and
+                // blurred by the limit of that picture, so the room is drawn in bands of not more than 800.
+                var room = new Rect(-Around, -Around, part.RenderSize.Width + 2 * Around, part.RenderSize.Height + 2 * Around);
+
+                for (var top = room.Top; top < room.Bottom; top += Band)
+                {
+                    for (var left = room.Left; left < room.Right; left += Band)
+                    {
+                        var piece = new Rect(left, top, Math.Min(Band, room.Right - left), Math.Min(Band, room.Bottom - top));
+                        context.DrawRectangle(
+                            new VisualBrush(part)
+                            {
+                                Stretch = Stretch.None,
+                                AlignmentX = AlignmentX.Left,
+                                AlignmentY = AlignmentY.Top,
+                                ViewboxUnits = BrushMappingMode.Absolute,
+                                Viewbox = new Rect(offset.X + piece.X, offset.Y + piece.Y, piece.Width, piece.Height),
+                                ViewportUnits = BrushMappingMode.Absolute,
+                                Viewport = piece,
+                            },
+                            null,
+                            piece);
+                    }
+                }
+
+                if (VisualTreeHelper.GetTransform(part) is not null)
+                {
+                    context.Pop();
+                }
+
+                context.Pop();
+            }
+
+            context.Pop();
+        }
+
+        return drawing;
+    }
+
+    // BUG-733: two pictures with different names that are the same show that a look or a scroll place did not take, and fail the run, so that
+    // no picture is left to be found by eye. (A picture of a window that the screen holds smaller than its content is drawn from the parts of
+    // the content, so it is whole by its making; its transparent sides are the window's own, as in a picture of a window that fits.)
+    private static void Remember(string file, RenderTargetBitmap picture)
+    {
+        var name = Path.GetFileName(file);
+        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
+        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+
+        Pictured[name] = $"{picture.PixelWidth}x{picture.PixelHeight} {Convert.ToHexString(SHA256.HashData(pixels))}";
+    }
+
+    private static IEnumerable<string> SamePictures()
+    {
+        foreach (var same in Pictured.GroupBy(one => one.Value, one => one.Key).Where(group => group.Count() > 1))
+        {
+            yield return $"These pictures are the same, so one of them does not show what its name says: {string.Join(", ", same.Order())}";
+        }
     }
 
     // The open list and the open calendar sit in pop-ups, so they get pictures of their own.
@@ -415,7 +680,48 @@ internal static class GalleryCheck
     }
 
     // WPF gives an element a layout clip when it did not get the room it asked for.
+    // BUG-737: a month in a list ("September 2026") is a name, and is never shortened with dots.
+    internal static IEnumerable<string> MonthsCut(FrameworkElement view)
+    {
+        foreach (var cell in Elements(view).OfType<TextBlock>().Where(one => one.IsVisible && System.Text.RegularExpressions.Regex.IsMatch(one.Text, @"^[A-Z][a-z]+ \d{4}$")))
+        {
+            var shown = cell.ActualWidth;
+            cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var wanted = cell.DesiredSize.Width;
+            cell.InvalidateMeasure();
+
+            if (wanted > shown + 0.5)
+            {
+                yield return $"\"{cell.Text}\" is shortened ({shown:0} of {wanted:0} wide)";
+            }
+        }
+    }
+
+    // The wheel test scrolls pages to the top. The places are put back, so that a picture taken after it shows what it was meant to (BUG-733).
     internal static IEnumerable<string> Cut(FrameworkElement view)
+    {
+        var places = Elements(view).Concat(Ancestors(view).OfType<FrameworkElement>()).OfType<ScrollViewer>().Distinct()
+            .Select(scroll => (scroll, scroll.HorizontalOffset, scroll.VerticalOffset)).ToList();
+
+        try
+        {
+            foreach (var problem in CutWhole(view))
+            {
+                yield return problem;
+            }
+        }
+        finally
+        {
+            foreach (var (scroll, across, down) in places)
+            {
+                scroll.ScrollToHorizontalOffset(across);
+                scroll.ScrollToVerticalOffset(down);
+                scroll.UpdateLayout();
+            }
+        }
+    }
+
+    private static IEnumerable<string> CutWhole(FrameworkElement view)
     {
         foreach (var problem in Unreadable(view))
         {
