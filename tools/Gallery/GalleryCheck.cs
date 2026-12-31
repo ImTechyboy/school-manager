@@ -21,6 +21,7 @@ internal static class GalleryCheck
     private static string? _progress;
 
     // What was pictured, by file name: the pictures that cannot be whole, and a fingerprint of each, to find two that are the same (BUG-733).
+    private static readonly List<string> PictureProblems = [];
     private static readonly Dictionary<string, string> Pictured = [];
 
     /// <summary>
@@ -116,6 +117,7 @@ internal static class GalleryCheck
 
         Watchdog.Stop();
         problems.AddRange(Watchdog.Problems);
+        problems.AddRange(PictureProblems);
         problems.AddRange(SamePictures());
         File.WriteAllLines(Path.Combine(folder, "report.txt"), problems.Distinct());
         return problems.Count == 0 ? 0 : 1;
@@ -127,17 +129,40 @@ internal static class GalleryCheck
         // picture is drawn from the parts of the content instead, which are not clipped.
         var clipped = LayoutInformation.GetLayoutClip(view) is { } clip
             && (clip.Bounds.Width + 0.5 < view.RenderSize.Width || clip.Bounds.Height + 0.5 < view.RenderSize.Height);
-        var picture = new RenderTargetBitmap(
-            (int)Math.Round(view.ActualWidth * scale), (int)Math.Round(view.ActualHeight * scale),
-            96 * scale, 96 * scale, PixelFormats.Pbgra32);
+
+        // The content of a window that does not start at 0 (a dialog has a margin of 16) is drawn by Render at its place in the window,
+        // so the picture holds that margin too (BUG-764).
+        var start = Window.GetWindow(view) is { } window && ReferenceEquals(window.Content, view) ? VisualTreeHelper.GetOffset(view) : default;
+        var name = Path.GetFileName(file);
+
+        RenderTargetBitmap Picture(Visual drawing)
+        {
+            var one = new RenderTargetBitmap(
+                (int)Math.Round((view.ActualWidth + start.X) * scale), (int)Math.Round((view.ActualHeight + start.Y) * scale),
+                96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            one.Render(drawing);
+            return one;
+        }
+
+        RenderTargetBitmap picture;
 
         if (clipped)
         {
-            picture.Render(Unclipped(view));
+            picture = Picture(Unclipped(view, start));
+            EmptySide(name, picture);
         }
         else
         {
-            picture.Render(view);
+            picture = Picture(view);
+
+            // BUG-766: a window that fits the screen is drawn both ways, as it is and from its parts. Where the two are not the same, the
+            // way that the pictures of a small screen are drawn is wrong, and so are all of them.
+            var parts = Picture(Unclipped(view, start));
+
+            if (Differ(picture, parts) is { } share)
+            {
+                PictureProblems.Add($"{name}: drawn from its parts, the picture differs from the picture of the window ({share:P1} of it)");
+            }
         }
 
         Remember(file, picture);
@@ -147,13 +172,80 @@ internal static class GalleryCheck
         png.Save(stream);
     }
 
+    // The share of the pixels that are not alike (a colour that is more than 8 away), or null where it is not more than a thousandth.
+    private static double? Differ(RenderTargetBitmap one, RenderTargetBitmap other)
+    {
+        if (one.PixelWidth != other.PixelWidth || one.PixelHeight != other.PixelHeight)
+        {
+            return 1;
+        }
+
+        var first = new byte[one.PixelWidth * one.PixelHeight * 4];
+        var second = new byte[first.Length];
+        one.CopyPixels(first, one.PixelWidth * 4, 0);
+        other.CopyPixels(second, other.PixelWidth * 4, 0);
+        var different = 0;
+
+        for (var at = 0; at < first.Length; at += 4)
+        {
+            if (Math.Abs(first[at] - second[at]) > 8 || Math.Abs(first[at + 1] - second[at + 1]) > 8
+                || Math.Abs(first[at + 2] - second[at + 2]) > 8 || Math.Abs(first[at + 3] - second[at + 3]) > 8)
+            {
+                different++;
+            }
+        }
+
+        var share = different / (double)(first.Length / 4);
+        return share > 0.001 ? share : null;
+    }
+
+    // A picture drawn from the parts of a window that the screen holds smaller: its right and bottom side is not empty (DEC-158).
+    private static void EmptySide(string name, RenderTargetBitmap picture)
+    {
+        if (picture.PixelWidth <= 8 || picture.PixelHeight <= 8)
+        {
+            return;
+        }
+
+        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
+        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+
+        bool Empty(int x, int y, int width, int height)
+        {
+            for (var row = y; row < y + height; row++)
+            {
+                for (var column = x; column < x + width; column++)
+                {
+                    if (pixels[(row * picture.PixelWidth + column) * 4 + 3] != 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        if (Empty(picture.PixelWidth - 4, 0, 4, picture.PixelHeight))
+        {
+            PictureProblems.Add($"{name}: the picture is not whole, its right side is empty");
+        }
+
+        if (Empty(0, picture.PixelHeight - 4, picture.PixelWidth, 4))
+        {
+            PictureProblems.Add($"{name}: the picture is not whole, its bottom side is empty");
+        }
+    }
+
     // The content as it is laid out: the own background of the view, and each of its parts at its place. The clip is on the view only.
-    private static DrawingVisual Unclipped(FrameworkElement view)
+    private static DrawingVisual Unclipped(FrameworkElement view, Vector start)
     {
         var drawing = new DrawingVisual();
 
         using (var context = drawing.RenderOpen())
         {
+            context.PushTransform(new TranslateTransform(start.X, start.Y));
+
             var back = view switch
             {
                 Panel panel => panel.Background,
@@ -182,6 +274,8 @@ internal static class GalleryCheck
                     context.PushTransform(transform);
                 }
 
+                // A brush with an absolute view box holds the part at its place in the view already (BUG-762), so the view box starts at
+                // the offset of the part, and the picture of it is put at 0 by the push above.
                 var room = new Rect(part.RenderSize);
                 context.DrawRectangle(
                     new VisualBrush(part)
@@ -190,7 +284,7 @@ internal static class GalleryCheck
                         AlignmentX = AlignmentX.Left,
                         AlignmentY = AlignmentY.Top,
                         ViewboxUnits = BrushMappingMode.Absolute,
-                        Viewbox = room,
+                        Viewbox = new Rect(new Point(offset.X, offset.Y), part.RenderSize),
                         ViewportUnits = BrushMappingMode.Absolute,
                         Viewport = room,
                     },
@@ -204,6 +298,8 @@ internal static class GalleryCheck
 
                 context.Pop();
             }
+
+            context.Pop();
         }
 
         return drawing;
