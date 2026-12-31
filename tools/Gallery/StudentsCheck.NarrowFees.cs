@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
+using SchoolManager.Desktop.Screens.UI44_History;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -23,6 +24,7 @@ internal static partial class StudentsCheck
         {
             problems.AddRange(NarrowReceipts(themes, folder, width, height));
             problems.AddRange(NarrowUnpaid(themes, folder, width, height));
+            problems.AddRange(NarrowHistory(themes, folder, width, height));
 
             if (width is 683 or 546)
             {
@@ -76,6 +78,20 @@ internal static partial class StudentsCheck
             }
         }
 
+        window.Close();
+        return problems;
+    }
+
+    private static IEnumerable<string> NarrowHistory(ThemeService themes, string folder, int width, int height)
+    {
+        var size = $"history {width}";
+        var (window, view) = OpenHistory(themes, new Records(), Role.Principal, width, height);
+        string[] boxes = ["From", "To", "UserFilter", "TypeFilter"];
+        var problems = NarrowList(window, view, size, boxes, folder, $"history-half-{width}");
+        OpenRow(view, "Student's details changed");
+        Until(() => view.Side.IsOpen);
+        Settle(window);
+        problems.AddRange(NarrowPanel(window, view, size, boxes, folder, $"history-half-{width}"));
         window.Close();
         return problems;
     }

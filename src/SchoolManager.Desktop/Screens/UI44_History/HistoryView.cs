@@ -74,7 +74,7 @@ internal sealed class HistoryRows : IPagedRows
 }
 
 /// <summary>UI-44: who did what and when. A row opens the old and new values. Nothing here changes anything.</summary>
-public sealed class HistoryView : UserControl
+public sealed class HistoryView : UserControl, IFitsNarrow
 {
     private readonly ReadHistoryAction _read;
     private readonly CurrentUser _user;
@@ -111,13 +111,22 @@ public sealed class HistoryView : UserControl
 
         var table = new ListTable();
         table.Columns.Add(FormParts.Column("When", nameof(HistoryListLine.When), 190, isShare: false));
-        table.Columns.Add(FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false));
-        table.Columns.Add(FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false));
-        table.Columns.Add(FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false));
+        var userColumn = FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false, wraps: true);
+        var what = FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false, wraps: true);
+        var about = FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false, wraps: true);
+        what.MinWidth = 120;
+        table.Columns.Add(userColumn);
+        table.Columns.Add(what);
+        table.Columns.Add(about);
+
+        // In a half-width window or beside the side panel the About and User columns go first (Issue 253, DEC-152). The side panel has them.
+        table.Spare.Add(about);
+        table.Spare.Add(userColumn);
         table.Source = _rows;
         table.RowOpened += (_, row) => Side!.Open(((HistoryListLine)row).Line);
 
-        _list.Filters = Filters();
+        var filters = Filters();
+        _list.Filters = filters;
         _list.Table = table;
         _list.Source = _rows;
         _list.RetryClicked += (_, _) => Start();
@@ -129,6 +138,8 @@ public sealed class HistoryView : UserControl
             Search();
         };
         Side = new HistoryDrawer();
+        Side.Panel.Beside = table;
+        Side.Panel.KeepClear(filters);
 
         var page = new Grid();
         page.Children.Add(_list);
@@ -144,6 +155,9 @@ public sealed class HistoryView : UserControl
     }
 
     public HistoryDrawer Side { get; }
+
+    /// <summary>Issue 253 (DEC-155): the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear.</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>What the filters ask for is on the screen.</summary>
     public bool IsReady => _latest.IsCompleted && _users.IsCompleted;
@@ -281,14 +295,14 @@ public sealed class HistoryView : UserControl
 
     private static DateOnly? Day(DatePicker box) => box.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
 
-    private StackPanel Filters()
+    private FilterRow Filters()
     {
         FieldLabel Field(string label, UIElement box, double width) =>
             new() { Label = label, Content = box, Width = width, Margin = new Thickness(0, 0, 12, 0) };
 
         _toField.Width = 160;
         _toField.Margin = new Thickness(0, 0, 12, 0);
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var row = new FilterRow();
         row.Children.Add(Field("From", _from, 160));
         row.Children.Add(_toField);
         row.Children.Add(Field("User", _who, 220));
