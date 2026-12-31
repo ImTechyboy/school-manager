@@ -698,6 +698,7 @@ internal static class SetupCheck
     private sealed class Pc : IDisposable
     {
         private readonly SystemClock _clock = new();
+        private readonly List<Task> _running = [];
         private SetupParts? _parts;
 
         public Pc()
@@ -767,15 +768,39 @@ internal static class SetupCheck
 
         public void Dispose()
         {
+            // Work that a check gave up waiting for can still be running (step 1 makes the data in the background and
+            // holds school.db.setup open until it is done). Its folder is not removed, nor its key disposed, before that.
+            FinishWork();
             Data.Dispose();
             Signer.Dispose();
             DeleteRoot();
         }
 
-        // A key file written a moment ago can still be open on a busy runner: wait for it, a few tries only.
-        // A folder that stays locked, or any other error, is still raised.
+        // Waits for the work that was started, with the window's messages pumped (the work continues on the window's thread). Before the
+        // result is read, it gives a slow step its time. When the Pc is thrown away after a check gave up, it lets the check's own
+        // error be the one that is reported, not a locked file.
+        private void FinishWork()
+        {
+            var until = DateTime.UtcNow.AddSeconds(60);
+
+            while (_running.Exists(work => !work.IsCompleted) && DateTime.UtcNow < until)
+            {
+                ShellCheck.Pump();
+                Thread.Sleep(10);
+            }
+
+            if (_running.Exists(work => !work.IsCompleted))
+            {
+                GalleryCheck.Note("SetupCheck: background work was still running after 60 seconds");
+            }
+        }
+
+        // A key file or the data written a moment ago can still be open on a busy runner: wait for it, up to 10 seconds.
+        // A folder that stays locked, or any other error, is still raised, and says which files stayed.
         private void DeleteRoot()
         {
+            const int Tries = 50;
+
             for (var attempt = 1; ; attempt++)
             {
                 try
@@ -783,17 +808,52 @@ internal static class SetupCheck
                     Directory.Delete(Root, recursive: true);
                     return;
                 }
-                catch (Exception problem) when (attempt < 10 && problem is IOException or UnauthorizedAccessException)
+                catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
                 {
+                    if (attempt >= Tries)
+                    {
+                        throw new IOException(
+                            $"SetupCheck: the temp folder was still in use after {Tries} tries of 200 ms ({problem.GetType().Name}). Left: {Left()}",
+                            problem);
+                    }
+
                     // Written to progress.txt, so a retry never passes without a trace. Only the kind of error, not its text (it names a key file).
-                    GalleryCheck.Note($"SetupCheck: the temp folder was still in use ({problem.GetType().Name}), try {attempt + 1} of 10");
+                    // The first try and then every tenth, so that a long wait does not fill the file.
+                    if (attempt == 1 || attempt % 10 == 0)
+                    {
+                        GalleryCheck.Note($"SetupCheck: the temp folder was still in use ({problem.GetType().Name}), try {attempt + 1} of {Tries}");
+                    }
+
                     Thread.Sleep(200);
                 }
             }
         }
 
-        private static void Must(Task<Result> work)
+        // The names of what is still there, for the error. Key files are only counted, because their names hold the Windows user.
+        private string Left()
         {
+            try
+            {
+                var files = Directory.Exists(Root) ? Directory.GetFiles(Root, "*", SearchOption.AllDirectories) : [];
+                var keys = files.Count(file => Path.GetFileName(Path.GetDirectoryName(file)) == "keys");
+                var others = files.Where(file => Path.GetFileName(Path.GetDirectoryName(file)) != "keys")
+                    .Select(file => Path.GetRelativePath(Root, file));
+                return $"{string.Join(", ", others)}{(keys > 0 ? $" and {keys} key file(s)" : string.Empty)}";
+            }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException)
+            {
+                return "(could not be listed)";
+            }
+        }
+
+        // What a check waits for here is also waited for when the Pc is thrown away, even if the check gave up on it.
+        private void Must(Task<Result> work)
+        {
+            _running.Add(work);
+
+            // Step 1 and the saves can take more than the 10 seconds of Until on a busy runner: wait for the work first (up to 60 seconds,
+            // the watchdog of the Gallery stops a check that hangs), and then take its result.
+            FinishWork();
             SettingsCheck.Until(() => work.IsCompleted);
 
             if (!work.Result.IsSuccess)
