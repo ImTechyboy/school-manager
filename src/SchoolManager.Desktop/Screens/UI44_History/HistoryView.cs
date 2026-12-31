@@ -111,9 +111,19 @@ public sealed class HistoryView : UserControl
 
         var table = new ListTable();
         table.Columns.Add(FormParts.Column("When", nameof(HistoryListLine.When), 190, isShare: false));
-        table.Columns.Add(FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false));
-        table.Columns.Add(FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false));
-        table.Columns.Add(FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false));
+        var who = FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false);
+        var about = FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false);
+        who.MinWidth = 90;
+        about.MinWidth = 120;
+        var what = FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false);
+        what.MinWidth = 130;
+        table.Columns.Add(who);
+        table.Columns.Add(what);
+        table.Columns.Add(about);
+
+        // In a window of half a screen About goes first, then User (DEC-155). When and What was done stay.
+        table.Spare.Add(about);
+        table.Spare.Add(who);
         table.Source = _rows;
         table.RowOpened += (_, row) => Side!.Open(((HistoryListLine)row).Line);
 
