@@ -46,13 +46,16 @@ public sealed record BackupParts(
 }
 
 /// <summary>UI-41: back up, copy to USB, restore, check the history and make a new Recovery Key.</summary>
-public partial class BackupPage : UserControl, IPageFooter
+public partial class BackupPage : UserControl, IPageFooter, IFitsNarrow
 {
     private readonly BackupParts _parts;
     private BackupOverview? _shown;
     private bool _wasBusy;
     private bool _mine;
     private string _notRead = string.Empty;
+
+    /// <summary>The page wraps and gives up room at half a screen (Issue 253, DEC-155).</summary>
+    public bool FitsNarrow => true;
 
     public BackupPage(BackupParts parts)
     {

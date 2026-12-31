@@ -41,6 +41,7 @@ internal static class BackupCheck
 
         themes.Apply(AppTheme.Light);
         problems.AddRange(Roles(themes, disk));
+        problems.AddRange(HalfWidth(themes, disk));
         problems.AddRange(Work(themes, disk));
         problems.AddRange(LeavingThePage(themes, disk));
         problems.AddRange(Drives());
@@ -558,6 +559,36 @@ internal static class BackupCheck
 
     private static IReadOnlyList<UsbDrive> TwoDrives() =>
         [new(@"E:\", "OLD STICK (E:)", 20L << 20), new(@"F:\", "OFFICE (F:)", 12L << 30)];
+
+    // Issue 253 (DEC-155): half a screen and the smallest window. The page scrolls down only, and nothing runs past the right edge.
+    private static IEnumerable<string> HalfWidth(ThemeService themes, string disk)
+    {
+        foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
+        {
+            var (window, page) = Open(themes, new School(disk), Role.Principal, width, height);
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+            if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+            {
+                yield return $"Backup at {width} wide: the page scrolls sideways";
+            }
+
+            foreach (var part in GalleryCheck.Elements(page).OfType<FrameworkElement>()
+                .Where(one => one.IsVisible && one.ActualWidth > 0 && one is TextBlock or Button or ListTable)
+                .Where(one => one.TranslatePoint(new Point(one.ActualWidth, 0), scroll).X > scroll.ViewportWidth + 0.5)
+                .Take(5))
+            {
+                yield return $"Backup at {width} wide: {(part is TextBlock text ? text.Text : part.Name)} ends past the right edge";
+            }
+
+            foreach (var problem in GalleryCheck.Cut(page))
+            {
+                yield return $"Backup at {width} wide: {problem}";
+            }
+
+            window.Close();
+        }
+    }
 
     private static (ShellWindow Window, BackupPage Page) Open(
         ThemeService themes, School school, Role role, int width = 1366, int height = 720, bool dark = false)
