@@ -156,6 +156,15 @@ public partial class ShellWindow : Window
             new SelectionChangedEventHandler((_, _) => PageScroll.ScrollToLeftEnd()));
         _timer.Tick += async (_, _) => await BackUpAsync(BackupMoment.WhileOpen);
 
+        // The look follows the PC, not the person (Issue 255): the mode that is on screen stays when another user logs in, and is kept
+        // on this user's row, so the login screen, which shows the last user's choice, shows the same mode the next time.
+        var onScreen = services.Themes.Current == AppTheme.Dark;
+
+        if (_choices.Dark != onScreen)
+        {
+            Choose(_choices with { Dark = onScreen });
+        }
+
         ApplyTheme();
         Show(PageId.Home);
     }

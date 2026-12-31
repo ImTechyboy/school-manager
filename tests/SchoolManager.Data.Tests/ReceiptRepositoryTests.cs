@@ -342,6 +342,51 @@ public sealed class ReceiptRepositoryTests : FeeTests
         Assert.Equal("2027-28/0001", (await Save(Accountant, fee)).Value.Number);
     }
 
+    // TEST-083, Issue 260: the plug is pulled while the save of a Collect Fee is writing one of its rows. Not only the row counts but what
+    // the clerk sees stays as it was: what the student owes, the next number and the cash the day book expects (it has no rows of its own, it adds
+    // up the receipts, so half a receipt would show there). Then the same request is saved, whole.
+    [Theory]
+    [InlineData("INSERT ON receipt_line WHEN NEW.line_no = 1")]
+    [InlineData("INSERT ON receipt_line WHEN NEW.line_no = 2")]
+    [InlineData("INSERT ON audit_log WHEN NEW.entity = 'receipt'")]
+    [InlineData("UPDATE ON number_series")]
+    public async Task A_stopped_cash_save_changes_nothing_the_clerk_can_see_and_the_same_request_then_saves_whole(string step)
+    {
+        var student = await Student(("Tuition", 1000), ("Exam", 500));
+        On("2026-04-12");
+        var fee = await Fee(Pay(student, 1200));
+        Assert.Equal(2, fee.Shown.Count);
+        var book = new DailyBookRepository(_pc.Database, _clock);
+        Money Cash() => book.Read(_clock.Today, Accountant).Value.Expected;
+        async Task<(Money Due, Money Balance)> Owed()
+        {
+            var preview = await Preview(student, 100);
+            return (preview.Due, preview.Balance);
+        }
+
+        const string All = "SELECT (SELECT count(*) FROM receipt) || ' ' || (SELECT count(*) FROM receipt_line) || ' ' || (SELECT count(*) FROM cheque_event) || ' ' || (SELECT count(*) FROM audit_log) || ' ' || (SELECT group_concat(series || scope || next_number) FROM number_series) || ' ' || (SELECT group_concat(id || ':' || net_paise || ':' || row_version || ':' || ifnull(cancelled_at, '')) FROM charge);";
+        var (before, owed, cash, receipts) = (Rows(All), await Owed(), Cash(), Number("SELECT count(*) FROM receipt;"));
+
+        _pc.Execute($"CREATE TRIGGER power_cut AFTER {step} BEGIN SELECT RAISE(ABORT, 'power cut'); END;");
+        await Assert.ThrowsAsync<SqliteException>(() => Save(Accountant, fee));
+
+        Assert.Equal(before, Rows(All));
+        Assert.Equal(receipts, Number("SELECT count(*) FROM receipt;"));
+        Assert.Equal(owed, await Owed());
+        Assert.Equal(cash, Cash());
+
+        // The power is back: the same request makes its receipt, whole, with the number that was not lost, and the book adds up.
+        _pc.Execute("DROP TRIGGER power_cut;");
+        var saved = await Save(Accountant, fee);
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+        Assert.Equal("2026-27/0001", saved.Value.Number);
+        Assert.Equal(2, Number($"SELECT count(*) FROM receipt_line WHERE receipt_id = {saved.Value.Id};"));
+        Assert.Equal(120000, Number($"SELECT sum(amount_paise) FROM receipt_line WHERE receipt_id = {saved.Value.Id};"));
+        Assert.Equal(120000, Number($"SELECT total_paise FROM receipt WHERE id = {saved.Value.Id};"));
+        Assert.Equal(owed.Due - Rupees(1200), (await Owed()).Due);
+        Assert.Equal(cash + Rupees(1200), Cash());
+    }
+
     // TEST-084
     [Fact]
     public async Task Fees_that_changed_after_the_preview_are_refused()
