@@ -196,9 +196,8 @@ internal sealed class FakeT52Machine : IAsyncDisposable
                 await SendAsync(stream, [Ack(), T52ClockRequests.TimeReply(Clock), Status(0)]);
                 break;
             case 0x0B when RefusePause:
-                StatusResult = 0;
-                await SendAsync(stream, [Ack(), Status(0)]);
-                StatusResult = 1;
+                // The refusal is in this one answer only: a field set and reset around the send is seen by a request on another link.
+                await SendAsync(stream, [Ack(), Status(0, 0)]);
                 break;
             case 0x0B:
                 Paused = true;
@@ -280,11 +279,11 @@ internal sealed class FakeT52Machine : IAsyncDisposable
 
     private static byte[] Ack() => WithSum([0x5A, 0xA5, 0x01, 0x00, 0x01, 0x00]);
 
-    private byte[] Status(uint value)
+    private byte[] Status(uint value, ushort? result = null)
     {
         var bytes = new byte[12];
         new byte[] { 0xAA, 0x55, 0x01, 0x00, 0x00, 0x00 }.CopyTo(bytes, 0);
-        BitConverter.TryWriteBytes(bytes.AsSpan(6, 2), StatusResult);
+        BitConverter.TryWriteBytes(bytes.AsSpan(6, 2), result ?? StatusResult);
         BitConverter.TryWriteBytes(bytes.AsSpan(8, 4), value);
         return WithSum(bytes);
     }
