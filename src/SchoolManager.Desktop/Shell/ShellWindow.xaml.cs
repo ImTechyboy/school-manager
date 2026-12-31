@@ -40,6 +40,18 @@ public partial class ShellWindow : Window
 {
     private const double NarrowBelow = 1200;
 
+    // Issue 236: a window may be as narrow as half of a 1366 x 768 screen at 125% (546 units). A page is made for 992 units: the
+    // smallest window of DEC-20 (1080) less the folded menu (56) and the page edges (32), with no scroll bar of its own (975 with one).
+    // Narrower than 1080 units a page keeps 992 and scrolls sideways, so that nothing is cut off. A page that is wide enough is not
+    // touched.
+    private const double SidewaysBelow = 1080;
+    private const double PageLeast = 992;
+    private const double PageEdges = 32;
+    private const double ScrollBarRoom = 17;
+
+    // Under this the name of the app and of the user, the "Ctrl K" and the long words of the PRACTICE bar make room.
+    private const double CompactBelow = 820;
+
     // WM_NCLBUTTONDOWN
     private const int TitleBarPressed = 0x00A1;
 
@@ -62,6 +74,7 @@ public partial class ShellWindow : Window
     private bool _closeNow;
     private IPageFooter? _footerPage;
     private IInputElement? _beforeSearch;
+    private bool _redirecting;
 
     public ShellWindow(ShellServices services)
     {
@@ -130,7 +143,17 @@ public partial class ShellWindow : Window
 
         PreviewMouseDown += OnAnyMouseDown;
         PreviewKeyDown += OnAnyKey;
-        Root.SizeChanged += (_, _) => Arrange();
+        Root.SizeChanged += (_, _) =>
+        {
+            Arrange();
+            FitPage();
+        };
+        Holder.RequestBringIntoView += OnBringIntoView;
+
+        // Another tab of Fees or of Staff is a new page: it starts at its left side (BUG-716).
+        TitlePart.AddHandler(
+            System.Windows.Controls.Primitives.Selector.SelectionChangedEvent,
+            new SelectionChangedEventHandler((_, _) => PageScroll.ScrollToLeftEnd()));
         _timer.Tick += async (_, _) => await BackUpAsync(BackupMoment.WhileOpen);
 
         ApplyTheme();
@@ -219,6 +242,7 @@ public partial class ShellWindow : Window
         ShowFooter(null);
         TitlePart.Content = null;
         Page.Content = new ProblemView(number, () => Show(failed), () => Show(PageId.Home), _services.Report);
+        PageScroll.ScrollToLeftEnd();
     }
 
     /// <summary>Called once the window is up: the first backup, and then every few minutes.</summary>
@@ -423,6 +447,9 @@ public partial class ShellWindow : Window
         TitlePart.Content = (Page.Content as IPageTitle)?.TitlePart;
         ShowFooter(Page.Content as IPageFooter);
         PageScroll.ScrollToTop();
+
+        // A new page starts at its left side, as it starts at its top (BUG-716).
+        PageScroll.ScrollToLeftEnd();
     }
 
     // The page's main button, in the footer.
@@ -474,6 +501,57 @@ public partial class ShellWindow : Window
         {
             CloseMenu();
         }
+    }
+
+    // BUG-714 and BUG-720. In a window narrower than the page, a part that is wider than the window (a message bar, a wide first
+    // box, a table row) would be scrolled in as far as its right end, and its left end, the words, would be out of sight. It is
+    // shown from its left end instead, with the page edge to the left of it. A part that fits is left to scroll as it did.
+    private void OnBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        if (_redirecting || PageScroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled
+            || e.TargetObject is not FrameworkElement target)
+        {
+            return;
+        }
+
+        // BringIntoView() without a rectangle comes with an empty one, and it means the whole part.
+        var rect = e.TargetRect.IsEmpty ? new Rect(target.RenderSize) : e.TargetRect;
+
+        if (rect.Width <= PageScroll.ViewportWidth - PageEdges)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _redirecting = true;
+
+        try
+        {
+            target.BringIntoView(new Rect(rect.X - (PageEdges / 2), rect.Y, (PageEdges / 2) + 1, rect.Height));
+        }
+        finally
+        {
+            _redirecting = false;
+        }
+    }
+
+    // Issue 236. At half a screen the page keeps its least width and the page area gets a sideways scroll bar. The top bar, the
+    // title line and the footer do not scroll, so the menu button, the main button and the window buttons stay in view.
+    private void FitPage()
+    {
+        var width = Root.ActualWidth > 0 ? Root.ActualWidth : Width;
+        var sideways = width < SidewaysBelow;
+        var compact = width < CompactBelow;
+
+        PageScroll.HorizontalScrollBarVisibility = sideways ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        Holder.Width = sideways
+            ? Math.Max(PageLeast, width - Sidebar.FoldedWidth - PageEdges - ScrollBarRoom)
+            : double.NaN;
+
+        Bar.Compact = compact;
+        SearchButton.Width = compact ? 96 : 200;
+        SearchKeys.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        (Root.Children.OfType<PracticeBar>().FirstOrDefault())?.Compact(compact);
     }
 
     private void PressMenu()
