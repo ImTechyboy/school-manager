@@ -78,6 +78,12 @@ internal sealed class FakeT52Machine : IAsyncDisposable
     /// <summary>How many resume requests are ignored (no reply) before one is answered. 1 pretends the machine needs a new connection.</summary>
     public int ResumeIgnored { get; set; }
 
+    /// <summary>Wait this long between taking the pause and answering it (the answer is still on its way when a cancel comes).</summary>
+    public TimeSpan PauseAnswerDelay { get; set; }
+
+    /// <summary>Wait this long before a resume is taken (the machine is still paused until then, and the answer comes after it).</summary>
+    public TimeSpan ResumeTakenDelay { get; set; }
+
     /// <summary>A pause that is answered with a refusal.</summary>
     public bool RefusePause { get; set; }
 
@@ -196,12 +202,14 @@ internal sealed class FakeT52Machine : IAsyncDisposable
                 break;
             case 0x0B:
                 Paused = true;
+                await Task.Delay(PauseAnswerDelay, _stop.Token);
                 await SendAsync(stream, [Ack(), Status(0)]);
                 break;
             case 0x0C when ResumeIgnored > 0:
                 ResumeIgnored--;
                 break;
             case 0x0C:
+                await Task.Delay(ResumeTakenDelay, _stop.Token);
                 Paused = false;
                 await SendAsync(stream, [Ack(), Status(0)]);
                 break;

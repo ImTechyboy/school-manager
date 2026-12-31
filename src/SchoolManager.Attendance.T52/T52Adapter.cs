@@ -111,8 +111,9 @@ public sealed class T52Adapter(string host, int port, T52Options? options = null
                     : T52Failure.Unreadable().Message;
             }
 
-            // Always started again, also after an error or a cancel: on the same link, then once more on a new one.
-            resumed = await TryResumeAsync(clock, CancellationToken.None);
+            // Always started again, also after an error or a cancel. After a clean run on the same link. After a problem the link may
+            // still hold the unread answer to the pause or the set, which would be taken for the answer to the resume: then straight on a new link.
+            resumed = problem is null && await TryResumeAsync(clock, CancellationToken.None);
 
             if (!resumed)
             {

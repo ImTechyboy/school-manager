@@ -131,6 +131,22 @@ public sealed class ClockTests
     }
 
     [Fact]
+    public async Task A_cancel_while_the_pause_is_still_being_answered_does_not_take_that_answer_for_the_resume()
+    {
+        await using var machine = new FakeT52Machine([]) { PauseAnswerDelay = TimeSpan.FromMilliseconds(300), ResumeTakenDelay = TimeSpan.FromMilliseconds(150) };
+        using var stop = new CancellationTokenSource();
+        var task = Reader(machine).FixClockAsync(() => new DateTime(2026, 12, 28, 11, 0, 0), stop.Token);
+
+        await WaitForAsync(() => machine.Paused);
+        await stop.CancelAsync();
+        var fix = await task;
+
+        Assert.False(fix.Succeeded);
+        Assert.True(fix.Resumed);
+        Assert.False(machine.Paused);
+    }
+
+    [Fact]
     public async Task A_clock_that_was_set_but_cannot_be_read_back_says_so()
     {
         await using var machine = new FakeT52Machine([]) { SilentClockRead = true };
