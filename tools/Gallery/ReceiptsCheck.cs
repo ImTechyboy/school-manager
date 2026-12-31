@@ -38,13 +38,15 @@ internal static partial class StudentsCheck
     private static IEnumerable<string> ReceiptsLook(ThemeService themes, AppTheme theme, int width, int height, string folder)
     {
         var name = $"receipts-{theme}-{width}";
-        var (window, page, view) = OpenReceipts(themes, new Till(), Role.Accountant, width, height, theme == AppTheme.Dark);
+        // Issue 235: one receipt of a very large amount makes the total as long as it can be.
+        var (window, page, view) = OpenReceipts(themes, new Till { Huge = true }, Role.Accountant, width, height, theme == AppTheme.Dark);
         var problems = new List<string>();
 
         void Picture(string part)
         {
             Settle(window);
             problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{name} {part}: {problem}"));
+            problems.AddRange(GalleryCheck.TotalRowProblems(view).Select(problem => $"{name} {part}: {problem}"));
 
             if (((ScrollViewer)window.FindName("PageScroll")).ScrollableHeight > 0.5)
             {
@@ -94,6 +96,36 @@ internal static partial class StudentsCheck
         }
 
         Picture("drawer");
+
+        // BUG-719: a click on a cell of a column that is hidden while the panel is open. The keyboard comes back to the list.
+        if (width == 1366 && theme == AppTheme.Light)
+        {
+            var table = GalleryCheck.Elements(view).OfType<ListTable>().Single();
+            view.Side.RequestClose();
+            Settle(window);
+            GalleryCheck.Elements(view).OfType<DataGridCell>()
+                .First(cell => cell.IsVisible && (cell.Column.Header as string) == "Class").Focus();
+            OpenReceipt(view, "2026-27/0004");
+            Until(() => view.IsReady);
+            Settle(window);
+            view.Side.RequestClose();
+            Settle(window);
+
+            if (!table.IsKeyboardFocusWithin)
+            {
+                problems.Add($"{name}: after the panel closes, the keyboard is not in the list (the Class cell was hidden while it was open)");
+            }
+        }
+        else
+        {
+            view.Side.RequestClose();
+            Settle(window);
+        }
+
+        // BUG-717: the Print panel lies beside the list too, and does not cover the total.
+        ShellCheck.Click(view.PrintButton!);
+        Until(() => view.IsReady && view.Export!.Drawer.IsOpen);
+        Picture("print");
         window.Close();
         return problems;
     }
@@ -505,7 +537,18 @@ internal static partial class StudentsCheck
         var table = GalleryCheck.Elements(view).OfType<ListTable>().Single();
         table.SelectedItem = Line(view, number);
         table.UpdateLayout();
-        var row = (DataGridRow)table.ItemContainerGenerator.ContainerFromItem(table.SelectedItem);
+
+        // Beside an open panel the table is narrow and short: a row out of view is drawn only when it is scrolled to.
+        if (table.ItemContainerGenerator.ContainerFromItem(table.SelectedItem) is null)
+        {
+            table.ScrollIntoView(table.SelectedItem);
+            table.UpdateLayout();
+        }
+
+        var row = (DataGridRow?)table.ItemContainerGenerator.ContainerFromItem(table.SelectedItem)
+            ?? throw new InvalidOperationException(
+                $"Receipt {number} has no row on show: the table is {table.ActualWidth:0} x {table.ActualHeight:0}, {table.Items.Count} rows, "
+                + $"selected {table.SelectedIndex}, rows made: {table.ItemContainerGenerator.Status}");
         row.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row)!, 0, Key.Enter)
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent,
@@ -527,6 +570,18 @@ internal static partial class StudentsCheck
         ];
 
         public Till() => Books = new Books(new School(), this);
+
+        /// <summary>One more receipt of today, of ten crore rupees less one (Issue 235: the longest total).</summary>
+        public bool Huge
+        {
+            init
+            {
+                if (value)
+                {
+                    _rows.Insert(0, new(7, "2026-27/0005", Today, "Big Payer", "Class 3 A", Rupees(9_99_99_999), PaymentMode.Cash, ReceiptStatus.Valid, "Test user", Money.Zero));
+                }
+            }
+        }
 
         public Desk Desk { get; } = new();
 

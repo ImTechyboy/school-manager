@@ -53,6 +53,13 @@ public sealed class ExportDrawer : Grid
         Children.Add(_side);
     }
 
+    /// <summary>The element that gives way to the panel, as <see cref="Drawer.Beside"/>.</summary>
+    public FrameworkElement? Beside
+    {
+        get => _side.Beside;
+        set => _side.Beside = value;
+    }
+
     public event EventHandler<ExportNews>? Said;
 
     public event EventHandler? Closed;

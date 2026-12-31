@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Domain.Amounts;
 
@@ -25,6 +26,13 @@ public sealed class ListTable : DataGrid
 
     private Panel? _totals;
     private DataGridColumnHeader? _heading;
+
+    /// <summary>
+    /// Columns the list can do without, the first to go first. When the table is too narrow for all its columns
+    /// (a side panel lies over its right part), they are hidden one by one until the rest fit whole: a heading
+    /// or an amount is never cut (Issue 235).
+    /// </summary>
+    public IList<DataGridColumn> Spare { get; } = new List<DataGridColumn>();
 
     /// <summary>The user clicked a row, or pressed Enter on it.</summary>
     public event EventHandler<object>? RowOpened;
@@ -190,6 +198,9 @@ public sealed class ListTable : DataGrid
             && (_heading is not null && headings.Contains(_heading) ? _heading : headings[0]).Focus();
     }
 
+    /// <summary>The keyboard goes to the chosen row, or the first, on a column that is never hidden (BUG-719).</summary>
+    public bool FocusRow() => FocusRows();
+
     // To the chosen row, or the first. False when there are no rows.
     private bool FocusRows()
     {
@@ -331,6 +342,8 @@ public sealed class ListTable : DataGrid
         // last total: every width is rounded, and many of them together could be wider than the table.
         var last = Columns.LastOrDefault(column => totals!.ContainsKey(column.SortMemberPath ?? string.Empty));
 
+        var money = new List<(TextBlock Cell, DataGridColumn Column)>();
+
         foreach (var column in Columns.TakeWhile(column => last is not null && column.DisplayIndex <= last.DisplayIndex))
         {
             var isMoney = totals!.TryGetValue(column.SortMemberPath ?? string.Empty, out var amount);
@@ -343,6 +356,87 @@ public sealed class ListTable : DataGrid
             cell.FontWeight = FontWeights.SemiBold;
             cell.SetBinding(WidthProperty, new Binding(nameof(DataGridColumn.ActualWidth)) { Source = column });
             _totals.Children.Add(cell);
+
+            if (isMoney)
+            {
+                money.Add((cell, column));
+            }
         }
+
+        // Measured when the table is on show, so the cell has the font it will be drawn in.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitTotals(money));
+    }
+
+    /// <summary>When the table gets wider or narrower (a side panel opens or closes), the spare columns are fitted again.</summary>
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+
+        if (sizeInfo.WidthChanged && Spare.Count > 0)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, FitColumns);
+        }
+    }
+
+    private void FitColumns()
+    {
+        if (Spare.Count == 0 || ActualWidth <= 0)
+        {
+            return;
+        }
+
+        // Room for the frame and the scroll bar of the rows.
+        var room = ActualWidth - 30;
+        var spare = Spare.ToList();
+
+        foreach (var column in spare)
+        {
+            column.Visibility = Visibility.Visible;
+        }
+
+        double Need() => Columns
+            .Where(column => column.Visibility == Visibility.Visible)
+            .Sum(column => column.Width.IsStar ? column.MinWidth : Math.Max(column.MinWidth, column.Width.Value));
+
+        foreach (var column in spare.TakeWhile(_ => Need() > room))
+        {
+            column.Visibility = Visibility.Collapsed;
+        }
+
+        // The total row has one cell for each column.
+        if (_totals is not null)
+        {
+            for (var i = 0; i < _totals.Children.Count && i < Columns.Count; i++)
+            {
+                _totals.Children[i].Visibility = Columns[i].Visibility;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A total is never cut with dots, even beside an open side panel at the smallest window (Issue 235): its column
+    /// is never narrower than the whole amount. The total is the longest amount of the column.
+    /// </summary>
+    private void FitTotals(List<(TextBlock Cell, DataGridColumn Column)> money)
+    {
+        foreach (var (cell, column) in money.Where(one => _totals is not null && _totals.Children.Contains(one.Cell)))
+        {
+            // The cell itself is as wide as its column, so a copy without a width tells how wide the amount is.
+            var probe = new TextBlock { Text = cell.Text, Padding = cell.Padding, FontWeight = cell.FontWeight };
+            probe.SetResourceReference(StyleProperty, "CellNumber");
+            _totals!.Children.Add(probe);
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var needed = Math.Ceiling(probe.DesiredSize.Width) + 2;
+            _totals.Children.Remove(probe);
+
+            column.MinWidth = Math.Max(column.MinWidth, needed);
+
+            if (column.Width.UnitType == DataGridLengthUnitType.Pixel && column.Width.Value < needed)
+            {
+                column.Width = new DataGridLength(needed);
+            }
+        }
+
+        FitColumns();
     }
 }

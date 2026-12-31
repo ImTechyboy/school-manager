@@ -54,6 +54,7 @@ internal static class ShellCheck
         foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
         {
             problems.AddRange(Sizes(themes, theme, folder));
+            problems.AddRange(HalfScreen(themes, theme, folder));
             problems.AddRange(Maximised(themes, theme));
             problems.AddRange(Practice(themes, theme, folder));
         }
@@ -125,6 +126,267 @@ internal static class ShellCheck
             }
 
             window.Close();
+        }
+    }
+
+    // TEST-200, Issue 236: the window snapped to half of a screen. 1920x1080 at 100, 125 and 150%, and 1366x768 at 100 and 125%
+    // (the 150% window of 455 units is left out, see the pull request), and the smallest window of 540. Every button of the frame is in
+    // view, a page narrower than 1080 keeps its least width and scrolls sideways, its far right can be reached, and nothing is cut.
+    private static IEnumerable<string> HalfScreen(ThemeService themes, AppTheme theme, string folder)
+    {
+        foreach (var (width, height) in new[] { (960, 1032), (768, 826), (683, 720), (640, 688), (546, 576), (540, 560), (1080, 560) })
+        {
+            var size = $"{theme} half screen {width}x{height}";
+            var window = Open(
+                themes, Role.Principal, width, height, dark: theme == AppTheme.Dark,
+                pages: _ => new SidewaysPage(), practice: new PracticeActions(() => { }, () => { }));
+            var root = (FrameworkElement)window.Content;
+            var scroll = Part<ScrollViewer>(window, "PageScroll");
+            var sideways = width < 1080;
+
+            // The top bar: nothing is hidden or pushed out of the window.
+            var bar = Part<TopBar>(window, "Bar");
+
+            foreach (var name in new[] { "MenuButton", "AboutButton", "ThemeButton", "MinimiseButton", "MaximiseButton", "CloseButton" })
+            {
+                var button = (FrameworkElement)bar.FindName(name);
+
+                foreach (var problem in Inside(button, root, name, size))
+                {
+                    yield return problem;
+                }
+            }
+
+            // The title line, with the search and the tabs of the page, and the footer with its two buttons.
+            foreach (var part in new[] { "SearchButton", "PageName", "FeesTabs", "SidewaysSave", "SidewaysPrint" })
+            {
+                var found = part == "SearchButton" || part == "PageName"
+                    ? (FrameworkElement)window.FindName(part)
+                    : GalleryCheck.Elements(window).OfType<FrameworkElement>().FirstOrDefault(e => e.Name == part)!;
+
+                if (found is null)
+                {
+                    yield return $"{size}: {part} is not there";
+                    continue;
+                }
+
+                foreach (var problem in Inside(found, root, part, size))
+                {
+                    yield return problem;
+                }
+            }
+
+            var tabs = GalleryCheck.Elements(window).OfType<SegmentedChoice>().First();
+            var titleBottom = scroll.TranslatePoint(default, root).Y;
+
+            if (tabs.TranslatePoint(new Point(0, tabs.ActualHeight), root).Y > titleBottom + 0.5)
+            {
+                yield return $"{size}: the tabs of the page run into the page";
+            }
+
+            var status = Part<TextBlock>(window, "StatusLine");
+
+            if (status.TextTrimming != TextTrimming.None || status.ActualWidth < 60)
+            {
+                yield return $"{size}: the footer text has no room ({status.ActualWidth:0} wide)";
+            }
+
+            // The page: wide enough pages are not touched, narrower ones scroll sideways, and the far right can be reached.
+            var bars = scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible;
+
+            if (bars != sideways)
+            {
+                yield return $"{size}: the page {(sideways ? "does not scroll" : "scrolls")} sideways";
+            }
+
+            var far = GalleryCheck.Elements(window).OfType<Button>().First(b => b.Name == "SidewaysFar");
+            scroll.ScrollToRightEnd();
+            window.UpdateLayout();
+            var right = far.TranslatePoint(new Point(far.ActualWidth, 0), scroll).X;
+
+            if (right > scroll.ViewportWidth + 0.5 || far.TranslatePoint(default, scroll).X < -0.5)
+            {
+                yield return $"{size}: the far right of the page cannot be reached ({right:0} in {scroll.ViewportWidth:0})";
+            }
+
+            // BUG-714: a message that is shown is in view from its left end, also when the page was scrolled to the right.
+            if (sideways)
+            {
+                var note = GalleryCheck.Elements(window).OfType<MessageBar>().First(b => b.Name == "SidewaysNote");
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                note.BringIntoView();
+                window.UpdateLayout();
+
+                if (note.TranslatePoint(default, scroll).X < -0.5)
+                {
+                    yield return $"{size}: a message is shown with its words out of sight, to the left";
+                }
+
+                // BUG-716: another page, another tab and the problem page start at the left side of the page.
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                window.Go(PageId.Students);
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: the next page opens {scroll.HorizontalOffset:0} units to the right (window {scroll.ViewportWidth:0})";
+                }
+
+                // BUG-720: its first box, when wider than the window, shows from its left end, with the page edge beside it.
+                var first = GalleryCheck.Elements(window).OfType<TextBox>().First(b => b.Name == "SidewaysBox");
+                var wide = first.ActualWidth > scroll.ViewportWidth - 32;
+
+                if (wide && first.TranslatePoint(default, scroll).X < 15.5)
+                {
+                    yield return $"{size}: the first box of a page touches the menu (at {first.TranslatePoint(default, scroll).X:0}, window {scroll.ViewportWidth:0})";
+                }
+
+                // The same when the page was scrolled to the right and the box is asked for again.
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                first.BringIntoView();
+                window.UpdateLayout();
+
+                if (wide && first.TranslatePoint(default, scroll).X < 15.5)
+                {
+                    yield return $"{size}: a box wider than the window is shown from its right end (at {first.TranslatePoint(default, scroll).X:0})";
+                }
+
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                GalleryCheck.Elements(window).OfType<SegmentedChoice>().First().SelectedIndex = 1;
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: another tab opens {scroll.HorizontalOffset:0} units to the right";
+                }
+
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                window.ShowProblem("7F3A");
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: the problem page opens {scroll.HorizontalOffset:0} units to the right";
+                }
+
+                window.Go(PageId.Students);
+                window.UpdateLayout();
+                Pump();
+            }
+
+            scroll.ScrollToLeftEnd();
+            window.UpdateLayout();
+
+            // The PRACTICE bar keeps both buttons.
+            var practice = GalleryCheck.Elements(root).OfType<PracticeBar>().Single();
+
+            foreach (var button in new[] { practice.Reset, practice.Leave })
+            {
+                foreach (var problem in Inside(button, root, button.Name, size))
+                {
+                    yield return problem;
+                }
+            }
+
+            if (width is 768 or 546)
+            {
+                GalleryCheck.Save(root, 1, Path.Combine(folder, $"shell-half-{theme}-{width}.png"));
+            }
+
+            foreach (var problem in GalleryCheck.Cut(root))
+            {
+                yield return $"{size}: {problem}";
+            }
+
+            // The quick search is as wide as the window leaves it.
+            window.OpenSearch();
+            window.UpdateLayout();
+            var box = GalleryCheck.Elements(Part<QuickSearch>(window, "Finder")).OfType<Border>().First(b => b.MaxWidth is > 0 and < 1000);
+
+            foreach (var problem in Inside(box, root, "the search box", size))
+            {
+                yield return problem;
+            }
+
+            window.Close();
+        }
+    }
+
+    // True when the part is in the window, and in view.
+    private static IEnumerable<string> Inside(FrameworkElement part, FrameworkElement root, string name, string size)
+    {
+        var corner = part.TranslatePoint(new Point(part.ActualWidth, part.ActualHeight), root);
+        var start = part.TranslatePoint(default, root);
+
+        if (!part.IsVisible || part.ActualWidth < 1)
+        {
+            yield return $"{size}: {name} is not shown";
+        }
+        else if (start.X < -0.5 || start.Y < -0.5 || corner.X > root.ActualWidth + 0.5 || corner.Y > root.ActualHeight + 0.5)
+        {
+            yield return $"{size}: {name} is outside the window ({start.X:0},{start.Y:0} to {corner.X:0},{corner.Y:0} in {root.ActualWidth:0}x{root.ActualHeight:0})";
+        }
+    }
+
+    // A page with tabs in the title line, a wide row and two footer buttons.
+    private sealed class SidewaysPage : UserControl, IPageTitle, IPageFooter
+    {
+        private readonly SegmentedChoice _tabs = new() { Name = "FeesTabs", HorizontalAlignment = HorizontalAlignment.Left, ItemMinWidth = 100 };
+
+        public SidewaysPage()
+        {
+            foreach (var name in new[] { "Collect fee", "Receipts", "Unpaid", "Cheques", "Refunds", "Discounts" })
+            {
+                _tabs.Items.Add(name);
+            }
+
+            _tabs.SelectedIndex = 0;
+            MainButton = Pressed("Save", "MainButton", "SidewaysSave");
+            SecondButton = Pressed("Print", "SecondButton", "SidewaysPrint");
+
+            var total = new TextBlock { Text = "Total: ₹1,07,19,25,000", HorizontalAlignment = HorizontalAlignment.Left };
+            total.SetResourceReference(StyleProperty, "Body");
+            var far = Pressed("Far right", "SecondButton", "SidewaysFar");
+            far.HorizontalAlignment = HorizontalAlignment.Right;
+
+            // A bar as wide as the page, and a first box wider than a window of half a screen (BUG-714, BUG-720).
+            Note.VerticalAlignment = VerticalAlignment.Top;
+            Note.Text = "Saved.";
+            var box = new TextBox { Name = "SidewaysBox", Width = 700, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            box.SetResourceReference(StyleProperty, "InputBox");
+            Content = new Grid { Height = 200, Children = { Note, box, total, far } };
+            Loaded += (_, _) => box.Focus();
+        }
+
+        public MessageBar Note { get; } = new() { Name = "SidewaysNote", Kind = MessageKind.Success };
+
+        public event EventHandler? MainButtonChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public FrameworkElement TitlePart => _tabs;
+
+        public Button? MainButton { get; }
+
+        public Button? SecondButton { get; }
+
+        public string Status => "Balanced: ₹1,07,19,25,000 / ₹1,07,19,25,000 ✓ and a long second part of the words";
+
+        private static Button Pressed(string text, string style, string name)
+        {
+            var button = new Button { Content = text, Name = name };
+            button.SetResourceReference(StyleProperty, style);
+            return button;
         }
     }
 
@@ -300,7 +562,8 @@ internal static class ShellCheck
     // TEST-200: the menu button in a narrow window, and the four ways to close the menu.
     private static IEnumerable<string> Overlay(ThemeService themes, string folder)
     {
-        foreach (var (width, height) in new[] { (1093, 566), (1080, 560) })
+        // And in the windows of half a screen (Issue 236): 1920x1080 at 125%, and 1366x768 at 125%.
+        foreach (var (width, height) in new[] { (1093, 566), (1080, 560), (768, 826), (546, 576) })
         {
             var window = Open(themes, Role.Principal, width, height);
             var button = (Button)Part<TopBar>(window, "Bar").FindName("MenuButton");

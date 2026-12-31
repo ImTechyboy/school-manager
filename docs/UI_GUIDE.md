@@ -14,7 +14,7 @@
 ## 2. Screen size
 
 - Design for **1366 x 768 at 100% scaling**. The Windows taskbar takes 48, so the app has **1366 x 720**. Nothing may be cut off at that size.
-- The smallest window is **1080 x 560** units (DEC-20). A 1366 x 768 screen at 125% scaling has only about 1093 x 566 units free above the taskbar, so the window must be able to shrink to that. Larger windows give extra width to tables, not to forms. Forms stay at most 960 wide.
+- The smallest window is **540 x 560** units (DEC-20, changed by DEC-151), so that half a screen works with the Windows 11 snap layouts at 1920 x 1080 (100%, 125%, 150%) and 1366 x 768 (100%, 125%). A 1366 x 768 screen at 125% scaling has only about 1093 x 566 units free above the taskbar. Under 820 units wide the top bar drops the app and user names, the search box shrinks, tabs and footer text wrap. Pages narrower than 1080 keep a 992 width and scroll sideways; nothing is cut. Larger windows give extra width to tables, not to forms. Forms stay at most 960 wide. A money total is never shortened with dots (DEC-151).
 - Screens must also work at 125% scaling, on a 1366 x 768 screen.
 - **Folding:** when the window is narrower than 1200 units, the sidebar folds by itself. At 1200 or wider, it goes back to what the user chose.
 - **The menu button when narrower than 1200 (DEC-21):** it opens the full sidebar, 204 wide, **over** the page. The page does not move or get narrower. Choosing a page, Esc, clicking outside, or the button again closes it. Keyboard focus moves into the menu when it opens, and back to the button when it closes. This does not change the user's saved choice for wide windows.
@@ -620,7 +620,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 
 ## 12. Checklist for every screen
 
-1. Fits 1366 x 720 with the sidebar open, and works at 1080 x 560 with the sidebar folded.
+1. Fits 1366 x 720 with the sidebar open, and works at 1080 x 560 with the sidebar folded. Between 540 and 1080 wide (a half-screen snap) nothing is cut and the page scrolls sideways; the TEST-200 shell check covers the bar, search, tabs and footer at 960, 768, 683, 640, 546, 540 and 1080 (DEC-151).
 2. Works in Light and Dark, using colour names only.
 3. Can be used with the keyboard alone, with a visible outline.
 4. Has its empty, loading, error and success states.

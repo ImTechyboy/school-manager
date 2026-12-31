@@ -5,7 +5,7 @@
     <!-- UI-09. It lies over the page. A click beside it closes it. -->
     <Grid>
         <Border x:Name="Beside" Background="Transparent" />
-        <Border Width="640" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,16" Padding="12"
+        <Border MaxWidth="640" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="8,8,8,16" Padding="12"
                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}" BorderThickness="1" CornerRadius="8">
             <DockPanel>
                 <TextBox x:Name="Box" DockPanel.Dock="Top" Style="{DynamicResource InputBox}" MaxLength="100"

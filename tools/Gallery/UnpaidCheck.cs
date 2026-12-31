@@ -55,6 +55,7 @@ internal static partial class StudentsCheck
         {
             Settle(window);
             problems.AddRange(GalleryCheck.Cut(view).Select(problem => $"{name} {part}: {problem}"));
+            problems.AddRange(GalleryCheck.TotalRowProblems(view).Select(problem => $"{name} {part}: {problem}"));
 
             if (((ScrollViewer)window.FindName("PageScroll")).ScrollableHeight > 0.5)
             {
