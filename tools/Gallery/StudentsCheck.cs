@@ -354,6 +354,18 @@ internal static partial class StudentsCheck
             yield return "A form just opened counts as changed";
         }
 
+        // BUG-725: the tabs stay on while a panel is open. On the Fees tab the panel leaves room for the total, and the rest fits.
+        Choose(page, "Fees");
+        Settle(window);
+
+        foreach (var problem in GalleryCheck.TotalRowProblems(page.Profile!).Concat(GalleryCheck.Cut(page)))
+        {
+            yield return $"students edit, Fees tab with the panel open: {problem}";
+        }
+
+        Choose(page, "Details");
+        Settle(window);
+
         // Every wrong box says why, and the first gets the cursor.
         var phone = GalleryCheck.Elements(page).OfType<TextBox>().First(box => box.Name == "ParentPhone");
         phone.Text = "123";

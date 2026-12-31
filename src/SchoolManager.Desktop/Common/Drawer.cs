@@ -81,7 +81,7 @@ public sealed class Drawer : ContentControl, IUnsavedWork
             }
 
             // Another element while the panel is open (the tab was drawn again): the margin moves to it.
-            var open = _besideWas is not null;
+            var open = IsOpen;
             GiveBackRoom();
             _beside = value;
 
