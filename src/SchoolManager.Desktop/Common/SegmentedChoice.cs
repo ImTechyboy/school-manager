@@ -17,6 +17,30 @@ public sealed class SegmentedChoice : ListBox
         set => SetValue(ItemMinWidthProperty, value);
     }
 
+    /// <summary>The buttons are the tabs of a page: 8 between two on a row (the other rows of buttons keep 4), Issue 258.</summary>
+    public static readonly DependencyProperty IsTabStripProperty =
+        DependencyProperty.Register(nameof(IsTabStrip), typeof(bool), typeof(SegmentedChoice), new PropertyMetadata(false));
+
+    public bool IsTabStrip
+    {
+        get => (bool)GetValue(IsTabStripProperty);
+        set => SetValue(IsTabStripProperty, value);
+    }
+
+    /// <summary>
+    /// Tabs that are as wide as their words and go on to a second row when the room is short: 8 between tabs on a row and 6 between rows,
+    /// the same on every page (Issue 258). The panel takes back the 6 under the last row and the extra 2 on the left.
+    /// </summary>
+    public void WrapAsTabs()
+    {
+        var panel = new FrameworkElementFactory(typeof(WrapPanel));
+        panel.SetValue(FrameworkElement.MarginProperty, new Thickness(-2, 0, 0, -6));
+        ItemsPanel = new ItemsPanelTemplate(panel);
+        ItemMinWidth = 100;
+        IsTabStrip = true;
+        SetResourceReference(ItemContainerStyleProperty, "WrapTabSegment");
+    }
+
     // A list box lets Ctrl+click and Ctrl+Space clear the choice. One of these is always chosen.
     protected override void OnSelectionChanged(SelectionChangedEventArgs e)
     {

@@ -354,6 +354,20 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         await ShowAsync(_sectionId, $"Saved {DateTime.Now:h:mm tt}", [.. _lines.Where(one => one.Dirty && !ReferenceEquals(one, own))]);
     }
 
+    /// <summary>What the question before finalising says. It warns once, when students have no remark: remarks lock with the results.</summary>
+    public string FinaliseQuestion
+    {
+        get
+        {
+            var question = $"Finalise {ClassName()}? Marks cannot be changed until you unlock them.";
+
+            return _sheet is { NoRemark: > 0 and var none }
+                ? $"{question} {none} {(none == 1 ? "student has" : "students have")} no remark for the report card, and remarks lock with the results. "
+                    + "Choose Keep open to add them first, or Finalise to go on without."
+                : question;
+        }
+    }
+
     private async Task FinaliseAsync()
     {
         if (_sheet is null || _busy)
@@ -367,9 +381,9 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
             return;
         }
 
-        var name = ClassName();
-        var sure = Confirmer?.Invoke(name)
-            ?? ConfirmBox.Ask(Window.GetWindow(this), "Finalise results", $"Finalise {name}? Marks cannot be changed until you unlock them.", "Finalise", "Keep open");
+        var question = FinaliseQuestion;
+        var sure = Confirmer?.Invoke(question)
+            ?? ConfirmBox.Ask(Window.GetWindow(this), "Finalise results", question, "Finalise", "Keep open");
 
         if (!sure)
         {

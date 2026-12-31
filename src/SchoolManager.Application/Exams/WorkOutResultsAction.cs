@@ -10,7 +10,11 @@ namespace SchoolManager.Application.Exams;
 public sealed record StudentPapers(long EnrolmentId, int? RollNo, string Name, IReadOnlyList<SubjectInput> Subjects);
 
 /// <summary>What the working out of a class needs: the pass line, the grades and each student's papers.</summary>
-public sealed record ResultInputs(string Section, int PassX100, IReadOnlyList<GradeBand> Grades, IReadOnlyList<StudentPapers> Students);
+public sealed record ResultInputs(string Section, int PassX100, IReadOnlyList<GradeBand> Grades, IReadOnlyList<StudentPapers> Students)
+{
+    /// <summary>The students of the class with no report card remark in the last exam. Remarks are locked with the results (Issue 247).</summary>
+    public int NoRemark { get; init; }
+}
 
 /// <summary>A student's worked result, with the working that explains it (TBL-60).</summary>
 public sealed record WorkedResult(long EnrolmentId, string Name, ResultOutput Output, string DetailJson);

@@ -140,8 +140,7 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         Content = all;
 
         _tabs.Name = "Tabs";
-        _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
-        _tabs.ItemMinWidth = 100;
+        _tabs.WrapAsTabs();
         _tabs.SelectionChanged += (_, _) =>
         {
             if (!_filling)
@@ -457,8 +456,13 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         _done.Text = _problem.Text = string.Empty;
         _opener = opener;
         _form = form;
-        form.Changed += (_, _) => _side.HasChanges = form.HasChanges;
+        form.Changed += (_, _) =>
+        {
+            _side.HasChanges = form.HasChanges;
+            _save.IsEnabled = form.CannotSave is null;
+        };
         _save.Content = form.SaveText;
+        _save.IsEnabled = form.CannotSave is null;
         _side.Buttons = _save;
         _side.Title = form.Title;
         _side.Content = form;
@@ -553,9 +557,16 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             form.IsEnabled = true;
             _tabs.IsEnabled = _body.IsEnabled = _profile is not null;
 
-            if (_side.IsOpen && !form.FocusFirstError() && box is not null)
+            if (_side.IsOpen && !form.FocusFirstError())
             {
-                KeyboardPlace.Return(box, box);
+                if (box is not null)
+                {
+                    KeyboardPlace.Return(box, box);
+                }
+                else if (!_save.IsEnabled)
+                {
+                    form.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                }
             }
         }
     }

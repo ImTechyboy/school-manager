@@ -23,6 +23,7 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Classes", () => Classes(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Subjects", () => Subjects(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.EveryTab", () => EveryTab(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.TabsApart", () => TabsApart(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Admin", () => Admin(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Failures", () => Failures(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.SectionsCheck.Run", () => SectionsCheck.Run(themes)));
@@ -81,6 +82,29 @@ internal static class SettingsCheck
         }
 
         themes.Apply(AppTheme.Light);
+    }
+
+    // Issue 258: the tabs of Settings, on the real page at 1080, 683 and 546 wide, are 8 apart on a row and 6 between rows. At 546 they
+    // are on more than one row, so that the check shows something. (The same is asked of the student profile in StudentsCheck.)
+    private static IEnumerable<string> TabsApart(ThemeService themes)
+    {
+        foreach (var (width, height) in new[] { (1080, 560), (683, 720), (546, 720) })
+        {
+            var (window, page) = Open(themes, new School(), width, height);
+            var rows = 0;
+
+            foreach (var problem in GalleryCheck.TabsApart(page, $"Settings, {width} wide", count => rows = Math.Max(rows, count)))
+            {
+                yield return problem;
+            }
+
+            if (width == 546 && rows < 2)
+            {
+                yield return "Settings, 546 wide: the tabs are on one row, so the check of their space shows nothing";
+            }
+
+            window.Close();
+        }
     }
 
     private static IEnumerable<string> Classes(ThemeService themes, string folder)

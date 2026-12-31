@@ -34,6 +34,7 @@ internal static partial class StudentsCheck
         }
 
         problems.AddRange(Look(themes, AppTheme.Light, 1080, 560, folder));
+        problems.AddRange(GalleryCheck.Noted("Students ProfileTabsApart", () => ProfileTabsApart(themes)));
         problems.AddRange(GalleryCheck.Noted("Students HalfWidth", () => HalfWidth(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students Filters", () => Filters(themes)));
         problems.AddRange(GalleryCheck.Noted("Students States", () => States(themes)));
@@ -126,6 +127,25 @@ internal static partial class StudentsCheck
         Picture("history", width == 1366 && theme == AppTheme.Light);
         window.Close();
         return problems;
+    }
+
+    // Issue 258: the tabs of the student profile are 8 apart, at 1080, 683 and 546 wide.
+    private static IEnumerable<string> ProfileTabsApart(ThemeService themes)
+    {
+        foreach (var (width, height) in new[] { (1080, 560), (683, 720), (546, 720) })
+        {
+            var (window, page) = Open(themes, new School(), Role.Principal, width, height);
+            OpenProfile(page, "Asha Rao");
+
+            // The profile has few tabs and the page is 992 wide at the least, so they stay on one row: 8 between them. The rows of tabs that
+            // wrap are checked on Settings.
+            foreach (var problem in GalleryCheck.TabsApart(page, $"Student profile, {width} wide"))
+            {
+                yield return problem;
+            }
+
+            window.Close();
+        }
     }
 
     private static IEnumerable<string> Filters(ThemeService themes)
