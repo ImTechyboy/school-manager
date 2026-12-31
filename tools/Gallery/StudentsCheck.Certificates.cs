@@ -351,9 +351,9 @@ internal static partial class StudentsCheck
         }
 
         ShellCheck.Click(Named<Button>(page, "PrintTestPage"));
-        Until(() => paper.Printed.Count > 0 && paper.Printed[^1].Saved.Number.EndsWith("SAMPLE", StringComparison.Ordinal) && Says(page, "made-up details"));
+        Until(() => paper.Printed.Count > 0 && paper.Printed[^1].Saved.Number.EndsWith("SAMPLE", StringComparison.Ordinal) && Says(page, "A test page with made-up details was sent to the printer."));
 
-        if (paper.Printed[^1].Saved.Design != CertificateDesign.Classic || !Says(page, "made-up details"))
+        if (paper.Printed[^1].Saved.Design != CertificateDesign.Classic || !Says(page, "A test page with made-up details was sent to the printer."))
         {
             yield return "The test page does not print the chosen look with made-up details";
         }
@@ -413,7 +413,7 @@ internal static partial class StudentsCheck
         Until(() => Says(page, "whole millimetres"));
         Named<TextBox>(page, "LetterheadTop").Text = "30";
         ShellCheck.Click(Named<Button>(page, "PrintTestPage"));
-        Until(() => paper.Printed[^1].Saved.Design == CertificateDesign.Letterhead);
+        Until(() => paper.Printed[^1].Saved.Design == CertificateDesign.Letterhead && Says(page, "A test page with made-up details was sent to the printer."));
 
         if (paper.Printed[^1].Letterhead is null || paper.Printed[^1].Saved.Letterhead?.TopMm != 30)
         {

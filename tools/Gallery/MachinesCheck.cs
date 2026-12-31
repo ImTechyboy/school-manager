@@ -143,7 +143,8 @@ internal static class MachinesCheck
         Settle(window);
 
         ShellCheck.Click(leave.AddButton);
-        Until(() => leave.Done.Text.Length > 0 || leave.Problem.Text.Length > 0);
+        // The words come before the list is read again: wait for the row too, then look.
+        Until(() => (leave.Done.Text.Length > 0 && leave.Table.Items.Count > 0) || leave.Problem.Text.Length > 0);
 
         if (leave.Done.Text != "The leave was recorded." || leave.Table.Items.Count != 1)
         {

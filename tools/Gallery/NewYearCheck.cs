@@ -91,9 +91,9 @@ internal static class NewYearCheck
         Named<Button>(page, "SaveYearDates").Focus();
         ShellCheck.Click(Named<Button>(page, "SaveYearDates"));
         SettingsCheck.Until(() => year.Next is not null);
-        SettingsCheck.Until(() => page.Message == "Saved.");
-        Settle(window);
-        Settle(window);
+        // The words and the store come before the page is read again: wait for the page, the buttons and the keyboard.
+        SettingsCheck.Until(() => page.Message == "Saved." && Named<Button>(page, "CopyYearFees").IsEnabled);
+        SettingsCheck.Until(() => System.Windows.Input.FocusManager.GetFocusedElement(window) == Named<Button>(page, "SaveYearDates"));
 
         if (System.Windows.Input.FocusManager.GetFocusedElement(window) != Named<Button>(page, "SaveYearDates"))
         {
@@ -110,10 +110,10 @@ internal static class NewYearCheck
         }
 
         ShellCheck.Click(classes);
-        SettingsCheck.Until(() => year.SectionsToCopy == 0);
+        SettingsCheck.Until(() => year.SectionsToCopy == 0 && page.Message.StartsWith("Copied", StringComparison.Ordinal) && Named<Button>(page, "CopyYearFees").IsEnabled);
         Settle(window);
         ShellCheck.Click(Named<Button>(page, "CopyYearFees"));
-        SettingsCheck.Until(() => year.FeePlansToCopy == 0);
+        SettingsCheck.Until(() => year.FeePlansToCopy == 0 && page.Message.StartsWith("Copied", StringComparison.Ordinal) && Named<Button>(page, "SaveYearDates").IsEnabled && !Named<Button>(page, "CopyYearFees").IsEnabled);
         Settle(window);
 
         if (Named<Button>(page, "CopyYearClasses").IsEnabled || Named<Button>(page, "CopyYearFees").IsEnabled)
@@ -174,7 +174,7 @@ internal static class NewYearCheck
         Named<TextBox>(page, "YearSectionName").Text = "C";
         ShellCheck.Click(Named<Button>(page, "AddYearSection"));
         SettingsCheck.Until(() => year.Added == "Class 8 C");
-        SettingsCheck.Until(() => page.IsReady && page.Message.StartsWith("Added", StringComparison.Ordinal));
+        SettingsCheck.Until(() => page.IsReady && page.Message.StartsWith("Added", StringComparison.Ordinal) && page.MainButton!.IsEnabled);
         Settle(window);
 
         // A fee amount that is typed and not saved is not in the year, so Start waits for the save (BUG-501).
