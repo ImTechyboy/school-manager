@@ -38,13 +38,15 @@ internal static partial class StudentsCheck
     private static IEnumerable<string> ReceiptsLook(ThemeService themes, AppTheme theme, int width, int height, string folder)
     {
         var name = $"receipts-{theme}-{width}";
-        var (window, page, view) = OpenReceipts(themes, new Till(), Role.Accountant, width, height, theme == AppTheme.Dark);
+        // Issue 235: one receipt of a very large amount makes the total as long as it can be.
+        var (window, page, view) = OpenReceipts(themes, new Till { Huge = true }, Role.Accountant, width, height, theme == AppTheme.Dark);
         var problems = new List<string>();
 
         void Picture(string part)
         {
             Settle(window);
             problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{name} {part}: {problem}"));
+            problems.AddRange(GalleryCheck.TotalRowProblems(view).Select(problem => $"{name} {part}: {problem}"));
 
             if (((ScrollViewer)window.FindName("PageScroll")).ScrollableHeight > 0.5)
             {
@@ -527,6 +529,18 @@ internal static partial class StudentsCheck
         ];
 
         public Till() => Books = new Books(new School(), this);
+
+        /// <summary>One more receipt of today, of ten crore rupees less one (Issue 235: the longest total).</summary>
+        public bool Huge
+        {
+            init
+            {
+                if (value)
+                {
+                    _rows.Insert(0, new(7, "2026-27/0005", Today, "Big Payer", "Class 3 A", Rupees(9_99_99_999), PaymentMode.Cash, ReceiptStatus.Valid, "Test user", Money.Zero));
+                }
+            }
+        }
 
         public Desk Desk { get; } = new();
 

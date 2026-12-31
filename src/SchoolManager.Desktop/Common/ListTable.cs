@@ -343,6 +343,14 @@ public sealed class ListTable : DataGrid
             cell.FontWeight = FontWeights.SemiBold;
             cell.SetBinding(WidthProperty, new Binding(nameof(DataGridColumn.ActualWidth)) { Source = column });
             _totals.Children.Add(cell);
+
+            if (isMoney)
+            {
+                // A total is never cut with dots, even beside an open side panel at the smallest window (Issue 235):
+                // its column is never narrower than the whole amount. The total is the longest amount of the column.
+                cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                column.MinWidth = Math.Max(column.MinWidth, Math.Ceiling(cell.DesiredSize.Width) + 2);
+            }
         }
     }
 }
