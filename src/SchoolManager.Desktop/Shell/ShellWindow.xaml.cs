@@ -571,7 +571,8 @@ public partial class ShellWindow : Window
         Holder.Width = sideways
             ? Math.Max(PageLeast, width - Sidebar.FoldedWidth - PageEdges - ScrollBarRoom)
             : double.NaN;
-        Holder.MinHeight = !sideways && width < NarrowPageBelow ? NarrowPageLeast : 0;
+        PageRoom.SetLeast(PageScroll, !sideways && width < NarrowPageBelow ? NarrowPageLeast : PageRoom.SmallestHeight);
+        Holder.InvalidateMeasure();
 
         Bar.Compact = compact;
         SearchButton.Width = compact ? 96 : 200;

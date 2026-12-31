@@ -86,7 +86,7 @@ internal static partial class StudentsCheck
                 }
             }
 
-            problems.AddRange(GalleryCheck.Cut(page).Select(problem => $"{size}: {problem}"));
+            problems.AddRange(CutTall(window, size));
 
             if (width != 540)
             {

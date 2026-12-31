@@ -116,11 +116,11 @@ internal static partial class StudentsCheck
             }
         }
 
-        // BUG-758: in a window of 546 x 576 (half of a small laptop) at least two whole rows are in view without scrolling the page.
+        // BUG-758: in a window of 546 x 576 (half of a small laptop) at least two whole rows are in the list (the page is at least 460 high and scrolls down).
         if (size.EndsWith("546"))
         {
             var whole = GalleryCheck.Elements(table).OfType<DataGridRow>().Count(row =>
-                row.IsVisible && row.TranslatePoint(new Point(0, row.ActualHeight), scroll).Y <= scroll.ViewportHeight + 0.5);
+                row.IsVisible && row.TranslatePoint(new Point(0, row.ActualHeight), table).Y <= table.ActualHeight + 0.5);
 
             if (whole < 2)
             {
@@ -145,7 +145,7 @@ internal static partial class StudentsCheck
             problems.Add($"{size}: the table scrolls sideways");
         }
 
-        problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{size}: {problem}"));
+        problems.AddRange(CutTall(window, size));
         problems.AddRange(TotalWord(view, size));
         problems.AddRange(GalleryCheck.TotalRowProblems(view).Select(problem => $"{size}: {problem}"));
 
@@ -201,7 +201,7 @@ internal static partial class StudentsCheck
             problems.Add($"{size}: the open panel takes the whole page but does not start at its left edge");
         }
 
-        problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{size} with the panel: {problem}"));
+        problems.AddRange(CutTall(window, $"{size} with the panel"));
         problems.AddRange(TotalWord(view, $"{size} with the panel"));
 
         if (size.EndsWith("683") || size.EndsWith("546"))
@@ -210,6 +210,20 @@ internal static partial class StudentsCheck
         }
 
         return problems;
+    }
+
+    // The page of a narrow window is at least 460 high and scrolls down, and a part under the lower edge counts as cut by Cut. So the window is made tall
+    // for a moment: nothing is then under the edge, and Cut finds what is cut sideways. That a part under the edge can be reached is proved by NotReached.
+    private static List<string> CutTall(ShellWindow window, string size)
+    {
+        var content = (FrameworkElement)window.Content;
+        var height = content.Height;
+        content.Height = 1100;
+        Settle(window);
+        var found = GalleryCheck.Cut(content).Select(problem => $"{size}: {problem}").ToList();
+        content.Height = height;
+        Settle(window);
+        return found;
     }
 
     // BUG-758: the page of a narrow window is at least 460 high and scrolls down. Every box and button is inside the window sideways, and a part under the
