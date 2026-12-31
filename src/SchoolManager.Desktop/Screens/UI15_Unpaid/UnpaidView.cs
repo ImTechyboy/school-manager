@@ -222,9 +222,9 @@ public sealed class UnpaidView : UserControl, IPageFooter, IFitsNarrow
         });
         box.SetBinding(AutomationProperties.NameProperty, new Binding(nameof(UnpaidLine.TickLabel)) { Mode = BindingMode.OneWay });
         _table.Columns.Add(PartColumn("Tick", box, 64));
-        var student = FormParts.Column("Student", nameof(UnpaidLine.Name), 3);
+        var student = FormParts.Column("Student", nameof(UnpaidLine.Name), 3, wraps: true);
         student.MinWidth = 120;
-        var classColumn = FormParts.Column("Class", nameof(UnpaidLine.Class), 2);
+        var classColumn = FormParts.Column("Class", nameof(UnpaidLine.Class), 2, wraps: true);
         var phone = FormParts.Column("Phone", nameof(UnpaidLine.Phone), 115, isShare: false);
         var oldest = FormParts.Column("Oldest due", nameof(UnpaidLine.OldestDue), 120, isShare: false);
         var late = FormParts.Column("Days late", nameof(UnpaidLine.DaysLate), 100, isShare: false, isNumber: true);

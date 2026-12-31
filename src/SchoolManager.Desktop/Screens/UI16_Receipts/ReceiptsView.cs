@@ -125,9 +125,9 @@ public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
 
         _table.Columns.Add(FormParts.Column("Number", nameof(ReceiptListLine.Number), 136, isShare: false));
         _table.Columns.Add(FormParts.Column("Date", nameof(ReceiptListLine.Date), 120, isShare: false));
-        var student = FormParts.Column("Student", nameof(ReceiptListLine.Student), 3);
+        var student = FormParts.Column("Student", nameof(ReceiptListLine.Student), 3, wraps: true);
         student.MinWidth = 120;
-        var classColumn = FormParts.Column("Class", nameof(ReceiptListLine.Class), 2);
+        var classColumn = FormParts.Column("Class", nameof(ReceiptListLine.Class), 2, wraps: true);
         _table.Columns.Add(student);
         _table.Columns.Add(classColumn);
         _table.Columns.Add(FormParts.Column("Amount", nameof(ReceiptListLine.Amount), 104, isShare: false, isNumber: true));
@@ -142,6 +142,9 @@ public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
         _table.Spare.Add(classColumn);
         _table.Spare.Add(paidBy);
         _table.Spare.Add(_table.Columns[1]);
+
+        // At 540 wide the receipt number goes last of all (Issue 253): the name, the amount and the status stay whole, and the number stands in the panel.
+        _table.Spare.Add(_table.Columns[0]);
         _table.Source = _rows;
         _table.RowOpened += async (_, row) => await Side!.OpenAsync(((ReceiptListLine)row).Row);
 

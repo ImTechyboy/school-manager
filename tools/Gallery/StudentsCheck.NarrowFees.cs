@@ -133,7 +133,8 @@ internal static partial class StudentsCheck
                 problems.Add($"{size}: the table runs under the open panel ({tableEnd:0} of {drawerLeft:0})");
             }
 
-            foreach (var (name, part) in Parts(view, boxes))
+            // The boxes above the list (Excel and Print stand under the list, not beside the panel).
+            foreach (var (name, part) in Parts(view, boxes).Where(one => one.Name is not ("Excel" or "Print")))
             {
                 if (part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X > drawerLeft + 0.5)
                 {
