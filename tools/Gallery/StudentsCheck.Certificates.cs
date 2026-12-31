@@ -97,6 +97,8 @@ internal static partial class StudentsCheck
                 var kind = Named<ComboBox>(page, "CertificateKind");
                 kind.SelectedItem = "Transfer Certificate";
                 Settle(window);
+                Named<TextBox>(page, "CertificateReason").Text = "Moving to another town";
+                Named<TextBox>(page, "CertificateConduct").Text = "Good";
                 var again = Named<Button>(page, "SaveForm");
                 paper.Refuse = "Asha Rao owes ₹2,300. Only the principal can continue.";
                 again.Focus();
@@ -110,6 +112,9 @@ internal static partial class StudentsCheck
                 {
                     yield return $"{role}: after a refusal for fees the keyboard left the form: {Keyboard.FocusedElement?.GetType().Name ?? "nowhere"}";
                 }
+
+                // Typed work stays in the form, so the window closes without a question.
+                Named<Drawer>(page, "Side").AskToLeave = _ => true;
             }
 
             if (role == Role.Principal)
