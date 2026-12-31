@@ -94,7 +94,8 @@ internal static partial class StudentsCheck
         }
 
         ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Print duplicate")));
-        Until(() => paper.Printed.Count == 2);
+        // The printer has it before the page says so: wait for the words too, then read.
+        Until(() => paper.Printed.Count == 2 && SettingsCheck.Words(page).Contains("Duplicate of CHR/0001 was sent to the printer."));
         Settle(window);
 
         if (!paper.Printed[1].Duplicate || !SettingsCheck.Words(page).Contains("Duplicate of CHR/0001 was sent to the printer."))
@@ -244,7 +245,7 @@ internal static partial class StudentsCheck
 
             Named<TextBox>(page, "FindIssued").Text = string.Empty;
             ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Print duplicate")));
-            Until(() => paper.Printed.Count == 2);
+            Until(() => paper.Printed.Count == 2 && Says(page, "Duplicate of "));
             Settle(window);
 
             if (!paper.Printed[1].Duplicate)
@@ -350,7 +351,7 @@ internal static partial class StudentsCheck
         }
 
         ShellCheck.Click(Named<Button>(page, "PrintTestPage"));
-        Until(() => paper.Printed.Count > 0 && paper.Printed[^1].Saved.Number.EndsWith("SAMPLE", StringComparison.Ordinal));
+        Until(() => paper.Printed.Count > 0 && paper.Printed[^1].Saved.Number.EndsWith("SAMPLE", StringComparison.Ordinal) && Says(page, "made-up details"));
 
         if (paper.Printed[^1].Saved.Design != CertificateDesign.Classic || !Says(page, "made-up details"))
         {
@@ -465,7 +466,7 @@ internal static partial class StudentsCheck
         }
 
         ShellCheck.Click(print);
-        Until(() => paper.IdCardSheets.Count == 1);
+        Until(() => paper.IdCardSheets.Count == 1 && Says(page, "2 cards were sent to the printer"));
         Settle(window);
 
         if (paper.IdCardSheets[0].Cards.Count != 2 || !Says(page, "2 cards were sent to the printer"))

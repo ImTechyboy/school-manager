@@ -556,11 +556,7 @@ internal static class PageCheck
         var table = (ListTable)page.Table!;
         var window = Host(page);
 
-        // The work is counted in processor time of this program, not in the time on the wall: on a busy test machine the program is
-        // made to wait for its turn, and that wait is not the work of drawing a screenful.
-        using var me = Process.GetCurrentProcess();
-        me.Refresh();
-        var started = me.TotalProcessorTime;
+        var time = Stopwatch.StartNew();
         const int Steps = 100;
 
         for (var step = 1; step <= Steps; step++)
@@ -569,8 +565,7 @@ internal static class PageCheck
             table.UpdateLayout();
         }
 
-        me.Refresh();
-        var worked = me.TotalProcessorTime - started;
+        time.Stop();
         var drawn = GalleryCheck.Elements(table).OfType<DataGridRow>().Count();
 
         if (drawn > 100)
@@ -578,12 +573,13 @@ internal static class PageCheck
             yield return $"{drawn} rows are drawn, so rows out of view are not left out";
         }
 
-        // A generous limit: one screenful must not take long.
-        if (worked.TotalMilliseconds / Steps > 100)
+        // A generous limit: one screenful must not take long, even on a busy test machine.
+        if (time.ElapsedMilliseconds / Steps > 100)
         {
-            yield return $"Each scroll step took {worked.TotalMilliseconds / Steps:0} ms of processor time";
+            yield return $"Each scroll step took {time.ElapsedMilliseconds / Steps} ms";
         }
 
+        using var me = Process.GetCurrentProcess();
         var megabytes = me.WorkingSet64 / (1024 * 1024);
 
         if (megabytes > MemoryTargetMegabytes)
