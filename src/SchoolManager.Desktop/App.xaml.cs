@@ -1206,6 +1206,15 @@ public partial class App : System.Windows.Application
             },
             Alone = work => _backups is { } runner ? runner.AloneAsync(work) : work(),
             Today = () => clock.Today,
+
+            // The backup made before the year starts is the last one: the top bar shows it at once, without the Backup page.
+            AfterStart = async () =>
+            {
+                if (_backups is { } runner && await runner.StatusAsync() is { } status)
+                {
+                    _window?.ShowBackups(status);
+                }
+            },
         };
     }
 

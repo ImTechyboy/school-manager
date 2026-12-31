@@ -218,6 +218,27 @@ internal static class NewYearCheck
             yield return $"Steps: starting asked {asked} times, made {parts.Made} backups and said \"{page.Message}\"";
         }
 
+        // Issue 240: the top bar is asked for the new backup time at once, and the page then plans the year after.
+        var words = SettingsCheck.Words(page);
+
+        if (parts.TopBarAsked != 1)
+        {
+            yield return $"Steps: the top bar was asked for the backup time {parts.TopBarAsked} times after the year started";
+        }
+
+        if (Named<TextBox>(page, "YearLabel").Text != "2028-29" || Named<DatePicker>(page, "YearFrom").SelectedDate != new DateTime(2028, 4, 1)
+            || Named<DatePicker>(page, "YearTo").SelectedDate != new DateTime(2029, 3, 31) || !words.Contains("Not saved yet.")
+            || words.Any(one => one.Contains("can still be changed", StringComparison.Ordinal)))
+        {
+            yield return "Steps: after the year started the page does not show the next year to plan (2028-29, 1 Apr 2028 to 31 Mar 2029) as not saved";
+        }
+
+        if (words.Any(one => one.Contains("are not in the new year yet", StringComparison.Ordinal))
+            || words.Count(one => one.StartsWith("Save the dates of the next year first.", StringComparison.Ordinal)) != 2)
+        {
+            yield return "Steps: after the year started the lines for sections and fee amounts are not about the next year";
+        }
+
         window.Close();
     }
 
@@ -230,6 +251,11 @@ internal static class NewYearCheck
                 BackupFolder = () => Task.FromResult<string?>("D:\\Backups"),
                 AskToStart = (_, _, _) => ask?.Invoke() ?? true,
                 Today = () => new DateOnly(2027, 3, 20),
+                AfterStart = () =>
+                {
+                    backups.TopBarAsked++;
+                    return Task.CompletedTask;
+                },
             },
             new CurrentUser(1, "Test user", Role.Principal));
         var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, dark, at => at == PageId.Home ? page : null);
@@ -252,6 +278,8 @@ internal static class NewYearCheck
     {
         public int Made { get; private set; }
 
+        public int TopBarAsked { get; set; }
+
         public Result<BackupInfo> Make(BackupKind kind, string folder, CurrentUser user)
         {
             Made++;
@@ -266,7 +294,7 @@ internal static class NewYearCheck
     // Stands in for the store: the same school, step by step, kept in memory.
     private sealed class Year : INewYearStore
     {
-        private static readonly NewYearDates Now = new("2026-27", new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31));
+        private NewYearDates _now = new("2026-27", new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31));
 
         public NewYearDates? Next { get; private set; }
 
@@ -313,7 +341,7 @@ internal static class NewYearCheck
             }
 
             return Result.Success(new NewYearState(
-                Now, Next, SectionsToCopy, SectionsToCopy * 4, FeePlansToCopy,
+                _now, Next, SectionsToCopy, SectionsToCopy * 4, FeePlansToCopy,
                 [new NewYearClass(8, null, "Class 8"), new NewYearClass(9, null, "Class 9")], sections,
                 [new NewYearMove("Class 8 A", 28, 2, 0, Decided ? 0 : 1), new NewYearMove("Class 9 A", 30, 0, 0, 0)], problems,
                 [new NewYearPlace(
@@ -372,6 +400,12 @@ internal static class NewYearCheck
         public Result<NewYearStarted> Start(CurrentUser user)
         {
             Started = true;
+
+            // As in the store: the new year is the current one, there is no next year yet, and what this year has is not in it.
+            _now = Next!;
+            Next = null;
+            SectionsToCopy = 3;
+            FeePlansToCopy = 6;
             return Result.Success(new NewYearStarted(28, 2, 0, 90));
         }
     }

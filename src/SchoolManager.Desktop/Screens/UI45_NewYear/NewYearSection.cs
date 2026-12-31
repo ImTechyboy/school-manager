@@ -19,6 +19,9 @@ public sealed record NewYearParts(INewYearStore Store, IBackups Backups)
     /// <summary>Runs the last step while no other backup is running.</summary>
     public Func<Func<Task<Result<NewYearStarted>>>, Task<Result<NewYearStarted>>> Alone { get; init; } = work => work();
 
+    /// <summary>Runs after the year has started, so the rest of the app can show the backup that was made first (the top bar).</summary>
+    public Func<Task> AfterStart { get; init; } = () => Task.CompletedTask;
+
     /// <summary>Today, to see whether the new year is far away.</summary>
     public Func<DateOnly> Today { get; init; } = () => DateOnly.FromDateTime(DateTime.Today);
 
@@ -221,6 +224,9 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
     private void Show(NewYearState state)
     {
         var edited = DatesChanged();
+
+        // The year has started: the boxes still hold the dates of the year that began, so they show the next year to plan.
+        var started = _state is { } before && before.Current.Label != state.Current.Label;
         _state = state;
         _now.Text = $"The school works in {state.Current.Label} now ({IndianFormat.Date(state.Current.From)} to {IndianFormat.Date(state.Current.To)}).";
 
@@ -230,7 +236,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
             _from.SelectedDate = next.From.ToDateTime(TimeOnly.MinValue);
             _to.SelectedDate = next.To.ToDateTime(TimeOnly.MinValue);
         }
-        else if (!_busy && _label.Text.Length == 0)
+        else if (!_busy && (started || _label.Text.Length == 0))
         {
             var from = state.Current.To.AddDays(1);
             _label.Text = Label(from.Year);
@@ -239,12 +245,16 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
         }
 
         _datesState.Text = state.Next is null ? "Not saved yet." : "✓ Saved. The dates can still be changed until the year starts.";
-        _classesState.Text = state.SectionsToCopy == 0 && state.SubjectsToCopy == 0 && state.Next is not null
+        _classesState.Text = state.Next is null
+            ? $"Save the dates of the next year first. Then its sections and subjects can be copied from {state.Current.Label}."
+            : state.SectionsToCopy == 0 && state.SubjectsToCopy == 0
             ? "✓ The classes, sections, teachers and subjects of this year are in the new year."
             : $"{state.SectionsToCopy} sections and {state.SubjectsToCopy} subjects of this year are not in the new year yet.";
         _sections.Text = state.NextSections.Count == 0 ? string.Empty : "In the new year: " + string.Join(", ", state.NextSections);
         _classBox.ItemsSource = state.Classes.Select(one => one.Name).ToList();
-        _feesState.Text = state.Next is not null && state.FeePlansToCopy == 0
+        _feesState.Text = state.Next is null
+            ? $"Save the dates of the next year first. Then its fee amounts can be copied from {state.Current.Label}."
+            : state.FeePlansToCopy == 0
             ? "✓ The fee amounts of this year are in the new year, with their due dates a year later."
             : $"{state.FeePlansToCopy} fee amounts of this year are not in the new year yet.";
 
@@ -618,6 +628,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
 
         if (started.IsSuccess)
         {
+            await _parts.AfterStart();
             var one = started.Value;
             _done.Text = $"The school year {next.Label} has started. {one.Promoted} students moved up, {one.Repeated} stay in their class, "
                 + $"{one.PassedOut} passed out. {one.FeesMade} fees were made.";
