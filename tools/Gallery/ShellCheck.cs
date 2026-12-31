@@ -63,6 +63,7 @@ internal static class ShellCheck
         problems.AddRange(Leaving(themes));
         problems.AddRange(Warning(themes));
         problems.AddRange(Cursor(themes));
+        problems.AddRange(ThemeAtLogin(themes));
         problems.AddRange(Helpers());
         problems.AddRange(Problem(themes, folder));
         problems.AddRange(About(themes, folder));
@@ -948,10 +949,17 @@ internal static class ShellCheck
     internal static ShellWindow Open(
         ThemeService themes, Role role, int width, int height, bool dark = false,
         Func<PageId, FrameworkElement?>? pages = null, ProblemReport? report = null, ISearchQueries? search = null,
-        PracticeActions? practice = null, bool onScreen = false, bool fitScreen = false)
+        PracticeActions? practice = null, bool onScreen = false, bool fitScreen = false,
+        long userId = 1, IUserChoices? choices = null, bool applyLook = true)
     {
+        // The login screen has put the look on screen before the window of a user opens (Issue 255).
+        if (applyLook)
+        {
+            themes.Apply(dark ? AppTheme.Dark : AppTheme.Light);
+        }
+
         var services = new ShellServices(
-            new CurrentUser(1, "Test user", role), themes, new Choices(dark), null, _ => { })
+            new CurrentUser(userId, "Test user", role), themes, choices ?? new Choices(dark), null, _ => { })
         {
             Pages = pages,
             Report = report,
@@ -1016,6 +1024,62 @@ internal static class ShellCheck
     {
         public Result<ReportData> Read() =>
             Result.Success(new ReportData([new TableCount("student", 1)], [], ["Asha Verma"], [], ["98765 43210"], null, null));
+    }
+
+    private static Button ThemeButtonOf(Window window) => GalleryCheck.Elements(window).OfType<Button>().First(button => button.Name == "ThemeButton");
+
+    // Issue 255: the look follows the PC. The mode on screen stays when another user logs in; the button saves it on the user's row.
+    private static IEnumerable<string> ThemeAtLogin(ThemeService themes)
+    {
+        var rows = new ChoicesOfUsers();
+        var first = Open(themes, Role.Principal, 1366, 720, dark: true, userId: 1, choices: rows);
+
+        if (themes.Current != AppTheme.Dark || !rows.Read(1).Dark || ThemeButtonOf(first).Content is not "Light")
+        {
+            yield return "Theme at login: Dark on screen did not stay when the first user logged in";
+        }
+
+        first.Close();
+
+        // Another user, whose row says Light because they never pressed the button, logs in while Dark is on screen.
+        var second = Open(themes, Role.Accountant, 1366, 720, userId: 2, choices: rows, applyLook: false);
+
+        if (themes.Current != AppTheme.Dark || !rows.Read(2).Dark || ThemeButtonOf(second).Content is not "Light")
+        {
+            yield return "Theme at login: the program went back to Light when another user logged in";
+        }
+
+        Click(ThemeButtonOf(second));
+
+        if (themes.Current != AppTheme.Light || rows.Read(2).Dark || rows.Read(1).Dark is false)
+        {
+            yield return "Theme at login: the button did not save Light on the row of the current user only";
+        }
+
+        second.Close();
+        var back = Open(themes, Role.Principal, 1366, 720, userId: 1, choices: rows, applyLook: false);
+
+        if (themes.Current != AppTheme.Light || rows.Read(1).Dark || ThemeButtonOf(back).Content is not "Dark")
+        {
+            yield return "Theme at login: Light did not stay when the first user logged in again";
+        }
+
+        back.Close();
+        themes.Apply(AppTheme.Light);
+    }
+
+    // Each user has a row of their own, as in the database. A user who never pressed the button has Light.
+    internal sealed class ChoicesOfUsers : IUserChoices
+    {
+        private readonly Dictionary<long, UserChoices> _rows = [];
+
+        public UserChoices Read(long userId) => _rows.TryGetValue(userId, out var row) ? row : new UserChoices(false, SidebarFolded: false);
+
+        public Result Save(long userId, UserChoices choices)
+        {
+            _rows[userId] = choices;
+            return Result.Success();
+        }
     }
 
     private sealed class Choices(bool dark) : IUserChoices
