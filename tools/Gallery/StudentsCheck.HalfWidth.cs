@@ -102,7 +102,10 @@ internal static partial class StudentsCheck
             var drawer = Side(page);
             var drawerLeft = drawer.TranslatePoint(default, scroll).X;
 
-            if (drawer.ActualWidth < scroll.ViewportWidth - 40)
+            var pageLeft = page.TranslatePoint(default, scroll).X;
+            var wholePage = drawer.ActualWidth >= page.ActualWidth - 1;
+
+            if (!wholePage)
             {
                 // The list itself stops where the panel starts, so no column is under it (DEC-152, as on Receipts).
                 var tableEnd = table.TranslatePoint(new Point(table.ActualWidth, 0), scroll).X;
@@ -122,9 +125,15 @@ internal static partial class StudentsCheck
                     }
                 }
             }
-            else if (drawerLeft > 1 || drawer.ActualWidth < scroll.ViewportWidth - 1)
+            else if (Math.Abs(drawerLeft - pageLeft) > 1)
             {
-                problems.Add($"{size}: the open panel neither leaves the list room nor takes the whole page");
+                problems.Add($"{size}: the open panel takes the whole page but does not start at its left edge");
+            }
+
+            // With less than 300 left beside it, the panel must take the whole page, and with more it must leave that room.
+            if (!wholePage && page.ActualWidth - drawer.ActualWidth < 299)
+            {
+                problems.Add($"{size}: the open panel leaves the list only {page.ActualWidth - drawer.ActualWidth:0} of room, and does not take the whole page");
             }
 
             if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
