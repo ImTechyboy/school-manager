@@ -119,8 +119,12 @@ public sealed class SettingsPage : UserControl, IPageFooter, IFitsNarrow
         _tabs.SelectedIndex = 0;
     }
 
-    /// <summary>The sections wrap and give up room at half a screen (Issue 253, DEC-155).</summary>
-    public bool FitsNarrow => true;
+    // The sections that do not fit a half-width window yet keep the least width of 992 and scroll sideways, so nothing is cut off.
+    // They come one by one (Issue 253 part 2); the other sections are checked by SettingsCheck.HalfWidth.
+    private static readonly string[] NotYet = ["Classes", "Subjects", "Fees", "Licence", "Staff attendance", "New school year"];
+
+    /// <summary>True while the section shown fits a window down to 540 (Issue 253, DEC-155).</summary>
+    public bool FitsNarrow => _tabs.SelectedItem is string name && !NotYet.Contains(name);
 
     public Button? MainButton => _body.Content switch
     {

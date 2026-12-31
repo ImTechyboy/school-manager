@@ -381,44 +381,71 @@ internal static class SettingsCheck
         }
     }
 
-    // Issue 253 (DEC-155): every section at half a screen and the smallest window: no sideways scroll bar, nothing past the right edge, nothing cut.
+    // Issue 253 (DEC-155): every section that says it fits (SettingsPage.FitsNarrow), with each tab inside it, as admin and as principal, at half a
+    // screen and in the smallest window: no sideways scroll bar, nothing past the right edge, nothing cut. The sections that say they do not fit keep
+    // the least width and scroll sideways (BUG-782), and a section is left out of the list in the page only when this check passes for it.
     internal static IEnumerable<string> HalfWidth(ThemeService themes)
     {
-        foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
+        foreach (var role in new[] { Role.Admin, Role.Principal })
         {
-            var (window, page) = Open(themes, new School(), width, height, Role.Admin);
-            var scroll = (ScrollViewer)window.FindName("PageScroll");
-            var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
-
-            for (var at = 0; at < tabs.Items.Count; at++)
+            foreach (var (width, height) in HalfWidthProbe.Sizes)
             {
-                var size = $"Settings, {tabs.Items[at]}, at {width} wide";
-                tabs.SelectedIndex = at;
-                window.UpdateLayout();
-                ShellCheck.Pump();
-                ShellCheck.Pump();
+                var (window, page) = Open(themes, new School(), width, height, role);
+                var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().First();
+                var checkedSections = 0;
 
-                if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+                for (var at = 0; at < tabs.Items.Count; at++)
                 {
-                    yield return $"{size}: the page scrolls sideways by {scroll.ScrollableWidth:0}";
+                    tabs.SelectedIndex = at;
+                    window.UpdateLayout();
+                    ShellCheck.Pump();
+                    ShellCheck.Pump();
+                    var name = $"Settings as {role}, {tabs.Items[at]}, at {width} wide";
+
+                    if (!page.FitsNarrow)
+                    {
+                        // The window keeps this section at its least width, so it scrolls sideways and nothing is out of reach.
+                        var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+                        if (scroll.ComputedHorizontalScrollBarVisibility != Visibility.Visible)
+                        {
+                            yield return $"{name}: the page does not fit but has no sideways scroll bar";
+                        }
+
+                        continue;
+                    }
+
+                    checkedSections++;
+
+                    foreach (var problem in HalfWidthProbe.Problems(window, page, name))
+                    {
+                        yield return problem;
+                    }
+
+                    // The tabs inside the section too (Fees and Staff attendance have them).
+                    foreach (var inner in GalleryCheck.Elements(page).OfType<SegmentedChoice>().Where(one => one != tabs && one.IsVisible))
+                    {
+                        for (var tab = 0; tab < inner.Items.Count; tab++)
+                        {
+                            inner.SelectedIndex = tab;
+                            window.UpdateLayout();
+                            ShellCheck.Pump();
+
+                            foreach (var problem in HalfWidthProbe.Problems(window, page, $"{name}, {inner.Items[tab]}"))
+                            {
+                                yield return problem;
+                            }
+                        }
+                    }
                 }
 
-                foreach (var part in GalleryCheck.Elements(page).OfType<FrameworkElement>()
-                    .Where(one => one.IsVisible && one.ActualWidth > 0 && one is TextBlock or Button or TextBox or ComboBox or ListTable)
-                    .Select(one => (Part: one, Edge: one.TranslatePoint(new Point(one.ActualWidth, 0), scroll).X))
-                    .Where(one => one.Edge > scroll.ViewportWidth + 0.5)
-                    .Take(4))
+                if (checkedSections < 5)
                 {
-                    yield return $"{size}: {part.Part.GetType().Name} {(part.Part is TextBlock text ? text.Text : part.Part.Name)} ends at {part.Edge:0} of {scroll.ViewportWidth:0}";
+                    yield return $"Settings as {role} at {width} wide: only {checkedSections} sections were checked";
                 }
 
-                foreach (var problem in GalleryCheck.Cut(page))
-                {
-                    yield return $"{size}: {problem}";
-                }
+                window.Close();
             }
-
-            window.Close();
         }
     }
 
