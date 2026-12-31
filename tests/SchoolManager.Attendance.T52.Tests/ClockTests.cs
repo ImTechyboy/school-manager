@@ -147,6 +147,34 @@ public sealed class ClockTests
     }
 
     [Fact]
+    public async Task A_refused_pause_and_a_first_resume_that_gets_no_reply_still_end_with_a_resume()
+    {
+        await using var machine = new FakeT52Machine([]) { RefusePause = true, ResumeIgnored = 1 };
+
+        var fix = await Reader(machine).FixClockAsync(() => new DateTime(2026, 12, 28, 11, 0, 0), TestContext.Current.CancellationToken);
+
+        Assert.False(fix.Succeeded);
+        Assert.True(fix.Resumed);
+        Assert.False(machine.Paused);
+    }
+
+    [Fact]
+    public async Task A_cancel_after_part_one_and_a_first_resume_that_gets_no_reply_still_end_with_a_resume()
+    {
+        await using var machine = new FakeT52Machine([]) { PartOneAckDelay = TimeSpan.FromSeconds(1), ResumeIgnored = 1 };
+        using var stop = new CancellationTokenSource();
+        var task = Reader(machine).FixClockAsync(() => new DateTime(2026, 12, 28, 11, 0, 0), stop.Token);
+
+        await WaitForAsync(() => machine.Requests.Any(request => request[6] == 0x0F));
+        await stop.CancelAsync();
+        var fix = await task;
+
+        Assert.False(fix.Succeeded);
+        Assert.True(fix.Resumed);
+        Assert.False(machine.Paused);
+    }
+
+    [Fact]
     public async Task A_clock_that_was_set_but_cannot_be_read_back_says_so()
     {
         await using var machine = new FakeT52Machine([]) { SilentClockRead = true };
