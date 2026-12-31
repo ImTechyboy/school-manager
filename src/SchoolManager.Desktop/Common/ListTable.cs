@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Domain.Amounts;
 
@@ -331,6 +332,8 @@ public sealed class ListTable : DataGrid
         // last total: every width is rounded, and many of them together could be wider than the table.
         var last = Columns.LastOrDefault(column => totals!.ContainsKey(column.SortMemberPath ?? string.Empty));
 
+        var money = new List<(TextBlock Cell, DataGridColumn Column)>();
+
         foreach (var column in Columns.TakeWhile(column => last is not null && column.DisplayIndex <= last.DisplayIndex))
         {
             var isMoney = totals!.TryGetValue(column.SortMemberPath ?? string.Empty, out var amount);
@@ -346,10 +349,35 @@ public sealed class ListTable : DataGrid
 
             if (isMoney)
             {
-                // A total is never cut with dots, even beside an open side panel at the smallest window (Issue 235):
-                // its column is never narrower than the whole amount. The total is the longest amount of the column.
-                cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                column.MinWidth = Math.Max(column.MinWidth, Math.Ceiling(cell.DesiredSize.Width) + 2);
+                money.Add((cell, column));
+            }
+        }
+
+        // Measured when the table is on show, so the cell has the font it will be drawn in.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitTotals(money));
+    }
+
+    /// <summary>
+    /// A total is never cut with dots, even beside an open side panel at the smallest window (Issue 235): its column
+    /// is never narrower than the whole amount. The total is the longest amount of the column.
+    /// </summary>
+    private void FitTotals(List<(TextBlock Cell, DataGridColumn Column)> money)
+    {
+        foreach (var (cell, column) in money.Where(one => _totals is not null && _totals.Children.Contains(one.Cell)))
+        {
+            // The cell itself is as wide as its column, so a copy without a width tells how wide the amount is.
+            var probe = new TextBlock { Text = cell.Text, Padding = cell.Padding, FontWeight = cell.FontWeight };
+            probe.SetResourceReference(StyleProperty, "CellNumber");
+            _totals!.Children.Add(probe);
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var needed = Math.Ceiling(probe.DesiredSize.Width) + 2;
+            _totals.Children.Remove(probe);
+
+            column.MinWidth = Math.Max(column.MinWidth, needed);
+
+            if (column.Width.UnitType == DataGridLengthUnitType.Pixel && column.Width.Value < needed)
+            {
+                column.Width = new DataGridLength(needed);
             }
         }
     }
