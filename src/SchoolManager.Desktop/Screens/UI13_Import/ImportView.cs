@@ -254,7 +254,7 @@ public sealed class ImportView : UserControl, IUnsavedWork
     {
         var tabs = new SegmentedChoice
         {
-            Name = "ImportTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 8),
+            Name = "ImportTabs", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 8),
         };
         tabs.Items.Add($"Rows to fix ({IndianFormat.Count(problems)})");
         tabs.Items.Add($"Brothers and sisters ({IndianFormat.Count(groups)})");

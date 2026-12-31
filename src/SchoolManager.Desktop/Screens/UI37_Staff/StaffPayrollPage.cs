@@ -15,7 +15,7 @@ public sealed class StaffPayrollPage : UserControl, IPageFooter, IPageTitle, IUn
 {
     private readonly StaffPage _staff;
     private readonly PayrollPage? _payroll;
-    private readonly SegmentedChoice _choice = new() { Name = "StaffPayrollChoice", HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly SegmentedChoice _choice = new() { Name = "StaffPayrollChoice", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left };
 
     public StaffPayrollPage(StaffPage staff, PayrollPage? payroll, Action<DateOnly>? openAttendance = null)
     {

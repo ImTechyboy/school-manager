@@ -13,8 +13,8 @@
                 <ControlTemplate TargetType="TabItem">
                     <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="Transparent"
                             BorderThickness="0,0,0,3" CornerRadius="8,8,0,0" Padding="{TemplateBinding Padding}"
-                            Margin="0,0,4,0">
-                        <!-- Only the tab name is semi-bold: the font of a tab is passed on to all that is inside it (BUG-646). The space between tabs is on the border, so the tab is not cut (BUG-650). -->
+                            Margin="0,0,8,6">
+                        <!-- Only the tab name is semi-bold: the font of a tab is passed on to all that is inside it (BUG-646). The space between tabs is on the border, so the tab is not cut (BUG-650): 8 to the next tab on the row and 6 to the row under it, so tabs that wrap onto a second row never touch (Issue 258). The panel below takes the 6 of the last row back, so the line under the tabs stays where it was. -->
                         <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           RecognizesAccessKey="True" TextElement.FontWeight="SemiBold" />
                     </Border>
@@ -52,7 +52,7 @@
                         </Grid.RowDefinitions>
                         <Border Grid.Row="0" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                             <!-- A small space on the left and on top, so the focus outline of the first tab is not cut by the edge (BUG-654, BUG-666). -->
-                            <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1" Margin="4,4,0,0" />
+                            <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1" Margin="4,4,0,-6" />
                         </Border>
                         <Border Grid.Row="1" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                                 KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.DirectionalNavigation="Contained"

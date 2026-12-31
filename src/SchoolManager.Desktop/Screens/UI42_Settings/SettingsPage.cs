@@ -110,8 +110,7 @@ public sealed class SettingsPage : UserControl, IPageFooter
             () => new UsersSection(parts.Work, parts.Clock, user));
 
         // Each as wide as its own words: equal widths would cut "Calendar and holidays" on a small screen.
-        _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
-        _tabs.ItemMinWidth = 100;
+        _tabs.WrapAsTabs();
         _tabs.SelectionChanged += (_, _) => Choose(_tabs.SelectedIndex);
         var page = new StackPanel();
         page.Children.Add(_tabs);

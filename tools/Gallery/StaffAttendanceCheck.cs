@@ -25,6 +25,7 @@ internal static class StaffAttendanceCheck
         {
             problems.AddRange(Look(themes, theme, folder));
             problems.AddRange(PlainTabs(themes, theme));
+            problems.AddRange(TabsApart(themes, theme, folder));
         }
 
         problems.AddRange(Receptionist(themes));
@@ -168,6 +169,66 @@ internal static class StaffAttendanceCheck
         window.UpdateLayout();
         ShellCheck.Pump();
         return GalleryCheck.Cut(page).ToList();
+    }
+
+    // Issue 258: tabs that wrap onto a second row do not touch. Tabs on a row are at least 8 apart, rows at least 6, at 1080, 683 and 546 wide,
+    // and the outline of the first tab is still whole (BUG-654, BUG-666).
+    private static IEnumerable<string> TabsApart(ThemeService themes, AppTheme theme, string folder)
+    {
+        themes.Apply(theme);
+
+        foreach (var width in new[] { 1080, 683, 546 })
+        {
+            var tabs = new TabControl();
+
+            foreach (var header in new[] { "School", "Classes and sections", "Subjects", "Users", "Backups", "Fees", "Exams", "Transport", "New school year" })
+            {
+                tabs.Items.Add(new TabItem { Header = header, Content = new TextBlock { Text = header } });
+            }
+
+            var window = new Window { Content = tabs, Width = width, Height = 320, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000 };
+            window.SetResourceReference(Control.BackgroundProperty, "Background");
+            window.Show();
+            ShellCheck.Pump();
+            window.UpdateLayout();
+
+            var frames = tabs.Items.Cast<TabItem>()
+                .Select(tab => (Border)tab.Template.FindName("Frame", tab))
+                .Select(frame => new Rect(frame.TranslatePoint(default, tabs), frame.RenderSize))
+                .ToList();
+
+            for (var i = 0; i < frames.Count; i++)
+            {
+                for (var j = i + 1; j < frames.Count; j++)
+                {
+                    var (a, b) = (frames[i], frames[j]);
+                    var across = Math.Max(b.Left - a.Right, a.Left - b.Right);
+                    var down = Math.Max(b.Top - a.Bottom, a.Top - b.Bottom);
+
+                    if ((across < 0 && down < 0) || (across < 0 && down < 5.5) || (down < 0 && across < 7.5))
+                    {
+                        yield return $"Tabs, {theme}, {width} wide: tab {i + 1} and tab {j + 1} touch ({across:0} across, {down:0} down)";
+                    }
+                }
+            }
+
+            if (width == 546)
+            {
+                GalleryCheck.Save(tabs, 1, Path.Combine(folder, $"tabs-wrapped-{theme}-546.png"));
+            }
+
+            if (frames.Min(one => one.Top) < 3 || frames.Min(one => one.Left) < 4)
+            {
+                yield return $"Tabs, {theme}, {width} wide: the first tab is too close to the edge, so its focus outline is cut";
+            }
+
+            if (frames.Select(one => Math.Round(one.Top)).Distinct().Count() < 2 && width < 700)
+            {
+                yield return $"Tabs, {theme}, {width} wide: the tabs did not wrap onto a second row, so the check shows nothing";
+            }
+
+            window.Close();
+        }
     }
 
     // The Students and Staff tabs of the attendance page have the same tab look: the names are semi-bold, the text inside is not, and
