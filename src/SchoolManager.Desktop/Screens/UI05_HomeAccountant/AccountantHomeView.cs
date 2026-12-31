@@ -64,14 +64,15 @@ public sealed class AccountantHomeView : HomeView
         }
         else
         {
-            list.Children.Add(Wrapping(Table(
+            // The room is short in a half-width window: Paid by, Time, No. and Class go first (DEC-155).
+            list.Children.Add(Spare(Wrapping(Table(
                 ["No.", "Time", "Student", "Class", "Amount", "Paid by", "Status"],
                 home.Receipts.Take(10).Select(row => (IReadOnlyList<string>)
                 [
                     row.Number, TimeOfDay(row.MadeAt), row.Student, row.Class, IndianFormat.Rupees(row.Total), CollectFeeView.NameOf(row.PaidBy),
                     ReceiptWords.Of(row.Status),
                 ]),
-                4), 2));
+                4), 2), 5, 1, 0, 3));
         }
 
         var all = FormParts.Button("See all", "SecondButton", () => Ask(HomeAsk.Receipts));

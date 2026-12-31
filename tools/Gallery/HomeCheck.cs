@@ -38,6 +38,7 @@ internal static class HomeCheck
         }
 
         problems.AddRange(Narrow(themes));
+        problems.AddRange(HalfWidthHomes(themes, folder));
         problems.AddRange(Asks(themes));
         problems.AddRange(LatePunches(themes));
         problems.AddRange(StaffTodayCards(themes));
@@ -81,6 +82,73 @@ internal static class HomeCheck
             foreach (var problem in GalleryCheck.Cut(view))
             {
                 yield return $"{role} at 1080 x 560: {problem}";
+            }
+
+            window.Close();
+        }
+    }
+
+    // Issue 253 (DEC-155): every home fits a window of half a screen and the smallest one without a sideways scroll bar. The buttons and
+    // cards wrap, the small tables hide their spare columns, and nothing runs past the right edge.
+    private static IEnumerable<string> HalfWidthHomes(ThemeService themes, string folder)
+    {
+        var homes = new (string Name, Role Role, Func<HomeView> Make)[]
+        {
+            ("accountant", Role.Accountant, () => Accountant(Ok(Money()))),
+            ("principal", Role.Principal, () => Principal(Ok(Money()), old: true)),
+            ("clerk", Role.AdmissionClerk, Office),
+            ("receptionist", Role.Receptionist, Receptionist),
+        };
+
+        foreach (var (name, role, make) in homes)
+        {
+            foreach (var problem in HalfWidth(themes, role, make, name, folder))
+            {
+                yield return problem;
+            }
+        }
+    }
+
+    // Also used by the teacher's Home (TeacherCheck). A picture of the smallest window is saved for the ones that name a folder.
+    internal static IEnumerable<string> HalfWidth(ThemeService themes, Role role, Func<HomeView> make, string name, string? folder)
+    {
+        foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
+        {
+            var size = $"{name} home at {width}";
+            var view = make();
+            view.OfferPractice();
+            var window = ShellCheck.Open(themes, role, width, height, dark: false, at => at == PageId.Home ? view : null);
+            SettingsCheck.Until(() => view.IsReady);
+            window.UpdateLayout();
+            ShellCheck.Pump();
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+            if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+            {
+                yield return $"{size}: the page scrolls sideways";
+            }
+
+            // Nothing runs past the right edge of the page. The first few are named, with how far.
+            var past = GalleryCheck.Elements(view).OfType<FrameworkElement>()
+                .Where(part => part.IsVisible && part.ActualWidth > 0 && part is TextBlock or Button or Border or TextBox or ComboBox)
+                .Select(part => (Part: part, Edge: part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X))
+                .Where(one => one.Edge > scroll.ViewportWidth + 0.5)
+                .Take(5)
+                .Select(one => $"{one.Part.GetType().Name} {(one.Part is TextBlock text ? $"\"{text.Text}\"" : one.Part.Name)} ends at {one.Edge:0} of {scroll.ViewportWidth:0}");
+
+            foreach (var line in past)
+            {
+                yield return $"{size}: {line}";
+            }
+
+            foreach (var problem in GalleryCheck.Cut(view))
+            {
+                yield return $"{size}: {problem}";
+            }
+
+            if (folder is not null && width == 546)
+            {
+                GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"home-half-{name}-546.png"));
             }
 
             window.Close();
@@ -368,6 +436,15 @@ internal static class HomeCheck
         "Meera", new Morning(), () => Task.FromResult(read),
         () => Task.FromResult<BackupStatus?>(new BackupStatus(true, null, old, false, false)),
         staffToday: () => Task.FromResult(Result.Success(SampleToday(fresh: true))));
+
+    private static OfficeHomeView Receptionist() => new(
+        "Rita", new Morning(), null,
+        () => Task.FromResult(Result.Success<IReadOnlyList<AbsentStudent>>(
+        [
+            new AbsentStudent("Asha Rao", "Class 1 A", "Meena Rao", "98765 43210"),
+            new AbsentStudent("Venkatanarasimharajuvaripeta Subrahmanyeswara", "Class 11 Science A", "श्रीकृष्ण प्रियंका द्विवेदी", "98765 43211"),
+        ])),
+        () => Task.FromResult(Result.Success(SampleToday(fresh: true))));
 
     private static OfficeHomeView Office() => new("Cara", new Morning(), () => Task.FromResult(
         Result.Success<IReadOnlyList<StudentMove>>(

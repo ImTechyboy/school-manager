@@ -69,11 +69,13 @@ public sealed class OfficeHomeView : HomeView
             {
                 var absentList = absent.Value.Count == 0
                     ? (System.Windows.UIElement)FormParts.Text(NoAbsent)
-                    : Wrapping(
-                        Table(
-                            ["Student", "Class", "Parent", "Phone"],
-                            absent.Value.Select(row => (IReadOnlyList<string>)[row.Name, row.ClassName, row.Parent ?? string.Empty, row.Phone ?? string.Empty])),
-                        0, 2);
+                    : Spare(
+                        Wrapping(
+                            Table(
+                                ["Student", "Class", "Parent", "Phone"],
+                                absent.Value.Select(row => (IReadOnlyList<string>)[row.Name, row.ClassName, row.Parent ?? string.Empty, row.Phone ?? string.Empty])),
+                            0, 2),
+                        2, 1);
                 into.Children.Add(FormParts.Card("Absent today", absentList));
             }
         }
@@ -92,7 +94,7 @@ public sealed class OfficeHomeView : HomeView
 
         var list = read.Value.Count == 0
             ? (System.Windows.UIElement)FormParts.Text(NoAdmissions)
-            : Wrapping(
+            : Spare(Wrapping(
                 Table(
                     ["Admitted", "Admission no.", "Student", "Class", "Parent", "Phone"],
                     read.Value.Select(row => (IReadOnlyList<string>)
@@ -100,7 +102,7 @@ public sealed class OfficeHomeView : HomeView
                         IndianFormat.Date(row.On), row.AdmissionNo, row.Name, row.ClassName, row.Parent ?? string.Empty,
                         row.Phone ?? string.Empty,
                     ])),
-                2, 4);
+                2, 4), 5, 4, 1);
         into.Children.Add(FormParts.Card("Last admissions", list));
         return null;
     }
