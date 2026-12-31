@@ -90,7 +90,8 @@ internal static partial class StudentsCheck
 
             problems.AddRange(GalleryCheck.Cut(page).Select(problem => $"{size}: {problem}"));
 
-            if (width != 540)
+            // At 1366 and 1080 this is the very window of students-Light-{width}-list.png (the same page, size and look), so it is not saved twice.
+            if (width is not (540 or 1366 or 1080))
             {
                 GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"students-half-{width}-list.png"));
             }
