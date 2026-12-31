@@ -31,10 +31,27 @@ public sealed class PracticeBar : Border
         var words = FormParts.Text("PRACTICE. Made-up data, nothing here is real.", "SectionTitle");
         words.VerticalAlignment = VerticalAlignment.Center;
 
-        var row = new DockPanel();
-        row.Children.Add(buttons);
-        row.Children.Add(words);
-        Child = row;
+        words.TextWrapping = TextWrapping.Wrap;
+        _buttons = buttons;
+        _row = new DockPanel();
+        _row.Children.Add(buttons);
+        _row.Children.Add(words);
+        Child = _row;
+    }
+
+    private readonly StackPanel _buttons;
+    private readonly DockPanel _row;
+
+    /// <summary>
+    /// In a window of half a screen the two buttons go under the words, so that neither is cut off (Issue 236). The buttons wrap
+    /// again to the right when there is room.
+    /// </summary>
+    public void Compact(bool compact)
+    {
+        DockPanel.SetDock(_buttons, compact ? Dock.Bottom : Dock.Right);
+        _buttons.Margin = compact ? new Thickness(0, 6, 0, 0) : default;
+        _buttons.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        _row.InvalidateMeasure();
     }
 
     public Button Reset { get; }
