@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using SchoolManager.Application.Backup;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
@@ -47,6 +48,44 @@ public sealed class ReceiptRecordsTests : FeeTests
         Assert.Equal(CancelReceiptAction.OnlyToday, (await Read(Accountant, tomorrow.Id)).CancelRefusal);
         Assert.Null((await Read(Head, tomorrow.Id)).CancelRefusal);
         Assert.True((await Cancel(Head, tomorrow.Id)).IsSuccess);
+    }
+
+    // TEST-096, Issue 260: the plug is pulled while a receipt is being cancelled. It stays valid, nothing is written to the history, what the
+    // student owes and the cash of the day book are as they were. Then the same cancel is made, whole.
+    [Theory]
+    [InlineData("UPDATE ON receipt")]
+    [InlineData("INSERT ON audit_log WHEN NEW.action = 'CANCEL'")]
+    public async Task A_stopped_cancel_changes_nothing_the_clerk_can_see_and_the_same_cancel_then_goes_through(string step)
+    {
+        var student = await Student(("Tuition", 1000));
+        On("2026-04-10");
+        var kept = await Collect(student, 300);
+        var receipt = await Collect(student, 200);
+        var book = new DailyBookRepository(_pc.Database, _clock);
+        Money Cash() => book.Read(_clock.Today, Accountant).Value.Expected;
+        async Task<Money> Due() => (await new PreviewPaymentAction(_receipts).RunAsync(Accountant, new Payment(student, Rupees(100), _clock.Today))).Value.Due;
+        var charges = $"SELECT group_concat(id || ':' || net_paise || ':' || row_version || ':' || ifnull(cancelled_at, '')) FROM charge WHERE student_id = {student};";
+        var history = "SELECT count(*) FROM audit_log;";
+        var (statuses, owed, cash, charged, written) = (
+            Rows("SELECT group_concat(id || status) FROM receipt;"), await Due(), Cash(), Rows(charges), Number(history));
+
+        _pc.Execute($"CREATE TRIGGER power_cut AFTER {step} BEGIN SELECT RAISE(ABORT, 'power cut'); END;");
+        await Assert.ThrowsAsync<SqliteException>(() => Cancel(Accountant, receipt.Id));
+
+        Assert.Equal(statuses, Rows("SELECT group_concat(id || status) FROM receipt;"));
+        Assert.Equal("VALID", Status(receipt.Id));
+        Assert.Equal(written, Number(history));
+        Assert.Equal(charged, Rows(charges));
+        Assert.Equal(owed, await Due());
+        Assert.Equal(cash, Cash());
+
+        _pc.Execute("DROP TRIGGER power_cut;");
+        Assert.True((await Cancel(Accountant, receipt.Id)).IsSuccess);
+        Assert.Equal("CANCELLED", Status(receipt.Id));
+        Assert.Equal("VALID", Status(kept.Id));
+        Assert.Equal(1, Number($"SELECT count(*) FROM audit_log WHERE entity = 'receipt' AND entity_id = {receipt.Id} AND action = 'CANCEL';"));
+        Assert.Equal(owed + Rupees(200), await Due());
+        Assert.Equal(cash - Rupees(200), Cash());
     }
 
     // TEST-097

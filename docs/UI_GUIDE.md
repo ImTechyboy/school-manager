@@ -287,6 +287,9 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 - Admission Clerk: **New admission**, **Import students**, **Certificates**, and the last 10 admissions.
 - Receptionist: a large student search, **Staff attendance**, and today's absent students with parents' phones.
 
+- Admin (DEC-157): a plain page with no money anywhere: a greeting, buttons only to the pages this admin may open, the backup status with a link to Backup, and the last 10 audit entries (user, time, kind of change) without money values.
+- Tabs that wrap onto a second row (DEC-155) keep at least 8 units between tabs on a row and 6 between rows.
+
 #### UI-09 Quick search (Ctrl+K)
 - A box at the top centre, 640 wide. Results come in groups: Students, Receipts, Screens. At most 8 in each group.
 - Each student shows name, Hindi name, admission number, class and parent's phone. Enter opens it. For the accountant, Ctrl+Enter opens Collect Fee.
