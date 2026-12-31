@@ -51,11 +51,9 @@ internal static partial class StudentsCheck
 
             foreach (var (name, part) in parts)
             {
-                var corner = part.TranslatePoint(new Point(part.ActualWidth, part.ActualHeight), scroll);
-
-                if (corner.X > scroll.ViewportWidth + 0.5 || corner.Y > scroll.ActualHeight + 0.5)
+                if (NotReached(scroll, part, size, name) is { } problem)
                 {
-                    problems.Add($"{size}: {name} is cut off by the window ({corner.X:0} of {scroll.ViewportWidth:0})");
+                    problems.Add(problem);
                 }
             }
 
@@ -88,7 +86,7 @@ internal static partial class StudentsCheck
                 }
             }
 
-            problems.AddRange(GalleryCheck.Cut(page).Select(problem => $"{size}: {problem}"));
+            problems.AddRange(CutTall(window, size));
 
             // At 1366 and 1080 this is the very window of students-Light-{width}-list.png (the same page, size and look), so it is not saved twice.
             if (width is not (540 or 1366 or 1080))

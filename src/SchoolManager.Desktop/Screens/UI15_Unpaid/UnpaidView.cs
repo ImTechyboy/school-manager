@@ -23,7 +23,7 @@ public sealed record UnpaidParts(IUnpaidFees Store, IReminderPaper Paper, IPhone
 /// UI-15: who owes money, with reminder slips and a phone list. Both are for the ticked students, or for the
 /// whole list if nobody is ticked.
 /// </summary>
-public sealed class UnpaidView : UserControl, IPageFooter
+public sealed class UnpaidView : UserControl, IPageFooter, IFitsNarrow
 {
     private const string ExcelFiles = "Excel files|*.xlsx";
     private const string PdfFiles = "PDF files|*.pdf";
@@ -154,6 +154,9 @@ public sealed class UnpaidView : UserControl, IPageFooter
         remove { }
     }
 
+    /// <summary>Issue 253 (DEC-155): the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear.</summary>
+    public bool FitsNarrow => true;
+
     public Button? MainButton => null;
 
     public Button? PrintButton => _side.IsOpen ? _printNow : _print;
@@ -219,9 +222,9 @@ public sealed class UnpaidView : UserControl, IPageFooter
         });
         box.SetBinding(AutomationProperties.NameProperty, new Binding(nameof(UnpaidLine.TickLabel)) { Mode = BindingMode.OneWay });
         _table.Columns.Add(PartColumn("Tick", box, 64));
-        var student = FormParts.Column("Student", nameof(UnpaidLine.Name), 3);
+        var student = FormParts.Column("Student", nameof(UnpaidLine.Name), 3, wraps: true);
         student.MinWidth = 120;
-        var classColumn = FormParts.Column("Class", nameof(UnpaidLine.Class), 2);
+        var classColumn = FormParts.Column("Class", nameof(UnpaidLine.Class), 2, wraps: true);
         var phone = FormParts.Column("Phone", nameof(UnpaidLine.Phone), 115, isShare: false);
         var oldest = FormParts.Column("Oldest due", nameof(UnpaidLine.OldestDue), 120, isShare: false);
         var late = FormParts.Column("Days late", nameof(UnpaidLine.DaysLate), 100, isShare: false, isNumber: true);
