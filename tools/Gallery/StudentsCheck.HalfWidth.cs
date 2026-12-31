@@ -11,12 +11,12 @@ namespace SchoolManager.Gallery;
 
 internal static partial class StudentsCheck
 {
-    // Issue 253 (DEC-155): in a window of half a screen the list needs no sideways scroll bar. The boxes above it wrap, the name is
+    // Issue 253 (DEC-155): the full-size windows too, with the panel open (as Receipts does). In a window of half a screen the list needs no sideways scroll bar. The boxes above it wrap, the name is
     // whole (it wraps and is never cut with dots), the spare columns are hidden, Excel and Print stay in the window, and an open
     // panel leaves the boxes above the list clear, or takes the whole page when there is too little room beside it.
     private static IEnumerable<string> HalfWidth(ThemeService themes, string folder)
     {
-        foreach (var (width, height) in new[] { (1080, 560), (683, 720), (546, 576), (540, 560) })
+        foreach (var (width, height) in new[] { (1920, 1032), (1366, 720), (1080, 560), (683, 720), (546, 576), (540, 560) })
         {
             var size = $"students {width}";
             var (window, page) = Open(themes, new School(), Role.Principal, width, height);
@@ -104,6 +104,14 @@ internal static partial class StudentsCheck
 
             if (drawer.ActualWidth < scroll.ViewportWidth - 40)
             {
+                // The list itself stops where the panel starts, so no column is under it (DEC-152, as on Receipts).
+                var tableEnd = table.TranslatePoint(new Point(table.ActualWidth, 0), scroll).X;
+
+                if (tableEnd > drawerLeft + 0.5)
+                {
+                    problems.Add($"{size}: the table runs under the open panel ({tableEnd:0} of {drawerLeft:0})");
+                }
+
                 foreach (var (name, part) in parts.Take(4))
                 {
                     var corner = part.TranslatePoint(new Point(part.ActualWidth, 0), scroll);
