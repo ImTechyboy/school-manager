@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
 using SchoolManager.Domain.Amounts;
 
 namespace SchoolManager.Desktop.Common;
@@ -92,7 +93,25 @@ internal static class FormParts
         ElementStyle = Look(isNumber ? "CellNumber" : "CellText"),
         HeaderStyle = Look(isNumber ? "NumberHeading" : "ColumnHeading"),
         Width = new DataGridLength(width, isShare ? DataGridLengthUnitType.Star : DataGridLengthUnitType.Pixel),
+
+        // A column that shares the room never gets narrower than its heading, so a narrow table scrolls sideways
+        // and does not cut its headings (Issue 235: the list beside an open side panel).
+        MinWidth = isShare ? HeadingWidth(heading) : 20,
     };
+
+    /// <summary>The words of a column heading as the heading draws them: 13 semi-bold, with 8 on each side.</summary>
+    private static double HeadingWidth(string heading)
+    {
+        var words = new TextBlock { Text = heading, FontSize = 13, FontWeight = FontWeights.SemiBold };
+
+        if (System.Windows.Application.Current?.TryFindResource("AppFont") is FontFamily font)
+        {
+            words.FontFamily = font;
+        }
+
+        words.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Max(20, Math.Ceiling(words.DesiredSize.Width) + 20);
+    }
 
     public static DataGridTemplateColumn PillColumn(
         string heading, string word, string kind, double width, bool canSort = true)
