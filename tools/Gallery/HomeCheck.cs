@@ -157,6 +157,8 @@ internal static class HomeCheck
 
             window.Close();
         }
+    }
+
     // Issue 256 (DEC-157): the admin's Home has no money, a button only for the pages of the admin's menu, the backups and the last 10 changes.
     private static IEnumerable<string> AdminHome(ThemeService themes)
     {
