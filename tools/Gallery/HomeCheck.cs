@@ -126,14 +126,14 @@ internal static class HomeCheck
     }
 
     // Also used by the teacher's Home (TeacherCheck). A picture of the smallest window is saved for the ones that name a folder.
-    internal static IEnumerable<string> HalfWidth(ThemeService themes, Role role, Func<HomeView> make, string name, string? folder)
+    internal static IEnumerable<string> HalfWidth(ThemeService themes, Role role, Func<HomeView> make, string name, string? folder, bool dark = false)
     {
         foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
         {
             var size = $"{name} home at {width}";
             var view = make();
             view.OfferPractice();
-            var window = ShellCheck.Open(themes, role, width, height, dark: false, at => at == PageId.Home ? view : null);
+            var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Home ? view : null);
             SettingsCheck.Until(() => view.IsReady);
             window.UpdateLayout();
             ShellCheck.Pump();

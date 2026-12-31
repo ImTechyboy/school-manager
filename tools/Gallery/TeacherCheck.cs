@@ -45,7 +45,7 @@ internal static class TeacherCheck
 
         // Issue 253 (DEC-155): the teacher's Home fits half a screen too.
         foreach (var problem in HomeCheck.HalfWidth(
-            themes, Role.Teacher, () => new TeacherHomeView("Tara", new Morning(), () => Task.FromResult(Classes())), "teacher", theme == AppTheme.Light ? folder : null))
+            themes, Role.Teacher, () => new TeacherHomeView("Tara", new Morning(), () => Task.FromResult(Classes())), "teacher", theme == AppTheme.Light ? folder : null, theme == AppTheme.Dark))
         {
             yield return problem;
         }
