@@ -117,7 +117,16 @@ public sealed class ChequesView : UserControl, IPageFooter, IFitsNarrow
         _table.Spare.Add(number);
         _table.Spare.Add(status);
         _table.Source = _rows;
-        _table.RowOpened += async (_, row) => await Side!.OpenAsync(((ChequeLine)row).Row);
+        _table.RowOpened += async (_, row) =>
+        {
+            await Side!.OpenAsync(((ChequeLine)row).Row);
+
+            // A panel that stays open keeps its own cheque marked in the list (BUG-735).
+            if (Side.ShownId is { } shown && _rows.All.FirstOrDefault(line => line.Row.ReceiptId == shown) is { } open)
+            {
+                _table.SelectedItem = open;
+            }
+        };
         _table.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnRowButton));
 
         var filters = Filters();
