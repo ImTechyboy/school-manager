@@ -121,8 +121,9 @@ internal sealed class FakeT52Machine : IAsyncDisposable
         {
             await _serving;
         }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or SocketException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or SocketException or InvalidOperationException)
         {
+            // The listener is stopped just before the loop asks it for the next client: "Not listening" is the end of serving too (BUG-768).
         }
 
         _stop.Dispose();

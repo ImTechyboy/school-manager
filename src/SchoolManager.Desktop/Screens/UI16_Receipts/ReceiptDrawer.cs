@@ -36,6 +36,9 @@ public sealed class ReceiptDrawer : Grid
     private readonly List<Button> _vouchers = [];
     private ReceiptDetails? _receipt;
     private long _shown;
+
+    /// <summary>The receipt the panel is about, while it is open.</summary>
+    public long? ShownId => _side.IsOpen ? _shown : null;
     private bool _busy;
 
     public ReceiptDrawer(ReceiptParts parts, CurrentUser user)

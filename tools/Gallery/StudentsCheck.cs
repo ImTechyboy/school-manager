@@ -103,6 +103,7 @@ internal static partial class StudentsCheck
         Picture("details", theme == AppTheme.Light);
         Choose(page, "Fees");
         Picture("fees");
+        problems.AddRange(GalleryCheck.MonthsCut(page).Select(problem => $"{name} fees: {problem}"));
 
         if (width == 1080)
         {
@@ -775,6 +776,11 @@ internal static partial class StudentsCheck
 
         // DEC-152: the open panel does not lie over a total of the Fees tab.
         foreach (var problem in GalleryCheck.TotalRowProblems(page.Profile!))
+        {
+            yield return $"Add discount: {problem}";
+        }
+
+        foreach (var problem in GalleryCheck.MonthsCut(page))
         {
             yield return $"Add discount: {problem}";
         }

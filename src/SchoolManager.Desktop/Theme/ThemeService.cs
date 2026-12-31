@@ -64,10 +64,14 @@ public sealed class ThemeService : IDisposable
 
     public AppTheme Current { get; private set; }
 
+    /// <summary>Raised after a theme is put on screen, so that what shows the mode (the Light / Dark button) says what is on screen.</summary>
+    public event EventHandler? Applied;
+
     public void Apply(AppTheme theme)
     {
         Current = theme;
         Swap(Colours(theme, SystemParameters.HighContrast));
+        Applied?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The colour dictionary for a theme. High Contrast replaces both themes.</summary>
