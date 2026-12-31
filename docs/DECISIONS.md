@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 31 December 2026, with DEC-154
+**Last updated:** 31 December 2026, with DEC-159
 
 ## Confirmed answers: Batch 1
 
@@ -1706,7 +1706,7 @@ The Planner's ruling on QA's BUG-705 (P2) in PR 237, Issue 235.
 The Planner's ruling on QA's question in PR 238 (Issue 236) and the work in Issue 242 (PR 245). The coordinator chose option A for the Product Owner; it is easy to change later.
 
 - **Problem:** the five mark buttons are 502 wide. In a half-width window (683 or 546 wide) they do not fit beside a student's name, and a teacher could mark the wrong child.
-- **Rule:** at every window width down to 540, the roll number, the name and the five buttons of a student are in view together, with no sideways scrolling needed. From about 1080 wide the buttons stand beside the name. Below that they stand on the line under the name. At 546 wide the buttons take two lines (they are 502 wide and about 478 is in view; this is not a fault). The buttons never shrink. A long name wraps onto a second line and is never cut with dots. QA added (BUG-727): when the buttons stand under the name there is clear space or a thin line between students, so that a row of buttons is clearly nearer to its own name than to the next one.
+- **Rule:** at every window width down to 540, the roll number, the name and the five buttons of a student are in view together, with no sideways scrolling needed. From about 1080 wide the buttons stand beside the name. Below that they stand on the line under the name. At 546 wide the buttons are a little narrower (about 88 units each instead of 100) and still stand on one line; no text is cut (QA's BUG-741, measured from the code; the earlier wording "two lines, never shrink" was wrong). A long name wraps onto a second line and is never cut with dots. QA added (BUG-727): when the buttons stand under the name there is clear space or a thin line between students, so that a row of buttons is clearly nearer to its own name than to the next one.
 - **Proof:** the existing Attendance check (class of 42) at 1080, 683 and 546, with no new test ID.
 
 - **Added after QA's round on PR 245 (BUG-731, P2):** when a teacher moves up the class with the keyboard, the name, the roll number and all five buttons of the chosen student must all be in view, not only the button (Shift+Tab too). Proof: the same Attendance check, with the keyboard on student 20 and Up pressed 15 times at 683 and 546.
@@ -1717,4 +1717,31 @@ The Planner's ruling on QA's question in PR 238 (Issue 236) and the work in Issu
 - **Still ruled for later (needs a design decision):** the white Windows title bar in Dark mode, "Save as PDF" on certificates and report cards, and the ID card photo position chosen by the user.
 - **Gallery checks that failed at random (Issue 180, PR 244, merged 31 December):** every wait now stops with an error after 10 seconds and reads the screen again, so a slow machine no longer fails a check by chance. QA passed it with slow parts put in on purpose, under Wine. A real busy Windows machine was not tested.
 - **Before the repository becomes private (DEC-124, TASK-079):** QA asked that the Windows CI job be made faster (about 25 minutes). It is logged for then; it holds nothing now.
-- **Stage 1 check list:** the 12 open lines in TEST_PLAN section 6 stay unticked until the Product Owner answers; TASK-051 is ticked only then. TEST-133 (Gallery pictures) waits until QA has seen the pictures of a green run.
+- **Stage 1 check list:** the 12 open lines in TEST_PLAN section 6 stay unticked until the Product Owner answers; TASK-051 is ticked only then. TEST-133 (Gallery pictures): QA saw the pictures of run 52824352005 and did **not pass** it (Issue 250): the screens look good, but the pictures are not complete (BUG-733, P2 picture tool; BUG-735, 737 P3). It is passed only after Issue 261 is fixed and QA has seen one new set from a build with PRs 237, 238 and 245 (QA's BUG-743).
+
+### DEC-155: main pages fit a half-width window without sideways scrolling (31 December 2026)
+
+The Product Owner snapped School Manager to half the screen (the snap works since PR 238) and found Students cut: the page kept a 992 width and scrolled sideways, so the start of each name was hidden and Status, the search box and Print ran off the right edge. He read this as "it cuts things and info".
+
+- **Rule, replacing the DEC-151 sentence "pages narrower than 1080 keep a 992 width and scroll sideways" for the main pages:** at every window width down to 540 a main page shows what a clerk needs **without sideways scrolling**. The filter row wraps onto more lines, buttons wrap or move under the list, **spare columns are hidden** (kept: name, class or section, status, the key money or contact column; the hidden ones stay in the profile, in Excel and in print), names wrap and are never cut with dots, and the first column is never hidden by scrolling. Wider windows look as before.
+- **Also (from the Product Owner's Fees check at full size):** the filter row, search box and buttons above a list stay clear of an open side panel at every width (a right margin as wide as the panel; when under 300 units would remain beside the panel, the panel takes the whole page).
+- **Work:** Issue 253. PR 254 does Students (part 1); part 2 is the audit of Dashboard, Fees, Receipts, Unpaid fees, Staff, Exams, Transport, Reports, Cheques, Payroll, Backup and Settings at 683 and 546, fixing the daily ones and listing the rest for a ruling. Proof: the existing Gallery and shell checks, no new test ID.
+- **Tabs (Issue 258, also from his Settings photo):** wherever tabs wrap onto a second row there are at least 8 units between tabs on a row and 6 between rows, done once in the shared tab style (QA's BUG-739 is the same fault).
+
+### DEC-156: Light or Dark follows the PC (31 December 2026)
+
+- **Found by the Product Owner:** after switching to another user the program went back to Light. By design the choice was saved per user (`app_user.theme`, default LIGHT) and applied at login, so a user who never pressed the button was Light.
+- **Rule:** the mode on screen stays at login. The Light/Dark button still saves the choice on the current user's row, and the login screen uses the last user's value as before. No schema change. Same in Practice mode and in a real school. Easy to change back to per-person modes if the Product Owner asks. Work: Issue 255.
+
+### DEC-157: the Admin has a Home page (31 December 2026)
+
+- **Found by the Product Owner (Practice mode):** the Admin's Home said "This page is not built yet." UI-05, UI-06 and UI-08 and TASK-053 cover every other role.
+- **Rule (UI_GUIDE, next to UI-08):** a plain page with no money anywhere (DEC-82): a greeting with name and date; buttons only to the pages this admin may open (the same permission checks as the menu); backup status with a link to the Backup page; the last 10 entries of the audit list with user, time and kind of change and no money values (left out if the admin cannot open the audit list); nothing that shows passwords, PINs, keys or codes. Narrow windows follow DEC-155. Work: Issue 256 (P2).
+- **Confirmed on 31 December by the Product Owner:** the Admin has no Fees page, the student side panel shows no fee amounts or buttons, and the full profile has no fee button.
+
+### DEC-158: the Gallery pictures, and the failed-save proof (31 December 2026)
+
+- **Issue 261 (P2):** QA's BUG-733 (the 1366 pictures are empty from 1080 to 1366, the setup pictures lose the Next button, dialogs cut, scrolled pictures equal the top ones, a Dark picture equal to the Light one, no pictures of four Settings tabs), BUG-735 (a cancel panel marks the wrong receipt in the list) and BUG-737 ("September 2026" cut on the Fees tab) are fixed in one ticket. The Gallery itself must fail the run when a picture has an empty right or bottom edge or two differently named pictures are the same.
+- **Issue 260 (test only):** the plug-pull hand line cannot be timed by hand (a fee saves in a fraction of a second). TEST-023 already stopped the virtual machine 3 times mid-receipt on 30 Dec with no half receipt. A test with an injected failure on the last row of Collect Fee (and Cancel receipt if cheap) proves that no receipt, line, day book row or change of what is owed is left, in the existing collect-fee test class and with no new TEST-nnn ID. The line is ticked when that test is merged.
+- **Setup files:** run 52976993967 (main 25aca0a) and run 52992917673 (main 58814e3, with PR 244 and 245). On the first run the Product Owner confirmed the Fees Total beside an open receipt panel, the 50-50 snap and the new school year page. Also confirmed: the Section box on New admission no longer changes with the trackpad (the profile shows the chosen section), Hindi name search works, and the import page scrolls when the window is short.
+- **CI:** a random Windows failure on a docs PR (`SetupCheck.Pc.DeleteRoot`, `school.db.setup` still open) is Issue 251, fixed in PR 252.
