@@ -1,8 +1,11 @@
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -18,6 +21,10 @@ namespace SchoolManager.Gallery;
 internal static class GalleryCheck
 {
     private static string? _progress;
+
+    // What was pictured, by file name: the pictures that cannot be whole, and a fingerprint of each, to find two that are the same (BUG-733).
+    private static readonly List<string> PictureProblems = [];
+    private static readonly Dictionary<string, string> Pictured = [];
 
     /// <summary>
     /// Writes the name of the check that starts to progress.txt in the folder. If the Gallery gets stuck, the test shows the
@@ -112,6 +119,8 @@ internal static class GalleryCheck
 
         Watchdog.Stop();
         problems.AddRange(Watchdog.Problems);
+        problems.AddRange(PictureProblems);
+        problems.AddRange(SamePictures());
         File.WriteAllLines(Path.Combine(folder, "report.txt"), problems.Distinct());
         return problems.Count == 0 ? 0 : 1;
     }
@@ -122,11 +131,101 @@ internal static class GalleryCheck
             (int)Math.Round(view.ActualWidth * scale), (int)Math.Round(view.ActualHeight * scale),
             96 * scale, 96 * scale, PixelFormats.Pbgra32);
         picture.Render(view);
+        Remember(view, file, picture);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
         using var stream = File.Create(file);
         png.Save(stream);
     }
+
+    // BUG-733: a picture of something the window did not have room for has an empty right or bottom side. And two pictures with different names
+    // that are the same show that a look or a scroll place did not take. Both fail the run, so that no picture is left to be found by eye.
+    private static void Remember(FrameworkElement view, string file, RenderTargetBitmap picture)
+    {
+        var name = Path.GetFileName(file);
+
+        if (LayoutInformation.GetLayoutClip(view) is { } clip
+            && (clip.Bounds.Width + 0.5 < view.RenderSize.Width || clip.Bounds.Height + 0.5 < view.RenderSize.Height))
+        {
+            PictureProblems.Add(
+                $"{name}: the picture is not whole, the window shows {clip.Bounds.Width:0}x{clip.Bounds.Height:0} of {view.RenderSize.Width:0}x{view.RenderSize.Height:0}");
+        }
+
+        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
+        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+        Pictured[name] = $"{picture.PixelWidth}x{picture.PixelHeight} {Convert.ToHexString(SHA256.HashData(pixels))}";
+    }
+
+    private static IEnumerable<string> SamePictures()
+    {
+        foreach (var same in Pictured.GroupBy(one => one.Value, one => one.Key).Where(group => group.Count() > 1))
+        {
+            yield return $"These pictures are the same, so one of them does not show what its name says: {string.Join(", ", same.Order())}";
+        }
+    }
+
+    /// <summary>
+    /// Windows keeps a window no larger than the screen, and the screen of the test PC is small, so a window of 1366 x 720 would lose its
+    /// right side in the picture (BUG-733). Called before the window is shown: the window keeps its own size, whatever the screen.
+    /// </summary>
+    internal static void Whole(Window window)
+    {
+        if (window.SizeToContent != SizeToContent.Manual)
+        {
+            return;
+        }
+
+        window.MaxWidth = 8192;
+        window.MaxHeight = 8192;
+        window.SourceInitialized += (_, _) =>
+        {
+            var handle = new WindowInteropHelper(window).Handle;
+            HwndSource.FromHwnd(handle).AddHook(NoLimit);
+            var scale = GetDpiForWindow(handle) / 96.0;
+
+            if (!double.IsNaN(window.Width) && !double.IsNaN(window.Height))
+            {
+                SetWindowPos(handle, IntPtr.Zero, 0, 0, (int)Math.Round(window.Width * scale), (int)Math.Round(window.Height * scale), 0x0002 | 0x0004 | 0x0010);
+            }
+        };
+    }
+
+    private static IntPtr NoLimit(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
+    {
+        if (message == 0x0024)
+        {
+            var limits = Marshal.PtrToStructure<MinMaxInfo>(l);
+            limits.MaxSize = new Point32 { X = 8192, Y = 8192 };
+            limits.MaxTrackSize = new Point32 { X = 8192, Y = 8192 };
+            Marshal.StructureToPtr(limits, l, false);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point32
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public Point32 Reserved;
+        public Point32 MaxSize;
+        public Point32 MaxPosition;
+        public Point32 MinTrackSize;
+        public Point32 MaxTrackSize;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 
     // The open list and the open calendar sit in pop-ups, so they get pictures of their own.
     private static IEnumerable<string> Opened(FrameworkElement page, string folder, AppTheme theme)
@@ -384,7 +483,48 @@ internal static class GalleryCheck
     }
 
     // WPF gives an element a layout clip when it did not get the room it asked for.
+    // BUG-737: a month in a list ("September 2026") is a name, and is never shortened with dots.
+    internal static IEnumerable<string> MonthsCut(FrameworkElement view)
+    {
+        foreach (var cell in Elements(view).OfType<TextBlock>().Where(one => one.IsVisible && System.Text.RegularExpressions.Regex.IsMatch(one.Text, @"^[A-Z][a-z]+ \d{4}$")))
+        {
+            var shown = cell.ActualWidth;
+            cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var wanted = cell.DesiredSize.Width;
+            cell.InvalidateMeasure();
+
+            if (wanted > shown + 0.5)
+            {
+                yield return $"\"{cell.Text}\" is shortened ({shown:0} of {wanted:0} wide)";
+            }
+        }
+    }
+
+    // The wheel test scrolls pages to the top. The places are put back, so that a picture taken after it shows what it was meant to (BUG-733).
     internal static IEnumerable<string> Cut(FrameworkElement view)
+    {
+        var places = Elements(view).Concat(Ancestors(view).OfType<FrameworkElement>()).OfType<ScrollViewer>().Distinct()
+            .Select(scroll => (scroll, scroll.HorizontalOffset, scroll.VerticalOffset)).ToList();
+
+        try
+        {
+            foreach (var problem in CutWhole(view))
+            {
+                yield return problem;
+            }
+        }
+        finally
+        {
+            foreach (var (scroll, across, down) in places)
+            {
+                scroll.ScrollToHorizontalOffset(across);
+                scroll.ScrollToVerticalOffset(down);
+                scroll.UpdateLayout();
+            }
+        }
+    }
+
+    private static IEnumerable<string> CutWhole(FrameworkElement view)
     {
         foreach (var problem in Unreadable(view))
         {

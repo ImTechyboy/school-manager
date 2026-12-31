@@ -635,6 +635,7 @@ internal static class PageCheck
             ShowInTaskbar = false,
             UseLayoutRounding = true,
         };
+        GalleryCheck.Whole(window);
         window.Show();
         window.UpdateLayout();
         Pump(TimeSpan.FromMilliseconds(50));

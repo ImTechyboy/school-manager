@@ -390,6 +390,7 @@ internal static class LoginCheck
         var content = (FrameworkElement)window.Content;
         content.Width = 1080;
         content.Height = 560;
+        GalleryCheck.Whole(window);
         window.Show();
         window.UpdateLayout();
         ShellCheck.Pump();

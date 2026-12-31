@@ -84,7 +84,7 @@ internal static class FormParts
 
     /// <param name="width">In pixels, or a share of the room if <paramref name="isShare"/>.</param>
     public static DataGridTextColumn Column(
-        string heading, string property, double width, bool isShare = true, bool isNumber = false, bool canSort = true) => new()
+        string heading, string property, double width, bool isShare = true, bool isNumber = false, bool canSort = true, string? longest = null) => new()
     {
         Header = heading,
         Binding = new Binding(property) { Mode = BindingMode.OneWay },
@@ -96,7 +96,8 @@ internal static class FormParts
 
         // A column that shares the room never gets narrower than its heading (Issue 235). A table with no room for
         // all its columns hides the spare ones (ListTable.Spare), because the grid has no sideways scroll bar.
-        MinWidth = isShare ? HeadingWidth(heading) : 20,
+        // Names and months are never cut with dots: a column that has its longest word named never gets narrower than that word (BUG-737).
+        MinWidth = isShare ? Math.Max(HeadingWidth(heading), longest is null ? 0 : WordWidth(longest, 14) + 24) : 20,
     };
 
     /// <summary>The words of a column heading as the heading draws them: 13 semi-bold, with 8 on each side.</summary>
@@ -111,6 +112,19 @@ internal static class FormParts
 
         words.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         return Math.Max(20, Math.Ceiling(words.DesiredSize.Width) + 20);
+    }
+
+    private static double WordWidth(string text, double size)
+    {
+        var words = new TextBlock { Text = text, FontSize = size };
+
+        if (System.Windows.Application.Current?.TryFindResource("AppFont") is FontFamily font)
+        {
+            words.FontFamily = font;
+        }
+
+        words.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Ceiling(words.DesiredSize.Width);
     }
 
     public static DataGridTemplateColumn PillColumn(

@@ -979,6 +979,10 @@ internal static class ShellCheck
         {
             ScreenFit.Attach(window);
         }
+        else if (!onScreen)
+        {
+            GalleryCheck.Whole(window);
+        }
 
         window.Show();
         window.UpdateLayout();

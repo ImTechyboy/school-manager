@@ -32,6 +32,9 @@ public sealed class ChequeDrawer : Grid
     private readonly Button _bounce;
     private ChequeDetails? _cheque;
     private long _shown;
+
+    /// <summary>The receipt of the cheque the panel is about, while it is open.</summary>
+    public long? ShownId => _side.IsOpen ? _shown : null;
     private bool _busy;
 
     public ChequeDrawer(IChequeRecords records, CurrentUser user)

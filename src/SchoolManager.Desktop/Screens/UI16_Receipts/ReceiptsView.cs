@@ -143,7 +143,16 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         _table.Spare.Add(paidBy);
         _table.Spare.Add(_table.Columns[1]);
         _table.Source = _rows;
-        _table.RowOpened += async (_, row) => await Side!.OpenAsync(((ReceiptListLine)row).Row);
+        _table.RowOpened += async (_, row) =>
+        {
+            await Side!.OpenAsync(((ReceiptListLine)row).Row);
+
+            // A panel with a half-typed reason stays open when another row is pressed: the list marks the receipt of the panel (BUG-735).
+            if (Side.ShownId is { } shown && _rows.All.FirstOrDefault(line => line.Row.Id == shown) is { } open)
+            {
+                _table.SelectedItem = open;
+            }
+        };
 
         var collect = FormParts.Button("Collect fee", "MainButton", () => CollectAsked?.Invoke(this, EventArgs.Empty));
         collect.Name = "FirstReceipt";

@@ -156,6 +156,11 @@ public partial class ShellWindow : Window
             new SelectionChangedEventHandler((_, _) => PageScroll.ScrollToLeftEnd()));
         _timer.Tick += async (_, _) => await BackUpAsync(BackupMoment.WhileOpen);
 
+        // The button says what pressing it does, whoever put the other mode on screen.
+        EventHandler showMode = (_, _) => Bar.ThemeButton.Content = _services.Themes.Current == AppTheme.Dark ? "Light" : "Dark";
+        _services.Themes.Applied += showMode;
+        Closed += (_, _) => _services.Themes.Applied -= showMode;
+
         ApplyTheme();
         Show(PageId.Home);
     }
