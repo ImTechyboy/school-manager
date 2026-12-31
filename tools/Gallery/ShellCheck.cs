@@ -1026,13 +1026,15 @@ internal static class ShellCheck
             Result.Success(new ReportData([new TableCount("student", 1)], [], ["Asha Verma"], [], ["98765 43210"], null, null));
     }
 
+    private static Button ThemeButtonOf(Window window) => GalleryCheck.Elements(window).OfType<Button>().First(button => button.Name == "ThemeButton");
+
     // Issue 255: the look follows the PC. The mode on screen stays when another user logs in; the button saves it on the user's row.
     private static IEnumerable<string> ThemeAtLogin(ThemeService themes)
     {
         var rows = new ChoicesOfUsers();
         var first = Open(themes, Role.Principal, 1366, 720, dark: true, userId: 1, choices: rows);
 
-        if (themes.Current != AppTheme.Dark || !rows.Read(1).Dark || ((Button)first.FindName("ThemeButton")).Content is not "Light")
+        if (themes.Current != AppTheme.Dark || !rows.Read(1).Dark || ThemeButtonOf(first).Content is not "Light")
         {
             yield return "Theme at login: Dark on screen did not stay when the first user logged in";
         }
@@ -1042,12 +1044,12 @@ internal static class ShellCheck
         // Another user, whose row says Light because they never pressed the button, logs in while Dark is on screen.
         var second = Open(themes, Role.Accountant, 1366, 720, userId: 2, choices: rows, applyLook: false);
 
-        if (themes.Current != AppTheme.Dark || !rows.Read(2).Dark || ((Button)second.FindName("ThemeButton")).Content is not "Light")
+        if (themes.Current != AppTheme.Dark || !rows.Read(2).Dark || ThemeButtonOf(second).Content is not "Light")
         {
             yield return "Theme at login: the program went back to Light when another user logged in";
         }
 
-        Click((Button)second.FindName("ThemeButton"));
+        Click(ThemeButtonOf(second));
 
         if (themes.Current != AppTheme.Light || rows.Read(2).Dark || rows.Read(1).Dark is false)
         {
@@ -1057,7 +1059,7 @@ internal static class ShellCheck
         second.Close();
         var back = Open(themes, Role.Principal, 1366, 720, userId: 1, choices: rows, applyLook: false);
 
-        if (themes.Current != AppTheme.Light || rows.Read(1).Dark || ((Button)back.FindName("ThemeButton")).Content is not "Dark")
+        if (themes.Current != AppTheme.Light || rows.Read(1).Dark || ThemeButtonOf(back).Content is not "Dark")
         {
             yield return "Theme at login: Light did not stay when the first user logged in again";
         }
