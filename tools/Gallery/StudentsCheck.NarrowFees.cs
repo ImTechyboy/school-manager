@@ -110,11 +110,33 @@ internal static partial class StudentsCheck
 
         foreach (var (name, part) in Parts(view, boxes))
         {
-            var corner = part.TranslatePoint(new Point(part.ActualWidth, part.ActualHeight), scroll);
-
-            if (corner.X > scroll.ViewportWidth + 0.5 || corner.Y > scroll.ActualHeight + 0.5)
+            if (NotReached(scroll, part, size, name) is { } problem)
             {
-                problems.Add($"{size}: {name} is cut off by the window ({corner.X:0} of {scroll.ViewportWidth:0})");
+                problems.Add(problem);
+            }
+        }
+
+        // BUG-758: in a window of 546 x 576 (half of a small laptop) at least two whole rows are in view without scrolling the page.
+        if (size.EndsWith("546"))
+        {
+            var whole = GalleryCheck.Elements(table).OfType<DataGridRow>().Count(row =>
+                row.IsVisible && row.TranslatePoint(new Point(0, row.ActualHeight), scroll).Y <= scroll.ViewportHeight + 0.5);
+
+            if (whole < 2)
+            {
+                problems.Add($"{size}: only {whole} whole row(s) of the list are in view");
+            }
+        }
+
+        // DEC-159: on a money list the class goes before the number or the days late the clerk acts on.
+        foreach (var (first, later) in new[] { ("Class", "Number"), ("Class", "Days late") })
+        {
+            var early = table.Columns.FirstOrDefault(one => Equals(one.Header, first));
+            var last = table.Columns.FirstOrDefault(one => Equals(one.Header, later));
+
+            if (early is not null && last is not null && early.Visibility == Visibility.Visible && last.Visibility != Visibility.Visible)
+            {
+                problems.Add($"{size}: the {later} column is hidden while the Class column is still shown");
             }
         }
 
@@ -188,6 +210,25 @@ internal static partial class StudentsCheck
         }
 
         return problems;
+    }
+
+    // BUG-758: the page of a narrow window is at least 460 high and scrolls down. Every box and button is inside the window sideways, and a part under the
+    // lower edge can be reached by scrolling down (Excel and Print may be there at first).
+    private static string? NotReached(ScrollViewer scroll, FrameworkElement part, string size, string name)
+    {
+        var right = part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X;
+
+        if (right > scroll.ViewportWidth + 0.5)
+        {
+            return $"{size}: {name} is cut off by the window ({right:0} of {scroll.ViewportWidth:0})";
+        }
+
+        scroll.ScrollToVerticalOffset(scroll.ScrollableHeight);
+        scroll.UpdateLayout();
+        var bottom = part.TranslatePoint(new Point(0, part.ActualHeight), scroll).Y;
+        scroll.ScrollToVerticalOffset(0);
+        scroll.UpdateLayout();
+        return bottom > scroll.ViewportHeight + 0.5 ? $"{size}: {name} cannot be reached by scrolling down" : null;
     }
 
     // BUG-756: the word "Total" stands under the list even when the first column is hidden.

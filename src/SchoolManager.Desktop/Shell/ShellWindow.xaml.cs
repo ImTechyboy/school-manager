@@ -45,6 +45,11 @@ public partial class ShellWindow : Window
     // Narrower than 1080 units a page keeps 992 and scrolls sideways, so that nothing is cut off. A page that is wide enough is not
     // touched.
     private const double SidewaysBelow = 1080;
+
+    // Issue 253 (DEC-155, BUG-758): a page that fits a narrow window is never shorter than this when the window is under NarrowPageBelow wide,
+    // so the filter boxes cannot push the list out of sight. It scrolls down, never sideways.
+    private const double NarrowPageBelow = 700;
+    private const double NarrowPageLeast = 460;
     private const double PageLeast = 992;
     private const double PageEdges = 32;
     private const double ScrollBarRoom = 17;
@@ -566,6 +571,7 @@ public partial class ShellWindow : Window
         Holder.Width = sideways
             ? Math.Max(PageLeast, width - Sidebar.FoldedWidth - PageEdges - ScrollBarRoom)
             : double.NaN;
+        Holder.MinHeight = !sideways && width < NarrowPageBelow ? NarrowPageLeast : 0;
 
         Bar.Compact = compact;
         SearchButton.Width = compact ? 96 : 200;
