@@ -102,7 +102,7 @@ public sealed class OfficeHomeView : HomeView
                         IndianFormat.Date(row.On), row.AdmissionNo, row.Name, row.ClassName, row.Parent ?? string.Empty,
                         row.Phone ?? string.Empty,
                     ])),
-                2, 4), 1, 4);
+                2, 3, 4), 1, 4);
         into.Children.Add(FormParts.Card("Last admissions", list));
         return null;
     }

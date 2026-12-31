@@ -617,7 +617,7 @@ internal static class HomeCheck
         Result.Success<IReadOnlyList<StudentMove>>(
         [
             .. Enumerable.Range(1, ReadAdmissionsHomeAction.Shown).Select(at => new StudentMove(
-                Today.AddDays(-at), $"A-{100 + at}", $"Student {at}", null, "Class 1 A", "Parent", "98765 43210", false, null)),
+                Today.AddDays(-at), $"A-{100 + at}", $"Student {at}", null, at == 2 ? "Class 11 Science A" : "Class 1 A", "Parent", "98765 43210", false, null)),
         ])));
 
     private static MoneyHome Money()
@@ -629,7 +629,7 @@ internal static class HomeCheck
             3, rupees(12_600), rupees(2_16_400),
             [
                 new(1, "2026-27/0042", Today, "Asha Rao", "Class 1 A", rupees(1_500), PaymentMode.Cash, ReceiptStatus.Valid, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
-                new(2, "2026-27/0041", Today, "Ravi Kumar", "Class 10 B", rupees(12_600), PaymentMode.Cheque, ReceiptStatus.Pending, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
+                new(2, "2026-27/0041", Today, "Ravi Kumar", "Class 11 Science A", rupees(12_600), PaymentMode.Cheque, ReceiptStatus.Pending, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
             ],
             rupees(31_400),
             [new CashDayFlag(Today.AddDays(-1), null), new CashDayFlag(Today.AddDays(-2), rupees(-50))]);

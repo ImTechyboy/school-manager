@@ -72,7 +72,7 @@ public sealed class AccountantHomeView : HomeView
                     row.Number, TimeOfDay(row.MadeAt), row.Student, row.Class, IndianFormat.Rupees(row.Total), CollectFeeView.NameOf(row.PaidBy),
                     ReceiptWords.Of(row.Status),
                 ]),
-                4), 2), 5, 1, 0, 3));
+                4), 2, 3), 5, 1, 0, 3));
         }
 
         var all = FormParts.Button("See all", "SecondButton", () => Ask(HomeAsk.Receipts));
