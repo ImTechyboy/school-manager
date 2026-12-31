@@ -211,6 +211,9 @@ internal static class NewYearCheck
         ShellCheck.Click(page.MainButton!);
         SettingsCheck.Until(() => year.Started);
         SettingsCheck.Until(() => page.Message.Contains("has started", StringComparison.Ordinal));
+
+        // The words come first and the page is read again after them (DoAsync): wait for the next year on the page, then look.
+        SettingsCheck.Until(() => Named<TextBox>(page, "YearLabel").Text == "2028-29");
         Settle(window);
 
         if (asked != 1 || parts.Made != 1 || page.Message != "The school year 2027-28 has started. 28 students moved up, 2 stay in their class, 0 passed out. 90 fees were made.")
