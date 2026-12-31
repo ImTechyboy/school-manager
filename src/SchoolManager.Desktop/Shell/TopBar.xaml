@@ -9,7 +9,7 @@
                     WindowChrome.IsHitTestVisibleInChrome="True">
                 <Path Width="18" Height="18" Data="{DynamicResource IconMenu}" Stroke="{DynamicResource Text}" StrokeThickness="1.8" />
             </Button>
-            <TextBlock Style="{DynamicResource SectionTitle}" Text="School Manager" Margin="4,0,16,0" />
+            <TextBlock x:Name="AppName" Style="{DynamicResource SectionTitle}" Text="School Manager" Margin="4,0,16,0" />
 
             <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{DynamicResource TitleButton}" AutomationProperties.Name="Close"
                     IsTabStop="False" WindowChrome.IsHitTestVisibleInChrome="True">

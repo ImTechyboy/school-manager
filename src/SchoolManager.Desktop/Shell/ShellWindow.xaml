@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:SchoolManager.Desktop.Shell"
         xmlns:common="clr-namespace:SchoolManager.Desktop.Common"
-        Title="School Manager" MinWidth="1080" MinHeight="560" Width="1366" Height="720"
+        Title="School Manager" MinWidth="540" MinHeight="560" Width="1366" Height="720"
         Background="{DynamicResource Background}" UseLayoutRounding="True">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="44" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
@@ -25,27 +25,29 @@
         <!-- The footer comes last, so that Tab reaches its button after the page. -->
         <Grid Grid.Row="1" Grid.Column="1">
             <Grid.RowDefinitions>
-                <RowDefinition Height="52" />
+                <RowDefinition Height="Auto" MinHeight="52" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="60" />
+                <RowDefinition Height="Auto" MinHeight="60" />
             </Grid.RowDefinitions>
             <Border Padding="16,0">
                 <DockPanel>
                     <Button x:Name="SearchButton" DockPanel.Dock="Right" Style="{DynamicResource SecondButton}" Width="200" Height="36"
                             HorizontalContentAlignment="Stretch" VerticalAlignment="Center" AutomationProperties.Name="Search, Ctrl+K">
                         <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Label}" Text="Ctrl K" />
+                            <TextBlock x:Name="SearchKeys" DockPanel.Dock="Right" Style="{DynamicResource Label}" Text="Ctrl K" />
                             <TextBlock Style="{DynamicResource Label}" Text="Search..." />
                         </DockPanel>
                     </Button>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" />
-                        <ContentControl x:Name="TitlePart" IsTabStop="False" VerticalAlignment="Center" Margin="22,0,0,0" />
-                    </StackPanel>
+                    <!-- A wrap panel: in a half-width window the tabs of Fees and Staff move to a second line (Issue 236). -->
+                    <WrapPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="PageName" Style="{DynamicResource PageTitle}" VerticalAlignment="Center" Margin="0,0,22,0" />
+                        <ContentControl x:Name="TitlePart" IsTabStop="False" VerticalAlignment="Center" />
+                    </WrapPanel>
                 </DockPanel>
             </Border>
-            <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
-                <DockPanel Margin="16,0,16,16">
+            <!-- Under 975 units the page keeps that width and scrolls sideways, never cut off (Issue 236, see FitPage). -->
+            <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <DockPanel x:Name="Holder" Margin="16,0,16,16">
                     <common:MessageBar x:Name="Notice" DockPanel.Dock="Top" Kind="Problem" />
                     <ContentControl x:Name="Page" IsTabStop="False" />
                 </DockPanel>
@@ -57,7 +59,7 @@
                         <ContentControl x:Name="SecondFooter" IsTabStop="False" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ContentControl x:Name="Footer" IsTabStop="False" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock x:Name="StatusLine" Style="{DynamicResource SectionTitle}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusLine" Style="{DynamicResource SectionTitle}" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
         </Grid>

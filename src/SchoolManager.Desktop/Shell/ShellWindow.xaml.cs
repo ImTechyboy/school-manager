@@ -40,6 +40,17 @@ public partial class ShellWindow : Window
 {
     private const double NarrowBelow = 1200;
 
+    // Issue 236: a window may be as narrow as half of a 1366 x 768 screen at 125% (546 units). The pages were made for 975 units
+    // (the smallest window of DEC-20 less the folded menu, the page edges and a scroll bar). Narrower than 1080 units a page keeps
+    // at least PageLeast and scrolls sideways, so that nothing is cut off. A page that is wide enough is not touched.
+    private const double SidewaysBelow = 1080;
+    private const double PageLeast = 940;
+    private const double PageEdges = 32;
+    private const double ScrollBarRoom = 17;
+
+    // Under this the name of the app and of the user, the "Ctrl K" and the long words of the PRACTICE bar make room.
+    private const double CompactBelow = 820;
+
     // WM_NCLBUTTONDOWN
     private const int TitleBarPressed = 0x00A1;
 
@@ -130,7 +141,11 @@ public partial class ShellWindow : Window
 
         PreviewMouseDown += OnAnyMouseDown;
         PreviewKeyDown += OnAnyKey;
-        Root.SizeChanged += (_, _) => Arrange();
+        Root.SizeChanged += (_, _) =>
+        {
+            Arrange();
+            FitPage();
+        };
         _timer.Tick += async (_, _) => await BackUpAsync(BackupMoment.WhileOpen);
 
         ApplyTheme();
@@ -474,6 +489,25 @@ public partial class ShellWindow : Window
         {
             CloseMenu();
         }
+    }
+
+    // Issue 236. At half a screen the page keeps its least width and the page area gets a sideways scroll bar. The top bar, the
+    // title line and the footer do not scroll, so the menu button, the main button and the window buttons stay in view.
+    private void FitPage()
+    {
+        var width = Root.ActualWidth > 0 ? Root.ActualWidth : Width;
+        var sideways = width < SidewaysBelow;
+        var compact = width < CompactBelow;
+
+        PageScroll.HorizontalScrollBarVisibility = sideways ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        Holder.Width = sideways
+            ? Math.Max(PageLeast, width - Sidebar.FoldedWidth - PageEdges - ScrollBarRoom)
+            : double.NaN;
+
+        Bar.Compact = compact;
+        SearchButton.Width = compact ? 96 : 200;
+        SearchKeys.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        (Root.Children.OfType<PracticeBar>().FirstOrDefault())?.Compact(compact);
     }
 
     private void PressMenu()
