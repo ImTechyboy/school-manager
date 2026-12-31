@@ -175,9 +175,11 @@ internal static class GalleryCheck
             // way that the pictures of a small screen are drawn is wrong, and so are all of them.
             var parts = Picture(Unclipped(view, start));
 
-            if (Differ(picture, parts) is { } share)
+            if (Differ(picture, parts) is { } where)
             {
-                PictureProblems.Add($"{name}: drawn from its parts, the picture differs from the picture of the window ({share:P1} of it)");
+                PictureProblems.Add(
+                    $"{name}: drawn from its parts, the picture differs from the picture of the window ({where}; the view is a {view.GetType().Name}, "
+                    + $"its offset {start.X:0.#},{start.Y:0.#}, its effect {view.Effect?.GetType().Name ?? "none"}, its opacity {view.Opacity:0.##})");
             }
         }
 
@@ -188,19 +190,19 @@ internal static class GalleryCheck
         png.Save(stream);
     }
 
-    // The share of the pixels that are not alike (a colour that is more than 8 away), or null where it is not more than a thousandth.
-    private static double? Differ(RenderTargetBitmap one, RenderTargetBitmap other)
+    // Where the pixels are not alike (a colour more than 8 away): their share and the box around them, or null where they are not more than a thousandth.
+    private static string? Differ(RenderTargetBitmap one, RenderTargetBitmap other)
     {
         if (one.PixelWidth != other.PixelWidth || one.PixelHeight != other.PixelHeight)
         {
-            return 1;
+            return $"the sizes differ, {one.PixelWidth}x{one.PixelHeight} and {other.PixelWidth}x{other.PixelHeight}";
         }
 
         var first = new byte[one.PixelWidth * one.PixelHeight * 4];
         var second = new byte[first.Length];
         one.CopyPixels(first, one.PixelWidth * 4, 0);
         other.CopyPixels(second, other.PixelWidth * 4, 0);
-        var different = 0;
+        int different = 0, left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
 
         for (var at = 0; at < first.Length; at += 4)
         {
@@ -208,11 +210,17 @@ internal static class GalleryCheck
                 || Math.Abs(first[at + 2] - second[at + 2]) > 8 || Math.Abs(first[at + 3] - second[at + 3]) > 8)
             {
                 different++;
+                var x = at / 4 % one.PixelWidth;
+                var y = at / 4 / one.PixelWidth;
+                left = Math.Min(left, x);
+                right = Math.Max(right, x);
+                top = Math.Min(top, y);
+                bottom = Math.Max(bottom, y);
             }
         }
 
         var share = different / (double)(first.Length / 4);
-        return share > 0.001 ? share : null;
+        return share > 0.001 ? $"{share:P1} of it, in x {left} to {right} and y {top} to {bottom} of {one.PixelWidth}x{one.PixelHeight}" : null;
     }
 
     // A picture drawn from the parts of a window that the screen holds smaller: its right and bottom side is not empty (DEC-158).
@@ -253,26 +261,58 @@ internal static class GalleryCheck
         }
     }
 
+    // A drawing that has the effect and the opacity of the view that it stands for.
+    private sealed class Drawn : DrawingVisual
+    {
+        public Drawn(System.Windows.Media.Effects.Effect? effect, double opacity)
+        {
+            VisualEffect = effect;
+            VisualOpacity = opacity;
+        }
+    }
+
     // The content as it is laid out: the own background of the view, and each of its parts at its place. The clip is on the view only.
     private static DrawingVisual Unclipped(FrameworkElement view, Vector start)
     {
-        var drawing = new DrawingVisual();
+        var drawing = new Drawn(view.Effect, view.Opacity);
 
         using (var context = drawing.RenderOpen())
         {
             context.PushTransform(new TranslateTransform(start.X, start.Y));
 
-            var back = view switch
+            if (view is Border frame)
             {
-                Panel panel => panel.Background,
-                Border border => border.Background,
-                Control control => control.Background,
-                _ => null,
-            };
+                // The own look of a border: its line, then its background inside the line.
+                var outer = new Rect(view.RenderSize);
+                var line = frame.BorderThickness;
+                var inner = new Rect(outer.X + line.Left, outer.Y + line.Top, Math.Max(0, outer.Width - line.Left - line.Right), Math.Max(0, outer.Height - line.Top - line.Bottom));
+                var radius = frame.CornerRadius;
+                var around = new RectangleGeometry(outer, radius.TopLeft, radius.TopLeft);
+                var inside = new RectangleGeometry(inner, Math.Max(0, radius.TopLeft - line.Left), Math.Max(0, radius.TopLeft - line.Left));
 
-            if (back is not null)
+                if (frame.BorderBrush is not null && (line.Left > 0 || line.Top > 0 || line.Right > 0 || line.Bottom > 0))
+                {
+                    context.DrawGeometry(frame.BorderBrush, null, new CombinedGeometry(GeometryCombineMode.Exclude, around, inside));
+                }
+
+                if (frame.Background is not null)
+                {
+                    context.DrawGeometry(frame.Background, null, inside);
+                }
+            }
+            else
             {
-                context.DrawRectangle(back, null, new Rect(view.RenderSize));
+                var back = view switch
+                {
+                    Panel panel => panel.Background,
+                    Control control => control.Background,
+                    _ => null,
+                };
+
+                if (back is not null)
+                {
+                    context.DrawRectangle(back, null, new Rect(view.RenderSize));
+                }
             }
 
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(view); i++)
