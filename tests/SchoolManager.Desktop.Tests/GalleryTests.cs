@@ -46,8 +46,8 @@ public sealed partial class GalleryTests
             // 13 of collecting a fee, 6 of unpaid fees, 7 of the history, 11 of receipts (3 of the Print panel), 12 of cheques, 8 of refunds,
             // 8 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
             // home screens, 4 of the staff, 4 of machines, shifts and leave, 4 of the teacher home and the teachers of a section,
-            // 2 of the attendance page, 3 of the staff attendance page (one of a late punch), 1 of the punch import, 4 of the exam setup and the grades, 2 of entering marks, 2 of the results, 2 of the new school year, 4 of the transport page (routes and vehicles in each theme) and 1 of the payroll page, and 6 of the window at half a screen (768 and 546 wide in each theme, and the menu over the page at both), and 2 of a class of 42 at 683 and 546 wide, and 7 of the students list from 1920 down to 546 wide (the list at five widths, and the open panel at 683 and 546), and 2 of wrapping tabs at 546 wide (one in each theme), and 2 of the admin home (one in each theme).
-            Assert.Equal(289, Directory.GetFiles(folder, "*.png").Length);
+            // 2 of the attendance page, 3 of the staff attendance page (one of a late punch), 1 of the punch import, 4 of the exam setup and the grades, 2 of entering marks, 2 of the results, 2 of the new school year, 4 of the transport page (routes and vehicles in each theme) and 1 of the payroll page, and 6 of the window at half a screen (768 and 546 wide in each theme, and the menu over the page at both), and 2 of a class of 42 at 683 and 546 wide, and 7 of the students list from 1920 down to 546 wide (the list at five widths, and the open panel at 683 and 546), and 2 of wrapping tabs at 546 wide (one in each theme), and 2 of the admin home (one in each theme), and 8 of receipts and unpaid fees at 683 and 546 wide (the list, and the open panel).
+            Assert.Equal(297, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
