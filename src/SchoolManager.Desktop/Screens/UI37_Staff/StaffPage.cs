@@ -33,7 +33,7 @@ public sealed record StaffLine(StaffRow Row)
 /// payslip tabs come with later tickets. Bank and tax boxes are not even built for a role that may not
 /// see them (ARCHITECTURE.md section 8). The rules are in the actions.
 /// </summary>
-public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
+public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNarrow
 {
     private readonly IUnitOfWorkFactory _work;
     private readonly IClock _clock;
@@ -530,6 +530,9 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             _details.Visibility = Shown(!onLeave && !onSalary && !onAdvances && !onPayslips);
         }
     }
+
+    /// <summary>The list and the Salary parts fit a window down to 540 (Issue 253). The drawer of one person still scrolls sideways.</summary>
+    public bool FitsNarrow => !Side.IsOpen;
 
     /// <summary>The Details and Leave tabs of the drawer, for a check.</summary>
     public SegmentedChoice Tabs => _tabs;

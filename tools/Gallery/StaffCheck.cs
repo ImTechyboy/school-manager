@@ -26,6 +26,7 @@ internal static class StaffCheck
         }
 
         problems.AddRange(Empty(themes));
+        problems.AddRange(HalfWidth(themes));
         problems.AddRange(WithLogin(themes));
         problems.AddRange(BankReadFails(themes));
         problems.AddRange(LeaveAsks(themes));
@@ -659,6 +660,28 @@ internal static class StaffCheck
         }
 
         adminWindow.Close();
+    }
+
+    // Issue 253 (DEC-155): the list and the Salary parts at half a screen and in the smallest window.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var (window, page, _) = Open(themes, new Office(), Role.Principal, width, height);
+
+            for (var at = 0; at < page.PayrollTabs.Items.Count; at++)
+            {
+                page.PayrollTabs.SelectedIndex = at;
+                Settle(window);
+
+                foreach (var problem in HalfWidthProbe.Problems(window, page, $"Staff, {page.PayrollTabs.Items[at]}, at {width} wide"))
+                {
+                    yield return problem;
+                }
+            }
+
+            window.Close();
+        }
     }
 
     private static (ShellWindow Window, StaffPage Page, Office Office) Open(
