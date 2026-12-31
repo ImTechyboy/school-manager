@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 31 December 2026, with DEC-150
+**Last updated:** 31 December 2026, with DEC-151
 
 ## Confirmed answers: Batch 1
 
@@ -241,7 +241,7 @@ Requested by the Product Owner, 24 December 2026. It replaces copying files and 
 
 ### DEC-20: Small windows, and who checks TEST-014
 Technical decisions by the Senior Developer, 24 December 2026, answering the QA Tester's questions on TASK-004.
-- **Smallest window:** 1080 x 560 units, not 1200 x 680. The old size could not fit a 1366 x 768 screen at 125% scaling.
+- **Smallest window:** 1080 x 560 units, not 1200 x 680. The old size could not fit a 1366 x 768 screen at 125% scaling. (Changed to 540 wide by DEC-151, so that a half-screen snap works.)
 - **Payment buttons:** at least 120 wide at 1366 x 720. At least 100 wide at 125% scaling and in smaller windows. They always stay on one row.
 - **TEST-014:** the automatic pictures and layout check on GitHub's Windows machine are enough for TASK-004 to pass. A person must still look on both real test PCs before TASK-008, the Stage 0 gate, can pass. The same applies to High Contrast, the keyboard and the window buttons.
 - **P3 bugs** from TASK-004 are fixed in its own pull request, because later screens copy this one.
@@ -1676,7 +1676,17 @@ Planner record, from QA's verdicts on PRs 220 to 232. It finishes the "In progre
 - **Main builds of 30 Dec:** run 52800727679 was cancelled at the 30-minute limit and its files must not be used (it still holds `gallery-pictures`, `setup-file` and `test-school`, but without PR 221; only `licence-maker` is missing). Run 52812729432 (main at b4c4d8b, with PR 224) is green and holds `setup-file`, `test-school`, `gallery-pictures` and `licence-maker`. Run 52824352005 (main at 3e04ea3, with all of the above including PR 221) is the build for the Product Owner's scroll-speed check on the laptop and for QA's TEST-133.
 - **Still open:** the scroll and trackpad feel on the Product Owner's laptop (Transport, the four Exams tabs, the import page, and the speed against the Windows setting); TEST-133 (QA looks at the pictures of run 52824352005, which the Product Owner downloads for QA); the Stage 2 hand checks 7 (a new school year) and 9 (a salary month), done on a PC with an empty data folder from the `--stage2` school; BUG-706 (admit a student again, choose a section, turn the wheel over the list); the rest of the Stage 1 report. Not copied here: photos, names and phone numbers from the checks.
 
-## DEC-150: the laptop scroll check (31 December 2026)
+### DEC-150: the laptop scroll check (31 December 2026)
 
 - **Scroll fix works on the Product Owner's laptop:** with the setup file of run 52824352005 (main at 3e04ea3, PR 221) the Product Owner reported on 31 Dec that gestures work fine and the scrolling speed is fixed. The pages tried were not named and the import page is not confirmed, so the import page stays on the open list. This closes the scroll and speed part of the open item in DEC-149; the other lines of that item stay open.
 - **Wording fix (QA's BUG-703, P3):** the line about run 52800727679 in DEC-149 now says it was cancelled and its files must not be used, because it holds three of the four files without PR 221.
+
+### DEC-151: full screen, ID cards, and two faults from the laptop (31 December 2026)
+
+Results from the Product Owner's Windows 11 laptop in Practice mode, with the setup file of run 52824352005.
+
+- **Confirmed fine by the Product Owner:** the full screen window (PR 220: the top bar shows whole when maximised); the ID card on screen, where the wide photo fills its frame (PR 225); the photos inside the card. An old PDF seen in a video was most likely made before PR 225, so it proves nothing.
+- **Fault 1, Issue 235 (PR 237):** on Fees, Receipts, with a receipt's side panel open, the Total at the bottom was cut short with dots. Rule from now on: a money total is never shortened with dots in any table. The fix is in the shared table, so Receipts, Unpaid fees and the student Fees tab are covered. Cheques, Reports, Payroll and Transport have no total row of their own. The proof is in the existing UI-15 and UI-16 checks, with no new test ID. The Product Owner should look again on the laptop after it merges.
+- **Fault 2, Issue 236 (PR 238):** with the Windows 11 snap layouts, choosing 50-50 left School Manager about 70% of the screen wide, because the smallest window was 1080 units wide (70% of a 1920 screen at 125% scaling). The smallest window width is now **540** units, so half a screen works at 1920 x 1080 (100%, 125%, 150%) and at 1366 x 768 (100%, 125%). Below 820 the top bar drops the app and user names and the search box shrinks; tabs and footer text wrap. Pages narrower than 1080 keep a 940 width and scroll sideways, with nothing cut. The window height rule is unchanged (560). Known limits, accepted until the Product Owner says otherwise: 1366 at 150% (half is 455 units) is below 540; the setup wizard keeps 1080. The existing TEST-200 shell check now also runs at 960, 768, 683, 640, 546, 540 and 1080 wide in both themes, with no new test ID. The Product Owner should snap the real window once at 125%. UI_GUIDE.md section 2 is updated.
+- **Wording fix (QA's BUG-712, P3):** the DEC-150 heading is now the same level as the other decisions.
+- **Still open:** the import page scroll; TEST-133; the Stage 2 hand checks 7 and 9; the 13 checklist answers.
