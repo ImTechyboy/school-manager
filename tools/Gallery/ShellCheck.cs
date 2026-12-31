@@ -235,7 +235,7 @@ internal static class ShellCheck
                 }
 
                 // BUG-722: after a side panel is closed the page is where it was.
-                var drawer = GalleryCheck.Elements(window).OfType<Drawer>().First(d => d.Name == "SidewaysDrawer");
+                var drawer = SidewaysPage.Newest!.Panel;
                 scroll.ScrollToHorizontalOffset(Math.Min(120, scroll.ScrollableWidth));
                 window.UpdateLayout();
                 var before = scroll.HorizontalOffset;
@@ -371,6 +371,7 @@ internal static class ShellCheck
 
         public SidewaysPage()
         {
+            Newest = this;
             foreach (var name in new[] { "Collect fee", "Receipts", "Unpaid", "Cheques", "Refunds", "Discounts" })
             {
                 _tabs.Items.Add(name);
@@ -393,6 +394,9 @@ internal static class ShellCheck
             Content = new Grid { Height = 200, Children = { Note, box, total, far, Panel } };
             Loaded += (_, _) => box.Focus();
         }
+
+        // A closed drawer is collapsed, so the check cannot find it in the tree.
+        public static SidewaysPage? Newest { get; private set; }
 
         public Drawer Panel { get; } = new() { Name = "SidewaysDrawer", Title = "Panel", HorizontalAlignment = HorizontalAlignment.Right, Content = new TextBox { Name = "SidewaysDrawerBox", Width = 300 } };
 
