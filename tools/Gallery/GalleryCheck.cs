@@ -175,6 +175,10 @@ internal static class GalleryCheck
             return;
         }
 
+        // A window with a title bar or a sizing border is kept to the size of the screen (and its border), whatever it is asked for.
+        // One with neither is a plain rectangle that takes the size it is given (checked by the "picture is not whole" report).
+        window.WindowStyle = WindowStyle.None;
+        window.ResizeMode = ResizeMode.NoResize;
         window.MaxWidth = 8192;
         window.MaxHeight = 8192;
         window.SourceInitialized += (_, _) =>
