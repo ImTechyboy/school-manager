@@ -292,7 +292,7 @@ public sealed class ChequesView : UserControl, IPageFooter, IFitsNarrow
             CanUserSort = false,
             HeaderStyle = (Style)System.Windows.Application.Current.FindResource("ColumnHeading"),
             CellTemplate = new DataTemplate { VisualTree = row },
-            Width = new DataGridLength(176),
+            Width = new DataGridLength(188),
         };
     }
 
