@@ -113,8 +113,9 @@ internal static partial class StudentsCheck
                     yield return $"{role}: after a refusal for fees the keyboard left the form: {Keyboard.FocusedElement?.GetType().Name ?? "nowhere"}";
                 }
 
-                // Typed work stays in the form, so the window closes without a question.
-                Named<Drawer>(page, "Side").AskToLeave = _ => true;
+                // The form holds typed work, so the panel is closed here and the window closes without a question.
+                Named<Drawer>(page, "Side").IsOpen = false;
+                Settle(window);
             }
 
             if (role == Role.Principal)
