@@ -84,11 +84,11 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private readonly SalaryTab _salaryTab;
     private readonly AdvancesTab _advancesTab;
     private readonly SalarySetupView? _setup;
-    private readonly SegmentedChoice _payroll = new() { Name = "PayrollTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
+    private readonly SegmentedChoice _payroll = new() { Name = "PayrollTabs", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
     private Grid _staffView = new();
     private bool _setupLoaded;
     private bool _onParts;
-    private readonly SegmentedChoice _tabs = new() { Name = "StaffTabs", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
+    private readonly SegmentedChoice _tabs = new() { Name = "StaffTabs", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), Visibility = Visibility.Collapsed };
     private bool _saveShown;
     private readonly Dictionary<string, FieldLabel> _fields = [];
     private readonly Button _save = new() { Content = "Save" };
