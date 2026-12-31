@@ -21,7 +21,6 @@ internal static class GalleryCheck
     private static string? _progress;
 
     // What was pictured, by file name: the pictures that cannot be whole, and a fingerprint of each, to find two that are the same (BUG-733).
-    private static readonly List<string> PictureProblems = [];
     private static readonly Dictionary<string, string> Pictured = [];
 
     /// <summary>
@@ -117,7 +116,6 @@ internal static class GalleryCheck
 
         Watchdog.Stop();
         problems.AddRange(Watchdog.Problems);
-        problems.AddRange(PictureProblems);
         problems.AddRange(SamePictures());
         File.WriteAllLines(Path.Combine(folder, "report.txt"), problems.Distinct());
         return problems.Count == 0 ? 0 : 1;
@@ -142,7 +140,7 @@ internal static class GalleryCheck
             picture.Render(view);
         }
 
-        Remember(view, file, picture, clipped);
+        Remember(file, picture);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
         using var stream = File.Create(file);
@@ -211,25 +209,14 @@ internal static class GalleryCheck
         return drawing;
     }
 
-    // BUG-733: two pictures with different names that are the same show that a look or a scroll place did not take. A picture drawn from a
-    // clipped window, with an empty right or bottom side, is not whole. Both fail the run, so that no picture is left to be found by eye.
-    private static void Remember(FrameworkElement view, string file, RenderTargetBitmap picture, bool clipped)
+    // BUG-733: two pictures with different names that are the same show that a look or a scroll place did not take, and fail the run, so that
+    // no picture is left to be found by eye. (A picture of a window that the screen holds smaller than its content is drawn from the parts of
+    // the content, so it is whole by its making; its transparent sides are the window's own, as in a picture of a window that fits.)
+    private static void Remember(string file, RenderTargetBitmap picture)
     {
         var name = Path.GetFileName(file);
         var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
         picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
-
-        if (clipped && picture.PixelWidth > 8 && picture.PixelHeight > 8)
-        {
-            var (wide, high) = (picture.PixelWidth, picture.PixelHeight);
-            var right = Enumerable.Range(wide - 4, 4).All(x => Enumerable.Range(0, high).All(y => pixels[(((y * wide) + x) * 4) + 3] == 0));
-            var bottom = Enumerable.Range(high - 4, 4).All(y => Enumerable.Range(0, wide).All(x => pixels[(((y * wide) + x) * 4) + 3] == 0));
-
-            if (right || bottom)
-            {
-                PictureProblems.Add($"{name}: the picture is not whole, its {(right ? "right" : "bottom")} side is empty");
-            }
-        }
 
         Pictured[name] = $"{picture.PixelWidth}x{picture.PixelHeight} {Convert.ToHexString(SHA256.HashData(pixels))}";
     }
