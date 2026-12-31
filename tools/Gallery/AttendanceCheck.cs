@@ -290,6 +290,25 @@ internal static class AttendanceCheck
             }
         }
 
+        // BUG-727: with the buttons under the name, they are nearer to their own name than to the next one.
+        if (width < 1080)
+        {
+            foreach (var number in Enumerable.Range(1, 41))
+            {
+                var name = Named<TextBlock>(page, $"Name{number}");
+                var buttons = Named<ListBox>(page, $"Mark{number}");
+                var next = Named<TextBlock>(page, $"Name{number + 1}");
+                var own = buttons.TranslatePoint(default, page).Y - name.TranslatePoint(new Point(0, name.ActualHeight), page).Y;
+                var after = next.TranslatePoint(default, page).Y - buttons.TranslatePoint(new Point(0, buttons.ActualHeight), page).Y;
+
+                if (after < own + 8)
+                {
+                    yield return $"LongClass {width}: the buttons of student {number} are {own:0} from their name and {after:0} from the next name";
+                    break;
+                }
+            }
+        }
+
         var longName = Named<TextBlock>(page, "Name7");
 
         if (width < 1080 && (longName.ActualHeight < longName.FontSize * 2 || longName.TextTrimming != TextTrimming.None))

@@ -379,6 +379,19 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
         line.Children.Add(who);
         line.Children.Add(choice);
+
+        // With the buttons under the name there is clear space under them, so the buttons are nearer to their own name than to the
+        // next student's (BUG-727).
+        line.SizeChanged += (_, _) =>
+        {
+            var under = choice.IsVisible && choice.TranslatePoint(default, line).Y > who.ActualHeight / 2;
+            var room = under ? new Thickness(0, 0, 0, 14) : default;
+
+            if (line.Margin != room)
+            {
+                line.Margin = room;
+            }
+        };
         _rows.Children.Add(line);
         _lines.Add((student, choice));
     }

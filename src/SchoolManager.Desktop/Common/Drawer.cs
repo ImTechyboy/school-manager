@@ -172,7 +172,14 @@ public sealed class Drawer : ContentControl, IUnsavedWork
         scroll.ScrollToHorizontalOffset(across);
 
         // After the layout that follows the close, and after the cursor has gone back to the list.
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => scroll.ScrollToHorizontalOffset(across));
+        // Not when the close was because another page opened: the drawer has left the page, and that page starts at its left side.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (ReferenceEquals(FindPage(), scroll))
+            {
+                scroll.ScrollToHorizontalOffset(across);
+            }
+        });
     }
 
     // On the window, so Esc works while the cursor is in the list. An open drop-down takes Esc first.

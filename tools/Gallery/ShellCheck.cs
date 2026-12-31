@@ -251,6 +251,22 @@ internal static class ShellCheck
                     yield return $"{size}: after a side panel closes the page is at {scroll.HorizontalOffset:0}, not {before:0}";
                 }
 
+                // BUG-729: a panel that closes because another page opens does not move that page.
+                scroll.ScrollToHorizontalOffset(Math.Min(120, scroll.ScrollableWidth));
+                window.UpdateLayout();
+                drawer.IsOpen = true;
+                window.UpdateLayout();
+                Pump();
+                drawer.IsOpen = false;
+                window.Go(PageId.Students);
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: a page opened while a side panel closed is {scroll.HorizontalOffset:0} units to the right";
+                }
+
                 // BUG-716: another page, another tab and the problem page start at the left side of the page.
                 scroll.ScrollToRightEnd();
                 window.UpdateLayout();
