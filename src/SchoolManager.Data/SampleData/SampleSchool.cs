@@ -107,6 +107,20 @@ internal sealed class SampleSchool(DbConnectionFactory database, TimeZoneInfo? z
             [.. SamplePeople.Sections.Select(one => new SectionRow(
                 used[one.Class], one.Stream is null ? null : streams[one.Stream], one.Section))])));
 
+        // A few subjects in every class, so that Exams can be tried at once (Issue 247).
+        (string Name, string Hindi)[] subjects = [("English", "अंग्रेज़ी"), ("Hindi", "हिन्दी"), ("Maths", "गणित"), ("Science", "विज्ञान")];
+        var added = true;
+
+        foreach (var (className, streamName) in SamplePeople.Sections.Select(one => (one.Class, one.Stream)).Distinct())
+        {
+            Done(await new SaveSubjectsAction(classes).RunAsync(Principal, new SubjectChanges(
+                used[className],
+                streamName is null ? null : streams[streamName],
+                added ? [.. subjects.Select(one => new NewSubject(one.Name, one.Hindi, false))] : [],
+                [.. subjects.Select(one => new StudiedSubject(one.Name, false))])));
+            added = false;
+        }
+
         var fees = new FeeSetupStore(database, _clock);
         var amounts = Done(fees.ReadAmounts());
         var types = amounts.Types.ToDictionary(one => one.Name, one => one.Id!.Value);

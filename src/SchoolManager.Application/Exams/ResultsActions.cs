@@ -10,7 +10,11 @@ public sealed record StudentResult(
     long EnrolmentId, int? RollNo, string Name, ResultOutput Result, string? Decision, string? DecisionReason, long UnpaidPaise);
 
 public sealed record ResultsSheet(
-    string Section, bool Finalised, string? SharesProblem, IReadOnlyList<StudentResult> Lines, IReadOnlyList<string> NotReady);
+    string Section, bool Finalised, string? SharesProblem, IReadOnlyList<StudentResult> Lines, IReadOnlyList<string> NotReady)
+{
+    /// <summary>The students with no report card remark in the last exam (they lock with the results).</summary>
+    public int NoRemark { get; init; }
+}
 
 internal static class ResultsAccess
 {
@@ -89,7 +93,7 @@ public sealed class ReadResultsAction(IResultsStore store) : IAction
                 return new StudentResult(student.EnrolmentId, student.RollNo, student.Name, output, decision, decision is null ? null : own?.Reason, own?.UnpaidPaise ?? 0);
             }).ToList();
 
-            return Result.Success(new ResultsSheet(read.Value.Section, saved.Value.Finalised, saved.Value.SharesProblem, lines, notReady));
+            return Result.Success(new ResultsSheet(read.Value.Section, saved.Value.Finalised, saved.Value.SharesProblem, lines, notReady) { NoRemark = read.Value.NoRemark });
         });
     }
 }

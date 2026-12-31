@@ -282,6 +282,16 @@ public sealed class PracticeTests : IDisposable
         var receipts = new ReceiptRepository(practice.Database!, practice.Clock);
         var user = new CurrentUser(4, "Accountant", Role.Accountant);
         var asha = Count(practice, "SELECT id FROM student WHERE admission_no = '1042';");
+
+        // Issue 247: every class of the practice school studies a few subjects, so Exams can be tried at once.
+        Assert.Equal(4, Count(practice, "SELECT count(*) FROM subject WHERE name IN ('English', 'Hindi', 'Maths', 'Science');"));
+        Assert.Equal(0, Count(
+            practice,
+            """
+            SELECT count(*) FROM (
+                SELECT k.id FROM class_section k LEFT JOIN class_subject c ON c.class_level_id = k.class_level_id AND c.stream_id IS k.stream_id
+                GROUP BY k.id HAVING count(c.id) < 4);
+            """));
         var payment = new Payment(asha, Money.FromRupees(500), practice.Clock.Today);
         var lines = receipts.Preview(payment).Value.Lines;
         var paid = await new CollectFeeAction(receipts).RunAsync(
