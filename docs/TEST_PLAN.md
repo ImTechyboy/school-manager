@@ -189,7 +189,7 @@ Made by code with a fixed seed, so it is the same every time. Every person is ma
 | TEST-047 | TASK-016 | Windows | Open the window as each role | Only allowed menu items appear |
 | TEST-223 | TASK-016 | Data | Start with the data file missing, then damaged, then held by another program, then on a read-only folder | The first two each have their own result. The last two give the other one, with the right message |
 | TEST-220 | TASK-016 | Windows | Without a mouse, Tab to a table's headings, sort by a middle one, and sort it again. Then change page with unsaved work in a drawer | The list sorts both ways and the arrow shows. The app asks before leaving, and staying keeps the typed text |
-| TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560, press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
+| TEST-200 | TASK-016 | Windows | At 1093x566 and 1080x560 (and, since DEC-151, at the widths 960, 768, 683, 640, 546 and 540), press the menu button, then close the menu in each of the four ways | The menu lies over the page, the page keeps its width, no text is cut, and focus returns to the button |
 | TEST-048 | TASK-016 | Windows | Force an error in a page | UI-47 appears and the app keeps running |
 | TEST-049 | TASK-017 | Auto | Enter 5 wrong PINs, then 5 wrong passwords | The PIN stops working, then the wait starts and doubles |
 | TEST-226 | TASK-017 | Data | Take away the right to read the `data` folder, then the whole `SchoolManager` folder, and start | Both give `DataProblem` with the right message, and no file changes |
