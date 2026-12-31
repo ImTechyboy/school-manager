@@ -62,7 +62,7 @@ public sealed record ReceiptListLine(ReceiptRow Row)
 }
 
 /// <summary>UI-16: the receipts of today, or of any other filter, and a drawer with one of them. A refund takes their place (UI-18).</summary>
-public sealed class ReceiptsView : UserControl, IPageFooter
+public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
 {
     public const string TotalNote = "Cancelled and bounced receipts are not in the total.";
 
@@ -209,6 +209,9 @@ public sealed class ReceiptsView : UserControl, IPageFooter
     public RefundView? Refund => Content as RefundView;
 
     /// <summary>The list has no main button: receipts are made on Collect fee.</summary>
+    /// <summary>Issue 253 (DEC-155): the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear.</summary>
+    public bool FitsNarrow => true;
+
     public Button? MainButton => Refund?.MainButton;
 
     /// <summary>Prints and saves the list. Null for a role that may not.</summary>

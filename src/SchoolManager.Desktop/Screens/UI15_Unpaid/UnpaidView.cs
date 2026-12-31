@@ -23,7 +23,7 @@ public sealed record UnpaidParts(IUnpaidFees Store, IReminderPaper Paper, IPhone
 /// UI-15: who owes money, with reminder slips and a phone list. Both are for the ticked students, or for the
 /// whole list if nobody is ticked.
 /// </summary>
-public sealed class UnpaidView : UserControl, IPageFooter
+public sealed class UnpaidView : UserControl, IPageFooter, IFitsNarrow
 {
     private const string ExcelFiles = "Excel files|*.xlsx";
     private const string PdfFiles = "PDF files|*.pdf";
@@ -153,6 +153,9 @@ public sealed class UnpaidView : UserControl, IPageFooter
         add { }
         remove { }
     }
+
+    /// <summary>Issue 253 (DEC-155): the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear.</summary>
+    public bool FitsNarrow => true;
 
     public Button? MainButton => null;
 

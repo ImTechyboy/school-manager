@@ -14,7 +14,7 @@ public sealed record FeesTab(string Name, Func<UserControl> Make);
 /// a tab, give it a <see cref="FeesTab"/> in App.xaml.cs. Its screen uses the footer with
 /// <see cref="IPageFooter"/> and holds unsaved work with <see cref="IUnsavedWork"/>, like any page.
 /// </summary>
-public sealed class FeesPage : UserControl, IPageFooter, IPageTitle
+public sealed class FeesPage : UserControl, IPageFooter, IPageTitle, IFitsNarrow
 {
     private readonly IReadOnlyList<FeesTab> _tabs;
     private readonly SegmentedChoice _choice = new() { Name = "FeesTabs", HorizontalAlignment = HorizontalAlignment.Left };
@@ -45,6 +45,9 @@ public sealed class FeesPage : UserControl, IPageFooter, IPageTitle
 
     /// <summary>The screen of the chosen tab.</summary>
     public UserControl Screen => (UserControl)Content;
+
+    /// <summary>Issue 253 (DEC-155): the tabs that fit a narrow window say so; the others keep the sideways scroll.</summary>
+    public bool FitsNarrow => (Content as IFitsNarrow)?.FitsNarrow == true;
 
     public Button? MainButton => (Content as IPageFooter)?.MainButton;
 
