@@ -47,7 +47,7 @@ public sealed partial class GalleryTests
             // 8 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
             // home screens, 4 of the staff, 4 of machines, shifts and leave, 4 of the teacher home and the teachers of a section,
             // 2 of the attendance page, 3 of the staff attendance page (one of a late punch), 1 of the punch import, 4 of the exam setup and the grades, 2 of entering marks, 2 of the results, 2 of the new school year, 4 of the transport page (routes and vehicles in each theme) and 1 of the payroll page, and 6 of the window at half a screen (768 and 546 wide in each theme, and the menu over the page at both), and 2 of a class of 42 at 683 and 546 wide.
-            Assert.Equal(278, Directory.GetFiles(folder, "*.png").Length);
+            Assert.Equal(280, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {
