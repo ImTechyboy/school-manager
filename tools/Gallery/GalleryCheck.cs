@@ -1,11 +1,9 @@
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -127,32 +125,112 @@ internal static class GalleryCheck
 
     internal static void Save(FrameworkElement view, double scale, string file)
     {
+        // The window of the test PC may be smaller than the content, and the part outside is then clipped by the layout (BUG-733): the
+        // picture is drawn from the parts of the content instead, which are not clipped.
+        var clipped = LayoutInformation.GetLayoutClip(view) is { } clip
+            && (clip.Bounds.Width + 0.5 < view.RenderSize.Width || clip.Bounds.Height + 0.5 < view.RenderSize.Height);
         var picture = new RenderTargetBitmap(
             (int)Math.Round(view.ActualWidth * scale), (int)Math.Round(view.ActualHeight * scale),
             96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        picture.Render(view);
-        Remember(view, file, picture);
+
+        if (clipped)
+        {
+            picture.Render(Unclipped(view));
+        }
+        else
+        {
+            picture.Render(view);
+        }
+
+        Remember(view, file, picture, clipped);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
         using var stream = File.Create(file);
         png.Save(stream);
     }
 
-    // BUG-733: a picture of something the window did not have room for has an empty right or bottom side. And two pictures with different names
-    // that are the same show that a look or a scroll place did not take. Both fail the run, so that no picture is left to be found by eye.
-    private static void Remember(FrameworkElement view, string file, RenderTargetBitmap picture)
+    // The content as it is laid out: the own background of the view, and each of its parts at its place. The clip is on the view only.
+    private static DrawingVisual Unclipped(FrameworkElement view)
     {
-        var name = Path.GetFileName(file);
+        var drawing = new DrawingVisual();
 
-        if (LayoutInformation.GetLayoutClip(view) is { } clip
-            && (clip.Bounds.Width + 0.5 < view.RenderSize.Width || clip.Bounds.Height + 0.5 < view.RenderSize.Height))
+        using (var context = drawing.RenderOpen())
         {
-            PictureProblems.Add(
-                $"{name}: the picture is not whole, the window shows {clip.Bounds.Width:0}x{clip.Bounds.Height:0} of {view.RenderSize.Width:0}x{view.RenderSize.Height:0}");
+            var back = view switch
+            {
+                Panel panel => panel.Background,
+                Border border => border.Background,
+                Control control => control.Background,
+                _ => null,
+            };
+
+            if (back is not null)
+            {
+                context.DrawRectangle(back, null, new Rect(view.RenderSize));
+            }
+
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(view); i++)
+            {
+                if (VisualTreeHelper.GetChild(view, i) is not UIElement { Visibility: Visibility.Visible } part)
+                {
+                    continue;
+                }
+
+                var offset = VisualTreeHelper.GetOffset(part);
+                context.PushTransform(new TranslateTransform(offset.X, offset.Y));
+
+                if (VisualTreeHelper.GetTransform(part) is { } transform)
+                {
+                    context.PushTransform(transform);
+                }
+
+                var room = new Rect(part.RenderSize);
+                context.DrawRectangle(
+                    new VisualBrush(part)
+                    {
+                        Stretch = Stretch.None,
+                        AlignmentX = AlignmentX.Left,
+                        AlignmentY = AlignmentY.Top,
+                        ViewboxUnits = BrushMappingMode.Absolute,
+                        Viewbox = room,
+                        ViewportUnits = BrushMappingMode.Absolute,
+                        Viewport = room,
+                    },
+                    null,
+                    room);
+
+                if (VisualTreeHelper.GetTransform(part) is not null)
+                {
+                    context.Pop();
+                }
+
+                context.Pop();
+            }
         }
 
+        return drawing;
+    }
+
+    // BUG-733: two pictures with different names that are the same show that a look or a scroll place did not take. A picture drawn from a
+    // clipped window, with an empty right or bottom side, is not whole. Both fail the run, so that no picture is left to be found by eye.
+    private static void Remember(FrameworkElement view, string file, RenderTargetBitmap picture, bool clipped)
+    {
+        var name = Path.GetFileName(file);
         var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
         picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+
+        if (clipped && picture.PixelWidth > 8 && picture.PixelHeight > 8)
+        {
+            var (wide, high) = (picture.PixelWidth, picture.PixelHeight);
+            var right = Enumerable.Range(wide - 4, 4).All(x => Enumerable.Range(0, high).All(y => pixels[(((y * wide) + x) * 4) + 3] == 0));
+            var bottom = Enumerable.Range(high - 4, 4).All(y => Enumerable.Range(0, wide).All(x => pixels[(((y * wide) + x) * 4) + 3] == 0));
+
+            if (right || bottom)
+            {
+                PictureProblems.Add($"{name}: the picture is not whole, its {(right ? "right" : "bottom")} side is empty");
+            }
+        }
+
         Pictured[name] = $"{picture.PixelWidth}x{picture.PixelHeight} {Convert.ToHexString(SHA256.HashData(pixels))}";
     }
 
@@ -163,80 +241,6 @@ internal static class GalleryCheck
             yield return $"These pictures are the same, so one of them does not show what its name says: {string.Join(", ", same.Order())}";
         }
     }
-
-    /// <summary>
-    /// Windows keeps a window no larger than the screen (and its frame), and the screen of the test PC is small, so a window of 1366 x 720
-    /// lost its right side in the picture (BUG-733). Called before the window is shown: the window keeps the size it is asked for. The size
-    /// limit is set after WPF has set its own (a hook added to the window is not asked last, so it was not enough).
-    /// </summary>
-    internal static void Whole(Window window)
-    {
-        if (window.SizeToContent != SizeToContent.Manual)
-        {
-            return;
-        }
-
-        window.SourceInitialized += (_, _) =>
-        {
-            var handle = new WindowInteropHelper(window).Handle;
-            SetWindowSubclass(handle, NoLimit, UIntPtr.Zero, UIntPtr.Zero);
-            var scale = GetDpiForWindow(handle) / 96.0;
-
-            if (!double.IsNaN(window.Width) && !double.IsNaN(window.Height))
-            {
-                SetWindowPos(handle, IntPtr.Zero, 0, 0, (int)Math.Round(window.Width * scale), (int)Math.Round(window.Height * scale), 0x0002 | 0x0004 | 0x0010);
-            }
-        };
-    }
-
-    private delegate IntPtr SubclassProc(IntPtr window, uint message, IntPtr w, IntPtr l, UIntPtr id, UIntPtr data);
-
-    // Kept in a field, so that it is not collected while the window lives.
-    private static readonly SubclassProc NoLimit = (window, message, w, l, id, data) =>
-    {
-        var result = DefSubclassProc(window, message, w, l);
-
-        if (message == 0x0024)
-        {
-            var limits = Marshal.PtrToStructure<MinMaxInfo>(l);
-            limits.MaxSize = new Point32 { X = 8192, Y = 8192 };
-            limits.MaxTrackSize = new Point32 { X = 8192, Y = 8192 };
-            Marshal.StructureToPtr(limits, l, false);
-        }
-
-        return result;
-    };
-
-    [DllImport("comctl32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowSubclass(IntPtr window, SubclassProc procedure, UIntPtr id, UIntPtr data);
-
-    [DllImport("comctl32.dll")]
-    private static extern IntPtr DefSubclassProc(IntPtr window, uint message, IntPtr w, IntPtr l);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Point32
-    {
-        public int X;
-        public int Y;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MinMaxInfo
-    {
-        public Point32 Reserved;
-        public Point32 MaxSize;
-        public Point32 MaxPosition;
-        public Point32 MinTrackSize;
-        public Point32 MaxTrackSize;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern uint GetDpiForWindow(IntPtr window);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
 
     // The open list and the open calendar sit in pop-ups, so they get pictures of their own.
     private static IEnumerable<string> Opened(FrameworkElement page, string folder, AppTheme theme)

@@ -666,7 +666,6 @@ internal static class SetupCheck
         content.Height = 560;
         content.HorizontalAlignment = HorizontalAlignment.Left;
         content.VerticalAlignment = VerticalAlignment.Top;
-        GalleryCheck.Whole(window);
         window.Show();
         ShellCheck.Pump();
         Rest(window);

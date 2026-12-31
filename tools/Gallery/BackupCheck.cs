@@ -613,7 +613,6 @@ internal static class BackupCheck
             content.Height = window.Height;
         }
 
-        GalleryCheck.Whole(window);
         window.Show();
         window.UpdateLayout();
         ShellCheck.Pump();
