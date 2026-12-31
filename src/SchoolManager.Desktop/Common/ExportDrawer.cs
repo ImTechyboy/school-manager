@@ -60,6 +60,9 @@ public sealed class ExportDrawer : Grid
         set => _side.Beside = value;
     }
 
+    /// <summary>A part that also gives way to the panel, as <see cref="Drawer.KeepClear"/> (Issue 253).</summary>
+    public void KeepClear(FrameworkElement part) => _side.KeepClear(part);
+
     public event EventHandler<ExportNews>? Said;
 
     public event EventHandler? Closed;

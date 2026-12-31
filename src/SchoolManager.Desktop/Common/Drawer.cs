@@ -34,8 +34,16 @@ public sealed class Drawer : ContentControl, IUnsavedWork
     private Window? _window;
     private IInputElement? _cameFrom;
     private FrameworkElement? _beside;
-    private Thickness? _besideWas;
     private bool _fromTable;
+    private readonly List<FrameworkElement> _clear = [];
+    private readonly List<(FrameworkElement Part, Thickness Was)> _moved = [];
+    private FrameworkElement? _host;
+
+    /// <summary>The list needs at least this much of the page beside an open panel. With less, the panel takes the whole page.</summary>
+    private const double ListLeast = 300;
+
+    /// <summary>The width of the panel, as the style sets it.</summary>
+    private const double PanelWidth = 430;
 
     public Drawer()
     {
@@ -92,21 +100,79 @@ public sealed class Drawer : ContentControl, IUnsavedWork
         }
     }
 
+    /// <summary>
+    /// A part above or under the list, such as the boxes that filter it. While the panel is open it stops where the panel
+    /// starts, like <see cref="Beside"/>, so no box of it is hidden under the panel (Issue 253).
+    /// </summary>
+    public void KeepClear(FrameworkElement part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+
+        if (!_clear.Contains(part))
+        {
+            _clear.Add(part);
+        }
+    }
+
+    // A page too narrow to leave the list its room has the panel over the whole page, so nothing of the list is half hidden.
+    private bool TakesWholePage => _host is { ActualWidth: > 0 } host && host.ActualWidth - PanelWidth < ListLeast;
+
     private void TakeRoom()
     {
-        if (_beside is { } list && _besideWas is null)
+        _host ??= Parent as FrameworkElement;
+
+        if (_host is not null)
         {
-            _besideWas = list.Margin;
-            list.Margin = new Thickness(list.Margin.Left, list.Margin.Top, list.Margin.Right + Width, list.Margin.Bottom);
+            _host.SizeChanged -= OnHostSized;
+            _host.SizeChanged += OnHostSized;
+        }
+
+        if (TakesWholePage)
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch;
+            Width = double.NaN;
+            return;
+        }
+
+        ClearValue(WidthProperty);
+        ClearValue(HorizontalAlignmentProperty);
+
+        var parts = new List<FrameworkElement>(_clear);
+
+        if (_beside is not null)
+        {
+            parts.Insert(0, _beside);
+        }
+
+        foreach (var part in parts.Where(part => !_moved.Exists(one => one.Part == part)))
+        {
+            _moved.Add((part, part.Margin));
+            part.Margin = new Thickness(part.Margin.Left, part.Margin.Top, part.Margin.Right + PanelWidth, part.Margin.Bottom);
         }
     }
 
     private void GiveBackRoom()
     {
-        if (_beside is { } beside && _besideWas is { } was)
+        foreach (var (part, was) in _moved)
         {
-            beside.Margin = was;
-            _besideWas = null;
+            part.Margin = was;
+        }
+
+        _moved.Clear();
+
+        if (_host is not null)
+        {
+            _host.SizeChanged -= OnHostSized;
+        }
+    }
+
+    // The window was snapped or made wider while the panel is open: the room is worked out again.
+    private void OnHostSized(object sender, SizeChangedEventArgs e)
+    {
+        if (IsOpen && e.WidthChanged)
+        {
+            GiveBackRoom();
+            TakeRoom();
         }
     }
 
