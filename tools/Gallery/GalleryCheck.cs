@@ -332,6 +332,57 @@ internal static class GalleryCheck
         }
     }
 
+    /// <summary>
+    /// Issue 235: the total row of a list table shows every amount whole (never "₹1,07,19,..."), and every
+    /// amount lies inside the table. Nothing is said for a table that shows no total row.
+    /// </summary>
+    internal static IEnumerable<string> TotalRowProblems(FrameworkElement view)
+    {
+        foreach (var table in Elements(view).OfType<ListTable>().Where(table => table.IsVisible))
+        {
+            var row = Elements(table).OfType<StackPanel>().FirstOrDefault(panel => panel.Name == "PART_Totals");
+
+            if (row is null || !row.IsVisible)
+            {
+                continue;
+            }
+
+            foreach (var cell in row.Children.OfType<TextBlock>().Where(cell => cell.Text.Length > 0))
+            {
+                var whole = new TextBlock
+                {
+                    Text = cell.Text, FontFamily = cell.FontFamily, FontSize = cell.FontSize, FontWeight = cell.FontWeight,
+                    Padding = cell.Padding,
+                };
+                whole.SetResourceReference(FrameworkElement.StyleProperty, "CellNumber");
+                whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                if (whole.DesiredSize.Width > cell.ActualWidth + 0.5)
+                {
+                    yield return $"The total \"{cell.Text}\" is cut short: it needs {whole.DesiredSize.Width:0} and has {cell.ActualWidth:0}";
+                }
+
+                var right = cell.TranslatePoint(new Point(cell.ActualWidth, 0), table).X;
+
+                if (right > table.ActualWidth + 0.5)
+                {
+                    yield return $"The total \"{cell.Text}\" is out of the table by {right - table.ActualWidth:0}";
+                }
+
+                // BUG-705: a side panel does not lie over the total either.
+                foreach (var drawer in Elements(view).OfType<Drawer>().Where(drawer => drawer.IsOpen && drawer.IsVisible))
+                {
+                    var beyond = cell.TranslatePoint(new Point(cell.ActualWidth, 0), drawer).X;
+
+                    if (beyond > 0.5)
+                    {
+                        yield return $"The side panel lies over the total \"{cell.Text}\" by {beyond:0}";
+                    }
+                }
+            }
+        }
+    }
+
     // WPF gives an element a layout clip when it did not get the room it asked for.
     internal static IEnumerable<string> Cut(FrameworkElement view)
     {

@@ -76,6 +76,9 @@ public sealed class ReceiptDrawer : Grid
 
     public bool IsOpen => _side.IsOpen;
 
+    /// <summary>Closes the panel, unless the person keeps working in it. False then.</summary>
+    public bool RequestClose() => _side.RequestClose();
+
     internal Drawer Panel => _side;
 
     public Button PrintButton => _print;
