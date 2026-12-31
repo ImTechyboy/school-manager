@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 31 December 2026, with DEC-158
+**Last updated:** 31 December 2026, with DEC-159
 
 ## Confirmed answers: Batch 1
 
@@ -1745,3 +1745,13 @@ The Product Owner snapped School Manager to half the screen (the snap works sinc
 - **Issue 260 (test only):** the plug-pull hand line cannot be timed by hand (a fee saves in a fraction of a second). TEST-023 already stopped the virtual machine 3 times mid-receipt on 30 Dec with no half receipt. A test with an injected failure on the last row of Collect Fee (and Cancel receipt if cheap) proves that no receipt, line, day book row or change of what is owed is left, in the existing collect-fee test class and with no new TEST-nnn ID. The line is ticked when that test is merged.
 - **Setup files:** run 52976993967 (main 25aca0a) and run 52992917673 (main 58814e3, with PR 244 and 245). On the first run the Product Owner confirmed the Fees Total beside an open receipt panel, the 50-50 snap and the new school year page. Also confirmed: the Section box on New admission no longer changes with the trackpad (the profile shows the chosen section), Hindi name search works, and the import page scrolls when the window is short.
 - **CI:** a random Windows failure on a docs PR (`SetupCheck.Pc.DeleteRoot`, `school.db.setup` still open) is Issue 251, fixed in PR 252.
+
+### DEC-159: narrow-window rulings from PR 268, and what is merged (31 December 2026)
+
+The Planner's rulings on QA's BUG-758 (P2) and BUG-760 (P3) in PR 268 (Issue 253, part 2: Receipts and Unpaid fees at half width).
+
+- **BUG-758 (one receipt row in view at 546 wide and 576 high):** a page narrower than 700 gets a least height of 460, so it scrolls **down** and never sideways. Excel and Print may sit below the edge at first, but they must be reachable by scrolling down, and the check proves that.
+- **BUG-760 (which column hides first):** on Receipts and Unpaid fees the spare-column order of DEC-152 wins over the default of DEC-155. Class hides before the Receipt number (Receipts) and before Days late (Unpaid fees), because on a money list those two are what the clerk acts on. The class stays in the side panel, the profile, Excel and print. The DEC-155 default "keep class or section" stays for the other pages.
+- **Merged on 31 December (each with a QA pass on its exact head and both CI jobs green):** PR 263 (tests: a failed Collect Fee or Cancel receipt save leaves nothing half saved, six cases, Issue 260), PR 257 (Light or Dark follows the PC, DEC-156), PR 254 (Students at half width, DEC-155), PR 248 (five small fixes, Issue 247), PR 259 (tab spacing in the shared tab strip, DEC-155).
+- **Plug-pull line:** ticked in TEST_PLAN with the note that the hand test could not be timed.
+- **Setup file:** run 53020633684 (main dffd540) has PR 263, 257, 254 and 248. Tab spacing (PR 259), the Gallery pictures (Issue 261), Admin Home (Issue 256) and the other pages at half width (PR 268) come in a later file.

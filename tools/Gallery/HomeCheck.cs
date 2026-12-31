@@ -35,10 +35,13 @@ internal static class HomeCheck
             problems.AddRange(Look(themes, Role.Accountant, Accountant(Ok(Money())), dark, folder, $"home-accountant-{theme}"));
             problems.AddRange(Look(themes, Role.Principal, Principal(Ok(Money()), old: true), dark, folder, $"home-principal-{theme}"));
             problems.AddRange(Look(themes, Role.AdmissionClerk, Office(), dark, folder, $"home-clerk-{theme}"));
+            problems.AddRange(Look(themes, Role.Admin, Admin(), dark, folder, $"home-admin-{theme}"));
         }
 
         problems.AddRange(Narrow(themes));
+        problems.AddRange(AdminHome(themes));
         problems.AddRange(HalfWidthHomes(themes, folder));
+        problems.AddRange(AdminHalfWidth(themes));
         problems.AddRange(Asks(themes));
         problems.AddRange(LatePunches(themes));
         problems.AddRange(StaffTodayCards(themes));
@@ -67,6 +70,7 @@ internal static class HomeCheck
             {
                 Receipts = [money.Receipts[0] with { Student = Hindi, Class = "Class 11 Science A" }, money.Receipts[1] with { Student = Long }],
             }))),
+            (Role.Admin, Admin(Long)),
             (Role.AdmissionClerk, new OfficeHomeView("Cara", new Morning(), () => Task.FromResult(
                 Result.Success<IReadOnlyList<StudentMove>>(
                     [new StudentMove(Today, "2026-27/A-101", Long, null, "Class 11 Science A", Hindi, "98765 43210", false, null)])))),
@@ -153,6 +157,81 @@ internal static class HomeCheck
 
             window.Close();
         }
+    // Issue 256 (DEC-157): the admin's Home has no money, a button only for the pages of the admin's menu, the backups and the last 10 changes.
+    private static IEnumerable<string> AdminHome(ThemeService themes)
+    {
+        var view = Admin();
+        var window = Open(themes, Role.Admin, view, dark: false);
+        var asked = new List<HomeAsk>();
+        view.Asked += (_, what) => asked.Add(what);
+        var menu = Navigation.For(Role.Admin).Select(item => item.Page).ToList();
+        var buttons = GalleryCheck.Elements(view).OfType<Button>().Where(one => one.Name.StartsWith("Home", StringComparison.Ordinal)).ToList();
+
+        foreach (var button in buttons)
+        {
+            ShellCheck.Click(button);
+        }
+
+        ShellCheck.Pump();
+
+        // Every button leads to a page that the menu shows, and none to a page with money.
+        var opens = new Dictionary<HomeAsk, PageId>
+        {
+            [HomeAsk.OpenStudents] = PageId.Students, [HomeAsk.OpenStaff] = PageId.Staff, [HomeAsk.OpenCertificates] = PageId.Certificates,
+            [HomeAsk.OpenExams] = PageId.Exams, [HomeAsk.OpenSettings] = PageId.Settings, [HomeAsk.Backup] = PageId.Backup,
+        };
+
+        if (asked.Count < 5 || asked.Any(what => !opens.TryGetValue(what, out var page) || !menu.Contains(page)))
+        {
+            yield return $"The admin's Home asks for {string.Join(' ', asked)}, which the menu does not show";
+        }
+
+        var words = Words(view);
+
+        if (words.Any(word => word.Contains('₹', StringComparison.Ordinal)) || words.Any(word => word is "Fees" or "Daily book" or "Reports"))
+        {
+            yield return $"The admin's Home shows money or a money page: {string.Join(" | ", words.Where(word => word.Contains('₹', StringComparison.Ordinal)))}";
+        }
+
+        if (!words.Any(word => word.StartsWith("The last backup was made", StringComparison.Ordinal)))
+        {
+            yield return "The admin's Home does not say when the last backup was made";
+        }
+
+        // 12 changes were given, 10 are shown, with user, time and kind of change.
+        var table = GalleryCheck.Elements(view).OfType<Grid>().FirstOrDefault(one => one.RowDefinitions.Count > 1);
+
+        if (table is null || table.RowDefinitions.Count != AdminHomeView.Shown + 1 || !words.Contains("Student admitted"))
+        {
+            yield return $"The admin's Home lists {(table?.RowDefinitions.Count ?? 0) - 1} changes instead of {AdminHomeView.Shown}";
+        }
+
+        window.Close();
+
+        // No right to the history: the block is left out. A menu with fewer pages: fewer buttons. Practice: the same words as the Backup page.
+        var small = new AdminHomeView(
+            "Ann", new Morning(), [PageId.Home, PageId.Students], practice: true, null, null);
+        window = Open(themes, Role.Admin, small, dark: false);
+        words = Words(small);
+        var names = GalleryCheck.Elements(small).OfType<Button>().Select(one => one.Name).Where(name => name.StartsWith("Home", StringComparison.Ordinal)).ToList();
+
+        if (words.Contains("Last changes") || words.Contains("Backups") || names.Any(name => name is not ("HomeOpenStudents" or "HomePractice")))
+        {
+            yield return $"The admin's Home shows more than the menu and the rights allow: {string.Join(' ', names)}";
+        }
+
+        window.Close();
+        var practice = new AdminHomeView("Ann", new Morning(), [PageId.Home, PageId.Backup], practice: true, null, () => Task.FromResult(
+            Result.Failure<HistoryPage>(new AppError(AppErrorKind.Outside, "The data is busy."))));
+        window = Open(themes, Role.Admin, practice, dark: false);
+        words = Words(practice);
+
+        if (!words.Contains(AdminHomeView.PracticeBackup) || !words.Contains(AdminHomeView.ChangesUnread))
+        {
+            yield return "In Practice mode or with an unread history, the admin's Home does not say so";
+        }
+
+        window.Close();
     }
 
     // Each button and number asks for its own list.
@@ -416,6 +495,59 @@ internal static class HomeCheck
         window.Close();
     }
 
+    // BUG-753: half a screen and the smallest window. The page scrolls down only, and the last button and the changes are in view.
+    private static IEnumerable<string> AdminHalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
+        {
+            var view = Admin();
+            var window = ShellCheck.Open(themes, Role.Admin, width, height, false, at => at == PageId.Home ? view : null);
+            SettingsCheck.Until(() => view.IsReady);
+            window.UpdateLayout();
+            ShellCheck.Pump();
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+            if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+            {
+                yield return $"The admin's Home at {width} wide scrolls sideways";
+            }
+
+            var parts = GalleryCheck.Elements(view).OfType<FrameworkElement>()
+                .Where(part => part.IsVisible && part.ActualWidth > 0 && part is TextBlock or Button);
+
+            foreach (var part in parts.Where(part => part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X > scroll.ViewportWidth + 0.5).Take(5))
+            {
+                yield return $"The admin's Home at {width} wide: {(part is TextBlock text ? text.Text : part.Name)} ends past the right edge";
+            }
+
+            foreach (var problem in GalleryCheck.Cut(view))
+            {
+                yield return $"The admin's Home at {width} wide: {problem}";
+            }
+
+            window.Close();
+        }
+
+        // BUG-755 and BUG-757: the date is on the page, and a failed backup says when the last good one was made.
+        var failed = new AdminHomeView(
+            "Ann", new Morning(), Navigation.For(Role.Admin).Select(item => item.Page).ToList(), practice: false,
+            () => Task.FromResult<BackupStatus?>(new BackupStatus(true, new Morning().UtcNow.AddDays(-3), true, false, true)), null);
+        var open = Open(themes, Role.Admin, failed, dark: false);
+        var words = Words(failed);
+
+        if (!words.Contains(IndianFormat.Date(Today)))
+        {
+            yield return $"The admin's Home does not show today's date ({IndianFormat.Date(Today)})";
+        }
+
+        if (!words.Any(word => word.StartsWith(AdminHomeView.FailedBackup, StringComparison.Ordinal) && word.Contains("last good one", StringComparison.Ordinal)))
+        {
+            yield return "After a failed backup the admin's Home does not say when the last good one was made";
+        }
+
+        open.Close();
+    }
+
     private static ShellWindow Open(ThemeService themes, Role role, HomeView view, bool dark)
     {
         var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? view : null);
@@ -445,6 +577,16 @@ internal static class HomeCheck
             new AbsentStudent("Venkatanarasimharajuvaripeta Subrahmanyeswara", "Class 11 Science A", "श्रीकृष्ण प्रियंका द्विवेदी", "98765 43211"),
         ])),
         () => Task.FromResult(Result.Success(SampleToday(fresh: true))));
+    private static AdminHomeView Admin(string who = "Ann") => new(
+        who, new Morning(), Navigation.For(Role.Admin).Select(item => item.Page).ToList(), practice: false,
+        () => Task.FromResult<BackupStatus?>(new BackupStatus(true, new Morning().UtcNow.AddHours(-20), false, false, false)),
+        () => Task.FromResult(Result.Success(new HistoryPage(
+            [
+                .. Enumerable.Range(1, 12).Select(at => new HistoryLine(
+                    at, new Morning().UtcNow.AddMinutes(-at * 45), at % 3 == 0 ? "Ann" : "Meera", at % 2 == 0 ? "Student admitted" : "Details changed", "Asha Rao",
+                    null, false, [new HistoryValue("Fee", "₹1,500", "₹1,600")])),
+            ],
+            12, 1, true))));
 
     private static OfficeHomeView Office() => new("Cara", new Morning(), () => Task.FromResult(
         Result.Success<IReadOnlyList<StudentMove>>(
