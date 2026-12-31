@@ -419,7 +419,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 ### Stage 1 (TASK-051)
 - [x] I made a licence key for my school, and it unlocked the app. (30 Dec, Product Owner's word.)
 - [ ] My private key file is on two USB sticks in two different places, and nowhere online. Not ticked: on 30 Dec the Product Owner made backups on two sticks, which is not the same as the private key.
-- [ ] I set up a new school in under 10 minutes. (30 Dec: the Product Owner said "about 10 minutes", which is not "under 10". Left open until they say whether it was under 10.)
+- [x] I set up a new school in under 10 minutes. (31 Dec, the Product Owner's word: "I set it up under 10 mins".)
 - [x] On a 1366x768 screen at 125% scaling, the whole window fits above the taskbar (TEST-192). (27 Dec, Windows 10, DEC-116.)
 - [x] Starting the app twice shows the same window, and a second Windows user is told that it is already open (TEST-216). (27 Dec, Windows 10, DEC-116.)
 - [x] Closing the app when a backup is due says "please wait", makes the backup, and closes (TEST-221). (Passed, DEC-143.)
