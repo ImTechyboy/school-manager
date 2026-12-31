@@ -369,16 +369,15 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Name = $"Name{student.EnrolmentId}";
 
-        // The roll number and the name come first and the five buttons never shrink: in a window narrower than the page the name
-        // column gets narrower, down to 64, and a long name wraps onto a second line (Issue 242). Wide enough, it is 240 as before.
-        var line = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 64, MaxWidth = 240 });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(name, 1);
-        Grid.SetColumn(choice, 2);
-        line.Children.Add(roll);
-        line.Children.Add(name);
+        // The roll number and the name come first and the five buttons never shrink. In a window narrower than the page the row is as
+        // wide as what is in view: when the name and the five buttons do not fit side by side, the buttons go to the line just under
+        // the roll number and the name, never out of view, and a long name wraps onto a second line, never with dots (Issue 242).
+        name.Width = 240;
+        var who = FormParts.Row(roll, name);
+        who.Margin = new Thickness(0, 0, 8, 0);
+        choice.Margin = new Thickness(0, 2, 0, 2);
+        var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        line.Children.Add(who);
         line.Children.Add(choice);
         _rows.Children.Add(line);
         _lines.Add((student, choice));
