@@ -165,8 +165,9 @@ internal static class GalleryCheck
     }
 
     /// <summary>
-    /// Windows keeps a window no larger than the screen, and the screen of the test PC is small, so a window of 1366 x 720 would lose its
-    /// right side in the picture (BUG-733). Called before the window is shown: the window keeps its own size, whatever the screen.
+    /// Windows keeps a window no larger than the screen (and its frame), and the screen of the test PC is small, so a window of 1366 x 720
+    /// lost its right side in the picture (BUG-733). Called before the window is shown: the window keeps the size it is asked for. The size
+    /// limit is set after WPF has set its own (a hook added to the window is not asked last, so it was not enough).
     /// </summary>
     internal static void Whole(Window window)
     {
@@ -175,16 +176,10 @@ internal static class GalleryCheck
             return;
         }
 
-        // A window with a title bar or a sizing border is kept to the size of the screen (and its border), whatever it is asked for.
-        // One with neither is a plain rectangle that takes the size it is given (checked by the "picture is not whole" report).
-        window.WindowStyle = WindowStyle.None;
-        window.ResizeMode = ResizeMode.NoResize;
-        window.MaxWidth = 8192;
-        window.MaxHeight = 8192;
         window.SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(window).Handle;
-            HwndSource.FromHwnd(handle).AddHook(NoLimit);
+            SetWindowSubclass(handle, NoLimit, UIntPtr.Zero, UIntPtr.Zero);
             var scale = GetDpiForWindow(handle) / 96.0;
 
             if (!double.IsNaN(window.Width) && !double.IsNaN(window.Height))
@@ -194,8 +189,13 @@ internal static class GalleryCheck
         };
     }
 
-    private static IntPtr NoLimit(IntPtr window, int message, IntPtr w, IntPtr l, ref bool handled)
+    private delegate IntPtr SubclassProc(IntPtr window, uint message, IntPtr w, IntPtr l, UIntPtr id, UIntPtr data);
+
+    // Kept in a field, so that it is not collected while the window lives.
+    private static readonly SubclassProc NoLimit = (window, message, w, l, id, data) =>
     {
+        var result = DefSubclassProc(window, message, w, l);
+
         if (message == 0x0024)
         {
             var limits = Marshal.PtrToStructure<MinMaxInfo>(l);
@@ -204,8 +204,15 @@ internal static class GalleryCheck
             Marshal.StructureToPtr(limits, l, false);
         }
 
-        return IntPtr.Zero;
-    }
+        return result;
+    };
+
+    [DllImport("comctl32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowSubclass(IntPtr window, SubclassProc procedure, UIntPtr id, UIntPtr data);
+
+    [DllImport("comctl32.dll")]
+    private static extern IntPtr DefSubclassProc(IntPtr window, uint message, IntPtr w, IntPtr l);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Point32
