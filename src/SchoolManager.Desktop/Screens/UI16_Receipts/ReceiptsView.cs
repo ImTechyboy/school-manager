@@ -180,7 +180,12 @@ public sealed class ReceiptsView : UserControl, IPageFooter
             _page.Children.Add(_export.Drawer);
         }
 
-        _list.Filters = _export?.Under(filters) ?? (UIElement)filters;
+        var above = _export?.Under(filters) ?? (UIElement)filters;
+        _list.Filters = above;
+
+        // The boxes above the list stay clear of an open panel, as the list does (Issue 253).
+        Side.Panel.KeepClear((FrameworkElement)above);
+        _export?.Drawer.KeepClear((FrameworkElement)above);
 
         Content = _page;
         PageRoom.Fill(this);
@@ -364,19 +369,23 @@ public sealed class ReceiptsView : UserControl, IPageFooter
 
     private static DateOnly? Day(DatePicker box) => box.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
 
-    private Grid Filters()
+    private FilterRow Filters()
     {
-        var row = new Grid();
+        var row = new FilterRow();
 
         void Add(FieldLabel field, double width, bool isShare = false)
         {
-            row.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = new GridLength(width, isShare ? GridUnitType.Star : GridUnitType.Pixel),
-                MaxWidth = isShare ? 420 : double.PositiveInfinity,
-            });
             field.Margin = new Thickness(0, 0, 12, 0);
-            Grid.SetColumn(field, row.ColumnDefinitions.Count - 1);
+
+            if (isShare)
+            {
+                FilterRow.SetShare(field, true);
+            }
+            else
+            {
+                field.Width = width;
+            }
+
             row.Children.Add(field);
         }
 
