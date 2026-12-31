@@ -428,7 +428,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] On a build with PR 218, I admitted one student, chose a section, turned the mouse wheel and the trackpad over the list, and the profile showed the section I chose (QA's BUG-706). (31 Dec: done in Practice mode as principal on the setup file of run 52976993967. The trackpad no longer changes the section, and the profile shows the section chosen.)
 - [x] I collected ₹4,000 from Asha Verma. The split was 2,500, 1,200, 300 and 0, and the receipt matched. (31 Dec, Practice mode as the accountant, photos: 4,000 cash against 4,790 due, Tuition 2,500, Transport 1,200, Exam 300, Computer 0, Late fine 0, "Balanced: 4,000 / 4,000", 790 still due; the saved receipt 2026-27/2635 showed the same split on one A4 page, school and parent copy, nothing cut off.)
 - [x] I found a student by typing part of a Hindi name. (31 Dec: done in Practice mode, the Hindi name search works.)
-- [ ] As the accountant, I could not change the split. As the principal I could, with a reason.
+- [x] As the accountant, I could not change the split. As the principal I could, with a reason. (31 Dec, Practice mode, photos: as the accountant the "Change split (principal only)" button showed a lock; as the principal, for a 5,000 cash payment of 8,190 due, November Tuition 1,100 and Transport 1,200 were editable, reason "test", "Balanced: 5,000 / 5,000"; receipt 2026-27/2636 matched on both copies, 3,190 still due.)
 - [x] I cancelled a receipt, and the student owed the money again. (30 Dec, Practice mode, as the accountant: a 5,000 cash receipt was cancelled and 5,000 was unpaid again.)
 - [x] I marked a cheque as bounced, and the right months became unpaid. (30 Dec, Practice mode: a cheque for 2,500 showed Bounced and 2,500 was unpaid again.)
 - [x] I made a refund, and the voucher had its own number. (30 Dec, Practice mode, as the principal: 500 by cash, voucher R-0002.)
@@ -436,7 +436,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [ ] I pulled the plug (or ended the app in Task Manager) while saving. Nothing was half saved.
 - [x] I made a backup, copied it to USB, and restored it on the other PC. (TEST-126 passed on 29 Dec: a backup made on the Windows 11 PC was restored on the Windows 10 PC with the Recovery Key.)
 - [ ] As the only principal, I added a user and made a backup without needing an Admin.
-- [ ] As an Admin, I could not collect, cancel or approve any money.
+- [x] As an Admin, I could not collect, cancel or approve any money. (31 Dec, Practice mode: the Admin's menu has no Fees page, the student side panel shows no fee amounts or buttons, and the full profile has no fee button. Approval of money was not tried by the Admin, because the screens that need it are not shown to an Admin.)
 - [x] I installed a newer version, and all my data was still there. (30 Dec, Product Owner's word.)
 - [x] A clerk who had never seen the app collected a fee within 15 minutes of starting. (TEST-134 passed on 29 Dec: a person who had never used the app collected a fee in 4 minutes 4 seconds, with no help.)
 - [ ] On Windows, Hindi names show with every mark above and below the letters, on the lists, the profile and the receipt (TEST-133, point 5).
