@@ -483,6 +483,12 @@ public partial class App : System.Windows.Application
             Role.Teacher => new TeacherHomeView(
                 user.Name, clock, () => new ReadTeacherHomeAction(new TeacherStore(database, clock)).RunAsync(user),
                 () => new ReadAttendanceTodayAction(new AttendanceStore(database, clock), clock).RunAsync(user)),
+            Role.Admin => new AdminHomeView(
+                user.Name, clock, Navigation.For(user.Role).Select(item => item.Page).ToList(), InPractice,
+                () => !InPractice && _backups is { } runner ? runner.StatusAsync() : Task.FromResult<BackupStatus?>(null),
+                RolePermissions.For(user.Role, ReadHistoryAction.Permission) == Grant.No
+                    ? null
+                    : () => new ReadHistoryAction(new HistoryRepository(database)).RunAsync(user, new HistoryFilter(), 1)),
             _ => null,
         };
 
@@ -530,6 +536,10 @@ public partial class App : System.Windows.Application
             HomeAsk.MarkAttendance or HomeAsk.StaffAttendance or HomeAsk.StaffToday => PageId.Attendance,
             HomeAsk.EnterMarks => PageId.Exams,
             HomeAsk.NewAdmission or HomeAsk.ImportStudents or HomeAsk.OpenStudents => PageId.Students,
+            HomeAsk.OpenStaff => PageId.Staff,
+            HomeAsk.OpenCertificates => PageId.Certificates,
+            HomeAsk.OpenExams => PageId.Exams,
+            HomeAsk.OpenSettings => PageId.Settings,
             _ => PageId.Fees,
         });
         _homeAsked = null;
