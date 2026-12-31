@@ -23,6 +23,11 @@ internal static partial class StudentsCheck
         {
             problems.AddRange(NarrowReceipts(themes, folder, width, height));
             problems.AddRange(NarrowUnpaid(themes, folder, width, height));
+
+            if (width is 683 or 546)
+            {
+                problems.AddRange(NarrowRefund(themes, width, height));
+            }
         }
 
         return problems;
@@ -51,6 +56,26 @@ internal static partial class StudentsCheck
         Until(() => view.IsReady);
         Settle(window);
         problems.AddRange(NarrowPanel(window, view, size, ["From", "To", "PaidByFilter", "StatusFilter", "NumberOrName"], folder, $"receipts-half-{width}"));
+        window.Close();
+        return problems;
+    }
+
+    // BUG-754: the refund form takes the place of the list. It was not made for a narrow window, so the page keeps its least width and scrolls sideways
+    // while it shows, and every fee can be read.
+    private static IEnumerable<string> NarrowRefund(ThemeService themes, int width, int height)
+    {
+        var (window, _, refund) = OpenRefund(themes, new Till(), "2026-27/0004", width, height);
+        Settle(window);
+        var problems = GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"refund {width}: {problem}").ToList();
+
+        foreach (var column in GalleryCheck.Elements(refund).OfType<ListTable>().SelectMany(table => table.Columns).Where(one => Equals(one.Header, "Fee")))
+        {
+            if (column.ActualWidth < 80)
+            {
+                problems.Add($"refund {width}: the Fee column is only {column.ActualWidth:0} wide, so the names of the fees cannot be read");
+            }
+        }
+
         window.Close();
         return problems;
     }
@@ -99,6 +124,8 @@ internal static partial class StudentsCheck
         }
 
         problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{size}: {problem}"));
+        problems.AddRange(TotalWord(view, size));
+        problems.AddRange(GalleryCheck.TotalRowProblems(view).Select(problem => $"{size}: {problem}"));
 
         if (size.EndsWith("683") || size.EndsWith("546"))
         {
@@ -153,6 +180,7 @@ internal static partial class StudentsCheck
         }
 
         problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{size} with the panel: {problem}"));
+        problems.AddRange(TotalWord(view, $"{size} with the panel"));
 
         if (size.EndsWith("683") || size.EndsWith("546"))
         {
@@ -160,6 +188,20 @@ internal static partial class StudentsCheck
         }
 
         return problems;
+    }
+
+    // BUG-756: the word "Total" stands under the list even when the first column is hidden.
+    private static IEnumerable<string> TotalWord(FrameworkElement view, string size)
+    {
+        foreach (var table in GalleryCheck.Elements(view).OfType<ListTable>().Where(table => table.IsVisible))
+        {
+            var row = GalleryCheck.Elements(table).OfType<StackPanel>().FirstOrDefault(panel => panel.Name == "PART_Totals");
+
+            if (row is { IsVisible: true } && !row.Children.OfType<TextBlock>().Any(cell => cell.IsVisible && cell.Text == "Total"))
+            {
+                yield return $"{size}: the total row has no word \"Total\"";
+            }
+        }
     }
 
     private static List<(string Name, FrameworkElement Part)> Parts(FrameworkElement view, string[] boxes)

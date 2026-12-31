@@ -352,6 +352,7 @@ public sealed class ListTable : DataGrid
                 Text = isMoney ? IndianFormat.Rupees(amount) : column == Columns[0] ? "Total" : string.Empty,
                 Padding = new Thickness(8, 0, 8, 0),
             };
+            cell.Tag = isMoney;
             cell.SetResourceReference(StyleProperty, isMoney ? "CellNumber" : "CellText");
             cell.FontWeight = FontWeights.SemiBold;
             cell.SetBinding(WidthProperty, new Binding(nameof(DataGridColumn.ActualWidth)) { Source = column });
@@ -406,9 +407,18 @@ public sealed class ListTable : DataGrid
         // The total row has one cell for each column.
         if (_totals is not null)
         {
+            var wordShown = false;
+
             for (var i = 0; i < _totals.Children.Count && i < Columns.Count; i++)
             {
                 _totals.Children[i].Visibility = Columns[i].Visibility;
+
+                // The word "Total" stands in the first column that is shown and holds no amount, even when the first column is hidden (BUG-756).
+                if (_totals.Children[i] is TextBlock { Tag: false } word)
+                {
+                    word.Text = !wordShown && Columns[i].Visibility == Visibility.Visible ? "Total" : string.Empty;
+                    wordShown |= Columns[i].Visibility == Visibility.Visible;
+                }
             }
         }
     }

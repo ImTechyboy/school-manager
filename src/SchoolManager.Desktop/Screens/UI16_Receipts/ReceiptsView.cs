@@ -211,10 +211,13 @@ public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
     /// <summary>Null while no refund is shown.</summary>
     public RefundView? Refund => Content as RefundView;
 
-    /// <summary>The list has no main button: receipts are made on Collect fee.</summary>
-    /// <summary>Issue 253 (DEC-155): the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear.</summary>
-    public bool FitsNarrow => true;
+    /// <summary>
+    /// Issue 253 (DEC-155): the list fits a narrow window (the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear).
+    /// The refund form takes the place of the list and was not made for it: while it shows, the page keeps its least width (BUG-754).
+    /// </summary>
+    public bool FitsNarrow => Refund is null;
 
+    /// <summary>The list has no main button: receipts are made on Collect fee.</summary>
     public Button? MainButton => Refund?.MainButton;
 
     /// <summary>Prints and saves the list. Null for a role that may not.</summary>
