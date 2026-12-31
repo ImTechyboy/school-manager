@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 31 December 2026, with DEC-153
+**Last updated:** 31 December 2026, with DEC-154
 
 ## Confirmed answers: Batch 1
 
@@ -1706,5 +1706,15 @@ The Planner's ruling on QA's BUG-705 (P2) in PR 237, Issue 235.
 The Planner's ruling on QA's question in PR 238 (Issue 236) and the work in Issue 242 (PR 245). The coordinator chose option A for the Product Owner; it is easy to change later.
 
 - **Problem:** the five mark buttons are 502 wide. In a half-width window (683 or 546 wide) they do not fit beside a student's name, and a teacher could mark the wrong child.
-- **Rule:** at every window width down to 540, the roll number, the name and the five buttons of a student are in view together, with no sideways scrolling needed. From about 1080 wide the buttons stand beside the name. Below that they stand on the line under the name. The buttons never shrink. A long name wraps onto a second line and is never cut with dots. QA added (BUG-727): when the buttons stand under the name there is clear space or a thin line between students, so that a row of buttons is clearly nearer to its own name than to the next one.
+- **Rule:** at every window width down to 540, the roll number, the name and the five buttons of a student are in view together, with no sideways scrolling needed. From about 1080 wide the buttons stand beside the name. Below that they stand on the line under the name. At 546 wide the buttons take two lines (they are 502 wide and about 478 is in view; this is not a fault). The buttons never shrink. A long name wraps onto a second line and is never cut with dots. QA added (BUG-727): when the buttons stand under the name there is clear space or a thin line between students, so that a row of buttons is clearly nearer to its own name than to the next one.
 - **Proof:** the existing Attendance check (class of 42) at 1080, 683 and 546, with no new test ID.
+
+- **Added after QA's round on PR 245 (BUG-731, P2):** when a teacher moves up the class with the keyboard, the name, the roll number and all five buttons of the chosen student must all be in view, not only the button (Shift+Tab too). Proof: the same Attendance check, with the keyboard on student 20 and Up pressed 15 times at 683 and 546.
+
+### DEC-154: Small faults collected in one ticket, and the Windows check (31 December 2026)
+
+- **Issue 247 (PR 248, Coder C)** collects five P3 faults, which are fixed too and not waived: the clerk's Transfer Certificate button is greyed with a reason when dues are owed; the Practice school comes with a few subjects; the report card shows half days right (English and Hindi); Finalise warns when students have no remark; QA's weak-check notes BUG-685 and BUG-693 become real checks. No new test IDs.
+- **Still ruled for later (needs a design decision):** the white Windows title bar in Dark mode, "Save as PDF" on certificates and report cards, and the ID card photo position chosen by the user.
+- **Gallery checks that failed at random (Issue 180, PR 244, merged 31 December):** every wait now stops with an error after 10 seconds and reads the screen again, so a slow machine no longer fails a check by chance. QA passed it with slow parts put in on purpose, under Wine. A real busy Windows machine was not tested.
+- **Before the repository becomes private (DEC-124, TASK-079):** QA asked that the Windows CI job be made faster (about 25 minutes). It is logged for then; it holds nothing now.
+- **Stage 1 check list:** the 12 open lines in TEST_PLAN section 6 stay unticked until the Product Owner answers; TASK-051 is ticked only then. TEST-133 (Gallery pictures) waits until QA has seen the pictures of a green run.
