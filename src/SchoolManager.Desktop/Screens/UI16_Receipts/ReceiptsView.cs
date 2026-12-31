@@ -125,12 +125,23 @@ public sealed class ReceiptsView : UserControl, IPageFooter
 
         _table.Columns.Add(FormParts.Column("Number", nameof(ReceiptListLine.Number), 136, isShare: false));
         _table.Columns.Add(FormParts.Column("Date", nameof(ReceiptListLine.Date), 120, isShare: false));
-        _table.Columns.Add(FormParts.Column("Student", nameof(ReceiptListLine.Student), 3));
-        _table.Columns.Add(FormParts.Column("Class", nameof(ReceiptListLine.Class), 2));
+        var student = FormParts.Column("Student", nameof(ReceiptListLine.Student), 3);
+        student.MinWidth = 120;
+        var classColumn = FormParts.Column("Class", nameof(ReceiptListLine.Class), 2);
+        _table.Columns.Add(student);
+        _table.Columns.Add(classColumn);
         _table.Columns.Add(FormParts.Column("Amount", nameof(ReceiptListLine.Amount), 104, isShare: false, isNumber: true));
-        _table.Columns.Add(FormParts.Column("Paid by", nameof(ReceiptListLine.PaidBy), 84, isShare: false));
+        var paidBy = FormParts.Column("Paid by", nameof(ReceiptListLine.PaidBy), 84, isShare: false);
+        _table.Columns.Add(paidBy);
         _table.Columns.Add(FormParts.PillColumn("Status", nameof(ReceiptListLine.Status), nameof(ReceiptListLine.Kind), 124));
-        _table.Columns.Add(FormParts.Column("Collected by", nameof(ReceiptListLine.CollectedBy), 2));
+        var collectedBy = FormParts.Column("Collected by", nameof(ReceiptListLine.CollectedBy), 2);
+        _table.Columns.Add(collectedBy);
+
+        // When a side panel narrows the table, these go first, so the amounts and headings stay whole.
+        _table.Spare.Add(collectedBy);
+        _table.Spare.Add(classColumn);
+        _table.Spare.Add(paidBy);
+        _table.Spare.Add(_table.Columns[1]);
         _table.Source = _rows;
         _table.RowOpened += async (_, row) => await Side!.OpenAsync(((ReceiptListLine)row).Row);
 

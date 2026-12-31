@@ -216,11 +216,23 @@ public sealed class UnpaidView : UserControl, IPageFooter
         });
         box.SetBinding(AutomationProperties.NameProperty, new Binding(nameof(UnpaidLine.TickLabel)) { Mode = BindingMode.OneWay });
         _table.Columns.Add(PartColumn("Tick", box, 64));
-        _table.Columns.Add(FormParts.Column("Student", nameof(UnpaidLine.Name), 3));
-        _table.Columns.Add(FormParts.Column("Class", nameof(UnpaidLine.Class), 2));
-        _table.Columns.Add(FormParts.Column("Phone", nameof(UnpaidLine.Phone), 115, isShare: false));
-        _table.Columns.Add(FormParts.Column("Oldest due", nameof(UnpaidLine.OldestDue), 120, isShare: false));
-        _table.Columns.Add(FormParts.Column("Days late", nameof(UnpaidLine.DaysLate), 100, isShare: false, isNumber: true));
+        var student = FormParts.Column("Student", nameof(UnpaidLine.Name), 3);
+        student.MinWidth = 120;
+        var classColumn = FormParts.Column("Class", nameof(UnpaidLine.Class), 2);
+        var phone = FormParts.Column("Phone", nameof(UnpaidLine.Phone), 115, isShare: false);
+        var oldest = FormParts.Column("Oldest due", nameof(UnpaidLine.OldestDue), 120, isShare: false);
+        var late = FormParts.Column("Days late", nameof(UnpaidLine.DaysLate), 100, isShare: false, isNumber: true);
+        _table.Columns.Add(student);
+        _table.Columns.Add(classColumn);
+        _table.Columns.Add(phone);
+        _table.Columns.Add(oldest);
+        _table.Columns.Add(late);
+
+        // When a side panel narrows the table, these go first, so the amounts and headings stay whole.
+        _table.Spare.Add(phone);
+        _table.Spare.Add(oldest);
+        _table.Spare.Add(classColumn);
+        _table.Spare.Add(late);
         _table.Columns.Add(FormParts.Column("Total due", nameof(UnpaidLine.Total), 120, isShare: false, isNumber: true));
 
         if (RolePermissions.For(_user.Role, CollectFeeAction.Permission) == Grant.Yes)

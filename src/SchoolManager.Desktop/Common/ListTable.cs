@@ -27,6 +27,13 @@ public sealed class ListTable : DataGrid
     private Panel? _totals;
     private DataGridColumnHeader? _heading;
 
+    /// <summary>
+    /// Columns the list can do without, the first to go first. When the table is too narrow for all its columns
+    /// (a side panel lies over its right part), they are hidden one by one until the rest fit whole: a heading
+    /// or an amount is never cut (Issue 235).
+    /// </summary>
+    public IList<DataGridColumn> Spare { get; } = new List<DataGridColumn>();
+
     /// <summary>The user clicked a row, or pressed Enter on it.</summary>
     public event EventHandler<object>? RowOpened;
 
@@ -361,6 +368,51 @@ public sealed class ListTable : DataGrid
     /// A total is never cut with dots, even beside an open side panel at the smallest window (Issue 235): its column
     /// is never narrower than the whole amount. The total is the longest amount of the column.
     /// </summary>
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+
+        if (sizeInfo.WidthChanged && Spare.Count > 0)
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, FitColumns);
+        }
+    }
+
+    private void FitColumns()
+    {
+        if (Spare.Count == 0 || ActualWidth <= 0)
+        {
+            return;
+        }
+
+        // Room for the frame and the scroll bar of the rows.
+        var room = ActualWidth - 30;
+        var spare = Spare.ToList();
+
+        foreach (var column in spare)
+        {
+            column.Visibility = Visibility.Visible;
+        }
+
+        double Need() => Columns
+            .Where(column => column.Visibility == Visibility.Visible)
+            .Sum(column => column.Width.IsStar ? column.MinWidth : Math.Max(column.MinWidth, column.Width.Value));
+
+        foreach (var column in spare.TakeWhile(_ => Need() > room))
+        {
+            column.Visibility = Visibility.Collapsed;
+        }
+
+        // The total row has one cell for each column.
+        if (_totals is not null)
+        {
+            for (var i = 0; i < _totals.Children.Count && i < Columns.Count; i++)
+            {
+                _totals.Children[i].Visibility = Columns[i].Visibility;
+            }
+        }
+    }
+
     private void FitTotals(List<(TextBlock Cell, DataGridColumn Column)> money)
     {
         foreach (var (cell, column) in money.Where(one => _totals is not null && _totals.Children.Contains(one.Cell)))
@@ -380,5 +432,7 @@ public sealed class ListTable : DataGrid
                 column.Width = new DataGridLength(needed);
             }
         }
+
+        FitColumns();
     }
 }
