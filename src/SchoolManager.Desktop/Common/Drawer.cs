@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace SchoolManager.Desktop.Common;
@@ -33,6 +34,8 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
     private Window? _window;
     private IInputElement? _cameFrom;
+    private ScrollViewer? _page;
+    private double _wasAcross;
 
     public Drawer()
     {
@@ -109,6 +112,9 @@ public sealed class Drawer : ContentControl, IUnsavedWork
     {
         if (IsOpen)
         {
+            // In a window narrower than the page the list may be scrolled to the right; it is put back when the drawer closes (BUG-722).
+            _page = FindPage();
+            _wasAcross = _page?.HorizontalOffset ?? 0;
             Visibility = Visibility.Visible;
             _cameFrom = Keyboard.FocusedElement;
 
@@ -133,7 +139,40 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
         _cameFrom?.Focus();
         _cameFrom = null;
+        PutPageBack();
         Closed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private ScrollViewer? FindPage()
+    {
+        DependencyObject? at = this;
+
+        while (at is not null)
+        {
+            at = VisualTreeHelper.GetParent(at);
+
+            if (at is ScrollViewer scroll)
+            {
+                return scroll;
+            }
+        }
+
+        return null;
+    }
+
+    private void PutPageBack()
+    {
+        if (_page is not { } scroll)
+        {
+            return;
+        }
+
+        var across = _wasAcross;
+        _page = null;
+        scroll.ScrollToHorizontalOffset(across);
+
+        // After the layout that follows the close, and after the cursor has gone back to the list.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => scroll.ScrollToHorizontalOffset(across));
     }
 
     // On the window, so Esc works while the cursor is in the list. An open drop-down takes Esc first.

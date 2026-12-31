@@ -272,6 +272,31 @@ internal static class AttendanceCheck
         var scroll = (ScrollViewer)window.FindName("PageScroll");
         var message = GalleryCheck.Elements(page).OfType<MessageBar>().First();
 
+        // Issue 242: the roll number, the name and the five buttons of every student are in view together, and a long name wraps.
+        scroll.ScrollToLeftEnd();
+        window.UpdateLayout();
+
+        foreach (var number in Enumerable.Range(1, 42))
+        {
+            foreach (var part in new FrameworkElement[] { Named<TextBlock>(page, $"Roll{number}"), Named<TextBlock>(page, $"Name{number}"), Named<ListBox>(page, $"Mark{number}") })
+            {
+                var left = part.TranslatePoint(new Point(0, 0), scroll).X;
+
+                if (left < 0 || left + part.ActualWidth > scroll.ViewportWidth + 0.5)
+                {
+                    yield return $"LongClass {width}: {part.Name} is not in view with the rest of its row ({left:0} to {left + part.ActualWidth:0} of {scroll.ViewportWidth:0})";
+                    break;
+                }
+            }
+        }
+
+        var longName = Named<TextBlock>(page, "Name7");
+
+        if (width < 1080 && (longName.ActualHeight < longName.FontSize * 2 || longName.TextTrimming != TextTrimming.None))
+        {
+            yield return $"LongClass {width}: a long name does not wrap onto a second line";
+        }
+
         if (!StartsInView(scroll, message))
         {
             yield return $"LongClass {width}: \"Saved.\" is out of sight after saving 42 students";
@@ -452,7 +477,8 @@ internal static class AttendanceCheck
             sectionId, "Class 8 A", date, Saves > 0, Saves + 1,
             [.. Enumerable.Range(1, Count).Select(one => new AttendanceStudent(
                 one,
-                Count == 3 ? new[] { "Asha Verma", "Bina Rao", "Chetan Das" }[one - 1] : $"Student {one}",
+                Count == 3 ? new[] { "Asha Verma", "Bina Rao", "Chetan Das" }[one - 1]
+                    : one == 7 ? "Venkata Subramanian Raghunathan Iyer-Kulkarni" : $"Student {one}",
                 one,
                 one <= Marks.Count ? Marks[one - 1] : AttendanceStatus.Present))]);
 

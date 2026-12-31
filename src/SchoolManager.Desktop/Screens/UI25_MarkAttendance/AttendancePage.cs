@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Desktop.Common;
@@ -34,7 +35,7 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
     private readonly ComboBox _section = FormParts.List([]);
     private readonly DatePicker _day = FormParts.Date();
     private readonly MessageBar _message = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
-    private readonly StackPanel _rows = new() { Name = "AttendanceRows" };
+    private readonly StackPanel _rows = new() { Name = "AttendanceRows", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _reason = FormParts.Box(longest: 200);
     private readonly StackPanel _reasonPart = new() { Visibility = Visibility.Collapsed };
     private readonly Button _save = new() { Content = "Save" };
@@ -101,7 +102,55 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         _retry.Click += async (_, _) => await TryAgainAsync();
         _reload.Click += async (_, _) => await ReloadAsync();
         Loaded += async (_, _) => await LoadAsync();
+        Loaded += (_, _) => FollowWindowWidth();
+        Unloaded += (_, _) => StopFollowing();
     }
+
+    // Issue 242. In a window narrower than the page the page scrolls sideways. The rows are kept as wide as what is in view, so the
+    // roll number, the name and the five buttons of a student are in view together, and the name wraps when it does not fit.
+    private ScrollViewer? _outer;
+
+    private void FollowWindowWidth()
+    {
+        StopFollowing();
+        DependencyObject? at = this;
+
+        while (at is not null && at is not ScrollViewer)
+        {
+            at = VisualTreeHelper.GetParent(at);
+        }
+
+        if (at is not ScrollViewer scroll)
+        {
+            return;
+        }
+
+        _outer = scroll;
+        scroll.ScrollChanged += OnOuterScrolled;
+        FitRows(scroll);
+    }
+
+    private void StopFollowing()
+    {
+        if (_outer is not null)
+        {
+            _outer.ScrollChanged -= OnOuterScrolled;
+            _outer = null;
+        }
+    }
+
+    private void OnOuterScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (sender is ScrollViewer scroll)
+        {
+            FitRows(scroll);
+        }
+    }
+
+    private void FitRows(ScrollViewer scroll) =>
+        _rows.MaxWidth = scroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled
+            ? double.PositiveInfinity
+            : Math.Max(300, scroll.ViewportWidth - 32);
 
     public event EventHandler? MainButtonChanged;
 
@@ -314,10 +363,24 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         var roll = FormParts.Text(student.RollNo?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, "Label");
         roll.Width = 40;
         roll.VerticalAlignment = VerticalAlignment.Center;
+        roll.Name = $"Roll{student.EnrolmentId}";
         var name = FormParts.Text(student.Name);
-        name.Width = 240;
+        name.TextWrapping = TextWrapping.Wrap;
         name.VerticalAlignment = VerticalAlignment.Center;
-        _rows.Children.Add(FormParts.Row(roll, name, choice));
+        name.Name = $"Name{student.EnrolmentId}";
+
+        // The roll number and the name come first and the five buttons never shrink: in a window narrower than the page the name
+        // column gets narrower, down to 64, and a long name wraps onto a second line (Issue 242). Wide enough, it is 240 as before.
+        var line = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 64, MaxWidth = 240 });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(name, 1);
+        Grid.SetColumn(choice, 2);
+        line.Children.Add(roll);
+        line.Children.Add(name);
+        line.Children.Add(choice);
+        _rows.Children.Add(line);
         _lines.Add((student, choice));
     }
 
