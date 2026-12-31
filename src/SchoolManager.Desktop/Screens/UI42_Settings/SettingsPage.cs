@@ -53,7 +53,7 @@ public sealed record SettingsParts(
 /// their own tickets. An admin sees only those holding settings marked A, and History (UI-44) and Users
 /// (UI-43), which open here too. The accountant sees only Fees.
 /// </summary>
-public sealed class SettingsPage : UserControl, IPageFooter
+public sealed class SettingsPage : UserControl, IPageFooter, IFitsNarrow
 {
     private readonly SegmentedChoice _tabs = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ContentControl _body = new() { IsTabStop = false, Margin = new Thickness(0, 12, 0, 0) };
@@ -118,6 +118,9 @@ public sealed class SettingsPage : UserControl, IPageFooter
         Content = page;
         _tabs.SelectedIndex = 0;
     }
+
+    /// <summary>The sections wrap and give up room at half a screen (Issue 253, DEC-155).</summary>
+    public bool FitsNarrow => true;
 
     public Button? MainButton => _body.Content switch
     {

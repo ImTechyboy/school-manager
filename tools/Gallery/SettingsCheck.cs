@@ -24,6 +24,7 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Subjects", () => Subjects(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.TabsApart", () => TabsApart(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Admin", () => Admin(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.HalfWidth", () => HalfWidth(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Failures", () => Failures(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.SectionsCheck.Run", () => SectionsCheck.Run(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Users", () => Users(themes, folder)));
@@ -337,6 +338,47 @@ internal static class SettingsCheck
                 || window.Shortcut(Key.N, ModifierKeys.Control))
             {
                 yield return $"{role}: Ctrl+N does not add a user";
+            }
+
+            window.Close();
+        }
+    }
+
+    // Issue 253 (DEC-155): every section at half a screen and the smallest window: no sideways scroll bar, nothing past the right edge, nothing cut.
+    internal static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
+        {
+            var (window, page) = Open(themes, new School(), width, height, Role.Admin);
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+            var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
+
+            for (var at = 0; at < tabs.Items.Count; at++)
+            {
+                var size = $"Settings, {tabs.Items[at]}, at {width} wide";
+                tabs.SelectedIndex = at;
+                window.UpdateLayout();
+                ShellCheck.Pump();
+                ShellCheck.Pump();
+
+                if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+                {
+                    yield return $"{size}: the page scrolls sideways by {scroll.ScrollableWidth:0}";
+                }
+
+                foreach (var part in GalleryCheck.Elements(page).OfType<FrameworkElement>()
+                    .Where(one => one.IsVisible && one.ActualWidth > 0 && one is TextBlock or Button or TextBox or ComboBox or ListTable)
+                    .Select(one => (Part: one, Edge: one.TranslatePoint(new Point(one.ActualWidth, 0), scroll).X))
+                    .Where(one => one.Edge > scroll.ViewportWidth + 0.5)
+                    .Take(4))
+                {
+                    yield return $"{size}: {part.Part.GetType().Name} {(part.Part is TextBlock text ? text.Text : part.Part.Name)} ends at {part.Edge:0} of {scroll.ViewportWidth:0}";
+                }
+
+                foreach (var problem in GalleryCheck.Cut(page))
+                {
+                    yield return $"{size}: {problem}";
+                }
             }
 
             window.Close();
