@@ -435,7 +435,7 @@ The virtual machine may be very slow. That is normal, and its speed does not cou
 - [x] I counted the cash, and the app asked about a gap. (30 Dec, Product Owner's word.)
 - [ ] I pulled the plug (or ended the app in Task Manager) while saving. Nothing was half saved.
 - [x] I made a backup, copied it to USB, and restored it on the other PC. (TEST-126 passed on 29 Dec: a backup made on the Windows 11 PC was restored on the Windows 10 PC with the Recovery Key.)
-- [ ] As the only principal, I added a user and made a backup without needing an Admin.
+- [x] As the only principal, I added a user and made a backup without needing an Admin. (31 Dec, test school, as the principal, photos: a new user test2 (Receptionist) was saved and the list showed 6 of 6; Back up now made a backup at 9:48 PM which is in the list, and the top bar changed to 9:48 PM at once. No Admin was needed.)
 - [x] As an Admin, I could not collect, cancel or approve any money. (31 Dec, Practice mode: the Admin's menu has no Fees page, the student side panel shows no fee amounts or buttons, and the full profile has no fee button. Approval of money was not tried by the Admin, because the screens that need it are not shown to an Admin.)
 - [x] I installed a newer version, and all my data was still there. (30 Dec, Product Owner's word.)
 - [x] A clerk who had never seen the app collected a fee within 15 minutes of starting. (TEST-134 passed on 29 Dec: a person who had never used the app collected a fee in 4 minutes 4 seconds, with no help.)
