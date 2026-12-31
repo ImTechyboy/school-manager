@@ -238,6 +238,14 @@ public sealed class ResultsTests : IDisposable
             INSERT INTO activity_grade (exam_id, enrolment_id, class_subject_id, grade, created_at, created_by) VALUES ({_final}, 911, 803, 'A', {By});
             INSERT INTO report_remark (exam_id, enrolment_id, remark, created_at, created_by) VALUES ({_final}, 911, 'Works hard', {By});
             """);
+
+        // Issue 247 (BUG-742): the Finalise warning counts students with no remark in the last exam only.
+        Assert.Equal(2, (await new ReadResultsAction(_store).RunAsync(Principal, Section)).Value.NoRemark);
+        _pc.Execute($"INSERT INTO report_remark (exam_id, enrolment_id, remark, created_at, created_by) VALUES ({_half}, 912, 'Early', {By});");
+        Assert.Equal(2, (await new ReadResultsAction(_store).RunAsync(Principal, Section)).Value.NoRemark);
+        _pc.Execute($"INSERT INTO report_remark (exam_id, enrolment_id, remark, created_at, created_by) VALUES ({_final}, 912, 'Late', {By});");
+        Assert.Equal(1, (await new ReadResultsAction(_store).RunAsync(Principal, Section)).Value.NoRemark);
+        _pc.Execute($"DELETE FROM report_remark WHERE exam_id = {_final} AND enrolment_id = 912; DELETE FROM report_remark WHERE exam_id = {_half} AND enrolment_id = 912;");
         var cardStore = new ReportCardStore(_pc.Database, _clock);
         var cards = new ReadReportCardsAction(cardStore, _store, new AttendanceStore(_pc.Database, _clock));
         var draft = (await cards.RunAsync(Principal, Section, _final)).Value;
@@ -274,7 +282,10 @@ public sealed class ResultsTests : IDisposable
         Assert.Equal("50% (absent 0 of 1 day, 1 half day)", ReadReportCardsAction.AttendanceWords(50, 0, 1, 1, hindi: false));
         Assert.Equal("91% (absent 12 of 200 days)", ReadReportCardsAction.AttendanceWords(91, 12, 0, 200, hindi: false));
         Assert.Equal(
-            "88% (absent 1 of 20 days, 3 half days) / 88% (अनुपस्थित 1 / 20 दिन, 3 आधा दिन)",
+            "50% (absent 0 of 1 day, 1 half day) / 50% (अनुपस्थित 0 / 1 दिन, 1 आधा दिन)",
+            ReadReportCardsAction.AttendanceWords(50, 0, 1, 1, hindi: true));
+        Assert.Equal(
+            "88% (absent 1 of 20 days, 3 half days) / 88% (अनुपस्थित 1 / 20 दिन, 3 आधे दिन)",
             ReadReportCardsAction.AttendanceWords(88, 1, 3, 20, hindi: true));
         Assert.Equal("Sunrise School", draft[0].School.Name);
 

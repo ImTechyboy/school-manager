@@ -558,9 +558,16 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             form.IsEnabled = true;
             _tabs.IsEnabled = _body.IsEnabled = _profile is not null;
 
-            if (_side.IsOpen && !form.FocusFirstError() && box is not null)
+            if (_side.IsOpen && !form.FocusFirstError())
             {
-                KeyboardPlace.Return(box, box);
+                if (box is not null)
+                {
+                    KeyboardPlace.Return(box, box);
+                }
+                else if (!_save.IsEnabled)
+                {
+                    form.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+                }
             }
         }
     }

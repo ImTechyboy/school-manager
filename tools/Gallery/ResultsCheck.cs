@@ -66,10 +66,10 @@ internal static class ResultsCheck
         var (window, page, _) = Open(themes, store, Role.Principal, false);
         var asked = 0;
         var question = string.Empty;
-        page.Confirmer = _ =>
+        page.Confirmer = given =>
         {
             asked++;
-            question = page.FinaliseQuestion;
+            question = given;
             return asked > 1;
         };
 

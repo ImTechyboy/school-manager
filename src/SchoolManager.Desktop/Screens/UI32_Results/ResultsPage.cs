@@ -381,9 +381,9 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
             return;
         }
 
-        var name = ClassName();
-        var sure = Confirmer?.Invoke(name)
-            ?? ConfirmBox.Ask(Window.GetWindow(this), "Finalise results", FinaliseQuestion, "Finalise", "Keep open");
+        var question = FinaliseQuestion;
+        var sure = Confirmer?.Invoke(question)
+            ?? ConfirmBox.Ask(Window.GetWindow(this), "Finalise results", question, "Finalise", "Keep open");
 
         if (!sure)
         {

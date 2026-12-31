@@ -1,4 +1,7 @@
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using SchoolManager.Application.Certificates;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Fees;
@@ -84,6 +87,29 @@ internal static partial class StudentsCheck
                 Named<ComboBox>(page, "CertificateKind").SelectedItem = "Transfer Certificate";
                 Settle(window);
                 paper.Dues = 0;
+
+                // BUG-738: fees fall due after the form was read, the clerk presses the button from the keyboard and is refused.
+                // The keyboard must stay in the form, not fall to the page behind the panel.
+                ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Cancel")));
+                Settle(window);
+                ShellCheck.Click(Named<Button>(page, "IssueCertificate"));
+                Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind"));
+                var kind = Named<ComboBox>(page, "CertificateKind");
+                kind.SelectedItem = "Transfer Certificate";
+                Settle(window);
+                var again = Named<Button>(page, "SaveForm");
+                paper.Refuse = "Asha Rao owes ₹2,300. Only the principal can continue.";
+                again.Focus();
+                Keyboard.Focus(again);
+                ShellCheck.Click(again);
+                Until(() => Says(page, "owes ₹2,300"));
+                Settle(window);
+                paper.Refuse = null;
+
+                if (Keyboard.FocusedElement is not DependencyObject held || !InsideForm(held, kind))
+                {
+                    yield return $"{role}: after a refusal for fees the keyboard left the form: {Keyboard.FocusedElement?.GetType().Name ?? "nowhere"}";
+                }
             }
 
             if (role == Role.Principal)
@@ -96,6 +122,27 @@ internal static partial class StudentsCheck
 
             window.Close();
         }
+    }
+
+    // True when the element is the form's own box or something inside the same form as it.
+    private static bool InsideForm(DependencyObject held, DependencyObject kind)
+    {
+        var form = kind;
+
+        while (form is not null && form is not StackPanel)
+        {
+            form = VisualTreeHelper.GetParent(form);
+        }
+
+        for (var at = held; at is not null; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
+        {
+            if (ReferenceEquals(at, form) || ReferenceEquals(at, kind))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static IEnumerable<string> PrincipalIssues(StudentsPage page, ShellWindow window, Certificates paper, bool cancels)

@@ -272,7 +272,7 @@ public sealed class ReadReportCardsAction(IReportCardStore cards, IResultsStore 
         }
 
         var hindiWords = $"{percent}% (अनुपस्थित {absent} / {days} दिन"
-            + (half > 0 ? $", {half} आधा दिन" : string.Empty) + ")";
+            + (half > 0 ? $", {half} {(half == 1 ? "आधा दिन" : "आधे दिन")}" : string.Empty) + ")";
         return $"{english} / {hindiWords}";
     }
 
