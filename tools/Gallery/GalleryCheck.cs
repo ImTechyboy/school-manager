@@ -368,6 +368,17 @@ internal static class GalleryCheck
                 {
                     yield return $"The total \"{cell.Text}\" is out of the table by {right - table.ActualWidth:0}";
                 }
+
+                // BUG-705: a side panel does not lie over the total either.
+                foreach (var drawer in Elements(view).OfType<Drawer>().Where(drawer => drawer.IsOpen && drawer.IsVisible))
+                {
+                    var beyond = cell.TranslatePoint(new Point(cell.ActualWidth, 0), drawer).X;
+
+                    if (beyond > 0.5)
+                    {
+                        yield return $"The side panel lies over the total \"{cell.Text}\" by {beyond:0}";
+                    }
+                }
             }
         }
     }

@@ -145,6 +145,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         Side = new ReceiptDrawer(parts, user);
         Side.Cancelled += (_, _) => Search(_rows.Page);
         Side.RefundAsked += (_, id) => OpenRefund(id);
+        Side.Panel.Beside = _list;
         _page.Children.Add(_list);
         _page.Children.Add(Side);
 

@@ -33,6 +33,7 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
     private Window? _window;
     private IInputElement? _cameFrom;
+    private Thickness? _besideWas;
 
     public Drawer()
     {
@@ -62,6 +63,12 @@ public sealed class Drawer : ContentControl, IUnsavedWork
         get => GetValue(ButtonsProperty);
         set => SetValue(ButtonsProperty, value);
     }
+
+    /// <summary>
+    /// The list in the same cell as this drawer. While the drawer is open the list stops where the drawer starts,
+    /// so nothing of it is covered, such as the total row (Issue 235).
+    /// </summary>
+    public FrameworkElement? Beside { get; set; }
 
     public bool HasChanges
     {
@@ -112,6 +119,12 @@ public sealed class Drawer : ContentControl, IUnsavedWork
             Visibility = Visibility.Visible;
             _cameFrom = Keyboard.FocusedElement;
 
+            if (Beside is { } list && _besideWas is null)
+            {
+                _besideWas = list.Margin;
+                list.Margin = new Thickness(list.Margin.Left, list.Margin.Top, list.Margin.Right + Width, list.Margin.Bottom);
+            }
+
             Listen();
 
             // After what the click or Enter that opened it still has to do, so the cursor is not taken back.
@@ -128,6 +141,12 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
         Visibility = Visibility.Collapsed;
         SetCurrentValue(HasChangesProperty, false);
+
+        if (Beside is { } beside && _besideWas is { } was)
+        {
+            beside.Margin = was;
+            _besideWas = null;
+        }
 
         StopListening();
 

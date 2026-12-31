@@ -119,6 +119,7 @@ public sealed class UnpaidView : UserControl, IPageFooter
         _side.Buttons = FormParts.Row(_pdf, _printNow);
 
         var page = new Grid();
+        _side.Beside = _list;
         page.Children.Add(_list);
         page.Children.Add(_side);
         Content = page;
