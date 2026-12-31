@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 30 December 2026, with DEC-149
+**Last updated:** 31 December 2026, with DEC-150
 
 ## Confirmed answers: Batch 1
 
@@ -1673,5 +1673,10 @@ Planner record, from QA's verdicts on PRs 220 to 232. It finishes the "In progre
 - **A real Windows screen is not the Linux or Wine screen:** the app window overhangs its screen by 8 pixels on every side when maximised on real Windows (Coder C, PR 229), so the padding of PR 220 is needed. QA's Wine measure of 0 pixels was not the real value.
 - **CI limit raised from 30 to 45 minutes (PR 232, QA's BUG-710 closes with this record):** the Windows job of the main build 52800727679 was cancelled at 30 minutes and 3 seconds in its last steps, with every test already passed, because two or three runs shared the machines. Tests take about 22 minutes of the Windows job. Making it faster comes before the repository goes private, when the free minutes of a private repository count (TASK-079, DEC-124). The limit is not a reason to skip a test.
 - **A random red, not waived (Issue 231):** `ClockTests.A_cancel_after_the_pause_still_resumes_the_machine` in the T-52 Attendance tests failed once on Linux in PR 221 (`Assert.False(machine.Paused)`) and passed on its one re-run. It is a race and it is fixed by a coder (TASK-084 owner), not skipped.
-- **Main builds of 30 Dec:** run 52800727679 failed on the 30-minute limit and gives no files. Run 52812729432 (main at b4c4d8b, with PR 224) is green and holds `setup-file`, `test-school`, `gallery-pictures` and `licence-maker`. Run 52824352005 (main at 3e04ea3, with all of the above including PR 221) is the build for the Product Owner's scroll-speed check on the laptop and for QA's TEST-133.
+- **Main builds of 30 Dec:** run 52800727679 was cancelled at the 30-minute limit and its files must not be used (it still holds `gallery-pictures`, `setup-file` and `test-school`, but without PR 221; only `licence-maker` is missing). Run 52812729432 (main at b4c4d8b, with PR 224) is green and holds `setup-file`, `test-school`, `gallery-pictures` and `licence-maker`. Run 52824352005 (main at 3e04ea3, with all of the above including PR 221) is the build for the Product Owner's scroll-speed check on the laptop and for QA's TEST-133.
 - **Still open:** the scroll and trackpad feel on the Product Owner's laptop (Transport, the four Exams tabs, the import page, and the speed against the Windows setting); TEST-133 (QA looks at the pictures of run 52824352005, which the Product Owner downloads for QA); the Stage 2 hand checks 7 (a new school year) and 9 (a salary month), done on a PC with an empty data folder from the `--stage2` school; BUG-706 (admit a student again, choose a section, turn the wheel over the list); the rest of the Stage 1 report. Not copied here: photos, names and phone numbers from the checks.
+
+## DEC-150: the laptop scroll check (31 December 2026)
+
+- **Scroll fix works on the Product Owner's laptop:** with the setup file of run 52824352005 (main at 3e04ea3, PR 221) the Product Owner reported on 31 Dec that gestures work fine and the scrolling speed is fixed. The pages tried were not named and the import page is not confirmed, so the import page stays on the open list. This closes the scroll and speed part of the open item in DEC-149; the other lines of that item stay open.
+- **Wording fix (QA's BUG-703, P3):** the line about run 52800727679 in DEC-149 now says it was cancelled and its files must not be used, because it holds three of the four files without PR 221.
