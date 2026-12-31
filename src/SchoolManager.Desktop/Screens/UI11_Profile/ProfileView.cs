@@ -427,6 +427,16 @@ public sealed class ProfileView : UserControl, IUnsavedWork
             "Attendance" when _parts.Attendance is { } attendance => new AttendanceTab(() => attendance.RunAsync(_user, _studentId)),
             _ => FormParts.Text("Coming in a later stage"),
         };
+
+        // A side panel leaves the list of fees its room, so it never lies over a total (DEC-152).
+        var room = _body.Content as FeesTab;
+        _side.Beside = room;
+
+        if (_give is not null)
+        {
+            _give.Side.Beside = room;
+        }
+
         _body.ScrollToTop();
     }
 

@@ -354,6 +354,18 @@ internal static partial class StudentsCheck
             yield return "A form just opened counts as changed";
         }
 
+        // BUG-725: the tabs stay on while a panel is open. On the Fees tab the panel leaves room for the total, and the rest fits.
+        Choose(page, "Fees");
+        Settle(window);
+
+        foreach (var problem in GalleryCheck.TotalRowProblems(page.Profile!).Concat(GalleryCheck.Cut(page)))
+        {
+            yield return $"students edit, Fees tab with the panel open: {problem}";
+        }
+
+        Choose(page, "Details");
+        Settle(window);
+
         // Every wrong box says why, and the first gets the cursor.
         var phone = GalleryCheck.Elements(page).OfType<TextBox>().First(box => box.Name == "ParentPhone");
         phone.Text = "123";
@@ -737,6 +749,12 @@ internal static partial class StudentsCheck
         if (!side.IsOpen || page.MainButton!.IsEnabled || !InView(window, Named<Button>(give, "Save")))
         {
             yield return "Add discount does not open the drawer in view, with Edit off";
+        }
+
+        // DEC-152: the open panel does not lie over a total of the Fees tab.
+        foreach (var problem in GalleryCheck.TotalRowProblems(page.Profile!))
+        {
+            yield return $"Add discount: {problem}";
         }
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "students-give.png"));
