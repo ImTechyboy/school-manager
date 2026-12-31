@@ -28,7 +28,7 @@ internal static class AttendanceCheck
         problems.AddRange(Keyboard(themes));
         problems.AddRange(Closed(themes));
         problems.AddRange(Changing(themes));
-        problems.AddRange(LongClass(themes));
+        problems.AddRange(LongClass(themes, folder));
         problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -249,18 +249,18 @@ internal static class AttendanceCheck
     // A class of 42 at 1080 x 560: after Save, "Saved." and the failure with its Reload stay in view (BUG-334), and Try again
     // opens the class that was chosen (BUG-338). The same at 683 and 546 wide, the windows of half a screen, where the page scrolls
     // sideways and the words and the Reload button must still be in view (BUG-714).
-    private static IEnumerable<string> LongClass(ThemeService themes)
+    private static IEnumerable<string> LongClass(ThemeService themes, string folder)
     {
         foreach (var width in new[] { 1080, 683, 546 })
         {
-            foreach (var problem in LongClass(themes, width))
+            foreach (var problem in LongClass(themes, width, folder))
             {
                 yield return problem;
             }
         }
     }
 
-    private static IEnumerable<string> LongClass(ThemeService themes, int width)
+    private static IEnumerable<string> LongClass(ThemeService themes, int width, string folder)
     {
         var store = new Store { Count = 42 };
         var (window, page, _) = Open(themes, store, Role.Principal, false, height: 560, width: width);
@@ -307,6 +307,14 @@ internal static class AttendanceCheck
                     break;
                 }
             }
+        }
+
+        // A picture of the middle of the class at 683 and at 546 wide, for the Product Owner to judge (BUG-727).
+        if (width < 1080)
+        {
+            Named<TextBlock>(page, "Name21").BringIntoView();
+            window.UpdateLayout();
+            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"attendance-class-of-42-{width}.png"));
         }
 
         var longName = Named<TextBlock>(page, "Name7");
