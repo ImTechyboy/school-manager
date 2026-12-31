@@ -90,7 +90,7 @@ internal static partial class StudentsCheck
 
                 // BUG-738: fees fall due after the form was read, the clerk presses the button from the keyboard and is refused.
                 // The keyboard must stay in the form, not fall to the page behind the panel.
-                ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Cancel")));
+                Named<Drawer>(page, "Side").IsOpen = false;
                 Settle(window);
                 ShellCheck.Click(Named<Button>(page, "IssueCertificate"));
                 Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind"));
