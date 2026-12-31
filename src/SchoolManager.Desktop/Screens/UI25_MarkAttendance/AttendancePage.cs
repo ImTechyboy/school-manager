@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using SchoolManager.Application.Attendance;
 using SchoolManager.Application.Common;
 using SchoolManager.Desktop.Common;
@@ -34,7 +35,7 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
     private readonly ComboBox _section = FormParts.List([]);
     private readonly DatePicker _day = FormParts.Date();
     private readonly MessageBar _message = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
-    private readonly StackPanel _rows = new() { Name = "AttendanceRows" };
+    private readonly StackPanel _rows = new() { Name = "AttendanceRows", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _reason = FormParts.Box(longest: 200);
     private readonly StackPanel _reasonPart = new() { Visibility = Visibility.Collapsed };
     private readonly Button _save = new() { Content = "Save" };
@@ -101,7 +102,55 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         _retry.Click += async (_, _) => await TryAgainAsync();
         _reload.Click += async (_, _) => await ReloadAsync();
         Loaded += async (_, _) => await LoadAsync();
+        Loaded += (_, _) => FollowWindowWidth();
+        Unloaded += (_, _) => StopFollowing();
     }
+
+    // Issue 242. In a window narrower than the page the page scrolls sideways. The rows are kept as wide as what is in view, so the
+    // roll number, the name and the five buttons of a student are in view together, and the name wraps when it does not fit.
+    private ScrollViewer? _outer;
+
+    private void FollowWindowWidth()
+    {
+        StopFollowing();
+        DependencyObject? at = this;
+
+        while (at is not null && at is not ScrollViewer)
+        {
+            at = VisualTreeHelper.GetParent(at);
+        }
+
+        if (at is not ScrollViewer scroll)
+        {
+            return;
+        }
+
+        _outer = scroll;
+        scroll.ScrollChanged += OnOuterScrolled;
+        FitRows(scroll);
+    }
+
+    private void StopFollowing()
+    {
+        if (_outer is not null)
+        {
+            _outer.ScrollChanged -= OnOuterScrolled;
+            _outer = null;
+        }
+    }
+
+    private void OnOuterScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (sender is ScrollViewer scroll)
+        {
+            FitRows(scroll);
+        }
+    }
+
+    private void FitRows(ScrollViewer scroll) =>
+        _rows.MaxWidth = scroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled
+            ? double.PositiveInfinity
+            : Math.Max(300, scroll.ViewportWidth - 32);
 
     public event EventHandler? MainButtonChanged;
 
@@ -314,10 +363,47 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         var roll = FormParts.Text(student.RollNo?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, "Label");
         roll.Width = 40;
         roll.VerticalAlignment = VerticalAlignment.Center;
+        roll.Name = $"Roll{student.EnrolmentId}";
         var name = FormParts.Text(student.Name);
-        name.Width = 240;
+        name.TextWrapping = TextWrapping.Wrap;
         name.VerticalAlignment = VerticalAlignment.Center;
-        _rows.Children.Add(FormParts.Row(roll, name, choice));
+        name.Name = $"Name{student.EnrolmentId}";
+
+        // The roll number and the name come first and the five buttons never shrink. In a window narrower than the page the row is as
+        // wide as what is in view: when the name and the five buttons do not fit side by side, the buttons go to the line just under
+        // the roll number and the name, never out of view, and a long name wraps onto a second line, never with dots (Issue 242).
+        name.Width = 240;
+        var who = FormParts.Row(roll, name);
+        who.Margin = new Thickness(0, 0, 8, 0);
+        choice.Margin = new Thickness(0, 2, 0, 2);
+        var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        line.Children.Add(who);
+        line.Children.Add(choice);
+
+        // With the buttons under the name there is clear space under them, so the buttons are nearer to their own name than to the
+        // next student's (BUG-727).
+        line.SizeChanged += (_, _) =>
+        {
+            var under = choice.IsVisible && choice.TranslatePoint(default, line).Y > who.ActualHeight / 2;
+            var room = under ? new Thickness(0, 0, 0, 14) : default;
+
+            if (line.Margin != room)
+            {
+                line.Margin = room;
+            }
+        };
+
+        // The keyboard (or a click) on a button brings the whole student into view, the roll number and the name too, also on the way
+        // up the class, where the name is above its buttons (BUG-731).
+        line.RequestBringIntoView += (_, e) =>
+        {
+            if (!ReferenceEquals(e.TargetObject, line))
+            {
+                e.Handled = true;
+                line.BringIntoView(new Rect(line.RenderSize));
+            }
+        };
+        _rows.Children.Add(line);
         _lines.Add((student, choice));
     }
 
