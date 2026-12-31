@@ -258,7 +258,7 @@ internal sealed class FeesTab : UserControl
         Section(
             page, "Fees", "No fees yet.", fees, ["For", "Due", "Discount", "Status"],
             FormParts.Column("Fee", nameof(FeeLine.Type), 3),
-            FormParts.Column("For", nameof(FeeLine.Period), 2),
+            FormParts.Column("For", nameof(FeeLine.Period), 2, longest: "September 2026"),
             FormParts.Column("Due", nameof(FeeLine.Due), 115, isShare: false),
             FormParts.Column("Amount", nameof(FeeLine.Net), 105, isShare: false, isNumber: true),
             FormParts.Column("Discount", nameof(FeeLine.Discount), 95, isShare: false, isNumber: true),

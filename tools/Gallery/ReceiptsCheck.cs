@@ -255,6 +255,11 @@ internal static partial class StudentsCheck
             yield return "Another receipt takes the place of a typed reason without a question";
         }
 
+        if (!ReferenceEquals(GalleryCheck.Elements(view).OfType<ListTable>().Single().SelectedItem, Line(view, "2026-27/0004")))
+        {
+            yield return "The list marks another receipt than the one in the open panel (BUG-735)";
+        }
+
         ShellCheck.Click(Named<Button>(view, "KeepReceipt"));
         Settle(window);
 

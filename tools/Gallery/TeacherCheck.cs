@@ -267,7 +267,7 @@ internal static class TeacherCheck
         ThemeService themes, Store store, bool dark, int width, int height, bool wait = true)
     {
         themes.Apply(dark ? AppTheme.Dark : AppTheme.Light);
-        var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), width, height, teachers: store);
+        var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), width, height, teachers: store, dark: dark);
         var section = SettingsCheck.Shown<ClassesSection>(page);
         var panel = GalleryCheck.Elements(section).OfType<TeachersPanel>().Single();
 

@@ -22,6 +22,7 @@ internal static class SettingsCheck
         var problems = new List<string>();
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Classes", () => Classes(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Subjects", () => Subjects(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.EveryTab", () => EveryTab(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.TabsApart", () => TabsApart(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Admin", () => Admin(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Failures", () => Failures(themes)));
@@ -45,6 +46,42 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.TransportCheck.Run", () => TransportCheck.Run(themes, folder)));
         themes.Apply(AppTheme.Light);
         return problems;
+    }
+
+    // The tabs that had no picture (BUG-733): each of School, Calendar and holidays, Security and Printing, in both looks and both sizes.
+    private static IEnumerable<string> EveryTab(ThemeService themes, string folder)
+    {
+        foreach (var (theme, width, height) in new[] { (AppTheme.Light, 1080, 560), (AppTheme.Dark, 1366, 720) })
+        {
+            themes.Apply(theme);
+            var (window, page) = Open(themes, new School(), width, height, dark: theme == AppTheme.Dark);
+            var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().Single();
+
+            foreach (var tab in new[] { "School", "Calendar and holidays", "Security", "Printing" })
+            {
+                var at = tabs.Items.Cast<string>().ToList().IndexOf(tab);
+
+                if (at < 0)
+                {
+                    yield return $"Settings has no tab {tab}";
+                    continue;
+                }
+
+                tabs.SelectedIndex = at;
+                window.UpdateLayout();
+                ShellCheck.Pump();
+                window.UpdateLayout();
+
+                foreach (var problem in Look(window, page, folder, $"{tab.ToLowerInvariant().Replace(' ', '-')}-{theme}-{width}"))
+                {
+                    yield return problem;
+                }
+            }
+
+            window.Close();
+        }
+
+        themes.Apply(AppTheme.Light);
     }
 
     // Issue 258: the tabs of Settings, on the real page at 1080, 683 and 546 wide, are 8 apart on a row and 6 between rows. At 546 they
@@ -346,7 +383,7 @@ internal static class SettingsCheck
     // Opened on "Classes", or for an admin on the first section they have.
     internal static (ShellWindow Window, SettingsPage Page) Open(
         ThemeService themes, School school, int width, int height, Role role = Role.Principal, SectionsCheck.Office? office = null,
-        FeeSetupCheck.Plans? fees = null, AutoFillCheck.Percents? percents = null, IClassTeacherStore? teachers = null)
+        FeeSetupCheck.Plans? fees = null, AutoFillCheck.Percents? percents = null, IClassTeacherStore? teachers = null, bool dark = false)
     {
         office ??= new SectionsCheck.Office();
         var page = new SettingsPage(
@@ -358,7 +395,7 @@ internal static class SettingsCheck
             },
             new CurrentUser(1, "Test user", role));
 
-        var window = ShellCheck.Open(themes, role, width, height, pages: at => at == PageId.Settings ? page : null);
+        var window = ShellCheck.Open(themes, role, width, height, dark, pages: at => at == PageId.Settings ? page : null);
         window.Go(PageId.Settings);
         window.UpdateLayout();
 

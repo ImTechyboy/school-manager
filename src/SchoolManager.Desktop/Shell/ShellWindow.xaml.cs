@@ -170,6 +170,11 @@ public partial class ShellWindow : Window
             Choose(_choices with { Dark = onScreen });
         }
 
+        // The button says what pressing it does, whoever put the other mode on screen.
+        EventHandler showMode = (_, _) => Bar.ThemeButton.Content = _services.Themes.Current == AppTheme.Dark ? "Light" : "Dark";
+        _services.Themes.Applied += showMode;
+        Closed += (_, _) => _services.Themes.Applied -= showMode;
+
         ApplyTheme();
         Show(PageId.Home);
     }
