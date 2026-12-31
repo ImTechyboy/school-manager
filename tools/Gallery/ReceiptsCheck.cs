@@ -503,10 +503,19 @@ internal static partial class StudentsCheck
     private static void OpenReceipt(ReceiptsView view, string number)
     {
         var table = GalleryCheck.Elements(view).OfType<ListTable>().Single();
-        table.SelectedItem = Line(view, number);
-        table.UpdateLayout();
-        var row = (DataGridRow)table.ItemContainerGenerator.ContainerFromItem(table.SelectedItem);
-        row.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row)!, 0, Key.Enter)
+        var line = Line(view, number);
+        table.SelectedItem = line;
+        table.ScrollIntoView(line);
+
+        // The row is made when the table is laid out, and it is on a screen only after that: wait for the row, not for a time.
+        DataGridRow? row = null;
+        Until(() =>
+        {
+            table.UpdateLayout();
+            row = table.ItemContainerGenerator.ContainerFromItem(line) as DataGridRow;
+            return row is not null && PresentationSource.FromVisual(row) is not null;
+        });
+        row!.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row)!, 0, Key.Enter)
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent,
         });

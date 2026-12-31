@@ -267,7 +267,8 @@ internal static class MachinesCheck
         }
 
         ShellCheck.Click(Named("Fix clock"));
-        Until(() => link.Fixes > 0);
+        // The machine was asked, but the page is busy until the answer is shown: a button pressed before that does nothing.
+        Until(() => link.Fixes > 0 && !tab.HasUnsavedWork);
         Settle(window);
 
         if (asked.Count != 1 || !asked[0].Contains(DateTime.Now.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
