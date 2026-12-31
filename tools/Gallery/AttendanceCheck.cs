@@ -28,7 +28,7 @@ internal static class AttendanceCheck
         problems.AddRange(Keyboard(themes));
         problems.AddRange(Closed(themes));
         problems.AddRange(Changing(themes));
-        problems.AddRange(LongClass(themes));
+        problems.AddRange(LongClass(themes, folder));
         problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -249,18 +249,18 @@ internal static class AttendanceCheck
     // A class of 42 at 1080 x 560: after Save, "Saved." and the failure with its Reload stay in view (BUG-334), and Try again
     // opens the class that was chosen (BUG-338). The same at 683 and 546 wide, the windows of half a screen, where the page scrolls
     // sideways and the words and the Reload button must still be in view (BUG-714).
-    private static IEnumerable<string> LongClass(ThemeService themes)
+    private static IEnumerable<string> LongClass(ThemeService themes, string folder)
     {
         foreach (var width in new[] { 1080, 683, 546 })
         {
-            foreach (var problem in LongClass(themes, width))
+            foreach (var problem in LongClass(themes, width, folder))
             {
                 yield return problem;
             }
         }
     }
 
-    private static IEnumerable<string> LongClass(ThemeService themes, int width)
+    private static IEnumerable<string> LongClass(ThemeService themes, int width, string folder)
     {
         var store = new Store { Count = 42 };
         var (window, page, _) = Open(themes, store, Role.Principal, false, height: 560, width: width);
@@ -272,9 +272,92 @@ internal static class AttendanceCheck
         var scroll = (ScrollViewer)window.FindName("PageScroll");
         var message = GalleryCheck.Elements(page).OfType<MessageBar>().First();
 
+        // Issue 242: the roll number, the name and the five buttons of every student are in view together, and a long name wraps.
+        scroll.ScrollToLeftEnd();
+        window.UpdateLayout();
+
+        foreach (var number in Enumerable.Range(1, 42))
+        {
+            foreach (var part in new FrameworkElement[] { Named<TextBlock>(page, $"Roll{number}"), Named<TextBlock>(page, $"Name{number}"), Named<ListBox>(page, $"Mark{number}") })
+            {
+                var left = part.TranslatePoint(new Point(0, 0), scroll).X;
+
+                if (left < 0 || left + part.ActualWidth > scroll.ViewportWidth + 0.5)
+                {
+                    yield return $"LongClass {width}: {part.Name} is not in view with the rest of its row ({left:0} to {left + part.ActualWidth:0} of {scroll.ViewportWidth:0})";
+                    break;
+                }
+            }
+        }
+
+        // BUG-727: with the buttons under the name, they are nearer to their own name than to the next one.
+        if (width < 1080)
+        {
+            foreach (var number in Enumerable.Range(1, 41))
+            {
+                var name = Named<TextBlock>(page, $"Name{number}");
+                var buttons = Named<ListBox>(page, $"Mark{number}");
+                var next = Named<TextBlock>(page, $"Name{number + 1}");
+                var own = buttons.TranslatePoint(default, page).Y - name.TranslatePoint(new Point(0, name.ActualHeight), page).Y;
+                var after = next.TranslatePoint(default, page).Y - buttons.TranslatePoint(new Point(0, buttons.ActualHeight), page).Y;
+
+                if (after < own + 8)
+                {
+                    yield return $"LongClass {width}: the buttons of student {number} are {own:0} from their name and {after:0} from the next name";
+                    break;
+                }
+            }
+        }
+
+        var longName = Named<TextBlock>(page, "Name7");
+
+        if (width < 1080 && (longName.ActualHeight < longName.FontSize * 2 || longName.TextTrimming != TextTrimming.None))
+        {
+            yield return $"LongClass {width}: a long name does not wrap onto a second line";
+        }
+
         if (!StartsInView(scroll, message))
         {
             yield return $"LongClass {width}: \"Saved.\" is out of sight after saving 42 students";
+        }
+
+        // A picture of the middle of the class at 683 and at 546 wide, for the Product Owner to judge (BUG-727).
+        if (width < 1080)
+        {
+            Named<TextBlock>(page, "Name21").BringIntoView();
+            window.UpdateLayout();
+            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"attendance-class-of-42-{width}.png"));
+        }
+
+        // BUG-731: with the keyboard up the class, the roll number, the name and all five buttons of the chosen student are in view.
+        if (width < 1080)
+        {
+            var inner = GalleryCheck.Elements(page).OfType<ScrollViewer>().First(one => one.Content == Named<StackPanel>(page, "AttendanceRows"));
+            ShellCheck.Press(Named<ListBox>(page, "Mark21"), Key.Up);
+            window.UpdateLayout();
+
+            for (var at = 20; at > 5; at--)
+            {
+                var parts = new FrameworkElement[] { Named<TextBlock>(page, $"Roll{at}"), Named<TextBlock>(page, $"Name{at}"), Named<ListBox>(page, $"Mark{at}") };
+
+                if (!IsFocusIn(window, Named<ListBox>(page, $"Mark{at}")))
+                {
+                    yield return $"LongClass {width}: the keyboard is not on student {at} after moving up";
+                    break;
+                }
+
+                if (parts.Any(part => part.TranslatePoint(default, inner).Y < -0.5
+                    || part.TranslatePoint(new Point(0, part.ActualHeight), inner).Y > inner.ViewportHeight + 0.5
+                    || part.TranslatePoint(default, scroll).X < -0.5
+                    || part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X > scroll.ViewportWidth + 0.5))
+                {
+                    yield return $"LongClass {width}: with the keyboard on student {at} the roll number, the name and the buttons are not all in view";
+                    break;
+                }
+
+                ShellCheck.Press(Named<ListBox>(page, $"Mark{at}"), Key.Up);
+                window.UpdateLayout();
+            }
         }
 
         window.Close();
@@ -452,7 +535,8 @@ internal static class AttendanceCheck
             sectionId, "Class 8 A", date, Saves > 0, Saves + 1,
             [.. Enumerable.Range(1, Count).Select(one => new AttendanceStudent(
                 one,
-                Count == 3 ? new[] { "Asha Verma", "Bina Rao", "Chetan Das" }[one - 1] : $"Student {one}",
+                Count == 3 ? new[] { "Asha Verma", "Bina Rao", "Chetan Das" }[one - 1]
+                    : one == 7 ? "Venkata Subramanian Raghunathan Iyer-Kulkarni" : $"Student {one}",
                 one,
                 one <= Marks.Count ? Marks[one - 1] : AttendanceStatus.Present))]);
 

@@ -209,6 +209,17 @@ internal static class ShellCheck
                 yield return $"{size}: the far right of the page cannot be reached ({right:0} in {scroll.ViewportWidth:0})";
             }
 
+            // BUG-724: the page keeps its least width, 992, in every window under 1080.
+            if (sideways)
+            {
+                var holder = (FrameworkElement)window.FindName("Holder");
+
+                if (Math.Abs(holder.ActualWidth - 992) > 0.5)
+                {
+                    yield return $"{size}: the page is {holder.ActualWidth:0} wide, not 992";
+                }
+            }
+
             // BUG-714: a message that is shown is in view from its left end, also when the page was scrolled to the right.
             if (sideways)
             {
@@ -221,6 +232,39 @@ internal static class ShellCheck
                 if (note.TranslatePoint(default, scroll).X < -0.5)
                 {
                     yield return $"{size}: a message is shown with its words out of sight, to the left";
+                }
+
+                // BUG-722: after a side panel is closed the page is where it was.
+                var drawer = SidewaysPage.Newest!.Panel;
+                scroll.ScrollToHorizontalOffset(Math.Min(120, scroll.ScrollableWidth));
+                window.UpdateLayout();
+                var before = scroll.HorizontalOffset;
+                drawer.IsOpen = true;
+                window.UpdateLayout();
+                Pump();
+                drawer.IsOpen = false;
+                window.UpdateLayout();
+                Pump();
+
+                if (Math.Abs(scroll.HorizontalOffset - before) > 0.5)
+                {
+                    yield return $"{size}: after a side panel closes the page is at {scroll.HorizontalOffset:0}, not {before:0}";
+                }
+
+                // BUG-729: a panel that closes because another page opens does not move that page.
+                scroll.ScrollToHorizontalOffset(Math.Min(120, scroll.ScrollableWidth));
+                window.UpdateLayout();
+                drawer.IsOpen = true;
+                window.UpdateLayout();
+                Pump();
+                drawer.IsOpen = false;
+                window.Go(PageId.Students);
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: a page opened while a side panel closed is {scroll.HorizontalOffset:0} units to the right";
                 }
 
                 // BUG-716: another page, another tab and the problem page start at the left side of the page.
@@ -343,6 +387,7 @@ internal static class ShellCheck
 
         public SidewaysPage()
         {
+            Newest = this;
             foreach (var name in new[] { "Collect fee", "Receipts", "Unpaid", "Cheques", "Refunds", "Discounts" })
             {
                 _tabs.Items.Add(name);
@@ -362,9 +407,14 @@ internal static class ShellCheck
             Note.Text = "Saved.";
             var box = new TextBox { Name = "SidewaysBox", Width = 700, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
             box.SetResourceReference(StyleProperty, "InputBox");
-            Content = new Grid { Height = 200, Children = { Note, box, total, far } };
+            Content = new Grid { Height = 200, Children = { Note, box, total, far, Panel } };
             Loaded += (_, _) => box.Focus();
         }
+
+        // A closed drawer is collapsed, so the check cannot find it in the tree.
+        public static SidewaysPage? Newest { get; private set; }
+
+        public Drawer Panel { get; } = new() { Name = "SidewaysDrawer", Title = "Panel", HorizontalAlignment = HorizontalAlignment.Right, Content = new TextBox { Name = "SidewaysDrawerBox", Width = 300 } };
 
         public MessageBar Note { get; } = new() { Name = "SidewaysNote", Kind = MessageKind.Success };
 
