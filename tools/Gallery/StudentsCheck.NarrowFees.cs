@@ -5,6 +5,7 @@ using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
+using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 
@@ -23,6 +24,7 @@ internal static partial class StudentsCheck
         {
             problems.AddRange(NarrowReceipts(themes, folder, width, height));
             problems.AddRange(NarrowUnpaid(themes, folder, width, height));
+            problems.AddRange(NarrowCheques(themes, folder, width, height));
 
             if (width is 683 or 546)
             {
@@ -76,6 +78,36 @@ internal static partial class StudentsCheck
             }
         }
 
+        window.Close();
+        return problems;
+    }
+
+    // Cheques is a tab of the Fees page, opened as the program does. In a narrow window the name, the amount and the two buttons stay; the days waiting,
+    // the date, the cheque number and then the status hide (DEC-152). The cheque is in the panel when a row is opened.
+    private static IEnumerable<string> NarrowCheques(ThemeService themes, string folder, int width, int height)
+    {
+        var size = $"cheques {width}";
+        string[] boxes = ["ChequeStatusFilter", "ChequeSearch"];
+        var (window, view) = OpenCheques(themes, new ChequeBox { BounceCharge = Rupees(200) }, Role.Accountant, width, height);
+        var problems = NarrowList(window, view, size, boxes, folder, $"cheques-half-{width}");
+        var table = GalleryCheck.Elements(view).OfType<ListTable>().Single();
+
+        foreach (var button in ButtonsInRows(view))
+        {
+            var right = button.TranslatePoint(new Point(button.ActualWidth, 0), table).X;
+
+            if (button.IsVisible && right > table.ActualWidth + 0.5)
+            {
+                problems.Add($"{size}: the button {button.Content} runs out of the table");
+            }
+        }
+
+        var first = table.Items.Cast<ChequeLine>().First();
+        _ = view.Side.OpenAsync(first.Row);
+        Until(() => GalleryCheck.Elements(view).OfType<Drawer>().Any(one => one.IsOpen));
+        Until(() => view.IsReady);
+        Settle(window);
+        problems.AddRange(NarrowPanel(window, view, size, boxes, folder, $"cheques-half-{width}"));
         window.Close();
         return problems;
     }

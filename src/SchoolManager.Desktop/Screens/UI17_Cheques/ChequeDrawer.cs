@@ -56,6 +56,8 @@ public sealed class ChequeDrawer : Grid
         Children.Add(_side);
     }
 
+    internal Drawer Panel => _side;
+
     /// <summary>A cheque was marked, and the drawer is closed. The words say what was done.</summary>
     public event EventHandler<string>? Changed;
 
