@@ -96,6 +96,36 @@ internal static partial class StudentsCheck
         }
 
         Picture("drawer");
+
+        // BUG-719: a click on a cell of a column that is hidden while the panel is open. The keyboard comes back to the list.
+        if (width == 1366 && theme == AppTheme.Light)
+        {
+            var table = GalleryCheck.Elements(view).OfType<ListTable>().Single();
+            view.Side.RequestClose();
+            Settle(window);
+            GalleryCheck.Elements(view).OfType<DataGridCell>()
+                .First(cell => cell.IsVisible && (cell.Column.Header as string) == "Class").Focus();
+            OpenReceipt(view, "2026-27/0004");
+            Until(() => view.IsReady);
+            Settle(window);
+            view.Side.RequestClose();
+            Settle(window);
+
+            if (!table.IsKeyboardFocusWithin)
+            {
+                problems.Add($"{name}: after the panel closes, the keyboard is not in the list (the Class cell was hidden while it was open)");
+            }
+        }
+        else
+        {
+            view.Side.RequestClose();
+            Settle(window);
+        }
+
+        // BUG-717: the Print panel lies beside the list too, and does not cover the total.
+        ShellCheck.Click(view.PrintButton!);
+        Until(() => view.IsReady && view.Export!.Drawer.IsOpen);
+        Picture("print");
         window.Close();
         return problems;
     }

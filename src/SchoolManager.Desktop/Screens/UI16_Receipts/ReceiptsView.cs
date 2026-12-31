@@ -167,6 +167,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter
                 await LatestAsync();
                 return await reports.Maker.Fees.ReceiptsAsync(_user, _filter, [.. _rows.All.Select(line => line.Row.Id)]);
             });
+            _export.Drawer.Beside = _table;
             _page.Children.Add(_export.Drawer);
         }
 

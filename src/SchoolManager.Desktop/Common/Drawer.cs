@@ -33,7 +33,9 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
     private Window? _window;
     private IInputElement? _cameFrom;
+    private FrameworkElement? _beside;
     private Thickness? _besideWas;
+    private bool _fromTable;
 
     public Drawer()
     {
@@ -68,7 +70,45 @@ public sealed class Drawer : ContentControl, IUnsavedWork
     /// The list in the same cell as this drawer. While the drawer is open the list stops where the drawer starts,
     /// so nothing of it is covered, such as the total row (Issue 235).
     /// </summary>
-    public FrameworkElement? Beside { get; set; }
+    public FrameworkElement? Beside
+    {
+        get => _beside;
+        set
+        {
+            if (ReferenceEquals(_beside, value))
+            {
+                return;
+            }
+
+            // Another element while the panel is open (the tab was drawn again): the margin moves to it.
+            var open = _besideWas is not null;
+            GiveBackRoom();
+            _beside = value;
+
+            if (open)
+            {
+                TakeRoom();
+            }
+        }
+    }
+
+    private void TakeRoom()
+    {
+        if (_beside is { } list && _besideWas is null)
+        {
+            _besideWas = list.Margin;
+            list.Margin = new Thickness(list.Margin.Left, list.Margin.Top, list.Margin.Right + Width, list.Margin.Bottom);
+        }
+    }
+
+    private void GiveBackRoom()
+    {
+        if (_beside is { } beside && _besideWas is { } was)
+        {
+            beside.Margin = was;
+            _besideWas = null;
+        }
+    }
 
     public bool HasChanges
     {
@@ -118,12 +158,9 @@ public sealed class Drawer : ContentControl, IUnsavedWork
         {
             Visibility = Visibility.Visible;
             _cameFrom = Keyboard.FocusedElement;
+            _fromTable = Beside is ListTable table && _cameFrom is DependencyObject at && table.IsAncestorOf(at);
 
-            if (Beside is { } list && _besideWas is null)
-            {
-                _besideWas = list.Margin;
-                list.Margin = new Thickness(list.Margin.Left, list.Margin.Top, list.Margin.Right + Width, list.Margin.Bottom);
-            }
+            TakeRoom();
 
             Listen();
 
@@ -142,16 +179,18 @@ public sealed class Drawer : ContentControl, IUnsavedWork
         Visibility = Visibility.Collapsed;
         SetCurrentValue(HasChangesProperty, false);
 
-        if (Beside is { } beside && _besideWas is { } was)
-        {
-            beside.Margin = was;
-            _besideWas = null;
-        }
+        GiveBackRoom();
 
         StopListening();
 
-        _cameFrom?.Focus();
+        // A cell of a column that was hidden meanwhile is gone: the keyboard goes to the row (BUG-719).
+        if (_cameFrom?.Focus() != true && _fromTable && Beside is ListTable back)
+        {
+            back.FocusRow();
+        }
+
         _cameFrom = null;
+        _fromTable = false;
         Closed?.Invoke(this, EventArgs.Empty);
     }
 

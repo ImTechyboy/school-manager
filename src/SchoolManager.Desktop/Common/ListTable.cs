@@ -198,6 +198,9 @@ public sealed class ListTable : DataGrid
             && (_heading is not null && headings.Contains(_heading) ? _heading : headings[0]).Focus();
     }
 
+    /// <summary>The keyboard goes to the chosen row, or the first, on a column that is never hidden (BUG-719).</summary>
+    public bool FocusRow() => FocusRows();
+
     // To the chosen row, or the first. False when there are no rows.
     private bool FocusRows()
     {
@@ -364,10 +367,7 @@ public sealed class ListTable : DataGrid
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitTotals(money));
     }
 
-    /// <summary>
-    /// A total is never cut with dots, even beside an open side panel at the smallest window (Issue 235): its column
-    /// is never narrower than the whole amount. The total is the longest amount of the column.
-    /// </summary>
+    /// <summary>When the table gets wider or narrower (a side panel opens or closes), the spare columns are fitted again.</summary>
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
     {
         base.OnRenderSizeChanged(sizeInfo);
@@ -413,6 +413,10 @@ public sealed class ListTable : DataGrid
         }
     }
 
+    /// <summary>
+    /// A total is never cut with dots, even beside an open side panel at the smallest window (Issue 235): its column
+    /// is never narrower than the whole amount. The total is the longest amount of the column.
+    /// </summary>
     private void FitTotals(List<(TextBlock Cell, DataGridColumn Column)> money)
     {
         foreach (var (cell, column) in money.Where(one => _totals is not null && _totals.Children.Contains(one.Cell)))

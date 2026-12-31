@@ -739,6 +739,12 @@ internal static partial class StudentsCheck
             yield return "Add discount does not open the drawer in view, with Edit off";
         }
 
+        // DEC-152: the open panel does not lie over a total of the Fees tab.
+        foreach (var problem in GalleryCheck.TotalRowProblems(page.Profile!))
+        {
+            yield return $"Add discount: {problem}";
+        }
+
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "students-give.png"));
 
         // Another form asks before it takes the place of a discount that is half typed.

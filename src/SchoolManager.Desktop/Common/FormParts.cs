@@ -94,8 +94,8 @@ internal static class FormParts
         HeaderStyle = Look(isNumber ? "NumberHeading" : "ColumnHeading"),
         Width = new DataGridLength(width, isShare ? DataGridLengthUnitType.Star : DataGridLengthUnitType.Pixel),
 
-        // A column that shares the room never gets narrower than its heading, so a narrow table scrolls sideways
-        // and does not cut its headings (Issue 235: the list beside an open side panel).
+        // A column that shares the room never gets narrower than its heading (Issue 235). A table with no room for
+        // all its columns hides the spare ones (ListTable.Spare), because the grid has no sideways scroll bar.
         MinWidth = isShare ? HeadingWidth(heading) : 20,
     };
 

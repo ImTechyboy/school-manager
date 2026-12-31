@@ -256,7 +256,7 @@ internal sealed class FeesTab : UserControl
             .TotalOf(nameof(FeeLine.Paid), line => line.Fee.Paid)
             .TotalOf(nameof(FeeLine.Unpaid), line => line.Fee.Unpaid);
         Section(
-            page, "Fees", "No fees yet.", fees,
+            page, "Fees", "No fees yet.", fees, ["For", "Due", "Discount", "Status"],
             FormParts.Column("Fee", nameof(FeeLine.Type), 3),
             FormParts.Column("For", nameof(FeeLine.Period), 2),
             FormParts.Column("Due", nameof(FeeLine.Due), 115, isShare: false),
@@ -281,7 +281,7 @@ internal sealed class FeesTab : UserControl
             .SortBy(nameof(ReceiptLine.Note), line => line.Note)
             .SortBy(nameof(ReceiptLine.Status), line => line.Status);
         Section(
-            page, "Receipts", "No receipts yet.", receipts,
+            page, "Receipts", "No receipts yet.", receipts, ["Note", "Paid by", "Date"],
             FormParts.Column("Receipt no.", nameof(ReceiptLine.Number), 2),
             FormParts.Column("Date", nameof(ReceiptLine.Date), 115, isShare: false),
             FormParts.Column("Amount", nameof(ReceiptLine.Total), 105, isShare: false, isNumber: true),
@@ -302,7 +302,7 @@ internal sealed class FeesTab : UserControl
             .SortBy(nameof(DiscountLine.By), line => line.By)
             .SortBy(nameof(DiscountLine.Status), line => line.Status);
         Section(
-            page, "Discounts and removed fines on each fee", "None.", discounts,
+            page, "Discounts and removed fines on each fee", "None.", discounts, ["Approved by", "Reason", "Date"],
             FormParts.Column("Date", nameof(DiscountLine.Date), 115, isShare: false),
             FormParts.Column("Fee", nameof(DiscountLine.Fee), 3),
             FormParts.Column("Amount", nameof(DiscountLine.Amount), 105, isShare: false, isNumber: true),
@@ -462,7 +462,9 @@ internal sealed class FeesTab : UserControl
     private static string Sum(StudentMoney money, Func<StudentFeeLine, bool> which) =>
         IndianFormat.Rupees(money.Fees.Where(which).Aggregate(Money.Zero, (sum, fee) => sum + fee.Unpaid));
 
-    private static void Section(StackPanel page, string heading, string none, IPagedRows rows, params DataGridColumn[] columns)
+    /// <param name="spare">The headings of the columns that go first when a side panel leaves the table too little room.</param>
+    private static void Section(
+        StackPanel page, string heading, string none, IPagedRows rows, string[] spare, params DataGridColumn[] columns)
     {
         page.Children.Add(FormParts.Text(heading, "SectionTitle", 8));
 
@@ -478,6 +480,11 @@ internal sealed class FeesTab : UserControl
         foreach (var column in columns)
         {
             table.Columns.Add(column);
+        }
+
+        foreach (var name in spare)
+        {
+            table.Spare.Add(columns.Single(column => Equals(column.Header, name)));
         }
 
         table.Source = rows;
