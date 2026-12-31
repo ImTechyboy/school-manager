@@ -45,7 +45,7 @@
                     </WrapPanel>
                 </DockPanel>
             </Border>
-            <!-- Under 975 units the page keeps that width and scrolls sideways, never cut off (Issue 236, see FitPage). -->
+            <!-- Under 1080 units the page keeps 992 and scrolls sideways, never cut off (Issue 236, see FitPage). -->
             <ScrollViewer x:Name="PageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <DockPanel x:Name="Holder" Margin="16,0,16,16">
                     <common:MessageBar x:Name="Notice" DockPanel.Dock="Top" Kind="Problem" />

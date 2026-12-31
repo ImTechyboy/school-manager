@@ -209,6 +209,78 @@ internal static class ShellCheck
                 yield return $"{size}: the far right of the page cannot be reached ({right:0} in {scroll.ViewportWidth:0})";
             }
 
+            // BUG-714: a message that is shown is in view from its left end, also when the page was scrolled to the right.
+            if (sideways)
+            {
+                var note = GalleryCheck.Elements(window).OfType<MessageBar>().First(b => b.Name == "SidewaysNote");
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                note.BringIntoView();
+                window.UpdateLayout();
+
+                if (note.TranslatePoint(default, scroll).X < -0.5)
+                {
+                    yield return $"{size}: a message is shown with its words out of sight, to the left";
+                }
+
+                // BUG-716: another page, another tab and the problem page start at the left side of the page.
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                window.Go(PageId.Students);
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: the next page opens {scroll.HorizontalOffset:0} units to the right";
+                }
+
+                // BUG-720: its first box, wider than the window, shows from its left end, with the page edge beside it.
+                var first = GalleryCheck.Elements(window).OfType<TextBox>().First(b => b.Name == "SidewaysBox");
+
+                if (first.TranslatePoint(default, scroll).X < 15.5)
+                {
+                    yield return $"{size}: the first box of a page touches the menu";
+                }
+
+                // The same when the page was scrolled to the right and the box is asked for again.
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                first.BringIntoView();
+                window.UpdateLayout();
+
+                if (first.TranslatePoint(default, scroll).X < 15.5)
+                {
+                    yield return $"{size}: a box wider than the window is shown from its right end";
+                }
+
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                GalleryCheck.Elements(window).OfType<SegmentedChoice>().First().SelectedIndex = 1;
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: another tab opens {scroll.HorizontalOffset:0} units to the right";
+                }
+
+                scroll.ScrollToRightEnd();
+                window.UpdateLayout();
+                window.ShowProblem("7F3A");
+                window.UpdateLayout();
+                Pump();
+
+                if (scroll.HorizontalOffset > 0.5)
+                {
+                    yield return $"{size}: the problem page opens {scroll.HorizontalOffset:0} units to the right";
+                }
+
+                window.Go(PageId.Students);
+                window.UpdateLayout();
+                Pump();
+            }
+
             scroll.ScrollToLeftEnd();
             window.UpdateLayout();
 
@@ -283,8 +355,17 @@ internal static class ShellCheck
             total.SetResourceReference(StyleProperty, "Body");
             var far = Pressed("Far right", "SecondButton", "SidewaysFar");
             far.HorizontalAlignment = HorizontalAlignment.Right;
-            Content = new Grid { Height = 200, Children = { total, far } };
+
+            // A bar as wide as the page, and a first box wider than a window of half a screen (BUG-714, BUG-720).
+            Note.VerticalAlignment = VerticalAlignment.Top;
+            Note.Text = "Saved.";
+            var box = new TextBox { Name = "SidewaysBox", Width = 700, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
+            box.SetResourceReference(StyleProperty, "InputBox");
+            Content = new Grid { Height = 200, Children = { Note, box, total, far } };
+            Loaded += (_, _) => box.Focus();
         }
+
+        public MessageBar Note { get; } = new() { Name = "SidewaysNote", Kind = MessageKind.Success };
 
         public event EventHandler? MainButtonChanged
         {

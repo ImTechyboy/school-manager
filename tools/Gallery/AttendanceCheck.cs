@@ -247,11 +247,23 @@ internal static class AttendanceCheck
     }
 
     // A class of 42 at 1080 x 560: after Save, "Saved." and the failure with its Reload stay in view (BUG-334), and Try again
-    // opens the class that was chosen (BUG-338).
+    // opens the class that was chosen (BUG-338). The same at 683 and 546 wide, the windows of half a screen, where the page scrolls
+    // sideways and the words and the Reload button must still be in view (BUG-714).
     private static IEnumerable<string> LongClass(ThemeService themes)
     {
+        foreach (var width in new[] { 1080, 683, 546 })
+        {
+            foreach (var problem in LongClass(themes, width))
+            {
+                yield return problem;
+            }
+        }
+    }
+
+    private static IEnumerable<string> LongClass(ThemeService themes, int width)
+    {
         var store = new Store { Count = 42 };
-        var (window, page, _) = Open(themes, store, Role.Principal, false, height: 560);
+        var (window, page, _) = Open(themes, store, Role.Principal, false, height: 560, width: width);
         var last = Named<ListBox>(page, "Mark42");
         ShellCheck.Press(last, Key.A);
         ShellCheck.Click(page.MainButton!);
@@ -260,23 +272,23 @@ internal static class AttendanceCheck
         var scroll = (ScrollViewer)window.FindName("PageScroll");
         var message = GalleryCheck.Elements(page).OfType<MessageBar>().First();
 
-        if (!Within(scroll, message))
+        if (!StartsInView(scroll, message))
         {
-            yield return "LongClass: \"Saved.\" is out of sight after saving 42 students";
+            yield return $"LongClass {width}: \"Saved.\" is out of sight after saving 42 students";
         }
 
         window.Close();
         var conflict = new Store { Count = 42, Conflict = true };
-        (window, page, _) = Open(themes, conflict, Role.Principal, false, height: 560);
+        (window, page, _) = Open(themes, conflict, Role.Principal, false, height: 560, width: width);
         ShellCheck.Press(Named<ListBox>(page, "Mark42"), Key.A);
         ShellCheck.Click(page.MainButton!);
         SettingsCheck.Until(() => page.Problem.Length > 0);
         Settle(window);
         scroll = (ScrollViewer)window.FindName("PageScroll");
 
-        if (!Within(scroll, Named<Button>(page, "ReloadAttendance")) || !Within(scroll, GalleryCheck.Elements(page).OfType<MessageBar>().First()))
+        if (!Within(scroll, Named<Button>(page, "ReloadAttendance")) || !StartsInView(scroll, GalleryCheck.Elements(page).OfType<MessageBar>().First()))
         {
-            yield return "LongClass: the failure and its Reload button are out of sight";
+            yield return $"LongClass {width}: the failure and its Reload button are out of sight";
         }
 
         // The marks are dropped, so closing the window does not stop to ask.
@@ -287,10 +299,19 @@ internal static class AttendanceCheck
 
         if (!IsFocusIn(window, Named<ListBox>(page, "Mark1")))
         {
-            yield return "LongClass: after Reload the keyboard is not on the first student";
+            yield return $"LongClass {width}: after Reload the keyboard is not on the first student";
         }
 
         window.Close();
+    }
+
+    // A bar is as wide as the page, which in a window of half a screen is wider than the window: its words, at its left end, are in view.
+    private static bool StartsInView(ScrollViewer scroll, FrameworkElement part)
+    {
+        var top = part.TranslatePoint(new Point(0, 0), scroll);
+        var corner = part.TranslatePoint(new Point(part.ActualWidth, part.ActualHeight), scroll);
+        return top.Y >= 0 && corner.Y <= scroll.ActualHeight && top.X >= 0 && top.X < scroll.ActualWidth - 40
+            && (part.ActualWidth <= scroll.ActualWidth || top.X <= 16.5);
     }
 
     private static bool Within(ScrollViewer scroll, FrameworkElement part)
@@ -335,10 +356,10 @@ internal static class AttendanceCheck
 
 
     private static (Window Window, AttendancePage Page, Store Store) Open(
-        ThemeService themes, Store store, Role role, bool dark, bool wait = true, int height = 720)
+        ThemeService themes, Store store, Role role, bool dark, bool wait = true, int height = 720, int? width = null)
     {
         var page = new AttendancePage(store, new Morning(), new CurrentUser(role == Role.Teacher ? 81 : 1, "Test user", role));
-        var window = ShellCheck.Open(themes, role, height == 720 ? 1366 : 1080, height, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, role, width ?? (height == 720 ? 1366 : 1080), height, dark, at => at == PageId.Home ? page : null);
 
         if (wait)
         {
