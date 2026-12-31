@@ -86,7 +86,7 @@ public enum StudentsPart
 }
 
 /// <summary>The Students page: the list, and in its place the profile of one student, a new admission or an import.</summary>
-public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
+public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork, IFitsNarrow
 {
     private readonly StudentParts _parts;
     private readonly CurrentUser _user;
@@ -127,6 +127,9 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork
         ImportView import => import.MainButton,
         _ => List.AdmitButton,
     };
+
+    /// <summary>The list fits a window down to 540 (Issue 253). The profile, the admission and the import still scroll sideways.</summary>
+    public bool FitsNarrow => Content == List;
 
     public Button? NewButton => Content == List ? List.AdmitButton : null;
 

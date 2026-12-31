@@ -35,6 +35,7 @@ internal static partial class StudentsCheck
 
         problems.AddRange(Look(themes, AppTheme.Light, 1080, 560, folder));
         problems.AddRange(GalleryCheck.Noted("Students ProfileTabsApart", () => ProfileTabsApart(themes)));
+        problems.AddRange(GalleryCheck.Noted("Students HalfWidth", () => HalfWidth(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students Filters", () => Filters(themes)));
         problems.AddRange(GalleryCheck.Noted("Students States", () => States(themes)));
         problems.AddRange(GalleryCheck.Noted("Students Roles", () => Roles(themes)));

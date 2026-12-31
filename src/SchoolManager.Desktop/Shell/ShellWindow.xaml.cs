@@ -156,6 +156,15 @@ public partial class ShellWindow : Window
             new SelectionChangedEventHandler((_, _) => PageScroll.ScrollToLeftEnd()));
         _timer.Tick += async (_, _) => await BackUpAsync(BackupMoment.WhileOpen);
 
+        // The look follows the PC, not the person (Issue 255): the mode that is on screen stays when another user logs in, and is kept
+        // on this user's row, so the login screen, which shows the last user's choice, shows the same mode the next time.
+        var onScreen = services.Themes.Current == AppTheme.Dark;
+
+        if (_choices.Dark != onScreen)
+        {
+            Choose(_choices with { Dark = onScreen });
+        }
+
         ApplyTheme();
         Show(PageId.Home);
     }
@@ -448,6 +457,8 @@ public partial class ShellWindow : Window
         ShowFooter(Page.Content as IPageFooter);
         PageScroll.ScrollToTop();
 
+        FitPage();
+
         // A new page starts at its left side, as it starts at its top (BUG-716).
         PageScroll.ScrollToLeftEnd();
     }
@@ -470,7 +481,12 @@ public partial class ShellWindow : Window
         FillFooter();
     }
 
-    private void OnMainButtonChanged(object? sender, EventArgs e) => FillFooter();
+    // A page that shows a form or a profile in place of its list changes whether it fits a narrow window.
+    private void OnMainButtonChanged(object? sender, EventArgs e)
+    {
+        FillFooter();
+        FitPage();
+    }
 
     private void FillFooter()
     {
@@ -535,12 +551,15 @@ public partial class ShellWindow : Window
         }
     }
 
-    // Issue 236. At half a screen the page keeps its least width and the page area gets a sideways scroll bar. The top bar, the
+    // Issue 236. At half a screen the page keeps its least width and the page area gets a sideways scroll bar, unless it fits by itself. The top bar, the
     // title line and the footer do not scroll, so the menu button, the main button and the window buttons stay in view.
     private void FitPage()
     {
         var width = Root.ActualWidth > 0 ? Root.ActualWidth : Width;
-        var sideways = width < SidewaysBelow;
+
+        // A page that fits a narrow window by itself (Issue 253, DEC-155) is given the room there is. Any other page keeps
+        // its least width and scrolls sideways, so nothing of it is cut off.
+        var sideways = width < SidewaysBelow && (Page.Content as IFitsNarrow)?.FitsNarrow != true;
         var compact = width < CompactBelow;
 
         PageScroll.HorizontalScrollBarVisibility = sideways ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;

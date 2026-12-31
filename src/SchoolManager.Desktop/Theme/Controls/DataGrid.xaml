@@ -13,6 +13,14 @@
         <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
     </Style>
 
+    <!-- A name or a class in a narrow window goes on a second line and is never cut with dots (Issue 253). -->
+    <Style x:Key="CellWrap" TargetType="TextBlock">
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="TextTrimming" Value="None" />
+        <Setter Property="Padding" Value="0,4" />
+    </Style>
+
     <Style x:Key="CellNumber" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
         <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
         <Setter Property="TextAlignment" Value="Right" />
@@ -77,7 +85,7 @@
     </Style>
 
     <Style x:Key="ListRow" TargetType="DataGridRow">
-        <Setter Property="Height" Value="42" />
+        <Setter Property="MinHeight" Value="42" />
         <Setter Property="Background" Value="{DynamicResource Surface}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
