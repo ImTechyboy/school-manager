@@ -40,6 +40,7 @@ internal static class HomeCheck
 
         problems.AddRange(Narrow(themes));
         problems.AddRange(AdminHome(themes));
+        problems.AddRange(AdminHalfWidth(themes));
         problems.AddRange(Asks(themes));
         problems.AddRange(LatePunches(themes));
         problems.AddRange(StaffTodayCards(themes));
@@ -426,6 +427,59 @@ internal static class HomeCheck
         }
 
         window.Close();
+    }
+
+    // BUG-753: half a screen and the smallest window. The page scrolls down only, and the last button and the changes are in view.
+    private static IEnumerable<string> AdminHalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
+        {
+            var view = Admin();
+            var window = ShellCheck.Open(themes, Role.Admin, width, height, false, at => at == PageId.Home ? view : null);
+            SettingsCheck.Until(() => view.IsReady);
+            window.UpdateLayout();
+            ShellCheck.Pump();
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+            if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+            {
+                yield return $"The admin's Home at {width} wide scrolls sideways";
+            }
+
+            var parts = GalleryCheck.Elements(view).OfType<FrameworkElement>()
+                .Where(part => part.IsVisible && part.ActualWidth > 0 && part is TextBlock or Button);
+
+            foreach (var part in parts.Where(part => part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X > scroll.ViewportWidth + 0.5).Take(5))
+            {
+                yield return $"The admin's Home at {width} wide: {(part is TextBlock text ? text.Text : part.Name)} ends past the right edge";
+            }
+
+            foreach (var problem in GalleryCheck.Cut(view))
+            {
+                yield return $"The admin's Home at {width} wide: {problem}";
+            }
+
+            window.Close();
+        }
+
+        // BUG-755 and BUG-757: the date is on the page, and a failed backup says when the last good one was made.
+        var failed = new AdminHomeView(
+            "Ann", new Morning(), Navigation.For(Role.Admin).Select(item => item.Page).ToList(), practice: false,
+            () => Task.FromResult<BackupStatus?>(new BackupStatus(true, new Morning().UtcNow.AddDays(-3), true, false, true)), null);
+        var open = Open(themes, Role.Admin, failed, dark: false);
+        var words = Words(failed);
+
+        if (!words.Contains(IndianFormat.Date(Today)))
+        {
+            yield return $"The admin's Home does not show today's date ({IndianFormat.Date(Today)})";
+        }
+
+        if (!words.Any(word => word.StartsWith(AdminHomeView.FailedBackup, StringComparison.Ordinal) && word.Contains("last good one", StringComparison.Ordinal)))
+        {
+            yield return "After a failed backup the admin's Home does not say when the last good one was made";
+        }
+
+        open.Close();
     }
 
     private static ShellWindow Open(ThemeService themes, Role role, HomeView view, bool dark)

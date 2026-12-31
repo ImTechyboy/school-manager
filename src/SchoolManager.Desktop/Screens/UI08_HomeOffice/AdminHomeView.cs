@@ -1,3 +1,4 @@
+using SchoolManager.Domain.Amounts;
 using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Backup;
@@ -12,7 +13,7 @@ namespace SchoolManager.Desktop.Screens.UI08_HomeOffice;
 /// UI-08 for the admin (Issue 256, DEC-157): a plain page with no money. Buttons only for the pages that the menu
 /// shows this admin, the state of the backups, and the last changes in the history, in words and without values.
 /// </summary>
-public sealed class AdminHomeView : HomeView
+public sealed class AdminHomeView : HomeView, IFitsNarrow
 {
     public const string NoBackup = "No backup has been made yet.";
     public const string FailedBackup = "The last backup did not work.";
@@ -21,6 +22,9 @@ public sealed class AdminHomeView : HomeView
     public const string BackupUnread = "The state of the backups could not be read.";
     public const string NoChanges = "Nothing has been changed yet.";
     public const string ChangesUnread = "The last changes could not be read.";
+
+    /// <summary>The Home wraps and gives up room like the other pages (DEC-155), so it fits half a screen.</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The changes that are listed.</summary>
     public const int Shown = 10;
@@ -43,6 +47,7 @@ public sealed class AdminHomeView : HomeView
         _backup = backup;
         _changes = changes;
         _mayOpenBackup = pages.Contains(PageId.Backup);
+        Page.Children.Insert(1, FormParts.Text(IndianFormat.Date(DateOnly.FromDateTime(clock.UtcNow.ToLocalTime().DateTime)), below: 8));
         var main = true;
 
         foreach (var (page, title, ask) in Pages)
@@ -96,7 +101,7 @@ public sealed class AdminHomeView : HomeView
 
             words.Children.Add(FormParts.Text(
                 status is null ? BackupUnread
-                : status.Failed ? FailedBackup
+                : status.Failed ? (status.LastBackupAt is { } good ? $"{FailedBackup} The last good one was made {FormParts.Moment(good)}." : FailedBackup)
                 : status.LastBackupAt is not { } last ? NoBackup
                 : status.Old ? $"{OldBackup} The last one was made {FormParts.Moment(last)}."
                 : $"The last backup was made {FormParts.Moment(last)}.",
