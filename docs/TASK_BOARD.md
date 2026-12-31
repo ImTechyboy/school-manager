@@ -711,7 +711,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 4. Part 1: give `StartState` separate results for missing data, damaged data and any other data problem, with the test from BUG-071.
 5. Add `DataNotUnlocked` to `StartState`, for data that cannot be unlocked, with a test that changes one byte at position 3,000 of `school.db` (BUG-070, DEC-41). Until TASK-017 builds its box, show only the message.
 6. The top bar is also the title bar. It shows "Offline • Last backup: ...", the theme switch and the user.
-7. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window is 1080 x 560 (DEC-20).
+7. Never open larger than the free screen area. Do not use the fixed 1280 x 720 size from TASK-001. The smallest window was 1080 x 560 (DEC-20), now 540 wide (DEC-151).
 8. Below 1200 units wide, the menu button opens the sidebar over the page, as in UI_GUIDE.md section 2 (DEC-21, BUG-022).
 9. Take the free area from the screen the window opens on, not the main screen (BUG-023). Do not copy this part from the Stage 0 sample.
 10. The sidebar folds, remembers its state for each user, and shows only the pages the role may open. The lower group stays pinned.
