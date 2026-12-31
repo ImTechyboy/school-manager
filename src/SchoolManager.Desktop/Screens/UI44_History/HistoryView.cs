@@ -281,14 +281,16 @@ public sealed class HistoryView : UserControl
 
     private static DateOnly? Day(DatePicker box) => box.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
 
-    private StackPanel Filters()
+    private WrapPanel Filters()
     {
         FieldLabel Field(string label, UIElement box, double width) =>
-            new() { Label = label, Content = box, Width = width, Margin = new Thickness(0, 0, 12, 0) };
+            new() { Label = label, Content = box, Width = width, Margin = new Thickness(0, 0, 12, 8) };
 
         _toField.Width = 160;
-        _toField.Margin = new Thickness(0, 0, 12, 0);
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        _toField.Margin = new Thickness(0, 0, 12, 8);
+
+        // The boxes wrap in a window of half a screen (DEC-155).
+        var row = new WrapPanel();
         row.Children.Add(Field("From", _from, 160));
         row.Children.Add(_toField);
         row.Children.Add(Field("User", _who, 220));
