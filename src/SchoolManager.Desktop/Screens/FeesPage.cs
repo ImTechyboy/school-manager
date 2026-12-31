@@ -17,7 +17,7 @@ public sealed record FeesTab(string Name, Func<UserControl> Make);
 public sealed class FeesPage : UserControl, IPageFooter, IPageTitle, IFitsNarrow
 {
     private readonly IReadOnlyList<FeesTab> _tabs;
-    private readonly SegmentedChoice _choice = new() { Name = "FeesTabs", HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly SegmentedChoice _choice = new() { Name = "FeesTabs", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left };
     private int _shown = -1;
     private bool _goingBack;
 

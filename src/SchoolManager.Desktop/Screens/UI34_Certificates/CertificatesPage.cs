@@ -84,8 +84,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
 
         page.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         Content = page;
-        _tabs.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel)));
-        _tabs.ItemMinWidth = 100;
+        _tabs.WrapAsTabs();
         _tabs.ItemsSource = tabs;
         BuildIssue();
         BuildIssued();

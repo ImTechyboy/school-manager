@@ -16,7 +16,7 @@ namespace SchoolManager.Desktop.Screens.UI29_Machines;
 /// </summary>
 public sealed class MachinesSection : UserControl, IPageFooter, IUnsavedWork
 {
-    private readonly SegmentedChoice _choice = new() { Name = "MachineTabs", HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly SegmentedChoice _choice = new() { Name = "MachineTabs", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ContentControl _body = new() { Focusable = false };
     private readonly List<UserControl> _tabs;
     private int _shown = -1;
