@@ -102,6 +102,12 @@ internal static partial class StudentsCheck
             }
         }
 
+        // Planner ruling (DEC-160): at half width (683) the status is still shown; it hides last of all, at about 546.
+        if (width == 683 && table.Columns.FirstOrDefault(one => Equals(one.Header, "Status")) is { Visibility: not Visibility.Visible })
+        {
+            problems.Add($"{size}: the Status column is hidden at half width");
+        }
+
         var first = table.Items.Cast<ChequeLine>().First();
         _ = view.Side.OpenAsync(first.Row);
         Until(() => GalleryCheck.Elements(view).OfType<Drawer>().Any(one => one.IsOpen));
