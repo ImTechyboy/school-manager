@@ -542,7 +542,9 @@ internal static class StaffCheck
 
         tab.MonthlyBox.Text = "1,000";
         ShellCheck.Click(tab.GiveButton);
-        Until(() => office.SalaryStore.Advances.Count == 1 && Words(page).Any(one => one.Contains("The advance was saved", StringComparison.Ordinal)));
+        // The words come before the list is read again and the form is turned on: wait for both, then look.
+        Until(() => office.SalaryStore.Advances.Count == 1 && Words(page).Any(one => one.Contains("The advance was saved", StringComparison.Ordinal))
+            && tab.Table.Items.Count == 1 && tab.AmountBox.IsEnabled);
         Settle(window);
 
         if (tab.Table.Items.Count != 1 || !tab.Owed.Text.Contains("5,000", StringComparison.Ordinal) || page.Side.HasChanges)
@@ -568,7 +570,8 @@ internal static class StaffCheck
 
         tab.ReasonBox.Text = "Given twice";
         ShellCheck.Click(tab.CancelButton);
-        Until(() => office.SalaryStore.Advances.Single().Cancelled && Words(page).Any(one => one.Contains("The advance was cancelled", StringComparison.Ordinal)));
+        Until(() => office.SalaryStore.Advances.Single().Cancelled && Words(page).Any(one => one.Contains("The advance was cancelled", StringComparison.Ordinal))
+            && tab.AmountBox.IsEnabled);
 
         // After the cancelling the keyboard is on the list, not on a button that is off.
         Settle(window);
