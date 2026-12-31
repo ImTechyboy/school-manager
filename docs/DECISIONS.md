@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 31 December 2026, with DEC-152
+**Last updated:** 31 December 2026, with DEC-153
 
 ## Confirmed answers: Batch 1
 
@@ -1697,5 +1697,14 @@ The Planner's ruling on QA's BUG-705 (P2) in PR 237, Issue 235.
 
 - **Rule:** when a side panel is open on Receipts or Unpaid fees, the list gets a right margin as wide as the panel, so the panel never lies over the list. UI_GUIDE section 6 already says the list stays visible. Wide text columns may shrink with dots. Amounts and totals never do.
 - **Proof:** the existing UI-15 and UI-16 checks compare the right edge of every total with the left edge of an open panel (red before the fix, green after). No new test ID.
+- **Added after QA's later rounds on PR 237 (BUG-717, BUG-719, BUG-725), accepted by the Planner:** (1) the rule covers every list that has a total row and can have a side panel beside it, so also the Fees tab of a student's profile, and the Print panel of Receipts counts as a side panel; (2) it holds also when the panel is already open as the page or tab is shown; (3) when the table is too narrow beside an open panel, spare columns are hidden (Receipts drops Collected by, Class, Paid by and Date; Unpaid fees drops Phone, Oldest due, Class and Days late), and they come back when the panel closes; amounts and totals never shrink; (4) if the keyboard was on a hidden column's cell, closing the panel puts it on the chosen row.
 - **Also on 31 Dec (Product Owner, laptop, made-up Stage 2 school):** check 9 (a salary month) passed: Staff A 22,000; Staff B 20,166 (Basic 18,333 and Allowance 1,833, each rounded to a rupee by RULE-13; the calculator's 20,166.66 is the same sum before rounding). Check 7 (a new school year) passed: 16 moved up, 2 stay, 0 passed out, 216 fees made, Class 5 A has 3 students, Farah Test and Ravi Test still owe the old 9,000 each (18,000), and a backup was made at the start. Two small faults found, both in Issue 240: the page keeps the old dates after the start, and the top bar keeps the old backup time until the Backup page is opened. The backup before the year starts is listed as "Back up now" (kind Manual); no schema change is made for a label.
 - **Stage 2 hand checks:** all seven are now done. TASK-070 still waits for TASK-051 and the Product Owner (DEC-134).
+
+### DEC-153: Attendance rows in a narrow window (31 December 2026)
+
+The Planner's ruling on QA's question in PR 238 (Issue 236) and the work in Issue 242 (PR 245). The coordinator chose option A for the Product Owner; it is easy to change later.
+
+- **Problem:** the five mark buttons are 502 wide. In a half-width window (683 or 546 wide) they do not fit beside a student's name, and a teacher could mark the wrong child.
+- **Rule:** at every window width down to 540, the roll number, the name and the five buttons of a student are in view together, with no sideways scrolling needed. From about 1080 wide the buttons stand beside the name. Below that they stand on the line under the name. The buttons never shrink. A long name wraps onto a second line and is never cut with dots. QA added (BUG-727): when the buttons stand under the name there is clear space or a thin line between students, so that a row of buttons is clearly nearer to its own name than to the next one.
+- **Proof:** the existing Attendance check (class of 42) at 1080, 683 and 546, with no new test ID.
