@@ -776,8 +776,9 @@ internal static class SetupCheck
             DeleteRoot();
         }
 
-        // A check that timed out has thrown its own error already. Waiting here, with the window's messages still pumped
-        // (the work continues on the window's thread), lets that error be the one that is reported, not a locked file.
+        // Waits for the work that was started, with the window's messages pumped (the work continues on the window's thread). Before the
+        // result is read, it gives a slow step its time. When the Pc is thrown away after a check gave up, it lets the check's own
+        // error be the one that is reported, not a locked file.
         private void FinishWork()
         {
             var until = DateTime.UtcNow.AddSeconds(60);
@@ -790,7 +791,7 @@ internal static class SetupCheck
 
             if (_running.Exists(work => !work.IsCompleted))
             {
-                GalleryCheck.Note("SetupCheck: background work was still running after 60 seconds, the temp folder is removed anyway");
+                GalleryCheck.Note("SetupCheck: background work was still running after 60 seconds");
             }
         }
 
@@ -849,6 +850,10 @@ internal static class SetupCheck
         private void Must(Task<Result> work)
         {
             _running.Add(work);
+
+            // Step 1 and the saves can take more than the 10 seconds of Until on a busy runner: wait for the work first (up to 60 seconds,
+            // the watchdog of the Gallery stops a check that hangs), and then take its result.
+            FinishWork();
             SettingsCheck.Until(() => work.IsCompleted);
 
             if (!work.Result.IsSuccess)
