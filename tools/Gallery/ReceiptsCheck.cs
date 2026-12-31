@@ -507,7 +507,18 @@ internal static partial class StudentsCheck
         var table = GalleryCheck.Elements(view).OfType<ListTable>().Single();
         table.SelectedItem = Line(view, number);
         table.UpdateLayout();
-        var row = (DataGridRow)table.ItemContainerGenerator.ContainerFromItem(table.SelectedItem);
+
+        // Beside an open panel the table is narrow and short: a row out of view is drawn only when it is scrolled to.
+        if (table.ItemContainerGenerator.ContainerFromItem(table.SelectedItem) is null)
+        {
+            table.ScrollIntoView(table.SelectedItem);
+            table.UpdateLayout();
+        }
+
+        var row = (DataGridRow?)table.ItemContainerGenerator.ContainerFromItem(table.SelectedItem)
+            ?? throw new InvalidOperationException(
+                $"Receipt {number} has no row on show: the table is {table.ActualWidth:0} x {table.ActualHeight:0}, {table.Items.Count} rows, "
+                + $"selected {table.SelectedIndex}, rows made: {table.ItemContainerGenerator.Status}");
         row.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(row)!, 0, Key.Enter)
         {
             RoutedEvent = Keyboard.PreviewKeyDownEvent,
