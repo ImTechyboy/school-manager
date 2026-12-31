@@ -62,7 +62,7 @@ public sealed record ReceiptListLine(ReceiptRow Row)
 }
 
 /// <summary>UI-16: the receipts of today, or of any other filter, and a drawer with one of them. A refund takes their place (UI-18).</summary>
-public sealed class ReceiptsView : UserControl, IPageFooter
+public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
 {
     public const string TotalNote = "Cancelled and bounced receipts are not in the total.";
 
@@ -125,9 +125,9 @@ public sealed class ReceiptsView : UserControl, IPageFooter
 
         _table.Columns.Add(FormParts.Column("Number", nameof(ReceiptListLine.Number), 136, isShare: false));
         _table.Columns.Add(FormParts.Column("Date", nameof(ReceiptListLine.Date), 120, isShare: false));
-        var student = FormParts.Column("Student", nameof(ReceiptListLine.Student), 3);
+        var student = FormParts.Column("Student", nameof(ReceiptListLine.Student), 3, wraps: true);
         student.MinWidth = 120;
-        var classColumn = FormParts.Column("Class", nameof(ReceiptListLine.Class), 2);
+        var classColumn = FormParts.Column("Class", nameof(ReceiptListLine.Class), 2, wraps: true);
         _table.Columns.Add(student);
         _table.Columns.Add(classColumn);
         _table.Columns.Add(FormParts.Column("Amount", nameof(ReceiptListLine.Amount), 104, isShare: false, isNumber: true));
@@ -142,6 +142,9 @@ public sealed class ReceiptsView : UserControl, IPageFooter
         _table.Spare.Add(classColumn);
         _table.Spare.Add(paidBy);
         _table.Spare.Add(_table.Columns[1]);
+
+        // At 540 wide the receipt number goes last of all (Issue 253): the name, the amount and the status stay whole, and the number stands in the panel.
+        _table.Spare.Add(_table.Columns[0]);
         _table.Source = _rows;
         _table.RowOpened += async (_, row) => await Side!.OpenAsync(((ReceiptListLine)row).Row);
 
@@ -207,6 +210,12 @@ public sealed class ReceiptsView : UserControl, IPageFooter
 
     /// <summary>Null while no refund is shown.</summary>
     public RefundView? Refund => Content as RefundView;
+
+    /// <summary>
+    /// Issue 253 (DEC-155): the list fits a narrow window (the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear).
+    /// The refund form takes the place of the list and was not made for it: while it shows, the page keeps its least width (BUG-754).
+    /// </summary>
+    public bool FitsNarrow => Refund is null;
 
     /// <summary>The list has no main button: receipts are made on Collect fee.</summary>
     public Button? MainButton => Refund?.MainButton;
