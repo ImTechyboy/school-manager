@@ -111,6 +111,18 @@ internal static class HomeCheck
                 yield return problem;
             }
         }
+
+        // BUG-774: a wide window looks as before. The bars of the last 14 days take about 610 wide.
+        var wide = Principal(Ok(Money()), old: true);
+        var big = Open(themes, Role.Principal, wide, dark: false);
+        var bars = GalleryCheck.Elements(wide).OfType<FrameworkElement>().FirstOrDefault(part => part.Name == "Bars");
+
+        if (bars is null || bars.ActualWidth < 600)
+        {
+            yield return $"The bars of the last 14 days are {bars?.ActualWidth:0} wide at 1366, not about 610";
+        }
+
+        big.Close();
     }
 
     // Also used by the teacher's Home (TeacherCheck). A picture of the smallest window is saved for the ones that name a folder.
@@ -143,6 +155,17 @@ internal static class HomeCheck
             foreach (var line in past)
             {
                 yield return $"{size}: {line}";
+            }
+
+            // BUG-772: a long name wraps and the others stay. The class is what tells two students of one name apart.
+            if (name == "receptionist" && !SettingsCheck.Words(view).Contains("Class"))
+            {
+                yield return $"{size}: the class of the absent students is hidden, so two of one name cannot be told apart";
+            }
+
+            if (name == "clerk" && !SettingsCheck.Words(view).Contains("Phone"))
+            {
+                yield return $"{size}: the phone of the last admissions is hidden";
             }
 
             foreach (var problem in GalleryCheck.Cut(view))

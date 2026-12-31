@@ -74,8 +74,8 @@ public sealed class OfficeHomeView : HomeView
                             Table(
                                 ["Student", "Class", "Parent", "Phone"],
                                 absent.Value.Select(row => (IReadOnlyList<string>)[row.Name, row.ClassName, row.Parent ?? string.Empty, row.Phone ?? string.Empty])),
-                            0, 2),
-                        2, 1);
+                            0, 1, 2),
+                        2);
                 into.Children.Add(FormParts.Card("Absent today", absentList));
             }
         }
@@ -102,7 +102,7 @@ public sealed class OfficeHomeView : HomeView
                         IndianFormat.Date(row.On), row.AdmissionNo, row.Name, row.ClassName, row.Parent ?? string.Empty,
                         row.Phone ?? string.Empty,
                     ])),
-                2, 4), 5, 4, 1);
+                2, 4), 1, 4);
         into.Children.Add(FormParts.Card("Last admissions", list));
         return null;
     }

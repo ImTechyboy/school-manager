@@ -245,6 +245,8 @@ public abstract class HomeView : UserControl, IFitsNarrow
     /// <summary>A table whose spare columns go away one by one when the room is smaller than the table needs.</summary>
     private sealed class FitGrid : Grid
     {
+        private const double WrapsAt = 144;
+
         private double[]? _natural;
         private GridLength[] _widths = [];
         private int[] _hidden = [];
@@ -263,7 +265,9 @@ public abstract class HomeView : UserControl, IFitsNarrow
                 {
                     var column = GetColumn(child);
                     child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                    _natural[column] = Math.Max(_natural[column], Math.Min(child.DesiredSize.Width, ColumnDefinitions[column].MaxWidth));
+                    // A column that wraps (see Wrapping) needs no more than a few words wide: a long name wraps instead of hiding the others.
+                    var most = double.IsInfinity(ColumnDefinitions[column].MaxWidth) ? double.PositiveInfinity : WrapsAt;
+                    _natural[column] = Math.Max(_natural[column], Math.Min(child.DesiredSize.Width, most));
                 }
             }
 

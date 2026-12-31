@@ -23,7 +23,7 @@ public sealed class DayBars : StackPanel
     {
         ArgumentNullException.ThrowIfNull(days);
         var most = Math.Max(1, days.Max(day => day.Received.Paise));
-        var bars = new UniformGrid { Rows = 1, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left, Name = "Bars" };
+        var bars = new UniformGrid { Rows = 1, MaxWidth = 616, HorizontalAlignment = HorizontalAlignment.Stretch, Name = "Bars" };
 
         foreach (var day in days)
         {
