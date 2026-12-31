@@ -309,14 +309,6 @@ internal static class AttendanceCheck
             }
         }
 
-        // A picture of the middle of the class at 683 and at 546 wide, for the Product Owner to judge (BUG-727).
-        if (width < 1080)
-        {
-            Named<TextBlock>(page, "Name21").BringIntoView();
-            window.UpdateLayout();
-            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"attendance-class-of-42-{width}.png"));
-        }
-
         var longName = Named<TextBlock>(page, "Name7");
 
         if (width < 1080 && (longName.ActualHeight < longName.FontSize * 2 || longName.TextTrimming != TextTrimming.None))
@@ -327,6 +319,14 @@ internal static class AttendanceCheck
         if (!StartsInView(scroll, message))
         {
             yield return $"LongClass {width}: \"Saved.\" is out of sight after saving 42 students";
+        }
+
+        // A picture of the middle of the class at 683 and at 546 wide, for the Product Owner to judge (BUG-727).
+        if (width < 1080)
+        {
+            Named<TextBlock>(page, "Name21").BringIntoView();
+            window.UpdateLayout();
+            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"attendance-class-of-42-{width}.png"));
         }
 
         window.Close();
