@@ -44,17 +44,20 @@
                 <ControlTemplate TargetType="common:ListPage">
                     <DockPanel>
                         <ContentPresenter DockPanel.Dock="Top" ContentSource="Filters" Margin="0,0,0,8" />
-                        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" MinHeight="42">
-                            <ContentPresenter DockPanel.Dock="Right" ContentSource="Actions" Margin="8,0,0,0" />
-                            <StackPanel x:Name="Export" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed"
-                                        IsEnabled="{TemplateBinding IsExportOn}">
-                                <Button x:Name="PART_Excel" Style="{DynamicResource SecondButton}" Content="Excel" />
-                                <Button x:Name="PART_Print" Style="{DynamicResource SecondButton}" Content="Print" Margin="8,0,0,0" />
-                            </StackPanel>
+                        <!-- In a half-width window the buttons of the page go under the page buttons, so none runs off the edge (Issue 253). -->
+                        <common:EndsPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" MinHeight="42">
                             <Border x:Name="PageButtons" HorizontalAlignment="Left">
                                 <common:Pager Source="{TemplateBinding Source}" />
                             </Border>
-                        </DockPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <StackPanel x:Name="Export" Orientation="Horizontal" Visibility="Collapsed"
+                                            IsEnabled="{TemplateBinding IsExportOn}">
+                                    <Button x:Name="PART_Excel" Style="{DynamicResource SecondButton}" Content="Excel" />
+                                    <Button x:Name="PART_Print" Style="{DynamicResource SecondButton}" Content="Print" Margin="8,0,0,0" />
+                                </StackPanel>
+                                <ContentPresenter ContentSource="Actions" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </common:EndsPanel>
                         <Grid>
                             <ContentPresenter x:Name="Rows" ContentSource="Table" />
                             <TextBlock x:Name="Loading" Style="{DynamicResource Body}" Text="{TemplateBinding LoadingText}"
