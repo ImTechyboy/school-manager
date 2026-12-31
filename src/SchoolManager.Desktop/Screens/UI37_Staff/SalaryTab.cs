@@ -294,12 +294,20 @@ public sealed class SalaryTab : UserControl
 
         // What is typed while it saves is not saved, so the drawer keeps saying so.
         var asSaved = Snapshot;
+
+        // The person of this save: if another one is opened while it works, nothing of it is shown in their drawer (BUG-693).
+        var who = _staffId;
         _busy = true;
         _save.IsEnabled = false;
 
         try
         {
-            var saved = await new SaveStaffSalaryAction(_work, _clock).RunAsync(_user, _staffId, day, lines);
+            var saved = await new SaveStaffSalaryAction(_work, _clock).RunAsync(_user, who, day, lines);
+
+            if (who != _staffId)
+            {
+                return;
+            }
 
             if (!saved.IsSuccess)
             {
@@ -320,7 +328,12 @@ public sealed class SalaryTab : UserControl
 
             _detail.Text = string.Empty;
             _warning.Text = string.Join(' ', saved.Value.Warnings);
-            var again = await new ReadStaffSalariesAction(_work).RunAsync(_user, _staffId);
+            var again = await new ReadStaffSalariesAction(_work).RunAsync(_user, who);
+
+            if (who != _staffId)
+            {
+                return;
+            }
 
             if (again.IsSuccess)
             {
@@ -341,7 +354,11 @@ public sealed class SalaryTab : UserControl
             _save.IsEnabled = true;
 
             // A mistake in the day keeps the keyboard in the day box (BUG-606).
-            if (_fromField.Error.Length > 0)
+            if (who != _staffId)
+            {
+                // Another person was opened meanwhile: the keyboard is theirs.
+            }
+            else if (_fromField.Error.Length > 0)
             {
                 _from.Focus();
             }

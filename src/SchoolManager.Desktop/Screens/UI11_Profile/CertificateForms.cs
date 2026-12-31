@@ -124,6 +124,9 @@ public sealed class IssueCertificateForm : StudentForm
 
     public override string DoneText => _done;
 
+    /// <summary>A Transfer Certificate with fees owed can only go on with the principal's reason, so for anyone else the button is off (the line above says why).</summary>
+    public override string? CannotSave => Owes && !MayAllow ? _owes.Text : null;
+
     private CertificateKind Kind => CertificateWords.KindOf((string)_kind.SelectedItem);
 
     private bool IsTransfer => Kind == CertificateKind.Transfer;

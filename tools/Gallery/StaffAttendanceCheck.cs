@@ -315,8 +315,13 @@ internal static class StaffAttendanceCheck
         SettingsCheck.Until(() => page.MonthTable.Items.Count >= 1);
         var problems = Fit(window, page).Select(problem => $"{name}, Month tab, smallest window: {problem}").ToList();
 
+        // The list is sorted by name and only the rows in view are made, so the extra people come after "Sunita Verma": her row is in view
+        // with 40 staff too. A check that finds no name is a problem, so it can never pass by looking at nothing (BUG-685).
+        var found = false;
+
         foreach (var cell in GalleryCheck.Elements(page.MonthTable).OfType<TextBlock>().Where(text => text.Text == "Sunita Verma (S0001)"))
         {
+            found = true;
             var shown = cell.ActualWidth;
             cell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
@@ -326,6 +331,11 @@ internal static class StaffAttendanceCheck
             }
 
             cell.InvalidateMeasure();
+        }
+
+        if (!found)
+        {
+            problems.Add($"{name}, Month tab, smallest window: the name Sunita Verma (S0001) is not on show, so it was not checked");
         }
 
         content.Width = 1366;
@@ -341,7 +351,7 @@ internal static class StaffAttendanceCheck
 
         for (var person = 0; person < extraStaff; person++)
         {
-            var details = new StaffDetails($"Staff Person {person + 1}", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1));
+            var details = new StaffDetails($"Teacher Person {person + 1}", null, "Teacher", null, null, null, new DateOnly(2020, 4, 1));
             office.Add($"S{person + 100:0000}", details, new StaffBank("State Bank", "123456789012", "SBIN0001234", "ABCDE1234F", null, null), 1, DateTimeOffset.UtcNow);
         }
 
