@@ -31,6 +31,7 @@ internal static class StaffAttendanceCheck
         problems.AddRange(Receptionist(themes));
         problems.AddRange(NoMachine(themes, folder));
         problems.AddRange(ImportPunchesWindow(themes));
+        problems.AddRange(EscapeClosesListFirst());
         problems.AddRange(LatePunch(themes, folder));
         problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
@@ -397,6 +398,50 @@ internal static class StaffAttendanceCheck
         }
 
         return problems;
+    }
+
+    // BUG-811: Esc closes the open list first, and the window only on the next Esc.
+    private static IEnumerable<string> EscapeClosesListFirst()
+    {
+        var list = new ComboBox { ItemsSource = new[] { "A", "B" } };
+        var window = new Window { Width = 300, Height = 200, ShowInTaskbar = false, Left = 0, Top = 0, Content = list };
+        StaffAttendancePage.CloseOnEscape(window);
+        window.Show();
+        ShellCheck.Pump();
+        list.IsDropDownOpen = true;
+        ShellCheck.Pump();
+        Escape(list);
+
+        if (list.IsDropDownOpen || !window.IsVisible)
+        {
+            yield return list.IsDropDownOpen ? "Esc does not close the open list" : "Esc closes the window while a list is open";
+        }
+
+        if (window.IsVisible)
+        {
+            Escape(list);
+
+            if (window.IsVisible)
+            {
+                yield return "Esc does not close the window when no list is open";
+            }
+        }
+
+        window.Close();
+    }
+
+    private static void Escape(UIElement on)
+    {
+        foreach (var routed in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent })
+        {
+            var press = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on), 0, Key.Escape) { RoutedEvent = routed };
+            on.RaiseEvent(press);
+
+            if (press.Handled)
+            {
+                break;
+            }
+        }
     }
 
     // UI-28 with no machine that is on says what to do, and nothing can be imported.
