@@ -18,7 +18,7 @@ namespace SchoolManager.Desktop.Screens.UI22_DailyBook;
 /// in the box, and the money that never touches it, below. An expense or a cash movement can be cancelled
 /// from its line.
 /// </summary>
-public sealed class DailyBookView : UserControl, IPageFooter
+public sealed class DailyBookView : UserControl, IPageFooter, IFitsNarrow
 {
     public const string Loading = "Loading the daily book...";
     public const string NothingIn = "No money came in on this day.";
@@ -40,7 +40,7 @@ public sealed class DailyBookView : UserControl, IPageFooter
     private readonly Button _reopen;
     private readonly ReportParts? _reports;
     private readonly Button _print;
-    private readonly StackPanel _head;
+    private readonly Panel _head;
     private bool _printing;
     private readonly MessageBar _message = new() { Name = "BookMessage", Margin = new Thickness(0, 0, 0, 8) };
     private readonly ContentControl _body = new() { Name = "BookBody", IsTabStop = false };
@@ -96,9 +96,13 @@ public sealed class DailyBookView : UserControl, IPageFooter
             }
         };
 
-        var head = _head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-        _before.Margin = new Thickness(0, 0, 8, 0);
-        _day.Margin = new Thickness(0, 0, 8, 0);
+
+        // The day and its buttons wrap onto a second row in a narrow window, with 4 between the rows; the space under the head is 8, so 12 in all as before.
+        var head = _head = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        _before.Margin = new Thickness(0, 0, 8, 4);
+        _day.Margin = new Thickness(0, 0, 8, 4);
+        _after.Margin = new Thickness(0, 0, 0, 4);
+        _count.Margin = _reopen.Margin = _print.Margin = new Thickness(16, 0, 0, 4);
         head.Children.Add(_before);
         head.Children.Add(_day);
         head.Children.Add(_after);
@@ -140,6 +144,9 @@ public sealed class DailyBookView : UserControl, IPageFooter
     }
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>The Daily book fits a window down to 540 wide: the head wraps, and the money in and out, and the totals, stand one above the other when there is no room for two columns (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>Add expense. Missing for a role that may only look.</summary>
     public Button? MainButton => MayAdd ? _addExpense : null;
@@ -380,9 +387,9 @@ public sealed class DailyBookView : UserControl, IPageFooter
         var paid = Lines(day.Entries.Where(entry => !entry.IsIn).ToList(), NothingOut);
         var left = FormParts.Card("Money in", money);
         var right = FormParts.Card("Money out", paid);
-        Grid.SetColumn(right, 2);
         lists.Children.Add(left);
         lists.Children.Add(right);
+        SideBySide(lists, left, right, 12, 340);
 
         var page = new StackPanel();
         page.Children.Add(lists);
@@ -504,20 +511,66 @@ public sealed class DailyBookView : UserControl, IPageFooter
         Add(others, "Cheques pending (not received yet)", day.PendingCheques);
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
         var left = new StackPanel();
         left.Children.Add(FormParts.Text("Cash", "SectionTitle", 8));
         left.Children.Add(cash);
         var right = new StackPanel();
         right.Children.Add(FormParts.Text("Other money", "SectionTitle", 8));
         right.Children.Add(others);
-        Grid.SetColumn(right, 2);
         grid.Children.Add(left);
         grid.Children.Add(right);
+        SideBySide(grid, left, right, 24, 270);
 
         return FormParts.Card("Totals", grid);
+    }
+
+    /// <summary>
+    /// Two parts side by side with a gap between them, as before. When the room is less than the least width of each part twice, with the gap,
+    /// the second goes under the first, with the same gap, and nothing is cut (Issue 253).
+    /// </summary>
+    private static void SideBySide(Grid grid, FrameworkElement left, FrameworkElement right, double gap, double least)
+    {
+        bool? narrow = null;
+
+        void Arrange()
+        {
+            var now = grid.ActualWidth > 0 && grid.ActualWidth < (2 * least) + gap;
+
+            if (narrow == now)
+            {
+                return;
+            }
+
+            narrow = now;
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+
+            if (now)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetColumn(left, 0);
+                Grid.SetRow(left, 0);
+                Grid.SetColumn(right, 0);
+                Grid.SetRow(right, 1);
+                right.Margin = new Thickness(0, gap, 0, 0);
+            }
+            else
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gap) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition());
+                Grid.SetColumn(left, 0);
+                Grid.SetRow(left, 0);
+                Grid.SetColumn(right, 2);
+                Grid.SetRow(right, 0);
+                right.Margin = default;
+            }
+        }
+
+        Arrange();
+        grid.SizeChanged += (_, _) => Arrange();
     }
 
     private static DockPanel Pair(string words, Money amount, string style)
