@@ -164,6 +164,9 @@ internal static partial class StudentsCheck
 
         window.AskToLeave = () => true;
         Named<MoneyBox>(view, "AmountReceived").Text = string.Empty;
+        window.Close();
+        return problems;
+    }
 
     // Cheques is a tab of the Fees page, opened as the program does. In a narrow window the name, the amount and the two buttons stay; the days waiting,
     // the date, the cheque number and then the status hide (DEC-152). The cheque is in the panel when a row is opened.
