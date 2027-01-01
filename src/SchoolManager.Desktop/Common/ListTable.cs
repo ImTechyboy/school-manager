@@ -390,7 +390,6 @@ public sealed class ListTable : DataGrid
         // of the two widths in turn would never end (BUG-842). A table that gets wider is fitted once it is on show, below.
         if (Spare.Count > 0 && own > 0 && !double.IsInfinity(own) && (_fittedWidth < 0 || own < _fittedWidth - 0.5))
         {
-            _fittedWidth = own;
             FitColumns(own);
         }
 
@@ -404,20 +403,21 @@ public sealed class ListTable : DataGrid
         // Once more when the table is on show (its size is then its own), in case the room given to it was not its size.
         if (sizeInfo.WidthChanged && Spare.Count > 0)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-            {
-                _fittedWidth = ActualWidth;
-                FitColumns(ActualWidth);
-            });
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitColumns(ActualWidth));
         }
     }
 
     private void FitColumns(double width)
     {
+        // The width the columns were fitted to is kept only when they were fitted. A table that is not on show (width 0) leaves the columns as they
+        // were, so it must not be taken for one that was fitted to 0: it would then never be fitted again when made narrower, and all columns stayed.
         if (Spare.Count == 0 || width <= 0)
         {
+            _fittedWidth = -1;
             return;
         }
+
+        _fittedWidth = width;
 
         // Room for the frame and the scroll bar of the rows.
         var room = width - 30;
