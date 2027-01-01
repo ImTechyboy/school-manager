@@ -191,6 +191,13 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
     }
 
     // Parts side by side that go on to a second row when the window is narrow (Issue 253).
+    /// <summary>The rupee sign and its box stay together: when the line is too narrow they go to the next line together (BUG-804).</summary>
+    private static StackPanel Amount(TextBox box)
+    {
+        var sign = new TextBlock { Text = "₹", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) }.With("Body");
+        return new StackPanel { Orientation = Orientation.Horizontal, Children = { sign, box } };
+    }
+
     private static WrapPanel Row(params UIElement[] parts)
     {
         var row = new WrapPanel();
@@ -336,7 +343,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
             box.Width = 110;
             box.TextChanged += (_, _) => Enable();
             _feeBoxes[fee.PlanId] = box;
-            _feeLines.Children.Add(Row(new TextBlock { Text = $"{fee.Class}: {fee.Fee}", Width = 300, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }.With("Body"), Text("₹", "Body"), box));
+            _feeLines.Children.Add(Row(new TextBlock { Text = $"{fee.Class}: {fee.Fee}", Width = 300, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }.With("Body"), Amount(box)));
         }
     }
 
