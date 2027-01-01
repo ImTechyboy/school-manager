@@ -84,7 +84,7 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter, IFitsN
         // Room for the whole table: one line for each student. Less room: the name and the result on the first line, the rest under it (Issue 253).
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = page };
         Content = _scroll;
-        _scroll.SizeChanged += (_, _) =>
+        _scroll.ScrollChanged += (_, _) =>
         {
             var narrow = _scroll.ViewportWidth < Widths.Sum() + 8;
 
@@ -308,7 +308,7 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter, IFitsN
             return;
         }
 
-        foreach (var width in new[] { 44d, 0, 70, 56, 90 })
+        foreach (var width in new[] { 44d, 0, 80, 56, 90 })
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
         }
@@ -492,6 +492,9 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter, IFitsN
 
         Say(string.Empty);
         await ShowAsync(_sectionId, $"Saved {DateTime.Now:h:mm tt}", [.. _lines.Where(one => one.Dirty && !ReferenceEquals(one, own))]);
+
+        // The keyboard stays with that student (DEC-48, BUG-816).
+        _lines.FirstOrDefault(one => one.Source.EnrolmentId == own.Source.EnrolmentId)?.Decision.Focus();
     }
 
     /// <summary>What the question before finalising says. It warns once, when students have no remark: remarks lock with the results.</summary>

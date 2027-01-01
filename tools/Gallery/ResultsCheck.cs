@@ -197,6 +197,14 @@ internal static class ResultsCheck
             yield return "Decisions: the decision was not saved with its reason";
         }
 
+        // After Save the keyboard stays with that student (DEC-48, BUG-816).
+        var now = Named<ComboBox>(page, "Decision1");
+
+        if (System.Windows.Input.FocusManager.GetFocusedElement(window) is not DependencyObject there || !(ReferenceEquals(there, now) || now.IsAncestorOf(there)))
+        {
+            yield return "Decisions: after Save the keyboard is not on the Decision box of that student";
+        }
+
         var kept = Named<ComboBox>(page, "Decision2");
 
         if (!ReferenceEquals(kept.SelectedItem, "Repeat") || !page.HasUnsavedWork || page.MainButton is not { IsEnabled: false })
@@ -237,11 +245,21 @@ internal static class ResultsCheck
     // grows back and the table is in one line for each student again.
     private static IEnumerable<string> HalfWidth(ThemeService themes)
     {
+        // A small class in a full window is in one line for each student, as it always was (BUG-812).
+        var (full, fullPage, _) = Open(themes, new Store(), Role.Principal, false);
+
+        if (!OneLine(fullPage))
+        {
+            yield return "Results at 1366 wide with 3 students: the table is not in one line for each student";
+        }
+
+        full.Close();
+
         foreach (var (name, make) in new (string, Func<Store>)[]
         {
-            ("ready", () => new Store()),
+            ("ready", () => new Store { FullMarks = true }),
             ("not ready", () => new Store { Missing = true }),
-            ("finalised", () => new Store { Finalised = true }),
+            ("finalised", () => new Store { Finalised = true, FullMarks = true }),
         })
         {
             foreach (var (width, height) in HalfWidthProbe.Sizes)
@@ -259,23 +277,31 @@ internal static class ResultsCheck
                     yield return problem;
                 }
 
-                if (GalleryCheck.Elements(page).OfType<FrameworkElement>().Any(one => one.IsVisible && one.Name == "Result1" && one is Grid { ColumnDefinitions.Count: 10 }))
+                if (OneLine(page))
                 {
                     yield return $"{where}: the table is still in one line for each student";
                 }
 
-                window.Width = 1366;
-                Settle(window);
 
-                if (!GalleryCheck.Elements(page).OfType<FrameworkElement>().Any(one => one.IsVisible && one.Name == "Result1" && one is Grid { ColumnDefinitions.Count: 10 }))
+                // Growing and shrinking in one step each change the layout at once (BUG-812).
+                foreach (var (size, inOneLine) in new[] { (1366, true), (620, false), (1366, true) })
                 {
-                    yield return $"{where}: after the window grows to 1366 the table is not in one line for each student again";
+                    window.Width = size;
+                    Settle(window);
+
+                    if (OneLine(page) != inOneLine)
+                    {
+                        yield return $"{where}: at {size} wide the table is {(inOneLine ? "not in one line" : "still in one line")} for each student";
+                    }
                 }
 
                 window.Close();
             }
         }
     }
+
+    private static bool OneLine(FrameworkElement page) =>
+        GalleryCheck.Elements(page).OfType<FrameworkElement>().Any(one => one.IsVisible && one.Name == "Result1" && one is Grid { ColumnDefinitions.Count: 10 });
 
     private static (ShellWindow Window, ResultsPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark, int width = 1366, int height = 720)
     {
@@ -302,6 +328,9 @@ internal static class ResultsCheck
 
         public bool Missing { get; init; }
 
+        /// <summary>A student with full marks, 100.00% (BUG-814).</summary>
+        public bool FullMarks { get; init; }
+
         /// <summary>The students with no report card remark (Issue 247).</summary>
         public int NoRemark { get; init; }
 
@@ -317,6 +346,11 @@ internal static class ResultsCheck
                 new(2, 2, "Bina Rao", [Subject("Maths", 20, 20)]),
                 new(3, 3, "Chetan Das", [Subject("Maths", Missing ? null : 80, Missing ? null : 90)]),
             };
+
+            if (FullMarks)
+            {
+                students.Add(new(4, 4, "Divya Nair", [Subject("Maths", 100, 100)]));
+            }
 
             return Result.Success(new ResultInputs("Class 8 A", 3300, GradeScale.Starter, students) { NoRemark = NoRemark });
         }
