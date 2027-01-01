@@ -175,7 +175,7 @@ public sealed class FeeTypesForm : FeeForm
             (i < 3 ? (Panel)arrows : line.Rest).Children.Add(Slot(i, parts[i]));
         }
 
-        line.Row.Children.Add(arrows);
+        line.Row.Children.Insert(0, arrows);
         line.Row.AllowDrop = true;
         line.Row.DragOver += (_, e) =>
         {

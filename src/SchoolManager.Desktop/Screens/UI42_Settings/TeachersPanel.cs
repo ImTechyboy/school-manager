@@ -136,7 +136,7 @@ public sealed class TeachersPanel : StackPanel
             words.VerticalAlignment = VerticalAlignment.Center;
             words.TextWrapping = TextWrapping.Wrap;
             DockPanel.SetDock(remove, Dock.Right);
-            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 4), HorizontalAlignment = HorizontalAlignment.Left };
             line.Children.Add(remove);
             line.Children.Add(words);
             _lines.Children.Add(line);
