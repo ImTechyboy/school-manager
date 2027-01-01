@@ -246,7 +246,7 @@ internal static class ResultsCheck
     private static IEnumerable<string> HalfWidth(ThemeService themes)
     {
         // A small class in a full window is in one line for each student, as it always was (BUG-812).
-        var (full, fullPage, _) = Open(themes, new Store(), Role.Principal, false);
+        var (full, fullPage) = ExamCheck.OpenExams(themes, Role.Principal, 1366, 720, "Results", results: new Store());
 
         if (!OneLine(fullPage))
         {
@@ -264,8 +264,8 @@ internal static class ResultsCheck
         {
             foreach (var (width, height) in HalfWidthProbe.Sizes)
             {
-                var (window, page, _) = Open(themes, make(), Role.Principal, false, width, height);
-                var where = $"Results ({name}) at {width} wide";
+                var (window, page) = ExamCheck.OpenExams(themes, Role.Principal, width, height, "Results", results: make());
+                var where = $"Results ({name}) at {width} wide, in the Exams page";
 
                 foreach (var problem in HalfWidthProbe.Problems(window, page, where))
                 {
@@ -322,7 +322,7 @@ internal static class ResultsCheck
         ShellCheck.Pump();
     }
 
-    private sealed class Store : IResultsStore
+    internal sealed class Store : IResultsStore
     {
         public const string NeedsReason = "Give a reason to change the suggestion.";
 
