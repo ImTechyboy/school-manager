@@ -20,7 +20,7 @@ namespace SchoolManager.Desktop.Screens.UI12_Admission;
 /// UI-12: the form, the warning about a possible duplicate, and what is said after saving. While the
 /// user types, it looks for the same student, for brothers and sisters, and for the fees.
 /// </summary>
-public sealed class AdmissionView : UserControl, IUnsavedWork
+public sealed class AdmissionView : UserControl, IUnsavedWork, IFitsNarrow
 {
     private const int MostDuplicates = 3;
 
@@ -105,6 +105,9 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
     public event EventHandler<long>? CollectAsked;
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>The admission form fits a window down to 540 wide: the boxes stand in fewer columns, and the fees use the room there is (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>Null once the student is saved.</summary>
     public Button? MainButton => _admitted is null ? _save : null;
@@ -563,7 +566,7 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
             return FormParts.Text("This student has no fees to pay this year.");
         }
 
-        var rows = new Grid { Width = 600, HorizontalAlignment = HorizontalAlignment.Left };
+        var rows = new Grid();
         rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
         rows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
         rows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -595,7 +598,7 @@ public sealed class AdmissionView : UserControl, IUnsavedWork
 
         Add("Total for this year", string.Empty, IndianFormat.Rupees(Sum(shown.Fees)), "SectionTitle");
         var card = new StackPanel();
-        card.Children.Add(rows);
+        card.Children.Add(new UpTo { Most = 600, Child = rows });
         var discount = shown.Fees.Aggregate(Money.Zero, (sum, fee) => sum + fee.SiblingDiscount);
 
         if (discount > Money.Zero)

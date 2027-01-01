@@ -312,7 +312,8 @@ public sealed class AdmissionForm : StudentForm
         _ => null,
     };
 
-    private static UniformGrid Boxes(int columns = 3) => new() { Columns = columns };
+    // The boxes stand in 3 columns (4 for the parents) as before; in a narrow window there are fewer columns, so no box is narrower than 150 (Issue 253).
+    private static FlowGrid Boxes(int columns = 3) => new() { Columns = columns, Least = 150 };
 
     private void AddCard(string heading, UIElement content)
     {

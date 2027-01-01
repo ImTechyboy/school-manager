@@ -35,6 +35,7 @@ internal static partial class StudentsCheck
         problems.AddRange(ClassAndFees(themes));
         problems.AddRange(LeaveAdmission(themes));
         problems.AddRange(WhoAdmits(themes));
+        problems.AddRange(AdmissionHalfWidth(themes));
         return problems;
     }
 
@@ -695,6 +696,48 @@ internal static partial class StudentsCheck
         }
 
         empty.Close();
+    }
+
+    // Issue 253 (DEC-155): the admission form, filled in with a class and a section (so the fees are shown), in a window of half a screen and in the
+    // smallest one: no sideways scroll bar, nothing past the right edge, nothing cut, no dots, no word broken. In a wide window (1366) the boxes
+    // stand in 3 columns (4 for the parents), as before.
+    private static IEnumerable<string> AdmissionHalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
+        {
+            var (window, page, view) = OpenAdmission(themes, new School(), Role.AdmissionClerk, width, height);
+            FillAdmission(page, "9876543210");
+            Named<TextBox>(page, "MotherName").Text = "Lata Patil";
+            Until(() => view.IsReady);
+            Settle(window);
+            var where = $"Admission, at {width} wide";
+
+            foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+            {
+                yield return problem;
+            }
+
+            foreach (var problem in StaffCheck.BrokenWords(page, where))
+            {
+                yield return problem;
+            }
+
+            if (width == 1366)
+            {
+                var name = Named<TextBox>(page, "FullName");
+                var born = Named<DatePicker>(page, "Born");
+                var father = Named<TextBox>(page, "FatherName");
+                var occupation = Named<TextBox>(page, "FatherOccupation");
+
+                if (Math.Abs(name.TranslatePoint(default, page).Y - born.TranslatePoint(default, page).Y) > 2
+                    || Math.Abs(father.TranslatePoint(default, page).Y - occupation.TranslatePoint(default, page).Y) > 2)
+                {
+                    yield return $"{where}: the boxes are not in 3 columns (4 for the parents), as before";
+                }
+            }
+
+            Leave(window, view);
+        }
     }
 
     private static (ShellWindow Window, StudentsPage Page, AdmissionView View) OpenAdmission(
