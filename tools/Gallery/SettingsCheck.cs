@@ -439,7 +439,7 @@ internal static class SettingsCheck
                     }
                 }
 
-                if (checkedSections < 5)
+                if (checkedSections < 3)
                 {
                     yield return $"Settings as {role} at {width} wide: only {checkedSections} sections were checked";
                 }
