@@ -29,6 +29,7 @@ internal static class AttendanceCheck
         problems.AddRange(Closed(themes));
         problems.AddRange(Changing(themes));
         problems.AddRange(LongClass(themes, folder));
+        problems.AddRange(HalfWidth(themes));
         problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -438,7 +439,50 @@ internal static class AttendanceCheck
         && (now == choice || (now is ListBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) == choice));
 
 
-    private static (Window Window, AttendancePage Page, Store Store) Open(
+    // Issue 253 (DEC-155): the student tab in a window of half a screen and in the smallest one. No sideways scroll bar, nothing past the
+    // right edge, nothing cut, no dots, no word broken over two lines. In a wide window (1366) it looks as before: the class and the day
+    // on one row, and the five buttons of a student beside the name.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
+        {
+            var (window, page, _) = Open(themes, new Store { Count = 12 }, Role.Principal, false, height: height, width: width);
+            var where = $"Mark attendance, at {width} wide";
+
+            foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+            {
+                yield return problem;
+            }
+
+            foreach (var problem in StaffCheck.BrokenWords(page, where))
+            {
+                yield return problem;
+            }
+
+            if (width == 1366)
+            {
+                var section = Named<ComboBox>(page, "AttendanceSection");
+                var day = Named<DatePicker>(page, "AttendanceDay");
+
+                if (Math.Abs(section.TranslatePoint(default, page).Y - day.TranslatePoint(default, page).Y) > 2)
+                {
+                    yield return $"{where}: the class and the day are not on one row, as before";
+                }
+
+                var name = Named<TextBlock>(page, "Name1");
+                var buttons = Named<ListBox>(page, "Mark1");
+
+                if (buttons.TranslatePoint(default, page).Y > name.TranslatePoint(default, page).Y + name.ActualHeight)
+                {
+                    yield return $"{where}: the buttons of a student are not beside the name, as before";
+                }
+            }
+
+            window.Close();
+        }
+    }
+
+    private static (SchoolManager.Desktop.Shell.ShellWindow Window, AttendancePage Page, Store Store) Open(
         ThemeService themes, Store store, Role role, bool dark, bool wait = true, int height = 720, int? width = null)
     {
         var page = new AttendancePage(store, new Morning(), new CurrentUser(role == Role.Teacher ? 81 : 1, "Test user", role));

@@ -9,7 +9,7 @@ namespace SchoolManager.Desktop.Screens.UI27_StaffAttendance;
 /// The Attendance page (UI_GUIDE): students (UI-25 and UI-26) and staff (UI-27) side by side, each shown only to those who have the
 /// right to it. A teacher sees only the students. With one tab only, no tabs are shown. The footer is that of the student tab.
 /// </summary>
-public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter
+public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter, IFitsNarrow
 {
     private readonly AttendancePage? _students;
     private readonly StaffAttendancePage? _staff;
@@ -55,6 +55,9 @@ public sealed class AttendancePages : UserControl, IUnsavedWork, IPageFooter
     public StaffAttendancePage? Staff => _staff;
 
     public TabControl Tabs => _tabs;
+
+    /// <summary>The page fits a narrow window when the tab that is shown does, so each tab opts in on its own (Issue 253).</summary>
+    public bool FitsNarrow => (StudentsShown ? _students : (UIElement?)_staff) is IFitsNarrow { FitsNarrow: true };
 
     public bool HasUnsavedWork => _students?.HasUnsavedWork == true;
 
