@@ -33,6 +33,7 @@ internal static partial class StudentsCheck
         problems.AddRange(BookReopen(themes));
         problems.AddRange(BookPrint(themes));
         problems.AddRange(BookBusy(themes));
+        problems.AddRange(BookHalfWidth(themes));
         return problems;
     }
 
@@ -433,6 +434,59 @@ internal static partial class StudentsCheck
         }
 
         window.Close();
+    }
+
+    // Issue 253 (DEC-155): the Daily book in a window of half a screen and in the smallest one, with the page and with the drawer for an expense
+    // open: no sideways scroll bar, nothing past the right edge, nothing cut, no dots, no word broken. In a wide window (1366) it looks as before:
+    // the day and its buttons on one row, and the money in beside the money out.
+    private static IEnumerable<string> BookHalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
+        {
+            foreach (var drawer in new[] { false, true })
+            {
+                var (window, view) = OpenBook(themes, new Book(), Role.Accountant, width, height);
+                var where = $"Daily book{(drawer ? ", expense drawer open" : string.Empty)}, at {width} wide";
+
+                if (drawer)
+                {
+                    ShellCheck.Click(view.MainButton!);
+                    Until(() => view.IsReady && view.Side.IsOpen);
+                    Settle(window);
+                }
+
+                foreach (var problem in HalfWidthProbe.Problems(window, view, where))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in StaffCheck.BrokenWords(view, where))
+                {
+                    yield return problem;
+                }
+
+                if (width == 1366 && !drawer)
+                {
+                    var day = Named<DatePicker>(view, "BookDay");
+                    var after = Named<Button>(view, "DayAfter");
+                    var words = GalleryCheck.Elements(view).OfType<TextBlock>().Where(one => one.IsVisible).ToList();
+                    var moneyIn = words.FirstOrDefault(one => one.Text == "Money in");
+                    var moneyOut = words.FirstOrDefault(one => one.Text == "Money out");
+
+                    if (Math.Abs(day.TranslatePoint(default, view).Y - after.TranslatePoint(default, view).Y) > 2)
+                    {
+                        yield return $"{where}: the day and its buttons are not on one row, as before";
+                    }
+
+                    if (moneyIn is null || moneyOut is null || Math.Abs(moneyIn.TranslatePoint(default, view).Y - moneyOut.TranslatePoint(default, view).Y) > 2)
+                    {
+                        yield return $"{where}: the money in and the money out are not side by side, as before";
+                    }
+                }
+
+                window.Close();
+            }
+        }
     }
 
     private static List<Button> CancelButtons(DailyBookView view) =>
