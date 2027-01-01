@@ -387,7 +387,7 @@ internal static class SettingsCheck
     // the least width and scroll sideways (BUG-782), and a section is left out of the list in the page only when this check passes for it.
     internal static IEnumerable<string> HalfWidth(ThemeService themes)
     {
-        foreach (var role in new[] { Role.Admin, Role.Principal })
+        foreach (var role in new[] { Role.Admin, Role.Principal, Role.Accountant })
         {
             foreach (var (width, height) in HalfWidthProbe.Sizes)
             {
@@ -447,7 +447,7 @@ internal static class SettingsCheck
                     }
                 }
 
-                if (checkedSections < 3)
+                if (checkedSections < (role == Role.Accountant ? 1 : 3))
                 {
                     yield return $"Settings as {role} at {width} wide: only {checkedSections} sections were checked";
                 }
