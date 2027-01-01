@@ -149,6 +149,9 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork, IFitsNa
     /// <summary>The voucher on the screen, once it is saved.</summary>
     public SavedRefund? Saved => _saved;
 
+    /// <summary>What is wrong with the amounts, for the footer beside the button, so it is read in a small window where the message under the table is out of sight (BUG-832).</summary>
+    public string Status => _saved is null ? _table.Problem : string.Empty;
+
     public bool HasUnsavedWork => _busy
         || (_saved is null && (_table.HasText || _reference.Text.Length > 0 || _reason.Text.Length > 0));
 

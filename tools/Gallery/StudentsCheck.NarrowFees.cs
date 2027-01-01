@@ -103,6 +103,38 @@ internal static partial class StudentsCheck
             }
         }
 
+        // BUG-832: a refund of more than can be paid back says why in the footer beside the button, where it is in view (the message under the table is
+        // out of sight when each fee takes two rows). BUG-834: a refund of ten lakh or more is shown whole in its box.
+        if (RefundBoxes(refund) is [_, { IsEnabled: true } second, ..])
+        {
+            second.Text = "99999999";
+            Settle(window);
+            var line = (TextBlock)window.FindName("StatusLine");
+            var seen = line.IsVisible && line.Text.Length > 0 && line.TranslatePoint(new Point(line.ActualWidth, 0), (FrameworkElement)window.Content).X <= ((FrameworkElement)window.Content).ActualWidth + 0.5;
+
+            if (!seen || line.Text != refund.Status || refund.Status.Length == 0)
+            {
+                problems.Add($"{size}: a refund of more than can be paid back does not say why in the footer (\"{line.Text}\")");
+            }
+
+            second.Text = "1234567";
+            Settle(window);
+            var probe = new TextBlock { Text = second.Text, FontSize = second.FontSize, FontFamily = second.FontFamily };
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            if (second.ActualWidth < probe.DesiredSize.Width + 8)
+            {
+                problems.Add($"{size}: the refund box ({second.ActualWidth:0}) is too narrow for 12,34,567");
+            }
+
+            second.Text = string.Empty;
+            Settle(window);
+        }
+        else
+        {
+            problems.Add($"{size}: the second refund box is not there to type in, so the message in the footer was not checked");
+        }
+
         if (width == 546)
         {
             GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "refund-half-546.png"));

@@ -236,7 +236,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
     public Button? PrintButton =>
         Refund is { } refund ? refund.PrintButton : Side.IsOpen || _export is null ? Side.PrintButton : _export.PrintButton;
 
-    public string Status => Refund is null ? _note : string.Empty;
+    public string Status => Refund is null ? _note : Refund.Status;
 
     /// <summary>What the filters ask for is on the screen.</summary>
     public bool IsReady => !_typing.IsEnabled && _latest.IsCompleted && Side.IsReady && Refund is not { IsReady: false } && _export is not { IsReady: false };

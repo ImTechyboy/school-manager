@@ -17,7 +17,7 @@ public sealed class RefundTable : Border
 
     // In a narrow window the columns are narrower, the headings wrap, and the column of what was paid goes and the box of what happens to the fee moves under the line: the amount that can be paid back
     // and the refund box are what the principal works with (Issue 253, DEC-155).
-    private static readonly double[] NarrowWidths = [0, 0, 110, 110, 0];
+    private static readonly double[] NarrowWidths = [0, 0, 110, 120, 0];
 
     private readonly Grid _rows = new();
     private readonly List<Row> _lines = [];
