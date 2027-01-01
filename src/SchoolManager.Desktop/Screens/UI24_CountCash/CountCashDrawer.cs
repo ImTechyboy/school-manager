@@ -97,6 +97,9 @@ public sealed class CountCashDrawer : Grid
     /// <summary>The day was closed or reopened, and the drawer is closed. The words say what was done.</summary>
     public event EventHandler<string>? Changed;
 
+    /// <summary>The panel, so the page can keep clear of it while it is open (Issue 253).</summary>
+    internal Drawer Panel => _side;
+
     public bool IsOpen => _side.IsOpen;
 
     /// <summary>Nothing is being read or saved.</summary>

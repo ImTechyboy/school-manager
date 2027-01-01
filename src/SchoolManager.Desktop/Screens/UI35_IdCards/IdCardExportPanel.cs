@@ -73,21 +73,11 @@ public sealed class IdCardExportPanel : StackPanel
             "Save the cards as PDF files for an outside printer, one file for each class. A4 sheets have 9 upright cards with cut marks outside the cards. "
             + "One card on each page has the exact card size with 2 mm bleed. The file names have the class and no student's name. Each export is written to the history.", "Label", 8));
         Children.Add(_message);
-        Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8),
-            Children = { _scope, new FrameworkElement { Width = 8 }, _pages },
-        });
-        Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8),
-            Children = { _folder, _choose },
-        });
-        Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8),
-            Children = { _export, _cancel },
-        });
+        _choose.Margin = default;
+        _cancel.Margin = default;
+        Children.Add(new Flow { Margin = new Thickness(0, 0, 0, 8), Children = { _scope, _pages } });
+        Children.Add(new Flow { Margin = new Thickness(0, 0, 0, 8), Children = { _folder, _choose } });
+        Children.Add(new Flow { Margin = new Thickness(0, 0, 0, 8), Children = { _export, _cancel } });
         Children.Add(_progress);
         Children.Add(_warning);
     }

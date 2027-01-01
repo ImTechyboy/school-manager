@@ -10,6 +10,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
+                    <!-- A DockPanel, so that words with wrapping get the room that is left and wrap (Issue 253). Words with no wrapping look as before. -->
                     <DockPanel LastChildFill="True" Background="Transparent">
                         <Border x:Name="Box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="4" BorderThickness="1"
                                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}"

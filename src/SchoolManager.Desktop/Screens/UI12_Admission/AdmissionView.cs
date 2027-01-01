@@ -598,7 +598,7 @@ public sealed class AdmissionView : UserControl, IUnsavedWork, IFitsNarrow
 
         Add("Total for this year", string.Empty, IndianFormat.Rupees(Sum(shown.Fees)), "SectionTitle");
         var card = new StackPanel();
-        card.Children.Add(new UpTo { Most = 600, Child = rows });
+        card.Children.Add(new UpTo { Most = 600, HorizontalAlignment = HorizontalAlignment.Left, Child = rows });
         var discount = shown.Fees.Aggregate(Money.Zero, (sum, fee) => sum + fee.SiblingDiscount);
 
         if (discount > Money.Zero)

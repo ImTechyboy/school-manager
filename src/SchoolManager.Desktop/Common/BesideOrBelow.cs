@@ -41,8 +41,11 @@ public sealed class BesideOrBelow : Panel
         if (!_below)
         {
             _words.Measure(new Size(room, available.Height));
+
+            // The width of the words, the gap and the buttons: in a wide window the buttons follow the words, as they did before (BUG-799).
+            var wanted = _words.DesiredSize.Width + Gap + side.Width;
             return new Size(
-                double.IsInfinity(available.Width) ? _words.DesiredSize.Width + Gap + side.Width : available.Width,
+                double.IsInfinity(available.Width) ? wanted : Math.Min(available.Width, wanted),
                 Math.Max(_words.DesiredSize.Height, side.Height));
         }
 
@@ -58,6 +61,8 @@ public sealed class BesideOrBelow : Panel
         if (!_below)
         {
             var side = _buttons.DesiredSize;
+            // The buttons stand at the right edge of the room they are given (BUG-809). A row that is set to the left is given only what it
+            // asks for (the words, the gap and the buttons), so there the buttons follow the words (BUG-799); a stretched row puts them at the right.
             _buttons.Arrange(new Rect(finalSize.Width - side.Width, 0, side.Width, finalSize.Height));
             _words.Arrange(new Rect(0, 0, Math.Max(0, finalSize.Width - side.Width - Gap), finalSize.Height));
             return finalSize;

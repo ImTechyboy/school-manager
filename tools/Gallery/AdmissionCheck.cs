@@ -734,6 +734,19 @@ internal static partial class StudentsCheck
                 {
                     yield return $"{where}: the boxes are not in 3 columns (4 for the parents), as before";
                 }
+
+                // BUG-846: the table of fees stands at the left, under its heading, not in the middle of the card.
+                var heading = Below(page).OfType<TextBlock>().FirstOrDefault(text => text.Text == "What this class costs" && text.IsVisible);
+                var tuition = Below(page).OfType<TextBlock>().FirstOrDefault(text => text.Text == "Tuition" && text.IsVisible);
+
+                if (heading is null || tuition is null)
+                {
+                    yield return $"{where}: the fees are not shown (\"What this class costs\" or \"Tuition\" is missing)";
+                }
+                else if (Math.Abs(tuition.TranslatePoint(default, page).X - heading.TranslatePoint(default, page).X) > 2)
+                {
+                    yield return $"{where}: the table of fees does not start at the same place as its heading (BUG-846)";
+                }
             }
 
             Leave(window, view);

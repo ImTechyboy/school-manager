@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -936,6 +937,101 @@ internal static partial class StudentsCheck
             var at = _issued.FindIndex(one => one.Id == certificateId);
             _issued[at] = _issued[at] with { IsCancelled = true, CancelReason = reason };
             return Result.Success();
+        }
+    }
+
+    // Issue 253: the Certificates page fits a window of half a screen on every tab: the search rows and the cards wrap, the issue form has its preview
+    // under it, the look has its preview under the designs, and the ID cards page has its rows of boxes wrapped and the words of a student whole.
+    private static IEnumerable<string> CertificatesHalfWidth(ThemeService themes, string folder)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            GalleryCheck.Note($"Certificates page at {width}");
+            var paper = new Certificates();
+            var page = new CertificatesPage(PartsWith(paper), User(Role.Principal));
+            var window = ShellCheck.Open(themes, Role.Principal, width, height, false, at => at == PageId.Certificates ? page : null);
+            window.Go(PageId.Certificates);
+            Settle(window);
+            var tabs = Named<SegmentedChoice>(page, "CertificateTabs");
+
+            foreach (var tab in tabs.Items.Cast<string>().ToList())
+            {
+                tabs.SelectedItem = tab;
+                Settle(window);
+
+                if (tab == "Issue")
+                {
+                    // A found student, and the form with its preview.
+                    Named<TextBox>(page, "FindStudent").Text = "Asha";
+                    ShellCheck.Click(Named<Button>(page, "FindButton"));
+                    Until(() => GalleryCheck.Elements(page).OfType<Button>().Any(one => Equals(one.Content, "Choose")));
+                    Settle(window);
+
+                    foreach (var problem in CertificatesPageProblems(window, page, $"certificates Issue (found) {width}"))
+                    {
+                        yield return problem;
+                    }
+
+                    ShellCheck.Click(GalleryCheck.Elements(page).OfType<Button>().First(one => Equals(one.Content, "Choose")));
+                    Until(() => GalleryCheck.Elements(page).OfType<ComboBox>().Any(one => one.Name == "CertificateKind"));
+                    Named<ComboBox>(page, "CertificateKind").SelectedItem = "Character certificate";
+                    Settle(window);
+                    Named<TextBox>(page, "CertificateConduct").Text = "Very good";
+                    Settle(window);
+
+                    foreach (var problem in CertificatesPageProblems(window, page, $"certificates Issue (form) {width}"))
+                    {
+                        yield return problem;
+                    }
+
+                    if (width == 546)
+                    {
+                        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "certificates-half-issue-546.png"));
+                    }
+
+                    page.AskToLeave = _ => true;
+                    ShellCheck.Click(Named<Button>(page, "BackFromForm"));
+                    Settle(window);
+                    continue;
+                }
+
+                if (tab == "Look")
+                {
+                    Until(() => GalleryCheck.Elements(page).OfType<LookView>().Any());
+                }
+
+                if (tab == "ID cards")
+                {
+                    Settle(window);
+                    Named<TextBox>(page, "FindIdCards").Text = "Asha";
+                    ShellCheck.Click(Named<Button>(page, "ShowIdCards"));
+                    Until(() => StudentBoxes(page).Any());
+                }
+
+                Settle(window);
+
+                foreach (var problem in CertificatesPageProblems(window, page, $"certificates {tab} {width}"))
+                {
+                    yield return problem;
+                }
+            }
+
+            page.AskToLeave = _ => true;
+            window.AskToLeave = () => true;
+            window.Close();
+        }
+    }
+
+    private static IEnumerable<string> CertificatesPageProblems(ShellWindow window, CertificatesPage page, string size)
+    {
+        foreach (var problem in HalfWidthProbe.Problems(window, page, size))
+        {
+            yield return problem;
+        }
+
+        foreach (var problem in GalleryCheck.Cut(page))
+        {
+            yield return $"{size}: {problem}";
         }
     }
 }
