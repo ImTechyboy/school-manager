@@ -84,7 +84,14 @@ public sealed class StaffTodayCard : UserControl
         // (the room of a box is what its longest word needs); in a wide window they stand in one row as before.
         boxes.SizeChanged += (_, e) =>
         {
-            var rows = e.NewSize.Width >= 5 * BoxLeast ? 1 : 2;
+            // Two rows below 5 boxes' room, and one again from a little more (so that the bar of a long page cannot make it jump back and forth).
+            var rows = e.NewSize.Width >= (boxes.Rows == 1 ? 5 * BoxLeast : 5 * BoxLeast + 24) ? 1 : 2;
+
+            if (rows == boxes.Rows)
+            {
+                return;
+            }
+
             boxes.Rows = rows;
             boxes.Columns = rows == 1 ? 0 : 3;
 

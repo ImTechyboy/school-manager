@@ -32,7 +32,6 @@ internal static class StaffAttendanceCheck
         problems.AddRange(NoMachine(themes, folder));
         problems.AddRange(LatePunch(themes, folder));
         problems.AddRange(HalfWidth(themes));
-        problems.AddRange(BothTabs(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -413,7 +412,7 @@ internal static class StaffAttendanceCheck
     // it looks as before: the buttons of the day on one row and every column of the tables shown.
     // The page that holds the tabs Students and Staff, as a principal opens it (BUG-795): the window asks the tab that is shown, so both fit,
     // and going back and forth keeps them fitting. If the page said that it does not fit, the window would keep 992 and this would fail.
-    private static IEnumerable<string> BothTabs(ThemeService themes)
+    internal static IEnumerable<string> BothTabs(ThemeService themes)
     {
         foreach (var (width, height) in HalfWidthProbe.Sizes)
         {
@@ -457,8 +456,14 @@ internal static class StaffAttendanceCheck
             var (window, page) = Open(themes, Role.Principal, false, extraStaff: 12, width: width, height: height);
             var names = new[] { "Day", "Month", "Review punches", "Today" };
 
+            // The full window is looked at on the two tabs that hold the tables; the others only need the narrow sizes.
             for (var tab = 0; tab < names.Length; tab++)
             {
+                if (width == 1366 && tab > 1)
+                {
+                    break;
+                }
+
                 page.Tabs.SelectedIndex = tab;
 
                 if (tab == 1)

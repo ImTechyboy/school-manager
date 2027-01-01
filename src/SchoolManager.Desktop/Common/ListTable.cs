@@ -491,7 +491,12 @@ public sealed class ListTable : DataGrid
         foreach (var column in stars)
         {
             var value = held.Contains(column) && unit > 0 ? column.MinWidth / unit : _shares[column];
-            column.Width = new DataGridLength(value, DataGridLengthUnitType.Star);
+
+            // Only when it changes: a width that is set again to the same share would make the grid measure its columns again for nothing.
+            if (!column.Width.IsStar || Math.Abs(column.Width.Value - value) > 0.01)
+            {
+                column.Width = new DataGridLength(value, DataGridLengthUnitType.Star);
+            }
         }
     }
 

@@ -30,6 +30,7 @@ internal static class AttendanceCheck
         problems.AddRange(Changing(themes));
         problems.AddRange(LongClass(themes, folder));
         problems.AddRange(HalfWidth(themes));
+        problems.AddRange(StaffAttendanceCheck.BothTabs(themes));
         problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
