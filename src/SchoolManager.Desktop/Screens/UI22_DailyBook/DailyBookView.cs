@@ -116,7 +116,8 @@ public sealed class DailyBookView : UserControl, IPageFooter, IFitsNarrow
         DockPanel.SetDock(_message, Dock.Top);
         column.Children.Add(head);
         column.Children.Add(_message);
-        column.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var scroll = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        column.Children.Add(scroll);
         page.Children.Add(column);
         page.Children.Add(_drawer);
         page.Children.Add(_counting);
@@ -137,7 +138,19 @@ public sealed class DailyBookView : UserControl, IPageFooter, IFitsNarrow
                 MainButtonChanged?.Invoke(this, EventArgs.Empty);
             };
             page.Children.Add(Export);
+            Export.Beside = scroll;
+            Export.KeepClear(head);
+            Export.KeepClear(_message);
         }
+
+        // While a drawer is open the page stops where it starts, and nothing of the day or its buttons is covered (Issue 253).
+        foreach (var panel in new[] { _drawer.Panel, _counting.Panel })
+        {
+            panel.Beside = scroll;
+            panel.KeepClear(head);
+            panel.KeepClear(_message);
+        }
+
         Content = page;
         PageRoom.Fill(this);
         Loaded += OnFirstLoaded;
