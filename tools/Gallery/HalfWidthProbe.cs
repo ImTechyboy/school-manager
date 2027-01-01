@@ -26,7 +26,8 @@ internal static class HalfWidthProbe
         }
 
         foreach (var part in GalleryCheck.Elements(page).OfType<FrameworkElement>()
-            .Where(one => one.IsVisible && one.ActualWidth > 0 && one is TextBlock or Button or TextBox or ComboBox or ListTable)
+            .Where(one => one.IsVisible && one.ActualWidth > 0 && one is TextBlock or Button or TextBox or ComboBox or ListTable
+                && !InsideSideScroll(one, scroll))
             .Select(one => (Part: one, Edge: one.TranslatePoint(new Point(one.ActualWidth, 0), scroll).X))
             .Where(one => one.Edge > scroll.ViewportWidth + 0.5)
             .Take(4))
@@ -51,5 +52,19 @@ internal static class HalfWidthProbe
         {
             yield return $"{size}: {problem}";
         }
+    }
+
+    // A part inside a scroll area of its own, which scrolls sideways by design (the amounts of Class amounts), may stand past the edge of it.
+    private static bool InsideSideScroll(DependencyObject part, ScrollViewer pageScroll)
+    {
+        for (var up = System.Windows.Media.VisualTreeHelper.GetParent(part); up is not null; up = System.Windows.Media.VisualTreeHelper.GetParent(up))
+        {
+            if (up is ScrollViewer other && other != pageScroll && other.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
