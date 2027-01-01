@@ -732,9 +732,12 @@ internal static class StaffCheck
             var shown = text.ActualWidth;
             text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
-            if (text.DesiredSize.Width > shown + 0.5)
+            // The desired size holds the margin around the word; the word itself is what is measured.
+            var needed = text.DesiredSize.Width - text.Margin.Left - text.Margin.Right;
+
+            if (needed > shown + 0.5)
             {
-                yield return $"{where}: the word \"{text.Text}\" is broken over two lines ({text.DesiredSize.Width:0} needed, {shown:0} shown)";
+                yield return $"{where}: the word \"{text.Text}\" is broken over two lines ({needed:0} needed, {shown:0} shown)";
             }
         }
     }

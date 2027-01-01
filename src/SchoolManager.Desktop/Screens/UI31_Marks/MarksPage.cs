@@ -548,7 +548,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter, IFitsNar
         var panel = new Grid { Margin = new Thickness(0, 0, 0, 4) };
         panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 520, MinWidth = 180 });
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 520, MinWidth = 120 });
         var (number, text) = Head(roll, name);
         Grid.SetColumn(text, 1);
         panel.Children.Add(number);
