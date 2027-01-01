@@ -245,6 +245,11 @@ internal static class PayrollCheck
                 yield return problem;
             }
 
+            foreach (var problem in FitsAfterBeingHidden(window, page, $"Payroll, the prepared run, at {width} wide"))
+            {
+                yield return problem;
+            }
+
             page.Table.SelectedIndex = 0;
             Pump(window);
             page.LineNameBox.Text = "February pay was short, a correction of an earlier month";
@@ -309,6 +314,35 @@ internal static class PayrollCheck
             .Take(4))
         {
             yield return $"{where}: in the table of {table.ActualWidth:0} wide the word {word.Text} ends at {word.Edge:0}";
+        }
+
+        table.ClearValue(FrameworkElement.WidthProperty);
+        Pump(window);
+    }
+
+    // A table that was out of sight (width 0) and is shown again and made narrow before its own second fit has run must still hide its spare columns
+    // in that one layout. The width it was "fitted" to used to be kept as 0, so the narrow table was never fitted and showed all its columns.
+    private static IEnumerable<string> FitsAfterBeingHidden(ShellWindow window, PayrollPage page, string where)
+    {
+        var table = page.Table;
+        var stay = table.Columns.Where(column => !table.Spare.Contains(column)).Sum(column => column.MinWidth);
+        var narrow = Math.Ceiling(stay) + 40;
+
+        if (table.ActualWidth < narrow + 20)
+        {
+            yield break;
+        }
+
+        table.Visibility = Visibility.Collapsed;
+        Pump(window);
+        table.Visibility = Visibility.Visible;
+        table.Width = narrow;
+        window.UpdateLayout();
+        var need = table.Columns.Where(column => column.Visibility == Visibility.Visible).Sum(column => column.MinWidth);
+
+        if (need > narrow - 30 + 0.5)
+        {
+            yield return $"{where}: the table shown again at {narrow:0} wide still has columns that need {need:0}";
         }
 
         table.ClearValue(FrameworkElement.WidthProperty);
