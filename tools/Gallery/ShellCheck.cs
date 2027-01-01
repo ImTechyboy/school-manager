@@ -247,9 +247,13 @@ internal static class ShellCheck
                 window.UpdateLayout();
                 Pump();
 
+                // The place is put back in a later step than the closing (BUG-778), so it is waited for (up to 5 seconds) and then read.
+                PumpUntil(() => Math.Abs(scroll.HorizontalOffset - before) <= 0.5);
+                window.UpdateLayout();
+
                 if (Math.Abs(scroll.HorizontalOffset - before) > 0.5)
                 {
-                    yield return $"{size}: after a side panel closes the page is at {scroll.HorizontalOffset:0}, not {before:0}";
+                    yield return $"{size}: after a side panel closes the page is at {scroll.HorizontalOffset:0}, not {before:0} (waited for it)";
                 }
 
                 // BUG-729: a panel that closes because another page opens does not move that page.
