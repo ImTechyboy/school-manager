@@ -13,7 +13,7 @@ public sealed class RefundTable : Border
     private const double Gap = 10;
 
     private static readonly (string Heading, double Width)[] Columns =
-        [("Fee", 0), ("Paid", 90), ("Can be paid back", 130), ("Refund", 120), ("The fee is then", 170)];
+        [("Fee", 0), ("Paid", 112), ("Can be paid back", 130), ("Refund", 120), ("The fee is then", 170)];
 
     // In a narrow window the columns are narrower, the headings wrap, and the column of what was paid goes and the box of what happens to the fee moves under the line: the amount that can be paid back
     // and the refund box are what the principal works with (Issue 253, DEC-155).
