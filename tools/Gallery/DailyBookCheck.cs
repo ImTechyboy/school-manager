@@ -547,6 +547,22 @@ internal static partial class StudentsCheck
                     }
                 }
 
+                // BUG-848: at 546 wide "Print" stands on the same row as "Count cash" (the last part keeps nothing on its right).
+                if (width == 546 && !drawer)
+                {
+                    var count = Named<Button>(view, "CountCash");
+                    var print = Named<Button>(view, "PrintBook");
+
+                    if (!count.IsVisible || !print.IsVisible)
+                    {
+                        yield return $"{where}: Count cash or Print is not shown";
+                    }
+                    else if (Math.Abs(count.TranslatePoint(default, view).Y - print.TranslatePoint(default, view).Y) > 2)
+                    {
+                        yield return $"{where}: Print wraps to a second row that it does not need (BUG-848)";
+                    }
+                }
+
                 window.Close();
             }
         }
