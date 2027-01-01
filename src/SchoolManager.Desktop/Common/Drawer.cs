@@ -314,6 +314,7 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
         if (_window is not null)
         {
+            _window.PreviewKeyDown += OnWindowPreviewKey;
             _window.KeyDown += OnWindowKey;
         }
     }
@@ -322,14 +323,19 @@ public sealed class Drawer : ContentControl, IUnsavedWork
     {
         if (_window is not null)
         {
+            _window.PreviewKeyDown -= OnWindowPreviewKey;
             _window.KeyDown -= OnWindowKey;
             _window = null;
         }
     }
 
+    private readonly EscapeGate _escape = new();
+
+    private void OnWindowPreviewKey(object sender, KeyEventArgs e) => _escape.Before(this, e);
+
     private void OnWindowKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && !e.Handled)
+        if (_escape.IsForWindow(e))
         {
             e.Handled = true;
             RequestClose();

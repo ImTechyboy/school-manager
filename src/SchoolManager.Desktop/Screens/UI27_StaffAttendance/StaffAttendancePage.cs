@@ -605,9 +605,11 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
     public static void CloseOnEscape(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
+        var gate = new EscapeGate();
+        window.PreviewKeyDown += (_, e) => gate.Before(window, e);
         window.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape && !e.Handled)
+            if (gate.IsForWindow(e))
             {
                 e.Handled = true;
                 window.Close();
