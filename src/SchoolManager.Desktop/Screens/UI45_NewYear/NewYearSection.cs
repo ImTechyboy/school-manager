@@ -190,6 +190,19 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
         return card;
     }
 
+    // Parts side by side that go on to a second row when the window is narrow (Issue 253).
+    private static WrapPanel Row(params UIElement[] parts)
+    {
+        var row = new WrapPanel();
+
+        foreach (var part in parts)
+        {
+            row.Children.Add(part);
+        }
+
+        return row;
+    }
+
     private static FrameworkElement Field(string label, FrameworkElement box, double width = 0)
     {
         if (width > 0)
