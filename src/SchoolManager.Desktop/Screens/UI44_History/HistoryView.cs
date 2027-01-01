@@ -111,9 +111,19 @@ public sealed class HistoryView : UserControl
 
         var table = new ListTable();
         table.Columns.Add(FormParts.Column("When", nameof(HistoryListLine.When), 190, isShare: false));
-        table.Columns.Add(FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false));
-        table.Columns.Add(FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false));
-        table.Columns.Add(FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false));
+        var who = FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false, wraps: true);
+        var about = FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false, wraps: true);
+        who.MinWidth = 90;
+        about.MinWidth = 120;
+        var what = FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false, wraps: true);
+        what.MinWidth = 130;
+        table.Columns.Add(who);
+        table.Columns.Add(what);
+        table.Columns.Add(about);
+
+        // In a window of half a screen About goes first, then User (DEC-155). When and What was done stay.
+        table.Spare.Add(about);
+        table.Spare.Add(who);
         table.Source = _rows;
         table.RowOpened += (_, row) => Side!.Open(((HistoryListLine)row).Line);
 
@@ -281,14 +291,16 @@ public sealed class HistoryView : UserControl
 
     private static DateOnly? Day(DatePicker box) => box.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
 
-    private StackPanel Filters()
+    private WrapPanel Filters()
     {
         FieldLabel Field(string label, UIElement box, double width) =>
-            new() { Label = label, Content = box, Width = width, Margin = new Thickness(0, 0, 12, 0) };
+            new() { Label = label, Content = box, Width = width, Margin = new Thickness(0, 0, 12, 8) };
 
         _toField.Width = 160;
-        _toField.Margin = new Thickness(0, 0, 12, 0);
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        _toField.Margin = new Thickness(0, 0, 12, 8);
+
+        // The boxes wrap in a window of half a screen (DEC-155).
+        var row = new WrapPanel();
         row.Children.Add(Field("From", _from, 160));
         row.Children.Add(_toField);
         row.Children.Add(Field("User", _who, 220));

@@ -59,6 +59,8 @@ public sealed class ChequeDrawer : Grid
         Children.Add(_side);
     }
 
+    internal Drawer Panel => _side;
+
     /// <summary>A cheque was marked, and the drawer is closed. The words say what was done.</summary>
     public event EventHandler<string>? Changed;
 
@@ -226,8 +228,9 @@ public sealed class ChequeDrawer : Grid
         Focus(_reason);
     }
 
+    // The number of the cheque comes first: it is what the bank's paper shows, and two cheques of one student can be of the same amount (BUG-780).
     private static void Facts(Panel page, ChequeDetails cheque) => page.Children.Add(FormParts.Text(
-        $"{IndianFormat.Rupees(cheque.Row.Amount)} from {cheque.Row.Student}, receipt {cheque.Row.ReceiptNumber}", below: 12));
+        $"{ChequeWords.NameOf(cheque.Row)}, {IndianFormat.Rupees(cheque.Row.Amount)} from {cheque.Row.Student}, receipt {cheque.Row.ReceiptNumber}", below: 12));
 
     private static void Reopening(Panel page, ChequeDetails cheque)
     {
