@@ -320,8 +320,10 @@ internal static class PayrollCheck
         Pump(window);
     }
 
-    // A table that was out of sight (width 0) and is shown again and made narrow before its own second fit has run must still hide its spare columns
-    // in that one layout. The width it was "fitted" to used to be kept as 0, so the narrow table was never fitted and showed all its columns.
+    // A table that has no width for a moment (its own width is 0) and is then made narrow before the second fit of its size change has run must still
+    // hide its spare columns in that one layout (BUG-815). The old code kept 0 as the width the columns were fitted to, and a table that is made
+    // narrower than 0 never happens, so the narrow table was never fitted and showed all its columns. Hiding the table does not do this: the size
+    // it had stays in WPF, so here the table is given the width 0, which is a size change. The check is red with that old code and green with this.
     private static IEnumerable<string> FitsAfterBeingHidden(ShellWindow window, PayrollPage page, string where)
     {
         var table = page.Table;
@@ -333,16 +335,26 @@ internal static class PayrollCheck
             yield break;
         }
 
-        table.Visibility = Visibility.Collapsed;
+        // No width: the second fit runs with a width of 0 (pumped here), which the old code took for the width the columns were fitted to.
+        table.Width = 0;
+        window.UpdateLayout();
         Pump(window);
-        table.Visibility = Visibility.Visible;
+
+        // The table is wide again, with all its columns as they are in a wide table, and its next fit is still waiting (not pumped).
+        foreach (var column in table.Spare)
+        {
+            column.Visibility = Visibility.Visible;
+        }
+
+        table.ClearValue(FrameworkElement.WidthProperty);
+        window.UpdateLayout();
         table.Width = narrow;
         window.UpdateLayout();
         var need = table.Columns.Where(column => column.Visibility == Visibility.Visible).Sum(column => column.MinWidth);
 
         if (need > narrow - 30 + 0.5)
         {
-            yield return $"{where}: the table shown again at {narrow:0} wide still has columns that need {need:0}";
+            yield return $"{where}: the table that had no width and is then {narrow:0} wide still has columns that need {need:0}";
         }
 
         table.ClearValue(FrameworkElement.WidthProperty);
