@@ -291,9 +291,6 @@ internal static class PayrollCheck
             yield break;
         }
 
-        // First let every step that waits for the table to be on show run: ListTable fits again only when it gets narrower than the width it was
-        // last fitted to, and that width is set in such a step (a run on Windows after main had that rule failed here with nothing settled).
-        Pump(window);
         table.Width = narrow;
         window.UpdateLayout();
         var need = table.Columns.Where(column => column.Visibility == Visibility.Visible).Sum(column => column.MinWidth);
