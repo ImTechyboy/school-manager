@@ -37,6 +37,7 @@ internal static partial class StudentsCheck
         problems.AddRange(GalleryCheck.Noted("Students ProfileTabsApart", () => ProfileTabsApart(themes)));
         problems.AddRange(GalleryCheck.Noted("Students HalfWidth", () => HalfWidth(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Receipts and Unpaid fees at half a screen", () => NarrowFees(themes, folder)));
+        problems.AddRange(GalleryCheck.Noted("Reports at half a screen", () => NarrowReports(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students Filters", () => Filters(themes)));
         problems.AddRange(GalleryCheck.Noted("Students States", () => States(themes)));
         problems.AddRange(GalleryCheck.Noted("Students Roles", () => Roles(themes)));
