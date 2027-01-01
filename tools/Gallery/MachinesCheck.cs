@@ -27,6 +27,7 @@ internal static class MachinesCheck
         problems.AddRange(LeaveAnswers(themes));
         problems.AddRange(TypedWork(themes));
         problems.AddRange(ClockButtons(themes));
+        problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -318,11 +319,49 @@ internal static class MachinesCheck
         }
     }
 
-    private static (ShellWindow Window, MachinesSection Section) Open(ThemeService themes, Hub hub, bool dark, MachineLinkServices? services = null)
+    // Issue 253 (DEC-155): every tab of Staff attendance in a window of half a screen and in the smallest one. No sideways scroll bar, nothing
+    // past the right edge, nothing cut, no text ending in dots, and no word broken over two lines.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var (window, section) = Open(themes, new Hub(), false, width: width, height: height, fits: true);
+
+            for (var tab = 0; tab < section.Tabs.Items.Count; tab++)
+            {
+                Choose(window, section, tab);
+                var where = $"Staff attendance, {section.Tabs.Items[tab]}, at {width} wide";
+
+                foreach (var problem in HalfWidthProbe.Problems(window, section, where))
+                {
+                    yield return problem;
+                }
+
+                // A word with no space in it that stands on two lines is broken in the middle: the column is too narrow for it.
+                foreach (var text in GalleryCheck.Elements(section).OfType<TextBlock>()
+                    .Where(one => one.IsVisible && one.ActualWidth > 0 && one.TextWrapping != TextWrapping.NoWrap && one.Text.Length > 0 && !one.Text.Any(char.IsWhiteSpace))
+                    .Take(400))
+                {
+                    var shown = text.ActualWidth;
+                    text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                    if (text.DesiredSize.Width > shown + 0.5)
+                    {
+                        yield return $"{where}: the word \"{text.Text}\" is broken over two lines ({text.DesiredSize.Width:0} needed, {shown:0} shown)";
+                    }
+                }
+            }
+
+            window.Close();
+        }
+    }
+
+    private static (ShellWindow Window, MachinesSection Section) Open(
+        ThemeService themes, Hub hub, bool dark, MachineLinkServices? services = null, int width = 1366, int height = 720, bool fits = false)
     {
         var user = new CurrentUser(2, "Test user", Role.Principal);
         var section = new MachinesSection(hub, hub, user, services);
-        var window = ShellCheck.Open(themes, Role.Principal, 1366, 720, dark, at => at == PageId.Settings ? new Holder(section) : null);
+        var window = ShellCheck.Open(themes, Role.Principal, width, height, dark, at => at == PageId.Settings ? new Holder(section, fits) : null);
         window.AskToLeave = () => true;
         window.Go(PageId.Settings);
         Until(() => section.Shown is not null);
@@ -353,9 +392,17 @@ internal static class MachinesCheck
     private static List<string> Words(FrameworkElement root) =>
         GalleryCheck.Elements(root).OfType<TextBlock>().Select(text => text.Text).ToList();
 
-    private sealed class Holder : UserControl, IPageFooter
+    private sealed class Holder : UserControl, IPageFooter, IFitsNarrow
     {
-        public Holder(MachinesSection section) => Content = section;
+        private readonly bool _fits;
+
+        public Holder(MachinesSection section, bool fits = false)
+        {
+            _fits = fits;
+            Content = section;
+        }
+
+        public bool FitsNarrow => _fits;
 
         public Button? MainButton => null;
 

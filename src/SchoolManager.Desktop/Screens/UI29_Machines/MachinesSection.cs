@@ -179,29 +179,51 @@ public abstract class SetupTab : UserControl, IUnsavedWork
 
     protected void Columns(params (string Heading, string Property, double Share)[] columns) => Columns(wrapLast: false, columns);
 
-    /// <param name="wrapLast">The last column may run over several lines, so that a long text is never cut off.</param>
+    /// <param name="wrapLast">Kept for the callers: every column goes onto several lines now, so that a long text is never cut off.</param>
     protected void Columns(bool wrapLast, params (string Heading, string Property, double Share)[] columns)
     {
         foreach (var (heading, property, share) in columns)
         {
-            var wrap = wrapLast && property == columns[^1].Property;
             Table.Columns.Add(new DataGridTextColumn
             {
                 Header = heading,
                 Binding = new Binding(property) { Mode = BindingMode.OneWay },
                 CanUserSort = false,
-                ElementStyle = wrap ? Wrapping(Look("CellText")) : Look("CellText"),
+                ElementStyle = Look("CellWrap"),
                 HeaderStyle = Look("ColumnHeading"),
                 Width = new DataGridLength(share, DataGridLengthUnitType.Star),
             });
         }
     }
 
-    private static Style Wrapping(Style basis)
+    /// <summary>
+    /// The least width of each column, and which ones go when the window is too narrow for all: the last first, and the first column never (DEC-155).
+    /// Names and words go onto a second line, they are never cut with dots (Issue 253).
+    /// </summary>
+    protected void Fit(params double[] least)
     {
-        var style = new Style(typeof(TextBlock), basis);
-        style.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
-        return style;
+        for (var at = 0; at < least.Length && at < Table.Columns.Count; at++)
+        {
+            Table.Columns[at].MinWidth = least[at];
+        }
+
+        for (var at = Table.Columns.Count - 1; at >= 1; at--)
+        {
+            Table.Spare.Add(Table.Columns[at]);
+        }
+    }
+
+    /// <summary>Buttons in a row that goes on to a second row when the window is narrow.</summary>
+    protected static WrapPanel Buttons(params UIElement[] parts)
+    {
+        var row = new WrapPanel();
+
+        foreach (var part in parts)
+        {
+            row.Children.Add(part);
+        }
+
+        return row;
     }
 
     protected void Fill<T>(IEnumerable<T> rows)
@@ -364,8 +386,11 @@ public sealed class MachinesTab : SetupTab
         Columns(
             ("Machine", nameof(MachineLine.Name), 2), ("Type", nameof(MachineLine.Type), 1), ("IP address", nameof(MachineLine.Address), 1.3),
             ("Port", nameof(MachineLine.Port), 0.7), ("Status", nameof(MachineLine.Status), 1));
+        Fit(120, 90, 140, 70, 100);
         _users = SmallTable.Make(_userRows, 160, ("Machine User ID", nameof(MachineUserLine.MachineUserId), 1), ("Staff member", nameof(MachineUserLine.Staff), 2));
         _users.Margin = new Thickness(0, 0, 0, 12);
+        _users.Columns[0].MinWidth = 140;
+        _users.Columns[1].MinWidth = 140;
 
         _nameField = Field("Name", _name);
         _ipField = Field("IP address", _ip, optional: true);
@@ -381,19 +406,19 @@ public sealed class MachinesTab : SetupTab
                 await Run(SwitchAsync);
             }
         };
-        Form.Children.Add(FormParts.Row(AddButton("New machine", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _off, AddButton("Save", SaveAsync, "MainButton")));
+        Form.Children.Add(Buttons(AddButton("New machine", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _off, AddButton("Save", SaveAsync, "MainButton")));
         _test = AddButton("Test connection", TestAsync);
         _switchLink = AddButton("Switch link on", SwitchLinkAsync);
         _fix = AddButton("Fix clock", FixClockAsync);
         _fix.Name = "FixClock";
-        Form.Children.Add(FormParts.Row(_test, _switchLink, _fix));
+        Form.Children.Add(Buttons(_test, _switchLink, _fix));
         Form.Children.Add(_linkStatus);
         Form.Children.Add(FormParts.Text("Files from the machine can always be imported. With the type Realtime T-52 on the network the app also reads the machine by itself while it is open, once the Principal switches the link on. A new address or port switches the link off.", "Label", 8));
         Form.Children.Add(FormParts.Text("Machine User IDs", "SectionTitle", 4));
         Form.Children.Add(_users);
         _userIdField = Field("Machine User ID", _userId);
         _staffField = Field("Staff member", _staff);
-        Form.Children.Add(FormParts.Row(AddButton("Match", MatchAsync, "MainButton", loses: UpperChanged), AddButton("Remove match", UnmatchAsync, loses: () => HasUnsavedWork)));
+        Form.Children.Add(Buttons(AddButton("Match", MatchAsync, "MainButton", loses: UpperChanged), AddButton("Remove match", UnmatchAsync, loses: () => HasUnsavedWork)));
     }
 
     protected override async Task ReloadAsync()
@@ -703,6 +728,7 @@ public sealed class ShiftsTab : SetupTab
             ("Shift", nameof(ShiftLine.Name), 2), ("Start", nameof(ShiftLine.Start), 0.8), ("End", nameof(ShiftLine.End), 0.8),
             ("Grace", nameof(ShiftLine.Grace), 0.8), ("Half-day limit", nameof(ShiftLine.Half), 1.2), ("Days off", nameof(ShiftLine.Off), 1.8),
             ("Status", nameof(ShiftLine.Status), 1.6));
+        Fit(110, 70, 70, 80, 120, 130, 100);
 
         var week = new WrapPanel();
 
@@ -729,7 +755,7 @@ public sealed class ShiftsTab : SetupTab
                 await Run(SwitchAsync);
             }
         };
-        Form.Children.Add(FormParts.Row(AddButton("New shift", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _switch, AddButton("Save", SaveAsync, "MainButton")));
+        Form.Children.Add(Buttons(AddButton("New shift", () => { Show(null); return Task.CompletedTask; }, asksFirst: true), _switch, AddButton("Save", SaveAsync, "MainButton")));
         Form.Children.Add(FormParts.Text("A shift marked \"Check these times\" is not used until you save it once. Shifts cannot pass midnight.", "Label"));
         Form.Children.Add(FormParts.Text("Changing the hours changes days that are not finalised yet.", "Label"));
     }
@@ -874,6 +900,7 @@ public sealed class StaffShiftsTab : SetupTab
             wrapLast: true,
             ("Staff member", nameof(StaffShiftLine.Staff), 2), ("Shift now", nameof(StaffShiftLine.Shift), 1.4),
             ("Since", nameof(StaffShiftLine.SinceText), 1.2), ("Next", nameof(StaffShiftLine.NextText), 3));
+        Fit(130, 110, 100, 160);
 
         _staffField = Field("Staff member", _staff);
         _shiftField = Field("Shift", _shift);
