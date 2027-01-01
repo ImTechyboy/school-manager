@@ -132,7 +132,7 @@ public sealed class FeeTypesForm : FeeForm
     private Line AddLine(FeeType type)
     {
         var line = new Line(
-            type, Row(), Arrow("IconChevronUp"), Arrow("IconChevronDown"), Box(50), Box(50), Box(6),
+            type, Row(out var rest), rest, Arrow("IconChevronUp"), Arrow("IconChevronDown"), Box(50), Box(50), Box(6),
             Tick("Sibling discount"), Tick("Used"));
         line.Name.Text = type.Name;
         line.Hindi.Text = type.HindiName ?? string.Empty;
@@ -163,15 +163,19 @@ public sealed class FeeTypesForm : FeeForm
             last = remove;
         }
 
+        var arrows = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         FrameworkElement[] parts = [Handle(line), line.Up, line.Down, line.Name, line.Hindi, line.Gst, line.Sibling, last];
 
         for (var i = 0; i < parts.Length; i++)
         {
             parts[i].Margin = parts[i] is TextBox ? new Thickness(0, 4, 12, 4) : default;
             parts[i].VerticalAlignment = VerticalAlignment.Center;
-            line.Row.Children.Add(Slot(i, parts[i]));
+
+            // The arrows stand in a column of their own, so a second row starts under "Name", not under the arrows (BUG-800).
+            (i < 3 ? (Panel)arrows : line.Rest).Children.Add(Slot(i, parts[i]));
         }
 
+        line.Row.Children.Add(arrows);
         line.Row.AllowDrop = true;
         line.Row.DragOver += (_, e) =>
         {
@@ -231,9 +235,9 @@ public sealed class FeeTypesForm : FeeForm
         AutomationProperties.SetName(line.Sibling, $"Sibling discount on {line.Name.Text}");
     }
 
-    private static WrapPanel Headings()
+    private static Grid Headings()
     {
-        var row = Row();
+        var row = Row(out var rest);
         var words = new Dictionary<int, string> { [3] = "Name", [4] = "Name in Hindi (optional)", [5] = "GST %" };
 
         for (var column = 0; column < Widths.Length; column++)
@@ -246,7 +250,7 @@ public sealed class FeeTypesForm : FeeForm
                 heading.Margin = new Thickness(0, 8, 0, 0);
             }
 
-            row.Children.Add(Slot(column, heading));
+            (column < 3 ? null : (Panel)rest)?.Children.Add(Slot(column, heading));
         }
 
         return row;
@@ -254,7 +258,17 @@ public sealed class FeeTypesForm : FeeForm
 
     // The parts of a line stand in places of a fixed width, as columns do. In a window too narrow for all of them the line goes on to a
     // second row, and the headings wrap the same way, so each heading still stands over its column (Issue 253).
-    private static WrapPanel Row() => new() { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent };
+    // A column for the handle and the arrows, and beside it the other parts, which wrap. A little room above each line tells one fee from the next.
+    private static Grid Row(out WrapPanel rest)
+    {
+        var row = new Grid { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, Margin = new Thickness(0, 8, 0, 0) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Widths[0] + Widths[1] + Widths[2]) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        rest = new WrapPanel();
+        Grid.SetColumn(rest, 1);
+        row.Children.Add(rest);
+        return row;
+    }
 
     private static Border Slot(int column, FrameworkElement? part) => new() { Width = Widths[column], Child = part };
 
@@ -301,5 +315,5 @@ public sealed class FeeTypesForm : FeeForm
     }
 
     private sealed record Line(
-        FeeType Type, WrapPanel Row, Button Up, Button Down, TextBox Name, TextBox Hindi, TextBox Gst, CheckBox Sibling, CheckBox Used);
+        FeeType Type, Grid Row, WrapPanel Rest, Button Up, Button Down, TextBox Name, TextBox Hindi, TextBox Gst, CheckBox Sibling, CheckBox Used);
 }
