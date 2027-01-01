@@ -8,6 +8,7 @@ using SchoolManager.Application.SchoolSettings;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI42_Settings;
+using SchoolManager.Desktop.Screens.UI45_NewYear;
 using SchoolManager.Desktop.Screens.UI43_Users;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -390,7 +391,7 @@ internal static class SettingsCheck
         {
             foreach (var (width, height) in HalfWidthProbe.Sizes)
             {
-                var (window, page) = Open(themes, new School(), width, height, role);
+                var (window, page) = Open(themes, new School(), width, height, role, newYear: NewYearCheck.SettingsParts());
                 var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().First();
                 var checkedSections = 0;
 
@@ -459,7 +460,7 @@ internal static class SettingsCheck
     // Opened on "Classes", or for an admin on the first section they have.
     internal static (ShellWindow Window, SettingsPage Page) Open(
         ThemeService themes, School school, int width, int height, Role role = Role.Principal, SectionsCheck.Office? office = null,
-        FeeSetupCheck.Plans? fees = null, AutoFillCheck.Percents? percents = null, IClassTeacherStore? teachers = null, bool dark = false)
+        FeeSetupCheck.Plans? fees = null, AutoFillCheck.Percents? percents = null, IClassTeacherStore? teachers = null, bool dark = false, NewYearParts? newYear = null)
     {
         office ??= new SectionsCheck.Office();
         var page = new SettingsPage(
@@ -468,6 +469,7 @@ internal static class SettingsCheck
                 percents ?? new AutoFillCheck.Percents(), new UsersCheck.People(), office, new StudentsCheck.Records())
             {
                 Teachers = teachers,
+                NewYear = newYear,
             },
             new CurrentUser(1, "Test user", role));
 
