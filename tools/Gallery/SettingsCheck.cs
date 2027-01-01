@@ -391,7 +391,7 @@ internal static class SettingsCheck
         {
             foreach (var (width, height) in HalfWidthProbe.Sizes)
             {
-                var (window, page) = Open(themes, new School(), width, height, role, newYear: NewYearCheck.SettingsParts());
+                var (window, page) = Open(themes, new School(), width, height, role, teachers: new TeacherCheck.Store(), newYear: NewYearCheck.SettingsParts());
                 var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().First();
                 var checkedSections = 0;
 
