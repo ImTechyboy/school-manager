@@ -30,6 +30,7 @@ internal static class StaffAttendanceCheck
 
         problems.AddRange(Receptionist(themes));
         problems.AddRange(NoMachine(themes, folder));
+        problems.AddRange(ImportPunchesWindow(themes));
         problems.AddRange(LatePunch(themes, folder));
         problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
@@ -340,6 +341,62 @@ internal static class StaffAttendanceCheck
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "staff-attendance-late-punch.png"));
         window.Close();
+    }
+
+    // Issue 253: UI-28 is a window of its own (not a page of the main window), made no larger than the free part of the screen (BUG-803), (Esc closes it, as in the Leave window). The page is shown in such a window at 683, 546 and 540 wide with one unknown ID in its list, and nothing is cut (BUG-805).
+    private static IEnumerable<string> ImportPunchesWindow(ThemeService themes)
+    {
+        var problems = new List<string>();
+
+        // A small screen: 1366 x 768 at 125% leaves about 1093 x 566 free. The window is not larger, and the Import button is in it after scrolling to the end.
+        var size = StaffAttendancePage.ImportSize(1093, 566);
+
+        if (size.Width > 760 || size.Height > 566)
+        {
+            problems.Add($"UI-28 in a free area of 1093 x 566 is {size.Width:0} x {size.Height:0}");
+        }
+
+        foreach (var (width, height) in new[] { (size.Width, size.Height), (683.0, 720.0), (546.0, 576.0), (540.0, 560.0) })
+        {
+            var office = new StaffCheck.Office();
+            var page = new ImportPunchesPage(office, office, new CurrentUser(2, "Test user", Role.Principal), new PunchSheets());
+            var window = new Window
+            {
+                Title = "Import punches", Width = width, Height = height, ShowInTaskbar = false, Left = 0, Top = 0,
+                Content = new Border { Child = page, Margin = new Thickness(16) },
+            };
+            window.SetResourceReference(Control.BackgroundProperty, "Surface");
+            window.Show();
+            ShellCheck.Pump();
+
+            // One ID in the file that nobody has: the list and the box to match it are shown.
+            page.UnknownTable.Source = new PagedRows<object>([new { Id = "4711", Punches = 3, Words = "Not matched to anyone" }], 500);
+
+            for (FrameworkElement? part = page.UnknownTable; part is not null && part != page; part = part.Parent as FrameworkElement)
+            {
+                part.Visibility = Visibility.Visible;
+            }
+
+            window.UpdateLayout();
+            ShellCheck.Pump();
+            var name = $"import punches {width:0} x {height:0}";
+            problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{name}: {problem}"));
+
+            var scroll = GalleryCheck.Elements(page).OfType<ScrollViewer>().First();
+            scroll.ScrollToEnd();
+            ShellCheck.Pump();
+            var content = (FrameworkElement)window.Content;
+            var below = page.ImportButton.TranslatePoint(new Point(0, page.ImportButton.ActualHeight), content).Y;
+
+            if (!page.ImportButton.IsVisible || below > content.ActualHeight + 0.5 || page.ImportButton.TranslatePoint(default, content).Y < -0.5)
+            {
+                problems.Add($"{name}: the Import button is not in the window after scrolling to the end ({below:0} of {content.ActualHeight:0})");
+            }
+
+            window.Close();
+        }
+
+        return problems;
     }
 
     // UI-28 with no machine that is on says what to do, and nothing can be imported.

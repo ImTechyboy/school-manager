@@ -587,15 +587,25 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
         {
             Title = "Import punches",
             Content = new Border { Child = page, Margin = new Thickness(16) },
-            Width = 760,
-            Height = 720,
+            Width = ImportSize(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height).Width,
+            Height = ImportSize(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height).Height,
             Owner = Window.GetWindow(this),
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         window.SetResourceReference(Control.BackgroundProperty, "Surface");
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                window.Close();
+            }
+        };
         window.ShowDialog();
         await ReadDayAsync();
     }
+
+    /// <summary>The size of the window of UI-28: 760 x 720, and not larger than the free part of the screen, so that its last button is in reach (BUG-803).</summary>
+    public static Size ImportSize(double freeWidth, double freeHeight) => new(Math.Min(760, freeWidth), Math.Min(720, freeHeight));
 
     private void Chosen(ListTable from, ListTable other)
     {
