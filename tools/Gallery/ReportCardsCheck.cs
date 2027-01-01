@@ -31,6 +31,7 @@ internal static class ReportCardsCheck
 
         problems.AddRange(Choosing(themes));
         problems.AddRange(Remarks(themes));
+        problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -210,13 +211,41 @@ internal static class ReportCardsCheck
         lockedWindow.Close();
     }
 
-    private static (Window Window, ReportCardsPage Page, Cards Cards, Paper Paper) Open(ThemeService themes, Cards cards, Role role, bool dark)
+    // Issue 253 (DEC-155): the report cards in a window of half a screen and in the smallest one, for the principal (who types remarks)
+    // and for a class that is finalised (the remark is locked). No sideways scroll bar, nothing past the right edge, nothing cut, no dots,
+    // and no word broken over two lines.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var finalised in new[] { false, true })
+        {
+            foreach (var (width, height) in HalfWidthProbe.Sizes)
+            {
+                var (window, page, _, _) = Open(themes, new Cards { Finalised = finalised }, Role.Principal, false, width, height);
+                var where = $"Report cards{(finalised ? ", finalised" : string.Empty)}, at {width} wide";
+
+                foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in StaffCheck.BrokenWords(page, where))
+                {
+                    yield return problem;
+                }
+
+                window.Close();
+            }
+        }
+    }
+
+    private static (SchoolManager.Desktop.Shell.ShellWindow Window, ReportCardsPage Page, Cards Cards, Paper Paper) Open(
+        ThemeService themes, Cards cards, Role role, bool dark, int width = 1366, int height = 720)
     {
         var paper = new Paper();
         var page = new ReportCardsPage(
             cards, new Results { Finalised = cards.Finalised }, new Attendance(), cards,
             new PrintReportCardsAction(new Pc(), paper), new CurrentUser(1, "Test user", role));
-        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Home ? page : null);
         SettingsCheck.Until(() => page.IsReady);
         Settle(window);
         return (window, page, cards, paper);

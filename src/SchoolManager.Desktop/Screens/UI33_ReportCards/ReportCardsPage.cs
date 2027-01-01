@@ -15,7 +15,7 @@ namespace SchoolManager.Desktop.Screens.UI33_ReportCards;
 /// UI-33: choose the class, the exam and the students, read what each card will say, type the remark beside it, and print. A card says
 /// DRAFT until the results of the class are finalised. The rules are in the actions: this page only shows what they say.
 /// </summary>
-public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
+public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter, IFitsNarrow
 {
     public const string NoClasses = "No exam is set up for any class yet.";
     public const string Locked = "The results of this class are finalised, so the remarks cannot be changed.";
@@ -89,9 +89,9 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
 
         _remarkPanel.Children.Add(FormParts.Text("Remark", "Label", 2));
         _remarkPanel.Children.Add(_remark);
-        _remarkPanel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0), Children = { _saveRemark, _count } });
+        _remarkPanel.Children.Add(new WrapPanel { Margin = new Thickness(0, 6, 0, 0), Children = { _saveRemark, _count } });
 
-        var choice = new StackPanel { Orientation = Orientation.Horizontal };
+        var choice = new WrapPanel();
         choice.Children.Add(_class);
         choice.Children.Add(_exam);
         choice.Children.Add(_style);
@@ -111,7 +111,7 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         right.Children.Add(sheet);
         right.Children.Add(_remarkPanel);
 
-        var body = new StackPanel { Orientation = Orientation.Horizontal };
+        var body = new WrapPanel();
         body.Children.Add(left);
         body.Children.Add(right);
 
@@ -121,7 +121,8 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
         page.Children.Add(_message);
         page.Children.Add(_retry);
         page.Children.Add(body);
-        Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page };
+        // No sideways scroll: the page wraps, and the list of students goes above the card when the window is narrow (Issue 253).
+        Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = page };
 
         _class.SelectionChanged += async (_, _) => await ClassChosenAsync();
         _exam.SelectionChanged += async (_, _) => await ExamChosenAsync();
@@ -135,6 +136,9 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
     }
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>Report cards fit a window down to 540 wide: the filters wrap and the list of students goes above the card (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     public Button? MainButton => _printButton;
 
@@ -341,7 +345,17 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter
                 Picked();
             };
             _rows.Add(row);
-            _students.Children.Add(FormParts.Row(row.Pick, row.Open));
+
+            // A long name goes onto a second line beside its tick box, and is never cut (Issue 253).
+            var words = new FrameworkElementFactory(typeof(TextBlock));
+            words.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+            words.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
+            row.Open.ContentTemplate = new DataTemplate { VisualTree = words };
+            var line = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(row.Pick, Dock.Left);
+            line.Children.Add(row.Pick);
+            line.Children.Add(row.Open);
+            _students.Children.Add(line);
         }
 
         var wanted = _rows.FirstOrDefault(row => row.Card.EnrolmentId == _wantedEnrolment)?.Card ?? read.Value[0];
