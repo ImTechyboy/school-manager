@@ -5,6 +5,7 @@ using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
+using SchoolManager.Desktop.Screens.UI44_History;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Shell;
@@ -26,6 +27,7 @@ internal static partial class StudentsCheck
             problems.AddRange(NarrowReceipts(themes, folder, width, height));
             problems.AddRange(NarrowUnpaid(themes, folder, width, height));
             problems.AddRange(NarrowCheques(themes, folder, width, height));
+            problems.AddRange(NarrowHistory(themes, folder, width, height));
 
             if (width is 683 or 546)
             {
@@ -138,6 +140,30 @@ internal static partial class StudentsCheck
             }
         }
 
+
+        window.Close();
+        return problems;
+    }
+
+    // History is a tab of the Settings page, so it is opened there, as the program does (BUG-763, BUG-765).
+    private static IEnumerable<string> NarrowHistory(ThemeService themes, string folder, int width, int height)
+    {
+        var size = $"history {width}";
+        var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), width, height);
+        var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().First();
+        tabs.SelectedIndex = tabs.Items.Cast<string>().ToList().IndexOf("History");
+
+        // A section loads its content a moment after it is chosen (BUG-788).
+        Until(() => GalleryCheck.Elements(page).OfType<HistoryView>().Any());
+        var view = GalleryCheck.Elements(page).OfType<HistoryView>().Single();
+        Until(() => view.IsReady && SettingsCheck.Words(view).Contains("Receipt saved"));
+        Settle(window);
+        string[] boxes = ["From", "To", "UserFilter", "TypeFilter"];
+        var problems = NarrowList(window, view, size, boxes, folder, $"history-half-{width}");
+        OpenRow(view, "Student's details changed");
+        Until(() => view.Side.IsOpen);
+        Settle(window);
+        problems.AddRange(NarrowPanel(window, view, size, boxes, folder, $"history-half-{width}"));
         window.Close();
         return problems;
     }
