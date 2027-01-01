@@ -22,7 +22,7 @@ public sealed record PayrollParts(IPayrollStore Store, IPayslipPaper Paper, Appl
 /// are paid and printed. While a paid person has a day that is not final the run does not start, and the page says who and which
 /// days, with a link to Staff attendance. A final run cannot be changed.
 /// </summary>
-public sealed class PayrollPage : UserControl, IUnsavedWork
+public sealed class PayrollPage : UserControl, IUnsavedWork, IFitsNarrow
 {
     private const string PdfFiles = "PDF files|*.pdf";
 
@@ -101,8 +101,25 @@ public sealed class PayrollPage : UserControl, IUnsavedWork
             ("Earnings", nameof(PayslipLineView.Earnings), 1.8), ("Deductions", nameof(PayslipLineView.Deductions), 1.8),
             ("Advance", nameof(PayslipLineView.Advance), 1.6), ("Net pay", nameof(PayslipLineView.Net), 1.8), ("Paid", nameof(PayslipLineView.Paid), 2.4));
         _table.Name = "PayrollTable";
+
+        // Issue 253 (DEC-155): money is never cut. In a narrow window the columns that only repeat what the others say go one by one:
+        // the paid days, the advance, then the earnings and the deductions. The name, the net pay and the paid state stay.
+        double[] least = [120, 70, 100, 100, 100, 100, 120];
+
+        for (var at = 0; at < least.Length; at++)
+        {
+            _table.Columns[at].MinWidth = least[at];
+        }
+
+        foreach (var at in new[] { 1, 4, 2, 3 })
+        {
+            _table.Spare.Add(_table.Columns[at]);
+        }
+
         _lines = SmallTable.Make(_lineRows, 200, ("Line", nameof(LineView.Name), 4), ("Amount", nameof(LineView.Amount), 2));
         _lines.Name = "PayslipLines";
+        _lines.Columns[0].MinWidth = 120;
+        _lines.Columns[1].MinWidth = 100;
         _table.SelectionChanged += (_, _) => ShowLines();
         _lines.SelectionChanged += (_, _) => ShowButtons();
         _done.KeepInView();
@@ -129,7 +146,7 @@ public sealed class PayrollPage : UserControl, IUnsavedWork
         _lineBox.Children.Add(new FieldLabel { Label = "Name of the line", Content = _lineName, Margin = new Thickness(0, 0, 0, 8) });
         _lineBox.Children.Add(new FieldLabel { Label = "Kind", Content = _lineKind, Margin = new Thickness(0, 0, 0, 8) });
         _lineBox.Children.Add(new FieldLabel { Label = "Amount (₹)", Content = _lineAmount, Margin = new Thickness(0, 0, 0, 8) });
-        _lineBox.Children.Add(FormParts.Row(_addLine, _removeLine));
+        _lineBox.Children.Add(Buttons(_addLine, _removeLine));
 
         var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 24) };
         panel.Children.Add(FormParts.Text("Payroll", "SectionTitle", 8));
@@ -140,7 +157,7 @@ public sealed class PayrollPage : UserControl, IUnsavedWork
         panel.Children.Add(_problem);
         panel.Children.Add(_blocked);
         panel.Children.Add(_notes);
-        panel.Children.Add(FormParts.Row(_prepare, _finalise, _print));
+        panel.Children.Add(Buttons(_prepare, _finalise, _print));
         panel.Children.Add(_table);
         panel.Children.Add(_detailTitle);
         panel.Children.Add(_lines);
@@ -190,6 +207,9 @@ public sealed class PayrollPage : UserControl, IUnsavedWork
 
     /// <summary>Raised with the first day that is not final, to open Staff attendance on it.</summary>
     public event EventHandler<DateOnly>? AttendanceRequested;
+
+    /// <summary>Payroll fits a window down to 540 wide: its buttons wrap and its spare columns are hidden (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     public ComboBox MonthBox => _month;
 
@@ -298,6 +318,19 @@ public sealed class PayrollPage : UserControl, IUnsavedWork
         }
     }
 
+    /// <summary>Buttons in a row that goes on to a second row when the window is narrow.</summary>
+    private static WrapPanel Buttons(params UIElement[] parts)
+    {
+        var row = new WrapPanel();
+
+        foreach (var part in parts)
+        {
+            row.Children.Add(part);
+        }
+
+        return row;
+    }
+
     private void ShowBlocked()
     {
         var view = _view!;
@@ -318,6 +351,12 @@ public sealed class PayrollPage : UserControl, IUnsavedWork
                     Tag = person.StaffId,
                 };
                 link.SetResourceReference(StyleProperty, "QuietButton");
+
+                // A long name and its days go onto a second line, not past the edge (Issue 253).
+                var words = new FrameworkElementFactory(typeof(TextBlock));
+                words.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+                words.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
+                link.ContentTemplate = new DataTemplate { VisualTree = words };
                 link.Click += (_, _) => AttendanceRequested?.Invoke(this, first);
                 _blocked.Children.Add(link);
             }
