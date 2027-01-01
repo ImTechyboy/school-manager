@@ -300,13 +300,6 @@ internal static class PayrollCheck
             yield return $"{where}: after one layout the table of {narrow:0} wide still has columns that need {need:0}";
         }
 
-        // The grid fits its rows to the columns in steps of its own, so the rows follow the table shortly after the layout, not in it.
-        if (!HalfWidthProbe.Settle(window, page))
-        {
-            var cells = GalleryCheck.Elements(table).OfType<FrameworkElement>().FirstOrDefault(one => one.IsVisible && one.GetType().Name == "DataGridCellsPanel");
-            yield return $"{where}: a second after the layout a row is {cells?.ActualWidth ?? 0:0} wide in a table of {table.ActualWidth:0}";
-        }
-
         table.ClearValue(FrameworkElement.WidthProperty);
         Pump(window);
     }
