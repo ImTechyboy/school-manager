@@ -26,6 +26,7 @@ internal static class StaffCheck
         }
 
         problems.AddRange(Empty(themes));
+        problems.AddRange(HalfWidth(themes));
         problems.AddRange(WithLogin(themes));
         problems.AddRange(BankReadFails(themes));
         problems.AddRange(LeaveAsks(themes));
@@ -661,6 +662,83 @@ internal static class StaffCheck
         adminWindow.Close();
     }
 
+    // Issue 253 (DEC-155): the list and the Salary parts at half a screen and in the smallest window.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var office = new Office();
+            office.AddLongOne();
+            var user = new CurrentUser(2, "Test user", Role.Principal);
+            var staff = new StaffPage(office, office, user);
+
+            // The program always puts the staff page inside "Staff & Payroll", and the window asks that outer page (BUG-792).
+            var outer = new StaffPayrollPage(staff, null);
+            var window = ShellCheck.Open(themes, Role.Principal, width, height, false, at => at == PageId.Staff ? outer : null);
+            window.AskToLeave = () => true;
+            window.Go(PageId.Staff);
+            Until(() => staff.List.State is ListState.Error
+                || (staff.List.State is ListState.Rows or ListState.Empty && staff.StaffTable!.Items.Count == office.Staff.Count));
+            Settle(window);
+
+            for (var at = 0; at < staff.PayrollTabs.Items.Count; at++)
+            {
+                staff.PayrollTabs.SelectedIndex = at;
+                Settle(window);
+
+                foreach (var problem in HalfWidthProbe.Problems(window, outer, $"Staff, {staff.PayrollTabs.Items[at]}, at {width} wide"))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in BrokenWords(outer, $"Staff, {staff.PayrollTabs.Items[at]}, at {width} wide"))
+                {
+                    yield return problem;
+                }
+
+                // The phone column is the contact column and stays in the smallest windows (BUG-798).
+                if (staff.StaffTable is { IsVisible: true } list
+                    && !list.Columns.Any(column => Equals(column.Header, "Phone") && column.Visibility == Visibility.Visible))
+                {
+                    yield return $"Staff, {staff.PayrollTabs.Items[at]}, at {width} wide: the Phone column is not shown";
+                }
+            }
+
+            // The drawer of one person fits as well, and the page does not jump to 992 wide while it is open.
+            OpenRow(staff, "Venkatanarasimha Rajashekharan Iyer");
+
+            for (var at = 0; at < staff.Tabs.Items.Count; at++)
+            {
+                staff.Tabs.SelectedIndex = at;
+                Settle(window);
+
+                foreach (var problem in HalfWidthProbe.Problems(window, outer, $"Staff, a person opened, {staff.Tabs.Items[at]}, at {width} wide"))
+                {
+                    yield return problem;
+                }
+            }
+
+            window.Close();
+        }
+    }
+
+    // A word with no space in it (a phone number, "Deduction") that stands on two lines is broken in the middle: the column is too narrow for it.
+    private static IEnumerable<string> BrokenWords(FrameworkElement page, string where)
+    {
+        foreach (var text in GalleryCheck.Elements(page).OfType<TextBlock>()
+            .Where(one => one.IsVisible && one.ActualWidth > 0 && one.TextWrapping != TextWrapping.NoWrap && one.Text.Length > 0 && !one.Text.Any(char.IsWhiteSpace))
+            .Take(400))
+        {
+            var shown = text.ActualWidth;
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            if (text.DesiredSize.Width > shown + 0.5)
+            {
+                yield return $"{where}: the word \"{text.Text}\" is broken over two lines ({text.DesiredSize.Width:0} needed, {shown:0} shown)";
+            }
+        }
+    }
+
     private static (ShellWindow Window, StaffPage Page, Office Office) Open(
         ThemeService themes, Office office, Role role, int width = 1366, int height = 720, bool dark = false)
     {
@@ -840,6 +918,11 @@ internal static class StaffCheck
         private bool _committed;
 
         public IReadOnlyList<StaffRow> Staff => _staff;
+
+        /// <summary>A person with a long name and a long job, for the half-width check (names wrap, they are never cut with dots).</summary>
+        public void AddLongOne() => _staff.Add(new StaffRow(3, "S0003",
+            new StaffDetails("Venkatanarasimha Rajashekharan Iyer", null, "Physical education teacher", "9812345678", null, null, new DateOnly(2019, 7, 1)),
+            null, 1, null, null, null, false));
 
         public bool Busy { get; private set; }
 

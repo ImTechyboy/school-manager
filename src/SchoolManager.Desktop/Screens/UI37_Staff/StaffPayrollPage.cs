@@ -11,7 +11,7 @@ namespace SchoolManager.Desktop.Screens.UI37_Staff;
 /// The page "Staff &amp; Payroll" of the menu: the staff (UI-37), and for those who may see salaries also Payroll (UI-39), which is
 /// chosen in the line of the title. The staff page keeps its own button and its own unsaved work.
 /// </summary>
-public sealed class StaffPayrollPage : UserControl, IPageFooter, IPageTitle, IUnsavedWork
+public sealed class StaffPayrollPage : UserControl, IPageFooter, IPageTitle, IUnsavedWork, IFitsNarrow
 {
     private readonly StaffPage _staff;
     private readonly PayrollPage? _payroll;
@@ -62,6 +62,9 @@ public sealed class StaffPayrollPage : UserControl, IPageFooter, IPageTitle, IUn
     public Button? NewButton => OnPayroll ? null : _staff.NewButton;
 
     public FrameworkElement TitlePart => _choice;
+
+    /// <summary>The staff page fits a window down to 540 (Issue 253); Payroll does not yet. The window asks again when the choice changes.</summary>
+    public bool FitsNarrow => !OnPayroll && _staff.FitsNarrow;
 
     public bool HasUnsavedWork => _staff.HasUnsavedWork || _payroll is { HasUnsavedWork: true };
 

@@ -33,7 +33,7 @@ public sealed record StaffLine(StaffRow Row)
 /// payslip tabs come with later tickets. Bank and tax boxes are not even built for a role that may not
 /// see them (ARCHITECTURE.md section 8). The rules are in the actions.
 /// </summary>
-public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
+public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNarrow
 {
     private readonly IUnitOfWorkFactory _work;
     private readonly IClock _clock;
@@ -531,6 +531,9 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
         }
     }
 
+    /// <summary>The list, the drawer of one person and the Salary parts fit a window down to 540 (Issue 253).</summary>
+    public bool FitsNarrow => true;
+
     /// <summary>The Details and Leave tabs of the drawer, for a check.</summary>
     public SegmentedChoice Tabs => _tabs;
 
@@ -778,11 +781,19 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
     private ListTable Table()
     {
         var table = new ListTable { Source = _rows };
-        table.Columns.Add(Column("Number", nameof(StaffLine.StaffNo), 1));
-        table.Columns.Add(Column("Name", nameof(StaffLine.Name), 3));
-        table.Columns.Add(Column("Job", nameof(StaffLine.Job), 2));
-        table.Columns.Add(Column("Phone", nameof(StaffLine.Phone), 2));
-        table.Columns.Add(Column("Login", nameof(StaffLine.Login), 2));
+        var job = Column("Job", nameof(StaffLine.Job), 2, 90);
+        var phone = Column("Phone", nameof(StaffLine.Phone), 2, 106);
+        var login = Column("Login", nameof(StaffLine.Login), 2, 90);
+        table.Columns.Add(Column("Number", nameof(StaffLine.StaffNo), 1, 70));
+        table.Columns.Add(Column("Name", nameof(StaffLine.Name), 3, 120));
+        table.Columns.Add(job);
+        table.Columns.Add(phone);
+        table.Columns.Add(login);
+
+        // In a window of half a screen Login goes first, then Job, then Phone, as the contact column stays (DEC-155). Number, Name and Status stay.
+        table.Spare.Add(login);
+        table.Spare.Add(job);
+        table.Spare.Add(phone);
 
         var pill = new FrameworkElementFactory(typeof(StatusPill));
         pill.SetBinding(ContentProperty, new Binding(nameof(StaffLine.Status)));
@@ -794,18 +805,19 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork
             CanUserSort = true,
             HeaderStyle = Look("ColumnHeading"),
             CellTemplate = new DataTemplate { VisualTree = pill },
-            Width = new DataGridLength(120),
+            Width = new DataGridLength(112),
         });
         table.RowOpened += (_, row) => Open(((StaffLine)row).Row);
         return table;
     }
 
-    private static DataGridTextColumn Column(string heading, string property, int share) => new()
+    private static DataGridTextColumn Column(string heading, string property, int share, double least) => new()
     {
+        MinWidth = least,
         Header = heading,
         Binding = new Binding(property) { Mode = BindingMode.OneWay },
         SortMemberPath = property,
-        ElementStyle = Look("CellText"),
+        ElementStyle = Look("CellWrap"),
         HeaderStyle = Look("ColumnHeading"),
         Width = new DataGridLength(share, DataGridLengthUnitType.Star),
     };
