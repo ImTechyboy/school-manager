@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens;
+using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI44_History;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
@@ -26,6 +28,7 @@ internal static partial class StudentsCheck
         {
             problems.AddRange(NarrowReceipts(themes, folder, width, height));
             problems.AddRange(NarrowUnpaid(themes, folder, width, height));
+            problems.AddRange(NarrowCollect(themes, folder, width, height));
             problems.AddRange(NarrowCheques(themes, folder, width, height));
             problems.AddRange(NarrowHistory(themes, folder, width, height));
 
@@ -85,6 +88,113 @@ internal static partial class StudentsCheck
         return problems;
     }
 
+    // Collect fee is the first tab of the Fees page, opened as the program does, for a student who owes a month. Under about 960 wide the receipt stands
+    // under the form, the date under the amount and the reference under the months, and under 640 the fee table leaves out its Status column. The
+    // form scrolls in its own part, so only what is at the top is asked to be reached by scrolling the page.
+    private static IEnumerable<string> NarrowCollect(ThemeService themes, string folder, int width, int height)
+    {
+        var size = $"collect fee {width}";
+        var desk = new Desk();
+        var page = new FeesPage(
+        [
+            new FeesTab("Collect fee", () => new CollectFeeView(
+                new CollectFeeParts(
+                    new School(), desk, desk, desk, desk, new PrincipalApproval(new Nobody()), new School(), "Sunrise Public School", desk.Logged.Add),
+                User(Role.Accountant), 1)),
+        ]);
+        var window = ShellCheck.Open(themes, Role.Accountant, width, height, false, at => at == PageId.Fees ? page : null);
+        window.Go(PageId.Fees);
+        Settle(window);
+        var view = (CollectFeeView)page.Screen;
+        Until(() => view.IsReady && Named<TextBox>(view, "StudentBox").Text.Length > 0);
+        Named<MoneyBox>(view, "AmountReceived").Text = "4000";
+        Until(() => view.IsReady);
+        Settle(window);
+        var problems = new List<string>();
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+        if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+        {
+            problems.Add($"{size}: the page scrolls sideways");
+        }
+
+        foreach (var name in new[] { "AmountReceived", "Fill", "PaidBy" })
+        {
+            if (NotReached(scroll, GalleryCheck.Elements(view).First(one => one.Name == name), size, name) is { } problem)
+            {
+                problems.Add(problem);
+            }
+        }
+
+        // Down the form the parts are reached by its own scroll bar: only their right edge is asked for.
+        foreach (var name in new[] { "FeeTable", "ReceiptPreview", "Months" })
+        {
+            var part = GalleryCheck.Elements(view).First(one => one.Name == name);
+            var right = part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X;
+
+            if (right > scroll.ViewportWidth + 0.5)
+            {
+                problems.Add($"{size}: {name} is cut off by the window ({right:0} of {scroll.ViewportWidth:0})");
+            }
+        }
+
+        // The receipt stands under the form (not beside it) when the page is narrow, and the Status column is left out only under 640.
+        var receipt = GalleryCheck.Elements(view).First(one => one.Name == "ReceiptPreview");
+        var status = GalleryCheck.Elements(view).OfType<StatusPill>().FirstOrDefault(pill => Named<FeeTable>(view, "FeeTable").IsAncestorOf(pill));
+
+        if (view.ActualWidth < 640 && status is { IsVisible: true })
+        {
+            problems.Add($"{size}: the fee table still shows its Status column at {view.ActualWidth:0} wide");
+        }
+
+        if (view.ActualWidth is >= 640 and < 960 && status is not { IsVisible: true })
+        {
+            problems.Add($"{size}: the fee table has no Status column at {view.ActualWidth:0} wide");
+        }
+
+        if (view.ActualWidth < 960 && receipt.TranslatePoint(default, scroll).X > 100)
+        {
+            problems.Add($"{size}: the receipt stands beside the form at {view.ActualWidth:0} wide, and should stand under it");
+        }
+
+        problems.AddRange(CutTall(window, size));
+
+        if (width is 683 or 546)
+        {
+            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"collect-half-{width}.png"));
+        }
+
+        // BUG-767: after Save and print the receipt is still on the page, under "The payment is saved" (as in a wide window), the saved page is not cut,
+        // and it stays when the window goes wide and back.
+        ShellCheck.Click(view.MainButton!);
+        Until(() => view.Saved is not null && view.IsReady);
+        Settle(window);
+
+        if (!SettingsCheck.Words(view).Contains("Receipt no. 2026-27/0001") || !GalleryCheck.Elements(view).Any(one => one.Name == "ReceiptPreview" && one.IsVisible && one.ActualHeight > 0))
+        {
+            problems.Add($"{size}: the receipt is not on the page after the payment is saved");
+        }
+
+        problems.AddRange(CutTall(window, $"{size} after saving"));
+
+        foreach (var at in new[] { 1366, width })
+        {
+            window.Width = at;
+            ((FrameworkElement)window.Content).Width = at;
+            Settle(window);
+            var again = GalleryCheck.Elements(view).FirstOrDefault(one => one.Name == "ReceiptPreview" && one.IsVisible && one.ActualHeight > 0);
+
+            if (again is null || !SettingsCheck.Words(view).Contains("Receipt no. 2026-27/0001"))
+            {
+                problems.Add($"{size}: the receipt is not on the page after the window went to {at} wide");
+            }
+        }
+
+        window.AskToLeave = () => true;
+        window.Close();
+        return problems;
+    }
+
     // Cheques is a tab of the Fees page, opened as the program does. In a narrow window the name, the amount and the two buttons stay; the days waiting,
     // the date, the cheque number and then the status hide (DEC-152). The cheque is in the panel when a row is opened.
     private static IEnumerable<string> NarrowCheques(ThemeService themes, string folder, int width, int height)
@@ -124,7 +234,7 @@ internal static partial class StudentsCheck
         Until(() => view.IsReady);
         Settle(window);
         var scroll = (ScrollViewer)window.FindName("PageScroll");
-        var named = GalleryCheck.Elements(view).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && text.Text.StartsWith(ChequeWords.NameOf(first.Row), StringComparison.Ordinal));
+        var named = GalleryCheck.Elements(view).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && text.Text.StartsWith(ChequeWords.NameOf(first.Row) + ", ", StringComparison.Ordinal));
 
         if (named is null)
         {
@@ -132,11 +242,13 @@ internal static partial class StudentsCheck
         }
         else
         {
+            // BUG-786: the line of the question ("Cheque 004512, ..."), not the title of the panel, is inside the visible part of the page.
+            var top = named.TranslatePoint(default, scroll).Y;
             var bottom = named.TranslatePoint(new Point(0, named.ActualHeight), scroll).Y;
 
-            if (bottom > scroll.ViewportHeight + 0.5)
+            if (top < -0.5 || bottom > scroll.ViewportHeight + 0.5)
             {
-                problems.Add($"{size}: the number of the cheque is not in view when the question is asked ({bottom:0} of {scroll.ViewportHeight:0})");
+                problems.Add($"{size}: the number of the cheque is not in view when the question is asked ({top:0} to {bottom:0} of {scroll.ViewportHeight:0})");
             }
         }
 
