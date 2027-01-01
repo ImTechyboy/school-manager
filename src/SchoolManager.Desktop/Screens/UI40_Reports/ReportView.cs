@@ -14,9 +14,12 @@ namespace SchoolManager.Desktop.Screens.UI40_Reports;
 /// One report: the choices, and the report made anew after each of them. Print, PDF and Excel give exactly the
 /// table on show, so they are off while there is none.
 /// </summary>
-public sealed class ReportView : UserControl
+public sealed class ReportView : UserControl, IFitsNarrow
 {
     public const string BothDates = "Enter both dates.";
+
+    // Under this width the choices stand above the paper (Issue 253): 260 for the choices, 16, and at least 440 for the paper.
+    private const double StackBelow = 760;
 
     private readonly ReportParts _parts;
     private readonly CurrentUser _user;
@@ -120,6 +123,7 @@ public sealed class ReportView : UserControl
         over.Children.Add(Export);
         Content = over;
         PageRoom.Fill(this);
+        SizeChanged += (_, e) => _page.IsStacked = e.NewSize.Width < StackBelow;
 
         _period.SelectionChanged += async (_, _) => await ChosenAsync(PeriodChosen);
         _from.SelectedDateChanged += async (_, _) => await ChosenAsync();
@@ -140,6 +144,9 @@ public sealed class ReportView : UserControl
     }
 
     public event EventHandler? BackAsked;
+
+    /// <summary>The report fits a window of half a screen: the choices above the paper, and the paper's columns share the width (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>Prints and saves the report.</summary>
     public ExportDrawer Export { get; }

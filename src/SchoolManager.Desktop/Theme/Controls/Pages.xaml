@@ -155,16 +155,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="common:ReportPage">
-                    <Grid>
+                    <Grid x:Name="Layout">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="260" />
                             <ColumnDefinition Width="16" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer x:Name="ChoicesScroll" Focusable="False" VerticalScrollBarVisibility="Auto">
                             <ContentPresenter ContentSource="Choices" />
                         </ScrollViewer>
-                        <DockPanel Grid.Column="2">
+                        <DockPanel x:Name="PreviewPart" Grid.Column="2">
                             <StackPanel x:Name="Export" DockPanel.Dock="Bottom" Orientation="Horizontal"
                                         HorizontalAlignment="Right" Margin="0,8,0,0" Visibility="Collapsed"
                                         IsEnabled="{TemplateBinding IsExportOn}">
