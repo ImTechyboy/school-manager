@@ -41,13 +41,8 @@ public sealed class LatePunchWindow : Window
         page.Children.Add(FormParts.Row(save, FormParts.Button("Cancel", "SecondButton", Close)));
         Content = page;
         Loaded += (_, _) => _choice.Focus();
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-            }
-        };
+        // Esc closes the window only when nothing inside took it: an open list or calendar takes the first one (BUG-850).
+        StaffAttendancePage.CloseOnEscape(this);
     }
 
     public ComboBox ChoiceBox => _choice;

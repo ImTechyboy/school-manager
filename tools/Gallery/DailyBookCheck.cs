@@ -26,6 +26,7 @@ internal static partial class StudentsCheck
         problems.AddRange(BookLook(themes, AppTheme.Light, 1080, 560, folder));
         problems.AddRange(BookDays(themes));
         problems.AddRange(BookExpense(themes));
+        problems.AddRange(BookEscapeKeepsPanel(themes));
         problems.AddRange(BookCancel(themes));
         problems.AddRange(BookEarlierDay(themes));
         problems.AddRange(BookRefused(themes));
