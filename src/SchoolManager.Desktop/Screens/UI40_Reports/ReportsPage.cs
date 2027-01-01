@@ -9,7 +9,7 @@ using SchoolManager.Desktop.Common;
 namespace SchoolManager.Desktop.Screens.UI40_Reports;
 
 /// <summary>UI-40: links to the reports that this role may export, in groups. A report opens in their place.</summary>
-public sealed class ReportsPage : UserControl, IPageFooter
+public sealed class ReportsPage : UserControl, IPageFooter, IFitsNarrow
 {
     public const string NoReports = "There are no reports for you yet.";
 
@@ -35,7 +35,7 @@ public sealed class ReportsPage : UserControl, IPageFooter
             }
 
             var card = FormParts.Card(group.Key, lines);
-            card.Width = 440;
+            card.Width = CardWidth;
             card.Margin = new Thickness(0, 0, 16, 16);
             card.VerticalAlignment = VerticalAlignment.Top;
             _links.Children.Add(card);
@@ -46,10 +46,26 @@ public sealed class ReportsPage : UserControl, IPageFooter
             _links.Children.Add(FormParts.Text(NoReports));
         }
 
+        // A window of half a screen is narrower than a card and its margin: the card takes the width that is there (Issue 253).
+        _links.SizeChanged += (_, e) =>
+        {
+            foreach (var card in _links.Children.OfType<Border>())
+            {
+                card.Width = Math.Clamp(e.NewSize.Width - 16, 200, CardWidth);
+            }
+        };
         Content = _links;
     }
 
+    private const double CardWidth = 440;
+
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>
+    /// Issue 253 (DEC-155): the links fit a narrow window. An open report does not yet (its choices, preview and paper are made for the wide page):
+    /// it keeps the least width and the sideways scroll.
+    /// </summary>
+    public bool FitsNarrow => Content is not ReportView;
 
     /// <summary>Null while the links are shown.</summary>
     public ReportView? Report => Content as ReportView;
