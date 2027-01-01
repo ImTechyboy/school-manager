@@ -162,8 +162,33 @@ internal static partial class StudentsCheck
             GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"collect-half-{width}.png"));
         }
 
+        // BUG-767: after Save and print the receipt is still on the page, under "The payment is saved" (as in a wide window), the saved page is not cut,
+        // and it stays when the window goes wide and back.
+        ShellCheck.Click(view.MainButton!);
+        Until(() => view.Saved is not null && view.IsReady);
+        Settle(window);
+
+        if (!SettingsCheck.Words(view).Contains("Receipt no. 2026-27/0001") || !GalleryCheck.Elements(view).Any(one => one.Name == "ReceiptPreview" && one.IsVisible && one.ActualHeight > 0))
+        {
+            problems.Add($"{size}: the receipt is not on the page after the payment is saved");
+        }
+
+        problems.AddRange(CutTall(window, $"{size} after saving"));
+
+        foreach (var at in new[] { 1366, width })
+        {
+            window.Width = at;
+            ((FrameworkElement)window.Content).Width = at;
+            Settle(window);
+            var again = GalleryCheck.Elements(view).FirstOrDefault(one => one.Name == "ReceiptPreview" && one.IsVisible && one.ActualHeight > 0);
+
+            if (again is null || !SettingsCheck.Words(view).Contains("Receipt no. 2026-27/0001"))
+            {
+                problems.Add($"{size}: the receipt is not on the page after the window went to {at} wide");
+            }
+        }
+
         window.AskToLeave = () => true;
-        Named<MoneyBox>(view, "AmountReceived").Text = string.Empty;
         window.Close();
         return problems;
     }

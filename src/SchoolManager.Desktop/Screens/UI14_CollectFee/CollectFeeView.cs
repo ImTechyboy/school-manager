@@ -65,6 +65,11 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFi
     private readonly Border _card;
     private readonly Grid _form = new();
     private readonly StackPanel _stack = new();
+
+    // What the scroller holds and never changes: the form (or the card of a saved payment) in the slot, and under it the receipt when the page is narrow.
+    // So saving a payment changes the slot only, and the receipt stays on the page (BUG-767).
+    private readonly StackPanel _leftBody = new();
+    private readonly ContentControl _slot = new() { IsTabStop = false };
     private readonly Grid _page = new();
     private readonly ColumnDefinition _dateRoom = new() { Width = new GridLength(210) };
     private readonly Grid _lastRow = new();
@@ -420,7 +425,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFi
         _student.List.Margin = new Thickness(12 + 1 + LabelWidth, 12 + 1 + 42, 13, 0);
         _form.Children.Add(parts);
         _form.Children.Add(_student.List);
-        _left.Content = _form;
+        _slot.Content = _form;
+        _leftBody.Children.Add(_slot);
+        _left.Content = _leftBody;
     }
 
     // A page under StackBelow wide: the receipt goes under the form and the date under the amount (Issue 253). Wider, it is as it always was.
@@ -459,11 +466,11 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFi
             _page.Children.Remove(_receipt);
             Grid.SetColumn(_receipt, 0);
             _receipt.Margin = new Thickness(0, 12, 0, 0);
-            _stack.Children.Add(_receipt);
+            _leftBody.Children.Add(_receipt);
         }
         else
         {
-            _stack.Children.Remove(_receipt);
+            _leftBody.Children.Remove(_receipt);
             _receipt.Margin = default;
             Grid.SetColumn(_receipt, 2);
             _page.Children.Add(_receipt);
@@ -800,6 +807,12 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFi
         _clockRight.Visibility = _clockWrong ? Visibility.Visible : Visibility.Collapsed;
         FieldLabel.SetHasError(_amount, !_clockWrong && (_refusal.Length > 0 || _amount.InputError.Length > 0));
         AutomationProperties.SetHelpText(_amount, _message.Text);
+
+        // In a narrow window the clerk may have scrolled down to the receipt: a refusal must be in sight (BUG-769).
+        if (_refusal.Length > 0)
+        {
+            _message.BringIntoView();
+        }
     }
 
     // ---- The principal's own split ----
@@ -1105,7 +1118,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFi
         words.Children.Add(FormParts.Row(_next, _printAgain));
         var card = FormParts.Card("The payment is saved", words);
         card.VerticalAlignment = VerticalAlignment.Top;
-        _left.Content = card;
+        _slot.Content = card;
         _left.ScrollToTop();
         _receipt.Show(
             print.School.Name, saved.Number, print.Date, payer, lines, total, new Money(print.BalancePaise), print.PaidBy, print.Reference);
@@ -1169,7 +1182,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFi
         CloseSplit();
         _student.Show(null);
         ((Panel)_printState.Parent).Children.Remove(_printState);
-        _left.Content = _form;
+        _slot.Content = _form;
         Changed();
         _form.UpdateLayout();
         _student.Box.Focus();
