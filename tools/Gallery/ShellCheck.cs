@@ -256,6 +256,26 @@ internal static class ShellCheck
                     yield return $"{size}: after a side panel closes the page is at {scroll.HorizontalOffset:0}, not {before:0} (waited for it)";
                 }
 
+                // A step that comes after the close, in the same layout, moves the page to its left end (a part brought into view): the place is put
+                // back after that too. It is queued after the panel's own step, as it would come after it, so the check is red if the place is put back once.
+                scroll.ScrollToHorizontalOffset(Math.Min(120, scroll.ScrollableWidth));
+                window.UpdateLayout();
+                var kept = scroll.HorizontalOffset;
+                drawer.IsOpen = true;
+                window.UpdateLayout();
+                Pump();
+                drawer.IsOpen = false;
+                window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => scroll.ScrollToLeftEnd());
+                window.UpdateLayout();
+                Pump();
+                PumpUntil(() => Math.Abs(scroll.HorizontalOffset - kept) <= 0.5);
+                window.UpdateLayout();
+
+                if (Math.Abs(scroll.HorizontalOffset - kept) > 0.5)
+                {
+                    yield return $"{size}: after a side panel closes and a later step moves the page to its left end, the page is at {scroll.HorizontalOffset:0}, not {kept:0}";
+                }
+
                 // BUG-729: a panel that closes because another page opens does not move that page.
                 scroll.ScrollToHorizontalOffset(Math.Min(120, scroll.ScrollableWidth));
                 window.UpdateLayout();
