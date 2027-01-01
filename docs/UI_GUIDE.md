@@ -358,7 +358,7 @@ Roles: **P** Principal, **AD** Admin, **AC** Accountant, **AM** Admission Clerk,
 ```
 
 - **Width at 1366 with the sidebar open:** main column 798, gap 16, receipt 316, page padding 16 each side.
-- **Paid by:** five equal buttons in one row that never wraps. The row gets the full width of the card, so each button is at least 120 wide at 1366 x 720 with the sidebar open. At 125% scaling each is at least 100 wide. Below 960 wide the receipt goes under the form, and below 640 the Status column hides; in a 540 wide window each button is about 65 wide (the row still never wraps), and its text is never cut (BUG-771). They act as one group, and the arrow keys move between them.
+- **Paid by:** five buttons of about equal width. The row gets the full width of the card, so each button is at least 120 wide at 1366 x 720 with the sidebar open; at 125% scaling each is at least 100. In a narrow window each is at least 85 wide and its text is never cut; where five do not fit beside each other (a window of about 546 wide) they stand in two rows. When the page is narrower than 960 the receipt goes under the form, and below 640 the Status column hides (BUG-771, BUG-852; the widths are those of the page, not of the window). They act as one group, and the arrow keys move between them.
 - **Nothing is squeezed.** The left column (student card, messages, fee table, note) scrolls as one area. The fee table always shows all its rows and has no scroll bar of its own. The receipt has its own scroll. The footer stays in place.
 - **Reason box:** one line, 40 high, right above the footer: label on the left, box on the right. It does not scroll (DEC-82). It shows only during an override.
 - **Messages** use one line under the student card.
