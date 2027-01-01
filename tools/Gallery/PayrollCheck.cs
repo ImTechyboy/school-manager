@@ -273,9 +273,9 @@ internal static class PayrollCheck
         }
     }
 
-    // The table gets narrower: the spare columns are hidden in the ONE layout that is done, and the rows of the grid, which it fits in steps
-    // of its own, follow within a second. (The spare columns were hidden in a later step, and the check read the rows before the grid had
-    // fitted them: "Net pay ends at 569 of 478", and a row of 714 shown as 442.)
+    // The table gets narrower while it is open: the spare columns are hidden in the ONE layout that is done (ListTable fits them in the layout
+    // pass, before the grid is drawn). Before that, the grid was drawn with all seven columns and was not drawn again when four were hidden, so
+    // "Net pay" and "Paid" stayed past the edge ("Net pay ends at 569 of 478"). The words of the headings and of the rows must end inside the table.
     private static IEnumerable<string> FitsInOneLayout(ShellWindow window, PayrollPage page, string where)
     {
         var table = page.Table;
@@ -298,6 +298,17 @@ internal static class PayrollCheck
         if (need > room + 0.5)
         {
             yield return $"{where}: after one layout the table of {narrow:0} wide still has columns that need {need:0}";
+        }
+
+        Pump(window);
+
+        foreach (var word in GalleryCheck.Elements(table).OfType<TextBlock>()
+            .Where(one => one.IsVisible && one.ActualWidth > 0 && one.Text.Length > 0)
+            .Select(one => (Text: one.Text, Edge: one.TranslatePoint(new Point(one.ActualWidth, 0), table).X))
+            .Where(one => one.Edge > table.ActualWidth + 0.5)
+            .Take(4))
+        {
+            yield return $"{where}: in the table of {table.ActualWidth:0} wide the word {word.Text} ends at {word.Edge:0}";
         }
 
         table.ClearValue(FrameworkElement.WidthProperty);

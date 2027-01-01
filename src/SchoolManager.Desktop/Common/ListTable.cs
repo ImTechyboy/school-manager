@@ -371,8 +371,8 @@ public sealed class ListTable : DataGrid
 
     /// <summary>
     /// When the table gets wider or narrower (a side panel opens or closes), the spare columns are fitted again. It is done in the layout
-    /// pass itself, before the grid measures its columns, so that one layout is enough and no column stands past the edge for a moment
-    /// (a check that read the columns between the two steps saw them too wide).
+    /// pass itself, before the grid measures its columns, so that one layout is enough. (The grid used to be drawn with all its columns and was not drawn
+    /// again when some were hidden afterwards, so the last columns stood past the edge of the table and stayed there.)
     /// </summary>
     protected override Size MeasureOverride(Size availableSize)
     {
