@@ -690,6 +690,18 @@ internal static class StaffCheck
                 {
                     yield return problem;
                 }
+
+                foreach (var problem in BrokenWords(outer, $"Staff, {staff.PayrollTabs.Items[at]}, at {width} wide"))
+                {
+                    yield return problem;
+                }
+
+                // The phone column is the contact column and stays in the smallest windows (BUG-798).
+                if (staff.StaffTable is { IsVisible: true } list
+                    && !list.Columns.Any(column => Equals(column.Header, "Phone") && column.Visibility == Visibility.Visible))
+                {
+                    yield return $"Staff, {staff.PayrollTabs.Items[at]}, at {width} wide: the Phone column is not shown";
+                }
             }
 
             // The drawer of one person fits as well, and the page does not jump to 992 wide while it is open.
@@ -707,6 +719,23 @@ internal static class StaffCheck
             }
 
             window.Close();
+        }
+    }
+
+    // A word with no space in it (a phone number, "Deduction") that stands on two lines is broken in the middle: the column is too narrow for it.
+    private static IEnumerable<string> BrokenWords(FrameworkElement page, string where)
+    {
+        foreach (var text in GalleryCheck.Elements(page).OfType<TextBlock>()
+            .Where(one => one.IsVisible && one.ActualWidth > 0 && one.TextWrapping != TextWrapping.NoWrap && one.Text.Length > 0 && !one.Text.Any(char.IsWhiteSpace))
+            .Take(400))
+        {
+            var shown = text.ActualWidth;
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            if (text.DesiredSize.Width > shown + 0.5)
+            {
+                yield return $"{where}: the word \"{text.Text}\" is broken over two lines ({text.DesiredSize.Width:0} needed, {shown:0} shown)";
+            }
         }
     }
 

@@ -782,9 +782,9 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNar
     {
         var table = new ListTable { Source = _rows };
         var job = Column("Job", nameof(StaffLine.Job), 2, 90);
-        var phone = Column("Phone", nameof(StaffLine.Phone), 2, 100);
+        var phone = Column("Phone", nameof(StaffLine.Phone), 2, 106);
         var login = Column("Login", nameof(StaffLine.Login), 2, 90);
-        table.Columns.Add(Column("Number", nameof(StaffLine.StaffNo), 1, 75));
+        table.Columns.Add(Column("Number", nameof(StaffLine.StaffNo), 1, 70));
         table.Columns.Add(Column("Name", nameof(StaffLine.Name), 3, 120));
         table.Columns.Add(job);
         table.Columns.Add(phone);
@@ -805,7 +805,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNar
             CanUserSort = true,
             HeaderStyle = Look("ColumnHeading"),
             CellTemplate = new DataTemplate { VisualTree = pill },
-            Width = new DataGridLength(120),
+            Width = new DataGridLength(112),
         });
         table.RowOpened += (_, row) => Open(((StaffLine)row).Row);
         return table;
