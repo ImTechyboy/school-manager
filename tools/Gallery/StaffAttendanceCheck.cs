@@ -32,6 +32,7 @@ internal static class StaffAttendanceCheck
         problems.AddRange(NoMachine(themes, folder));
         problems.AddRange(ImportPunchesWindow(themes));
         problems.AddRange(EscapeClosesListFirst());
+        problems.AddRange(EscapeClosesCalendarFirst());
         problems.AddRange(LatePunch(themes, folder));
         problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
@@ -424,6 +425,38 @@ internal static class StaffAttendanceCheck
             if (window.IsVisible)
             {
                 yield return "Esc does not close the window when no list is open";
+            }
+        }
+
+        window.Close();
+    }
+
+    // BUG-813: the calendar of a date box closes itself and lets the key go on, so the window must leave that one Esc alone.
+    private static IEnumerable<string> EscapeClosesCalendarFirst()
+    {
+        var picker = new DatePicker();
+        var window = new Window { Width = 300, Height = 200, ShowInTaskbar = false, Left = 0, Top = 0, Content = picker };
+        StaffAttendancePage.CloseOnEscape(window);
+        window.Show();
+        ShellCheck.Pump();
+        picker.IsDropDownOpen = true;
+        ShellCheck.Pump();
+        Escape(picker);
+
+        if (!window.IsVisible)
+        {
+            yield return "Esc closes the window while the calendar of a date box is open";
+        }
+        else
+        {
+            // The calendar closes itself with that key (as the control does); the next Esc is for the window.
+            picker.IsDropDownOpen = false;
+            ShellCheck.Pump();
+            Escape(picker);
+
+            if (window.IsVisible)
+            {
+                yield return "Esc does not close the window after the calendar is closed";
             }
         }
 
