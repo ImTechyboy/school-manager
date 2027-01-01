@@ -74,22 +74,22 @@ internal sealed class DetailsTab : UserControl
 
             foreach (var sibling in siblings)
             {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+                var words = new StackPanel();
+                words.Children.Add(FormParts.Text(sibling.Name));
+                words.Children.Add(FormParts.Text($"{sibling.ClassName}  ·  Admission no. {sibling.AdmissionNo}", "Label"));
 
                 if (remove is not null)
                 {
                     var button = FormParts.Button("Remove", "QuietButton", async () => await remove(sibling));
                     button.Name = "RemoveSibling";
                     System.Windows.Automation.AutomationProperties.SetName(button, $"Remove {sibling.Name} from the brothers and sisters");
-                    DockPanel.SetDock(button, Dock.Right);
-                    row.Children.Add(button);
+                    family.Children.Add(new BesideOrBelow(words, button) { Margin = new Thickness(0, 0, 0, 8), WordsLeast = 160 });
                 }
-
-                var words = new StackPanel();
-                words.Children.Add(FormParts.Text(sibling.Name));
-                words.Children.Add(FormParts.Text($"{sibling.ClassName}  ·  Admission no. {sibling.AdmissionNo}", "Label"));
-                row.Children.Add(words);
-                family.Children.Add(row);
+                else
+                {
+                    words.Margin = new Thickness(0, 0, 0, 8);
+                    family.Children.Add(words);
+                }
             }
 
             if (siblings.Count == 0)
@@ -231,18 +231,17 @@ internal sealed class FeesTab : UserControl
         var due = FormParts.Text(
             $"Due up to today: {Sum(money, fee => fee.DueOn <= today)}   ·   Due later: {Sum(money, fee => fee.DueOn > today)}",
             "SectionTitle");
-        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-
         if (collect is not null)
         {
             var take = FormParts.Button("Collect fee", "SecondButton", collect);
             take.Name = "CollectFee";
-            DockPanel.SetDock(take, Dock.Right);
-            top.Children.Add(take);
+            page.Children.Add(new BesideOrBelow(due, take) { Margin = new Thickness(0, 0, 0, 12), WordsLeast = 200 });
         }
-
-        top.Children.Add(due);
-        page.Children.Add(top);
+        else
+        {
+            due.Margin = new Thickness(0, 0, 0, 12);
+            page.Children.Add(due);
+        }
 
         var fees = new PagedRows<FeeLine>(money.Fees.Select(fee => new FeeLine(fee, today)))
             .SortBy(nameof(FeeLine.Type), line => line.Type)
@@ -304,7 +303,7 @@ internal sealed class FeesTab : UserControl
         Section(
             page, "Discounts and removed fines on each fee", "None.", discounts, ["Approved by", "Reason", "Date"],
             FormParts.Column("Date", nameof(DiscountLine.Date), 115, isShare: false),
-            FormParts.Column("Fee", nameof(DiscountLine.Fee), 3),
+            FormParts.Column("Fee", nameof(DiscountLine.Fee), 3, longest: "Tuition, July 2026"),
             FormParts.Column("Amount", nameof(DiscountLine.Amount), 105, isShare: false, isNumber: true),
             FormParts.Column("Reason", nameof(DiscountLine.Reason), 3),
             FormParts.Column("Approved by", nameof(DiscountLine.By), 2),
@@ -319,22 +318,21 @@ internal sealed class FeesTab : UserControl
 
         foreach (var one in money.OptOuts)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left };
+            var words = new StackPanel();
+            words.Children.Add(FormParts.Text($"{one.FeeType}: {one.Reason}"));
+            words.Children.Add(FormParts.Text($"{FormParts.Moment(one.At)}, {one.By}", "Label"));
 
             if (mayOptOut)
             {
                 var again = FormParts.Button("Undo opt-out", "SecondButton", async () => await undo(one));
                 again.VerticalAlignment = VerticalAlignment.Center;
-                again.Margin = new Thickness(16, 0, 0, 0);
-                DockPanel.SetDock(again, Dock.Right);
-                row.Children.Add(again);
+                page.Children.Add(new BesideOrBelow(words, again) { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left });
             }
-
-            var words = new StackPanel();
-            words.Children.Add(FormParts.Text($"{one.FeeType}: {one.Reason}"));
-            words.Children.Add(FormParts.Text($"{FormParts.Moment(one.At)}, {one.By}", "Label"));
-            row.Children.Add(words);
-            page.Children.Add(row);
+            else
+            {
+                words.Margin = new Thickness(0, 0, 0, 8);
+                page.Children.Add(words);
+            }
         }
 
         if (mayOptOut && money.CanOptOut.Count > 0)
@@ -390,16 +388,11 @@ internal sealed class FeesTab : UserControl
         page.Children.Add(Line(words, button));
     }
 
-    private static DockPanel Line(string words, Button button)
+    private static BesideOrBelow Line(string words, Button button)
     {
-        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 16), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left };
-        button.Margin = new Thickness(16, 0, 0, 0);
-        DockPanel.SetDock(button, Dock.Right);
-        row.Children.Add(button);
         var text = FormParts.Text(words);
         text.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(text);
-        return row;
+        return new BesideOrBelow(text, button) { Margin = new Thickness(0, 0, 0, 16), MaxWidth = 700, HorizontalAlignment = HorizontalAlignment.Left };
     }
 
     private static void Given(StackPanel page, DiscountButtons manual)
@@ -444,11 +437,8 @@ internal sealed class FeesTab : UserControl
             words.Children.Add(FormParts.Text(
                 $"{one.Reason}  ·  Given on {IndianFormat.Date(one.GivenOn)} by {one.GivenBy}  ·  Takes off {IndianFormat.Rupees(one.TakenOff)} in all",
                 "Label"));
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
-            DockPanel.SetDock(buttons, Dock.Right);
-            row.Children.Add(buttons);
-            row.Children.Add(words);
-            page.Children.Add(row);
+            buttons.Margin = new Thickness(0, 4, 0, 0);
+            page.Children.Add(new BesideOrBelow(words, buttons) { Margin = new Thickness(0, 0, 0, 8), MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left });
         }
 
         Button? add = null;
@@ -527,15 +517,12 @@ internal sealed class DocumentsTab : UserControl
             var save = FormParts.Button("Save a copy", "SecondButton", () => copy(document));
             save.Margin = new Thickness(8, 0, 0, 0);
             buttons.Children.Add(save);
-            DockPanel.SetDock(buttons, Dock.Right);
 
             var words = new StackPanel();
             words.Children.Add(FormParts.Text(document.Title));
             words.Children.Add(FormParts.Text(
                 $"{document.FileName}  ·  Added on {IndianFormat.Date(DateOnly.FromDateTime(document.AddedAt.LocalDateTime))}", "Label"));
-            var row = new DockPanel();
-            row.Children.Add(buttons);
-            row.Children.Add(words);
+            var row = new BesideOrBelow(words, buttons) { WordsLeast = 160 };
             var line = new Border
             {
                 Child = row, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8),
@@ -557,7 +544,9 @@ internal sealed class DocumentsTab : UserControl
         }
 
         page.HorizontalAlignment = HorizontalAlignment.Left;
-        page.MinWidth = 560;
+
+        // At least 560 wide where there is room for it, and no wider than the room (Issue 253).
+        SizeChanged += (_, e) => page.MinWidth = Math.Min(560, e.NewSize.Width);
         Content = page;
     }
 }
