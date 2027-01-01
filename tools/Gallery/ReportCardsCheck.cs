@@ -218,10 +218,22 @@ internal static class ReportCardsCheck
     {
         foreach (var finalised in new[] { false, true })
         {
-            foreach (var (width, height) in HalfWidthProbe.Sizes)
+            // The full window as well: a wide window looks as before, the card beside the list of students.
+            foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
             {
                 var (window, page, _, _) = Open(themes, new Cards { Finalised = finalised }, Role.Principal, false, width, height);
                 var where = $"Report cards{(finalised ? ", finalised" : string.Empty)}, at {width} wide";
+
+                if (width == 1366)
+                {
+                    var tick = GalleryCheck.Elements(page).OfType<CheckBox>().FirstOrDefault(one => one.IsVisible);
+                    var marks = GalleryCheck.Elements(page).OfType<TextBlock>().FirstOrDefault(one => one.IsVisible && one.Text.Contains("Maths:", StringComparison.Ordinal));
+
+                    if (tick is null || marks is null || marks.TranslatePoint(default, page).X < tick.TranslatePoint(default, page).X + 150)
+                    {
+                        yield return $"{where}: the card is not beside the list of students, as it was before";
+                    }
+                }
 
                 foreach (var problem in HalfWidthProbe.Problems(window, page, where))
                 {
