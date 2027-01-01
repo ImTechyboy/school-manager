@@ -675,6 +675,19 @@ internal static partial class StudentsCheck
             yield return "Previous dues are not saved and shown on the Fees tab";
         }
 
+        // BUG-799: in a wide window the Edit button stands next to its words, not far off at the right edge.
+        var words = GalleryCheck.Elements(page).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && text.Text.Contains("from before the school's fees started", StringComparison.Ordinal));
+        var edit = Named<Button>(page, "EditPreviousDues");
+
+        if (words is null)
+        {
+            yield return "Previous dues: the words of the previous dues are not on show, so the place of the Edit button was not checked";
+        }
+        else if (edit.TranslatePoint(default, page).X - words.TranslatePoint(new Point(words.ActualWidth, 0), page).X is var gap && (gap < -0.5 || gap > 20))
+        {
+            yield return $"Previous dues: the Edit button starts {gap:0} after its words, not next to them";
+        }
+
         // Once money is paid towards them, the principal is told why Edit is gone.
         school.PreviousIsPaid = true;
         window.Close();
