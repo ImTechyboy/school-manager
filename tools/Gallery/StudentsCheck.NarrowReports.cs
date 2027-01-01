@@ -56,48 +56,78 @@ internal static partial class StudentsCheck
 
             window.Close();
 
-            if (width < 540 || width > 1366)
+            // Every report that the principal opens, at 683 and 546: the page does not scroll sideways, the paper keeps its columns whole (only its own frame
+            // scrolls sideways), the choices stand above it, it has at least 260 high, and Print, PDF and Excel are inside the window (BUG-773, BUG-775).
+            var kinds = width is 683 or 546
+                ? "DailyCollection FeeTypes UnpaidFees Discounts CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays MonthlyRegister LowAttendance ClassResults SubjectAverages SalaryRegister Advances"
+                    .Split(' ').Select(Enum.Parse<ReportKind>).ToList()
+                : [ReportKind.DailyCollection];
+
+            foreach (var kind in kinds)
             {
-                continue;
-            }
+                (window, page) = OpenReports(themes, new Books(new School()), Role.Principal, width, height);
+                scroll = (ScrollViewer)window.FindName("PageScroll");
+                var view = OpenReport(window, page, kind);
+                size = $"open report {kind} {width}";
 
-            (window, page) = OpenReports(themes, new Books(new School()), Role.Principal, width, height);
-            scroll = (ScrollViewer)window.FindName("PageScroll");
-            var view = OpenReport(window, page, ReportKind.DailyCollection);
-            size = $"open report {width}";
-
-            if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
-            {
-                problems.Add($"{size}: the page scrolls sideways");
-            }
-
-            var paper = Named<ListBox>(view, "PaperLines");
-            var choices = GalleryCheck.Elements(view).OfType<ReportPage>().Single();
-            var stacked = width < 760;
-
-            if (choices.IsStacked != stacked)
-            {
-                problems.Add($"{size}: the choices are {(choices.IsStacked ? "above" : "beside")} the paper");
-            }
-
-            foreach (var part in new FrameworkElement[] { paper, choices.ExcelButton!, choices.PdfButton!, choices.PrintButton! })
-            {
-                var edge = part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X;
-
-                if (edge > scroll.ViewportWidth + 0.5)
+                if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
                 {
-                    problems.Add($"{size}: {part.Name.Replace("PART_", string.Empty, StringComparison.Ordinal)} is cut off by the window ({edge:0} of {scroll.ViewportWidth:0})");
+                    problems.Add($"{size}: the page scrolls sideways");
                 }
+
+                var frame = Named<ScrollViewer>(view, "PaperFrame");
+                var choices = GalleryCheck.Elements(view).OfType<ReportPage>().Single();
+                var stacked = width < 760;
+
+                if (choices.IsStacked != stacked)
+                {
+                    problems.Add($"{size}: the choices are {(choices.IsStacked ? "above" : "beside")} the paper");
+                }
+
+                if (stacked && frame.ActualHeight < 255)
+                {
+                    problems.Add($"{size}: the paper has only {frame.ActualHeight:0} high");
+                }
+
+                foreach (var part in new FrameworkElement[] { frame, choices.ExcelButton!, choices.PdfButton!, choices.PrintButton! })
+                {
+                    var edge = part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X;
+
+                    if (edge > scroll.ViewportWidth + 0.5)
+                    {
+                        problems.Add($"{size}: {part.Name.Replace("PART_", string.Empty, StringComparison.Ordinal)} is cut off by the window ({edge:0} of {scroll.ViewportWidth:0})");
+                    }
+                }
+
+                // No amount, date or receipt number is broken in two, as in WholeWords. The frame may scroll sideways, so the words are measured, not looked at.
+                foreach (var text in Below(Named<ListBox>(view, "PaperLines")).OfType<TextBlock>())
+                {
+                    if (text.Text.Length is 0 or > 14 || text.Text.Contains(' ', StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var one = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+                    one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                    if (one.DesiredSize.Width > text.ActualWidth + 0.5)
+                    {
+                        problems.Add($"{size}: {text.Text} is broken in two");
+                    }
+                }
+
+                if (kind == ReportKind.DailyCollection)
+                {
+                    problems.AddRange(CutTall(window, size));
+
+                    if (width is 683 or 546)
+                    {
+                        GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"report-half-{width}.png"));
+                    }
+                }
+
+                window.Close();
             }
-
-            problems.AddRange(CutTall(window, size));
-
-            if (width is 683 or 546)
-            {
-                GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"report-half-{width}.png"));
-            }
-
-            window.Close();
         }
 
         return problems;

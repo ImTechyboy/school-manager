@@ -21,10 +21,23 @@ public sealed class ReportView : UserControl, IFitsNarrow
     // Under this width the choices stand above the paper (Issue 253): 260 for the choices, 16, and at least 440 for the paper.
     private const double StackBelow = 760;
 
+    // The least height of the whole report when the choices stand above the paper: the head, the choices, 260 for the paper and the buttons.
+    private const double StackedLeast = 600;
+
     private readonly ReportParts _parts;
     private readonly CurrentUser _user;
     private readonly ReportInfo _report;
     private readonly ReportPage _page = new() { CanExport = true, IsExportOn = false };
+    // In a window of half a screen the paper keeps the width its columns need and scrolls sideways in this frame, headings and lines together, so an
+    // amount, a date or a receipt number is never broken in two. The page itself does not scroll sideways (Issue 253, BUG-773).
+    private readonly ScrollViewer _frame = new()
+    {
+        Name = "PaperFrame",
+        Focusable = false,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
+
     private readonly PaperTable _paper = new() { Name = "Paper", Visibility = Visibility.Collapsed };
     private readonly TextBlock _state = PaperTable.Ink(FormParts.Text(string.Empty, below: 12));
     private readonly Button _retry;
@@ -80,7 +93,9 @@ public sealed class ReportView : UserControl, IFitsNarrow
         _instead.Children.Add(_retry);
         var preview = new Grid();
         preview.Children.Add(_instead);
-        preview.Children.Add(_paper);
+        _frame.Content = _paper;
+        _frame.SizeChanged += (_, _) => FitPaper();
+        preview.Children.Add(_frame);
         _page.Preview = preview;
         _choices = Choices();
         _page.Choices = _choices;
@@ -123,7 +138,14 @@ public sealed class ReportView : UserControl, IFitsNarrow
         over.Children.Add(Export);
         Content = over;
         PageRoom.Fill(this);
-        SizeChanged += (_, e) => _page.IsStacked = e.NewSize.Width < StackBelow;
+        SizeChanged += (_, e) =>
+        {
+            _page.IsStacked = e.NewSize.Width < StackBelow;
+
+            // With the choices above it, the paper has at least this much room, and the page scrolls down (BUG-775).
+            MinHeight = _page.IsStacked ? StackedLeast : 0;
+            FitPaper();
+        };
 
         _period.SelectionChanged += async (_, _) => await ChosenAsync(PeriodChosen);
         _from.SelectedDateChanged += async (_, _) => await ChosenAsync();
@@ -144,6 +166,15 @@ public sealed class ReportView : UserControl, IFitsNarrow
     }
 
     public event EventHandler? BackAsked;
+
+    // Beside the choices the paper takes the room it has, as it always did. Above them the room may be less than the columns need: then the paper keeps
+    // the width they need, and its frame scrolls sideways.
+    private void FitPaper()
+    {
+        var narrow = _page.IsStacked && _paper.Needed > 0 && _frame.ActualWidth > 0 && _frame.ActualWidth < _paper.Needed;
+        _frame.HorizontalScrollBarVisibility = narrow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        _paper.Width = narrow ? _paper.Needed : double.NaN;
+    }
 
     /// <summary>The report fits a window of half a screen: the choices above the paper, and the paper's columns share the width (Issue 253).</summary>
     public bool FitsNarrow => true;
@@ -366,6 +397,7 @@ public sealed class ReportView : UserControl, IFitsNarrow
         }
 
         _paper.Show(made.Value);
+        FitPaper();
         _instead.Visibility = Visibility.Collapsed;
         _paper.Visibility = Visibility.Visible;
         _page.IsExportOn = !_busy;
