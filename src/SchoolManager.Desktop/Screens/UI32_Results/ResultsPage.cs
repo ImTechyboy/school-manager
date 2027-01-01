@@ -15,7 +15,7 @@ namespace SchoolManager.Desktop.Screens.UI32_Results;
 /// only by its Save button (DEC-114), and a choice that would drop an unsaved one asks first. An admin can look but not change.
 /// The rules are in the actions: this page only shows what they say.
 /// </summary>
-public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
+public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter, IFitsNarrow
 {
     public const string NoClasses = "No exam is set up for any class yet.";
     public const string NotDecided = "Suggestion";
@@ -35,6 +35,10 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
     private readonly TextBox _unlockReason = FormParts.Box(longest: 200);
     private readonly Button _unlockButton = new() { Content = "Unlock results", Name = "UnlockResults" };
     private readonly List<Line> _lines = [];
+    private readonly List<(Grid Grid, List<(UIElement El, int Col)> Parts)> _shapes = [];
+    private readonly ScrollViewer _scroll;
+    private Grid? _header;
+    private bool _narrow;
     private ResultsSheet? _sheet;
     private object? _shown;
     private long _sectionId;
@@ -61,7 +65,12 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         AutomationProperties.SetName(_unlockReason, "Reason to unlock");
 
         _unlock.Children.Add(FormParts.Text("These results are finalised. Marks cannot be changed until they are unlocked.", "Body", 6));
-        _unlock.Children.Add(FormParts.Row(_unlockReason, _unlockButton));
+        _unlockReason.Margin = new Thickness(0, 0, 8, 8);
+        _unlockButton.Margin = new Thickness(0, 0, 0, 8);
+        var unlockRow = new WrapPanel();
+        unlockRow.Children.Add(_unlockReason);
+        unlockRow.Children.Add(_unlockButton);
+        _unlock.Children.Add(unlockRow);
 
         var page = new StackPanel();
         page.Children.Add(FormParts.Text("Results and moving up", "SectionTitle", 8));
@@ -71,7 +80,20 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         page.Children.Add(_rows);
         page.Children.Add(_notReady);
         page.Children.Add(_unlock);
-        Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page };
+
+        // Room for the whole table: one line for each student. Less room: the name and the result on the first line, the rest under it (Issue 253).
+        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = page };
+        Content = _scroll;
+        _scroll.ScrollChanged += (_, _) =>
+        {
+            var narrow = _scroll.ViewportWidth < Widths.Sum() + 8;
+
+            if (narrow != _narrow)
+            {
+                _narrow = narrow;
+                Reshape();
+            }
+        };
 
         _class.SelectionChanged += async (_, _) => await ChosenAsync();
         _retry.Click += async (_, _) => await LoadAsync();
@@ -81,6 +103,9 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
     }
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>The rows wrap under the name when the room is short, so the page fits half a screen (Issue 253, DEC-155).</summary>
+    public bool FitsNarrow => true;
 
     public Button? MainButton => _principal ? _finalise : null;
 
@@ -194,15 +219,20 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
     {
         _rows.Children.Clear();
         _lines.Clear();
+        _shapes.Clear();
         _notReady.Children.Clear();
         var edit = _principal && !sheet.Finalised;
-        _rows.Children.Add(Header(edit));
+        _header = Header(edit);
+        _rows.Children.Add(_header);
+        Keep(_header);
 
         foreach (var line in sheet.Lines)
         {
             var own = new Line(line);
             _lines.Add(own);
-            _rows.Children.Add(Row(own, edit));
+            var row = Row(own, edit);
+            _rows.Children.Add(row);
+            Keep(row);
         }
 
         if (sheet.NotReady.Count > 0 && !sheet.Finalised)
@@ -220,6 +250,116 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
         _finalise.Content = $"Finalise {ClassName()}";
         UpdateFinalise();
         Changed();
+    }
+
+    private static readonly string[] Labels = ["Roll", "Name", "Overall", "Grade", "Result", "Suggestion", "Decision", "Reason", string.Empty, "Unpaid fees"];
+
+    private void Keep(Grid grid)
+    {
+        _shapes.Add((grid, [.. grid.Children.Cast<UIElement>().Select(one => (one, Grid.GetColumn(one)))]));
+        Shape(grid, _shapes[^1].Parts);
+        grid.Margin = _narrow ? new Thickness(0, 2, 0, 10) : new Thickness(0, 2, 0, 2);
+    }
+
+    private void Reshape()
+    {
+        foreach (var (grid, parts) in _shapes)
+        {
+            Shape(grid, parts);
+            grid.Margin = _narrow && grid != _header ? new Thickness(0, 2, 0, 10) : new Thickness(0, 2, 0, 2);
+        }
+    }
+
+    // One line for each student when the room allows; else the roll, name, overall, grade and result, with the rest in a wrapping line under them.
+    private void Shape(Grid grid, List<(UIElement El, int Col)> parts)
+    {
+        foreach (var (element, _) in parts)
+        {
+            if ((element as FrameworkElement)?.Parent is Panel owner)
+            {
+                owner.Children.Remove(element);
+            }
+        }
+
+        grid.Children.Clear();
+        grid.ColumnDefinitions.Clear();
+        grid.RowDefinitions.Clear();
+
+        if (grid == _header)
+        {
+            grid.Visibility = _narrow ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        if (!_narrow)
+        {
+            foreach (var width in Widths)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+            }
+
+            foreach (var (element, column) in parts)
+            {
+                Sized(element, wide: true);
+                Grid.SetRow(element, 0);
+                Grid.SetColumn(element, column);
+                grid.Children.Add(element);
+            }
+
+            return;
+        }
+
+        foreach (var width in new[] { 44d, 0, 80, 56, 90 })
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
+        }
+
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var rest = new WrapPanel();
+        Grid.SetRow(rest, 1);
+        Grid.SetColumnSpan(rest, 5);
+
+        foreach (var (element, column) in parts)
+        {
+            Sized(element, wide: false);
+
+            if (column <= 4)
+            {
+                Grid.SetRow(element, 0);
+                Grid.SetColumn(element, column);
+                grid.Children.Add(element);
+                continue;
+            }
+
+            var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16, 4) };
+
+            if (Labels[column].Length > 0)
+            {
+                var label = FormParts.Text(Labels[column], "Label");
+                label.VerticalAlignment = VerticalAlignment.Center;
+                label.Margin = new Thickness(0, 0, 6, 0);
+                item.Children.Add(label);
+            }
+
+            item.Children.Add(element);
+            rest.Children.Add(item);
+        }
+
+        grid.Children.Add(rest);
+    }
+
+    // In a column the box fills it; in a wrapping line it has a width of its own.
+    private static void Sized(UIElement element, bool wide)
+    {
+        switch (element)
+        {
+            case ComboBox choice:
+                choice.Width = wide ? double.NaN : 120;
+                break;
+            case TextBox box:
+                box.Width = wide ? double.NaN : 200;
+                break;
+        }
     }
 
     private static readonly double[] Widths = [44, 190, 80, 56, 84, 120, 120, 170, 90, 100];
@@ -352,6 +492,9 @@ public sealed class ResultsPage : UserControl, IUnsavedWork, IPageFooter
 
         Say(string.Empty);
         await ShowAsync(_sectionId, $"Saved {DateTime.Now:h:mm tt}", [.. _lines.Where(one => one.Dirty && !ReferenceEquals(one, own))]);
+
+        // The keyboard stays with that student (DEC-48, BUG-816).
+        _lines.FirstOrDefault(one => one.Source.EnrolmentId == own.Source.EnrolmentId)?.Decision.Focus();
     }
 
     /// <summary>What the question before finalising says. It warns once, when students have no remark: remarks lock with the results.</summary>
