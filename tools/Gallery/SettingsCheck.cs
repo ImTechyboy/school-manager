@@ -398,7 +398,14 @@ internal static class SettingsCheck
                 {
                     tabs.SelectedIndex = at;
                     window.UpdateLayout();
-                    ShellCheck.Pump();
+
+                    // A section loads its content a moment after it is chosen, so wait before looking (BUG-788).
+                    for (var wait = 0; wait < 4; wait++)
+                    {
+                        ShellCheck.Pump();
+                        Thread.Sleep(100);
+                    }
+
                     ShellCheck.Pump();
                     var name = $"Settings as {role}, {tabs.Items[at]}, at {width} wide";
 

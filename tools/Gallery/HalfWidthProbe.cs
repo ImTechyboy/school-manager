@@ -34,6 +34,19 @@ internal static class HalfWidthProbe
             yield return $"{size}: {part.Part.GetType().Name} {(part.Part is TextBlock text ? text.Text : part.Part.Name)} ends at {part.Edge:0} of {scroll.ViewportWidth:0}";
         }
 
+        // Text shortened with dots where the whole text would need more room (DEC-155: names wrap, they are never cut with dots).
+        foreach (var text in GalleryCheck.Elements(page).OfType<TextBlock>()
+            .Where(one => one.IsVisible && one.ActualWidth > 0 && one.TextTrimming != TextTrimming.None && one.TextWrapping == TextWrapping.NoWrap && one.Text.Length > 0)
+            .Take(200))
+        {
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            if (text.DesiredSize.Width > text.ActualWidth + 0.5)
+            {
+                yield return $"{size}: \"{text.Text}\" is cut with dots ({text.DesiredSize.Width:0} needed, {text.ActualWidth:0} shown)";
+            }
+        }
+
         foreach (var problem in GalleryCheck.Cut(page))
         {
             yield return $"{size}: {problem}";

@@ -507,7 +507,7 @@ public partial class UsersSection : UserControl, IUnsavedWork
         Header = heading,
         Binding = new Binding(property) { Mode = BindingMode.OneWay },
         SortMemberPath = property,
-        ElementStyle = Look("CellText"),
+        ElementStyle = Look("CellWrap"),
         HeaderStyle = Look("ColumnHeading"),
         Width = new DataGridLength(share, DataGridLengthUnitType.Star),
     };

@@ -111,11 +111,11 @@ public sealed class HistoryView : UserControl
 
         var table = new ListTable();
         table.Columns.Add(FormParts.Column("When", nameof(HistoryListLine.When), 190, isShare: false));
-        var who = FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false);
-        var about = FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false);
+        var who = FormParts.Column("User", nameof(HistoryListLine.User), 2, canSort: false, wraps: true);
+        var about = FormParts.Column("About", nameof(HistoryListLine.About), 3, canSort: false, wraps: true);
         who.MinWidth = 90;
         about.MinWidth = 120;
-        var what = FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false);
+        var what = FormParts.Column("What was done", nameof(HistoryListLine.What), 3, canSort: false, wraps: true);
         what.MinWidth = 130;
         table.Columns.Add(who);
         table.Columns.Add(what);
