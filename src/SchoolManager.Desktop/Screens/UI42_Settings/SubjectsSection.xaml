@@ -39,7 +39,7 @@
         <ItemsControl x:Name="List" ItemsSource="{Binding Lines}" IsTabStop="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                    <WrapPanel Margin="0,0,0,2">
                         <CheckBox Style="{DynamicResource Tick}" Content="{Binding Label}" Width="360"
                                   IsChecked="{Binding Studied}"
                                   IsEnabled="{Binding DataContext.CanChoose, RelativeSource={RelativeSource AncestorType=UserControl}}" />
@@ -49,7 +49,7 @@
                             <Button Style="{DynamicResource QuietButton}" Content="Rename" Tag="Rename" />
                             <Button Style="{DynamicResource QuietButton}" Content="Remove" Tag="Remove" />
                         </StackPanel>
-                    </StackPanel>
+                    </WrapPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
