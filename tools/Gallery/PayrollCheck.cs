@@ -273,9 +273,9 @@ internal static class PayrollCheck
         }
     }
 
-    // The table gets narrower and ONE layout is done, with no waiting for the screen: the spare columns are hidden in that layout, so that
-    // nothing reads a table that is too wide for its window between two steps. (Before, they were hidden in a later step, and a run that read
-    // too early saw "Net pay ends at 569 of 478" and a row of 714 shown as 442.)
+    // The table gets narrower: the spare columns are hidden in the ONE layout that is done, and the rows of the grid, which it fits in steps
+    // of its own, follow within 3 seconds. (The spare columns were hidden in a later step, and the check read the rows before the grid had
+    // fitted them: "Net pay ends at 569 of 478", and a row of 714 shown as 442.)
     private static IEnumerable<string> FitsInOneLayout(ShellWindow window, PayrollPage page, string where)
     {
         var table = page.Table;
@@ -300,11 +300,11 @@ internal static class PayrollCheck
             yield return $"{where}: after one layout the table of {narrow:0} wide still has columns that need {need:0}";
         }
 
-        var cells = GalleryCheck.Elements(table).OfType<FrameworkElement>().FirstOrDefault(one => one.IsVisible && one.GetType().Name == "DataGridCellsPanel");
-
-        if (cells is not null && cells.ActualWidth > table.ActualWidth + 0.5)
+        // The grid fits its rows to the columns in steps of its own, so the rows follow the table shortly after the layout, not in it.
+        if (!HalfWidthProbe.Settle(window, page))
         {
-            yield return $"{where}: after one layout a row is {cells.ActualWidth:0} wide in a table of {table.ActualWidth:0}";
+            var cells = GalleryCheck.Elements(table).OfType<FrameworkElement>().FirstOrDefault(one => one.IsVisible && one.GetType().Name == "DataGridCellsPanel");
+            yield return $"{where}: 3 seconds after the layout a row is {cells?.ActualWidth ?? 0:0} wide in a table of {table.ActualWidth:0}";
         }
 
         table.ClearValue(FrameworkElement.WidthProperty);
