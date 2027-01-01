@@ -732,7 +732,6 @@ internal static class StaffCheck
             var shown = text.ActualWidth;
             text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
-            // The desired size holds the margin around the word; the word itself is what is measured.
             var needed = text.DesiredSize.Width - text.Margin.Left - text.Margin.Right;
 
             if (needed > shown + 0.5)

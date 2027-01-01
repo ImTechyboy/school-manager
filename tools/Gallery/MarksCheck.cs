@@ -385,7 +385,8 @@ internal static class MarksCheck
     {
         foreach (var role in new[] { Role.Principal, Role.Teacher })
         {
-            foreach (var (width, height) in HalfWidthProbe.Sizes)
+            // The full window as well: a wide window looks as before, one row for each student with a gap of 4.
+            foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
             {
                 var (window, page, _) = Open(themes, new Store { Count = 12 }, role, false, width: width, height: height);
                 var subjects = Named<ComboBox>(page, "MarksSubject");
@@ -394,6 +395,7 @@ internal static class MarksCheck
                 {
                     subjects.SelectedIndex = at;
                     SettingsCheck.Until(() => page.IsReady);
+                    Settle(window);
                     Settle(window);
                     var where = $"Marks as {role}, {subjects.Items[at]}, at {width} wide";
 
@@ -405,6 +407,35 @@ internal static class MarksCheck
                     foreach (var problem in StaffCheck.BrokenWords(page, where))
                     {
                         yield return problem;
+                    }
+
+                    // The word Grace stands right before its box, on the same row (BUG-820).
+                    foreach (var word in GalleryCheck.Elements(page).OfType<TextBlock>().Where(one => one.IsVisible && one.Text == "Grace").Take(3))
+                    {
+                        var box = ((Panel)word.Parent).Children.OfType<TextBox>().FirstOrDefault();
+
+                        if (box is null || Math.Abs(word.TranslatePoint(default, page).Y + word.ActualHeight / 2 - (box.TranslatePoint(default, page).Y + box.ActualHeight / 2)) > 4)
+                        {
+                            yield return $"{where}: the word Grace is not on the same row as its box";
+                        }
+                    }
+
+                    // A line on two rows has a larger gap to the next student than a line on one row (BUG-822).
+                    // A new row begins where a part starts at the same place as the one before it, or further left (BUG-824).
+                    foreach (var line in GalleryCheck.Elements(page).OfType<WrapPanel>().Where(one => one.IsVisible && one.Children.Count > 2 && one.Children[0] is TextBlock))
+                    {
+                        var starts = line.Children.OfType<FrameworkElement>().Where(part => part.IsVisible).Select(part => part.TranslatePoint(default, line).X).ToList();
+                        var twoRows = starts.Zip(starts.Skip(1)).Any(two => two.Second <= two.First);
+
+                        if (twoRows && line.Margin.Bottom < 10)
+                        {
+                            yield return $"{where}: a student on two rows has only {line.Margin.Bottom:0} of gap to the next";
+                        }
+
+                        if (!twoRows && line.Margin.Bottom != 4)
+                        {
+                            yield return $"{where}: a student on one row has a gap of {line.Margin.Bottom:0} to the next, not 4 as before";
+                        }
                     }
                 }
 

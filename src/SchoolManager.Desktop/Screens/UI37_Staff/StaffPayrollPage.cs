@@ -63,8 +63,8 @@ public sealed class StaffPayrollPage : UserControl, IPageFooter, IPageTitle, IUn
 
     public FrameworkElement TitlePart => _choice;
 
-    /// <summary>The staff page fits a window down to 540 (Issue 253); Payroll does not yet. The window asks again when the choice changes.</summary>
-    public bool FitsNarrow => !OnPayroll && _staff.FitsNarrow;
+    /// <summary>The staff page and Payroll fit a window down to 540 (Issue 253). The window asks again when the choice changes.</summary>
+    public bool FitsNarrow => OnPayroll ? _payroll!.FitsNarrow : _staff.FitsNarrow;
 
     public bool HasUnsavedWork => _staff.HasUnsavedWork || _payroll is { HasUnsavedWork: true };
 

@@ -27,6 +27,7 @@ internal static class PayrollCheck
         problems.AddRange(Steps(themes, folder));
         problems.AddRange(AccountantCannotFinalise(themes));
         problems.AddRange(PayslipsTab(themes));
+        problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -185,13 +186,142 @@ internal static class PayrollCheck
         }
     }
 
-    private static (ShellWindow Window, PayrollPage Page) Open(ThemeService themes, Books books, Role role)
+    // Issue 253 (DEC-155): Payroll in a window of half a screen and in the smallest one, with a person whose days are not final, with the
+    // prepared run, with a payslip chosen, and with the final run. No sideways scroll bar, nothing past the right edge, nothing cut, no
+    // dots, no word broken over two lines, and the net pay and the paid state stay in the table.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var books = new Books { Blocked = true };
+            var (window, page) = Open(themes, books, Role.Principal, width, height);
+
+            IEnumerable<string> Look(string state)
+            {
+                var where = $"Payroll, {state}, at {width} wide";
+
+                foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in StaffCheck.BrokenWords(page, where))
+                {
+                    yield return problem;
+                }
+
+                if (page.Table.IsVisible && page.Table.Items.Count > 0)
+                {
+                    foreach (var heading in new[] { "Name", "Net pay", "Paid" })
+                    {
+                        if (!page.Table.Columns.Any(column => Equals(column.Header, heading) && column.Visibility == Visibility.Visible))
+                        {
+                            yield return $"{where}: the column {heading} is not shown";
+                        }
+                    }
+                }
+            }
+
+            foreach (var problem in Look("days not final"))
+            {
+                yield return problem;
+            }
+
+            books.Blocked = false;
+            _ = page.LoadAsync();
+            Until(() => page.PrepareButton.IsEnabled);
+            Pump(window);
+            Click(window, page.PrepareButton);
+            Until(() => page.View?.Status == RunStatus.Draft);
+            Pump(window);
+
+            foreach (var problem in Look("the prepared run"))
+            {
+                yield return problem;
+            }
+
+            foreach (var problem in FitsInOneLayout(window, page, $"Payroll, the prepared run, at {width} wide"))
+            {
+                yield return problem;
+            }
+
+            page.Table.SelectedIndex = 0;
+            Pump(window);
+            page.LineNameBox.Text = "February pay was short, a correction of an earlier month";
+            page.LineAmountBox.Text = "500";
+            Click(window, page.AddLineButton);
+            Until(() => books.Lines > 0);
+            Pump(window);
+
+            foreach (var problem in Look("a payslip chosen"))
+            {
+                yield return problem;
+            }
+
+            page.AskToFinalise = () => true;
+            Click(window, page.FinaliseButton);
+            Until(() => page.View?.Status == RunStatus.Final);
+            page.Table.SelectedIndex = 0;
+            Pump(window);
+
+            foreach (var problem in Look("the final run"))
+            {
+                yield return problem;
+            }
+
+            window.Close();
+        }
+    }
+
+    // The table gets narrower while it is open: the spare columns are hidden in the ONE layout that is done (ListTable fits them in the layout
+    // pass, before the grid is drawn). Before that, the grid was drawn with all seven columns and was not drawn again when four were hidden, so
+    // "Net pay" and "Paid" stayed past the edge ("Net pay ends at 569 of 478"). The words of the headings and of the rows must end inside the table.
+    private static IEnumerable<string> FitsInOneLayout(ShellWindow window, PayrollPage page, string where)
+    {
+        var table = page.Table;
+        var own = table.ActualWidth;
+
+        // The table is made as narrow as it can be while the columns that stay still fit: every spare column is then to go, in this layout.
+        var stay = table.Columns.Where(column => !table.Spare.Contains(column)).Sum(column => column.MinWidth);
+        var narrow = Math.Ceiling(stay) + 40;
+        var room = narrow - 30;
+
+        if (own < narrow + 20)
+        {
+            yield break;
+        }
+
+        table.Width = narrow;
+        window.UpdateLayout();
+        var need = table.Columns.Where(column => column.Visibility == Visibility.Visible).Sum(column => column.MinWidth);
+
+        if (need > room + 0.5)
+        {
+            yield return $"{where}: after one layout the table of {narrow:0} wide still has columns that need {need:0}";
+        }
+
+        Pump(window);
+
+        foreach (var word in GalleryCheck.Elements(table).OfType<TextBlock>()
+            .Where(one => one.IsVisible && one.ActualWidth > 0 && one.Text.Length > 0)
+            .Select(one => (Text: one.Text, Edge: one.TranslatePoint(new Point(one.ActualWidth, 0), table).X))
+            .Where(one => one.Edge > table.ActualWidth + 0.5)
+            .Take(4))
+        {
+            yield return $"{where}: in the table of {table.ActualWidth:0} wide the word {word.Text} ends at {word.Edge:0}";
+        }
+
+        table.ClearValue(FrameworkElement.WidthProperty);
+        Pump(window);
+    }
+
+    private static (ShellWindow Window, PayrollPage Page) Open(ThemeService themes, Books books, Role role, int width = 1366, int height = 900)
     {
         var user = new CurrentUser(2, "Test user", role);
         var page = new PayrollPage(new PayrollParts(books, books, books, books), user);
         var office = new StaffCheck.Office();
         var shown = new StaffPayrollPage(new StaffPage(office, office, user), page);
-        var window = ShellCheck.Open(themes, role, 1366, 900, false, at => at == PageId.Staff ? shown : null);
+        var window = ShellCheck.Open(themes, role, width, height, false, at => at == PageId.Staff ? shown : null);
         window.AskToLeave = () => true;
         window.Go(PageId.Staff);
         Pump(window);

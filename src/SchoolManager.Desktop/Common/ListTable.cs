@@ -26,6 +26,7 @@ public sealed class ListTable : DataGrid
 
     private Panel? _totals;
     private DataGridColumnHeader? _heading;
+    private double _fittedWidth = -1;
 
     /// <summary>
     /// Columns the list can do without, the first to go first. When the table is too narrow for all its columns
@@ -368,26 +369,44 @@ public sealed class ListTable : DataGrid
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitTotals(money));
     }
 
-    /// <summary>When the table gets wider or narrower (a side panel opens or closes), the spare columns are fitted again.</summary>
+    /// <summary>
+    /// When the table gets wider or narrower (a side panel opens or closes), the spare columns are fitted again. It is done in the layout
+    /// pass itself, before the grid measures its columns, so that one layout is enough. (The grid used to be drawn with all its columns and was not drawn
+    /// again when some were hidden afterwards, so the last columns stood past the edge of the table and stayed there.)
+    /// </summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var own = double.IsNaN(Width) ? availableSize.Width : Math.Min(Width, availableSize.Width);
+
+        if (Spare.Count > 0 && own > 0 && !double.IsInfinity(own) && Math.Abs(own - _fittedWidth) > 0.5)
+        {
+            _fittedWidth = own;
+            FitColumns(own);
+        }
+
+        return base.MeasureOverride(availableSize);
+    }
+
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
     {
         base.OnRenderSizeChanged(sizeInfo);
 
+        // Once more when the table is on show (its size is then its own), in case the room given to it was not its size.
         if (sizeInfo.WidthChanged && Spare.Count > 0)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, FitColumns);
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitColumns(ActualWidth));
         }
     }
 
-    private void FitColumns()
+    private void FitColumns(double width)
     {
-        if (Spare.Count == 0 || ActualWidth <= 0)
+        if (Spare.Count == 0 || width <= 0)
         {
             return;
         }
 
         // Room for the frame and the scroll bar of the rows.
-        var room = ActualWidth - 30;
+        var room = width - 30;
         var spare = Spare.ToList();
 
         foreach (var column in spare)
@@ -447,6 +466,6 @@ public sealed class ListTable : DataGrid
             }
         }
 
-        FitColumns();
+        FitColumns(ActualWidth);
     }
 }
