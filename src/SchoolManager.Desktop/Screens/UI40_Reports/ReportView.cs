@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
@@ -14,14 +15,33 @@ namespace SchoolManager.Desktop.Screens.UI40_Reports;
 /// One report: the choices, and the report made anew after each of them. Print, PDF and Excel give exactly the
 /// table on show, so they are off while there is none.
 /// </summary>
-public sealed class ReportView : UserControl
+public sealed class ReportView : UserControl, IFitsNarrow
 {
     public const string BothDates = "Enter both dates.";
+
+    // Under this width the choices stand above the paper (Issue 253): 260 for the choices, 16, and at least 440 for the paper.
+    private const double StackBelow = 760;
+
+    // The least height of the whole report when the choices stand above the paper: the head, the choices, 260 for the paper and the buttons.
+    private const double StackedLeast = 600;
+
+    // The width an open report kept before it fitted the window: the page less its margins, in a window under 1080.
+    private const double OldLeastWidth = 992;
 
     private readonly ReportParts _parts;
     private readonly CurrentUser _user;
     private readonly ReportInfo _report;
     private readonly ReportPage _page = new() { CanExport = true, IsExportOn = false };
+    // In a window of half a screen the paper keeps the width its columns need and scrolls sideways in this frame, headings and lines together, so an
+    // amount, a date or a receipt number is never broken in two. The page itself does not scroll sideways (Issue 253, BUG-773).
+    private readonly ScrollViewer _frame = new()
+    {
+        Name = "PaperFrame",
+        Focusable = false,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
+
     private readonly PaperTable _paper = new() { Name = "Paper", Visibility = Visibility.Collapsed };
     private readonly TextBlock _state = PaperTable.Ink(FormParts.Text(string.Empty, below: 12));
     private readonly Button _retry;
@@ -77,7 +97,19 @@ public sealed class ReportView : UserControl
         _instead.Children.Add(_retry);
         var preview = new Grid();
         preview.Children.Add(_instead);
-        preview.Children.Add(_paper);
+        _frame.Content = _paper;
+        _frame.SizeChanged += (_, _) => FitPaper();
+
+        // With the keyboard alone: Left and Right (not used by the list) move the paper sideways (BUG-783).
+        _frame.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Left or Key.Right && _frame.ScrollableWidth > 0.5)
+            {
+                _frame.ScrollToHorizontalOffset(_frame.HorizontalOffset + (e.Key == Key.Right ? 48 : -48));
+                e.Handled = true;
+            }
+        };
+        preview.Children.Add(_frame);
         _page.Preview = preview;
         _choices = Choices();
         _page.Choices = _choices;
@@ -120,6 +152,14 @@ public sealed class ReportView : UserControl
         over.Children.Add(Export);
         Content = over;
         PageRoom.Fill(this);
+        SizeChanged += (_, e) =>
+        {
+            _page.IsStacked = e.NewSize.Width < StackBelow;
+
+            // With the choices above it, the paper has at least this much room, and the page scrolls down (BUG-775).
+            MinHeight = _page.IsStacked ? StackedLeast : 0;
+            FitPaper();
+        };
 
         _period.SelectionChanged += async (_, _) => await ChosenAsync(PeriodChosen);
         _from.SelectedDateChanged += async (_, _) => await ChosenAsync();
@@ -140,6 +180,19 @@ public sealed class ReportView : UserControl
     }
 
     public event EventHandler? BackAsked;
+
+    // The open report used to keep 992 wide in every window under 1080. It now fits the window, so where the paper has less room than its columns need,
+    // and the window is under that old width, the paper keeps the width they need and its frame scrolls sideways (Issue 253, BUG-773). In a window of 1080
+    // and wider the room is as it was.
+    private void FitPaper()
+    {
+        var narrow = _paper.Needed > 0 && _frame.ActualWidth > 0 && _frame.ActualWidth < _paper.Needed && ActualWidth < OldLeastWidth;
+        _frame.HorizontalScrollBarVisibility = narrow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        _paper.Width = narrow ? _paper.Needed : double.NaN;
+    }
+
+    /// <summary>The report fits a window of half a screen: the choices above the paper, and the paper's columns share the width (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>Prints and saves the report.</summary>
     public ExportDrawer Export { get; }
@@ -359,6 +412,7 @@ public sealed class ReportView : UserControl
         }
 
         _paper.Show(made.Value);
+        FitPaper();
         _instead.Visibility = Visibility.Collapsed;
         _paper.Visibility = Visibility.Visible;
         _page.IsExportOn = !_busy;
