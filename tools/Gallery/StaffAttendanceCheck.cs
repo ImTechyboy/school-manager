@@ -31,6 +31,7 @@ internal static class StaffAttendanceCheck
         problems.AddRange(Receptionist(themes));
         problems.AddRange(NoMachine(themes, folder));
         problems.AddRange(LatePunch(themes, folder));
+        problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -406,7 +407,81 @@ internal static class StaffAttendanceCheck
         return problems;
     }
 
-    private static (ShellWindow Window, StaffAttendancePage Page) Open(ThemeService themes, Role role, bool dark, int extraStaff = 0)
+    // Issue 253 (DEC-155): every tab of the staff page in a window of half a screen and in the smallest one: no sideways scroll bar, nothing past
+    // the right edge, nothing cut, no dots, no word broken. The columns that stay are the ones that carry meaning. In a wide window (1366)
+    // it looks as before: the buttons of the day on one row and every column of the tables shown.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
+        {
+            var (window, page) = Open(themes, Role.Principal, false, extraStaff: 12, width: width, height: height);
+            var names = new[] { "Day", "Month", "Review punches", "Today" };
+
+            for (var tab = 0; tab < names.Length; tab++)
+            {
+                page.Tabs.SelectedIndex = tab;
+
+                if (tab == 1)
+                {
+                    SettingsCheck.Until(() => page.MonthTable.Items.Count >= 1);
+                }
+
+                ShellCheck.Pump();
+                window.UpdateLayout();
+                ShellCheck.Pump();
+                var where = $"Staff attendance, {names[tab]}, at {width} wide";
+
+                foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in StaffCheck.BrokenWords(page, where))
+                {
+                    yield return problem;
+                }
+            }
+
+            // The columns that carry meaning are never the ones that go (Everyone: staff, times, status; Month: staff, present, late, absent, to review).
+            foreach (var (table, keep, name) in new[]
+            {
+                (page.EveryoneTable, new[] { 0, 1, 2, 4 }, "Everyone"),
+                (page.MonthTable, new[] { 0, 1, 2, 4, 10 }, "Month"),
+            })
+            {
+                var hidden = keep.Where(at => table.Columns[at].Visibility != Visibility.Visible).Select(at => table.Columns[at].Header).ToList();
+
+                if (hidden.Count > 0)
+                {
+                    yield return $"Staff attendance, {name}, at {width} wide: the column {string.Join(", ", hidden)} is hidden";
+                }
+
+                if (width == 1366 && table.Columns.Any(column => column.Visibility != Visibility.Visible))
+                {
+                    yield return $"Staff attendance, {name}, at {width} wide: a column is hidden in a wide window";
+                }
+            }
+
+            if (width == 1366)
+            {
+                page.Tabs.SelectedIndex = 0;
+                ShellCheck.Pump();
+                window.UpdateLayout();
+                var buttons = GalleryCheck.Elements(page).OfType<Button>().Where(one => one.IsVisible).ToList();
+                var first = buttons.FirstOrDefault(one => one.Content as string == "Previous day");
+                var last = buttons.FirstOrDefault(one => one.Content as string == "Today");
+
+                if (first is null || last is null || Math.Abs(first.TranslatePoint(default, page).Y - last.TranslatePoint(default, page).Y) > 2)
+                {
+                    yield return $"Staff attendance, Day, at {width} wide: the buttons of the day are not on one row, as before";
+                }
+            }
+
+            window.Close();
+        }
+    }
+
+    private static (ShellWindow Window, StaffAttendancePage Page) Open(ThemeService themes, Role role, bool dark, int extraStaff = 0, int width = 1366, int height = 720)
     {
         var office = new StaffCheck.Office();
 
@@ -418,7 +493,7 @@ internal static class StaffAttendanceCheck
 
         var user = new CurrentUser(role == Role.Principal ? 2 : 4, "Test user", role);
         var page = new StaffAttendancePage(office, office, user, new PunchSheets());
-        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Attendance ? page : null);
+        var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Attendance ? page : null);
         window.Go(PageId.Attendance);
         SettingsCheck.Until(() => page.EveryoneTable.Items.Count >= 1);
         ShellCheck.Pump();
