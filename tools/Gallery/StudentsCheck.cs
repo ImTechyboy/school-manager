@@ -688,6 +688,43 @@ internal static partial class StudentsCheck
             yield return $"Previous dues: the Edit button starts {gap:0} after its words, not next to them";
         }
 
+        // BUG-809: the buttons of the header of a profile stand at the right edge of the page, for a short name and for a longer one.
+        var rights = new List<double>();
+
+        foreach (var name in new[] { "Asha Rao", "Binu Shah" })
+        {
+            if (page.Profile is not null)
+            {
+                ShellCheck.Click(Named<Button>(page, "ToList"));
+                Until(() => page.Profile is null);
+                Settle(window);
+            }
+
+            OpenProfile(page, name);
+            Settle(window);
+            var header = GalleryCheck.Elements(page).OfType<Button>()
+                .Where(button => button.IsVisible && button.Name is "ToList" or "ChangeSection" or "MarkLeft" or "TakeBack").ToList();
+
+            if (header.Count == 0)
+            {
+                yield return $"Profile of {name}: the buttons of the header are not on show, so their place was not checked";
+                continue;
+            }
+
+            var right = header.Max(button => button.TranslatePoint(new Point(button.ActualWidth, 0), page).X);
+            rights.Add(right);
+
+            if (page.ActualWidth - right > 40)
+            {
+                yield return $"Profile of {name}: the last button of the header ends {page.ActualWidth - right:0} before the right edge of the page";
+            }
+        }
+
+        if (rights.Count == 2 && Math.Abs(rights[0] - rights[1]) > 1)
+        {
+            yield return "The buttons of the header of a profile are in another place for each name";
+        }
+
         // Once money is paid towards them, the principal is told why Edit is gone.
         school.PreviousIsPaid = true;
         window.Close();

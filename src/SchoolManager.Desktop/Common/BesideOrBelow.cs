@@ -61,9 +61,10 @@ public sealed class BesideOrBelow : Panel
         if (!_below)
         {
             var side = _buttons.DesiredSize;
-            var words = Math.Min(_words.DesiredSize.Width, Math.Max(0, finalSize.Width - side.Width - Gap));
-            _words.Arrange(new Rect(0, 0, words, finalSize.Height));
-            _buttons.Arrange(new Rect(words + Gap, 0, side.Width, finalSize.Height));
+            // The buttons stand at the right edge of the room they are given (BUG-809). A row that is set to the left is given only what it
+            // asks for (the words, the gap and the buttons), so there the buttons follow the words (BUG-799); a stretched row puts them at the right.
+            _buttons.Arrange(new Rect(finalSize.Width - side.Width, 0, side.Width, finalSize.Height));
+            _words.Arrange(new Rect(0, 0, Math.Max(0, finalSize.Width - side.Width - Gap), finalSize.Height));
             return finalSize;
         }
 
