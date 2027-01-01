@@ -40,6 +40,8 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter, IF
     private readonly TextBox _remark = FormParts.Box(longest: 300);
     private readonly Button _saveRemark = new() { Content = "Save remark", Name = "SaveRemark", IsEnabled = false };
     private readonly TextBlock _count = new TextBlock { Name = "RemarkCount", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }.With("Label");
+    private readonly Border _sheet = new();
+    private bool _stacked;
     private readonly StackPanel _remarkPanel = new() { Name = "RemarkPanel", Margin = new Thickness(0, 8, 0, 0) };
     private readonly List<Row> _rows = [];
     private IReadOnlyList<ReportCardData> _shownCards = [];
@@ -96,24 +98,46 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter, IF
         choice.Children.Add(_exam);
         choice.Children.Add(_style);
 
-        var left = new StackPanel { Margin = new Thickness(0, 0, 16, 0), MinWidth = 220 };
+        var left = new StackPanel();
         left.Children.Add(_all);
         left.Children.Add(_students);
 
         // The preview is black on white in both themes, like the paper (UI_GUIDE section 2).
-        var sheet = new Border
-        {
-            Padding = new Thickness(16), Background = Brushes.White, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1),
-            Child = _preview, Margin = new Thickness(0, 0, 0, 8),
-        };
+        var sheet = _sheet;
+        (sheet.Padding, sheet.Background, sheet.BorderBrush, sheet.BorderThickness, sheet.Child, sheet.Margin) =
+            (new Thickness(16), Brushes.White, Brushes.Gray, new Thickness(1), _preview, new Thickness(0, 0, 0, 8));
         AutomationProperties.SetName(sheet, "Preview of the report card");
-        var right = new StackPanel { MinWidth = 380 };
+        var right = new StackPanel { MinWidth = 380, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
         right.Children.Add(sheet);
         right.Children.Add(_remarkPanel);
 
-        var body = new WrapPanel();
+        // The list is 260 wide (UI_GUIDE, the Report layout) and the card has the rest, beside it, in a window of any length of remark or of line.
+        // Under 660 wide both take the whole width and the card stands below the list (Issue 253).
+        var body = new Grid();
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         body.Children.Add(left);
         body.Children.Add(right);
+        Grid.SetColumn(right, 1);
+        right.Margin = new Thickness(16, 0, 0, 0);
+        body.SizeChanged += (_, e) =>
+        {
+            var stacked = e.NewSize.Width < 660;
+
+            if (stacked == _stacked)
+            {
+                return;
+            }
+
+            _stacked = stacked;
+            body.ColumnDefinitions[0].Width = stacked ? new GridLength(1, GridUnitType.Star) : new GridLength(260);
+            body.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(right, stacked ? 0 : 1);
+            Grid.SetRow(right, stacked ? 1 : 0);
+            right.Margin = stacked ? new Thickness(0, 12, 0, 0) : new Thickness(16, 0, 0, 0);
+        };
 
         var page = new StackPanel();
         page.Children.Add(FormParts.Text("Report cards", "SectionTitle", 8));
@@ -351,6 +375,7 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter, IF
             words.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
             words.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
             row.Open.ContentTemplate = new DataTemplate { VisualTree = words };
+            (row.Open.HorizontalContentAlignment, row.Open.Height, row.Open.MinHeight) = (HorizontalAlignment.Left, double.NaN, 40);
             var line = new DockPanel { LastChildFill = true };
             DockPanel.SetDock(row.Pick, Dock.Left);
             line.Children.Add(row.Pick);
@@ -372,6 +397,13 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter, IF
         {
             Say(string.Empty);
             ShowCard(card);
+
+            // When the card stands below the list, it is brought into view: the list may be much longer than the window (Issue 253).
+            if (_stacked)
+            {
+                UpdateLayout();
+                _sheet.BringIntoView();
+            }
         }
     }
 
