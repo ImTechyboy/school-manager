@@ -723,7 +723,7 @@ internal static class StaffCheck
     }
 
     // A word with no space in it (a phone number, "Deduction") that stands on two lines is broken in the middle: the column is too narrow for it.
-    private static IEnumerable<string> BrokenWords(FrameworkElement page, string where)
+    internal static IEnumerable<string> BrokenWords(FrameworkElement page, string where)
     {
         foreach (var text in GalleryCheck.Elements(page).OfType<TextBlock>()
             .Where(one => one.IsVisible && one.ActualWidth > 0 && one.TextWrapping != TextWrapping.NoWrap && one.Text.Length > 0 && !one.Text.Any(char.IsWhiteSpace))
