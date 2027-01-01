@@ -16,7 +16,7 @@ namespace SchoolManager.Desktop.Screens.UI28_ImportPunches;
 /// The check says how many punches are new and how many were imported before, shows three days so that a swapped day and month is
 /// seen, and lists the IDs that are not matched to anyone. The rules are in the actions.
 /// </summary>
-public sealed class ImportPunchesPage : UserControl, IFitsNarrow
+public sealed class ImportPunchesPage : UserControl
 {
     private const string NoColumn = "None";
     private const string BothInOne = "None, the day column has the time";
@@ -65,6 +65,10 @@ public sealed class ImportPunchesPage : UserControl, IFitsNarrow
         _import.SetResourceReference(StyleProperty, "MainButton");
         _match.SetResourceReference(StyleProperty, "SecondButton");
         _unknownTable = SmallTable.Make(_unknown, 200, ("ID in the file", nameof(UnknownLine.Id), 2), ("Punches", nameof(UnknownLine.Punches), 1), ("", nameof(UnknownLine.Words), 4));
+        // The least width of each column, so that no heading is cut when the window is small (BUG-805).
+        _unknownTable.Columns[0].MinWidth = 110;
+        _unknownTable.Columns[1].MinWidth = 75;
+        _unknownTable.Columns[2].MinWidth = 90;
         _done.KeepInView();
         _problem.KeepInView();
         Content = BuildPage();
@@ -99,9 +103,6 @@ public sealed class ImportPunchesPage : UserControl, IFitsNarrow
 
         Loaded += async (_, _) => await LoadChoicesAsync();
     }
-
-    /// <summary>The page is one column of boxes under each other and a small table of shares, so it fits a window down to 540 (Issue 253).</summary>
-    public bool FitsNarrow => true;
 
     /// <summary>Raised when punches were imported, so that the page behind can read again.</summary>
     public event EventHandler? Imported;
