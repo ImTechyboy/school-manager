@@ -20,6 +20,8 @@ public sealed class HistoryDrawer : Grid
 
     public bool IsOpen => _side.IsOpen;
 
+    internal Drawer Panel => _side;
+
     public void Open(HistoryLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
