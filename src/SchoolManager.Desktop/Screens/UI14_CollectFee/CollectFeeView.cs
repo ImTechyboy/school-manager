@@ -19,7 +19,7 @@ namespace SchoolManager.Desktop.Screens.UI14_CollectFee;
 /// UI-14: takes one payment and prints its receipt. Every change is worked out again by
 /// <see cref="PreviewPaymentAction"/>, away from the screen's thread, and only the newest answer counts.
 /// </summary>
-public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
+public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFitsNarrow
 {
     public const string NotPrinted = "Receipt saved, but it did not print.";
     public const string Printed = "The receipt was sent to the printer.";
@@ -31,6 +31,13 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
     private const double LabelWidth = 100;
     private const double RowGap = 8;
+
+    // Issue 253: under this width the receipt stands under the form, the date under the amount, and the reference under the months. The room
+    // the wide arrangement needs is the form's 620, the gap of 16 and the receipt's 316.
+    private const double StackBelow = 960;
+
+    // The fee table needs about 580 for all its columns. Under this width of the page the Status column is left out.
+    private const double StatusBelow = 640;
 
     private readonly CollectFeeParts _parts;
     private readonly CurrentUser _user;
@@ -57,6 +64,17 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
     private readonly ReceiptPreview _receipt = new();
     private readonly Border _card;
     private readonly Grid _form = new();
+    private readonly StackPanel _stack = new();
+
+    // What the scroller holds and never changes: the form (or the card of a saved payment) in the slot, and under it the receipt when the page is narrow.
+    // So saving a payment changes the slot only, and the receipt stays on the page (BUG-767).
+    private readonly StackPanel _leftBody = new();
+    private readonly ContentControl _slot = new() { IsTabStop = false };
+    private readonly Grid _page = new();
+    private readonly ColumnDefinition _dateRoom = new() { Width = new GridLength(210) };
+    private readonly Grid _lastRow = new();
+    private FrameworkElement? _dayRow;
+    private bool _stacked;
     private readonly ScrollViewer _left = new()
     {
         Focusable = false,
@@ -147,7 +165,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _save.PreviewKeyDown += (_, e) => e.Handled |= e is { Key: Key.Enter, IsRepeat: true };
         _card = Card();
         BuildForm();
-        var page = new Grid();
+        var page = _page;
         page.ColumnDefinitions.Add(new ColumnDefinition());
         page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
         page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(316) });
@@ -187,10 +205,14 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         };
         PreviewKeyDown += OnKey;
         Loaded += OnFirstLoaded;
+        SizeChanged += (_, e) => Arrange(e.NewSize.Width);
         ShowAll();
     }
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>The page fits a window of half a screen: the receipt stands under the form, and the fee table leaves out its status (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>Null once the receipt is saved, so the same money cannot be sent twice.</summary>
     public Button? MainButton => _saved is null ? _save : null;
@@ -294,7 +316,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         var money = new Grid();
         money.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 220 });
         money.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        money.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(210) });
+        money.ColumnDefinitions.Add(_dateRoom);
         Grid.SetColumn(_fill, 1);
         money.Children.Add(_amount);
         money.Children.Add(_fill);
@@ -304,7 +326,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         // In the tree the reference comes first, because Tab reaches it before the months.
         _referenceLabel.Margin = new Thickness(16, 0, 8, 0);
         _reference.Width = 200;
-        var last = new Grid();
+        var last = _lastRow;
+        last.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        last.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         last.ColumnDefinitions.Add(new ColumnDefinition());
         last.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         last.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -324,8 +348,12 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         Grid.SetRow(day, 1);
         Grid.SetColumn(day, 1);
         grid.Children.Add(day);
+        _dayRow = day;
         BuildDatePanel();
-        Row(4, null, _datePanel);
+
+        // Row 4 is empty, and holds the date of a page that is too narrow to have it beside the amount.
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Row(5, null, _datePanel);
 
         var card = new Border { Padding = new Thickness(12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Child = grid };
         card.SetResourceReference(Border.BackgroundProperty, "Surface");
@@ -358,7 +386,14 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         }
         else
         {
-            _datePanel.Children.Add(FormParts.Row(date, _newDate, _useDate, cancel));
+            var wrap = new WrapPanel();
+
+            foreach (var part in new UIElement[] { date, _newDate, _useDate, cancel })
+            {
+                wrap.Children.Add(part);
+            }
+
+            _datePanel.Children.Add(wrap);
         }
     }
 
@@ -379,7 +414,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _none.Name = "NothingOwed";
         _note.Margin = new Thickness(0, 4, 0, 0);
 
-        var parts = new StackPanel();
+        var parts = _stack;
 
         foreach (var part in new UIElement[] { _card, line, _none, _table, _note })
         {
@@ -390,7 +425,56 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _student.List.Margin = new Thickness(12 + 1 + LabelWidth, 12 + 1 + 42, 13, 0);
         _form.Children.Add(parts);
         _form.Children.Add(_student.List);
-        _left.Content = _form;
+        _slot.Content = _form;
+        _leftBody.Children.Add(_slot);
+        _left.Content = _leftBody;
+    }
+
+    // A page under StackBelow wide: the receipt goes under the form and the date under the amount (Issue 253). Wider, it is as it always was.
+    private void Arrange(double width)
+    {
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var stacked = width < StackBelow;
+        _table.StatusShown = !(stacked && width < StatusBelow);
+
+        if (stacked == _stacked)
+        {
+            return;
+        }
+
+        _stacked = stacked;
+        _dateRoom.Width = stacked ? new GridLength(0) : new GridLength(210);
+        _page.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(16);
+        _page.ColumnDefinitions[2].Width = stacked ? new GridLength(0) : new GridLength(316);
+
+        if (_dayRow is not null)
+        {
+            Grid.SetRow(_dayRow, stacked ? 4 : 1);
+            _dayRow.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        }
+
+        Grid.SetColumnSpan(_months, stacked ? 3 : 1);
+        Grid.SetRow(_referenceLabel, stacked ? 1 : 0);
+        Grid.SetRow(_reference, stacked ? 1 : 0);
+
+        if (stacked)
+        {
+            _page.Children.Remove(_receipt);
+            Grid.SetColumn(_receipt, 0);
+            _receipt.Margin = new Thickness(0, 12, 0, 0);
+            _leftBody.Children.Add(_receipt);
+        }
+        else
+        {
+            _leftBody.Children.Remove(_receipt);
+            _receipt.Margin = default;
+            Grid.SetColumn(_receipt, 2);
+            _page.Children.Add(_receipt);
+        }
     }
 
     private static TextBlock Label(string text, double above)
@@ -723,6 +807,12 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         _clockRight.Visibility = _clockWrong ? Visibility.Visible : Visibility.Collapsed;
         FieldLabel.SetHasError(_amount, !_clockWrong && (_refusal.Length > 0 || _amount.InputError.Length > 0));
         AutomationProperties.SetHelpText(_amount, _message.Text);
+
+        // In a narrow window the clerk may have scrolled down to the receipt: a refusal must be in sight (BUG-769).
+        if (_refusal.Length > 0)
+        {
+            _message.BringIntoView();
+        }
     }
 
     // ---- The principal's own split ----
@@ -1007,6 +1097,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
 
         _notice = message;
         ShowMessage();
+
+        // The refusal of a save may come while the clerk has scrolled down to the receipt of a narrow window (BUG-769).
+        _message.BringIntoView();
     }
 
     private void Finish(SavedReceipt saved, Payer payer, IReadOnlyList<PaymentLine> lines)
@@ -1028,7 +1121,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         words.Children.Add(FormParts.Row(_next, _printAgain));
         var card = FormParts.Card("The payment is saved", words);
         card.VerticalAlignment = VerticalAlignment.Top;
-        _left.Content = card;
+        _slot.Content = card;
         _left.ScrollToTop();
         _receipt.Show(
             print.School.Name, saved.Number, print.Date, payer, lines, total, new Money(print.BalancePaise), print.PaidBy, print.Reference);
@@ -1092,7 +1185,7 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork
         CloseSplit();
         _student.Show(null);
         ((Panel)_printState.Parent).Children.Remove(_printState);
-        _left.Content = _form;
+        _slot.Content = _form;
         Changed();
         _form.UpdateLayout();
         _student.Box.Focus();
