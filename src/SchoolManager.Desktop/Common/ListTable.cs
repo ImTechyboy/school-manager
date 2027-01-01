@@ -386,7 +386,9 @@ public sealed class ListTable : DataGrid
     {
         var own = double.IsNaN(Width) ? availableSize.Width : Math.Min(Width, availableSize.Width);
 
-        if (Spare.Count > 0 && own > 0 && !double.IsInfinity(own) && Math.Abs(own - _fittedWidth) > 0.5)
+        // Only when the table gets narrower: a page that scrolls measures its content twice, with and without room for its bar, and a fit to each
+        // of the two widths in turn would never end (BUG-842). A table that gets wider is fitted once it is on show, below.
+        if (Spare.Count > 0 && own > 0 && !double.IsInfinity(own) && (_fittedWidth < 0 || own < _fittedWidth - 0.5))
         {
             _fittedWidth = own;
             FitColumns(own);
@@ -402,9 +404,11 @@ public sealed class ListTable : DataGrid
         // Once more when the table is on show (its size is then its own), in case the room given to it was not its size.
         if (sizeInfo.WidthChanged && Spare.Count > 0)
         {
-            // A table that keeps its least widths is fitted to the room it was given, not to the width it took: a page that gives it a column
-            // wider than the room would otherwise make the table ask for more each time (Issue 253).
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitColumns(KeepMinimums && _fittedWidth > 0 ? _fittedWidth : ActualWidth));
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                _fittedWidth = ActualWidth;
+                FitColumns(ActualWidth);
+            });
         }
     }
 
@@ -428,7 +432,8 @@ public sealed class ListTable : DataGrid
             .Where(column => column.Visibility == Visibility.Visible)
             .Sum(column => column.Width.IsStar ? column.MinWidth : Math.Max(column.MinWidth, column.Width.Value));
 
-        foreach (var column in spare.TakeWhile(_ => Need() > room))
+        // A table that keeps its least widths shares its room with 4 less, so a column goes 4 earlier.
+        foreach (var column in spare.TakeWhile(_ => Need() > (KeepMinimums ? room - 4 : room)))
         {
             column.Visibility = Visibility.Collapsed;
         }

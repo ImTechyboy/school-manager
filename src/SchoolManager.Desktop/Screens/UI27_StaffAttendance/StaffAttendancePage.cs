@@ -117,7 +117,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
         // present, late and absent, and the days to review.
         Least(_everyoneTable, [110, 80, 80, 65, 80, 80], 5, 3);
         Least(_monthTable, [105, 72, 50, 76, 64, 82, 100, 80, 74, 56, 82], 9, 8, 7, 6, 5, 3);
-        Least(_badTable, [100, 80, 135, 100]);
+        Least(_badTable, [100, 80, 135, 100], 1);
         Least(_unmatchedTable, [90, 135, 75]);
         _banner.KeepInView();
         _done.KeepInView();
