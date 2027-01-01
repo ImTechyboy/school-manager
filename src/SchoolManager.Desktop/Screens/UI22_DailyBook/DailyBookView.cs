@@ -101,8 +101,9 @@ public sealed class DailyBookView : UserControl, IPageFooter, IFitsNarrow
         var head = _head = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         _before.Margin = new Thickness(0, 0, 8, 4);
         _day.Margin = new Thickness(0, 0, 8, 4);
-        _after.Margin = new Thickness(0, 0, 0, 4);
-        _count.Margin = _reopen.Margin = _print.Margin = new Thickness(16, 0, 0, 4);
+        // The space between the parts is on the right of the one before, so a part that goes onto a second row starts at the left edge (Issue 253).
+        _after.Margin = new Thickness(0, 0, 16, 4);
+        _count.Margin = _reopen.Margin = _print.Margin = new Thickness(0, 0, 16, 4);
         head.Children.Add(_before);
         head.Children.Add(_day);
         head.Children.Add(_after);

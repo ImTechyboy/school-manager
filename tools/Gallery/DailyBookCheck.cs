@@ -444,7 +444,7 @@ internal static partial class StudentsCheck
     // nothing of the day, its buttons or its amounts stands under the drawer.
     private static IEnumerable<string> BookDrawersBeside(ThemeService themes)
     {
-        foreach (var (which, width) in new[] { "expense", "count cash", "print" }.SelectMany(one => new[] { 960, 1100 }.Select(wide => (one, wide))))
+        foreach (var (which, width) in new[] { "expense", "count cash", "print" }.SelectMany(one => new[] { 900, 960, 1100 }.Select(wide => (one, wide))))
         {
             var (window, view) = OpenBook(themes, new Book(), Role.Accountant, width, 720);
 
@@ -483,6 +483,18 @@ internal static partial class StudentsCheck
                 if (right > left + 1)
                 {
                     yield return $"Daily book, {which} drawer open, at {width} wide: {part.GetType().Name} {(part as TextBlock)?.Text ?? (part as Button)?.Content as string ?? part.Name} stands under the drawer ({right:0} past {left:0})";
+                }
+            }
+
+            // A part of the day's row that goes onto a second row starts at the left edge, like the first (the space stands on the right of each part).
+            var head = (Panel)Named<DatePicker>(view, "BookDay").Parent;
+            var parts = head.Children.OfType<FrameworkElement>().Where(one => one.IsVisible).ToList();
+
+            foreach (var part in parts.Where(one => one.TranslatePoint(default, view).Y > parts[0].TranslatePoint(default, view).Y + 2))
+            {
+                if (Math.Abs(part.TranslatePoint(default, view).X - parts[0].TranslatePoint(default, view).X) > 1)
+                {
+                    yield return $"Daily book, {which} drawer open, at {width} wide: {part.Name} starts its second row away from the left edge";
                 }
             }
 
