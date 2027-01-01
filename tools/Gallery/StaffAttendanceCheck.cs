@@ -30,6 +30,7 @@ internal static class StaffAttendanceCheck
 
         problems.AddRange(Receptionist(themes));
         problems.AddRange(NoMachine(themes, folder));
+        problems.AddRange(ImportPunchesHalfWidth(themes));
         problems.AddRange(LatePunch(themes, folder));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -339,6 +340,30 @@ internal static class StaffAttendanceCheck
 
         GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "staff-attendance-late-punch.png"));
         window.Close();
+    }
+
+    // Issue 253: UI-28 fits a window of half a screen. It is one column of boxes under each other, so the check is that nothing is past the right edge
+    // or cut at 683, 546 and 540 (the page with no machine shows the whole form, with its message on top).
+    private static IEnumerable<string> ImportPunchesHalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var office = new StaffCheck.Office();
+            var page = new ImportPunchesPage(office, office, new CurrentUser(2, "Test user", Role.Principal), new PunchSheets());
+            var window = ShellCheck.Open(themes, Role.Principal, width, height, false, at => at == PageId.Attendance ? page : null);
+            window.Go(PageId.Attendance);
+            SettingsCheck.Until(() => page.Problem.Text.Length > 0);
+            ShellCheck.Pump();
+            var size = $"import punches {width}";
+            var problems = HalfWidthProbe.Problems(window, page, size).ToList();
+            problems.AddRange(GalleryCheck.Cut(page).Select(problem => $"{size}: {problem}"));
+            window.Close();
+
+            foreach (var problem in problems)
+            {
+                yield return problem;
+            }
+        }
     }
 
     // UI-28 with no machine that is on says what to do, and nothing can be imported.
