@@ -501,6 +501,8 @@ internal static class SectionsCheck
             ["security.teacher_logins"] = "OFF",
             ["security.attendance_edit_days"] = "7",
             ["staff.leave_by"] = "PRINCIPAL",
+            ["attendance.first_punch_cutoff_minutes"] = string.Empty,
+            ["home.staff_today_order"] = "PROBLEMS_FIRST",
             ["calendar.weekly_off_days"] = "7",
             ["print.receipt_hindi"] = "OFF",
             ["fees.split_mode"] = "A",
