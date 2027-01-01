@@ -112,7 +112,7 @@ public sealed class LookView : UserControl
         }
 
         var letter = new RadioButton { GroupName = "CertificateLook", Content = "Your letterhead", Name = "LookLetterhead", Margin = new Thickness(0, 6, 0, 2) }.With("Dot");
-        var letterCard = new StackPanel { Width = 150 };
+        var letterCard = new StackPanel { Width = 180 };
         letterCard.Children.Add(letter);
         letterCard.Children.Add(FormParts.Text("Your own printed page. The certificate prints on top of it.", "Label"));
         letterCard.Children.Add(_choose);
