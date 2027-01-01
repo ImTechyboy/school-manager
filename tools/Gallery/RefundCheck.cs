@@ -55,6 +55,24 @@ internal static partial class StudentsCheck
         }
 
         Picture("page");
+
+        // A fee of ten lakh or more is shown whole in the column of what was paid (its cell has 10 before and 8 after).
+        if (Named<RefundTable>(refund, "RefundTable").Child is Grid grid
+            && GalleryCheck.Elements(grid).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && Grid.GetColumn(text) == 1 && text.Text.StartsWith('₹')) is { } paid)
+        {
+            var wide = new TextBlock { Text = "₹12,34,567", FontFamily = paid.FontFamily, FontSize = paid.FontSize, FontWeight = paid.FontWeight };
+            wide.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            if (grid.ColumnDefinitions[1].ActualWidth < wide.DesiredSize.Width + 18 + 0.5)
+            {
+                problems.Add($"{name}: the column of what was paid is {grid.ColumnDefinitions[1].ActualWidth:0} wide, and ₹12,34,567 needs {wide.DesiredSize.Width + 18:0}");
+            }
+        }
+        else
+        {
+            problems.Add($"{name}: the column of what was paid is not on show, so its width was not checked");
+        }
+
         boxes[0].Text = "2600";
         boxes[1].Text = "500";
         Pick(Effects(refund)[1], "Due again");
