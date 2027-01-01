@@ -15,13 +15,15 @@ public sealed class RefundTable : Border
     private static readonly (string Heading, double Width)[] Columns =
         [("Fee", 0), ("Paid", 90), ("Can be paid back", 130), ("Refund", 120), ("The fee is then", 170)];
 
-    // In a narrow window the columns are narrower, the headings wrap, and the column of what was paid goes: the amount that can be paid back
+    // In a narrow window the columns are narrower, the headings wrap, and the column of what was paid goes and the box of what happens to the fee moves under the line: the amount that can be paid back
     // and the refund box are what the principal works with (Issue 253, DEC-155).
-    private static readonly double[] NarrowWidths = [0, 0, 100, 100, 140];
+    private static readonly double[] NarrowWidths = [0, 0, 110, 110, 0];
 
     private readonly Grid _rows = new();
     private readonly List<Row> _lines = [];
     private readonly List<FrameworkElement> _paidParts = [];
+    private readonly List<(ComboBox Effect, int Row)> _effects = [];
+    private FrameworkElement? _effectHeading;
     private bool _narrow;
 
     public RefundTable()
@@ -55,15 +57,7 @@ public sealed class RefundTable : Border
 
             _narrow = value;
 
-            for (var i = 1; i < Columns.Length; i++)
-            {
-                _rows.ColumnDefinitions[i].Width = new GridLength(value ? NarrowWidths[i] : Columns[i].Width);
-            }
-
-            foreach (var part in _paidParts)
-            {
-                part.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-            }
+            ApplyNarrow();
         }
     }
 
@@ -95,6 +89,7 @@ public sealed class RefundTable : Border
         _rows.RowDefinitions.Clear();
         _lines.Clear();
         _paidParts.Clear();
+        _effects.Clear();
         AddBack(isHeading: true);
 
         for (var i = 0; i < Columns.Length; i++)
@@ -108,6 +103,10 @@ public sealed class RefundTable : Border
             if (i == 1)
             {
                 _paidParts.Add(heading);
+            }
+            else if (i == 4)
+            {
+                _effectHeading = heading;
             }
         }
 
@@ -128,14 +127,7 @@ public sealed class RefundTable : Border
             Add(line);
         }
 
-        if (_narrow)
-        {
-            foreach (var part in _paidParts)
-            {
-                part.Visibility = Visibility.Collapsed;
-            }
-        }
-
+        ApplyNarrow();
         ShowErrors();
     }
 
@@ -157,6 +149,7 @@ public sealed class RefundTable : Border
     private void Add(RefundableLine line)
     {
         AddBack();
+        Grid.SetRowSpan((UIElement)_rows.Children[^1], 2);
         var name = FormParts.Text(line.Fee);
         name.Margin = new Thickness(Gap + 12, 0, 8, 0);
         var left = FormParts.Text(IndianFormat.Rupees(line.Left), "Number");
@@ -191,6 +184,34 @@ public sealed class RefundTable : Border
         Put(left, 2, isNumber: true);
         Put(box, 3);
         Put(effect, 4);
+        _rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _effects.Add((effect, _rows.RowDefinitions.Count - 2));
+    }
+
+    private void ApplyNarrow()
+    {
+        for (var i = 1; i < Columns.Length; i++)
+        {
+            _rows.ColumnDefinitions[i].Width = new GridLength(_narrow ? NarrowWidths[i] : Columns[i].Width);
+        }
+
+        foreach (var part in _paidParts)
+        {
+            part.Visibility = _narrow ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        if (_effectHeading is not null)
+        {
+            _effectHeading.Visibility = _narrow ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        // Narrow: the box of what happens to the fee is on a row of its own under the line, as wide as the amounts above it.
+        foreach (var (effect, row) in _effects)
+        {
+            Grid.SetRow(effect, _narrow ? row + 1 : row);
+            Grid.SetColumn(effect, _narrow ? 2 : 4);
+            Grid.SetColumnSpan(effect, _narrow ? 2 : 1);
+        }
     }
 
     private void OnChanged()
