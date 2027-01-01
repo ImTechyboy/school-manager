@@ -80,6 +80,20 @@ public sealed class StaffTodayCard : UserControl
             boxes.Children.Add(button);
         }
 
+        // Issue 253 (DEC-155): a count box is never narrower than its word. In a narrow window the five boxes stand in two rows of three and two
+        // (the room of a box is what its longest word needs); in a wide window they stand in one row as before.
+        boxes.SizeChanged += (_, e) =>
+        {
+            var rows = e.NewSize.Width >= 5 * BoxLeast ? 1 : 2;
+            boxes.Rows = rows;
+            boxes.Columns = rows == 1 ? 0 : 3;
+
+            foreach (var box in boxes.Children.OfType<Button>())
+            {
+                box.Margin = new Thickness(0, 0, 8, rows == 1 ? 0 : 8);
+            }
+        };
+
         var foot = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         DockPanel.SetDock(_seeAll, Dock.Right);
 
@@ -110,6 +124,9 @@ public sealed class StaffTodayCard : UserControl
         };
         Unloaded += (_, _) => _timer.Stop();
     }
+
+    // The room one count box needs for its longest word ("Present", "Absent") with the space around it.
+    private const double BoxLeast = 104;
 
     /// <summary>"See all staff" was pressed. The filter is the one that is chosen, or null.</summary>
     public event EventHandler<TodayStatus?>? SeeAll;

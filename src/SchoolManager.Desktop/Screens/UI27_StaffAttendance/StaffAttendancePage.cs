@@ -117,7 +117,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
         // present, late and absent, and the days to review.
         Least(_reviewTable, [110, 110, 80]);
         Least(_everyoneTable, [110, 80, 80, 65, 80, 80], 5, 3);
-        Least(_monthTable, [110, 80, 60, 90, 75, 100, 110, 85, 85, 65, 90], 9, 8, 7, 6, 5, 3);
+        Least(_monthTable, [105, 72, 50, 76, 64, 82, 100, 80, 74, 56, 82], 9, 8, 7, 6, 5, 3);
         Least(_badTable, [100, 80, 135, 100]);
         Least(_unmatchedTable, [90, 135, 75]);
         _banner.KeepInView();
@@ -188,6 +188,8 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
     /// <summary>The least width of each column of a table, and the columns it can do without, the first to go first (Issue 253).</summary>
     private static void Least(ListTable table, double[] least, params int[] goFirst)
     {
+        table.KeepMinimums = true;
+
         for (var at = 0; at < least.Length; at++)
         {
             table.Columns[at].MinWidth = least[at];
