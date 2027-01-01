@@ -30,6 +30,7 @@ internal static class MarksCheck
         problems.AddRange(Others(themes));
         problems.AddRange(LongClass(themes));
         problems.AddRange(WantedClass(themes));
+        problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -377,10 +378,46 @@ internal static class MarksCheck
         window.Close();
     }
 
-    private static (Window Window, MarksPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark, bool wait = true, int height = 720)
+    // Issue 253 (DEC-155): every subject of the exam (marks, an activity, remarks), as the principal (grace marks) and as a teacher, in a
+    // window of half a screen and in the smallest one. No sideways scroll bar, nothing past the right edge, nothing cut, no dots, and
+    // no word broken over two lines.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var role in new[] { Role.Principal, Role.Teacher })
+        {
+            foreach (var (width, height) in HalfWidthProbe.Sizes)
+            {
+                var (window, page, _) = Open(themes, new Store { Count = 12 }, role, false, width: width, height: height);
+                var subjects = Named<ComboBox>(page, "MarksSubject");
+
+                for (var at = 0; at < subjects.Items.Count; at++)
+                {
+                    subjects.SelectedIndex = at;
+                    SettingsCheck.Until(() => page.IsReady);
+                    Settle(window);
+                    var where = $"Marks as {role}, {subjects.Items[at]}, at {width} wide";
+
+                    foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+                    {
+                        yield return problem;
+                    }
+
+                    foreach (var problem in StaffCheck.BrokenWords(page, where))
+                    {
+                        yield return problem;
+                    }
+                }
+
+                window.Close();
+            }
+        }
+    }
+
+    private static (SchoolManager.Desktop.Shell.ShellWindow Window, MarksPage Page, Store Store) Open(
+        ThemeService themes, Store store, Role role, bool dark, bool wait = true, int height = 720, int width = 0)
     {
         var page = new MarksPage(store, new Morning(), new CurrentUser(role == Role.Teacher ? 81 : 1, "Test user", role));
-        var window = ShellCheck.Open(themes, role, height == 720 ? 1366 : 1080, height, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, role, width > 0 ? width : height == 720 ? 1366 : 1080, height, dark, at => at == PageId.Home ? page : null);
 
         if (wait)
         {
