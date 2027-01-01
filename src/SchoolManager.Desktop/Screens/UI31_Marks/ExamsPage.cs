@@ -15,7 +15,7 @@ namespace SchoolManager.Desktop.Screens.UI31_Marks;
 /// teacher sees the marks and the report cards of their own classes. "Results" (UI-32) is for the principal and an admin. A tab is not left with typed work
 /// without a question.
 /// </summary>
-public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
+public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter, IFitsNarrow
 {
     private readonly SegmentedChoice _choice = new() { Name = "ExamTabs", IsTabStrip = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
     private readonly ContentControl _body = new() { Focusable = false };
@@ -102,6 +102,12 @@ public sealed class ExamsPage : UserControl, IUnsavedWork, IPageFooter
 
     public Button? MainButton => _body.Content == Results && Results is not null ? Results.MainButton
         : _body.Content == ReportCards && ReportCards is not null ? ReportCards.MainButton : null;
+
+    /// <summary>
+    /// A tab that fits a window down to 540 says so (Issue 253); the others keep the least width of 992 and scroll sideways. The window
+    /// asks again when the tab changes.
+    /// </summary>
+    public bool FitsNarrow => (_body.Content as IFitsNarrow)?.FitsNarrow == true;
 
     public string Status => _body.Content == Marks && Marks is not null ? Marks.Status
         : _body.Content == Results && Results is not null ? Results.Status

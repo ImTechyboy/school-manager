@@ -16,7 +16,7 @@ namespace SchoolManager.Desktop.Screens.UI31_Marks;
 /// line is saved as it is left, with "Saved 10:42 AM" in the footer. The same grid takes activity grades and remarks. The
 /// rules (own subjects, the maximum, medical, retest and grace) are in the actions: this page only shows what they say.
 /// </summary>
-public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
+public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter, IFitsNarrow
 {
     public const string NoExamForClass = "No exam is set up for this class yet. Another class is shown.";
 
@@ -71,7 +71,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         _reload.SetResourceReference(StyleProperty, "SecondButton");
         _retry.Margin = _reload.Margin = new Thickness(0, 0, 8, 8);
 
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var top = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         top.Children.Add(Labelled("Exam", _exam));
         top.Children.Add(Labelled("Class", _section));
         top.Children.Add(Labelled("Subject", _what));
@@ -79,7 +79,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         page.Children.Add(FormParts.Text("Enter marks", "SectionTitle", 8));
         page.Children.Add(top);
         page.Children.Add(_message);
-        page.Children.Add(FormParts.Row(_retry, _reload));
+        page.Children.Add(new WrapPanel { Children = { _retry, _reload } });
         page.Children.Add(_rows);
         Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = page };
 
@@ -94,6 +94,9 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
     public event EventHandler? MainButtonChanged;
 
     public Button? MainButton => null;
+
+    /// <summary>The page fits a window down to 540 wide: the boxes of a line go onto a second row when the window is narrow (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     public string Status => _status;
 
@@ -353,7 +356,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
     {
         public required long Enrolment { get; init; }
 
-        public required StackPanel Row { get; init; }
+        public required Panel Row { get; init; }
 
         public required Control First { get; init; }
 
@@ -399,9 +402,10 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
 
         if (_principal)
         {
-            panel.Children.Add(FormParts.Text("Grace", "Label"));
-            ((TextBlock)panel.Children[^1]).Margin = new Thickness(0, 0, 8, 0);
-            panel.Children.Add(grace);
+            // The word and its box stay together when the line wraps (BUG-820).
+            var word = FormParts.Text("Grace", "Label");
+            (word.Margin, word.VerticalAlignment) = (new Thickness(0, 0, 8, 0), VerticalAlignment.Center);
+            panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { word, grace } });
             panel.Children.Add(reason);
         }
 
@@ -497,9 +501,12 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
     {
         var remark = FormParts.Box(row.Remark, 300);
         remark.Name = $"Remark{row.EnrolmentId}";
-        remark.Width = 520;
+        remark.HorizontalAlignment = HorizontalAlignment.Stretch;
         AutomationProperties.SetName(remark, $"{row.Name}, remark");
-        var panel = Frame(row.RollNo, row.Name, 0);
+
+        // The box takes the room that is left, up to 520, so it never runs past the edge (Issue 253).
+        var panel = GridFrame(row.RollNo, row.Name);
+        Grid.SetColumn(remark, 2);
         panel.Children.Add(remark);
         var line = new Line
         {
@@ -512,14 +519,35 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         return line;
     }
 
-    private static StackPanel Frame(int? roll, string name, int note)
+    private static (TextBlock Number, TextBlock Name) Head(int? roll, string name)
     {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
         var number = FormParts.Text(roll?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, "Label");
         number.Width = 40;
         var text = FormParts.Text(name);
         text.Width = 220;
         text.Margin = new Thickness(0, 0, 8, 0);
+        return (number, text);
+    }
+
+    private static WrapPanel Frame(int? roll, string name, int note)
+    {
+        var panel = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+
+        // When the line is on two rows the gap to the next student is larger, so one student does not run into the next (BUG-822).
+        panel.LayoutUpdated += (_, _) =>
+        {
+            // A new row begins where a part starts at the same place as the one before it, or further left. The heights are not used:
+            // the roll number and the name are centred, so they begin lower than the boxes of the same row (BUG-824).
+            var starts = panel.Children.OfType<FrameworkElement>().Where(one => one.IsVisible)
+                .Select(one => one.TranslatePoint(default, panel).X).ToList();
+            var gap = starts.Zip(starts.Skip(1)).Any(two => two.Second <= two.First) ? 14.0 : 4.0;
+
+            if (panel.Margin.Bottom != gap)
+            {
+                panel.Margin = new Thickness(0, 0, 0, gap);
+            }
+        };
+        var (number, text) = Head(roll, name);
         panel.Children.Add(number);
         panel.Children.Add(text);
 
@@ -531,9 +559,22 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
         return panel;
     }
 
+    private static Grid GridFrame(int? roll, string name)
+    {
+        var panel = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 520, MinWidth = 120 });
+        var (number, text) = Head(roll, name);
+        Grid.SetColumn(text, 1);
+        panel.Children.Add(number);
+        panel.Children.Add(text);
+        return panel;
+    }
+
     // The keyboard is still in the line when it is in one of the line's lists: an open list shows its choices in a pop-up, which
     // is not a visual child of the line (BUG-353).
-    private static bool Inside(StackPanel panel, DependencyObject now)
+    private static bool Inside(Panel panel, DependencyObject now)
     {
         if (panel.IsAncestorOf(now) || Equals(now, panel) || panel.IsKeyboardFocusWithin
             || panel.Children.OfType<ComboBox>().Any(list => list.IsDropDownOpen))
@@ -553,7 +594,7 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter
     }
 
     // A line is saved when the keyboard leaves it, and Enter in a box saves it and goes to the next line (UI-31).
-    private void Wire(Line line, StackPanel panel, Control first, IReadOnlyList<Control> boxes)
+    private void Wire(Line line, Panel panel, Control first, IReadOnlyList<Control> boxes)
     {
         panel.LostKeyboardFocus += (_, e) =>
         {
