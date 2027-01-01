@@ -12,7 +12,7 @@ namespace SchoolManager.Desktop.Screens.UI36_Transport;
 /// change them, the accountant and the receptionist only look.
 /// Nothing is deleted: a stop, a route or a vehicle that is not used any more is made inactive, and one that students use is refused.
 /// </summary>
-public sealed class TransportPage : UserControl, IUnsavedWork
+public sealed class TransportPage : UserControl, IUnsavedWork, IFitsNarrow
 {
     private const string RoutesTab = "Routes and stops";
     private const string VehiclesTab = "Vehicles";
@@ -49,6 +49,12 @@ public sealed class TransportPage : UserControl, IUnsavedWork
 
     /// <summary>The text of the tab that is open, for the checks.</summary>
     public string Tab => (string)_tabs.SelectedItem;
+
+    /// <summary>The tabs fit a window down to 540 (Issue 253, DEC-155).</summary>
+    public bool FitsNarrow => true;
+
+    /// <summary>The tabs, for a check.</summary>
+    public SegmentedChoice Tabs => _tabs;
 
     bool IUnsavedWork.HasUnsavedWork => _routes.HasUnsavedWork || _vehicles.HasUnsavedWork || _students?.HasUnsavedWork == true;
 

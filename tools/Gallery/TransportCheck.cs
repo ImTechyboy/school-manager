@@ -25,6 +25,7 @@ internal static class TransportCheck
         }
 
         problems.AddRange(Changes(themes));
+        problems.AddRange(HalfWidth(themes));
         problems.AddRange(StudentsFlow(themes));
         problems.AddRange(ViewOnly(themes));
         problems.AddRange(Wheel(themes));
@@ -277,6 +278,28 @@ internal static class TransportCheck
         }
 
         window.Close();
+    }
+
+    // Issue 253 (DEC-155): every tab at half a screen and in the smallest window.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var (window, page, _) = Open(themes, new Store(), Role.Principal, false, width, height);
+
+            for (var at = 0; at < page.Tabs.Items.Count; at++)
+            {
+                page.Tabs.SelectedIndex = at;
+                Settle(window);
+
+                foreach (var problem in HalfWidthProbe.Problems((ShellWindow)window, page, $"Transport, {page.Tabs.Items[at]}, at {width} wide"))
+                {
+                    yield return problem;
+                }
+            }
+
+            window.Close();
+        }
     }
 
     private static (Window Window, TransportPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark, int width = 1366, int height = 720)
