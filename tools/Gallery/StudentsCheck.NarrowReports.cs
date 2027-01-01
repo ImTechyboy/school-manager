@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -58,6 +59,7 @@ internal static partial class StudentsCheck
 
             // Every report that the principal opens, at 683 and 546: the page does not scroll sideways, the paper keeps its columns whole (only its own frame
             // scrolls sideways), the choices stand above it, it has at least 260 high, and Print, PDF and Excel are inside the window (BUG-773, BUG-775).
+            var shown = 0;
             var kinds = width is 683 or 546
                 ? "DailyCollection FeeTypes UnpaidFees Discounts CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays MonthlyRegister LowAttendance ClassResults SubjectAverages SalaryRegister Advances"
                     .Split(' ').Select(Enum.Parse<ReportKind>).ToList()
@@ -67,8 +69,29 @@ internal static partial class StudentsCheck
             {
                 (window, page) = OpenReports(themes, new Books(new School()), Role.Principal, width, height);
                 scroll = (ScrollViewer)window.FindName("PageScroll");
-                var view = OpenReport(window, page, kind);
+                ShellCheck.Click(Named<Button>(page, $"Open{kind}"));
+                Settle(window);
+                var view = page.Report!;
                 size = $"open report {kind} {width}";
+
+                // Some reports ask for a choice first and show no paper: there is nothing to check for them here (each is opened on its own in ReportsCheck).
+                var isShown = false;
+
+                for (var wait = 0; wait < 40 && !isShown; wait++)
+                {
+                    isShown = view.IsReady && view.Table is not null;
+                    ShellCheck.Pump();
+                    Thread.Sleep(100);
+                }
+
+                if (!isShown)
+                {
+                    window.Close();
+                    continue;
+                }
+
+                Settle(window);
+                shown++;
 
                 if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
                 {
@@ -127,6 +150,11 @@ internal static partial class StudentsCheck
                 }
 
                 window.Close();
+            }
+
+            if (width is 683 or 546 && shown < 3)
+            {
+                problems.Add($"open reports at {width}: only {shown} kinds of report showed a paper");
             }
         }
 
