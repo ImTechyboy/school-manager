@@ -50,6 +50,7 @@ internal static partial class StudentsCheck
         problems.AddRange(GalleryCheck.Noted("Students Documents", () => Documents(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students CertificatesTab", () => CertificatesTab(themes)));
         problems.AddRange(GalleryCheck.Noted("Students CertificatesPageCheck", () => CertificatesPageCheck(themes)));
+        problems.AddRange(GalleryCheck.Noted("Certificates page at half a screen", () => CertificatesHalfWidth(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students Admissions", () => Admissions(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students CollectFees", () => CollectFees(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students Receipts", () => Receipts(themes, folder)));
