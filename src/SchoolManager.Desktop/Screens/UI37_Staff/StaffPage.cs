@@ -781,11 +781,19 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNar
     private ListTable Table()
     {
         var table = new ListTable { Source = _rows };
-        table.Columns.Add(Column("Number", nameof(StaffLine.StaffNo), 1));
-        table.Columns.Add(Column("Name", nameof(StaffLine.Name), 3));
-        table.Columns.Add(Column("Job", nameof(StaffLine.Job), 2));
-        table.Columns.Add(Column("Phone", nameof(StaffLine.Phone), 2));
-        table.Columns.Add(Column("Login", nameof(StaffLine.Login), 2));
+        var job = Column("Job", nameof(StaffLine.Job), 2, 90);
+        var phone = Column("Phone", nameof(StaffLine.Phone), 2, 100);
+        var login = Column("Login", nameof(StaffLine.Login), 2, 90);
+        table.Columns.Add(Column("Number", nameof(StaffLine.StaffNo), 1, 75));
+        table.Columns.Add(Column("Name", nameof(StaffLine.Name), 3, 120));
+        table.Columns.Add(job);
+        table.Columns.Add(phone);
+        table.Columns.Add(login);
+
+        // In a window of half a screen Login goes first, then Phone, then Job (DEC-155). Number, Name and Status stay.
+        table.Spare.Add(login);
+        table.Spare.Add(phone);
+        table.Spare.Add(job);
 
         var pill = new FrameworkElementFactory(typeof(StatusPill));
         pill.SetBinding(ContentProperty, new Binding(nameof(StaffLine.Status)));
@@ -803,8 +811,9 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNar
         return table;
     }
 
-    private static DataGridTextColumn Column(string heading, string property, int share) => new()
+    private static DataGridTextColumn Column(string heading, string property, int share, double least) => new()
     {
+        MinWidth = least,
         Header = heading,
         Binding = new Binding(property) { Mode = BindingMode.OneWay },
         SortMemberPath = property,
