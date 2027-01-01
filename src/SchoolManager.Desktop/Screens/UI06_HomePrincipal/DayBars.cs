@@ -23,7 +23,7 @@ public sealed class DayBars : StackPanel
     {
         ArgumentNullException.ThrowIfNull(days);
         var most = Math.Max(1, days.Max(day => day.Received.Paise));
-        var bars = new UniformGrid { Rows = 1, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left, Name = "Bars" };
+        var bars = new UniformGrid { Rows = 1, MaxWidth = 616, HorizontalAlignment = HorizontalAlignment.Stretch, Name = "Bars" };
 
         foreach (var day in days)
         {
@@ -37,7 +37,7 @@ public sealed class DayBars : StackPanel
             bar.SetResourceReference(Border.BackgroundProperty, "Primary");
             var under = FormParts.Text(day.Day.Day.ToString(CultureInfo.InvariantCulture), "Label");
             under.HorizontalAlignment = HorizontalAlignment.Center;
-            var column = new StackPanel { Width = 44, Background = System.Windows.Media.Brushes.Transparent };
+            var column = new StackPanel { MinWidth = 22, Background = System.Windows.Media.Brushes.Transparent };
             column.Children.Add(new Grid { Height = Tallest, Children = { bar } });
             column.Children.Add(under);
             column.ToolTip = $"{IndianFormat.Date(day.Day)}: {IndianFormat.Rupees(day.Received)}";
