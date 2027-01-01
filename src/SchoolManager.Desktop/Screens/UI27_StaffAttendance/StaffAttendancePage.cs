@@ -19,7 +19,7 @@ namespace SchoolManager.Desktop.Screens.UI27_StaffAttendance;
 /// "Finalise day". A school with no machine marks everyone present in one step and fixes the few who were not (REQ-47).
 /// A second tab shows the month for each staff member. The rules are in the actions.
 /// </summary>
-public sealed class StaffAttendancePage : UserControl, IPageFooter
+public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
 {
     private static readonly DayStatus[] Markable = [DayStatus.Present, DayStatus.Late, DayStatus.HalfDay, DayStatus.Absent];
 
@@ -111,6 +111,14 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
             ("Staff", nameof(BadRow.Staff), 3));
         _unmatchedTable = SmallTable.Make(
             _unmatchedRows, 200, ("Machine", nameof(UnmatchedRow.Machine), 2), ("Machine User ID", nameof(UnmatchedRow.MachineUserId), 1.6), ("Punches", nameof(UnmatchedRow.Punches), 1));
+
+        // Issue 253 (DEC-155): a heading or a name is never cut. In a narrow window the columns that only add detail go one by one, the first
+        // of the list first, and the rest stay whole: Everyone keeps the staff, the times and the status; Month keeps the staff, the days
+        // present, late and absent, and the days to review.
+        Least(_everyoneTable, [110, 80, 80, 65, 80, 80], 5, 3);
+        Least(_monthTable, [105, 72, 50, 76, 64, 82, 100, 80, 74, 56, 82], 9, 8, 7, 6, 5, 3);
+        Least(_badTable, [100, 80, 135, 100], 1);
+        Least(_unmatchedTable, [90, 135, 75]);
         _banner.KeepInView();
         _done.KeepInView();
         _problem.KeepInView();
@@ -175,6 +183,25 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         Unloaded += (_, _) => _bannerTimer.Stop();
         _bannerTimer.Tick += async (_, _) => await ReadBannerAsync();
     }
+
+    /// <summary>The least width of each column of a table, and the columns it can do without, the first to go first (Issue 253).</summary>
+    private static void Least(ListTable table, double[] least, params int[] goFirst)
+    {
+        table.KeepMinimums = goFirst.Length > 0;
+
+        for (var at = 0; at < least.Length; at++)
+        {
+            table.Columns[at].MinWidth = least[at];
+        }
+
+        foreach (var at in goFirst)
+        {
+            table.Spare.Add(table.Columns[at]);
+        }
+    }
+
+    /// <summary>The Staff tab fits a window down to 540 wide: the rows of buttons wrap and the tables hide their spare columns (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The day to open on, when the Principal comes from "Late punches to approve" on Home (TASK-086).</summary>
     public DateOnly? StartDay
@@ -275,8 +302,12 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
     private UIElement BuildPage()
     {
         var dayTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        dayTab.Children.Add(FormParts.Row(_previous, _day, new FrameworkElement { Width = 8 }, _next, _today, new FrameworkElement { Width = 24 }, _import, _get));
-        dayTab.Children.Add(new FrameworkElement { Height = 8 });
+
+        // The buttons wrap onto a second row in a narrow window, with 4 between the rows; the space after the row is 4, so 8 in all as before.
+        _day.Margin = new Thickness(0, 0, 8, 0);
+        _today.Margin = new Thickness(0, 0, 24, 0);
+        dayTab.Children.Add(Wrapped(_previous, _day, _next, _today, _import, _get));
+        dayTab.Children.Add(new FrameworkElement { Height = 4 });
         dayTab.Children.Add(_done);
         dayTab.Children.Add(_problem);
         dayTab.Children.Add(_reviewTitle);
@@ -288,11 +319,14 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         dayTab.Children.Add(_selected);
         dayTab.Children.Add(new FieldLabel { Label = "Mark as", Content = _status, Margin = new Thickness(0, 0, 0, 8) });
         dayTab.Children.Add(_reasonField);
-        dayTab.Children.Add(FormParts.Row(_markAll, _leave, _late));
+        var marks = Wrapped(_markAll, _leave, _late);
+        marks.Margin = new Thickness(0, 0, 0, -4);
+        dayTab.Children.Add(marks);
 
         var monthTab = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        monthTab.Children.Add(FormParts.Row(_monthName, new FrameworkElement { Width = 8 }, _year));
-        monthTab.Children.Add(new FrameworkElement { Height = 8 });
+        _monthName.Margin = new Thickness(0, 0, 8, 0);
+        monthTab.Children.Add(Wrapped(_monthName, _year));
+        monthTab.Children.Add(new FrameworkElement { Height = 4 });
         monthTab.Children.Add(_monthTable);
 
         _tabs.Items.Add(new TabItem { Header = "Day", Content = dayTab });
@@ -319,6 +353,20 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         page.Children.Add(_tabs);
 
         return new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    // A row of parts that wraps onto a second row when the window is narrow, with 4 between the rows (Issue 253).
+    private static WrapPanel Wrapped(params FrameworkElement[] parts)
+    {
+        var row = new WrapPanel();
+
+        foreach (var part in parts)
+        {
+            part.Margin = new Thickness(part.Margin.Left, part.Margin.Top, part.Margin.Right, part.Margin.Bottom + 4);
+            row.Children.Add(part);
+        }
+
+        return row;
     }
 
     private DateOnly? Day => _day.SelectedDate is { } day ? DateOnly.FromDateTime(day) : null;
@@ -539,15 +587,25 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter
         {
             Title = "Import punches",
             Content = new Border { Child = page, Margin = new Thickness(16) },
-            Width = 760,
-            Height = 720,
+            Width = ImportSize(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height).Width,
+            Height = ImportSize(SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height).Height,
             Owner = Window.GetWindow(this),
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         window.SetResourceReference(Control.BackgroundProperty, "Surface");
+        window.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                window.Close();
+            }
+        };
         window.ShowDialog();
         await ReadDayAsync();
     }
+
+    /// <summary>The size of the window of UI-28: 760 x 720, and not larger than the free part of the screen, so that its last button is in reach (BUG-803).</summary>
+    public static Size ImportSize(double freeWidth, double freeHeight) => new(Math.Min(760, freeWidth), Math.Min(720, freeHeight));
 
     private void Chosen(ListTable from, ListTable other)
     {

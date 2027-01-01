@@ -101,8 +101,9 @@ public sealed class DailyBookView : UserControl, IPageFooter, IFitsNarrow
         var head = _head = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         _before.Margin = new Thickness(0, 0, 8, 4);
         _day.Margin = new Thickness(0, 0, 8, 4);
-        _after.Margin = new Thickness(0, 0, 0, 4);
-        _count.Margin = _reopen.Margin = _print.Margin = new Thickness(16, 0, 0, 4);
+        // The space between the parts is on the right of the one before, so a part that goes onto a second row starts at the left edge (Issue 253).
+        _after.Margin = new Thickness(0, 0, 16, 4);
+        _count.Margin = _reopen.Margin = _print.Margin = new Thickness(0, 0, 16, 4);
         head.Children.Add(_before);
         head.Children.Add(_day);
         head.Children.Add(_after);
@@ -116,7 +117,8 @@ public sealed class DailyBookView : UserControl, IPageFooter, IFitsNarrow
         DockPanel.SetDock(_message, Dock.Top);
         column.Children.Add(head);
         column.Children.Add(_message);
-        column.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var scroll = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        column.Children.Add(scroll);
         page.Children.Add(column);
         page.Children.Add(_drawer);
         page.Children.Add(_counting);
@@ -137,7 +139,19 @@ public sealed class DailyBookView : UserControl, IPageFooter, IFitsNarrow
                 MainButtonChanged?.Invoke(this, EventArgs.Empty);
             };
             page.Children.Add(Export);
+            Export.Beside = scroll;
+            Export.KeepClear(head);
+            Export.KeepClear(_message);
         }
+
+        // While a drawer is open the page stops where it starts, and nothing of the day or its buttons is covered (Issue 253).
+        foreach (var panel in new[] { _drawer.Panel, _counting.Panel })
+        {
+            panel.Beside = scroll;
+            panel.KeepClear(head);
+            panel.KeepClear(_message);
+        }
+
         Content = page;
         PageRoom.Fill(this);
         Loaded += OnFirstLoaded;

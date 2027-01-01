@@ -30,6 +30,7 @@ internal static class AttendanceCheck
         problems.AddRange(Changing(themes));
         problems.AddRange(LongClass(themes, folder));
         problems.AddRange(HalfWidth(themes));
+        problems.AddRange(StaffAttendanceCheck.BothTabs(themes));
         problems.AddRange(TeacherCards(themes));
         themes.Apply(AppTheme.Light);
         return problems;
@@ -496,6 +497,10 @@ internal static class AttendanceCheck
         Settle(window);
         return (window, page, store);
     }
+
+    /// <summary>The Students tab with 12 students, for the page that holds both tabs (BUG-795).</summary>
+    internal static AttendancePage TwelveStudents(Role role = Role.Principal) =>
+        new(new Store { Count = 12 }, new Morning(), new CurrentUser(role == Role.Teacher ? 81 : 1, "Test user", role));
 
     private static T Named<T>(FrameworkElement root, string name)
         where T : FrameworkElement => GalleryCheck.Elements(root).OfType<T>().First(part => part.Name == name);

@@ -34,6 +34,7 @@ internal static partial class StudentsCheck
         problems.AddRange(BookPrint(themes));
         problems.AddRange(BookBusy(themes));
         problems.AddRange(BookHalfWidth(themes));
+        problems.AddRange(BookDrawersBeside(themes));
         return problems;
     }
 
@@ -439,6 +440,68 @@ internal static partial class StudentsCheck
     // Issue 253 (DEC-155): the Daily book in a window of half a screen and in the smallest one, with the page and with the drawer for an expense
     // open: no sideways scroll bar, nothing past the right edge, nothing cut, no dots, no word broken. In a wide window (1366) it looks as before:
     // the day and its buttons on one row, and the money in beside the money out.
+    // BUG-797: in a window of about half of a 1920 screen each drawer (expense, count cash, print) takes its 430 and the page stops where it starts:
+    // nothing of the day, its buttons or its amounts stands under the drawer.
+    private static IEnumerable<string> BookDrawersBeside(ThemeService themes)
+    {
+        foreach (var (which, width) in new[] { "expense", "count cash", "print" }.SelectMany(one => new[] { 900, 960, 1100 }.Select(wide => (one, wide))))
+        {
+            var (window, view) = OpenBook(themes, new Book(), Role.Accountant, width, 720);
+
+            if (which == "expense")
+            {
+                ShellCheck.Click(view.MainButton!);
+                Until(() => view.IsReady && view.Side.IsOpen);
+            }
+            else if (which == "count cash")
+            {
+                _ = view.OpenCountAsync();
+                Until(() => view.IsReady && view.Counting.IsOpen);
+            }
+            else
+            {
+                window.Shortcut(Key.P, ModifierKeys.Control);
+                Until(() => view.IsReady && view.Export!.IsOpen);
+            }
+
+            Settle(window);
+            var drawer = GalleryCheck.Elements(view).OfType<Drawer>().First(one => one.IsOpen);
+            var left = drawer.TranslatePoint(default, view).X;
+
+            // A page too narrow for the list beside the drawer gives the drawer the whole page, as on the other pages.
+            if (drawer.ActualWidth >= view.ActualWidth - 1)
+            {
+                window.Close();
+                continue;
+            }
+
+            foreach (var part in GalleryCheck.Elements(view).OfType<FrameworkElement>()
+                .Where(one => one.IsVisible && one.ActualWidth > 0 && (one is TextBlock || one is Button || one is DatePicker) && !drawer.IsAncestorOf(one)))
+            {
+                var right = part.TranslatePoint(new Point(part.ActualWidth, 0), view).X;
+
+                if (right > left + 1)
+                {
+                    yield return $"Daily book, {which} drawer open, at {width} wide: {part.GetType().Name} {(part as TextBlock)?.Text ?? (part as Button)?.Content as string ?? part.Name} stands under the drawer ({right:0} past {left:0})";
+                }
+            }
+
+            // A part of the day's row that goes onto a second row starts at the left edge, like the first (the space stands on the right of each part).
+            var head = (Panel)Named<DatePicker>(view, "BookDay").Parent;
+            var parts = head.Children.OfType<FrameworkElement>().Where(one => one.IsVisible).ToList();
+
+            foreach (var part in parts.Where(one => one.TranslatePoint(default, view).Y > parts[0].TranslatePoint(default, view).Y + 2))
+            {
+                if (Math.Abs(part.TranslatePoint(default, view).X - parts[0].TranslatePoint(default, view).X) > 1)
+                {
+                    yield return $"Daily book, {which} drawer open, at {width} wide: {part.Name} starts its second row away from the left edge";
+                }
+            }
+
+            window.Close();
+        }
+    }
+
     private static IEnumerable<string> BookHalfWidth(ThemeService themes)
     {
         foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))

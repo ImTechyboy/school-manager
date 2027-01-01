@@ -65,6 +65,10 @@ public sealed class ImportPunchesPage : UserControl
         _import.SetResourceReference(StyleProperty, "MainButton");
         _match.SetResourceReference(StyleProperty, "SecondButton");
         _unknownTable = SmallTable.Make(_unknown, 200, ("ID in the file", nameof(UnknownLine.Id), 2), ("Punches", nameof(UnknownLine.Punches), 1), ("", nameof(UnknownLine.Words), 4));
+        // The least width of each column, so that no heading is cut when the window is small (BUG-805).
+        _unknownTable.Columns[0].MinWidth = 110;
+        _unknownTable.Columns[1].MinWidth = 75;
+        _unknownTable.Columns[2].MinWidth = 90;
         _done.KeepInView();
         _problem.KeepInView();
         Content = BuildPage();

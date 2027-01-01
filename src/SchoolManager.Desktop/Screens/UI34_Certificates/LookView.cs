@@ -88,13 +88,13 @@ public sealed class LookView : UserControl
             _ = DrawAsync();
         };
 
-        var choices = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        var choices = new Flow { Gap = 12, RowGap = 8, Margin = new Thickness(0, 0, 0, 12) };
 
         foreach (var (design, name, words) in Designs)
         {
             var radio = new RadioButton { GroupName = "CertificateLook", Content = name, Name = $"Look{name}", Margin = new Thickness(0, 6, 0, 2) }.With("Dot");
             var picture = new Image { Width = 110, Stretch = System.Windows.Media.Stretch.Uniform };
-            var card = new StackPanel { Width = 140, Margin = new Thickness(0, 0, 12, 0) };
+            var card = new StackPanel { Width = 140 };
             card.Children.Add(picture);
             card.Children.Add(radio);
             card.Children.Add(FormParts.Text(words, "Label"));
@@ -112,7 +112,7 @@ public sealed class LookView : UserControl
         }
 
         var letter = new RadioButton { GroupName = "CertificateLook", Content = "Your letterhead", Name = "LookLetterhead", Margin = new Thickness(0, 6, 0, 2) }.With("Dot");
-        var letterCard = new StackPanel { Width = 150, Margin = new Thickness(0, 0, 12, 0) };
+        var letterCard = new StackPanel { Width = 180 };
         letterCard.Children.Add(letter);
         letterCard.Children.Add(FormParts.Text("Your own printed page. The certificate prints on top of it.", "Label"));
         letterCard.Children.Add(_choose);
@@ -132,14 +132,14 @@ public sealed class LookView : UserControl
         _choices[CertificateDesign.Letterhead] = letter;
         choices.Children.Add(letterCard);
 
-        var left = new StackPanel { Width = 640 };
+        var left = new StackPanel();
         left.Children.Add(FormParts.Text(
             "Choose how the certificates look. The details and the words are the same in each design. The choice counts for certificates "
             + "issued from now on. A duplicate keeps the look it was issued in.", "Label", 8));
         left.Children.Add(choices);
         left.Children.Add(FormParts.Row(_save, new FrameworkElement { Width = 8 }, _test));
 
-        var right = new StackPanel { Margin = new Thickness(24, 0, 0, 0) };
+        var right = new StackPanel();
         right.Children.Add(FormParts.Text("Preview with made-up details", "SectionTitle", 8));
         right.Children.Add(_kind);
         right.Children.Add(new Border
@@ -152,8 +152,10 @@ public sealed class LookView : UserControl
         var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
         page.Children.Add(_message);
         page.Children.Add(_again);
-        var both = new StackPanel { Orientation = Orientation.Horizontal };
-        both.Children.Add(left);
+
+        // The preview stands beside the choices where there is room, and under them where there is not (Issue 253).
+        var both = new Flow { Gap = 24, RowGap = 16 };
+        both.Children.Add(new Capped { Limit = 640, Child = left });
         both.Children.Add(right);
         page.Children.Add(both);
         Content = page;

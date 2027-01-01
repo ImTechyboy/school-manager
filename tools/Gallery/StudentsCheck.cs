@@ -50,6 +50,7 @@ internal static partial class StudentsCheck
         problems.AddRange(GalleryCheck.Noted("Students Documents", () => Documents(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students CertificatesTab", () => CertificatesTab(themes)));
         problems.AddRange(GalleryCheck.Noted("Students CertificatesPageCheck", () => CertificatesPageCheck(themes)));
+        problems.AddRange(GalleryCheck.Noted("Certificates page at half a screen", () => CertificatesHalfWidth(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students Admissions", () => Admissions(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students CollectFees", () => CollectFees(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("Students Receipts", () => Receipts(themes, folder)));
@@ -673,6 +674,73 @@ internal static partial class StudentsCheck
             || !SettingsCheck.Words(page).Contains("₹3,000 from before the school's fees started."))
         {
             yield return "Previous dues are not saved and shown on the Fees tab";
+        }
+
+        // BUG-799: in a wide window the Edit button stands next to its words, not far off at the right edge.
+        var words = GalleryCheck.Elements(page).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && text.Text.Contains("from before the school's fees started", StringComparison.Ordinal));
+        var edit = Named<Button>(page, "EditPreviousDues");
+
+        if (words is null)
+        {
+            yield return "Previous dues: the words of the previous dues are not on show, so the place of the Edit button was not checked";
+        }
+        else if (edit.TranslatePoint(default, page).X - words.TranslatePoint(new Point(words.ActualWidth, 0), page).X is var gap && (gap < -0.5 || gap > 20))
+        {
+            yield return $"Previous dues: the Edit button starts {gap:0} after its words, not next to them";
+        }
+
+        // BUG-809: the buttons of the header of a profile stand at the right edge of the page, for a short name and for a longer one.
+        var rights = new List<double>();
+
+        foreach (var name in new[] { "Asha Rao", "Binu Shah" })
+        {
+            if (page.Profile is not null)
+            {
+                ShellCheck.Click(Named<Button>(page, "ToList"));
+                Until(() => page.Profile is null);
+                Settle(window);
+            }
+
+            OpenProfile(page, name);
+            Settle(window);
+            var header = GalleryCheck.Elements(page).OfType<Button>()
+                .Where(button => button.IsVisible && button.Name is "ToList" or "ChangeSection" or "MarkLeft" or "TakeBack").ToList();
+
+            if (header.Count == 0)
+            {
+                yield return $"Profile of {name}: the buttons of the header are not on show, so their place was not checked";
+                continue;
+            }
+
+            var last = header.OrderBy(button => button.TranslatePoint(default, page).X).Last();
+            var right = last.TranslatePoint(new Point(last.ActualWidth, 0), page).X;
+            rights.Add(right);
+
+            // The row of the header is as wide as the page, and its last button ends at the right edge of the row, as before (within 1).
+            DependencyObject? up = last;
+
+            while (up is not null and not BesideOrBelow)
+            {
+                up = System.Windows.Media.VisualTreeHelper.GetParent(up);
+            }
+
+            if (up is not BesideOrBelow row)
+            {
+                yield return $"Profile of {name}: the buttons of the header are not in a row that puts them at the right";
+                continue;
+            }
+
+            var edge = row.TranslatePoint(new Point(row.ActualWidth, 0), page).X;
+
+            if (Math.Abs(edge - right) > 1)
+            {
+                yield return $"Profile of {name}: the last button of the header ends {edge - right:0} before the right edge of its row";
+            }
+        }
+
+        if (rights.Count == 2 && Math.Abs(rights[0] - rights[1]) > 1)
+        {
+            yield return "The buttons of the header of a profile are in another place for each name";
         }
 
         // Once money is paid towards them, the principal is told why Edit is gone.

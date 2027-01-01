@@ -10,15 +10,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
-                    <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1"
+                    <!-- A DockPanel, so that words with wrapping get the room that is left and wrap (Issue 253). Words with no wrapping look as before. -->
+                    <DockPanel LastChildFill="True" Background="Transparent">
+                        <Border x:Name="Box" DockPanel.Dock="Left" Width="18" Height="18" CornerRadius="4" BorderThickness="1"
                                 Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Edge}"
                                 VerticalAlignment="Center">
                             <Path x:Name="Mark" Visibility="Hidden" Data="M 3,8 L 7,12 L 13,4"
                                   Stroke="{DynamicResource OnPrimary}" StrokeThickness="1.8" />
                         </Border>
                         <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" />
-                    </StackPanel>
+                    </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource Primary}" />
