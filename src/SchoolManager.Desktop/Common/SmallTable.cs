@@ -24,7 +24,7 @@ public static class SmallTable
                 Header = heading,
                 Binding = new Binding(property) { Mode = BindingMode.OneWay },
                 CanUserSort = false,
-                ElementStyle = Look("CellText"),
+                ElementStyle = Look("CellWrap"),
                 HeaderStyle = Look("ColumnHeading"),
                 Width = new DataGridLength(share, DataGridLengthUnitType.Star),
             });

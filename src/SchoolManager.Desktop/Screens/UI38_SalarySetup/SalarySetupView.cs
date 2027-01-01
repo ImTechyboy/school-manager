@@ -64,6 +64,16 @@ public sealed class SalarySetupView : UserControl, IUnsavedWork
             _rows, 320, ("Part", nameof(PartLine.Name), 2.4), ("Kind", nameof(PartLine.KindText), 1.6), ("How it is worked out", nameof(PartLine.Calculation), 2.4),
             ("Reduces with absence", nameof(PartLine.Reduces), 1.8), ("In use", nameof(PartLine.InUse), 1));
         _table.Name = "SalaryParts";
+
+        // In a window of half a screen "Reduces with absence" goes first, then "How it is worked out", then "Kind" (DEC-155). Part and In use stay.
+        foreach (var (column, least) in _table.Columns.Zip(new[] { 110.0, 96.0, 150.0, 170.0, 60.0 }))
+        {
+            column.MinWidth = least;
+        }
+
+        _table.Spare.Add(_table.Columns[3]);
+        _table.Spare.Add(_table.Columns[2]);
+        _table.Spare.Add(_table.Columns[1]);
         _done.KeepInView();
         _problem.KeepInView();
 
