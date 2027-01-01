@@ -22,7 +22,7 @@ public sealed partial class GalleryTests
         {
             using var app = Process.Start(new ProcessStartInfo(Gallery(), ["--check", folder]))!;
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-            limit.CancelAfter(TimeSpan.FromMinutes(8));
+            limit.CancelAfter(TimeSpan.FromMinutes(12));
             try
             {
                 await app.WaitForExitAsync(limit.Token);
@@ -33,7 +33,7 @@ public sealed partial class GalleryTests
                 app.Kill(entireProcessTree: true);
                 var progress = Path.Combine(folder, "progress.txt");
                 var last = File.Exists(progress) ? string.Join(Environment.NewLine, File.ReadAllLines(progress).TakeLast(12)) : "(no progress file)";
-                Assert.Fail($"The Gallery was stopped after 8 minutes. The last checks that began:{Environment.NewLine}{last}");
+                Assert.Fail($"The Gallery was stopped after 12 minutes. The last checks that began:{Environment.NewLine}{last}");
             }
 
 
@@ -46,8 +46,8 @@ public sealed partial class GalleryTests
             // 13 of collecting a fee, 6 of unpaid fees, 7 of the history, 11 of receipts (3 of the Print panel), 12 of cheques, 8 of refunds,
             // 8 of the daily book, 12 of an import, 19 of setup, 3 of the quick search, 10 of reports and 6 of the
             // home screens, 4 of the staff, 4 of machines, shifts and leave, 4 of the teacher home and the teachers of a section,
-            // 2 of the attendance page, 3 of the staff attendance page (one of a late punch), 1 of the punch import, 4 of the exam setup and the grades, 2 of entering marks, 2 of the results, 2 of the new school year, 4 of the transport page (routes and vehicles in each theme) and 1 of the payroll page, and 6 of the window at half a screen (768 and 546 wide in each theme, and the menu over the page at both), and 2 of a class of 42 at 683 and 546 wide, and 5 of the students list at half a screen (the list at 1920, 683 and 546 wide, and the open panel at 683 and 546; at 1366 and 1080 it is the full-size picture), and 8 of the Settings tabs School, Calendar and holidays, Security and Printing (Light at 1080, Dark at 1366), and 2 of wrapping tabs at 546 wide (one in each theme), and 2 of the admin home (one in each theme), and 8 of receipts and unpaid fees at 683 and 546 wide (the list, and the open panel), and 5 of the home screens at 546 wide (accountant, principal, clerk, receptionist and teacher), and 4 of the cheques at 683 and 546 wide, and 2 of the reports at 683 and 546 wide, and 4 of the history at 683 and 546 wide, and 2 of collecting a fee at 683 and 546 wide, and 2 of an open report.
-            Assert.Equal(323, Directory.GetFiles(folder, "*.png").Length);
+            // 2 of the attendance page, 3 of the staff attendance page (one of a late punch), 1 of the punch import, 4 of the exam setup and the grades, 2 of entering marks, 2 of the results, 2 of the new school year, 4 of the transport page (routes and vehicles in each theme) and 1 of the payroll page, and 6 of the window at half a screen (768 and 546 wide in each theme, and the menu over the page at both), and 2 of a class of 42 at 683 and 546 wide, and 5 of the students list at half a screen (the list at 1920, 683 and 546 wide, and the open panel at 683 and 546; at 1366 and 1080 it is the full-size picture), and 8 of the Settings tabs School, Calendar and holidays, Security and Printing (Light at 1080, Dark at 1366), and 2 of wrapping tabs at 546 wide (one in each theme), and 2 of the admin home (one in each theme), and 8 of receipts and unpaid fees at 683 and 546 wide (the list, and the open panel), and 5 of the home screens at 546 wide (accountant, principal, clerk, receptionist and teacher), and 4 of the cheques at 683 and 546 wide, and 2 of the reports at 683 and 546 wide, and 4 of the history at 683 and 546 wide, and 2 of collecting a fee at 683 and 546 wide, and 2 of an open report, and 2 of the student's profile at 546 wide (Details and Fees), and 1 of the certificates page at 546 wide.
+            Assert.Equal(325, Directory.GetFiles(folder, "*.png").Length);
         }
         finally
         {

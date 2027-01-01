@@ -472,7 +472,7 @@ internal static class MarksCheck
         ShellCheck.Pump();
     }
 
-    private sealed class Morning : IClock
+    internal sealed class Morning : IClock
     {
         public DateTimeOffset UtcNow => new(new DateTime(2026, 12, 24, 10, 42, 0, DateTimeKind.Local));
 
@@ -480,7 +480,7 @@ internal static class MarksCheck
     }
 
     /// <summary>One exam, one class with Maths (80), Hindi, an activity and remarks, and its students, in memory.</summary>
-    private sealed class Store : IMarksStore
+    internal sealed class Store : IMarksStore
     {
         public int Count { get; init; } = 3;
 
