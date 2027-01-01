@@ -152,6 +152,9 @@ internal static partial class StudentsCheck
         var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), width, height);
         var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().First();
         tabs.SelectedIndex = tabs.Items.Cast<string>().ToList().IndexOf("History");
+
+        // A section loads its content a moment after it is chosen (BUG-788).
+        Until(() => GalleryCheck.Elements(page).OfType<HistoryView>().Any());
         var view = GalleryCheck.Elements(page).OfType<HistoryView>().Single();
         Until(() => view.IsReady && SettingsCheck.Words(view).Contains("Receipt saved"));
         Settle(window);
