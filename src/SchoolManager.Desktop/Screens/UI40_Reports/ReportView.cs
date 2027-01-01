@@ -100,15 +100,6 @@ public sealed class ReportView : UserControl, IFitsNarrow
         _frame.Content = _paper;
         _frame.SizeChanged += (_, _) => FitPaper();
 
-        // With the keyboard alone: Left and Right (not used by the list) move the paper sideways (BUG-783).
-        _frame.KeyDown += (_, e) =>
-        {
-            if (e.Key is Key.Left or Key.Right && _frame.ScrollableWidth > 0.5)
-            {
-                _frame.ScrollToHorizontalOffset(_frame.HorizontalOffset + (e.Key == Key.Right ? 48 : -48));
-                e.Handled = true;
-            }
-        };
         preview.Children.Add(_frame);
         _page.Preview = preview;
         _choices = Choices();

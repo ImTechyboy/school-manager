@@ -5,6 +5,7 @@ using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Screens.UI30_ExamSetup;
+using SchoolManager.Desktop.Screens.UI31_Marks;
 using SchoolManager.Desktop.Screens.UI42_Settings;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -271,8 +272,8 @@ internal static class ExamCheck
     {
         foreach (var (width, height) in HalfWidthProbe.Sizes)
         {
-            var (window, page, _) = OpenSetup(themes, new Store { LongName = true }, false, height: height, width: width);
-            var where = $"Exam setup at {width} wide";
+            var (window, page) = OpenExams(themes, Role.Principal, width, height, "Exam setup", new Store { LongName = true });
+            var where = $"Exam setup at {width} wide, in the Exams page";
 
             foreach (var problem in HalfWidthProbe.Problems(window, page, where))
             {
@@ -286,6 +287,20 @@ internal static class ExamCheck
 
             window.Close();
         }
+    }
+
+    // The real Exams page with the tab shown, as the program opens it: the window asks the page, and the page asks the tab (BUG-789).
+    internal static (ShellWindow Window, ExamsPage Page) OpenExams(
+        ThemeService themes, Role role, int width, int height, string tab, IExamStore? exams = null, IResultsStore? results = null)
+    {
+        var page = new ExamsPage(
+            new MarksCheck.Store(), exams ?? new Store(), new MarksCheck.Morning(), new CurrentUser(1, "Test user", role), results ?? new ResultsCheck.Store());
+        var window = ShellCheck.Open(themes, role, width, height, false, at => at == PageId.Home ? page : null);
+        page.Tabs.SelectedIndex = page.Tabs.Items.IndexOf(tab);
+        SettingsCheck.Until(() => tab == "Results" ? page.Results!.IsReady : page.Setup!.IsReady);
+        Settle(window);
+        Settle(window);
+        return (window, page);
     }
 
     private static (ShellWindow Window, ExamSetupPage Page, Store Store) OpenSetup(
@@ -323,7 +338,7 @@ internal static class ExamCheck
     }
 
     /// <summary>One class with two main subjects and two exams in memory.</summary>
-    private sealed class Store : IExamStore
+    internal sealed class Store : IExamStore
     {
         private readonly List<ExamRow> _exams =
         [
