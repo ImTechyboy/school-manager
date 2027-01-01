@@ -129,10 +129,16 @@ public sealed class TeachersPanel : StackPanel
 
         foreach (var row in section.Teachers)
         {
-            var line = FormParts.Row(
-                FormParts.Text($"{row.Name}: {row.Subject ?? WholeClass}", "Body"),
-                FormParts.Button("Remove", "QuietButton", async () => await RemoveAsync(row.Id)));
-            line.Margin = new Thickness(0, 0, 0, 4);
+
+            // The words wrap and the button stays on the right, so a long name never pushes it out of the window (Issue 253).
+            var remove = FormParts.Button("Remove", "QuietButton", async () => await RemoveAsync(row.Id));
+            var words = FormParts.Text($"{row.Name}: {row.Subject ?? WholeClass}", "Body");
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.TextWrapping = TextWrapping.Wrap;
+            DockPanel.SetDock(remove, Dock.Right);
+            var line = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+            line.Children.Add(remove);
+            line.Children.Add(words);
             _lines.Children.Add(line);
         }
 

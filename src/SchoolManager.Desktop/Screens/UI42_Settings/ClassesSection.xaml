@@ -37,13 +37,17 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <CheckBox Style="{DynamicResource Tick}" Content="{Binding Name}" IsChecked="{Binding Used}" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <Grid Grid.Column="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <TextBlock Style="{DynamicResource Label}" Text="No sections" VerticalAlignment="Center">
                                 <TextBlock.Visibility>
                                     <Binding Path="NoSections" Converter="{StaticResource Shown}" />
                                 </TextBlock.Visibility>
                             </TextBlock>
-                            <ItemsControl ItemsSource="{Binding Sections}" IsTabStop="False">
+                            <ItemsControl Grid.Column="1" ItemsSource="{Binding Sections}" IsTabStop="False">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <WrapPanel />
@@ -63,7 +67,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                        </StackPanel>
+                        </Grid>
                     </Grid>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
