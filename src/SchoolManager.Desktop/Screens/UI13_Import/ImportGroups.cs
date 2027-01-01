@@ -107,12 +107,8 @@ public sealed class ImportGroups
         AutomationProperties.SetLiveSetting(_words, AutomationLiveSetting.Polite);
         ShowAll();
         Rows = new PagedRows<GroupLine>(_lines);
-        var head = new DockPanel();
-        DockPanel.SetDock(_all, Dock.Right);
-        _all.Margin = new Thickness(16, 0, 0, 8);
-        head.Children.Add(_all);
-        head.Children.Add(_words);
-        Head = head;
+        _all.Margin = new Thickness(0, 0, 0, 8);
+        Head = new BesideOrBelow(_words, _all) { WordsLeast = 200 };
         Table = MakeTable();
     }
 
@@ -174,7 +170,9 @@ public sealed class ImportGroups
             Width = new DataGridLength(70),
         });
         table.Columns.Add(FormParts.Column("Parent phone", nameof(GroupLine.Phone), 140, isShare: false));
-        table.Columns.Add(FormParts.Column("Number", nameof(GroupLine.Count), 90, isShare: false, isNumber: true));
+        var number = FormParts.Column("Number", nameof(GroupLine.Count), 90, isShare: false, isNumber: true);
+        table.Columns.Add(number);
+        table.Spare.Add(number);
         var students = FormParts.Column("Students", nameof(GroupLine.Students), 5, canSort: false);
         students.ElementStyle = ImportView.WholeText();
         table.Columns.Add(students);

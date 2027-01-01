@@ -27,7 +27,7 @@ public sealed record ProblemLine(ProblemRow Problem)
 /// UI-13: download the sheet, choose the filled file, see which rows are good, and import those together.
 /// Nothing is saved before Import is pressed.
 /// </summary>
-public sealed class ImportView : UserControl, IUnsavedWork
+public sealed class ImportView : UserControl, IUnsavedWork, IFitsNarrow
 {
     private const string Kinds = "Excel Workbook|*.xlsx";
 
@@ -66,10 +66,7 @@ public sealed class ImportView : UserControl, IUnsavedWork
         _wait.Visibility = Visibility.Collapsed;
         AutomationProperties.SetLiveSetting(_wait, AutomationLiveSetting.Polite);
 
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        DockPanel.SetDock(_back, Dock.Right);
-        head.Children.Add(_back);
-        head.Children.Add(_title);
+        var head = new BesideOrBelow(_title, _back) { Margin = new Thickness(0, 0, 0, 12), WordsLeast = 200 };
         var page = new DockPanel();
 
         foreach (var part in new UIElement[] { head, _message, _wait })
@@ -91,6 +88,9 @@ public sealed class ImportView : UserControl, IUnsavedWork
     public event EventHandler? BackAsked;
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>The page fits a window down to 540 (Issue 253): the title and its button wrap, the tables hide their spare columns.</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>Null once the students are saved.</summary>
     public Button? MainButton => _done is null ? _import : null;
@@ -312,9 +312,13 @@ public sealed class ImportView : UserControl, IUnsavedWork
         var table = new ListTable { RowStyle = WholeRow() };
         VirtualizingPanel.SetScrollUnit(table, ScrollUnit.Pixel);
         table.Columns.Add(FormParts.Column("Row", nameof(ProblemLine.Row), 70, isShare: false, isNumber: true));
-        table.Columns.Add(FormParts.Column("Admission no.", nameof(ProblemLine.AdmissionNo), 140, isShare: false));
-        table.Columns.Add(FormParts.Column("Name", nameof(ProblemLine.Name), 2));
+        var admission = FormParts.Column("Admission no.", nameof(ProblemLine.AdmissionNo), 140, isShare: false);
+        table.Columns.Add(admission);
+        table.Columns.Add(FormParts.Column("Name", nameof(ProblemLine.Name), 2, longest: "Aaradhya Kulkarni"));
         table.Columns.Add(reason);
+
+        // A narrow window has no room for the admission number: the row number and the name tell which row it is.
+        table.Spare.Add(admission);
         table.Source = rows;
         return table;
     }
