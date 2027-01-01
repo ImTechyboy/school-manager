@@ -54,13 +54,14 @@
             </ScrollViewer>
             <Border Grid.Row="2" Padding="16,0" Background="{DynamicResource Surface}"
                     BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <!-- The words and the buttons: under 160 for the words, the buttons go under them (BUG-856). -->
+                <shell:FooterLine>
+                    <TextBlock x:Name="StatusLine" Style="{DynamicResource SectionTitle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal">
                         <ContentControl x:Name="SecondFooter" IsTabStop="False" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ContentControl x:Name="Footer" IsTabStop="False" VerticalAlignment="Center" />
                     </StackPanel>
-                    <TextBlock x:Name="StatusLine" Style="{DynamicResource SectionTitle}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                </DockPanel>
+                </shell:FooterLine>
             </Border>
         </Grid>
 

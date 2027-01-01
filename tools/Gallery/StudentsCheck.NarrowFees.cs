@@ -215,6 +215,7 @@ internal static partial class StudentsCheck
         }
 
         problems.AddRange(CutTall(window, size));
+        problems.AddRange(FooterWords(window, size));
 
         if (width is 683 or 546)
         {
@@ -524,6 +525,41 @@ internal static partial class StudentsCheck
     }
 
     // BUG-756: the word "Total" stands under the list even when the first column is hidden.
+    // BUG-856: the words in the footer ("Balanced: ₹4,000 / ₹4,000 ✓") stand beside the buttons only when they have at least 160; otherwise the buttons go
+    // under them. No word of them is ever broken over two lines, and the buttons are in the window.
+    private static IEnumerable<string> FooterWords(ShellWindow window, string size)
+    {
+        var line = (TextBlock)window.FindName("StatusLine");
+        var root = (FrameworkElement)window.Content;
+
+        if (line.Text.Length == 0 || !line.IsVisible)
+        {
+            yield return $"{size}: the footer has no words to look at";
+            yield break;
+        }
+
+        foreach (var word in line.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var probe = new TextBlock { Text = word, FontSize = line.FontSize, FontFamily = line.FontFamily, FontWeight = line.FontWeight, FontStyle = line.FontStyle };
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+            if (probe.DesiredSize.Width > line.ActualWidth + 0.5)
+            {
+                yield return $"{size}: the word \"{word}\" of the footer is broken over two lines ({probe.DesiredSize.Width:0} needed, {line.ActualWidth:0} shown)";
+            }
+        }
+
+        foreach (var button in GalleryCheck.Elements(window).OfType<Button>().Where(one => one.IsVisible && one.ActualWidth > 0 && line.Parent is Panel parent && parent.Children.OfType<FrameworkElement>().Any(part => part.IsAncestorOf(one))))
+        {
+            var right = button.TranslatePoint(new Point(button.ActualWidth, button.ActualHeight), root);
+
+            if (right.X > root.ActualWidth + 0.5 || right.Y > root.ActualHeight + 0.5)
+            {
+                yield return $"{size}: a button of the footer ends at {right.X:0}, {right.Y:0} of {root.ActualWidth:0}, {root.ActualHeight:0}";
+            }
+        }
+    }
+
     private static IEnumerable<string> TotalWord(FrameworkElement view, string size)
     {
         foreach (var table in GalleryCheck.Elements(view).OfType<ListTable>().Where(table => table.IsVisible))
