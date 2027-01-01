@@ -265,7 +265,10 @@ public sealed class AdmissionForm : StudentForm
 
             foreach (var one in found)
             {
-                var tick = FormParts.Tick(Describe(one), ticked.Contains(one.Id));
+                var tick = FormParts.Tick(string.Empty, ticked.Contains(one.Id));
+
+                // The line goes onto a second line in a narrow window, it is not cut (Issue 253).
+                tick.Content = new TextBlock { Text = Describe(one), TextWrapping = TextWrapping.Wrap };
                 tick.Tag = one.Id;
                 _siblings.Children.Add(tick);
 
@@ -312,7 +315,8 @@ public sealed class AdmissionForm : StudentForm
         _ => null,
     };
 
-    private static UniformGrid Boxes(int columns = 3) => new() { Columns = columns };
+    // The boxes stand in 3 columns (4 for the parents) as before; in a narrow window there are fewer columns, so no box is narrower than 150 (Issue 253).
+    private static FlowGrid Boxes(int columns = 3) => new() { Columns = columns, Least = 150 };
 
     private void AddCard(string heading, UIElement content)
     {
