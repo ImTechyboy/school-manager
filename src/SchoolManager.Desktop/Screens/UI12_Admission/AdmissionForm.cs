@@ -265,7 +265,10 @@ public sealed class AdmissionForm : StudentForm
 
             foreach (var one in found)
             {
-                var tick = FormParts.Tick(Describe(one), ticked.Contains(one.Id));
+                var tick = FormParts.Tick(string.Empty, ticked.Contains(one.Id));
+
+                // The line goes onto a second line in a narrow window, it is not cut (Issue 253).
+                tick.Content = new TextBlock { Text = Describe(one), TextWrapping = TextWrapping.Wrap };
                 tick.Tag = one.Id;
                 _siblings.Children.Add(tick);
 
