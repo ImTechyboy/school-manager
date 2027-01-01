@@ -18,7 +18,7 @@ namespace SchoolManager.Desktop.Screens.UI25_MarkAttendance;
 /// pressed (in the footer, with the count), and a second press while saving does nothing. The rules are in the actions:
 /// this page only shows what they say.
 /// </summary>
-public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
+public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter, IFitsNarrow
 {
     public const string NoSections = "There is no class to mark yet.";
     public const string Saved = "Saved.";
@@ -73,14 +73,14 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
         _shownDay = _day.SelectedDate;
         _save.IsEnabled = false;
 
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var top = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         top.Children.Add(Labelled("Class", _section));
         top.Children.Add(Labelled("Day", _day));
         _reasonPart.Children.Add(FormParts.Text(Reasoning, "Label", 2));
         _reasonPart.Children.Add(_reason);
         _reasonPart.Margin = new Thickness(0, 0, 0, 8);
 
-        var buttons = FormParts.Row(_retry, _reload);
+        var buttons = new WrapPanel { Children = { _retry, _reload } };
         _retry.Margin = new Thickness(0, 0, 8, 8);
         _reload.Margin = new Thickness(0, 0, 8, 8);
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _rows };
@@ -153,6 +153,9 @@ public sealed class AttendancePage : UserControl, IUnsavedWork, IPageFooter
             : Math.Max(300, scroll.ViewportWidth - 32);
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>Mark attendance fits a window down to 540 wide: the class and day boxes wrap, and a student's buttons go under the name (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The words on the page when something is wrong or done, or empty.</summary>
     public string Problem => _message.Text;
