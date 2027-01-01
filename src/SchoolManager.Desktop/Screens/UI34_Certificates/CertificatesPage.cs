@@ -19,7 +19,7 @@ namespace SchoolManager.Desktop.Screens.UI34_Certificates;
 /// what will be printed beside them (the Issue tab); and the list of every certificate issued, with Print duplicate
 /// and Cancel (the Issued tab). Both tabs use the actions and forms of the profile's Certificates tab.
 /// </summary>
-public sealed class CertificatesPage : UserControl, IUnsavedWork
+public sealed class CertificatesPage : UserControl, IUnsavedWork, IFitsNarrow
 {
     private const int MostFound = 20;
     private const int MostIssued = 50;
@@ -96,6 +96,9 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
             FocusStart();
         };
     }
+
+    /// <summary>Every tab fits a window down to 540 (Issue 253): rows wrap, a card is as wide as the room, the preview goes under the form.</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The text of the tab that is open, for the checks.</summary>
     public string Tab => (string)_tabs.SelectedItem;
@@ -242,11 +245,8 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         _issue.Children.Add(FormParts.Text(
             "Find the student by name, admission number or phone, and choose one. A Transfer Certificate also marks the student as left.",
             "Label", 8));
-        _issue.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left,
-            Children = { _find, _findButton },
-        });
+        _findButton.Margin = default;
+        _issue.Children.Add(new Flow { Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, Children = { _find, _findButton } });
         _issue.Children.Add(_found);
         _find.KeyDown += (_, e) =>
         {
@@ -294,12 +294,11 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         {
             var choose = FormParts.Button("Choose", "SecondButton", () => _ = ChooseAsync(row));
             System.Windows.Automation.AutomationProperties.SetName(choose, $"Choose {row.Name}, admission no. {row.AdmissionNo}");
-            DockPanel.SetDock(choose, Dock.Right);
             var words = new StackPanel();
             words.Children.Add(FormParts.Text($"{row.Name}  ·  Admission no. {row.AdmissionNo}"));
             words.Children.Add(FormParts.Text(
                 $"{row.ClassName}{(row.Status == StudentStatus.Active ? string.Empty : $"  ·  {StudentWords.Of(row.Status)}")}", "Label"));
-            _found.Children.Add(Card(new DockPanel { Children = { choose, words } }));
+            _found.Children.Add(Card(new BesideOrBelow(words, choose) { WordsLeast = 200 }));
         }
 
         if (read.Value.Rows.Count > MostFound)
@@ -426,7 +425,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         }
     }
 
-    private Border IssuedLine(IssuedCertificate certificate)
+    private Capped IssuedLine(IssuedCertificate certificate)
     {
         var print = certificate.Print;
         var buttons = FormParts.Row();
@@ -448,7 +447,6 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
             }
         }
 
-        DockPanel.SetDock(buttons, Dock.Right);
         var words = new StackPanel();
         words.Children.Add(FormParts.Text($"{CertificateWords.Of(print.Kind)}  ·  {print.Number}  ·  {print.Student.Name}"));
         words.Children.Add(FormParts.Text(
@@ -456,7 +454,7 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
             + (print.LeftOn is { } left ? $"  ·  Last day {IndianFormat.Date(left)}" : string.Empty)
             + (certificate.IsCancelled ? $"  ·  Cancelled: {certificate.CancelReason}" : string.Empty), "Label"));
 
-        return Card(new DockPanel { Children = { buttons, words } });
+        return Card(new BesideOrBelow(words, buttons) { WordsLeast = 200 });
     }
 
     private async Task PrintAsync(IssuedCertificate certificate)
@@ -502,16 +500,14 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         form.Changed += (_, _) => Allow();
         Allow();
 
-        var left = new StackPanel { Width = FormWidth, HorizontalAlignment = HorizontalAlignment.Left };
+        var left = new StackPanel();
         left.Children.Add(FormParts.Text(heading, "SectionTitle", 8));
         left.Children.Add(form);
         left.Children.Add(buttons);
 
-        var shown = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
-        shown.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        shown.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(left, 0);
-        shown.Children.Add(left);
+        // The form, and the preview beside it where there is room, under it where there is not.
+        var shown = new Flow { Gap = 24, RowGap = 16, HorizontalAlignment = HorizontalAlignment.Left };
+        shown.Children.Add(new Capped { Limit = FormWidth, Child = left });
 
         if (preview && form is IssueCertificateForm issue)
         {
@@ -524,14 +520,13 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
                 BorderBrush = System.Windows.Media.Brushes.Gray,
             };
             System.Windows.Automation.AutomationProperties.SetName(paper, "Preview of the certificate");
-            var column = new StackPanel { Width = 360, Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            var column = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
             paper.Margin = new Thickness(0);
             column.Children.Add(FormParts.Text("Preview", "SectionTitle", 8));
             column.Children.Add(paper);
             column.Children.Add(FormParts.Text(
                 "The details only. The paper also has the school's heading, seal and signature.", "Label"));
-            Grid.SetColumn(column, 1);
-            shown.Children.Add(column);
+            shown.Children.Add(new Capped { Limit = 360, Child = column });
             void Refresh() => text.Text = string.Join(Environment.NewLine, issue.PreviewLines());
             form.Changed += (_, _) => Refresh();
             Refresh();
@@ -619,16 +614,15 @@ public sealed class CertificatesPage : UserControl, IUnsavedWork
         _message.Text = text;
     }
 
-    private static Border Card(UIElement child)
+    private static Capped Card(UIElement child)
     {
         var line = new Border
         {
             Child = child, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8),
-            CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Width = 760,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
         };
         line.SetResourceReference(Border.BackgroundProperty, "Surface");
         line.SetResourceReference(Border.BorderBrushProperty, "Line");
-        return line;
+        return new Capped { Limit = 760, Child = line, HorizontalAlignment = HorizontalAlignment.Left };
     }
 }

@@ -17,7 +17,7 @@ namespace SchoolManager.Desktop.Screens.UI35_IdCards;
 /// UI-35: choose a class or search, tick the students and print their ID cards, 9 to an A4 page, in the look the principal chose. Students
 /// with no photo, or with an address that does not fit, are listed first and marked, so that they are not forgotten. It is a tab of the Certificates page.
 /// </summary>
-public sealed class IdCardsView : UserControl
+public sealed class IdCardsView : UserControl, IFitsNarrow
 {
     private const int MostShown = 300;
 
@@ -126,20 +126,15 @@ public sealed class IdCardsView : UserControl
             "Choose a class or type a name, tick the students and print. 9 cards go on each A4 page, 54 x 85.6 mm, with a line to cut along. "
             + "Students with no photo, or with an address that nobody has checked, are listed first. A student whose card has a line that does not fit in the chosen look is marked \"Does not fit\": check these before printing.", "Label", 8));
         // The preview sits beside the look, so the list of students keeps the whole width (BUG-582).
-        var previewSide = new StackPanel { Margin = new Thickness(24, 0, 0, 12), VerticalAlignment = VerticalAlignment.Top };
+        var previewSide = new StackPanel { Margin = new Thickness(0, 0, 0, 12), VerticalAlignment = VerticalAlignment.Top };
         previewSide.Children.Add(_pictureNote);
         previewSide.Children.Add(_picture);
-        page.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { LookPanel(), previewSide } });
-        page.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8),
-            Children = { _class, new FrameworkElement { Width = 8 }, _find, _show },
-        });
-        page.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8),
-            Children = { all, none, new FrameworkElement { Width = 16 }, _print },
-        });
+        page.Children.Add(new Flow { Gap = 24, Children = { LookPanel(), previewSide } });
+        _show.Margin = default;
+        none.Margin = default;
+        _print.Margin = new Thickness(16, 0, 0, 0);
+        page.Children.Add(new Flow { Margin = new Thickness(0, 0, 0, 8), Children = { _class, _find, _show } });
+        page.Children.Add(new Flow { Margin = new Thickness(0, 0, 0, 8), Gap = 8, Children = { all, none, _print } });
         page.Children.Add(_count);
         page.Children.Add(_lines);
         _export = parts.IdCardPdf is not null && user.Role is Role.Principal or Role.Admin ? new IdCardExportPanel(parts, user, () => LookIsSaved() ? null : $"The look on the screen is not saved. The files are made in the saved look: {SavedWords()}.") : null;
@@ -152,6 +147,22 @@ public sealed class IdCardsView : UserControl
         Content = page;
         Loaded += async (_, _) => await PrepareAsync();
     }
+
+    // The words of a student wrap when the window is narrow, and are never cut (DEC-155).
+    private static readonly DataTemplate WrappingWords = MakeWrappingWords();
+
+    private static DataTemplate MakeWrappingWords()
+    {
+        var words = new FrameworkElementFactory(typeof(TextBlock));
+        words.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding());
+        words.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
+        var template = new DataTemplate { VisualTree = words };
+        template.Seal();
+        return template;
+    }
+
+    /// <summary>Every part fits a window down to 540 (Issue 253): the rows of boxes wrap, the preview goes under the look, the words of a student wrap.</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The keyboard goes to the class box (DEC-48).</summary>
     public void FocusStart() => Dispatcher.BeginInvoke(DispatcherPriority.Input, () => _class.Focus());
@@ -271,6 +282,7 @@ public sealed class IdCardsView : UserControl
                 var box = new CheckBox
                 {
                     Content = Words(student),
+                    ContentTemplate = WrappingWords,
                     Margin = new Thickness(0, 0, 0, 6),
                     IsChecked = ticked,
                 }.With("Tick");
@@ -321,9 +333,9 @@ public sealed class IdCardsView : UserControl
     {
         var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         panel.Children.Add(FormParts.Text("Look of the cards", "Label", 4));
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var row = new Flow { Margin = new Thickness(0, 0, 0, 8) };
+        _saveLook.Margin = default;
         row.Children.Add(_style);
-        row.Children.Add(new FrameworkElement { Width = 8 });
         row.Children.Add(_colour);
 
         if (_mayChooseLook)
