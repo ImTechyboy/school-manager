@@ -127,7 +127,8 @@ public sealed class HistoryView : UserControl
         table.Source = _rows;
         table.RowOpened += (_, row) => Side!.Open(((HistoryListLine)row).Line);
 
-        _list.Filters = Filters();
+        var filters = Filters();
+        _list.Filters = filters;
         _list.Table = table;
         _list.Source = _rows;
         _list.RetryClicked += (_, _) => Start();
@@ -139,6 +140,8 @@ public sealed class HistoryView : UserControl
             Search();
         };
         Side = new HistoryDrawer();
+        Side.Panel.Beside = table;
+        Side.Panel.KeepClear(filters);
 
         var page = new Grid();
         page.Children.Add(_list);
