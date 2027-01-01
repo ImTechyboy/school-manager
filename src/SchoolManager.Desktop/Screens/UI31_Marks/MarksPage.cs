@@ -402,9 +402,10 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter, IFitsNar
 
         if (_principal)
         {
-            panel.Children.Add(FormParts.Text("Grace", "Label"));
-            ((TextBlock)panel.Children[^1]).Margin = new Thickness(0, 0, 8, 0);
-            panel.Children.Add(grace);
+            // The word and its box stay together when the line wraps (BUG-820).
+            var word = FormParts.Text("Grace", "Label");
+            (word.Margin, word.VerticalAlignment) = (new Thickness(0, 0, 8, 0), VerticalAlignment.Center);
+            panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Children = { word, grace } });
             panel.Children.Add(reason);
         }
 
@@ -531,6 +532,19 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter, IFitsNar
     private static WrapPanel Frame(int? roll, string name, int note)
     {
         var panel = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+
+        // When the line is on two rows the gap to the next student is larger, so one student does not run into the next (BUG-822).
+        panel.LayoutUpdated += (_, _) =>
+        {
+            var rows = panel.Children.OfType<FrameworkElement>().Where(one => one.IsVisible)
+                .Select(one => Math.Round(one.TranslatePoint(default, panel).Y)).Distinct().Count();
+            var gap = rows > 1 ? 14.0 : 4.0;
+
+            if (panel.Margin.Bottom != gap)
+            {
+                panel.Margin = new Thickness(0, 0, 0, gap);
+            }
+        };
         var (number, text) = Head(roll, name);
         panel.Children.Add(number);
         panel.Children.Add(text);

@@ -395,6 +395,7 @@ internal static class MarksCheck
                     subjects.SelectedIndex = at;
                     SettingsCheck.Until(() => page.IsReady);
                     Settle(window);
+                    Settle(window);
                     var where = $"Marks as {role}, {subjects.Items[at]}, at {width} wide";
 
                     foreach (var problem in HalfWidthProbe.Problems(window, page, where))
@@ -405,6 +406,25 @@ internal static class MarksCheck
                     foreach (var problem in StaffCheck.BrokenWords(page, where))
                     {
                         yield return problem;
+                    }
+
+                    // The word Grace stands right before its box, on the same row (BUG-820).
+                    foreach (var word in GalleryCheck.Elements(page).OfType<TextBlock>().Where(one => one.IsVisible && one.Text == "Grace").Take(3))
+                    {
+                        var box = ((Panel)word.Parent).Children.OfType<TextBox>().FirstOrDefault();
+
+                        if (box is null || Math.Abs(word.TranslatePoint(default, page).Y + word.ActualHeight / 2 - (box.TranslatePoint(default, page).Y + box.ActualHeight / 2)) > 4)
+                        {
+                            yield return $"{where}: the word Grace is not on the same row as its box";
+                        }
+                    }
+
+                    // A line on two rows has a larger gap to the next student than a line on one row (BUG-822).
+                    var rowsOfLines = GalleryCheck.Elements(page).OfType<WrapPanel>().Where(one => one.IsVisible && one.Children.Count > 2 && one.Children[0] is TextBlock).ToList();
+
+                    foreach (var line in rowsOfLines.Where(one => one.Children.OfType<FrameworkElement>().Select(part => Math.Round(part.TranslatePoint(default, one).Y)).Distinct().Count() > 1 && one.Margin.Bottom < 10))
+                    {
+                        yield return $"{where}: a student on two rows has only {line.Margin.Bottom:0} of gap to the next";
                     }
                 }
 
