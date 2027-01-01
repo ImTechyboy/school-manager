@@ -27,6 +27,7 @@ public sealed class ListTable : DataGrid
     private Panel? _totals;
     private DataGridColumnHeader? _heading;
     private double _fittedWidth = -1;
+    private readonly Dictionary<DataGridColumn, double> _shares = new();
 
     /// <summary>
     /// Columns the list can do without, the first to go first. When the table is too narrow for all its columns
@@ -34,6 +35,13 @@ public sealed class ListTable : DataGrid
     /// or an amount is never cut (Issue 235).
     /// </summary>
     public IList<DataGridColumn> Spare { get; } = new List<DataGridColumn>();
+
+    /// <summary>
+    /// When true (for a table with spare columns), a column is never narrower than its <see cref="DataGridColumn.MinWidth"/> and the rest share what is left, so the columns
+    /// always add up to the table (the grid alone can leave them a few pixels wider than the table when several columns stand at their
+    /// least width). Without a minimum, or with room for all, the columns have the shares they were made with (Issue 253).
+    /// </summary>
+    public bool KeepMinimums { get; set; }
 
     /// <summary>The user clicked a row, or pressed Enter on it.</summary>
     public event EventHandler<object>? RowOpened;
@@ -378,7 +386,9 @@ public sealed class ListTable : DataGrid
     {
         var own = double.IsNaN(Width) ? availableSize.Width : Math.Min(Width, availableSize.Width);
 
-        if (Spare.Count > 0 && own > 0 && !double.IsInfinity(own) && Math.Abs(own - _fittedWidth) > 0.5)
+        // Only when the table gets narrower: a page that scrolls measures its content twice, with and without room for its bar, and a fit to each
+        // of the two widths in turn would never end (BUG-842). A table that gets wider is fitted once it is on show, below.
+        if (Spare.Count > 0 && own > 0 && !double.IsInfinity(own) && (_fittedWidth < 0 || own < _fittedWidth - 0.5))
         {
             _fittedWidth = own;
             FitColumns(own);
@@ -394,7 +404,11 @@ public sealed class ListTable : DataGrid
         // Once more when the table is on show (its size is then its own), in case the room given to it was not its size.
         if (sizeInfo.WidthChanged && Spare.Count > 0)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitColumns(ActualWidth));
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                _fittedWidth = ActualWidth;
+                FitColumns(ActualWidth);
+            });
         }
     }
 
@@ -418,9 +432,15 @@ public sealed class ListTable : DataGrid
             .Where(column => column.Visibility == Visibility.Visible)
             .Sum(column => column.Width.IsStar ? column.MinWidth : Math.Max(column.MinWidth, column.Width.Value));
 
-        foreach (var column in spare.TakeWhile(_ => Need() > room))
+        // A table that keeps its least widths shares its room with 4 less, so a column goes 4 earlier.
+        foreach (var column in spare.TakeWhile(_ => Need() > (KeepMinimums ? room - 4 : room)))
         {
             column.Visibility = Visibility.Collapsed;
+        }
+
+        if (KeepMinimums)
+        {
+            ShareRoom(room);
         }
 
         // The total row has one cell for each column.
@@ -438,6 +458,51 @@ public sealed class ListTable : DataGrid
                     word.Text = !wordShown && Columns[i].Visibility == Visibility.Visible ? "Total" : string.Empty;
                     wordShown |= Columns[i].Visibility == Visibility.Visible;
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The star columns that are shown get their shares of the room, but none less than its least width: a column that would be narrower
+    /// than that stands at its least width, and the others share the rest by their own shares.
+    /// </summary>
+    private void ShareRoom(double room)
+    {
+        var stars = Columns.Where(column => column.Visibility == Visibility.Visible && (column.Width.IsStar || _shares.ContainsKey(column))).ToList();
+
+        foreach (var column in stars)
+        {
+            _shares.TryAdd(column, column.Width.Value);
+        }
+
+        // A little less than the room, so that a column at its least width is never a little under it.
+        var left = room - 4;
+        var held = new HashSet<DataGridColumn>();
+        double unit;
+
+        while (true)
+        {
+            var free = stars.Where(column => !held.Contains(column)).ToList();
+            var share = free.Sum(column => _shares[column]);
+            unit = share > 0 ? (left - held.Sum(column => column.MinWidth)) / share : 0;
+            var narrow = free.Where(column => _shares[column] * unit < column.MinWidth).ToList();
+
+            if (narrow.Count == 0 || unit <= 0)
+            {
+                break;
+            }
+
+            held.UnionWith(narrow);
+        }
+
+        foreach (var column in stars)
+        {
+            var value = held.Contains(column) && unit > 0 ? column.MinWidth / unit : _shares[column];
+
+            // Only when it changes: a width that is set again to the same share would make the grid measure its columns again for nothing.
+            if (!column.Width.IsStar || Math.Abs(column.Width.Value - value) > 0.01)
+            {
+                column.Width = new DataGridLength(value, DataGridLengthUnitType.Star);
             }
         }
     }
