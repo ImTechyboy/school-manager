@@ -711,12 +711,29 @@ internal static partial class StudentsCheck
                 continue;
             }
 
-            var right = header.Max(button => button.TranslatePoint(new Point(button.ActualWidth, 0), page).X);
+            var last = header.OrderBy(button => button.TranslatePoint(default, page).X).Last();
+            var right = last.TranslatePoint(new Point(last.ActualWidth, 0), page).X;
             rights.Add(right);
 
-            if (page.ActualWidth - right > 40)
+            // The row of the header is as wide as the page, and its last button ends at the right edge of the row, as before (within 1).
+            DependencyObject? up = last;
+
+            while (up is not null and not BesideOrBelow)
             {
-                yield return $"Profile of {name}: the last button of the header ends {page.ActualWidth - right:0} before the right edge of the page";
+                up = System.Windows.Media.VisualTreeHelper.GetParent(up);
+            }
+
+            if (up is not BesideOrBelow row)
+            {
+                yield return $"Profile of {name}: the buttons of the header are not in a row that puts them at the right";
+                continue;
+            }
+
+            var edge = row.TranslatePoint(new Point(row.ActualWidth, 0), page).X;
+
+            if (Math.Abs(edge - right) > 1)
+            {
+                yield return $"Profile of {name}: the last button of the header ends {edge - right:0} before the right edge of its row";
             }
         }
 
