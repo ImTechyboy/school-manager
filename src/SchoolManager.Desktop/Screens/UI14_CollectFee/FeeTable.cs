@@ -20,6 +20,10 @@ public sealed class FeeTable : Border
         [("Fee", 0), ("Due", 95), ("Auto-allocated", 125), ("Remaining", 100), ("Status", 140)];
 
     private readonly Grid _rows = new();
+
+    // The pills of the last column, which a narrow page hides (Issue 253).
+    private readonly List<FrameworkElement> _statusParts = [];
+    private bool _statusShown = true;
     private readonly List<(MoneyBox Box, PaymentLine Line)> _boxes = [];
 
     // Writes new amounts into the rows that are there, so a box keeps the cursor while its amount is typed.
@@ -41,6 +45,30 @@ public sealed class FeeTable : Border
             {
                 Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width),
             });
+        }
+    }
+
+    /// <summary>
+    /// The Status column. A window of half a screen hides it first: the fee, the due date and the amounts are what the clerk works with, and the
+    /// status is in the fee list of the student (Issue 253).
+    /// </summary>
+    public bool StatusShown
+    {
+        get => _statusShown;
+        set
+        {
+            if (_statusShown == value)
+            {
+                return;
+            }
+
+            _statusShown = value;
+            _rows.ColumnDefinitions[^1].Width = value ? new GridLength(Columns[^1].Width) : new GridLength(0);
+
+            foreach (var part in _statusParts)
+            {
+                part.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
     }
 
@@ -77,6 +105,7 @@ public sealed class FeeTable : Border
     {
         _rows.Children.Clear();
         _rows.RowDefinitions.Clear();
+        _statusParts.Clear();
         _writers.Clear();
         _boxes.Clear();
         Add(isHead: true, [.. Columns.Select(column => column.Heading)], null, null);
@@ -163,7 +192,8 @@ public sealed class FeeTable : Border
     {
         var at = _rows.RowDefinitions.Count;
         var isHeading = at == 0;
-        _rows.RowDefinitions.Add(new RowDefinition { Height = new GridLength(box is null ? RowHeight : BoxRowHeight) });
+        // The least height is the old height, and a long fee name wraps and makes its row higher.
+        _rows.RowDefinitions.Add(new RowDefinition { MinHeight = box is null ? RowHeight : BoxRowHeight });
         var back = new Border { BorderThickness = new Thickness(0, isHeading ? 0 : 1, 0, 0) };
         back.SetResourceReference(BorderBrushProperty, "Line");
 
@@ -183,8 +213,8 @@ public sealed class FeeTable : Border
         {
             var isNumber = i is > 0 and < 4;
             var text = FormParts.Text(words[i], isHeading ? "TableHeading" : isNumber ? "Number" : "Body");
-            text.TextWrapping = TextWrapping.NoWrap;
-            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.TextWrapping = i == 0 ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            text.TextTrimming = i == 0 ? TextTrimming.None : TextTrimming.CharacterEllipsis;
             text.TextAlignment = isNumber ? TextAlignment.Right : TextAlignment.Left;
             text.ToolTip = i == 0 && !isHeading ? words[i].Trim() : null;
 
@@ -223,6 +253,12 @@ public sealed class FeeTable : Border
         Grid.SetRow(part, row);
         Grid.SetColumn(part, column);
         _rows.Children.Add(part);
+
+        if (column == Columns.Length - 1)
+        {
+            _statusParts.Add(part);
+            part.Visibility = _statusShown ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private static Money Sum(IEnumerable<Money> amounts) => amounts.Aggregate(Money.Zero, (sum, amount) => sum + amount);

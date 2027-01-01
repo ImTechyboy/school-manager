@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
+using SchoolManager.Desktop.Screens;
+using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
 using SchoolManager.Desktop.Shell;
@@ -76,6 +78,88 @@ internal static partial class StudentsCheck
             }
         }
 
+        window.Close();
+        return problems;
+    }
+
+    // Collect fee is the first tab of the Fees page, opened as the program does, for a student who owes a month. Under about 960 wide the receipt stands
+    // under the form, the date under the amount and the reference under the months, and under 640 the fee table leaves out its Status column. The
+    // form scrolls in its own part, so only what is at the top is asked to be reached by scrolling the page.
+    private static IEnumerable<string> NarrowCollect(ThemeService themes, string folder, int width, int height)
+    {
+        var size = $"collect fee {width}";
+        var desk = new Desk();
+        var page = new FeesPage(
+        [
+            new FeesTab("Collect fee", () => new CollectFeeView(
+                new CollectFeeParts(
+                    new School(), desk, desk, desk, desk, new PrincipalApproval(new Nobody()), new School(), "Sunrise Public School", desk.Logged.Add),
+                User(Role.Accountant), 1)),
+        ]);
+        var window = ShellCheck.Open(themes, Role.Accountant, width, height, false, at => at == PageId.Fees ? page : null);
+        window.Go(PageId.Fees);
+        Settle(window);
+        var view = (CollectFeeView)page.Screen;
+        Until(() => view.IsReady && Named<TextBox>(view, "StudentBox").Text.Length > 0);
+        Named<MoneyBox>(view, "AmountReceived").Text = "4000";
+        Until(() => view.IsReady);
+        Settle(window);
+        var problems = new List<string>();
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+        if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+        {
+            problems.Add($"{size}: the page scrolls sideways");
+        }
+
+        foreach (var name in new[] { "AmountReceived", "Fill", "PaidBy" })
+        {
+            if (NotReached(scroll, GalleryCheck.Elements(view).First(one => one.Name == name), size, name) is { } problem)
+            {
+                problems.Add(problem);
+            }
+        }
+
+        // Down the form the parts are reached by its own scroll bar: only their right edge is asked for.
+        foreach (var name in new[] { "FeeTable", "ReceiptPreview", "Months" })
+        {
+            var part = GalleryCheck.Elements(view).First(one => one.Name == name);
+            var right = part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X;
+
+            if (right > scroll.ViewportWidth + 0.5)
+            {
+                problems.Add($"{size}: {name} is cut off by the window ({right:0} of {scroll.ViewportWidth:0})");
+            }
+        }
+
+        // The receipt stands under the form (not beside it) when the page is narrow, and the Status column is left out only under 640.
+        var receipt = GalleryCheck.Elements(view).First(one => one.Name == "ReceiptPreview");
+        var status = GalleryCheck.Elements(view).OfType<StatusPill>().FirstOrDefault(pill => Named<FeeTable>(view, "FeeTable").IsAncestorOf(pill));
+
+        if (view.ActualWidth < 640 && status is { IsVisible: true })
+        {
+            problems.Add($"{size}: the fee table still shows its Status column at {view.ActualWidth:0} wide");
+        }
+
+        if (view.ActualWidth is >= 640 and < 960 && status is not { IsVisible: true })
+        {
+            problems.Add($"{size}: the fee table has no Status column at {view.ActualWidth:0} wide");
+        }
+
+        if (view.ActualWidth < 960 && receipt.TranslatePoint(default, scroll).X > 100)
+        {
+            problems.Add($"{size}: the receipt stands beside the form at {view.ActualWidth:0} wide, and should stand under it");
+        }
+
+        problems.AddRange(CutTall(window, size));
+
+        if (width is 683 or 546)
+        {
+            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"collect-half-{width}.png"));
+        }
+
+        window.AskToLeave = () => true;
+        Named<MoneyBox>(view, "AmountReceived").Text = string.Empty;
         window.Close();
         return problems;
     }
