@@ -22,7 +22,7 @@ namespace SchoolManager.Desktop.Screens.UI11_Profile;
 /// UI-11: one student, with a tab for each part the role may see, and one drawer for every form. What
 /// the role may not see was never read (ReadProfileAction), so there is nothing here to hide.
 /// </summary>
-public sealed class ProfileView : UserControl, IUnsavedWork
+public sealed class ProfileView : UserControl, IUnsavedWork, IFitsNarrow
 {
     private static readonly string[] Later = ["Attendance"];
 
@@ -93,27 +93,28 @@ public sealed class ProfileView : UserControl, IUnsavedWork
         _again.HorizontalAlignment = HorizontalAlignment.Left;
         _again.Visibility = Visibility.Collapsed;
 
-        var buttons = FormParts.Row(toList, _change, _leave, _back);
-        buttons.VerticalAlignment = VerticalAlignment.Top;
+        // The buttons wrap, and stand under the name when the window is narrow (Issue 253, DEC-155).
+        var buttons = new WrapPanel { VerticalAlignment = VerticalAlignment.Top };
 
-        foreach (var button in new[] { _change, _leave, _back })
+        foreach (var button in new[] { toList, _change, _leave, _back })
         {
-            button.Margin = new Thickness(8, 0, 0, 0);
+            button.Margin = new Thickness(button == toList ? 0 : 8, 0, 0, 4);
+            buttons.Children.Add(button);
         }
 
         var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         who.Children.Add(_name);
         who.Children.Add(_where);
         who.Children.Add(_status);
-        _name.TextWrapping = TextWrapping.NoWrap;
-        _name.TextTrimming = TextTrimming.CharacterEllipsis;
 
-        var head = new DockPanel();
-        DockPanel.SetDock(buttons, Dock.Right);
+        // A long name wraps; it is never cut with dots (DEC-155).
+        _name.TextWrapping = TextWrapping.Wrap;
+
+        var named = new DockPanel();
         DockPanel.SetDock(_photo, Dock.Left);
-        head.Children.Add(buttons);
-        head.Children.Add(_photo);
-        head.Children.Add(who);
+        named.Children.Add(_photo);
+        named.Children.Add(who);
+        var head = new BesideOrBelow(named, buttons) { WordsLeast = 240 };
 
         var page = new DockPanel();
 
@@ -154,6 +155,9 @@ public sealed class ProfileView : UserControl, IUnsavedWork
     }
 
     public event EventHandler? BackAsked;
+
+    /// <summary>The profile fits a window down to 540 (Issue 253): the buttons wrap under the name, the tabs wrap, and every tab keeps to the room it has.</summary>
+    public bool FitsNarrow => true;
 
     public event EventHandler<long>? CollectAsked;
 
