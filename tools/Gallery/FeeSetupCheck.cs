@@ -105,6 +105,23 @@ internal static class FeeSetupCheck
             yield return "The up arrow did not move the fee type, or lost the keyboard";
         }
 
+        // Tab follows the reading order of a line: the arrows first, then Name (BUG-777).
+        var tuitionUp = Labelled<Button>(form, "Move Tuition up");
+        tuitionUp.Focus();
+        tuitionUp.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+
+        if (FocusManager.GetFocusedElement(window) != Labelled<Button>(form, "Move Tuition down"))
+        {
+            yield return "In Fee types Tab does not go from the up arrow to the down arrow of a fee";
+        }
+
+        Labelled<Button>(form, "Move Tuition down").MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+
+        if (FocusManager.GetFocusedElement(window) is not TextBox { Text: "Tuition" } nextBox || Label(nextBox) != "Name")
+        {
+            yield return "In Fee types Tab does not go from the down arrow to the Name of the same fee";
+        }
+
         form.Move(3, 1);
         ShellCheck.Click(Named<Button>(form, "AddFeeType"));
         window.UpdateLayout();
