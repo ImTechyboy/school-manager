@@ -536,9 +536,11 @@ public sealed class MarksPage : UserControl, IUnsavedWork, IPageFooter, IFitsNar
         // When the line is on two rows the gap to the next student is larger, so one student does not run into the next (BUG-822).
         panel.LayoutUpdated += (_, _) =>
         {
-            var rows = panel.Children.OfType<FrameworkElement>().Where(one => one.IsVisible)
-                .Select(one => Math.Round(one.TranslatePoint(default, panel).Y)).Distinct().Count();
-            var gap = rows > 1 ? 14.0 : 4.0;
+            // A new row begins where a part starts at the same place as the one before it, or further left. The heights are not used:
+            // the roll number and the name are centred, so they begin lower than the boxes of the same row (BUG-824).
+            var starts = panel.Children.OfType<FrameworkElement>().Where(one => one.IsVisible)
+                .Select(one => one.TranslatePoint(default, panel).X).ToList();
+            var gap = starts.Zip(starts.Skip(1)).Any(two => two.Second <= two.First) ? 14.0 : 4.0;
 
             if (panel.Margin.Bottom != gap)
             {
