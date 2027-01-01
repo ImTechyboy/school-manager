@@ -352,14 +352,13 @@ public sealed class ImportView : UserControl, IUnsavedWork, IFitsNarrow
             FocusButton("ChooseFile");
         });
         another.Name = "ImportAnother";
-        another.Margin = new Thickness(8, 0, 0, 0);
-        var buttons = FormParts.Row(show, another);
-        buttons.Margin = new Thickness(0, 8, 0, 0);
+        var buttons = new Flow { Gap = 8, RowGap = 8, Margin = new Thickness(0, 8, 0, 0) };
+        buttons.Children.Add(show);
+        buttons.Children.Add(another);
 
         if (left.Count > 0)
         {
             var save = SaveProblems(check);
-            save.Margin = new Thickness(8, 0, 0, 0);
             buttons.Children.Add(save);
         }
 
