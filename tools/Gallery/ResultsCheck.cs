@@ -27,6 +27,7 @@ internal static class ResultsCheck
         problems.AddRange(Finalise(themes));
         problems.AddRange(Decisions(themes));
         problems.AddRange(Admin(themes));
+        problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -231,10 +232,55 @@ internal static class ResultsCheck
         window.Close();
     }
 
-    private static (Window Window, ResultsPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark)
+    // Issue 253 (DEC-155): the results of a class (ready, not ready and finalised), as the principal, in a window of half a screen and in the
+    // smallest one. No sideways scroll bar, nothing past the right edge, nothing cut, no dots, no word broken over two lines. The window then
+    // grows back and the table is in one line for each student again.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (name, make) in new (string, Func<Store>)[]
+        {
+            ("ready", () => new Store()),
+            ("not ready", () => new Store { Missing = true }),
+            ("finalised", () => new Store { Finalised = true }),
+        })
+        {
+            foreach (var (width, height) in HalfWidthProbe.Sizes)
+            {
+                var (window, page, _) = Open(themes, make(), Role.Principal, false, width, height);
+                var where = $"Results ({name}) at {width} wide";
+
+                foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in StaffCheck.BrokenWords(page, where))
+                {
+                    yield return problem;
+                }
+
+                if (GalleryCheck.Elements(page).OfType<FrameworkElement>().Any(one => one.IsVisible && one.Name == "Result1" && one is Grid { ColumnDefinitions.Count: 10 }))
+                {
+                    yield return $"{where}: the table is still in one line for each student";
+                }
+
+                window.Width = 1366;
+                Settle(window);
+
+                if (!GalleryCheck.Elements(page).OfType<FrameworkElement>().Any(one => one.IsVisible && one.Name == "Result1" && one is Grid { ColumnDefinitions.Count: 10 }))
+                {
+                    yield return $"{where}: after the window grows to 1366 the table is not in one line for each student again";
+                }
+
+                window.Close();
+            }
+        }
+    }
+
+    private static (ShellWindow Window, ResultsPage Page, Store Store) Open(ThemeService themes, Store store, Role role, bool dark, int width = 1366, int height = 720)
     {
         var page = new ResultsPage(store, new CurrentUser(1, "Test user", role));
-        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Home ? page : null);
         SettingsCheck.Until(() => page.IsReady);
         Settle(window);
         return (window, page, store);
@@ -259,7 +305,7 @@ internal static class ResultsCheck
         /// <summary>The students with no report card remark (Issue 247).</summary>
         public int NoRemark { get; init; }
 
-        public bool Finalised { get; private set; }
+        public bool Finalised { get; set; }
 
         public Dictionary<long, (string Decision, string? Reason)> Decisions { get; } = [];
 
