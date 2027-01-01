@@ -1097,6 +1097,9 @@ public sealed class CollectFeeView : UserControl, IPageFooter, IUnsavedWork, IFi
 
         _notice = message;
         ShowMessage();
+
+        // The refusal of a save may come while the clerk has scrolled down to the receipt of a narrow window (BUG-769).
+        _message.BringIntoView();
     }
 
     private void Finish(SavedReceipt saved, Payer payer, IReadOnlyList<PaymentLine> lines)

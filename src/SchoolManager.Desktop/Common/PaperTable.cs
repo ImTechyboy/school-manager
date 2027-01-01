@@ -38,6 +38,15 @@ public sealed class PaperTable : DockPanel
         Children.Add(_lines);
     }
 
+    /// <summary>
+    /// The width the report needs for every column to have its least (amounts, dates and receipt numbers in one piece), with the margins of the paper.
+    /// Zero before the first report. A window with less room keeps the paper at this width and scrolls it sideways in its own frame.
+    /// </summary>
+    public double Needed { get; private set; }
+
+    // The margins of the headings and of the lines, the border of the list and the bar beside it.
+    private const double Chrome = 100;
+
     /// <summary>The report on show, or null before the first one.</summary>
     public ReportTable? Table { get; private set; }
 
@@ -52,6 +61,7 @@ public sealed class PaperTable : DockPanel
         var rows = table.Rows.Select(row => row.Cells.Select(ReportTable.Words).ToList()).ToList();
         var totals = table.Totals.Select(ReportTable.Words).ToList();
         var columns = Columns(table.Columns, headings, rows, totals);
+        Needed = columns.Sum(column => column.Least) + Chrome;
         _headings.Child = new PaperCells { DataContext = new PaperLine(columns, headings, true) };
         List<PaperLine> lines = [.. rows.Select(cells => new PaperLine(columns, cells, false))];
 
