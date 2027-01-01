@@ -61,11 +61,8 @@ public sealed class ReportsPage : UserControl, IPageFooter, IFitsNarrow
 
     public event EventHandler? MainButtonChanged;
 
-    /// <summary>
-    /// Issue 253 (DEC-155): the links fit a narrow window. An open report does not yet (its choices, preview and paper are made for the wide page):
-    /// it keeps the least width and the sideways scroll.
-    /// </summary>
-    public bool FitsNarrow => Content is not ReportView;
+    /// <summary>Issue 253 (DEC-155): the links and an open report both fit a narrow window.</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>Null while the links are shown.</summary>
     public ReportView? Report => Content as ReportView;

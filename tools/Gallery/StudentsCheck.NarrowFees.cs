@@ -166,6 +166,27 @@ internal static partial class StudentsCheck
 
         // BUG-767: after Save and print the receipt is still on the page, under "The payment is saved" (as in a wide window), the saved page is not cut,
         // and it stays when the window goes wide and back.
+        // BUG-769: a save that is refused while the form is scrolled down to the receipt shows its message inside the visible part of the page.
+        desk.SaveProblem = Busy;
+
+        for (var above = (DependencyObject)Named<TextBlock>(view, "Message"); above is not null; above = System.Windows.Media.VisualTreeHelper.GetParent(above))
+        {
+            (above as ScrollViewer)?.ScrollToEnd();
+        }
+
+        Settle(window);
+        ShellCheck.Click(view.MainButton!);
+        Until(() => view.IsReady);
+        Settle(window);
+        var refusal = Named<TextBlock>(view, "Message");
+        var refusalAt = refusal.TranslatePoint(default, scroll).Y;
+
+        if (refusal.Text != Busy || refusalAt < -0.5 || refusalAt + refusal.ActualHeight > scroll.ViewportHeight + 0.5)
+        {
+            problems.Add($"{size}: the message of a refused save is not in view ({refusalAt:0} of {scroll.ViewportHeight:0}): {refusal.Text}");
+        }
+
+        desk.SaveProblem = null;
         ShellCheck.Click(view.MainButton!);
         Until(() => view.Saved is not null && view.IsReady);
         Settle(window);
