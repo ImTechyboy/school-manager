@@ -286,7 +286,7 @@ internal static class ResultsCheck
                 // Growing and shrinking in one step each change the layout at once (BUG-812).
                 foreach (var (size, inOneLine) in new[] { (1366, true), (620, false), (1366, true) })
                 {
-                    window.Width = size;
+                    ((FrameworkElement)window.Content).Width = size;
                     Settle(window);
 
                     if (OneLine(page) != inOneLine)
