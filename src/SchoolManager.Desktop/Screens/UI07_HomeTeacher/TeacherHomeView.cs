@@ -86,10 +86,15 @@ public sealed class TeacherHomeView : HomeView
             var mark = FormParts.Button("Mark attendance", "MainButton", () => Ask(HomeAsk.MarkAttendance, one.SectionId));
             var marks = FormParts.Button("Enter marks", "SecondButton", () => Ask(HomeAsk.EnterMarks, one.SectionId));
             marks.Name = $"EnterMarks{one.SectionId}";
-            marks.Margin = new Thickness(8, 0, 0, 0);
-            open.Margin = new Thickness(8, 0, 0, 0);
-            var buttons = FormParts.Row(mark, marks, open);
-            buttons.HorizontalAlignment = HorizontalAlignment.Left;
+
+            // The three buttons wrap in a window of half a screen (DEC-155).
+            marks.Margin = new Thickness(8, 0, 0, 8);
+            open.Margin = new Thickness(8, 0, 0, 8);
+            mark.Margin = new Thickness(0, 0, 0, 8);
+            var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            buttons.Children.Add(mark);
+            buttons.Children.Add(marks);
+            buttons.Children.Add(open);
             inside.Children.Add(buttons);
             var card = FormParts.Card(one.Name, inside);
             card.Name = $"TeacherClass{one.SectionId}";
