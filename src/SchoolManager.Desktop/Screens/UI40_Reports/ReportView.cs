@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.Exams;
@@ -23,6 +24,9 @@ public sealed class ReportView : UserControl, IFitsNarrow
 
     // The least height of the whole report when the choices stand above the paper: the head, the choices, 260 for the paper and the buttons.
     private const double StackedLeast = 600;
+
+    // The width an open report kept before it fitted the window: the page less its margins, in a window under 1080.
+    private const double OldLeastWidth = 992;
 
     private readonly ReportParts _parts;
     private readonly CurrentUser _user;
@@ -95,6 +99,16 @@ public sealed class ReportView : UserControl, IFitsNarrow
         preview.Children.Add(_instead);
         _frame.Content = _paper;
         _frame.SizeChanged += (_, _) => FitPaper();
+
+        // With the keyboard alone: Left and Right (not used by the list) move the paper sideways (BUG-783).
+        _frame.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Left or Key.Right && _frame.ScrollableWidth > 0.5)
+            {
+                _frame.ScrollToHorizontalOffset(_frame.HorizontalOffset + (e.Key == Key.Right ? 48 : -48));
+                e.Handled = true;
+            }
+        };
         preview.Children.Add(_frame);
         _page.Preview = preview;
         _choices = Choices();
@@ -167,11 +181,12 @@ public sealed class ReportView : UserControl, IFitsNarrow
 
     public event EventHandler? BackAsked;
 
-    // Beside the choices the paper takes the room it has, as it always did. Above them the room may be less than the columns need: then the paper keeps
-    // the width they need, and its frame scrolls sideways.
+    // The open report used to keep 992 wide in every window under 1080. It now fits the window, so where the paper has less room than its columns need,
+    // and the window is under that old width, the paper keeps the width they need and its frame scrolls sideways (Issue 253, BUG-773). In a window of 1080
+    // and wider the room is as it was.
     private void FitPaper()
     {
-        var narrow = _page.IsStacked && _paper.Needed > 0 && _frame.ActualWidth > 0 && _frame.ActualWidth < _paper.Needed;
+        var narrow = _paper.Needed > 0 && _frame.ActualWidth > 0 && _frame.ActualWidth < _paper.Needed && ActualWidth < OldLeastWidth;
         _frame.HorizontalScrollBarVisibility = narrow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         _paper.Width = narrow ? _paper.Needed : double.NaN;
     }

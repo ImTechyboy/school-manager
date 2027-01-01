@@ -3,6 +3,7 @@ using System.Threading;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using SchoolManager.Application.Reports;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
@@ -16,11 +17,50 @@ internal static partial class StudentsCheck
 {
     // Issue 253 part 2 (DEC-155): the Reports page, the links, in a window of half a screen. No sideways scroll, every card inside the window, and nothing cut.
     // An open report too: the choices above the paper, the paper's own box, and Print, PDF and Excel reached by scrolling down. Existing checks, no new test ID.
+    private static readonly HashSet<ReportKind> AsksFirst =
+        [ReportKind.MonthlyRegister, ReportKind.LowAttendance, ReportKind.ClassResults, ReportKind.SubjectAverages];
+
+    // The widest paper, a month of attendance with 31 days, in the frame of an open report at 683 and 546: the frame is what the report gives the paper (the
+    // width its columns need) and every amount, day and percent stays in one piece (BUG-773, BUG-781).
+    private static IEnumerable<string> NarrowRegister(ThemeService themes)
+    {
+        var problems = new List<string>();
+
+        foreach (var room in new[] { 412.0, 535.0, 872.0 })
+        {
+            var paper = new PaperTable { Height = 520 };
+            var frame = new ScrollViewer { Width = room, Height = 540, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = paper };
+            var window = new Window { Content = frame, SizeToContent = SizeToContent.WidthAndHeight, Left = -20000, ShowInTaskbar = false };
+            window.Show();
+            paper.Show(RegisterTable());
+
+            // What ReportView.FitPaper does when the room is less than the columns need.
+            paper.Width = room < paper.Needed ? paper.Needed : double.NaN;
+            Settle(window);
+
+            foreach (var text in Below(paper).OfType<TextBlock>().Where(text => text.IsVisible && text.Text.Length is > 0 and < 6))
+            {
+                var one = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
+                Typography.SetNumeralAlignment(one, Typography.GetNumeralAlignment(text));
+                one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+
+                if (one.DesiredSize.Width > text.ActualWidth + 0.5)
+                {
+                    problems.Add($"the register in {room:0} wide: {text.Text} is broken in two");
+                }
+            }
+
+            window.Close();
+        }
+
+        return problems;
+    }
+
     private static IEnumerable<string> NarrowReports(ThemeService themes, string folder)
     {
         var problems = new List<string>();
 
-        foreach (var (width, height) in new[] { (1366, 720), (683, 720), (546, 576), (540, 560) })
+        foreach (var (width, height) in new[] { (1366, 720), (960, 720), (683, 720), (546, 576), (540, 560) })
         {
             var size = $"reports {width}";
             var (window, page) = OpenReports(themes, new Books(new School()), Role.Principal, width, height);
@@ -60,7 +100,7 @@ internal static partial class StudentsCheck
             // Every report that the principal opens, at 683 and 546: the page does not scroll sideways, the paper keeps its columns whole (only its own frame
             // scrolls sideways), the choices stand above it, it has at least 260 high, and Print, PDF and Excel are inside the window (BUG-773, BUG-775).
             var shown = 0;
-            var kinds = width is 683 or 546
+            var kinds = width is 960 or 683 or 546
                 ? "DailyCollection FeeTypes UnpaidFees Discounts CancelledReceipts Refunds Cheques DailyBook Expenses ClassList Admissions Left Birthdays MonthlyRegister LowAttendance ClassResults SubjectAverages SalaryRegister Advances"
                     .Split(' ').Select(Enum.Parse<ReportKind>).ToList()
                 : [ReportKind.DailyCollection];
@@ -74,7 +114,8 @@ internal static partial class StudentsCheck
                 var view = page.Report!;
                 size = $"open report {kind} {width}";
 
-                // Some reports ask for a choice first and show no paper: there is nothing to check for them here (each is opened on its own in ReportsCheck).
+                // Only the reports that ask for a class or an exam first show no paper here (each is opened on its own in ReportsCheck, and the 31-day register
+                // is proved below). Any other report that shows none is a problem.
                 var isShown = false;
 
                 for (var wait = 0; wait < 40 && !isShown; wait++)
@@ -86,6 +127,11 @@ internal static partial class StudentsCheck
 
                 if (!isShown)
                 {
+                    if (!AsksFirst.Contains(kind))
+                    {
+                        problems.Add($"open report {kind} {width}: no paper is shown");
+                    }
+
                     window.Close();
                     continue;
                 }
@@ -152,12 +198,9 @@ internal static partial class StudentsCheck
                 window.Close();
             }
 
-            if (width is 683 or 546 && shown < 3)
-            {
-                problems.Add($"open reports at {width}: only {shown} kinds of report showed a paper");
-            }
         }
 
+        problems.AddRange(NarrowRegister(themes));
         return problems;
     }
 }
