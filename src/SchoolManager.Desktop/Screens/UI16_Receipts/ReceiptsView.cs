@@ -222,9 +222,9 @@ public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
 
     /// <summary>
     /// Issue 253 (DEC-155): the list fits a narrow window (the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear).
-    /// The refund form takes the place of the list and was not made for it: while it shows, the page keeps its least width (BUG-754).
+    /// The refund form takes the place of the list and fits too (Issue 253): its table leaves out what was paid and its boxes wrap.
     /// </summary>
-    public bool FitsNarrow => Refund is null;
+    public bool FitsNarrow => Refund?.FitsNarrow ?? true;
 
     /// <summary>The list has no main button: receipts are made on Collect fee.</summary>
     public Button? MainButton => Refund?.MainButton;
@@ -236,7 +236,7 @@ public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
     public Button? PrintButton =>
         Refund is { } refund ? refund.PrintButton : Side.IsOpen || _export is null ? Side.PrintButton : _export.PrintButton;
 
-    public string Status => Refund is null ? _note : string.Empty;
+    public string Status => Refund is null ? _note : Refund.Status;
 
     /// <summary>What the filters ask for is on the screen.</summary>
     public bool IsReady => !_typing.IsEnabled && _latest.IsCompleted && Side.IsReady && Refund is not { IsReady: false } && _export is not { IsReady: false };

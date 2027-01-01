@@ -12,8 +12,11 @@ using SchoolManager.Domain.Amounts;
 namespace SchoolManager.Desktop.Screens.UI18_Refund;
 
 /// <summary>UI-18: gives money of one receipt back and prints its voucher. Only the principal gets here (DEC-83).</summary>
-public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
+public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork, IFitsNarrow
 {
+    // Under this width the table leaves out what was paid (Issue 253). A window of 683 gives the form about 560.
+    private const double NarrowBelow = 700;
+
     public const string Loading = "Loading the receipt...";
     public const string Printed = "The voucher was sent to the printer.";
     public const string NotPrinted = "Refund saved, but the voucher did not print.";
@@ -96,6 +99,7 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(_back, Dock.Right);
         _title.VerticalAlignment = VerticalAlignment.Center;
+        _title.TextWrapping = TextWrapping.Wrap;
         head.Children.Add(_back);
         head.Children.Add(_title);
         var page = new DockPanel();
@@ -116,9 +120,19 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
         };
         PreviewKeyDown += OnKey;
         Loaded += OnFirstLoaded;
+        SizeChanged += (_, e) =>
+        {
+            _table.Narrow = e.NewSize.Width is > 0 and < NarrowBelow;
+
+            // The reference box is 420 wide, or as wide as the card has room for.
+            _referenceField.Width = e.NewSize.Width > 0 ? Math.Clamp(e.NewSize.Width - 96, 160, 420) : 420;
+        };
     }
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>The form fits a window down to 540: the table leaves out what was paid, the title wraps, the boxes have the room there is (Issue 253, DEC-155).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The user goes back to the receipt.</summary>
     public event EventHandler? BackAsked;
@@ -134,6 +148,9 @@ public sealed class RefundView : UserControl, IPageFooter, IUnsavedWork
 
     /// <summary>The voucher on the screen, once it is saved.</summary>
     public SavedRefund? Saved => _saved;
+
+    /// <summary>What is wrong with the amounts, for the footer beside the button, so it is read in a small window where the message under the table is out of sight (BUG-832).</summary>
+    public string Status => _saved is null ? _table.Problem : string.Empty;
 
     public bool HasUnsavedWork => _busy
         || (_saved is null && (_table.HasText || _reference.Text.Length > 0 || _reason.Text.Length > 0));
