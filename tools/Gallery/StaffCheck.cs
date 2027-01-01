@@ -667,14 +667,40 @@ internal static class StaffCheck
     {
         foreach (var (width, height) in HalfWidthProbe.Sizes)
         {
-            var (window, page, _) = Open(themes, new Office(), Role.Principal, width, height);
+            var office = new Office();
+            office.AddLongOne();
+            var user = new CurrentUser(2, "Test user", Role.Principal);
+            var staff = new StaffPage(office, office, user);
 
-            for (var at = 0; at < page.PayrollTabs.Items.Count; at++)
+            // The program always puts the staff page inside "Staff & Payroll", and the window asks that outer page (BUG-792).
+            var outer = new StaffPayrollPage(staff, null);
+            var window = ShellCheck.Open(themes, Role.Principal, width, height, false, at => at == PageId.Staff ? outer : null);
+            window.AskToLeave = () => true;
+            window.Go(PageId.Staff);
+            Until(() => staff.List.State is ListState.Error
+                || (staff.List.State is ListState.Rows or ListState.Empty && staff.StaffTable!.Items.Count == office.Staff.Count));
+            Settle(window);
+
+            for (var at = 0; at < staff.PayrollTabs.Items.Count; at++)
             {
-                page.PayrollTabs.SelectedIndex = at;
+                staff.PayrollTabs.SelectedIndex = at;
                 Settle(window);
 
-                foreach (var problem in HalfWidthProbe.Problems(window, page, $"Staff, {page.PayrollTabs.Items[at]}, at {width} wide"))
+                foreach (var problem in HalfWidthProbe.Problems(window, outer, $"Staff, {staff.PayrollTabs.Items[at]}, at {width} wide"))
+                {
+                    yield return problem;
+                }
+            }
+
+            // The drawer of one person fits as well, and the page does not jump to 992 wide while it is open.
+            OpenRow(staff, "Venkatanarasimha Rajashekharan Iyer");
+
+            for (var at = 0; at < staff.Tabs.Items.Count; at++)
+            {
+                staff.Tabs.SelectedIndex = at;
+                Settle(window);
+
+                foreach (var problem in HalfWidthProbe.Problems(window, outer, $"Staff, a person opened, {staff.Tabs.Items[at]}, at {width} wide"))
                 {
                     yield return problem;
                 }
@@ -863,6 +889,11 @@ internal static class StaffCheck
         private bool _committed;
 
         public IReadOnlyList<StaffRow> Staff => _staff;
+
+        /// <summary>A person with a long name and a long job, for the half-width check (names wrap, they are never cut with dots).</summary>
+        public void AddLongOne() => _staff.Add(new StaffRow(3, "S0003",
+            new StaffDetails("Venkatanarasimha Rajashekharan Iyer", null, "Physical education teacher", "9812345678", null, null, new DateOnly(2019, 7, 1)),
+            null, 1, null, null, null, false));
 
         public bool Busy { get; private set; }
 

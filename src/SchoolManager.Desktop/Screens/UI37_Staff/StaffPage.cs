@@ -531,8 +531,8 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNar
         }
     }
 
-    /// <summary>The list and the Salary parts fit a window down to 540 (Issue 253). The drawer of one person still scrolls sideways.</summary>
-    public bool FitsNarrow => !Side.IsOpen;
+    /// <summary>The list, the drawer of one person and the Salary parts fit a window down to 540 (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The Details and Leave tabs of the drawer, for a check.</summary>
     public SegmentedChoice Tabs => _tabs;
@@ -790,10 +790,10 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNar
         table.Columns.Add(phone);
         table.Columns.Add(login);
 
-        // In a window of half a screen Login goes first, then Phone, then Job (DEC-155). Number, Name and Status stay.
+        // In a window of half a screen Login goes first, then Job, then Phone, as the contact column stays (DEC-155). Number, Name and Status stay.
         table.Spare.Add(login);
-        table.Spare.Add(phone);
         table.Spare.Add(job);
+        table.Spare.Add(phone);
 
         var pill = new FrameworkElementFactory(typeof(StatusPill));
         pill.SetBinding(ContentProperty, new Binding(nameof(StaffLine.Status)));
@@ -817,7 +817,7 @@ public sealed class StaffPage : UserControl, IPageFooter, IUnsavedWork, IFitsNar
         Header = heading,
         Binding = new Binding(property) { Mode = BindingMode.OneWay },
         SortMemberPath = property,
-        ElementStyle = Look("CellText"),
+        ElementStyle = Look("CellWrap"),
         HeaderStyle = Look("ColumnHeading"),
         Width = new DataGridLength(share, DataGridLengthUnitType.Star),
     };
