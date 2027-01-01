@@ -245,6 +245,13 @@ internal static class NewYearCheck
         window.Close();
     }
 
+    /// <summary>The steps of a new school year with the stand-ins of this check, for the half-width check of Settings (Issue 253).</summary>
+    internal static NewYearParts SettingsParts() => new(new Year(), new Backups())
+    {
+        BackupFolder = () => Task.FromResult<string?>("D:\\Backups"),
+        Today = () => new DateOnly(2027, 3, 20),
+    };
+
     private static (Window Window, NewYearSection Page, Backups Backups, Year Year) Open(ThemeService themes, Year year, bool dark, Func<bool>? ask = null)
     {
         var backups = new Backups();

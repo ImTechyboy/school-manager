@@ -190,6 +190,19 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
         return card;
     }
 
+    // Parts side by side that go on to a second row when the window is narrow (Issue 253).
+    private static WrapPanel Row(params UIElement[] parts)
+    {
+        var row = new WrapPanel();
+
+        foreach (var part in parts)
+        {
+            row.Children.Add(part);
+        }
+
+        return row;
+    }
+
     private static FrameworkElement Field(string label, FrameworkElement box, double width = 0)
     {
         if (width > 0)
@@ -323,7 +336,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
             box.Width = 110;
             box.TextChanged += (_, _) => Enable();
             _feeBoxes[fee.PlanId] = box;
-            _feeLines.Children.Add(Row(new TextBlock { Text = $"{fee.Class}: {fee.Fee}", Width = 300, VerticalAlignment = VerticalAlignment.Center }.With("Body"), Text("₹", "Body"), box));
+            _feeLines.Children.Add(Row(new TextBlock { Text = $"{fee.Class}: {fee.Fee}", Width = 300, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }.With("Body"), Text("₹", "Body"), box));
         }
     }
 
@@ -377,7 +390,7 @@ public sealed class NewYearSection : UserControl, IPageFooter, IUnsavedWork
 
                 Keep(own, place, keptStudents.TryGetValue((place.SectionId, student.EnrolmentId), out var ownId), ownId);
 
-                students.Children.Add(Row(new TextBlock { Text = student.Name, Width = 240, VerticalAlignment = VerticalAlignment.Center }.With("Body"), own));
+                students.Children.Add(Row(new TextBlock { Text = student.Name, Width = 240, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center }.With("Body"), own));
             }
 
             _places.Children.Add(Text($"{place.Class} goes to the next class. Choose where:", "Label", 4));
