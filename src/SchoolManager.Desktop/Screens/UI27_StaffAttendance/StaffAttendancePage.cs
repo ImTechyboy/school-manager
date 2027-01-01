@@ -115,7 +115,6 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
         // Issue 253 (DEC-155): a heading or a name is never cut. In a narrow window the columns that only add detail go one by one, the first
         // of the list first, and the rest stay whole: Everyone keeps the staff, the times and the status; Month keeps the staff, the days
         // present, late and absent, and the days to review.
-        Least(_reviewTable, [110, 110, 80]);
         Least(_everyoneTable, [110, 80, 80, 65, 80, 80], 5, 3);
         Least(_monthTable, [105, 72, 50, 76, 64, 82, 100, 80, 74, 56, 82], 9, 8, 7, 6, 5, 3);
         Least(_badTable, [100, 80, 135, 100]);
@@ -188,7 +187,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
     /// <summary>The least width of each column of a table, and the columns it can do without, the first to go first (Issue 253).</summary>
     private static void Least(ListTable table, double[] least, params int[] goFirst)
     {
-        table.KeepMinimums = true;
+        table.KeepMinimums = goFirst.Length > 0;
 
         for (var at = 0; at < least.Length; at++)
         {

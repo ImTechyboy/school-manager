@@ -37,7 +37,7 @@ public sealed class ListTable : DataGrid
     public IList<DataGridColumn> Spare { get; } = new List<DataGridColumn>();
 
     /// <summary>
-    /// When true, a column is never narrower than its <see cref="DataGridColumn.MinWidth"/> and the rest share what is left, so the columns
+    /// When true (for a table with spare columns), a column is never narrower than its <see cref="DataGridColumn.MinWidth"/> and the rest share what is left, so the columns
     /// always add up to the table (the grid alone can leave them a few pixels wider than the table when several columns stand at their
     /// least width). Without a minimum, or with room for all, the columns have the shares they were made with (Issue 253).
     /// </summary>
@@ -386,7 +386,7 @@ public sealed class ListTable : DataGrid
     {
         var own = double.IsNaN(Width) ? availableSize.Width : Math.Min(Width, availableSize.Width);
 
-        if ((Spare.Count > 0 || KeepMinimums) && own > 0 && !double.IsInfinity(own) && Math.Abs(own - _fittedWidth) > 0.5)
+        if (Spare.Count > 0 && own > 0 && !double.IsInfinity(own) && Math.Abs(own - _fittedWidth) > 0.5)
         {
             _fittedWidth = own;
             FitColumns(own);
@@ -400,15 +400,17 @@ public sealed class ListTable : DataGrid
         base.OnRenderSizeChanged(sizeInfo);
 
         // Once more when the table is on show (its size is then its own), in case the room given to it was not its size.
-        if (sizeInfo.WidthChanged && (Spare.Count > 0 || KeepMinimums))
+        if (sizeInfo.WidthChanged && Spare.Count > 0)
         {
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitColumns(ActualWidth));
+            // A table that keeps its least widths is fitted to the room it was given, not to the width it took: a page that gives it a column
+            // wider than the room would otherwise make the table ask for more each time (Issue 253).
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => FitColumns(KeepMinimums && _fittedWidth > 0 ? _fittedWidth : ActualWidth));
         }
     }
 
     private void FitColumns(double width)
     {
-        if ((Spare.Count == 0 && !KeepMinimums) || width <= 0)
+        if (Spare.Count == 0 || width <= 0)
         {
             return;
         }
