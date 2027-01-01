@@ -475,9 +475,8 @@ internal static partial class StudentsCheck
         }
     }
 
-    // The monthly register of one section on the screen: 31 days of one letter each, six totals, and the word "Total" under the names. One
-    // picture of it in Light, and no heading, letter or number that breaks into two lines (BUG-409, BUG-413).
-    private static IEnumerable<string> RegisterLook(ThemeService themes, string folder)
+    // A month of attendance with 31 days, the widest paper there is.
+    private static ReportTable RegisterTable()
     {
         List<ReportColumn> columns = [new("Roll", 3, true), new("Student", 12)];
         columns.AddRange(Enumerable.Range(1, 31).Select(day => new ReportColumn(day.ToString(System.Globalization.CultureInfo.InvariantCulture), 1.6, false, false, Tight: true)));
@@ -491,8 +490,15 @@ internal static partial class StudentsCheck
 
             return new ReportRow([roll, $"Student {roll:00}", .. marks, count("P"), count("A"), count("L"), 0, 0, "100%"]);
         }).ToList();
-        var table = new ReportTable(
+        return new ReportTable(
             "Monthly register", "Class 1 A, July 2026", new ReportHead("Sunrise Public School", Today), columns, rows, new Permission(Area.StudentAttendance, Verb.Export));
+    }
+
+    // The monthly register of one section on the screen: 31 days of one letter each, six totals, and the word "Total" under the names. One
+    // picture of it in Light, and no heading, letter or number that breaks into two lines (BUG-409, BUG-413).
+    private static IEnumerable<string> RegisterLook(ThemeService themes, string folder)
+    {
+        var table = RegisterTable();
         var paper = new PaperTable { Width = 1000, Height = 520 };
         var window = new Window { Content = paper, SizeToContent = SizeToContent.WidthAndHeight, Left = -20000, ShowInTaskbar = false };
         window.Show();
