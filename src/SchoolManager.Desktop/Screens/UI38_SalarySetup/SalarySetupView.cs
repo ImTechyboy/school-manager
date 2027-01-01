@@ -66,7 +66,7 @@ public sealed class SalarySetupView : UserControl, IUnsavedWork
         _table.Name = "SalaryParts";
 
         // In a window of half a screen "Reduces with absence" goes first, then "How it is worked out", then "Kind" (DEC-155). Part and In use stay.
-        foreach (var (column, least) in _table.Columns.Zip(new[] { 110.0, 80.0, 120.0, 140.0, 60.0 }))
+        foreach (var (column, least) in _table.Columns.Zip(new[] { 110.0, 80.0, 150.0, 170.0, 60.0 }))
         {
             column.MinWidth = least;
         }
