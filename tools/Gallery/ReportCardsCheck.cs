@@ -269,6 +269,7 @@ internal static class ReportCardsCheck
             yield return "Report cards, 40 students, at 1366 wide: a long remark moves the card from beside the list";
         }
 
+        window.AskToLeave = () => true;
         window.Close();
 
         foreach (var problem in BigNarrow(themes))
@@ -279,7 +280,7 @@ internal static class ReportCardsCheck
 
     private static IEnumerable<string> BigNarrow(ThemeService themes)
     {
-        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1100, 720)))
         {
             var (window, page, _, _) = Open(themes, new Cards { Big = true }, Role.Principal, false, width, height);
             var where = $"Report cards, 40 students, at {width} wide";
@@ -287,7 +288,7 @@ internal static class ReportCardsCheck
             twenty.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Settle(window);
             var sheet = Named<StackPanel>(page, "CardPreview");
-            var scroll = (ScrollViewer)page.Content;
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
             var top = sheet.TranslatePoint(default, scroll).Y;
 
             if (top < 0 || top + Math.Min(sheet.ActualHeight, 40) > scroll.ViewportHeight)

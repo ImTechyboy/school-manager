@@ -398,12 +398,10 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter, IF
             Say(string.Empty);
             ShowCard(card);
 
-            // When the card stands below the list, it is brought into view: the list may be much longer than the window (Issue 253).
-            if (_stacked)
-            {
-                UpdateLayout();
-                _sheet.BringIntoView();
-            }
+            // The card of the student that was chosen is brought into view: the list may be much longer than the window, and the card
+            // stands below it or beside it (Issue 253, BUG-828, BUG-840).
+            UpdateLayout();
+            _sheet.BringIntoView();
         }
     }
 
