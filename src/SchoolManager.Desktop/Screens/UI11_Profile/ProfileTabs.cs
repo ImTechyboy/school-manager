@@ -303,7 +303,7 @@ internal sealed class FeesTab : UserControl
         Section(
             page, "Discounts and removed fines on each fee", "None.", discounts, ["Approved by", "Reason", "Date"],
             FormParts.Column("Date", nameof(DiscountLine.Date), 115, isShare: false),
-            FormParts.Column("Fee", nameof(DiscountLine.Fee), 3),
+            FormParts.Column("Fee", nameof(DiscountLine.Fee), 3, longest: "Tuition, July 2026"),
             FormParts.Column("Amount", nameof(DiscountLine.Amount), 105, isShare: false, isNumber: true),
             FormParts.Column("Reason", nameof(DiscountLine.Reason), 3),
             FormParts.Column("Approved by", nameof(DiscountLine.By), 2),
