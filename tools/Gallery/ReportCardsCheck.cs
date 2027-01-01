@@ -31,6 +31,8 @@ internal static class ReportCardsCheck
 
         problems.AddRange(Choosing(themes));
         problems.AddRange(Remarks(themes));
+        problems.AddRange(HalfWidth(themes));
+        problems.AddRange(BigClass(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -210,13 +212,112 @@ internal static class ReportCardsCheck
         lockedWindow.Close();
     }
 
-    private static (Window Window, ReportCardsPage Page, Cards Cards, Paper Paper) Open(ThemeService themes, Cards cards, Role role, bool dark)
+    // Issue 253 (DEC-155): the report cards in a window of half a screen and in the smallest one, for the principal (who types remarks)
+    // and for a class that is finalised (the remark is locked). No sideways scroll bar, nothing past the right edge, nothing cut, no dots,
+    // and no word broken over two lines.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var finalised in new[] { false, true })
+        {
+            // The full window as well: a wide window looks as before, the card beside the list of students.
+            foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
+            {
+                var (window, page, _, _) = Open(themes, new Cards { Finalised = finalised }, Role.Principal, false, width, height);
+                var where = $"Report cards{(finalised ? ", finalised" : string.Empty)}, at {width} wide";
+
+                if (width == 1366)
+                {
+                    var tick = GalleryCheck.Elements(page).OfType<CheckBox>().FirstOrDefault(one => one.IsVisible);
+                    var marks = GalleryCheck.Elements(page).OfType<TextBlock>().FirstOrDefault(one => one.IsVisible && one.Text.Contains("Maths:", StringComparison.Ordinal));
+
+                    if (tick is null || marks is null || marks.TranslatePoint(default, page).X < tick.TranslatePoint(default, page).X + 150)
+                    {
+                        yield return $"{where}: the card is not beside the list of students, as it was before";
+                    }
+                }
+
+                foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in StaffCheck.BrokenWords(page, where))
+                {
+                    yield return problem;
+                }
+
+                window.Close();
+            }
+        }
+    }
+
+    // A class of 40 with long names and six activities (Issue 253): in a wide window a long remark does not throw the card below the list
+    // (it stays beside it, at the same height), and in a narrow one the card of the student that was chosen is brought into view.
+    private static IEnumerable<string> BigClass(ThemeService themes)
+    {
+        var (window, page, _, _) = Open(themes, new Cards { Big = true }, Role.Principal, false, 1366, 720);
+        var card = Named<StackPanel>(page, "CardPreview");
+        var first = Named<Button>(page, "Open1");
+        var remark = Named<TextBox>(page, "CardRemark");
+        var before = card.TranslatePoint(default, page);
+        remark.Text = new string('a', 295).Insert(100, " ").Insert(200, " ");
+        Settle(window);
+        var after = card.TranslatePoint(default, page);
+
+        if (after.X < first.TranslatePoint(default, page).X + 200 || Math.Abs(after.Y - before.Y) > 1)
+        {
+            yield return "Report cards, 40 students, at 1366 wide: a long remark moves the card from beside the list";
+        }
+
+        window.AskToLeave = () => true;
+        window.Close();
+
+        foreach (var problem in BigNarrow(themes))
+        {
+            yield return problem;
+        }
+    }
+
+    private static IEnumerable<string> BigNarrow(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1100, 720)))
+        {
+            var (window, page, _, _) = Open(themes, new Cards { Big = true }, Role.Principal, false, width, height);
+            var where = $"Report cards, 40 students, at {width} wide";
+            var twenty = Named<Button>(page, "Open20");
+            twenty.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Settle(window);
+            var sheet = Named<StackPanel>(page, "CardPreview");
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+            var top = sheet.TranslatePoint(default, scroll).Y;
+
+            if (top < 0 || top + Math.Min(sheet.ActualHeight, 40) > scroll.ViewportHeight)
+            {
+                yield return $"{where}: the card of student 20 is not in view after the name is pressed";
+            }
+
+            foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+            {
+                yield return problem;
+            }
+
+            foreach (var problem in StaffCheck.BrokenWords(page, where))
+            {
+                yield return problem;
+            }
+
+            window.Close();
+        }
+    }
+
+    private static (SchoolManager.Desktop.Shell.ShellWindow Window, ReportCardsPage Page, Cards Cards, Paper Paper) Open(
+        ThemeService themes, Cards cards, Role role, bool dark, int width = 1366, int height = 720)
     {
         var paper = new Paper();
         var page = new ReportCardsPage(
-            cards, new Results { Finalised = cards.Finalised }, new Attendance(), cards,
+            cards, new Results { Finalised = cards.Finalised, Big = cards.Big }, new Attendance(), cards,
             new PrintReportCardsAction(new Pc(), paper), new CurrentUser(1, "Test user", role));
-        var window = ShellCheck.Open(themes, role, 1366, 720, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Home ? page : null);
         SettingsCheck.Until(() => page.IsReady);
         Settle(window);
         return (window, page, cards, paper);
@@ -235,13 +336,24 @@ internal static class ReportCardsCheck
     private static readonly SchoolSnapshot School = new("Vidya Public School", "विद्या पब्लिक स्कूल", "12 Station Road, Jaipur", null, "0141-000000", null, null, null, "Principal");
 
     // Two students have the same name, and an admission number has a slash (RULE-17, BUG-502, BUG-506).
-    private static readonly (long Enrolment, int Roll, string Name, string Admission)[] People =
+    private static readonly (long Enrolment, int Roll, string Name, string Admission)[] Three =
         [(1, 1, "Asha Verma", "1001"), (2, 2, "Asha Verma", "2026/12"), (3, 3, "Chetan Das", "1003")];
+
+    // A class of 40 with long names (Issue 253): the list is much longer than the window, and a name needs several lines.
+    private static readonly (long Enrolment, int Roll, string Name, string Admission)[] Forty =
+        [.. Enumerable.Range(1, 40).Select(at => ((long)at, at, $"Lakshmi Narayanamurthy Krishnamoorthy Chattopadhyay {at}", $"{2000 + at}"))];
+
+    private static (long Enrolment, int Roll, string Name, string Admission)[] Crowd(bool big) => big ? Forty : Three;
+
+    private static readonly CardActivity[] Activities =
+        [.. new[] { "Physical education A", "Art and craft A", "Music A", "Computer A", "Moral science A", "Library A" }.Select(name => new CardActivity(name, "A"))];
 
     // Stands in for the report card store and the marks store: the same three students, and the remarks that were saved.
     private sealed class Cards : IReportCardStore, IMarksStore
     {
         public bool Finalised { get; init; }
+
+        public bool Big { get; init; }
 
         public Dictionary<long, string> Saved { get; } = [];
 
@@ -254,11 +366,11 @@ internal static class ReportCardsCheck
         public Result<CardFacts> ReadFacts(long sectionId, long examId, long? teacherUserId) => Result.Success(new CardFacts(
             School, null, "2026-27", new DateOnly(2026, 4, 1), new DateOnly(2027, 3, 31), "Class 8 A", ResultStyle.Both,
             [new CardExam(1, "Half-yearly"), new CardExam(2, "Final")], new CardExam(examId, examId == 1 ? "Half-yearly" : "Final"),
-            [.. People.Select(one => new CardStudent(
-                one.Enrolment, one.Enrolment, one.Roll, one.Name, null, one.Admission, null, null, null, Saved.GetValueOrDefault(one.Enrolment), []))]));
+            [.. Crowd(Big).Select(one => new CardStudent(
+                one.Enrolment, one.Enrolment, one.Roll, one.Name, null, one.Admission, null, null, null, Saved.GetValueOrDefault(one.Enrolment), Big ? Activities : []))]));
 
         public Result<RemarkSheet> ReadRemarks(long examId, long sectionId, long? teacherUserId) => Result.Success(new RemarkSheet(
-            "Final", "Class 8 A", Finalised, [.. People.Select(one => new RemarkRow(one.Enrolment, one.Roll, one.Name, Saved.GetValueOrDefault(one.Enrolment), 1))]));
+            "Final", "Class 8 A", Finalised, [.. Crowd(Big).Select(one => new RemarkRow(one.Enrolment, one.Roll, one.Name, Saved.GetValueOrDefault(one.Enrolment), 1))]));
 
         public Result<long> SaveRemark(long examId, long sectionId, long enrolmentId, long version, string? remark, long? teacherUserId, CurrentUser user)
         {
@@ -283,9 +395,11 @@ internal static class ReportCardsCheck
     {
         public bool Finalised { get; init; }
 
+        public bool Big { get; init; }
+
         public Result<ResultInputs> ReadInputs(long sectionId) => Result.Success(new ResultInputs(
             "Class 8 A", 3300, GradeScale.Starter,
-            [.. People.Select(one => new StudentPapers(one.Enrolment, one.Roll, one.Name, [Subject("Maths", 60 + (int)one.Enrolment * 5), Subject("Hindi", 70 + (int)one.Enrolment * 5)]))]));
+            [.. Crowd(Big).Select(one => new StudentPapers(one.Enrolment, one.Roll, one.Name, [Subject("Maths", 60 + (int)one.Enrolment * 5), Subject("Hindi", 70 + (int)one.Enrolment * 5)]))]));
 
         public Result<SavedResults> ReadSaved(long sectionId) => Result.Success(new SavedResults(
             "Class 8 A", Finalised, null, new Dictionary<long, SavedDecision>()));
