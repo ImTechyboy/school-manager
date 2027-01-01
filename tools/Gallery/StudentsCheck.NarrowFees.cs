@@ -1,10 +1,12 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using SchoolManager.Application.Fees;
 using SchoolManager.Application.Security;
 using SchoolManager.Desktop.Common;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
+using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
 
@@ -23,6 +25,7 @@ internal static partial class StudentsCheck
         {
             problems.AddRange(NarrowReceipts(themes, folder, width, height));
             problems.AddRange(NarrowUnpaid(themes, folder, width, height));
+            problems.AddRange(NarrowCheques(themes, folder, width, height));
 
             if (width is 683 or 546)
             {
@@ -73,6 +76,65 @@ internal static partial class StudentsCheck
             if (column.ActualWidth < 80)
             {
                 problems.Add($"refund {width}: the Fee column is only {column.ActualWidth:0} wide, so the names of the fees cannot be read");
+            }
+        }
+
+        window.Close();
+        return problems;
+    }
+
+    // Cheques is a tab of the Fees page, opened as the program does. In a narrow window the name, the amount and the two buttons stay; the days waiting,
+    // the date, the cheque number and then the status hide (DEC-152). The cheque is in the panel when a row is opened.
+    private static IEnumerable<string> NarrowCheques(ThemeService themes, string folder, int width, int height)
+    {
+        var size = $"cheques {width}";
+        string[] boxes = ["ChequeStatusFilter", "ChequeSearch"];
+        var (window, view) = OpenCheques(themes, new ChequeBox { BounceCharge = Rupees(200) }, Role.Accountant, width, height);
+        var problems = NarrowList(window, view, size, boxes, folder, $"cheques-half-{width}");
+        var table = GalleryCheck.Elements(view).OfType<ListTable>().Single();
+
+        foreach (var button in ButtonsInRows(view))
+        {
+            var right = button.TranslatePoint(new Point(button.ActualWidth, 0), table).X;
+
+            if (button.IsVisible && right > table.ActualWidth + 0.5)
+            {
+                problems.Add($"{size}: the button {button.Content} runs out of the table");
+            }
+        }
+
+        // Planner ruling (DEC-160): at half width (683) the status is still shown; it hides last of all, at about 546.
+        if (width == 683 && table.Columns.FirstOrDefault(one => Equals(one.Header, "Status")) is { Visibility: not Visibility.Visible })
+        {
+            problems.Add($"{size}: the Status column is hidden at half width");
+        }
+
+        var first = table.Items.Cast<ChequeLine>().First();
+        _ = view.Side.OpenAsync(first.Row);
+        Until(() => GalleryCheck.Elements(view).OfType<Drawer>().Any(one => one.IsOpen));
+        Until(() => view.IsReady);
+        Settle(window);
+        problems.AddRange(NarrowPanel(window, view, size, boxes, folder, $"cheques-half-{width}"));
+
+        // BUG-780: the question before a cheque is marked shows its number in the visible part of the page, without scrolling.
+        // Two cheques of one student can be of the same amount, and the bank's paper shows the number.
+        _ = view.Side.OpenAsync(first.Row, ChequeStatus.Cleared);
+        Until(() => view.IsReady);
+        Settle(window);
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+        var named = GalleryCheck.Elements(view).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && text.Text.StartsWith(ChequeWords.NameOf(first.Row), StringComparison.Ordinal));
+
+        if (named is null)
+        {
+            problems.Add($"{size}: the question before marking a cheque does not name the cheque");
+        }
+        else
+        {
+            var bottom = named.TranslatePoint(new Point(0, named.ActualHeight), scroll).Y;
+
+            if (bottom > scroll.ViewportHeight + 0.5)
+            {
+                problems.Add($"{size}: the number of the cheque is not in view when the question is asked ({bottom:0} of {scroll.ViewportHeight:0})");
             }
         }
 
