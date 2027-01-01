@@ -61,7 +61,7 @@ public sealed record ChequeLine(ChequeRow Row, CurrentUser User)
 }
 
 /// <summary>UI-17: the cheques, the pending ones first, each with Cleared and Bounced in its row.</summary>
-public sealed class ChequesView : UserControl, IPageFooter
+public sealed class ChequesView : UserControl, IPageFooter, IFitsNarrow
 {
     private static readonly TimeSpan WaitWhileTyping = TimeSpan.FromMilliseconds(250);
 
@@ -97,24 +97,48 @@ public sealed class ChequesView : UserControl, IPageFooter
         _status.Name = "ChequeStatusFilter";
         _text.Name = "ChequeSearch";
 
-        _table.Columns.Add(FormParts.Column("Cheque number", nameof(ChequeLine.Number), 2));
-        _table.Columns.Add(FormParts.Column("Received on", nameof(ChequeLine.ReceivedOn), 120, isShare: false));
-        _table.Columns.Add(FormParts.Column("Student", nameof(ChequeLine.Student), 3));
+        var number = FormParts.Column("Cheque number", nameof(ChequeLine.Number), 2, wraps: true);
+        var received = FormParts.Column("Received on", nameof(ChequeLine.ReceivedOn), 120, isShare: false);
+        var student = FormParts.Column("Student", nameof(ChequeLine.Student), 3, wraps: true);
+        var waiting = FormParts.Column("Days waiting", nameof(ChequeLine.Waiting), 124, isShare: false, isNumber: true);
+        var status = FormParts.PillColumn("Status", nameof(ChequeLine.Status), nameof(ChequeLine.Kind), 124);
+        student.MinWidth = 120;
+        _table.Columns.Add(number);
+        _table.Columns.Add(received);
+        _table.Columns.Add(student);
         _table.Columns.Add(FormParts.Column("Amount", nameof(ChequeLine.Amount), 110, isShare: false, isNumber: true));
-        _table.Columns.Add(FormParts.Column("Days waiting", nameof(ChequeLine.Waiting), 124, isShare: false, isNumber: true));
-        _table.Columns.Add(FormParts.PillColumn("Status", nameof(ChequeLine.Status), nameof(ChequeLine.Kind), 124));
+        _table.Columns.Add(waiting);
+        _table.Columns.Add(status);
         _table.Columns.Add(Buttons());
+
+        // A narrow window hides these first, in this order (DEC-152). Name, amount and the buttons stay; what is hidden is in the drawer.
+        _table.Spare.Add(waiting);
+        _table.Spare.Add(received);
+        _table.Spare.Add(number);
+        _table.Spare.Add(status);
         _table.Source = _rows;
-        _table.RowOpened += async (_, row) => await Side!.OpenAsync(((ChequeLine)row).Row);
+        _table.RowOpened += async (_, row) =>
+        {
+            await Side!.OpenAsync(((ChequeLine)row).Row);
+
+            // A panel that stays open keeps its own cheque marked in the list (BUG-735).
+            if (Side.ShownId is { } shown && _rows.All.FirstOrDefault(line => line.Row.ReceiptId == shown) is { } open)
+            {
+                _table.SelectedItem = open;
+            }
+        };
         _table.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnRowButton));
 
-        _list.Filters = Filters();
+        var filters = Filters();
+        _list.Filters = filters;
         _list.Table = _table;
         _list.Source = _rows;
         _list.RetryClicked += (_, _) => Search();
         _list.ClearFiltersClicked += (_, _) => Clear();
         Side = new ChequeDrawer(records, user);
         Side.Changed += async (_, said) => await ShowChangeAsync(said);
+        Side.Panel.Beside = _table;
+        Side.Panel.KeepClear(filters);
 
         var page = new Grid();
         page.Children.Add(_list);
@@ -143,6 +167,9 @@ public sealed class ChequesView : UserControl, IPageFooter
     }
 
     public event EventHandler? MainButtonChanged;
+
+    /// <summary>The page fits a window of half a screen: the boxes wrap and the spare columns hide (Issue 253).</summary>
+    public bool FitsNarrow => true;
 
     public ChequeDrawer Side { get; }
 
@@ -251,14 +278,12 @@ public sealed class ChequesView : UserControl, IPageFooter
         _text.Focus();
     }
 
-    private Grid Filters()
+    private FilterRow Filters()
     {
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 420 });
-        var status = new FieldLabel { Label = "Status", Content = _status, Margin = new Thickness(0, 0, 12, 0) };
+        var row = new FilterRow();
+        var status = new FieldLabel { Label = "Status", Content = _status, Width = 150, Margin = new Thickness(0, 0, 12, 0) };
         var text = new FieldLabel { Label = "Cheque number, receipt number or name", Content = _text };
-        Grid.SetColumn(text, 1);
+        FilterRow.SetShare(text, true);
         row.Children.Add(status);
         row.Children.Add(text);
         return row;
@@ -276,7 +301,7 @@ public sealed class ChequesView : UserControl, IPageFooter
             CanUserSort = false,
             HeaderStyle = (Style)System.Windows.Application.Current.FindResource("ColumnHeading"),
             CellTemplate = new DataTemplate { VisualTree = row },
-            Width = new DataGridLength(208),
+            Width = new DataGridLength(188),
         };
     }
 
@@ -287,7 +312,7 @@ public sealed class ChequesView : UserControl, IPageFooter
         button.SetValue(ContentProperty, text);
         button.SetValue(TagProperty, asks);
         button.SetValue(HeightProperty, 32.0);
-        button.SetValue(PaddingProperty, new Thickness(12, 0, 12, 0));
+        button.SetValue(PaddingProperty, new Thickness(8, 0, 8, 0));
         button.SetValue(MarginProperty, new Thickness(0, 0, 8, 0));
         button.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
         button.SetBinding(VisibilityProperty, new Binding(shown) { Mode = BindingMode.OneWay });

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using SchoolManager.Application.Common;
 using SchoolManager.Application.DailyBook;
 using SchoolManager.Domain.Amounts;
@@ -41,7 +42,7 @@ public enum HomeAsk
 /// What the three home screens share: the greeting, the buttons, and the numbers, which are read in the
 /// background and put under them when they come.
 /// </summary>
-public abstract class HomeView : UserControl
+public abstract class HomeView : UserControl, IFitsNarrow
 {
     private const int DaysListed = 3;
 
@@ -65,6 +66,12 @@ public abstract class HomeView : UserControl
 
     /// <summary>The numbers, or why there are none, are on the screen.</summary>
     public bool IsReady { get; private set; }
+
+    /// <summary>
+    /// Issue 253 (DEC-155): a home page fits a window as narrow as 540. Its buttons and cards wrap, and its small tables
+    /// hide their spare columns (<see cref="Spare"/>).
+    /// </summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The day of the last <see cref="HomeAsk.CashDay"/>.</summary>
     public DateOnly AskedDay { get; private set; }
@@ -184,7 +191,7 @@ public abstract class HomeView : UserControl
     {
         ArgumentNullException.ThrowIfNull(headings);
         ArgumentNullException.ThrowIfNull(rows);
-        var table = new Grid();
+        var table = new FitGrid();
 
         foreach (var _ in headings)
         {
@@ -214,6 +221,91 @@ public abstract class HomeView : UserControl
                 Grid.SetRow(cell, at);
                 Grid.SetColumn(cell, column);
                 table.Children.Add(cell);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The columns of a <see cref="Table"/> that are hidden when the room is too small, the first of them first (DEC-155).
+    /// What is hidden stays in the list the card comes from. The columns that are not named here are always shown.
+    /// </summary>
+    public static Grid Spare(Grid table, params int[] columns)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(columns);
+
+        if (table is FitGrid fit)
+        {
+            fit.SpareColumns = columns;
+        }
+
+        return table;
+    }
+
+    /// <summary>A table whose spare columns go away one by one when the room is smaller than the table needs.</summary>
+    private sealed class FitGrid : Grid
+    {
+        private const double WrapsAt = 144;
+
+        private double[]? _natural;
+        private GridLength[] _widths = [];
+        private int[] _hidden = [];
+
+        public IReadOnlyList<int> SpareColumns { get; set; } = [];
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            // What each column asks for is read once, while all of them are shown. The cells do not change afterwards.
+            if (_natural is null && SpareColumns.Count > 0)
+            {
+                _natural = new double[ColumnDefinitions.Count];
+                _widths = [.. ColumnDefinitions.Select(column => column.Width)];
+
+                foreach (UIElement child in Children)
+                {
+                    var column = GetColumn(child);
+                    child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    // A column that wraps (see Wrapping) needs no more than a few words wide: a long name wraps instead of hiding the others.
+                    var most = double.IsInfinity(ColumnDefinitions[column].MaxWidth) ? double.PositiveInfinity : WrapsAt;
+                    _natural[column] = Math.Max(_natural[column], Math.Min(child.DesiredSize.Width, most));
+                }
+            }
+
+            if (_natural is not null && !double.IsInfinity(constraint.Width))
+            {
+                var hidden = new List<int>();
+
+                foreach (var column in SpareColumns)
+                {
+                    if (_natural.Where((_, at) => !hidden.Contains(at)).Sum() <= constraint.Width)
+                    {
+                        break;
+                    }
+
+                    hidden.Add(column);
+                }
+
+                if (!hidden.OrderBy(one => one).SequenceEqual(_hidden.OrderBy(one => one)))
+                {
+                    _hidden = [.. hidden];
+                    Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Apply);
+                }
+            }
+
+            return base.MeasureOverride(constraint);
+        }
+
+        // A hidden column has no width at all, whether it was a star column or not.
+        private void Apply()
+        {
+            for (var column = 0; column < ColumnDefinitions.Count; column++)
+            {
+                ColumnDefinitions[column].Width = _hidden.Contains(column) ? new GridLength(0) : _widths[column];
+            }
+
+            foreach (UIElement child in Children)
+            {
+                child.Visibility = _hidden.Contains(GetColumn(child)) ? Visibility.Collapsed : Visibility.Visible;
             }
         }
     }

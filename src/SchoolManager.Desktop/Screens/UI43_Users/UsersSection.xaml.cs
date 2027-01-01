@@ -474,10 +474,16 @@ public partial class UsersSection : UserControl, IUnsavedWork
     private ListTable Table()
     {
         var table = new ListTable { Source = _rows };
-        table.Columns.Add(Column("Name", nameof(UserLine.Name), 3));
-        table.Columns.Add(Column("Username", nameof(UserLine.Username), 2));
-        table.Columns.Add(Column("Role", nameof(UserLine.Role), 2));
-        table.Columns.Add(Column("Staff member", nameof(UserLine.Staff), 3));
+        table.Columns.Add(Column("Name", nameof(UserLine.Name), 3, 130));
+        var username = Column("Username", nameof(UserLine.Username), 2, 100);
+        table.Columns.Add(username);
+        table.Columns.Add(Column("Role", nameof(UserLine.Role), 2, 90));
+        var staff = Column("Staff member", nameof(UserLine.Staff), 3, 120);
+        table.Columns.Add(staff);
+
+        // In a window of half a screen the staff member goes first, then the username (DEC-155). Name and role stay.
+        table.Spare.Add(staff);
+        table.Spare.Add(username);
 
         var pill = new FrameworkElementFactory(typeof(StatusPill));
         pill.SetBinding(ContentProperty, new Binding(nameof(UserLine.Status)));
@@ -495,12 +501,13 @@ public partial class UsersSection : UserControl, IUnsavedWork
         return table;
     }
 
-    private static DataGridTextColumn Column(string heading, string property, int share) => new()
+    private static DataGridTextColumn Column(string heading, string property, int share, double least) => new()
     {
+        MinWidth = least,
         Header = heading,
         Binding = new Binding(property) { Mode = BindingMode.OneWay },
         SortMemberPath = property,
-        ElementStyle = Look("CellText"),
+        ElementStyle = Look("CellWrap"),
         HeaderStyle = Look("ColumnHeading"),
         Width = new DataGridLength(share, DataGridLengthUnitType.Star),
     };

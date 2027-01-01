@@ -43,6 +43,13 @@ internal static class TeacherCheck
         Settle(window);
         var words = SettingsCheck.Words(view);
 
+        // Issue 253 (DEC-155): the teacher's Home fits half a screen too.
+        foreach (var problem in HomeCheck.HalfWidth(
+            themes, Role.Teacher, () => new TeacherHomeView("Tara", new Morning(), () => Task.FromResult(Classes())), "teacher", theme == AppTheme.Light ? folder : null, theme == AppTheme.Dark))
+        {
+            yield return problem;
+        }
+
         foreach (var word in new[] { "Class 8 A", "42 students, class teacher", "Class 9 A", "1 student, Maths, Science" })
         {
             if (!words.Contains(word))
@@ -260,7 +267,7 @@ internal static class TeacherCheck
         ThemeService themes, Store store, bool dark, int width, int height, bool wait = true)
     {
         themes.Apply(dark ? AppTheme.Dark : AppTheme.Light);
-        var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), width, height, teachers: store);
+        var (window, page) = SettingsCheck.Open(themes, new SettingsCheck.School(), width, height, teachers: store, dark: dark);
         var section = SettingsCheck.Shown<ClassesSection>(page);
         var panel = GalleryCheck.Elements(section).OfType<TeachersPanel>().Single();
 

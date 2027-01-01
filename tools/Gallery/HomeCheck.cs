@@ -40,6 +40,7 @@ internal static class HomeCheck
 
         problems.AddRange(Narrow(themes));
         problems.AddRange(AdminHome(themes));
+        problems.AddRange(HalfWidthHomes(themes, folder));
         problems.AddRange(AdminHalfWidth(themes));
         problems.AddRange(Asks(themes));
         problems.AddRange(LatePunches(themes));
@@ -85,6 +86,96 @@ internal static class HomeCheck
             foreach (var problem in GalleryCheck.Cut(view))
             {
                 yield return $"{role} at 1080 x 560: {problem}";
+            }
+
+            window.Close();
+        }
+    }
+
+    // Issue 253 (DEC-155): every home fits a window of half a screen and the smallest one without a sideways scroll bar. The buttons and
+    // cards wrap, the small tables hide their spare columns, and nothing runs past the right edge.
+    private static IEnumerable<string> HalfWidthHomes(ThemeService themes, string folder)
+    {
+        var homes = new (string Name, Role Role, Func<HomeView> Make)[]
+        {
+            ("accountant", Role.Accountant, () => Accountant(Ok(Money()))),
+            ("principal", Role.Principal, () => Principal(Ok(Money()), old: true)),
+            ("clerk", Role.AdmissionClerk, Office),
+            ("receptionist", Role.Receptionist, Receptionist),
+        };
+
+        foreach (var (name, role, make) in homes)
+        {
+            foreach (var problem in HalfWidth(themes, role, make, name, folder))
+            {
+                yield return problem;
+            }
+        }
+
+        // BUG-774: a wide window looks as before. The bars of the last 14 days take about 610 wide.
+        var wide = Principal(Ok(Money()), old: true);
+        var big = Open(themes, Role.Principal, wide, dark: false);
+        var bars = GalleryCheck.Elements(wide).OfType<FrameworkElement>().FirstOrDefault(part => part.Name == "Bars");
+
+        if (bars is null || bars.ActualWidth < 600)
+        {
+            yield return $"The bars of the last 14 days are {bars?.ActualWidth:0} wide at 1366, not about 610";
+        }
+
+        big.Close();
+    }
+
+    // Also used by the teacher's Home (TeacherCheck). A picture of the smallest window is saved for the ones that name a folder.
+    internal static IEnumerable<string> HalfWidth(ThemeService themes, Role role, Func<HomeView> make, string name, string? folder, bool dark = false)
+    {
+        foreach (var (width, height) in new[] { (683, 720), (546, 576), (540, 560) })
+        {
+            var size = $"{name} home at {width}";
+            var view = make();
+            view.OfferPractice();
+            var window = ShellCheck.Open(themes, role, width, height, dark, at => at == PageId.Home ? view : null);
+            SettingsCheck.Until(() => view.IsReady);
+            window.UpdateLayout();
+            ShellCheck.Pump();
+            var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+            if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
+            {
+                yield return $"{size}: the page scrolls sideways";
+            }
+
+            // Nothing runs past the right edge of the page. The first few are named, with how far.
+            var past = GalleryCheck.Elements(view).OfType<FrameworkElement>()
+                .Where(part => part.IsVisible && part.ActualWidth > 0 && part is TextBlock or Button or Border or TextBox or ComboBox)
+                .Select(part => (Part: part, Edge: part.TranslatePoint(new Point(part.ActualWidth, 0), scroll).X))
+                .Where(one => one.Edge > scroll.ViewportWidth + 0.5)
+                .Take(5)
+                .Select(one => $"{one.Part.GetType().Name} {(one.Part is TextBlock text ? $"\"{text.Text}\"" : one.Part.Name)} ends at {one.Edge:0} of {scroll.ViewportWidth:0}");
+
+            foreach (var line in past)
+            {
+                yield return $"{size}: {line}";
+            }
+
+            // BUG-772: a long name wraps and the others stay. The class is what tells two students of one name apart.
+            if (name == "receptionist" && !SettingsCheck.Words(view).Contains("Class"))
+            {
+                yield return $"{size}: the class of the absent students is hidden, so two of one name cannot be told apart";
+            }
+
+            if (name == "clerk" && !SettingsCheck.Words(view).Contains("Phone"))
+            {
+                yield return $"{size}: the phone of the last admissions is hidden";
+            }
+
+            foreach (var problem in GalleryCheck.Cut(view))
+            {
+                yield return $"{size}: {problem}";
+            }
+
+            if (folder is not null && width == 546)
+            {
+                GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"home-half-{name}-546.png"));
             }
 
             window.Close();
@@ -503,6 +594,14 @@ internal static class HomeCheck
         () => Task.FromResult<BackupStatus?>(new BackupStatus(true, null, old, false, false)),
         staffToday: () => Task.FromResult(Result.Success(SampleToday(fresh: true))));
 
+    private static OfficeHomeView Receptionist() => new(
+        "Rita", new Morning(), null,
+        () => Task.FromResult(Result.Success<IReadOnlyList<AbsentStudent>>(
+        [
+            new AbsentStudent("Asha Rao", "Class 1 A", "Meena Rao", "98765 43210"),
+            new AbsentStudent("Venkatanarasimharajuvaripeta Subrahmanyeswara", "Class 11 Science A", "श्रीकृष्ण प्रियंका द्विवेदी", "98765 43211"),
+        ])),
+        () => Task.FromResult(Result.Success(SampleToday(fresh: true))));
     private static AdminHomeView Admin(string who = "Ann") => new(
         who, new Morning(), Navigation.For(Role.Admin).Select(item => item.Page).ToList(), practice: false,
         () => Task.FromResult<BackupStatus?>(new BackupStatus(true, new Morning().UtcNow.AddHours(-20), false, false, false)),
@@ -518,7 +617,7 @@ internal static class HomeCheck
         Result.Success<IReadOnlyList<StudentMove>>(
         [
             .. Enumerable.Range(1, ReadAdmissionsHomeAction.Shown).Select(at => new StudentMove(
-                Today.AddDays(-at), $"A-{100 + at}", $"Student {at}", null, "Class 1 A", "Parent", "98765 43210", false, null)),
+                Today.AddDays(-at), $"A-{100 + at}", $"Student {at}", null, at == 2 ? "Class 11 Science A" : "Class 1 A", "Parent", "98765 43210", false, null)),
         ])));
 
     private static MoneyHome Money()
@@ -530,7 +629,7 @@ internal static class HomeCheck
             3, rupees(12_600), rupees(2_16_400),
             [
                 new(1, "2026-27/0042", Today, "Asha Rao", "Class 1 A", rupees(1_500), PaymentMode.Cash, ReceiptStatus.Valid, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
-                new(2, "2026-27/0041", Today, "Ravi Kumar", "Class 10 B", rupees(12_600), PaymentMode.Cheque, ReceiptStatus.Pending, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
+                new(2, "2026-27/0041", Today, "Ravi Kumar", "Class 11 Science A", rupees(12_600), PaymentMode.Cheque, ReceiptStatus.Pending, "Anita", Domain.Amounts.Money.Zero, MadeAt: new Morning().UtcNow),
             ],
             rupees(31_400),
             [new CashDayFlag(Today.AddDays(-1), null), new CashDayFlag(Today.AddDays(-2), rupees(-50))]);
