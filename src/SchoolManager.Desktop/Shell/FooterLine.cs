@@ -13,6 +13,11 @@ public sealed class FooterLine : Panel
     /// <summary>The least room for the words beside the buttons.</summary>
     public const double WordsLeast = 160;
 
+    // When the buttons stand under the words, there is room above the words, between the words and the buttons, and under the buttons (BUG-858).
+    private const double StackedAbove = 8;
+    private const double StackedBetween = 4;
+    private const double StackedBelow = 8;
+
     private bool _stacked;
 
     protected override Size MeasureOverride(Size availableSize)
@@ -32,7 +37,7 @@ public sealed class FooterLine : Panel
         if (_stacked)
         {
             words.Measure(new Size(wide, availableSize.Height));
-            return new Size(wide, words.DesiredSize.Height + buttons.DesiredSize.Height);
+            return new Size(wide, StackedAbove + words.DesiredSize.Height + StackedBetween + buttons.DesiredSize.Height + StackedBelow);
         }
 
         words.Measure(new Size(double.IsInfinity(wide) ? wide : Math.Max(0, room), availableSize.Height));
@@ -50,8 +55,8 @@ public sealed class FooterLine : Panel
 
         if (_stacked)
         {
-            words.Arrange(new Rect(0, 0, finalSize.Width, words.DesiredSize.Height));
-            buttons.Arrange(new Rect(Math.Max(0, finalSize.Width - buttons.DesiredSize.Width), words.DesiredSize.Height, Math.Min(buttons.DesiredSize.Width, finalSize.Width), buttons.DesiredSize.Height));
+            words.Arrange(new Rect(0, StackedAbove, finalSize.Width, words.DesiredSize.Height));
+            buttons.Arrange(new Rect(Math.Max(0, finalSize.Width - buttons.DesiredSize.Width), StackedAbove + words.DesiredSize.Height + StackedBetween, Math.Min(buttons.DesiredSize.Width, finalSize.Width), buttons.DesiredSize.Height));
             return finalSize;
         }
 

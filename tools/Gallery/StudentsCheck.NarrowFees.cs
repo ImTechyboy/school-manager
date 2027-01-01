@@ -549,6 +549,24 @@ internal static partial class StudentsCheck
             }
         }
 
+        // BUG-858: when the buttons stand under the words, the words do not touch the line above, and the buttons do not touch the bottom of the window.
+        if (line.Parent is FooterLine footer)
+        {
+            var wordsTop = line.TranslatePoint(default, footer).Y;
+            var wordsBottom = wordsTop + line.ActualHeight;
+            var under = footer.Children.OfType<FrameworkElement>().Skip(1).FirstOrDefault();
+
+            if (under is { ActualHeight: > 0 } && under.TranslatePoint(default, footer).Y >= wordsBottom - 0.5)
+            {
+                var buttonsTop = under.TranslatePoint(default, footer).Y;
+
+                if (wordsTop < 7.5 || buttonsTop - wordsBottom < 3.5 || footer.ActualHeight - (buttonsTop + under.ActualHeight) < 7.5)
+                {
+                    yield return $"{size}: the buttons under the words of the footer leave {wordsTop:0} above the words, {buttonsTop - wordsBottom:0} between, {footer.ActualHeight - (buttonsTop + under.ActualHeight):0} under";
+                }
+            }
+        }
+
         foreach (var button in GalleryCheck.Elements(window).OfType<Button>().Where(one => one.IsVisible && one.ActualWidth > 0 && line.Parent is Panel parent && parent.Children.OfType<FrameworkElement>().Any(part => part.IsAncestorOf(one))))
         {
             var right = button.TranslatePoint(new Point(button.ActualWidth, button.ActualHeight), root);
