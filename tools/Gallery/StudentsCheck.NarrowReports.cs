@@ -17,8 +17,10 @@ internal static partial class StudentsCheck
 {
     // Issue 253 part 2 (DEC-155): the Reports page, the links, in a window of half a screen. No sideways scroll, every card inside the window, and nothing cut.
     // An open report too: the choices above the paper, the paper's own box, and Print, PDF and Excel reached by scrolling down. Existing checks, no new test ID.
+    // The reports that show no paper with this fixture: four ask for a class or an exam first, and the two of payroll have no pay in it (the Windows run of 76af23c1
+    // showed a paper for the other thirteen, at 960, 683 and 546).
     private static readonly HashSet<ReportKind> AsksFirst =
-        [ReportKind.MonthlyRegister, ReportKind.LowAttendance, ReportKind.ClassResults, ReportKind.SubjectAverages];
+        [ReportKind.MonthlyRegister, ReportKind.LowAttendance, ReportKind.ClassResults, ReportKind.SubjectAverages, ReportKind.SalaryRegister, ReportKind.Advances];
 
     // The widest paper, a month of attendance with 31 days, in the frame of an open report at 683 and 546: the frame is what the report gives the paper (the
     // width its columns need) and every amount, day and percent stays in one piece (BUG-773, BUG-781).
