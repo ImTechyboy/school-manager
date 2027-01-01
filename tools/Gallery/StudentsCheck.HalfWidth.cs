@@ -158,4 +158,52 @@ internal static partial class StudentsCheck
             }
         }
     }
+
+    // Issue 253: the student's profile fits a window of half a screen, tab by tab. The buttons wrap under the name, the tabs wrap, the rows with buttons
+    // put the buttons under their words when there is no room beside them, and the form of the Edit button takes the whole page.
+    private static IEnumerable<string> ProfileHalfWidth(ThemeService themes, string folder)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var (window, page) = Open(themes, new School(), Role.Principal, width, height);
+            OpenProfile(page, "Asha Rao");
+            var profile = page.Profile!;
+            var tabs = Named<SegmentedChoice>(page, "Tabs");
+
+            foreach (var tab in tabs.Items.Cast<string>().ToList())
+            {
+                Choose(page, tab);
+                Settle(window);
+                var size = $"profile {tab} {width}";
+
+                foreach (var problem in HalfWidthProbe.Problems(window, profile, size))
+                {
+                    yield return problem;
+                }
+
+                foreach (var problem in GalleryCheck.Cut(profile))
+                {
+                    yield return $"{size}: {problem}";
+                }
+
+                if (width == 546 && tab is "Details" or "Fees")
+                {
+                    GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, $"profile-half-{tab.ToLowerInvariant()}-546.png"));
+                }
+            }
+
+            Choose(page, "Details");
+            ShellCheck.Click(profile.EditButton!);
+            Until(() => page.Profile?.Form is not null);
+            Settle(window);
+
+            foreach (var problem in HalfWidthProbe.Problems(window, profile, $"profile edit form {width}"))
+            {
+                yield return problem;
+            }
+
+            window.AskToLeave = () => true;
+            window.Close();
+        }
+    }
 }

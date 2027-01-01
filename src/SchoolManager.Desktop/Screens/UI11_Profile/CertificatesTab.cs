@@ -30,7 +30,10 @@ internal sealed class CertificatesTab : UserControl
         _studentId = studentId;
         _cancel = cancel;
         Focusable = false;
-        var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 560 };
+        var page = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+
+        // At least 560 wide where there is room for it, and no wider than the room (Issue 253).
+        SizeChanged += (_, e) => page.MinWidth = Math.Min(560, e.NewSize.Width);
         page.Children.Add(_message);
 
         if (issue is not null)
@@ -94,16 +97,13 @@ internal sealed class CertificatesTab : UserControl
             }
         }
 
-        DockPanel.SetDock(buttons, Dock.Right);
         var words = new StackPanel();
         words.Children.Add(FormParts.Text($"{CertificateWords.Of(print.Kind)}  ·  {print.Number}"));
         var detail = $"Issued on {IndianFormat.Date(print.IssuedOn)}"
             + (print.LeftOn is { } left ? $"  ·  Last day {IndianFormat.Date(left)}" : string.Empty)
             + (certificate.IsCancelled ? $"  ·  Cancelled: {certificate.CancelReason}" : string.Empty);
         words.Children.Add(FormParts.Text(detail, "Label"));
-        var row = new DockPanel();
-        row.Children.Add(buttons);
-        row.Children.Add(words);
+        var row = new BesideOrBelow(words, buttons) { WordsLeast = 160 };
         var line = new Border
         {
             Child = row, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 0, 0, 8),

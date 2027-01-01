@@ -128,8 +128,8 @@ public sealed class StudentsPage : UserControl, IPageFooter, IUnsavedWork, IFits
         _ => List.AdmitButton,
     };
 
-    /// <summary>The list fits a window down to 540 (Issue 253). The profile, the admission and the import still scroll sideways.</summary>
-    public bool FitsNarrow => Content == List;
+    /// <summary>The list and the profile fit a window down to 540 (Issue 253). The admission and the import still scroll sideways.</summary>
+    public bool FitsNarrow => Content == List || Content is ProfileView { FitsNarrow: true };
 
     public Button? NewButton => Content == List ? List.AdmitButton : null;
 
