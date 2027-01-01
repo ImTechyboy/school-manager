@@ -297,13 +297,19 @@ public sealed class Drawer : ContentControl, IUnsavedWork
 
         // After the layout that follows the close, and after the cursor has gone back to the list.
         // Not when the close was because another page opened: the drawer has left the page, and that page starts at its left side.
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        // And once more when the dispatcher has nothing else to do: a step that follows the close in the same layout (the cursor going back to the
+        // list asks for its row to be brought into view, and the page moves to the left end of a wide part) may come after the first one and
+        // would leave the page at 0 for good.
+        void Restore()
         {
             if (ReferenceEquals(FindPage(), scroll))
             {
                 scroll.ScrollToHorizontalOffset(across);
             }
-        });
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Restore);
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, Restore);
     }
 
     // On the window, so Esc works while the cursor is in the list. An open drop-down takes Esc first.
