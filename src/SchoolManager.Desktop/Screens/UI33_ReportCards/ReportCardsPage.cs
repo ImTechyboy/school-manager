@@ -39,7 +39,7 @@ public sealed class ReportCardsPage : UserControl, IUnsavedWork, IPageFooter, IF
     private readonly StackPanel _preview = new() { Name = "CardPreview" };
     private readonly TextBox _remark = FormParts.Box(longest: 300);
     private readonly Button _saveRemark = new() { Content = "Save remark", Name = "SaveRemark", IsEnabled = false };
-    private readonly TextBlock _count = new TextBlock { Name = "RemarkCount", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }.With("Label");
+    private readonly TextBlock _count = new TextBlock { Name = "RemarkCount", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap }.With("Label");
     private readonly StackPanel _remarkPanel = new() { Name = "RemarkPanel", Margin = new Thickness(0, 8, 0, 0) };
     private readonly List<Row> _rows = [];
     private IReadOnlyList<ReportCardData> _shownCards = [];
