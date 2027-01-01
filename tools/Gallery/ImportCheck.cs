@@ -22,6 +22,7 @@ internal static partial class StudentsCheck
         problems.AddRange(ImportLook(themes, AppTheme.Light, 1366, 720, folder));
         problems.AddRange(ImportLook(themes, AppTheme.Dark, 1366, 720, folder));
         problems.AddRange(ImportLook(themes, AppTheme.Light, 1080, 560, folder));
+        problems.AddRange(ImportHalfWidth(themes, folder));
         problems.AddRange(ImportFile(themes));
         problems.AddRange(ImportFamilies(themes));
         problems.AddRange(ImportRefused(themes));
@@ -75,6 +76,56 @@ internal static partial class StudentsCheck
         Picture("done");
         window.Close();
         return problems;
+    }
+
+    // Issue 253: the import page fits a window of half a screen in each of its states: the two steps, the checked file with its rows to fix, the
+    // brothers and sisters, and the end. No sideways scroll, nothing past the right edge, no cut; the row number and the name of a row to fix stay.
+    private static IEnumerable<string> ImportHalfWidth(ThemeService themes, string folder)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var (window, page, view) = OpenImport(themes, new School(), Role.AdmissionClerk, width, height);
+            var problems = new List<string>();
+
+            void Look(string part)
+            {
+                Settle(window);
+                problems.AddRange(HalfWidthProbe.Problems(window, view, $"import {part} {width}"));
+                problems.AddRange(GalleryCheck.Cut(page).Select(problem => $"import {part} {width}: {problem}"));
+            }
+
+            Look("steps");
+            CheckFile(page, view, "mixed.xlsx");
+            Look("rows to fix");
+
+            foreach (var heading in new[] { "Row", "Name", "What to fix" })
+            {
+                if (!Below(page).OfType<ListTable>().Single().Columns.Any(column => Equals(column.Header, heading) && column.Visibility == Visibility.Visible))
+                {
+                    problems.Add($"import rows to fix {width}: the {heading} column is not shown");
+                }
+            }
+
+            if (width == 546)
+            {
+                GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "import-half-546.png"));
+            }
+
+            Named<SegmentedChoice>(page, "ImportTabs").SelectedIndex = 1;
+            Look("brothers and sisters");
+            Named<SegmentedChoice>(page, "ImportTabs").SelectedIndex = 0;
+            Settle(window);
+            ShellCheck.Click(page.MainButton!);
+            Until(() => view.Done is not null);
+            Look("done");
+
+            foreach (var problem in problems)
+            {
+                yield return problem;
+            }
+
+            window.Close();
+        }
     }
 
     private static IEnumerable<string> ImportFile(ThemeService themes)
