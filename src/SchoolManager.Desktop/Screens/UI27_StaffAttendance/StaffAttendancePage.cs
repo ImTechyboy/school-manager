@@ -593,15 +593,26 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         window.SetResourceReference(Control.BackgroundProperty, "Surface");
-        window.PreviewKeyDown += (_, e) =>
+        CloseOnEscape(window);
+        window.ShowDialog();
+        await ReadDayAsync();
+    }
+
+    /// <summary>
+    /// Esc closes a window of this page, but only when nothing inside took it: an open list takes the first Esc to close itself (BUG-811). This is
+    /// why it listens to the key after the controls, not before them.
+    /// </summary>
+    public static void CloseOnEscape(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        window.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape)
+            if (e.Key == Key.Escape && !e.Handled)
             {
+                e.Handled = true;
                 window.Close();
             }
         };
-        window.ShowDialog();
-        await ReadDayAsync();
     }
 
     /// <summary>The size of the window of UI-28: 760 x 720, and not larger than the free part of the screen, so that its last button is in reach (BUG-803).</summary>
@@ -761,13 +772,7 @@ public sealed class StaffAttendancePage : UserControl, IPageFooter, IFitsNarrow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
         window.SetResourceReference(Control.BackgroundProperty, "Surface");
-        window.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                window.Close();
-            }
-        };
+        CloseOnEscape(window);
         window.ShowDialog();
         await ReadDayAsync();
     }
