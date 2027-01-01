@@ -234,7 +234,6 @@ public abstract class SettingsSection : UserControl, ISettingsSection
         var field = new FieldLabel { Label = label, Content = input, Margin = new Thickness(0, 0, 12, 8) };
         var holder = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
         holder.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = width });
-        holder.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         holder.Children.Add(field);
         return holder;
     }

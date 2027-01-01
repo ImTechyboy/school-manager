@@ -430,6 +430,28 @@ internal static class SettingsCheck
                         yield return problem;
                     }
 
+                    // A rupee sign stands beside its box, never alone at the end of a line (BUG-804).
+                    foreach (var sign in GalleryCheck.Elements(page).OfType<TextBlock>().Where(one => one.IsVisible && one.Text == "₹" && one.Parent is Panel { Children.Count: > 1 }))
+                    {
+                        var parent = (Panel)sign.Parent;
+                        var next = parent.Children[parent.Children.IndexOf(sign) + 1 < parent.Children.Count ? parent.Children.IndexOf(sign) + 1 : 0];
+                        var apart = Math.Abs(sign.TranslatePoint(default, page).Y - next.TranslatePoint(default, page).Y);
+
+                        if (apart > 20)
+                        {
+                            yield return $"{name}: a rupee sign stands apart from its box";
+                        }
+                    }
+
+                    // The Licence boxes use the room there is, not half of it (BUG-802): at least 400 wide at 546 and wider.
+                    if (Equals(tabs.Items[at], "Licence"))
+                    {
+                        foreach (var box in GalleryCheck.Elements(page).OfType<TextBox>().Where(one => one.IsVisible && one.ActualWidth > 0 && one.ActualWidth < 400))
+                        {
+                            yield return $"{name}: a box is only {box.ActualWidth:0} wide";
+                        }
+                    }
+
                     // The tabs inside the section too (Fees and Staff attendance have them).
                     foreach (var inner in GalleryCheck.Elements(page).OfType<SegmentedChoice>().Where(one => one != tabs && one.IsVisible))
                     {
