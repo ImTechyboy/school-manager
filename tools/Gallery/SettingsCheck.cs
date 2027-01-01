@@ -25,6 +25,7 @@ internal static class SettingsCheck
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.EveryTab", () => EveryTab(themes, folder)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.TabsApart", () => TabsApart(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Admin", () => Admin(themes)));
+        problems.AddRange(GalleryCheck.Noted("SettingsCheck.HalfWidth", () => HalfWidth(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Failures", () => Failures(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.SectionsCheck.Run", () => SectionsCheck.Run(themes)));
         problems.AddRange(GalleryCheck.Noted("SettingsCheck.Users", () => Users(themes, folder)));
@@ -377,6 +378,81 @@ internal static class SettingsCheck
             }
 
             window.Close();
+        }
+    }
+
+    // Issue 253 (DEC-155): every section that says it fits (SettingsPage.FitsNarrow), with each tab inside it, as admin and as principal, at half a
+    // screen and in the smallest window: no sideways scroll bar, nothing past the right edge, nothing cut. The sections that say they do not fit keep
+    // the least width and scroll sideways (BUG-782), and a section is left out of the list in the page only when this check passes for it.
+    internal static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var role in new[] { Role.Admin, Role.Principal })
+        {
+            foreach (var (width, height) in HalfWidthProbe.Sizes)
+            {
+                var (window, page) = Open(themes, new School(), width, height, role);
+                var tabs = GalleryCheck.Elements(page).OfType<SegmentedChoice>().First();
+                var checkedSections = 0;
+
+                for (var at = 0; at < tabs.Items.Count; at++)
+                {
+                    tabs.SelectedIndex = at;
+                    window.UpdateLayout();
+
+                    // A section loads its content a moment after it is chosen, so wait before looking (BUG-788).
+                    for (var wait = 0; wait < 4; wait++)
+                    {
+                        ShellCheck.Pump();
+                        Thread.Sleep(100);
+                    }
+
+                    ShellCheck.Pump();
+                    var name = $"Settings as {role}, {tabs.Items[at]}, at {width} wide";
+
+                    if (!page.FitsNarrow)
+                    {
+                        // The window keeps this section at its least width, so it scrolls sideways and nothing is out of reach.
+                        var scroll = (ScrollViewer)window.FindName("PageScroll");
+
+                        if (scroll.ComputedHorizontalScrollBarVisibility != Visibility.Visible)
+                        {
+                            yield return $"{name}: the page does not fit but has no sideways scroll bar";
+                        }
+
+                        continue;
+                    }
+
+                    checkedSections++;
+
+                    foreach (var problem in HalfWidthProbe.Problems(window, page, name))
+                    {
+                        yield return problem;
+                    }
+
+                    // The tabs inside the section too (Fees and Staff attendance have them).
+                    foreach (var inner in GalleryCheck.Elements(page).OfType<SegmentedChoice>().Where(one => one != tabs && one.IsVisible))
+                    {
+                        for (var tab = 0; tab < inner.Items.Count; tab++)
+                        {
+                            inner.SelectedIndex = tab;
+                            window.UpdateLayout();
+                            ShellCheck.Pump();
+
+                            foreach (var problem in HalfWidthProbe.Problems(window, page, $"{name}, {inner.Items[tab]}"))
+                            {
+                                yield return problem;
+                            }
+                        }
+                    }
+                }
+
+                if (checkedSections < 3)
+                {
+                    yield return $"Settings as {role} at {width} wide: only {checkedSections} sections were checked";
+                }
+
+                window.Close();
+            }
         }
     }
 
