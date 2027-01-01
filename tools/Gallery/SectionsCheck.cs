@@ -500,6 +500,7 @@ internal static class SectionsCheck
             ["security.auto_lock_minutes"] = "10",
             ["security.teacher_logins"] = "OFF",
             ["security.attendance_edit_days"] = "7",
+            ["staff.leave_by"] = "PRINCIPAL",
             ["calendar.weekly_off_days"] = "7",
             ["print.receipt_hindi"] = "OFF",
             ["fees.split_mode"] = "A",
