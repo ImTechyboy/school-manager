@@ -60,7 +60,7 @@ jobs:
       # Coder can look at the screens. They show only made-up data. It never fails the build.
       - name: Keep the Gallery pictures
         if: runner.os == 'Windows' && !cancelled()
-        timeout-minutes: 6
+        timeout-minutes: 12
         continue-on-error: true
         shell: pwsh
         # It is a window program, so PowerShell must be told to wait for it.

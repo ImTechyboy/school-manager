@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 31 December 2026, with DEC-159
+**Last updated:** 1 January 2027, with DEC-160
 
 ## Confirmed answers: Batch 1
 
@@ -1755,3 +1755,27 @@ The Planner's rulings on QA's BUG-758 (P2) and BUG-760 (P3) in PR 268 (Issue 253
 - **Merged on 31 December (each with a QA pass on its exact head and both CI jobs green):** PR 263 (tests: a failed Collect Fee or Cancel receipt save leaves nothing half saved, six cases, Issue 260), PR 257 (Light or Dark follows the PC, DEC-156), PR 254 (Students at half width, DEC-155), PR 248 (five small fixes, Issue 247), PR 259 (tab spacing in the shared tab strip, DEC-155).
 - **Plug-pull line:** ticked in TEST_PLAN with the note that the hand test could not be timed.
 - **Setup file:** run 53020633684 (main dffd540) has PR 263, 257, 254 and 248. Tab spacing (PR 259), the Gallery pictures (Issue 261), Admin Home (Issue 256) and the other pages at half width (PR 268) come in a later file.
+
+### DEC-160: half-width rulings from PRs 284 to 310 (1 January 2027)
+
+The Planner's rulings from QA's findings while Issue 253 part 2 (pages at half width) was built. Every merge had a QA pass on its exact head and both CI jobs green. Main was at PR 310 when this was written.
+
+- **Settings:** only the sections that fit (`FitsNarrow`) are narrowed; the others scroll sideways until their own PRs. Settings owns the History tab and its wrapping. **Cheques:** Status hides last, and the cheque number is in the question. **Collect fee:** Status hides, Due does not, below 640; the receipt goes under the form below 960. **Staff list:** Job hides before Phone, and the Phone column is wide enough for one line. The clerk's Class wraps; the accountant's home receipts list shows Student, Amount and Status only.
+- **Open report (BUG-773, BUG-775):** the paper scrolls sideways only inside its own frame, in any window under 992 (960 included). The page has a greater least height under 760, at least 260 of the paper is in view, and the page scrolls down.
+- **Fee types (BUG-777):** the Tab order is the reading order. **Never hide a column that carries meaning** (Shifts Status, Staff shifts Next): hide the spare columns first (BUG-785).
+- **Payroll:** payslips hide Paid days, Advance, Earnings and Deductions before Name, Net pay and Paid.
+- **Staff attendance (PR 296):** Month hides, in this order, Hours, Days off, Holidays, Unpaid leave, Paid leave and Half day; Staff, Present, Late, Absent and To review stay. Everyone hides Source, then Hours. The table of bad dates has "Machine" go first (BUG-844). The freeze of BUG-842 (P0: the table measured 440 and 428 in a loop) is fixed by fitting again only when the table gets narrower.
+- **Exams:** the page asks which tab is shown (PR 286), and the checks open the real Exams page with that tab shown (BUG-789). The dead Left/Right handler is gone from the report view (BUG-783). Results follow the scroll, the percent column is wide enough for 100.00%, and after Save the keyboard returns to the student's Decision box (DEC-48). Marks: a word and its box stay together when the line wraps (BUG-820), and the wide window looks as before (BUG-824).
+- **Report cards (PR 292):** the list is 260 wide beside the card above 660 and the card goes under the list below 660. Choosing a student always brings the card into view (BUG-826, BUG-828, BUG-840). The checks use a class of 40 with long names and must end (BUG-836, BUG-838).
+- **Refund (PR 294, PR 309):** the reason for the grey button also shows in the footer beside the button (BUG-832). The Refund column is 120 and the Paid column 112, so a ten-lakh amount keeps its last digit (BUG-834).
+- **Daily book:** the drawers take the page as Beside and the head as KeepClear (BUG-797). The checks open pages inside the real wrapper (BUG-795). The space between the parts of the day's row stands on the right of each part, and the last button has none, so "Print" does not wrap at 546 (BUG-848).
+- **Admission (PR 300):** the fee table stands at the left under its heading (BUG-846). **Import (PR 299):** in the rows to fix only the admission number hides; in brothers and sisters only Number hides. `StudentsPage.FitsNarrow` is general: the list, or a shown view that fits (Profile, Admission).
+- **Header buttons (PR 303):** BesideOrBelow asks for the room it needs in a wide window and keeps the old right-edge ArrangeOverride for stretched rows (BUG-799, BUG-809).
+- **Import punches (PR 301):** stays its own window, at most 760 x 720 and never larger than the free part of the screen, with Esc closing it (BUG-803, BUG-805, BUG-807). Esc closes an open list or calendar first and only then the window (BUG-811, BUG-813, PR 305 and 308, shared `EscapeGate`). Two more windows still close at once (BUG-850, in its own PR).
+- **ListTable (PR 307, PR 310):** the fitted width is written down only when it really fitted and is reset when the width is 0. That closes the Payroll race of Windows CI (the table was "fitted to 0" when out of sight). The check `FitsAfterBeingHidden` is now red with the old code (BUG-815).
+- **The shared tick box** wraps long words (CheckBox.xaml DockPanel).
+- **CI:** the Gallery watchdog is 12 minutes (PR 295), and the step "Keep the Gallery pictures" in `ci.yml` is now 12 minutes too (QA's BUG-801: it took 342 of 360 seconds, and an incomplete picture set would have gone unnoticed).
+- **Merge order rule:** when one PR keeps missing its QA pass because main moves, other merges wait until it is in. A new CI run can start on the same commit when a draft is marked ready; the latest run of each job must be green.
+- **Merged on 1 January 2027:** PR 284 to 293, 295 to 299 and 301 to 310 (294 Refund, 296 Staff attendance, 300 Admission, 302 and 304 and 306 Daily book, 305 and 308 Esc, 307 and 310 ListTable race). Gallery pictures on main: 327.
+- **Setup files (this week):** runs 53043125382, 53053258171, 53069007009, 53100731179, 53136047480 and 53179843931 (main 2dc3ab4, with PR 310's check only after it).
+- **Still open for the Product Owner's eyes:** TEST-133 (Hindi marks) stays open until the new Gallery pictures are checked. Reset Admin (TASK-083) waits until the repository is private (DEC-124).
