@@ -32,6 +32,7 @@ internal static class StaffAttendanceCheck
         problems.AddRange(NoMachine(themes, folder));
         problems.AddRange(LatePunch(themes, folder));
         problems.AddRange(HalfWidth(themes));
+        problems.AddRange(BothTabs(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -410,6 +411,45 @@ internal static class StaffAttendanceCheck
     // Issue 253 (DEC-155): every tab of the staff page in a window of half a screen and in the smallest one: no sideways scroll bar, nothing past
     // the right edge, nothing cut, no dots, no word broken. The columns that stay are the ones that carry meaning. In a wide window (1366)
     // it looks as before: the buttons of the day on one row and every column of the tables shown.
+    // The page that holds the tabs Students and Staff, as a principal opens it (BUG-795): the window asks the tab that is shown, so both fit,
+    // and going back and forth keeps them fitting. If the page said that it does not fit, the window would keep 992 and this would fail.
+    private static IEnumerable<string> BothTabs(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var office = new StaffCheck.Office();
+            var user = new CurrentUser(2, "Test user", Role.Principal);
+            var staff = new StaffAttendancePage(office, office, user, new PunchSheets());
+            var pages = new AttendancePages(AttendanceCheck.TwelveStudents(), staff);
+            var window = ShellCheck.Open(themes, Role.Principal, width, height, false, at => at == PageId.Attendance ? pages : null);
+            window.Go(PageId.Attendance);
+            SettingsCheck.Until(() => pages.Students!.IsReady);
+            ShellCheck.Pump();
+
+            foreach (var tab in new[] { 0, 1, 0 })
+            {
+                pages.Tabs.SelectedIndex = tab;
+                SettingsCheck.Until(() => tab == 0 || staff.EveryoneTable.Items.Count >= 1);
+                ShellCheck.Pump();
+                window.UpdateLayout();
+                ShellCheck.Pump();
+                var where = $"Attendance, both tabs, {(tab == 0 ? "Students" : "Staff")}, at {width} wide";
+
+                if (!pages.FitsNarrow)
+                {
+                    yield return $"{where}: the page says that it does not fit a narrow window";
+                }
+
+                foreach (var problem in HalfWidthProbe.Problems(window, pages, where))
+                {
+                    yield return problem;
+                }
+            }
+
+            window.Close();
+        }
+    }
+
     private static IEnumerable<string> HalfWidth(ThemeService themes)
     {
         foreach (var (width, height) in HalfWidthProbe.Sizes.Append((1366, 720)))
