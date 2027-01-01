@@ -25,6 +25,7 @@ internal static partial class StudentsCheck
         {
             problems.AddRange(NarrowReceipts(themes, folder, width, height));
             problems.AddRange(NarrowUnpaid(themes, folder, width, height));
+            problems.AddRange(NarrowCollect(themes, folder, width, height));
 
             if (width is 683 or 546)
             {
