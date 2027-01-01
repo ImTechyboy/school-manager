@@ -274,7 +274,7 @@ internal static class PayrollCheck
     }
 
     // The table gets narrower: the spare columns are hidden in the ONE layout that is done, and the rows of the grid, which it fits in steps
-    // of its own, follow within 3 seconds. (The spare columns were hidden in a later step, and the check read the rows before the grid had
+    // of its own, follow within a second. (The spare columns were hidden in a later step, and the check read the rows before the grid had
     // fitted them: "Net pay ends at 569 of 478", and a row of 714 shown as 442.)
     private static IEnumerable<string> FitsInOneLayout(ShellWindow window, PayrollPage page, string where)
     {
@@ -304,7 +304,7 @@ internal static class PayrollCheck
         if (!HalfWidthProbe.Settle(window, page))
         {
             var cells = GalleryCheck.Elements(table).OfType<FrameworkElement>().FirstOrDefault(one => one.IsVisible && one.GetType().Name == "DataGridCellsPanel");
-            yield return $"{where}: 3 seconds after the layout a row is {cells?.ActualWidth ?? 0:0} wide in a table of {table.ActualWidth:0}";
+            yield return $"{where}: a second after the layout a row is {cells?.ActualWidth ?? 0:0} wide in a table of {table.ActualWidth:0}";
         }
 
         table.ClearValue(FrameworkElement.WidthProperty);

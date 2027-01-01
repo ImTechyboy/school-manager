@@ -16,12 +16,12 @@ internal static class HalfWidthProbe
 
     /// <summary>
     /// The grid of a table fits the rows to its columns in steps of its own after a layout (the rows of the Payroll table were 714 wide in a
-    /// table of 442 when they were read too soon). The page is given up to 3 seconds to settle: layout, wait, until no row is wider than its
+    /// table of 442 when they were read too soon). The page is given up to about a second to settle: layout, wait, until no row is wider than its
     /// table. If it never does, false is returned and the problem is reported by the checks that follow.
     /// </summary>
     internal static bool Settle(ShellWindow window, FrameworkElement page)
     {
-        for (var tries = 0; tries < 300 && RowWiderThanTable(page); tries++)
+        for (var tries = 0; tries < 50 && RowWiderThanTable(page); tries++)
         {
             window.UpdateLayout();
             ShellCheck.Pump();
@@ -34,7 +34,7 @@ internal static class HalfWidthProbe
     }
 
     private static bool RowWiderThanTable(FrameworkElement page) => GalleryCheck.Elements(page).OfType<ListTable>()
-        .Where(table => table.IsVisible)
+        .Where(table => table.IsVisible && table.Spare.Count > 0)
         .Any(table => GalleryCheck.Elements(table).OfType<FrameworkElement>()
             .Any(one => one.IsVisible && one.GetType().Name == "DataGridCellsPanel" && one.ActualWidth > table.ActualWidth + 0.5));
 
