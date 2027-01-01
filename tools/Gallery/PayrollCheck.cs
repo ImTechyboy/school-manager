@@ -240,6 +240,11 @@ internal static class PayrollCheck
                 yield return problem;
             }
 
+            foreach (var problem in FitsInOneLayout(window, page, $"Payroll, the prepared run, at {width} wide"))
+            {
+                yield return problem;
+            }
+
             page.Table.SelectedIndex = 0;
             Pump(window);
             page.LineNameBox.Text = "February pay was short, a correction of an earlier month";
@@ -266,6 +271,37 @@ internal static class PayrollCheck
 
             window.Close();
         }
+    }
+
+    // The table gets narrower: the spare columns are hidden in the ONE layout that is done, and the rows of the grid, which it fits in steps
+    // of its own, follow within a second. (The spare columns were hidden in a later step, and the check read the rows before the grid had
+    // fitted them: "Net pay ends at 569 of 478", and a row of 714 shown as 442.)
+    private static IEnumerable<string> FitsInOneLayout(ShellWindow window, PayrollPage page, string where)
+    {
+        var table = page.Table;
+        var own = table.ActualWidth;
+
+        // The table is made as narrow as it can be while the columns that stay still fit: every spare column is then to go, in this layout.
+        var stay = table.Columns.Where(column => !table.Spare.Contains(column)).Sum(column => column.MinWidth);
+        var narrow = Math.Ceiling(stay) + 40;
+        var room = narrow - 30;
+
+        if (own < narrow + 20)
+        {
+            yield break;
+        }
+
+        table.Width = narrow;
+        window.UpdateLayout();
+        var need = table.Columns.Where(column => column.Visibility == Visibility.Visible).Sum(column => column.MinWidth);
+
+        if (need > room + 0.5)
+        {
+            yield return $"{where}: after one layout the table of {narrow:0} wide still has columns that need {need:0}";
+        }
+
+        table.ClearValue(FrameworkElement.WidthProperty);
+        Pump(window);
     }
 
     private static (ShellWindow Window, PayrollPage Page) Open(ThemeService themes, Books books, Role role, int width = 1366, int height = 900)

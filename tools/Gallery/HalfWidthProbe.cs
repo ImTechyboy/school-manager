@@ -14,10 +14,33 @@ internal static class HalfWidthProbe
     /// <summary>The widths and heights that Issue 253 asks for.</summary>
     internal static readonly (int Width, int Height)[] Sizes = [(683, 720), (546, 576), (540, 560)];
 
-    internal static IEnumerable<string> Problems(ShellWindow window, FrameworkElement page, string size)
+    /// <summary>
+    /// The grid of a table fits the rows to its columns in steps of its own after a layout (the rows of the Payroll table were 714 wide in a
+    /// table of 442 when they were read too soon). The page is given up to about a second to settle: layout, wait, until no row is wider than its
+    /// table. If it never does, false is returned and the problem is reported by the checks that follow.
+    /// </summary>
+    internal static bool Settle(ShellWindow window, FrameworkElement page)
     {
+        for (var tries = 0; tries < 50 && RowWiderThanTable(page); tries++)
+        {
+            window.UpdateLayout();
+            ShellCheck.Pump();
+            Thread.Sleep(10);
+        }
+
         window.UpdateLayout();
         ShellCheck.Pump();
+        return !RowWiderThanTable(page);
+    }
+
+    private static bool RowWiderThanTable(FrameworkElement page) => GalleryCheck.Elements(page).OfType<ListTable>()
+        .Where(table => table.IsVisible && table.Spare.Count > 0)
+        .Any(table => GalleryCheck.Elements(table).OfType<FrameworkElement>()
+            .Any(one => one.IsVisible && one.GetType().Name == "DataGridCellsPanel" && one.ActualWidth > table.ActualWidth + 0.5));
+
+    internal static IEnumerable<string> Problems(ShellWindow window, FrameworkElement page, string size)
+    {
+        Settle(window, page);
         var scroll = (ScrollViewer)window.FindName("PageScroll");
 
         if (scroll.ComputedHorizontalScrollBarVisibility == Visibility.Visible || scroll.ScrollableWidth > 0.5)
