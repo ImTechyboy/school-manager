@@ -72,7 +72,14 @@ internal static partial class StudentsCheck
         }
 
         var table = Named<FeeTable>(view, "FeeTable");
-        var left = (ScrollViewer)LogicalTreeHelper.GetParent(LogicalTreeHelper.GetParent(LogicalTreeHelper.GetParent(table)));
+        var above = LogicalTreeHelper.GetParent(table);
+
+        while (above is not ScrollViewer)
+        {
+            above = LogicalTreeHelper.GetParent(above);
+        }
+
+        var left = (ScrollViewer)above;
 
         // The headings, December and its four fees.
         if (Math.Abs(table.ActualHeight - ((6 * 31) + 2)) > 1 || (width == 1366 && left.ScrollableHeight > 0.5)
