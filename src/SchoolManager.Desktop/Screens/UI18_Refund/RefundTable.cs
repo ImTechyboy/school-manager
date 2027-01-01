@@ -15,8 +15,14 @@ public sealed class RefundTable : Border
     private static readonly (string Heading, double Width)[] Columns =
         [("Fee", 0), ("Paid", 90), ("Can be paid back", 130), ("Refund", 120), ("The fee is then", 170)];
 
+    // In a narrow window the columns are narrower, the headings wrap, and the column of what was paid goes: the amount that can be paid back
+    // and the refund box are what the principal works with (Issue 253, DEC-155).
+    private static readonly double[] NarrowWidths = [0, 0, 100, 100, 140];
+
     private readonly Grid _rows = new();
     private readonly List<Row> _lines = [];
+    private readonly List<FrameworkElement> _paidParts = [];
+    private bool _narrow;
 
     public RefundTable()
     {
@@ -33,6 +39,31 @@ public sealed class RefundTable : Border
             {
                 Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width),
             });
+        }
+    }
+
+    /// <summary>A window of half a screen: the column of what was paid is left out and the other columns are narrower.</summary>
+    public bool Narrow
+    {
+        get => _narrow;
+        set
+        {
+            if (_narrow == value)
+            {
+                return;
+            }
+
+            _narrow = value;
+
+            for (var i = 1; i < Columns.Length; i++)
+            {
+                _rows.ColumnDefinitions[i].Width = new GridLength(value ? NarrowWidths[i] : Columns[i].Width);
+            }
+
+            foreach (var part in _paidParts)
+            {
+                part.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            }
         }
     }
 
@@ -63,11 +94,21 @@ public sealed class RefundTable : Border
         _rows.Children.Clear();
         _rows.RowDefinitions.Clear();
         _lines.Clear();
+        _paidParts.Clear();
         AddBack(isHeading: true);
 
         for (var i = 0; i < Columns.Length; i++)
         {
-            Put(FormParts.Text(Columns[i].Heading, "TableHeading"), i, isNumber: i is > 0 and < 4);
+            var heading = FormParts.Text(Columns[i].Heading, "TableHeading");
+            Put(heading, i, isNumber: i is > 0 and < 4);
+
+            // A heading wraps in a narrow column instead of being cut.
+            heading.TextWrapping = TextWrapping.Wrap;
+
+            if (i == 1)
+            {
+                _paidParts.Add(heading);
+            }
         }
 
         string? period = null;
@@ -85,6 +126,14 @@ public sealed class RefundTable : Border
             }
 
             Add(line);
+        }
+
+        if (_narrow)
+        {
+            foreach (var part in _paidParts)
+            {
+                part.Visibility = Visibility.Collapsed;
+            }
         }
 
         ShowErrors();
@@ -136,7 +185,9 @@ public sealed class RefundTable : Border
         box.InputErrorChanged += (_, _) => OnChanged();
         effect.SelectionChanged += (_, _) => OnChanged();
         Put(name, 0);
-        Put(FormParts.Text(IndianFormat.Rupees(line.Paid), "Number"), 1, isNumber: true);
+        var paid = FormParts.Text(IndianFormat.Rupees(line.Paid), "Number");
+        Put(paid, 1, isNumber: true);
+        _paidParts.Add(paid);
         Put(left, 2, isNumber: true);
         Put(box, 3);
         Put(effect, 4);

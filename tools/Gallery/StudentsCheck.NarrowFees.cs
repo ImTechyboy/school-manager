@@ -9,6 +9,7 @@ using SchoolManager.Desktop.Screens.UI14_CollectFee;
 using SchoolManager.Desktop.Screens.UI15_Unpaid;
 using SchoolManager.Desktop.Screens.UI44_History;
 using SchoolManager.Desktop.Screens.UI16_Receipts;
+using SchoolManager.Desktop.Screens.UI18_Refund;
 using SchoolManager.Desktop.Screens.UI17_Cheques;
 using SchoolManager.Desktop.Shell;
 using SchoolManager.Desktop.Theme;
@@ -32,9 +33,9 @@ internal static partial class StudentsCheck
             problems.AddRange(NarrowCheques(themes, folder, width, height));
             problems.AddRange(NarrowHistory(themes, folder, width, height));
 
-            if (width is 683 or 546)
+            if (width is 683 or 546 or 540)
             {
-                problems.AddRange(NarrowRefund(themes, width, height));
+                problems.AddRange(NarrowRefund(themes, folder, width, height));
             }
         }
 
@@ -68,22 +69,46 @@ internal static partial class StudentsCheck
         return problems;
     }
 
-    // BUG-754: the refund form takes the place of the list. It was not made for a narrow window, so the page keeps its least width and scrolls sideways
-    // while it shows, and every fee can be read.
-    private static IEnumerable<string> NarrowRefund(ThemeService themes, int width, int height)
+    // Issue 253: the refund form takes the place of the list and fits a window of half a screen too. No sideways scroll bar, nothing past the right edge, the table
+    // without the column of what was paid, and every fee can be read (the Fee column keeps its room). A picture of the smallest size is saved.
+    private static IEnumerable<string> NarrowRefund(ThemeService themes, string folder, int width, int height)
     {
+        var size = $"refund {width}";
         var (window, _, refund) = OpenRefund(themes, new Till(), "2026-27/0004", width, height);
         Settle(window);
-        var problems = GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"refund {width}: {problem}").ToList();
+        var problems = HalfWidthProbe.Problems(window, refund, size).ToList();
+        problems.AddRange(GalleryCheck.Cut((FrameworkElement)window.Content).Select(problem => $"{size}: {problem}"));
+        var table = Named<RefundTable>(refund, "RefundTable");
 
-        foreach (var column in GalleryCheck.Elements(refund).OfType<ListTable>().SelectMany(table => table.Columns).Where(one => Equals(one.Header, "Fee")))
+        if (!table.Narrow)
         {
-            if (column.ActualWidth < 80)
+            problems.Add($"{size}: the table still shows the column of what was paid");
+        }
+
+        // The names of the fees are not squeezed: the first column of the table keeps at least 80.
+        var fee = GalleryCheck.Elements(table).OfType<TextBlock>().FirstOrDefault(text => text.IsVisible && text.Text == "Fee");
+
+        if (fee is null || fee.ActualWidth < 30 || Grid.GetColumn(fee) != 0 || table.Child is not Grid grid || grid.ColumnDefinitions[0].ActualWidth < 80)
+        {
+            problems.Add($"{size}: the Fee column of the refund table is too narrow to read the names of the fees");
+        }
+
+        foreach (var box in RefundBoxes(refund).Concat<FrameworkElement>(Effects(refund)))
+        {
+            var right = box.TranslatePoint(new Point(box.ActualWidth, 0), table).X;
+
+            if (right > table.ActualWidth + 0.5)
             {
-                problems.Add($"refund {width}: the Fee column is only {column.ActualWidth:0} wide, so the names of the fees cannot be read");
+                problems.Add($"{size}: {(box is MoneyBox ? "a refund box" : "a choice of what happens to the fee")} ends at {right:0} of {table.ActualWidth:0}");
             }
         }
 
+        if (width == 546)
+        {
+            GalleryCheck.Save((FrameworkElement)window.Content, 1, Path.Combine(folder, "refund-half-546.png"));
+        }
+
+        window.AskToLeave = () => true;
         window.Close();
         return problems;
     }

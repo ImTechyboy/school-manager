@@ -222,9 +222,9 @@ public sealed class ReceiptsView : UserControl, IPageFooter, IFitsNarrow
 
     /// <summary>
     /// Issue 253 (DEC-155): the list fits a narrow window (the boxes wrap, the spare columns are hidden, the open panel leaves the boxes clear).
-    /// The refund form takes the place of the list and was not made for it: while it shows, the page keeps its least width (BUG-754).
+    /// The refund form takes the place of the list and fits too (Issue 253): its table leaves out what was paid and its boxes wrap.
     /// </summary>
-    public bool FitsNarrow => Refund is null;
+    public bool FitsNarrow => Refund?.FitsNarrow ?? true;
 
     /// <summary>The list has no main button: receipts are made on Collect fee.</summary>
     public Button? MainButton => Refund?.MainButton;
