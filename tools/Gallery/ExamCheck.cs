@@ -28,6 +28,7 @@ internal static class ExamCheck
         problems.AddRange(SetupChanges(themes));
         problems.AddRange(GradesChanges(themes));
         problems.AddRange(LongNames(themes));
+        problems.AddRange(HalfWidth(themes));
         themes.Apply(AppTheme.Light);
         return problems;
     }
@@ -264,11 +265,34 @@ internal static class ExamCheck
         window.Close();
     }
 
-    private static (Window Window, ExamSetupPage Page, Store Store) OpenSetup(
-        ThemeService themes, Store store, bool dark, bool wait = true, int height = 720)
+    // Issue 253 (DEC-155): the setup, with a long subject name, in a window of half a screen and in the smallest one. No sideways scroll bar,
+    // nothing past the right edge, nothing cut, no dots, and no word broken over two lines.
+    private static IEnumerable<string> HalfWidth(ThemeService themes)
+    {
+        foreach (var (width, height) in HalfWidthProbe.Sizes)
+        {
+            var (window, page, _) = OpenSetup(themes, new Store { LongName = true }, false, height: height, width: width);
+            var where = $"Exam setup at {width} wide";
+
+            foreach (var problem in HalfWidthProbe.Problems(window, page, where))
+            {
+                yield return problem;
+            }
+
+            foreach (var problem in StaffCheck.BrokenWords(page, where))
+            {
+                yield return problem;
+            }
+
+            window.Close();
+        }
+    }
+
+    private static (ShellWindow Window, ExamSetupPage Page, Store Store) OpenSetup(
+        ThemeService themes, Store store, bool dark, bool wait = true, int height = 720, int width = 0)
     {
         var page = new ExamSetupPage(store, new CurrentUser(1, "Test user", Role.Principal));
-        var window = ShellCheck.Open(themes, Role.Principal, height == 720 ? 1366 : 1080, height, dark, at => at == PageId.Home ? page : null);
+        var window = ShellCheck.Open(themes, Role.Principal, width > 0 ? width : height == 720 ? 1366 : 1080, height, dark, at => at == PageId.Home ? page : null);
 
         if (wait)
         {

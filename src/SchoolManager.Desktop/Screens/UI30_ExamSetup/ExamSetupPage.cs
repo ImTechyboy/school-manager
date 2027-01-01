@@ -13,7 +13,7 @@ namespace SchoolManager.Desktop.Screens.UI30_ExamSetup;
 /// the maximum and pass marks and date of each (TASK-061). Under it, what the shares of each class add up to: results can be
 /// finalised only at exactly 100. Each change is saved by its own button, one at a time. The rules are in the actions.
 /// </summary>
-public sealed class ExamSetupPage : UserControl, IUnsavedWork
+public sealed class ExamSetupPage : UserControl, IUnsavedWork, IFitsNarrow
 {
     public const string NoYear = "The school year is not set up yet.";
     public const string NoExams = "No exams yet. Add the first one, such as Half-yearly.";
@@ -32,11 +32,11 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
     private readonly MessageBar _message = new MessageBar { Kind = MessageKind.Problem, Margin = new Thickness(0, 0, 0, 8) }.KeepInView();
     private readonly Button _retry = new() { Content = "Try again", Name = "RetryExams", Visibility = Visibility.Collapsed };
     private readonly Button _reload = new() { Content = "Reload", Name = "ReloadExams", Visibility = Visibility.Collapsed };
-    private readonly StackPanel _body = new() { Orientation = Orientation.Horizontal };
+    private readonly WrapPanel _body = new();
     private Pick<long>? _shownExam;
     private object? _shownClass;
     private bool _programmatic;
-    private readonly StackPanel _right = new() { Margin = new Thickness(24, 0, 0, 0) };
+    private readonly StackPanel _right = new() { Margin = new Thickness(0, 0, 0, 0) };
     private readonly Button _saveClass = new() { Content = "Save this class", Name = "SaveExamClass" };
     private readonly Button _removeClass = new() { Content = "Take this class out", Name = "RemoveExamClass" };
     private readonly Dictionary<long, (CheckBox On, TextBox Max, TextBox Pass, DatePicker Date)> _lines = [];
@@ -74,7 +74,7 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
             buttons.Children.Add(button);
         }
 
-        var left = new StackPanel { Width = 260 };
+        var left = new StackPanel { Width = 260, Margin = new Thickness(0, 0, 24, 12) };
         left.Children.Add(FormParts.Text("Exams", "SectionTitle", 8));
         left.Children.Add(_exams);
         left.Children.Add(FormParts.Text("Name", "Label", 2));
@@ -132,6 +132,9 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
         };
         Loaded += async (_, _) => await LoadAsync();
     }
+
+    /// <summary>The boxes and buttons wrap, so the page fits half a screen (Issue 253, DEC-155).</summary>
+    public bool FitsNarrow => true;
 
     /// <summary>The words on the page when something is wrong or done, or empty.</summary>
     public string Problem => _message.Text;
@@ -332,7 +335,7 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
             AutomationProperties.SetName(date, $"{subject.Name}, date");
             (max.Width, pass.Width) = (80, 80);
             max.Margin = pass.Margin = date.Margin = new Thickness(0, 0, 8, 4);
-            _subjects.Children.Add(FormParts.Row(on, FormParts.Text("Maximum", "Label"), max, FormParts.Text("Pass", "Label"), pass, FormParts.Text("Date", "Label"), date));
+            _subjects.Children.Add(SubjectRow(on, ("Maximum", max), ("Pass", pass), ("Date", date)));
             _lines[subject.ClassSubjectId] = (on, max, pass, date);
 
             // A subject that is not ticked cannot be given marks or a date. A new maximum moves the pass marks along if they
@@ -366,6 +369,20 @@ public sealed class ExamSetupPage : UserControl, IUnsavedWork
 
         _kept = Snapshot();
         _programmatic = false;
+    }
+
+    // A label stays with its box; a subject's boxes go under the tick when the room is short.
+    private static WrapPanel SubjectRow(CheckBox on, params (string Label, FrameworkElement Box)[] boxes)
+    {
+        var row = new WrapPanel();
+        row.Children.Add(on);
+
+        foreach (var (label, box) in boxes)
+        {
+            row.Children.Add(FormParts.Row(FormParts.Text(label, "Label"), box));
+        }
+
+        return row;
     }
 
     private void ShowTotals()
