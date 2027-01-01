@@ -197,17 +197,18 @@ public abstract class SetupTab : UserControl, IUnsavedWork
     }
 
     /// <summary>
-    /// The least width of each column, and which ones go when the window is too narrow for all: the last first, and the first column never (DEC-155).
+    /// The least width of each column, and which ones go when the window is too narrow for all, in the order they go (DEC-155):
+    /// the ones that are also in the form below go first, and the name, the status and the key column stay.
     /// Names and words go onto a second line, they are never cut with dots (Issue 253).
     /// </summary>
-    protected void Fit(params double[] least)
+    protected void Fit(int[] goFirst, params double[] least)
     {
         for (var at = 0; at < least.Length && at < Table.Columns.Count; at++)
         {
             Table.Columns[at].MinWidth = least[at];
         }
 
-        for (var at = Table.Columns.Count - 1; at >= 1; at--)
+        foreach (var at in goFirst)
         {
             Table.Spare.Add(Table.Columns[at]);
         }
@@ -386,7 +387,7 @@ public sealed class MachinesTab : SetupTab
         Columns(
             ("Machine", nameof(MachineLine.Name), 2), ("Type", nameof(MachineLine.Type), 1), ("IP address", nameof(MachineLine.Address), 1.3),
             ("Port", nameof(MachineLine.Port), 0.7), ("Status", nameof(MachineLine.Status), 1));
-        Fit(120, 90, 140, 70, 100);
+        Fit([3, 2], 120, 90, 140, 70, 100);
         _users = SmallTable.Make(_userRows, 160, ("Machine User ID", nameof(MachineUserLine.MachineUserId), 1), ("Staff member", nameof(MachineUserLine.Staff), 2));
         _users.Margin = new Thickness(0, 0, 0, 12);
         _users.Columns[0].MinWidth = 140;
@@ -728,7 +729,7 @@ public sealed class ShiftsTab : SetupTab
             ("Shift", nameof(ShiftLine.Name), 2), ("Start", nameof(ShiftLine.Start), 0.8), ("End", nameof(ShiftLine.End), 0.8),
             ("Grace", nameof(ShiftLine.Grace), 0.8), ("Half-day limit", nameof(ShiftLine.Half), 1.2), ("Days off", nameof(ShiftLine.Off), 1.8),
             ("Status", nameof(ShiftLine.Status), 1.6));
-        Fit(110, 70, 70, 80, 120, 130, 100);
+        Fit([3, 4, 5], 110, 70, 70, 80, 120, 130, 100);
 
         var week = new WrapPanel();
 
@@ -900,7 +901,7 @@ public sealed class StaffShiftsTab : SetupTab
             wrapLast: true,
             ("Staff member", nameof(StaffShiftLine.Staff), 2), ("Shift now", nameof(StaffShiftLine.Shift), 1.4),
             ("Since", nameof(StaffShiftLine.SinceText), 1.2), ("Next", nameof(StaffShiftLine.NextText), 3));
-        Fit(130, 110, 100, 160);
+        Fit([2], 120, 100, 100, 140);
 
         _staffField = Field("Staff member", _staff);
         _shiftField = Field("Shift", _shift);

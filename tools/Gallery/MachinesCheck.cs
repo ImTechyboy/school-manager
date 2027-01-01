@@ -337,6 +337,15 @@ internal static class MachinesCheck
                     yield return problem;
                 }
 
+                // What only the table tells must stay in it at every width (BUG-785): the warning on the starter shifts, and the next shift.
+                var must = tab == 1 ? "Check these times" : tab == 2 ? "Next" : null;
+
+                if (must is not null && !Words(section).Contains(must) &&
+                    !GalleryCheck.Elements(section).OfType<System.Windows.Controls.Primitives.DataGridColumnHeader>().Any(head => head.IsVisible && Equals(head.Content, must)))
+                {
+                    yield return $"{where}: \"{must}\" is hidden, and nothing else shows it";
+                }
+
                 // A word with no space in it that stands on two lines is broken in the middle: the column is too narrow for it.
                 foreach (var text in GalleryCheck.Elements(section).OfType<TextBlock>()
                     .Where(one => one.IsVisible && one.ActualWidth > 0 && one.TextWrapping != TextWrapping.NoWrap && one.Text.Length > 0 && !one.Text.Any(char.IsWhiteSpace))
