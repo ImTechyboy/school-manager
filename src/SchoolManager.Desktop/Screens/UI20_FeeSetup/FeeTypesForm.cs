@@ -169,8 +169,7 @@ public sealed class FeeTypesForm : FeeForm
         {
             parts[i].Margin = parts[i] is TextBox ? new Thickness(0, 4, 12, 4) : default;
             parts[i].VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(parts[i], i);
-            line.Row.Children.Add(parts[i]);
+            line.Row.Children.Add(Slot(i, parts[i]));
         }
 
         line.Row.AllowDrop = true;
@@ -232,32 +231,32 @@ public sealed class FeeTypesForm : FeeForm
         AutomationProperties.SetName(line.Sibling, $"Sibling discount on {line.Name.Text}");
     }
 
-    private static Grid Headings()
+    private static WrapPanel Headings()
     {
         var row = Row();
+        var words = new Dictionary<int, string> { [3] = "Name", [4] = "Name in Hindi (optional)", [5] = "GST %" };
 
-        foreach (var (column, words) in new[] { (3, "Name"), (4, "Name in Hindi (optional)"), (5, "GST %") })
+        for (var column = 0; column < Widths.Length; column++)
         {
-            var heading = Text(words, "TableHeading");
-            heading.Margin = new Thickness(0, 8, 0, 0);
-            Grid.SetColumn(heading, column);
-            row.Children.Add(heading);
+            FrameworkElement? heading = null;
+
+            if (words.TryGetValue(column, out var text))
+            {
+                heading = Text(text, "TableHeading");
+                heading.Margin = new Thickness(0, 8, 0, 0);
+            }
+
+            row.Children.Add(Slot(column, heading));
         }
 
         return row;
     }
 
-    private static Grid Row()
-    {
-        var row = new Grid { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent };
+    // The parts of a line stand in places of a fixed width, as columns do. In a window too narrow for all of them the line goes on to a
+    // second row, and the headings wrap the same way, so each heading still stands over its column (Issue 253).
+    private static WrapPanel Row() => new() { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent };
 
-        foreach (var width in Widths)
-        {
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
-        }
-
-        return row;
-    }
+    private static Border Slot(int column, FrameworkElement? part) => new() { Width = Widths[column], Child = part };
 
     private static Border Handle(Line line)
     {
@@ -302,5 +301,5 @@ public sealed class FeeTypesForm : FeeForm
     }
 
     private sealed record Line(
-        FeeType Type, Grid Row, Button Up, Button Down, TextBox Name, TextBox Hindi, TextBox Gst, CheckBox Sibling, CheckBox Used);
+        FeeType Type, WrapPanel Row, Button Up, Button Down, TextBox Name, TextBox Hindi, TextBox Gst, CheckBox Sibling, CheckBox Used);
 }
