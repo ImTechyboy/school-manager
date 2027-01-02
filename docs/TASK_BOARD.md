@@ -142,7 +142,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-008 | Done (PR 194, PR 198) |
 | TASK-091 | True-size pictures on printer drivers (Issue 168) | 0 | P0 | TASK-090 | Done (PR 194, PR 198) |
 | TASK-092 | Try again when another program holds a key file (BUG-661) | 1 | P3 | TASK-003 | Done (PR 204) |
-| TASK-093 | Paid-until date in new licence keys (no locking yet) | 1 | P2 | TASK-023 | To do |
+| TASK-093 | Paid-until date in new licence keys (no locking yet) | 1 | P2 | TASK-023 | Done (PR 317) |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
@@ -2975,15 +2975,15 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - The public key constant and any real key.
 
 **Acceptance Criteria**
-- [ ] A version 1 key made by the old `Create` is accepted as before, and `PaidUntil` is null for it.
-- [ ] A version 2 key is accepted for its school (spaces and capitals ignored, a Hindi name too), refused for another name, and refused when any one character of it is changed, including in the date part.
-- [ ] `PaidUntil` returns the date that was put in, at the first day (1 Jan 2020), a normal date, and the last day (6 Jun 2199); a key with a date outside the range cannot be made.
-- [ ] A version 2 key with a past date is still valid, and the app still allows everything RULE-16 allows for a valid key.
-- [ ] The stored bytes are checked too: 1 January 2020 is `0, 0` and 6 June 2199 is `255, 255` (BUG-860).
-- [ ] A payload with version byte 3, and a version 2 payload with fewer than 4 bytes, are refused.
-- [ ] `LicenceMaker make` without `--paid-until` gives a key the app accepts as version 1; with `--paid-until 2027-03-31` gives a key the app accepts and `PaidUntil` says 31 Mar 2027; a bad date gives a plain message and no key.
-- [ ] TEST-212 still passes with the test key, and all existing tests pass without being changed.
-- [ ] No licence key, date or private key is written to a log or shown in an error.
+- [x] A version 1 key made by the old `Create` is accepted as before, and `PaidUntil` is null for it.
+- [x] A version 2 key is accepted for its school (spaces and capitals ignored, a Hindi name too), refused for another name, and refused when any one character of it is changed, including in the date part.
+- [x] `PaidUntil` returns the date that was put in, at the first day (1 Jan 2020), a normal date, and the last day (6 Jun 2199); a key with a date outside the range cannot be made.
+- [x] A version 2 key with a past date is still valid, and the app still allows everything RULE-16 allows for a valid key.
+- [x] The stored bytes are checked too: 1 January 2020 is `0, 0` and 6 June 2199 is `255, 255` (BUG-860).
+- [x] A payload with version byte 3, and a version 2 payload with fewer than 4 bytes, are refused.
+- [x] `LicenceMaker make` without `--paid-until` gives a key the app accepts as version 1; with `--paid-until 2027-03-31` gives a key the app accepts and `PaidUntil` says 31 Mar 2027; a bad date gives a plain message and no key.
+- [x] TEST-212 still passes with the test key, and all existing tests pass without being changed.
+- [x] No licence key, date or private key is written to a log or shown in an error.
 
 **Required Tests / Verification for Tester Agent:** the existing licence tests (TEST-212, TEST-213 and the LicenceTests class) plus the new methods above (no new test ID)
 

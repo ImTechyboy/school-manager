@@ -1790,3 +1790,4 @@ The Product Owner asked to lock features when a school stops paying. An offline 
 - **LicenceMaker** `make` gets an optional `--paid-until yyyy-mm-dd`. LicenceMakerWindow is not changed.
 - **Later, after the release (separate tickets, not planned yet):** warnings, read-only after grace days, renewal codes, the customer list app, a clock check, an online check. These need answers the Product Owner has not given: grace days (suggested 10), payment periods (monthly or 3, 6, 12 months), where the customer list is kept, a password on the private key (reverses part of DEC-35) and a third copy of it. **The date field does not depend on any of them.**
 - The private key is never given to anyone (DEC-35); only the public key and the test key are in the repository.
+- **Done (2 January 2027):** TASK-093 was merged as PR 317 after a QA pass on its exact head. The stored bytes are checked (1 January 2020 is `0, 0`, 6 June 2199 is `255, 255`).
