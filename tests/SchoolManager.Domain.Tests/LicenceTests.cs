@@ -127,6 +127,169 @@ public sealed class LicenceTests : IDisposable
         Assert.False(LicenceKey.IsValid(key, School, PublicKey));
     }
 
+    // TASK-093 (DEC-161): the paid-until date in a version 2 key. Nothing is locked on it.
+    private static readonly DateOnly FirstDay = new(2020, 1, 1);
+
+    private static readonly DateOnly LastDay = new(2199, 6, 6);
+
+    private static readonly DateOnly NormalDay = new(2027, 3, 31);
+
+    private static byte[] PayloadOf(string key) => Base64Url.DecodeFromChars(key.Split('.')[0]);
+
+    [Fact]
+    public void A_version_1_key_is_accepted_as_before_and_has_no_paid_until_date()
+    {
+        var key = LicenceKey.Create(School, _signer);
+
+        Assert.Equal(1, PayloadOf(key)[0]);
+        Assert.True(LicenceKey.IsValid(key, School, PublicKey));
+        Assert.Null(LicenceKey.PaidUntil(key, School, PublicKey));
+    }
+
+    [Theory]
+    [InlineData(2020, 1, 1)]
+    [InlineData(2027, 3, 31)]
+    [InlineData(2199, 6, 6)]
+    public void A_version_2_key_is_accepted_and_gives_back_its_date(int year, int month, int day)
+    {
+        var date = new DateOnly(year, month, day);
+        var key = LicenceKey.Create(School, date, _signer);
+
+        Assert.True(LicenceKey.IsValid(key, School, PublicKey));
+        Assert.True(LicenceKey.IsValid(key, "  ST. MARY'S   public school ", PublicKey));
+        Assert.Equal(date, LicenceKey.PaidUntil(key, School, PublicKey));
+        Assert.False(LicenceKey.IsValid(key, "Another School", PublicKey));
+        Assert.Null(LicenceKey.PaidUntil(key, "Another School", PublicKey));
+    }
+
+    [Fact]
+    public void A_version_2_key_works_for_a_Hindi_name_however_it_was_typed()
+    {
+        var key = LicenceKey.Create("\u095B\u093F\u0932\u093E विद्यालय", NormalDay, _signer);
+
+        Assert.True(LicenceKey.IsValid(key, " \u091C\u093C\u093F\u0932\u093E  विद्यालय ", PublicKey));
+        Assert.Equal(NormalDay, LicenceKey.PaidUntil(key, " \u091C\u093C\u093F\u0932\u093E  विद्यालय ", PublicKey));
+        Assert.False(LicenceKey.IsValid(key, "जिला विद्यालय", PublicKey));
+    }
+
+    // BUG-860: the stored bytes, not only the date that comes back.
+    [Fact]
+    public void The_date_is_stored_as_two_bytes_of_days_since_1_January_2020()
+    {
+        var first = PayloadOf(LicenceKey.Create(School, FirstDay, _signer));
+        var last = PayloadOf(LicenceKey.Create(School, LastDay, _signer));
+        var normal = PayloadOf(LicenceKey.Create(School, NormalDay, _signer));
+        var days = NormalDay.DayNumber - FirstDay.DayNumber;
+
+        Assert.Equal([2, 0, 0], first[..3]);
+        Assert.Equal([2, 255, 255], last[..3]);
+        Assert.Equal([2, (byte)(days >> 8), (byte)(days & 0xFF)], normal[..3]);
+        Assert.Equal(Encoding.UTF8.GetBytes(School), normal[3..]);
+        Assert.Equal(65535, LastDay.DayNumber - FirstDay.DayNumber);
+    }
+
+    [Fact]
+    public void A_version_2_key_with_any_one_character_changed_is_refused()
+    {
+        var key = LicenceKey.Create(School, NormalDay, _signer);
+
+        for (var i = 0; i < key.Length; i++)
+        {
+            foreach (var other in new[] { 'A', 'B', '_' }.Where(c => c != key[i]))
+            {
+                var changed = key[..i] + other + key[(i + 1)..];
+
+                Assert.False(LicenceKey.IsValid(changed, School, PublicKey), $"Accepted a change at {i}.");
+                Assert.Null(LicenceKey.PaidUntil(changed, School, PublicKey));
+            }
+        }
+    }
+
+    [Fact]
+    public void A_date_changed_in_the_payload_without_a_new_signature_is_refused()
+    {
+        var key = LicenceKey.Create(School, NormalDay, _signer);
+        var payload = PayloadOf(key);
+        payload[2]++;
+        var forged = Base64Url.EncodeToString(payload) + "." + key.Split('.')[1];
+
+        Assert.False(LicenceKey.IsValid(forged, School, PublicKey));
+    }
+
+    [Theory]
+    [InlineData(2019, 12, 31)]
+    [InlineData(2199, 6, 7)]
+    public void A_key_with_a_date_outside_the_range_cannot_be_made(int year, int month, int day) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => LicenceKey.Create(School, new DateOnly(year, month, day), _signer));
+
+    [Fact]
+    public void A_version_2_key_with_a_past_date_is_still_valid_and_the_app_allows_what_a_valid_key_allows()
+    {
+        var key = LicenceKey.Create(School, new DateOnly(2020, 1, 2), _signer);
+        var valid = LicenceKey.IsValid(key, School, PublicKey);
+
+        Assert.True(valid);
+        Assert.True(LicenceKey.Allows(valid, LicenceUse.ChangeSchoolData));
+        Assert.False(LicenceKey.NameChangeNeedsWarning(key, School, "  st. mary's public SCHOOL", PublicKey));
+        Assert.True(LicenceKey.NameChangeNeedsWarning(key, School, "Another School", PublicKey));
+    }
+
+    [Fact]
+    public void A_payload_of_version_3_and_a_version_2_payload_under_4_bytes_are_refused()
+    {
+        byte[][] payloads =
+        [
+            [3, 0, 0, .. Encoding.UTF8.GetBytes(School)],
+            [3, .. Encoding.UTF8.GetBytes(School)],
+            [2, 0, 0],
+            [2, 0],
+            [2],
+        ];
+
+        foreach (var payload in payloads)
+        {
+            var signature = _signer.SignData(payload, HashAlgorithmName.SHA256);
+            var key = Base64Url.EncodeToString(payload) + "." + Base64Url.EncodeToString(signature);
+
+            Assert.False(LicenceKey.IsValid(key, School, PublicKey));
+            Assert.Null(LicenceKey.PaidUntil(key, School, PublicKey));
+        }
+    }
+
+    [Fact]
+    public void LicenceMaker_makes_a_version_1_key_without_a_date_and_a_version_2_key_with_one()
+    {
+        var folder = Directory.CreateTempSubdirectory("licence-").FullName;
+
+        try
+        {
+            var file = Path.Combine(folder, "private.pem");
+            var publicKey = Maker.NewKeys(file);
+
+            var plain = Maker.MakeKey(file, School);
+            var dated = Maker.MakeKey(file, School, Maker.ParsePaidUntil("2027-03-31"));
+
+            Assert.True(LicenceKey.IsValid(plain, School, publicKey));
+            Assert.Null(LicenceKey.PaidUntil(plain, School, publicKey));
+            Assert.True(LicenceKey.IsValid(dated, School, publicKey));
+            Assert.Equal(NormalDay, LicenceKey.PaidUntil(dated, School, publicKey));
+
+            foreach (var bad in new[] { "", "31-03-2027", "2027-3-31", "2027-02-30", "tomorrow", "2019-12-31", "2199-06-07" })
+            {
+                var message = Assert.Throws<ArgumentException>(() => Maker.ParsePaidUntil(bad)).Message;
+
+                Assert.StartsWith("The paid-until date must be", message);
+            }
+
+            Assert.Equal(FirstDay, Maker.ParsePaidUntil("2020-01-01"));
+            Assert.Equal(LastDay, Maker.ParsePaidUntil("2199-06-06"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void There_is_no_warning_without_a_working_key() =>
         Assert.False(LicenceKey.NameChangeNeedsWarning(null, School, "New Name", PublicKey));

@@ -21,9 +21,15 @@ try
             Console.WriteLine(licenceKey);
             return 0;
 
+        case ["make", var file, var schoolName, "--paid-until", var paidUntil]:
+            var datedKey = Maker.MakeKey(file, schoolName, Maker.ParsePaidUntil(paidUntil));
+            Console.WriteLine($"Licence key for {schoolName}, paid until {paidUntil}:");
+            Console.WriteLine(datedKey);
+            return 0;
+
         default:
             Console.WriteLine("LicenceMaker new-keys <private key file>");
-            Console.WriteLine("LicenceMaker make <private key file> \"<school name>\"");
+            Console.WriteLine("LicenceMaker make <private key file> \"<school name>\" [--paid-until yyyy-mm-dd]");
             return 1;
     }
 }
