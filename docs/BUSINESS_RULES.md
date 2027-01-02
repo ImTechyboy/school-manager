@@ -340,6 +340,7 @@ Setup prints one sheet with two codes. **[NEW]**
 
 ### RULE-16: Licence key
 - One key for each school, checked offline with a digital signature. It never expires.
+- A new key may also carry a paid-until date, signed with it (version 2, DEC-161). Until a later ticket after the release, the app only reads it: **nothing is locked by it**, and a key with a past date is still valid. Keys without a date (version 1) keep working and never expire.
 - Spaces at the ends and capital letters in the school name are ignored.
 - The app warns before the school name is changed.
 - Without a valid key, the app opens in Practice mode only. School data already saved can always be viewed, backed up and exported. **[NEW]**
