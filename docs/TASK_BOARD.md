@@ -1,7 +1,7 @@
 # Task Board
 
 **Status:** Approved on 24 December 2026 (DEC-12). Stage 1 is unlocked since 25 December 2026 (DEC-27).
-**Size:** 92 tickets (TASK-060 is closed, so 91 are to be built) and 256 tests, in 4 stages (TASK-090 is a small print diagnostic in the Stage 0 test app for Issue 168, DEC-140, and TASK-091 is the print size fix that follows from it, DEC-141; no gate waits for TASK-090, but TASK-079 waits for TASK-091; TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-087 to TASK-089 are the ID card houses, styles and printer PDFs added by the Product Owner, DEC-125; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121).
+**Size:** 93 tickets (TASK-060 is closed, so 92 are to be built) and 256 tests, in 4 stages (TASK-090 is a small print diagnostic in the Stage 0 test app for Issue 168, DEC-140, and TASK-091 is the print size fix that follows from it, DEC-141; no gate waits for TASK-090, but TASK-079 waits for TASK-091; TASK-082 to TASK-086 are the direct T-52 link tickets added by the Product Owner, DEC-124; TASK-087 to TASK-089 are the ID card houses, styles and printer PDFs added by the Product Owner, DEC-125; TASK-080 is a small tool ticket added by the Product Owner, DEC-105; TASK-081 is the certificate look added by the Product Owner, DEC-121; TASK-093 puts the paid-until date into new licence keys before the release, DEC-161).
 **Who uses it:** the Junior Developer takes one ticket at a time. The QA Tester checks it before the next one starts. Two tickets may run at the same time when neither needs the other, each with its own branch and pull request. The Product Owner chooses them. The first pairs are TASK-009 with TASK-014 (DEC-27), and TASK-010 with TASK-028 (DEC-29).
 
 ## 1. Stages
@@ -142,6 +142,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-090 | Stage 0 print ruler pages (Issue 168) | 0 | P2 | TASK-008 | Done (PR 194, PR 198) |
 | TASK-091 | True-size pictures on printer drivers (Issue 168) | 0 | P0 | TASK-090 | Done (PR 194, PR 198) |
 | TASK-092 | Try again when another program holds a key file (BUG-661) | 1 | P3 | TASK-003 | Done (PR 204) |
+| TASK-093 | Paid-until date in new licence keys (no locking yet) | 1 | P2 | TASK-023 | To do |
 | TASK-071 | Bus routes, stops and vehicles | 3 | P1 | TASK-070 | Done (PR 171) |
 | TASK-072 | Bus students and fees | 3 | P0 | TASK-071 | Done (PR 177, PR 186) |
 | TASK-073 | Salary parts and staff salaries | 3 | P0 | TASK-070 | Done (PR 174) |
@@ -2942,6 +2943,48 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 - [x] All existing tests pass without being changed.
 
 **Required Tests / Verification for Tester Agent:** the existing key store tests (no new test ID)
+
+### TASK-093 — Paid-until date in new licence keys (no locking yet)
+
+- **Phase / Milestone & Priority:** Small licence change before the release, P2. No gate waits for it, but it must be merged before TASK-079 (release), because after release a key format change means every school must update. Decided by the Product Owner on 1 January 2027: "Before release, date field only" (DEC-161).
+- **Depends On:** TASK-023 (licence key)
+- **Objective:** A new licence key can carry a paid-until date, signed with the key. The app reads and checks it, **but nothing is locked and nothing new is shown to the user**. Keys already made (version 1) keep working exactly as today and never expire. Locking, warnings, grace days, renewal codes and the customer manager come after the release as separate tickets.
+- **Spec References:** BUSINESS_RULES.md RULE-16, DECISIONS.md DEC-35, DEC-89, DEC-91, DEC-161, ARCHITECTURE.md (licence)
+
+**Key format (DEC-161)**
+- Version 1 (as today): the first part holds byte `1` then the cleaned school name in UTF-8.
+- Version 2 (new): the first part holds byte `2`, then **two bytes** (big-endian) with the number of days from 1 January 2020 to the paid-until date, then the cleaned school name in UTF-8. The second part is the signature of those bytes, exactly as today. The date can be 1 January 2020 to 5 June 2199 (65535 days).
+- The two-byte date is part of the signed bytes, so changing it makes the key invalid. The name rule (cleaned name, spaces and capitals ignored) is the same for both versions.
+
+**Files to Create / Modify**
+- src/SchoolManager.Domain/Licence/LicenceKey.cs : accept versions 1 and 2; new `Create(schoolName, paidUntil, ECDsa)` (the old `Create(schoolName, ECDsa)` stays and still makes version 1); new `PaidUntil(key, schoolName[, publicKey])` returning `DateOnly?` (null for a version 1 key, or for a key that is not valid); `IsValid` is true for a good key of either version
+- tools/LicenceMaker (Maker.cs and the command line in Program or its equivalent) : `make` takes an optional `--paid-until yyyy-mm-dd`. Without it the key is version 1 as today. With it the key is version 2. A date before 1 January 2020, after 5 June 2199, or not a date gives a plain message and no key
+- tests/SchoolManager.Domain.Tests/LicenceTests.cs : new test methods only, in the existing class (no new test ID)
+- tests/SchoolManager.Application.Tests/LicenceBlockTests.cs and tests/SchoolManager.Data.Tests : only if an existing check needs a version 2 key
+
+**Detailed Implementation Instructions**
+1. Keep `Version` checks strict: a payload whose first byte is neither 1 nor 2, a version 2 payload shorter than 4 bytes, or a name that does not match is refused, as today. Decoding stays strict Base64 URL, UTF-8 stays strict.
+2. `IsValid` does not look at the date. A version 2 key whose date is in the past is **still valid** in this ticket. Nothing in the app reads `PaidUntil` yet except the tests and the tool. Do not add a date to any screen, message, log, Problem report or backup.
+3. `NameChangeNeedsWarning` and `Allows` are unchanged.
+4. The public key in the app, the private key and the test key of DEC-89 are not touched. The test key is version 1 and must still pass TEST-212.
+5. LicenceMakerWindow is not changed: it keeps making version 1 keys. The command line is the only way to make a dated key until the customer manager exists.
+6. The private key is never read, printed or written by the tests. Use a key the test makes for itself, as the existing tests do.
+
+**DO NOT Touch / Out of Scope**
+- Any screen, the locking of Settings, Home warnings, grace days, renewal codes, a clock check, the customer list, LicenceMakerWindow, the installer.
+- The public key constant and any real key.
+
+**Acceptance Criteria**
+- [ ] A version 1 key made by the old `Create` is accepted as before, and `PaidUntil` is null for it.
+- [ ] A version 2 key is accepted for its school (spaces and capitals ignored, a Hindi name too), refused for another name, and refused when any one character of it is changed, including in the date part.
+- [ ] `PaidUntil` returns the date that was put in, at the first day (1 Jan 2020), a normal date, and the last day (5 Jun 2199); a key with a date outside the range cannot be made.
+- [ ] A version 2 key with a past date is still valid, and the app still allows everything RULE-16 allows for a valid key.
+- [ ] A payload with version byte 3, and a version 2 payload with fewer than 4 bytes, are refused.
+- [ ] `LicenceMaker make` without `--paid-until` gives a key the app accepts as version 1; with `--paid-until 2027-03-31` gives a key the app accepts and `PaidUntil` says 31 Mar 2027; a bad date gives a plain message and no key.
+- [ ] TEST-212 still passes with the test key, and all existing tests pass without being changed.
+- [ ] No licence key, date or private key is written to a log or shown in an error.
+
+**Required Tests / Verification for Tester Agent:** the existing licence tests (TEST-212, TEST-213 and the LicenceTests class) plus the new methods above (no new test ID)
 
 ### TASK-079 — Final check and version 1 release
 

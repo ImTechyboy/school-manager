@@ -1,7 +1,7 @@
 # Decisions Log
 
 **Status:** All planning phases (1, 1B, 2, 3 and 4) are approved. Coding may start with TASK-001.
-**Last updated:** 1 January 2027, with DEC-160
+**Last updated:** 2 January 2027, with DEC-161
 
 ## Confirmed answers: Batch 1
 
@@ -1779,3 +1779,14 @@ The Planner's rulings from QA's findings while Issue 253 part 2 (pages at half w
 - **Merged on 1 January 2027:** PR 284 to 293, 295 to 299 and 301 to 310 (294 Refund, 296 Staff attendance, 300 Admission, 302 and 304 and 306 Daily book, 305 and 308 Esc, 307 and 310 ListTable race). Gallery pictures on main: 327.
 - **Setup files (this week):** runs 53043125382, 53053258171, 53069007009, 53100731179, 53136047480 and 53179843931 (main 2dc3ab4, with PR 310's check only after it).
 - **Still open:** TEST-133 is all 7 points of UI_GUIDE section 12 on every Stage 1 screen; QA checks it with the new Gallery pictures (DEC-106), and the Product Owner only looks at the Hindi marks and at Light and Dark on the real PC. Collect fee at 540 to 546 wide: the footer breaks "Balanced: ₹4,000" into pieces (QA's BUG-856, P2, its own PR before version 1). Reset Admin (TASK-083) waits until the repository is private (DEC-124).
+
+### DEC-161: paid-until date in licence keys, before the release (2 January 2027)
+
+The Product Owner asked to lock features when a school stops paying. An offline app can only lock by a signed date, so the key format must carry one. The Product Owner chose (1 January 2027): **"Before release, date field only."** The plan is in the Claude Doc "Licence and customer manager plan".
+
+- **Now (TASK-093):** a version 2 key = byte `2`, two bytes for the days since 1 January 2020, then the cleaned school name, signed as today. The app reads the date but **locks nothing and shows nothing**. Reason: once schools are installed, a format change forces every school to update.
+- **Keys already made keep working** and never expire (version 1). The DEC-89 test key is version 1.
+- **Past date is still valid** in TASK-093. Only the tests and the command line tool use the date.
+- **LicenceMaker** `make` gets an optional `--paid-until yyyy-mm-dd`. LicenceMakerWindow is not changed.
+- **Later, after the release (separate tickets, not planned yet):** warnings, read-only after grace days, renewal codes, the customer list app, a clock check, an online check. These need answers the Product Owner has not given: grace days (suggested 10), payment periods (monthly or 3, 6, 12 months), where the customer list is kept, a password on the private key (reverses part of DEC-35) and a third copy of it. **The date field does not depend on any of them.**
+- The private key is never given to anyone (DEC-35); only the public key and the test key are in the repository.
