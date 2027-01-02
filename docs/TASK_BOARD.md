@@ -151,7 +151,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 | TASK-076 | Payroll run and payslips | 3 | P0 | TASK-075 | Done (PR 181) |
 | TASK-077 | T-52 reader, pretend machine and machine interface | 3 | P0 | TASK-056 | Done (PR 142) |
 | TASK-078 | Direct link to the Realtime T-52: storage, job and screens | 3 | P1 | TASK-077, TASK-059 | Done (PR 144, 153) |
-| TASK-079 | Final check and version 1 release | 3 | P0 | TASK-072, TASK-076, TASK-078, TASK-084, TASK-091 | To do |
+| TASK-079 | Final check and version 1 release | 3 | P0 | TASK-072, TASK-076, TASK-078, TASK-084, TASK-091, TASK-093 | To do |
 
 
 ## Stage 0: Prove the technology
@@ -2946,19 +2946,19 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 
 ### TASK-093 — Paid-until date in new licence keys (no locking yet)
 
-- **Phase / Milestone & Priority:** Small licence change before the release, P2. No gate waits for it, but it must be merged before TASK-079 (release), because after release a key format change means every school must update. Decided by the Product Owner on 1 January 2027: "Before release, date field only" (DEC-161).
+- **Phase / Milestone & Priority:** Small licence change before the release, P2. Only TASK-079 (release) waits for it, because after release a key format change means every school must update. Decided by the Product Owner on 1 January 2027: "Before release, date field only" (DEC-161).
 - **Depends On:** TASK-023 (licence key)
 - **Objective:** A new licence key can carry a paid-until date, signed with the key. The app reads and checks it, **but nothing is locked and nothing new is shown to the user**. Keys already made (version 1) keep working exactly as today and never expire. Locking, warnings, grace days, renewal codes and the customer manager come after the release as separate tickets.
 - **Spec References:** BUSINESS_RULES.md RULE-16, DECISIONS.md DEC-35, DEC-89, DEC-91, DEC-161, ARCHITECTURE.md (licence)
 
 **Key format (DEC-161)**
 - Version 1 (as today): the first part holds byte `1` then the cleaned school name in UTF-8.
-- Version 2 (new): the first part holds byte `2`, then **two bytes** (big-endian) with the number of days from 1 January 2020 to the paid-until date, then the cleaned school name in UTF-8. The second part is the signature of those bytes, exactly as today. The date can be 1 January 2020 to 5 June 2199 (65535 days).
+- Version 2 (new): the first part holds byte `2`, then **two bytes** (big-endian) with the number of days since 1 January 2020 (1 January 2020 is day 0) up to the paid-until date, then the cleaned school name in UTF-8. The second part is the signature of those bytes, exactly as today. The date can be 1 January 2020 to 6 June 2199 (day 0 to day 65535).
 - The two-byte date is part of the signed bytes, so changing it makes the key invalid. The name rule (cleaned name, spaces and capitals ignored) is the same for both versions.
 
 **Files to Create / Modify**
 - src/SchoolManager.Domain/Licence/LicenceKey.cs : accept versions 1 and 2; new `Create(schoolName, paidUntil, ECDsa)` (the old `Create(schoolName, ECDsa)` stays and still makes version 1); new `PaidUntil(key, schoolName[, publicKey])` returning `DateOnly?` (null for a version 1 key, or for a key that is not valid); `IsValid` is true for a good key of either version
-- tools/LicenceMaker (Maker.cs and the command line in Program or its equivalent) : `make` takes an optional `--paid-until yyyy-mm-dd`. Without it the key is version 1 as today. With it the key is version 2. A date before 1 January 2020, after 5 June 2199, or not a date gives a plain message and no key
+- tools/LicenceMaker (Maker.cs and the command line in Program or its equivalent) : `make` takes an optional `--paid-until yyyy-mm-dd`. Without it the key is version 1 as today. With it the key is version 2. A date before 1 January 2020, after 6 June 2199, or not a date gives a plain message and no key
 - tests/SchoolManager.Domain.Tests/LicenceTests.cs : new test methods only, in the existing class (no new test ID)
 - tests/SchoolManager.Application.Tests/LicenceBlockTests.cs and tests/SchoolManager.Data.Tests : only if an existing check needs a version 2 key
 
@@ -2977,8 +2977,9 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 **Acceptance Criteria**
 - [ ] A version 1 key made by the old `Create` is accepted as before, and `PaidUntil` is null for it.
 - [ ] A version 2 key is accepted for its school (spaces and capitals ignored, a Hindi name too), refused for another name, and refused when any one character of it is changed, including in the date part.
-- [ ] `PaidUntil` returns the date that was put in, at the first day (1 Jan 2020), a normal date, and the last day (5 Jun 2199); a key with a date outside the range cannot be made.
+- [ ] `PaidUntil` returns the date that was put in, at the first day (1 Jan 2020), a normal date, and the last day (6 Jun 2199); a key with a date outside the range cannot be made.
 - [ ] A version 2 key with a past date is still valid, and the app still allows everything RULE-16 allows for a valid key.
+- [ ] The stored bytes are checked too: 1 January 2020 is `0, 0` and 6 June 2199 is `255, 255` (BUG-860).
 - [ ] A payload with version byte 3, and a version 2 payload with fewer than 4 bytes, are refused.
 - [ ] `LicenceMaker make` without `--paid-until` gives a key the app accepts as version 1; with `--paid-until 2027-03-31` gives a key the app accepts and `PaidUntil` says 31 Mar 2027; a bad date gives a plain message and no key.
 - [ ] TEST-212 still passes with the test key, and all existing tests pass without being changed.
@@ -2989,7 +2990,7 @@ A stage does not start until the gate of the stage before it is passed. **Also (
 ### TASK-079 — Final check and version 1 release
 
 - **Phase / Milestone & Priority:** Stage 3, P0
-- **Depends On:** TASK-072, TASK-076, TASK-078, TASK-084, TASK-091
+- **Depends On:** TASK-072, TASK-076, TASK-078, TASK-084, TASK-091, TASK-093
 - **Objective:** Prove that the whole first version is ready for schools.
 - **Spec References:** DEC-04, DEC-08, REQ-01, REQ-02, REQ-03, REQ-07, REQ-08, TEST_PLAN.md
 
